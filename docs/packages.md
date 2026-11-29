@@ -14,6 +14,7 @@ flowchart LR
     flutter --> quiz[zarvan_quiz]
     ads[zarvan_ads]
     eye[zarvan_eye]
+    achievements[zarvan_achievements]
     platformer --> studio[zarvan_studio]
 ```
 
@@ -25,6 +26,7 @@ flowchart LR
 | [`zarvan_platformer`](packages/zarvan_platformer.md) | Developers | Gravity, jump, tile/platform collision, combat, patrol/follow AI, animation. | Flutter |
 | [`zarvan_strategy`](packages/zarvan_strategy.md) | Developers | One-call wiring for turn-based strategy and unit spawning. | Flutter |
 | [`zarvan_idle`](packages/zarvan_idle.md) | Developers, game makers | Idle/incremental games: widgets, controller, session, saving. | Flutter |
+| [`zarvan_achievements`](packages/zarvan_achievements.md) | Developers, game makers | Validated JSON achievement catalogs, progress counters, all/any goals, unlock events, and live catalog updates. | Pure Dart |
 | [`zarvan_api`](packages/zarvan_api.md) | Agents, operators | MCP server and HTTP / JSON-RPC API over the operation registry. | Pure Dart |
 | [`zarvan_eye`](packages/zarvan_eye.md) | Game makers | Dart client for Eye analytics: launch sessions, installation identity, offline queues, lifecycle/game helpers, metadata and error reporting. | Pure Dart |
 | [`zarvan_quiz`](packages/zarvan_quiz.md) | Developers, game makers | Quiz / fill-in-the-blank games: session, progress, race clock and engine-drawn scenes. Rules live in `zarvan_core`. | Flutter |
@@ -42,6 +44,7 @@ Every package has its own page: click its name in the table.
 | A platformer | `zarvan_platformer` (brings core and flutter) |
 | A turn-based strategy game | `zarvan_strategy` |
 | An idle game | `zarvan_idle` |
+| Data-driven achievements for any game | `zarvan_achievements` |
 | A quiz game | `zarvan_quiz` |
 | Ads or analytics in a shipped game | `zarvan_ads`, `zarvan_eye` |
 | A tool or agent that drives worlds | `zarvan_api` or the `zarvan` CLI |

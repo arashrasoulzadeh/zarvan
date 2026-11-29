@@ -11,8 +11,10 @@ import 'dart:convert';
 
 import 'package:zarvan_achievements/zarvan_achievements.dart';
 
-const jsonString = '{"version":1,"achievements":[{"id":"first_coin","title":"First coin","description":"Collect your first coin.","requirements":[{"metric":"coins_collected","target":1}]}]}';
+const jsonString =
+    '{"version":1,"achievements":[{"id":"first_coin","title":"First coin","description":"Collect your first coin.","requirements":[{"metric":"coins_collected","target":1}]}]}';
 final saveData = <String, dynamic>{};
+void showToast(String title) => print('Unlocked: $title');
 final catalog = AchievementCatalog.fromJson(jsonDecode(jsonString));
 final tracker = AchievementTracker(
   catalog,
@@ -39,7 +41,7 @@ evaluates newly added goals against retained counters:
 
 ```dart
 final newUnlocks = tracker.replaceCatalog(
-  AchievementCatalog.fromJson(jsonDecode(seasonJson)),
+  AchievementCatalog.fromJson(jsonDecode('{"version":1,"achievements":[]}')),
 );
 saveData['achievements'] = tracker.toJson();
 ```
@@ -79,3 +81,6 @@ package supplies the tracker and data model; games choose how to display goals,
 translate strings, notify players, and deliver rewards.
 
 Run `dart test` and `dart analyze --fatal-infos` from this package.
+
+See the [ZARVAN package guide](../../docs/packages/zarvan_achievements.md) for
+the full catalog format, trust boundary, and Git installation instructions.

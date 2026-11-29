@@ -11,6 +11,9 @@ class AchievementCatalog {
           title: value.title,
           description: value.description,
           icon: value.icon,
+          category: value.category,
+          hidden: value.hidden,
+          mode: value.mode,
           requirements: List.unmodifiable([
             for (final item in value.requirements)
               AchievementRequirement(metric: item.metric, target: item.target),
@@ -29,6 +32,18 @@ class AchievementCatalog {
         for (final achievement in achievements)
           for (final requirement in achievement.requirements)
             requirement.metric,
+      }),
+      maxTargetByMetric = Map.unmodifiable({
+        for (final metric in {
+          for (final achievement in achievements)
+            for (final requirement in achievement.requirements)
+              requirement.metric,
+        })
+          metric: achievements
+              .expand((item) => item.requirements)
+              .where((item) => item.metric == metric)
+              .map((item) => item.target)
+              .reduce((a, b) => a > b ? a : b),
       });
 
   /// Maximum entries accepted from external JSON to bound memory and work.
@@ -48,6 +63,9 @@ class AchievementCatalog {
 
   /// All metric names accepted by this catalog.
   final Set<String> metrics;
+
+  /// Largest declared target for every metric, used to bound restored saves.
+  final Map<String, int> maxTargetByMetric;
 
   /// Loads a JSON-shaped catalog without evaluating executable content.
   factory AchievementCatalog.fromJson(Object? json) {
@@ -73,6 +91,9 @@ class AchievementCatalog {
           title: _string(raw['title']),
           description: _string(raw['description']),
           icon: raw['icon'] == null ? null : _string(raw['icon']),
+          category: raw['category'] == null ? null : _string(raw['category']),
+          hidden: raw['hidden'] == null ? false : _boolean(raw['hidden']),
+          mode: _mode(raw['mode']),
           requirements: [
             for (final item in requirements)
               if (item is Map)
@@ -105,6 +126,21 @@ class AchievementCatalog {
     return value;
   }
 
+  static bool _boolean(Object? value) {
+    if (value is! bool) throw const FormatException('Expected boolean value.');
+    return value;
+  }
+
+  static AchievementRequirementMode _mode(Object? value) {
+    return switch (value) {
+      null || 'all' => AchievementRequirementMode.all,
+      'any' => AchievementRequirementMode.any,
+      _ => throw const FormatException(
+        'Expected requirement mode "all" or "any".',
+      ),
+    };
+  }
+
   static void _validate(List<AchievementDefinition> entries) {
     if (entries.length > maxAchievements) {
       throw ArgumentError('Catalog exceeds $maxAchievements achievements.');
@@ -125,6 +161,9 @@ class AchievementCatalog {
       _validateText(entry.description, 'description', allowEmpty: false);
       if (entry.icon != null) {
         _validateText(entry.icon!, 'icon', allowEmpty: false);
+      }
+      if (entry.category != null) {
+        _validateText(entry.category!, 'category', allowEmpty: false);
       }
       if (entry.requirements.isEmpty ||
           entry.requirements.length > maxRequirements) {

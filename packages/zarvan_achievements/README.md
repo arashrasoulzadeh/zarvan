@@ -7,22 +7,46 @@ increments and saves the resulting JSON alongside its existing player state.
 ## Define achievements
 
 ```dart
+import 'dart:convert';
+
+import 'package:zarvan_achievements/zarvan_achievements.dart';
+
+const jsonString = '{"version":1,"achievements":[{"id":"first_coin","title":"First coin","description":"Collect your first coin.","requirements":[{"metric":"coins_collected","target":1}]}]}';
+final saveData = <String, dynamic>{};
 final catalog = AchievementCatalog.fromJson(jsonDecode(jsonString));
 final tracker = AchievementTracker(
   catalog,
-  saveData: gameState.data['achievements'],
+  saveData: saveData['achievements'],
 );
 
 tracker.listen((event) => showToast('Unlocked: ${event.achievement.title}'));
 tracker.record('coins_collected');
-gameState.data['achievements'] = tracker.toJson();
+saveData['achievements'] = tracker.toJson();
 ```
 
 Catalogs are versioned JSON and use only declarative requirements. A game
 chooses the metric names it reports, so downloaded content cannot execute Dart,
 invoke arbitrary callbacks, or grant a reward by naming one. Each achievement
-unlocks when **all** of its requirements reach their targets. Multiple metrics,
-optional icon keys, and any number of independent catalogs support expansion.
+unlocks when **all** requirements reach their targets by default. Set `mode` to
+`"any"` when one matching requirement should unlock it. Progress snapshots
+include metric values, targets, unlock state, and a completion fraction.
+Category keys, hidden goals, and icon keys are metadata for the game's own UI;
+the package never interprets them as paths or executable behavior.
+
+Catalogs can also change at runtime. Replacing a catalog keeps counters for
+metrics it still uses, keeps earned IDs that still exist, and immediately
+evaluates newly added goals against retained counters:
+
+```dart
+final newUnlocks = tracker.replaceCatalog(
+  AchievementCatalog.fromJson(jsonDecode(seasonJson)),
+);
+saveData['achievements'] = tracker.toJson();
+```
+
+The game's code owns metric reporting and reward delivery. This keeps the
+content format open to user-authored and seasonal catalogs while keeping the
+trusted actions that advance progress under game control.
 
 ```json
 {
@@ -33,6 +57,8 @@ optional icon keys, and any number of independent catalogs support expansion.
       "title": "A Start",
       "description": "Collect your first coin.",
       "icon": "coin",
+      "category": "exploration",
+      "hidden": false,
       "requirements": [{"metric": "coins_collected", "target": 1}]
     }
   ]
@@ -43,10 +69,13 @@ optional icon keys, and any number of independent catalogs support expansion.
 
 Catalog IDs and metrics are restricted, definitions and strings have explicit
 size limits, numeric inputs are bounded, and unknown metrics are rejected.
-Save restoration accepts only declared metrics, clamps values to the largest
-declared target, and recomputes unlocks from progress instead of trusting saved
-unlock IDs. No local client-side package can prove that a player did not alter
-their save or patch the game. Games that award valuable online entitlements
-must have a server validate progress and make the final grant decision.
+Catalogs are copied into immutable snapshots. Save restoration accepts only
+declared metrics, clamps counts to their largest target, ignores unknown IDs,
+and derives unlocks from progress instead of trusting saved unlock IDs. No
+local client-side package can prove that a player did not alter their save or
+patch the game. Games that award valuable online entitlements
+must have a server validate progress and make the final grant decision. The
+package supplies the tracker and data model; games choose how to display goals,
+translate strings, notify players, and deliver rewards.
 
 Run `dart test` and `dart analyze --fatal-infos` from this package.

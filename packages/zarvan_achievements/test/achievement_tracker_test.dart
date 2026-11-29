@@ -45,6 +45,8 @@ void main() {
             'title': 'First coin',
             'description': 'Collect a coin.',
             'icon': 'coin',
+            'category': 'exploration',
+            'hidden': true,
             'requirements': [
               {'metric': 'coins', 'target': 1},
             ],
@@ -72,6 +74,23 @@ void main() {
           () => AchievementCatalog.fromJson({
             'version': 1,
             'achievements': [null],
+          }),
+          throwsFormatException,
+        );
+        expect(
+          () => AchievementCatalog.fromJson({
+            'version': 1,
+            'achievements': [
+              {
+                'id': 'invalid_mode',
+                'title': 'Invalid',
+                'description': 'Invalid mode.',
+                'mode': 'exec',
+                'requirements': [
+                  {'metric': 'coins', 'target': 1},
+                ],
+              },
+            ],
           }),
           throwsFormatException,
         );
@@ -185,10 +204,36 @@ void main() {
       final progress = tracker.progress('veteran');
       expect(progress.unlocked, isFalse);
       expect(progress.values, {'coins': 3, 'defeats': 0});
+      expect(progress.targets, {'coins': 3, 'defeats': 1});
+      expect(progress.completion, closeTo(0.5, 0.00001));
       expect(() => progress.values.clear(), throwsUnsupportedError);
 
       tracker.record('defeats');
       expect(tracker.progress('veteran').unlocked, isTrue);
+    });
+
+    test('supports any-of goals and reports their best progress fraction', () {
+      final catalog = AchievementCatalog.fromJson({
+        'version': 1,
+        'achievements': [
+          {
+            'id': 'versatile',
+            'title': 'Versatile',
+            'description': 'Reach either milestone.',
+            'mode': 'any',
+            'requirements': [
+              {'metric': 'coins', 'target': 4},
+              {'metric': 'defeats', 'target': 2},
+            ],
+          },
+        ],
+      });
+      final tracker = AchievementTracker(catalog);
+      tracker.record('coins', amount: 2);
+
+      expect(tracker.progress('versatile').completion, 0.5);
+      expect(tracker.record('defeats', amount: 2), hasLength(1));
+      expect(tracker.progress('versatile').completion, 1);
     });
 
     test(
@@ -253,6 +298,34 @@ void main() {
 
       tracker.record('coins');
       expect(calls, 0);
+    });
+
+    test('replaces a live catalog while preserving compatible progress', () {
+      final tracker = AchievementTracker(makeCatalog())
+        ..record('coins', amount: 2);
+      final replacement = AchievementCatalog(const [
+        AchievementDefinition(
+          id: 'first_coin',
+          title: 'First coin',
+          description: 'Already earned.',
+          requirements: [AchievementRequirement(metric: 'coins', target: 1)],
+        ),
+        AchievementDefinition(
+          id: 'seasonal',
+          title: 'Seasonal',
+          description: 'Collect two coins.',
+          category: 'seasonal',
+          hidden: true,
+          requirements: [AchievementRequirement(metric: 'coins', target: 2)],
+        ),
+      ]);
+
+      final newlyUnlocked = tracker.replaceCatalog(replacement);
+      expect(newlyUnlocked.map((event) => event.achievement.id), ['seasonal']);
+      expect(tracker.catalog, same(replacement));
+      expect(tracker.unlockedCount, 2);
+      expect(tracker.progress('seasonal').completion, 1);
+      expect(() => tracker.progress('collector'), throwsArgumentError);
     });
   });
 }

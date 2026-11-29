@@ -9,12 +9,15 @@ import 'achievement_catalog.dart';
 class AchievementTracker {
   /// Restores progress from untrusted save data, discarding unknown or invalid
   /// fields and clamping counters to the catalog's declared targets.
-  AchievementTracker(this.catalog, {Object? saveData}) {
+  AchievementTracker(AchievementCatalog catalog, {Object? saveData})
+    : _catalog = catalog {
     _restore(saveData);
   }
 
   /// Definitions used by this tracker.
-  final AchievementCatalog catalog;
+  AchievementCatalog get catalog => _catalog;
+
+  AchievementCatalog _catalog;
   final Map<String, int> _metrics = {};
   final Set<String> _unlocked = {};
   final List<void Function(AchievementUnlocked)> _listeners = [];
@@ -50,23 +53,30 @@ class AchievementTracker {
     final previous = _metrics[metric] ?? 0;
     final next = (previous + amount).clamp(0, 9007199254740991);
     _metrics[metric] = next;
-    final unlockedNow = <AchievementUnlocked>[];
-    for (final achievement in catalog.achievements) {
-      if (_unlocked.contains(achievement.id)) continue;
-      final complete = achievement.requirements.every(
-        (requirement) =>
-            (_metrics[requirement.metric] ?? 0) >= requirement.target,
-      );
-      if (complete) {
-        _unlocked.add(achievement.id);
-        final event = AchievementUnlocked(achievement);
-        unlockedNow.add(event);
-        for (final listener in List.of(_listeners)) {
-          listener(event);
-        }
+    return _evaluate();
+  }
+
+  /// Replaces the active catalog while retaining compatible progress.
+  ///
+  /// Existing counters are kept for metrics still declared by [nextCatalog],
+  /// and already-earned IDs remain earned while they still exist. Newly added
+  /// achievements are evaluated immediately, so downloaded or seasonal
+  /// catalogs can become active without losing the player's existing stats.
+  /// Returns the achievements newly unlocked by the replacement.
+  List<AchievementUnlocked> replaceCatalog(AchievementCatalog nextCatalog) {
+    _metrics.removeWhere((metric, _) => !nextCatalog.metrics.contains(metric));
+    for (final metric in nextCatalog.metrics) {
+      final value = _metrics[metric];
+      if (value != null) {
+        _metrics[metric] = value.clamp(
+          0,
+          nextCatalog.maxTargetByMetric[metric]!,
+        );
       }
     }
-    return List.unmodifiable(unlockedNow);
+    _unlocked.removeWhere((id) => !nextCatalog.byId.containsKey(id));
+    _catalog = nextCatalog;
+    return _evaluate();
   }
 
   /// Reads a safe progress snapshot for an achievement.
@@ -80,7 +90,12 @@ class AchievementTracker {
         for (final requirement in definition.requirements)
           requirement.metric: _metrics[requirement.metric] ?? 0,
       }),
+      targets: Map.unmodifiable({
+        for (final requirement in definition.requirements)
+          requirement.metric: requirement.target,
+      }),
       unlocked: _unlocked.contains(achievementId),
+      completion: _completion(definition),
     );
   }
 
@@ -91,6 +106,40 @@ class AchievementTracker {
     'unlocked': List<String>.unmodifiable(_unlocked),
   };
 
+  List<AchievementUnlocked> _evaluate() {
+    final unlockedNow = <AchievementUnlocked>[];
+    for (final achievement in catalog.achievements) {
+      if (_unlocked.contains(achievement.id)) continue;
+      final satisfied = achievement.requirements.map(
+        (requirement) =>
+            (_metrics[requirement.metric] ?? 0) >= requirement.target,
+      );
+      final complete = achievement.mode == AchievementRequirementMode.all
+          ? satisfied.every((value) => value)
+          : satisfied.any((value) => value);
+      if (!complete) continue;
+      _unlocked.add(achievement.id);
+      final event = AchievementUnlocked(achievement);
+      unlockedNow.add(event);
+      for (final listener in List.of(_listeners)) {
+        listener(event);
+      }
+    }
+    return List.unmodifiable(unlockedNow);
+  }
+
+  double _completion(AchievementDefinition achievement) {
+    final fractions = achievement.requirements.map((requirement) {
+      final current = _metrics[requirement.metric] ?? 0;
+      return (current / requirement.target).clamp(0.0, 1.0);
+    });
+    if (achievement.mode == AchievementRequirementMode.any) {
+      return fractions.reduce((a, b) => a > b ? a : b);
+    }
+    final total = fractions.fold<double>(0, (sum, fraction) => sum + fraction);
+    return total / achievement.requirements.length;
+  }
+
   void _restore(Object? raw) {
     if (raw is! Map || raw['version'] != 1) return;
     final rawMetrics = raw['metrics'];
@@ -98,12 +147,7 @@ class AchievementTracker {
       for (final metric in catalog.metrics) {
         final value = rawMetrics[metric];
         if (value is int && value >= 0) {
-          final maxTarget = catalog.achievements
-              .expand((item) => item.requirements)
-              .where((item) => item.metric == metric)
-              .map((item) => item.target)
-              .reduce((a, b) => a > b ? a : b);
-          _metrics[metric] = value.clamp(0, maxTarget);
+          _metrics[metric] = value.clamp(0, catalog.maxTargetByMetric[metric]!);
         }
       }
     }
@@ -116,9 +160,13 @@ class AchievementTracker {
     // Recompute completed goals from validated metric counters. An edited
     // save cannot award IDs whose requirements are not actually satisfied.
     for (final achievement in catalog.achievements) {
-      if (achievement.requirements.every(
+      final satisfied = achievement.requirements.map(
         (item) => (_metrics[item.metric] ?? 0) >= item.target,
-      )) {
+      );
+      final complete = achievement.mode == AchievementRequirementMode.all
+          ? satisfied.every((value) => value)
+          : satisfied.any((value) => value);
+      if (complete) {
         _unlocked.add(achievement.id);
       } else {
         _unlocked.remove(achievement.id);

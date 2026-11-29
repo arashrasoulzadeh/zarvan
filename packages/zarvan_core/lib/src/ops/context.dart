@@ -68,6 +68,8 @@ class OpContext {
     this.imageCodec,
     this.docsRoot,
     this.onProgress,
+    this.databaseKey,
+    this.databaseKeyProvider,
   }) : lockOwner = lockOwner ?? _defaultOwner(),
        files = files ?? const DiskFiles(),
        clock = clock ?? DateTime.now,
@@ -120,6 +122,21 @@ class OpContext {
   /// Absolute path to the engine's `docs/` tree for `engine.docs`. Null falls
   /// back to the curated package-bundled markdown (then the published site URL).
   final String? docsRoot;
+
+  /// Base64url 256-bit project key for encrypted `db.*` operations.
+  /// This value is never returned to a caller or written to operation logs.
+  final String? databaseKey;
+
+  /// Reads a project-specific key on demand (used when MCP opens projects).
+  final String? Function(ProjectRoot? project)? databaseKeyProvider;
+
+  /// The active key, resolved for the currently open project when possible.
+  String? get activeDatabaseKey =>
+      databaseKeyProvider?.call(project) ?? databaseKey;
+
+  /// Keeps encrypted destructive previews stable across the confirmation call.
+  /// Values are ciphertext only and live for this CLI/MCP context.
+  final Map<String, String> pendingDatabaseSnapshots = {};
 
   /// Default progress sink (tests). Prefer the Zone-scoped sink installed by
   /// [OperationRegistry.call] so concurrent HTTP calls stay isolated.

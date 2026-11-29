@@ -29,6 +29,31 @@ void main() {
     expect(tools..sort(), [for (final o in served) o.name]..sort());
   });
 
+  test('database operations expose discoverable MCP schemas', () async {
+    final session = McpSession(registry, OpContext());
+    final tools = <String, Map>{};
+    String? cursor;
+    do {
+      final page =
+          await session.dispatch('tools/list', {
+                if (cursor != null) 'cursor': cursor,
+              })
+              as Map;
+      for (final item in (page['tools'] as List).cast<Map>()) {
+        tools[item['name'] as String] = item;
+      }
+      cursor = page['nextCursor'] as String?;
+    } while (cursor != null);
+    expect(
+      tools.keys,
+      containsAll(['db.key_status', 'db.get', 'db.find', 'db.upsert']),
+    );
+    expect(
+      (tools['db.insert']!['inputSchema'] as Map)['required'],
+      containsAll(['collection', 'document']),
+    );
+  });
+
   test('every served operation has a REST path in the OpenAPI document', () {
     final paths = (openApiFor(served)['paths'] as Map).keys.toSet();
     expect(paths, {for (final o in served) '/v1/${o.group}/${o.verb}'});

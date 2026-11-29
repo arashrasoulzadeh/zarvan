@@ -103,6 +103,7 @@ nav:
       - Overview: packages.md
       - zarvan_core: packages/zarvan_core.md
       - zarvan_schema: packages/zarvan_schema.md
+      - zarvan_database: packages/zarvan_database.md
       - zarvan_flutter: packages/zarvan_flutter.md
       - zarvan_platformer: packages/zarvan_platformer.md
       - zarvan_strategy: packages/zarvan_strategy.md
@@ -142,6 +143,7 @@ nav:
       - "9 · Build a Flutter quiz app": tutorials/09-flutter-quiz-app.md
   - Studio:
       - User guide: studio/user-guide.md
+      - UX rework: studio/rework.md
       - Build your first level: studio/first-level.md
       - Design and decisions: studio/design.md
       - Open work: studio/studio.md
@@ -154,6 +156,7 @@ nav:
       - Writing games with less code: concepts/authoring.md
       - Content as data: concepts/content-as-data.md
       - Localization: concepts/localization.md
+      - Audio: concepts/audio.md
       - Settings and accessibility: concepts/settings.md
       - Idle games: concepts/idle-games.md
       - Quiz games: concepts/quiz-games.md

@@ -225,6 +225,7 @@ OpContext contextFromArgs(
     allowProjectSwitch: !((r['http'] as bool) && project != null),
     imageCodec: const PackageImageCodec(),
     docsRoot: docsRoot,
+    databaseKeyProvider: readDatabaseKey,
   );
 }
 

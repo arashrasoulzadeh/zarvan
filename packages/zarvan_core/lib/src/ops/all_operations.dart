@@ -1,6 +1,7 @@
 import 'groups/animation_ops.dart';
 import 'groups/asset_ops.dart';
 import 'groups/engine_ops.dart';
+import 'groups/database_ops.dart';
 import 'groups/graph_ops.dart';
 import 'groups/i18n_ops.dart';
 import 'groups/idle_ops.dart';
@@ -27,6 +28,7 @@ OperationRegistry buildRegistry({ProposalFinisher? finisher}) {
   late final OperationRegistry registry;
   final ops = <Operation>[
     ...engineOperations(() => registry),
+    ...databaseOperations(),
     ...projectOperations(),
     ...levelReadOperations(),
     ...assetOperations(),

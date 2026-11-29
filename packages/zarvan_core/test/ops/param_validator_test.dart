@@ -51,6 +51,20 @@ void main() {
       expect(r, {'a': 7});
     });
 
+    test('required JSON values can explicitly be null', () {
+      expect(
+        coerce(
+          const [Param('value', ParamType.json, required: true)],
+          {'value': null},
+        ),
+        {'value': null},
+      );
+      expect(
+        problems(const [Param('value', ParamType.json, required: true)], {}),
+        ['"value" is required'],
+      );
+    });
+
     test('arrays coerce their items, objects and json pass through', () {
       final r = coerce(
         const [

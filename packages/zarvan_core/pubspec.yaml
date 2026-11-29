@@ -18,6 +18,14 @@ dependencies:
       url: https://github.com/arashrasoulzadeh/zarvan.git
       path: packages/zarvan_schema
       ref: main
+  # Self-referencing upstream package for the shared db.* operation group.
+  # Keep the Git ref aligned with generated games; pubspec_overrides.yaml
+  # resolves this to the local sibling during monorepo development.
+  zarvan_database:
+    git:
+      url: https://github.com/arashrasoulzadeh/zarvan.git
+      path: packages/zarvan_database
+      ref: main
   path: ^1.9.0
   # For TmxImport (Tiled .tmx/.tsx -> TileMap) -- a standard, minimal
   # XML parser rather than hand-rolling one for a real interchange

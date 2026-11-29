@@ -5,6 +5,7 @@ ZARVAN is a set of small Dart/Flutter packages on a **directed acyclic dependenc
 ```mermaid
 flowchart LR
     schema[zarvan_schema] --> core[zarvan_core]
+    database[zarvan_database] --> core[zarvan_core]
     core --> flutter[zarvan_flutter]
     flutter --> platformer[zarvan_platformer]
     flutter --> strategy[zarvan_strategy]
@@ -21,6 +22,7 @@ flowchart LR
 | Package | Audience | What it gives you | Runtime |
 |---|---|---|---|
 | [`zarvan_core`](packages/zarvan_core.md) | Developers, agents | The engine: ECS, physics primitives, `TileMap`, content DSL, the `WorldView`/`Behavior` agent API, the turn-based rules (turn clock, orders, navigation, combat, fog of war), idle-game rules, and the operation registry. | Pure Dart, no Flutter |
+| [`zarvan_database`](packages/zarvan_database.md) | Developers, game makers, agents | Portable JSON document collections, stable IDs, indexed exact-value queries, serialized transactions, schema migrations, injected storage adapters, and optional AES-GCM encryption. It does not use SQLite. | Pure Dart, no Flutter |
 | [`zarvan_schema`](packages/zarvan_schema.md) | Tool builders, agents | Hand-written component schemas used by the CLI and Studio to validate content. | Pure Dart |
 | [`zarvan_flutter`](packages/zarvan_flutter.md) | Developers | The Flutter shell: `Game`/`Scene`, sprites, camera, lighting, input, audio, save/load. No gameplay logic. | Flutter |
 | [`zarvan_platformer`](packages/zarvan_platformer.md) | Developers | Gravity, jump, tile/platform collision, combat, patrol/follow AI, animation. | Flutter |
@@ -41,6 +43,7 @@ Every package has its own page: click its name in the table.
 | I am building… | Depend on |
 |---|---|
 | A headless simulation or test harness | `zarvan_core` |
+| Game catalogs, save documents, or local structured data | `zarvan_database` |
 | A platformer | `zarvan_platformer` (brings core and flutter) |
 | A turn-based strategy game | `zarvan_strategy` |
 | An idle game | `zarvan_idle` |

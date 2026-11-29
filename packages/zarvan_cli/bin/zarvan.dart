@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:args/command_runner.dart';
 import 'package:zarvan_cli/src/create_command.dart';
+import 'package:zarvan_cli/src/database_command.dart';
 import 'package:zarvan_cli/src/idle_command.dart';
 import 'package:zarvan_cli/src/lint_command.dart';
 import 'package:zarvan_cli/src/ops_cli.dart';
@@ -24,6 +25,7 @@ Future<void> main(List<String> arguments) async {
         ..addCommand(BuildReleaseCommand())
         ..addCommand(IdleCommand())
         ..addCommand(StudioCommand());
+  runner.addCommand(DatabaseCommand());
 
   addOperationCommands(runner, buildRegistry());
 

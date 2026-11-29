@@ -12,10 +12,12 @@ It does not by itself imply an integrated hosted AI model or service.
 
 | Package | Responsibility | Internal dependencies |
 | --- | --- | --- |
-| [zarvan_core](packages/zarvan_core/README.md) | Entities, components, systems, world serialization, collision primitives, tile data, content loading, behavior API | `zarvan_schema` |
+| [zarvan_core](packages/zarvan_core/README.md) | Entities, components, systems, world serialization, collision primitives, tile data, content loading, behavior API and shared database operations | `zarvan_schema`, `zarvan_database` |
 | [zarvan_schema](packages/zarvan_schema/README.md) | Component schema definitions and validation | None |
+| [zarvan_database](packages/zarvan_database/README.md) | Pure-Dart JSON document storage, transactions, indexes, migrations, and optional encryption | `cryptography` |
 | [zarvan_flutter](packages/zarvan_flutter/README.md) | Game/scene lifecycle, rendering, camera, input, audio, save/load integration | `zarvan_core` |
 | [zarvan_platformer](packages/zarvan_platformer/README.md) | Gravity, jumping, platform/tile resolution, combat, character helpers and animation | `zarvan_core`, `zarvan_flutter` |
+| [zarvan_achievements](packages/zarvan_achievements/README.md) | Validated, data-driven achievement catalogs, progress tracking, unlock notifications, and portable save state | None |
 | [zarvan_strategy](packages/zarvan_strategy/README.md) | One-call wiring and unit spawning for turn-based strategy (rules live in `zarvan_core/lib/src/turn/`) | `zarvan_core`, `zarvan_flutter` |
 | [zarvan_cli](packages/zarvan_cli/README.md) | Game scaffolding, dependency upgrades, content validation and asset packing | `zarvan_core`, `zarvan_schema` |
 | [zarvan_idle](packages/zarvan_idle/README.md) | Idle game widgets and session | `zarvan_core`, `zarvan_flutter` |
@@ -67,6 +69,11 @@ registration and `toJson`/`fromJson` support in their owning package.
 Extend gameplay with components, systems, helpers, and behaviors. Public
 library exports and package READMEs describe the supported entry points;
 files under `lib/src/` contain implementation details.
+
+`zarvan_achievements` is a standalone Dart package. Games provide trusted
+metric updates and save its JSON state alongside their own progression; its
+catalog format never evaluates executable content. Online rewards still need
+server-side validation because client-held save data is not an authority.
 
 ## Documentation
 

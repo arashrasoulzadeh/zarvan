@@ -22,8 +22,9 @@ made explicitly (see the "Remove root sample app" commit).
 
 | Package | What | Depends on |
 |---|---|---|
-| `packages/zarvan_core` | Genre-general ECS, `TileMap` data, content DSL, agent API. Pure Dart, no Flutter. | `zarvan_schema` |
+| `packages/zarvan_core` | Genre-general ECS, `TileMap` data, content DSL, agent API, and shared database operations. Pure Dart, no Flutter. | `zarvan_schema`, `zarvan_database` |
 | `packages/zarvan_schema` | Shared component schemas and validation. Pure Dart. | none |
+| `packages/zarvan_database` | Portable JSON document database: injected storage, indexed exact-value queries, transactions, schema migrations, and optional AES-GCM encryption. Pure Dart. | `cryptography` |
 | `packages/zarvan_flutter` | Rendering, input, camera, audio, save/load. | `zarvan_core` |
 | `packages/zarvan_platformer` | Platformer-genre gameplay: gravity, jump, tile/platform collision, spawn helpers, patrol/follow behaviors, movement animation. | `zarvan_core`, `zarvan_flutter` |
 | `packages/zarvan_strategy` | Turn-based strategy assembly: `installStrategySystems`, `spawnStrategyUnit`. Rules/data live in `zarvan_core/lib/src/turn/`. | `zarvan_core`, `zarvan_flutter` |
@@ -35,8 +36,10 @@ made explicitly (see the "Remove root sample app" commit).
 | `packages/zarvan_studio` | Desktop editor for levels, graphs and assets. | `zarvan_core`, `zarvan_schema`, `zarvan_flutter`, `zarvan_platformer` |
 | `packages/zarvan_eye` | Flutter-free Dart client for Eye analytics: sessions, identity, batching and retries. | none |
 
-**Dependency direction is a one-way DAG: `zarvan_core` → `zarvan_flutter`
-→ `zarvan_platformer`.** Nothing may depend "backward" up this chain.
+**Dependency direction is a one-way DAG:** `zarvan_schema` and
+`zarvan_database` are foundational; `zarvan_core` depends on them, and the
+Flutter shell and genre packages depend only on the packages they assemble.
+Nothing may depend "backward" up this graph.
 This bit us once already: `TileMap` was briefly moved into
 `zarvan_platformer` (it looked platformer-specific), but
 `zarvan_flutter`'s tile *renderer* needs the type to draw tiles at all —

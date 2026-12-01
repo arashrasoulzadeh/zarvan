@@ -89,12 +89,12 @@ void installPlatformerSystems(
     world.addSystem(LedgeGrabSystem(p));
   }
   world.addSystem(DashSystem());
+  world.addSystem(ProjectileSystem());
   world.addSystem(CollisionSystem());
   world.addSystem(HealthSystem());
   world.addSystem(HitstunSystem());
   world.addSystem(HealthHudSystem());
   world.addSystem(HitFlashSystem());
-  world.addSystem(ProjectileSystem());
   world.addSystem(AttackSystem());
   if (includeAnimation) {
     world.addSystem(FacingSystem());

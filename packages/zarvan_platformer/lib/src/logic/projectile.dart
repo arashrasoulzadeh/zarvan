@@ -5,6 +5,8 @@ import 'package:zarvan_core/zarvan_core.dart';
 /// projectile-specific about motion itself), expires after
 /// [lifetimeSeconds] (`ProjectileSystem`), and deals [damage] to
 /// whatever it hits other than [owner] (`installProjectileDamage`).
+/// `ProjectileSystem` checks the swept path between ticks so a fast
+/// projectile cannot pass through a small target without a collision event.
 ///
 /// **Not handled**: colliding with solid level geometry (a wall, a
 /// tile) — a projectile flies through walls unless a game adds its own
@@ -19,6 +21,11 @@ class Projectile {
   double lifetimeSeconds;
   double elapsed;
 
+  /// Last position checked by `ProjectileSystem`'s swept-hit detection.
+  /// Runtime-only; after loading a save the next movement step starts a new
+  /// sweep from the projectile's current position.
+  Position? previousPosition;
+
   /// The entity that fired this projectile, if any — excluded from
   /// `installProjectileDamage`'s hit-detection so a projectile can't
   /// immediately damage its own shooter on spawn.
@@ -29,6 +36,7 @@ class Projectile {
     this.lifetimeSeconds = 3,
     this.elapsed = 0,
     this.owner,
+    this.previousPosition,
   });
 
   Map<String, dynamic> toJson() => {

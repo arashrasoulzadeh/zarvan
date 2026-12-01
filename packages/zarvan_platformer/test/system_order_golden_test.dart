@@ -40,12 +40,12 @@ void main() {
     'ladder',
     'ledgeGrab',
     'dash',
+    'projectile',
     'collision',
     'health',
     'hitstun',
     'healthHud',
     'hitFlash',
-    'projectile',
     'attack',
   ];
   const animation = [
@@ -85,5 +85,6 @@ void main() {
     final order = _order(behaviors: true, animation: true);
     expect(order.indexOf('jump'), greaterThan(order.indexOf('tileCollision')));
     expect(order.indexOf('movement'), lessThan(order.indexOf('collision')));
+    expect(order.indexOf('projectile'), lessThan(order.indexOf('collision')));
   });
 }

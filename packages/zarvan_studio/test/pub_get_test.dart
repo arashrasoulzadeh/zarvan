@@ -109,6 +109,8 @@ void main() {
         ),
       ),
     );
+    await tester.tap(find.byKey(const Key('project-tools')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('project-pub-get')));
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 100)),

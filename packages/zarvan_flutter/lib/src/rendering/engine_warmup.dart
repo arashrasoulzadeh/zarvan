@@ -38,7 +38,13 @@ class EngineWarmup {
     }
     final effects = world.componentsOf<ShaderEffect>();
     for (var i = 0; i < effects.length; i++) {
-      final kind = effects.denseAt(i).kind;
+      final effect = effects.denseAt(i);
+      final asset = effect.shaderAsset;
+      if (asset != null) {
+        needs.add('effect-asset:$asset');
+        continue;
+      }
+      final kind = effect.kind;
       if (EffectShader.forAnyKind(kind) != null) needs.add('effect:$kind');
     }
     return needs;
@@ -97,6 +103,12 @@ class EngineWarmup {
               'effects',
               EffectShader.forAnyKind(need.substring(7))!.warmUp,
               EffectShader.forAnyKind(need.substring(7))!.shader,
+            ),
+          for (final need in needs.where((n) => n.startsWith('effect-asset:')))
+            (
+              'effects',
+              EffectShader.forAsset(need.substring(13)).warmUp,
+              EffectShader.forAsset(need.substring(13)).shader,
             ),
         ];
     for (var i = 0; i < steps.length; i++) {

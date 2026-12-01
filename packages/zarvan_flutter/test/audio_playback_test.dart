@@ -123,6 +123,33 @@ void main() {
     await Future<void>.delayed(const Duration(milliseconds: 10));
   });
 
+  test('crossfade and fade-out ramp volume over time', () async {
+    final audio = AudioManager();
+    await audio.crossfadeMusic(
+      'tone.wav',
+      duration: const Duration(milliseconds: 60),
+      volume: 0.6,
+    );
+
+    final musicVolumes = calls
+        .where((c) => c.method == 'setVolume')
+        .map((c) => ((c.arguments as Map)['volume'] as num).toDouble())
+        .toList();
+    expect(musicVolumes, contains(0.6));
+    expect(musicVolumes.any((volume) => volume > 0 && volume < 0.6), isTrue);
+
+    calls.clear();
+    await audio.fadeMusicOut(duration: const Duration(milliseconds: 60));
+    final fadeVolumes = calls
+        .where((c) => c.method == 'setVolume')
+        .map((c) => ((c.arguments as Map)['volume'] as num).toDouble())
+        .toList();
+    expect(fadeVolumes, contains(0.0));
+    expect(fadeVolumes.any((volume) => volume > 0 && volume < 0.6), isTrue);
+    expect(calls.where((c) => c.method == 'stop'), isNotEmpty);
+    audio.dispose();
+  });
+
   test(
     'sound buses set mix volume and higher priority replaces a sound',
     () async {

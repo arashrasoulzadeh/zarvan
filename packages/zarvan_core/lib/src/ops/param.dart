@@ -85,7 +85,9 @@ class ParamValidator {
     }
     final out = <String, Object?>{};
     for (final p in _all) {
-      final has = raw.containsKey(p.name) && raw[p.name] != null;
+      final has =
+          raw.containsKey(p.name) &&
+          (raw[p.name] != null || (p.type == ParamType.json && p.required));
       if (!has) {
         if (p.required) {
           problems.add('"${p.name}" is required');

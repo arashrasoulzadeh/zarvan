@@ -39,7 +39,12 @@ EntityId spawnProjectile(
   world.componentsOf<Collider>().set(id, Collider(radius));
   world.componentsOf<Projectile>().set(
     id,
-    Projectile(damage: damage, lifetimeSeconds: lifetimeSeconds, owner: owner),
+    Projectile(
+      damage: damage,
+      lifetimeSeconds: lifetimeSeconds,
+      owner: owner,
+      previousPosition: Position(x, y),
+    ),
   );
   if (atlasId != null && spriteRegion != null) {
     world.componentsOf<Sprite>().set(id, Sprite(atlasId, spriteRegion));

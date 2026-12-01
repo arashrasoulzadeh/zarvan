@@ -225,6 +225,7 @@ OpContext contextFromArgs(
     allowProjectSwitch: !((r['http'] as bool) && project != null),
     imageCodec: const PackageImageCodec(),
     docsRoot: docsRoot,
+    databaseKeyProvider: readDatabaseKey,
   );
 }
 
@@ -235,8 +236,5 @@ RequestLog? _requestLog(
 }) {
   if (explicit != null) return RequestLog(explicit, level: level);
   if (project == null) return null;
-  return RequestLog(
-    '${project.root}/.studio/api-requests.jsonl',
-    level: level,
-  );
+  return RequestLog('${project.root}/.studio/api-requests.jsonl', level: level);
 }

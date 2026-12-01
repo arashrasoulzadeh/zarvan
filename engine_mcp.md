@@ -10,8 +10,9 @@
 - [x] Phase 6 (SSE streaming and cancellation left, see TODO.md) - `zarvan_api` server: JSON-RPC core, MCP session (initialize, ping, tools/list with pagination, tools/call, resources + templates, prompts/list stub), stdio transport, `--project/--read-only/--allow/--deny/--underscore-tool-names`, and HTTP (`--http`: `POST /mcp`, REST `/v1/<group>/<verb>`, `GET /v1/engine/operations`, `/v1/openapi.json`, `/v1/health`, `POST /rpc` with batches and `rpc.discover`; bearer token in `.studio/api-token` 0600, constant-time compare, Host check against DNS rebinding, body limit, `X-Request-Id`, `--allow-remote` gate) done (`packages/zarvan_api/lib/src`). Request log (`.studio/api-requests.jsonl`, rotated, no args/results), result-size limit (`too_large`) and rate/concurrency limits (429 + `Retry-After`) are done. Prompts (`build_level`, `fix_validation_problems`, `balance_idle_game`, in code with a stale-operation test) are done. `project://` resources and `project.read_file` done. `zarvan_api.yaml`, `Idempotency-Key`, CORS and the failed-auth delay are done. Still to do: SSE streaming, `Retry-After` for concurrency, logging levels.
 - [x] Phase 7 (partial) - `zarvan_api/test/parity_test.dart`: every served operation is an MCP tool and a REST path, Flutter-only ones (`release.build`, `project.create`, `project.upgrade`) are declared but CLI-only; CLI parity is `zarvan_cli/test/ops_cli_test.dart`. `zarvan_api/test/e2e_test.dart` walks the whole agent workflow (open, create, edit, validate, world.build/step/query, destructive preview + confirmation, undo). Generated reference `docs/reference/operations.md` with a drift test is done. Still to do: a generated per-transport quick-start page.
 
+- [x] Phase 8 - `zarvan_database` is a standalone pure-Dart JSON document package (no SQLite); `zarvan_core` exposes `db.*` operations to the generated CLI and MCP/HTTP registry. `zarvan db keygen` creates a per-project AES-256 key in ignored `.env`; encrypted database changes use the normal preview/undo pipeline. Secret values are never returned by an operation.
 
-Status: **implemented through phase 7**; the remaining items are in `TODO.md` under "Operation registry and agent API". Three rounds of decisions are recorded below; nothing is left open. The text below is the original specification and is kept as the design record; where the progress log says otherwise (for example prompts live in code, `level.lint` render is `includeRender` + `pngBase64` via injected `ImageCodec`, the world sandbox's `world.*` take `ticks`/`dt`), the progress log and the code win.
+Status: **implemented through phase 8**; remaining transport work is tracked in `TODO.md` under "Operation registry and agent API". The text below is the original specification and is kept as the design record; where the progress log says otherwise, the progress log and code win.
 
 ## Goal
 
@@ -34,10 +35,9 @@ Consequences for the design:
 1. **One operation registry is the source of truth.** Each operation is declared once: name, summary, long description,
    input schema, output schema, errors, examples, whether it reads or writes, and a handler that calls `zarvan_core`.
 2. **The CLI and the API are both generated from / bound to that registry.** A `zarvan <group> <op>` command exists
-   for every operation, and the MCP tool and HTTP route for it exist too. Where does the registry live so the CLI can use
-   it without depending on `zarvan_api`? Proposal: the registry and handlers live in **`zarvan_core`** (pure Dart, the
-   `zarvan_core_ops.dart` entry, like `zarvan_core_idle.dart`); `zarvan_cli` binds them to commands and `zarvan_api` binds
-   them to MCP/HTTP. (Keeps the package DAG one-way: `zarvan_core` -> everything else.)
+   for every operation, and the MCP tool and HTTP route for it exist too. The registry and handlers live in
+   **`zarvan_core`** (`zarvan_core_ops.dart`); `zarvan_cli` binds them to commands and `zarvan_api` binds them to MCP/HTTP.
+   Core depends only on upstream packages, including the pure-Dart `zarvan_database` package.
 3. **A parity test** enumerates the registry and fails if any operation lacks a CLI command, an MCP tool or an HTTP route,
    or if the CLI has an operation the registry does not know. Docs for the three surfaces are generated from the registry.
 
@@ -153,6 +153,7 @@ add/remove/move entity, set field/layer, paint/fill tiles, diff, merge, export, 
 `prefab.*` - `graph.*` (list, read, validate, compile, add/remove node/edge) - `schema.*` (components, fields, docs) -
 `world.*` (snapshot, patch, validate; headless, data only) - `idle.*` (validate, simulate, state, buy plan) -
 `strategy.*` (rules data, turn state) - `asset.*` (index, atlas regions, pack) - `i18n.*` (catalogs, keys) -
+`db.*` (encrypted database setup/status, collection listing, document CRUD, query, import/export) -
 `save.*` (encode/decode codes, migrate) - `release.*` (plan, build-release dry-run) - `engine.*` (version, capabilities,
 operation catalogue) - `undo.*` (list, undo, redo).
 
@@ -195,7 +196,7 @@ package phase by phase. Names are final unless marked *(suggested)*. Where an ex
 
 ## A. Packages, dependencies and files
 
-Dependency direction stays one-way: `zarvan_schema` -> `zarvan_core` -> (`zarvan_cli`, `zarvan_api`). `zarvan_api` depends on
+Dependency direction stays one-way: `zarvan_schema` and `zarvan_database` -> `zarvan_core` -> (`zarvan_cli`, `zarvan_api`). `zarvan_api` depends on
 `zarvan_core` (and `zarvan_schema` transitively) and **not** on Flutter or `zarvan_cli`. `zarvan_cli` depends on `zarvan_core`.
 
 ### A.1 In `packages/zarvan_core/lib/` (the registry; pure Dart, web-safe except where noted)
@@ -1791,7 +1792,7 @@ Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
 ## Z. Rationale for the less obvious decisions (so they are not re-litigated)
 
 - **Registry in `zarvan_core`, not in `zarvan_api`:** the CLI must bind to it without depending on a server package, and the package DAG
-  (`zarvan_schema -> zarvan_core -> everything else`) must stay one-way (CLAUDE.md).
+  (`zarvan_schema` / `zarvan_database` -> `zarvan_core` -> CLI/API) must stay one-way (CLAUDE.md).
 - **One project per server run:** an agent that can name any path can touch any folder; a single root plus the path sandbox bounds the damage
   and makes the undo log and locks unambiguous.
 - **Confirmation tokens instead of a plain `apply:true`:** a preview and the later apply can be separated by minutes and by other writers; the

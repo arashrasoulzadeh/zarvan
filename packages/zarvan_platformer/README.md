@@ -439,7 +439,9 @@ cover (a thrown grenade, a boss's telegraphed shot):
   the whole world. Required for `Weapon` to actually deal damage on
   hit — `AttackSystem` only spawns the hitbox/projectile itself,
   matching this package's "damage is an explicit call, not automatic"
-  convention.
+  convention. `ProjectileSystem` sweeps each projectile's path between
+  ticks, so a fast projectile cannot skip over a small target. Solid
+  tile/wall hits remain game-specific.
 
 ### Multi-hit melee combo chains
 

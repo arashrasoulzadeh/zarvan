@@ -135,40 +135,105 @@ void main() {
     expect(button.onPressed, isNull);
   });
 
-  testWidgets(
-    'the preview scrolls horizontally and vertically when the level is larger than the view',
-    (tester) async {
-      final big = {
-        'entities': [
-          {
-            'name': 'far',
-            'components': {
-              'position': {'x': 900.0, 'y': 700.0},
-            },
+  testWidgets('canvas zoom controls clamp scale and pan mode is discoverable', (
+    tester,
+  ) async {
+    final big = {
+      'entities': [
+        {
+          'name': 'far',
+          'components': {
+            'position': {'x': 900.0, 'y': 700.0},
           },
-        ],
-      };
-      final path = write('big.json', jsonEncode(big));
-      await tester.pumpWidget(
-        MaterialApp(home: LevelScreen(levelPath: path, autosaveInterval: null)),
-      );
+        },
+      ],
+    };
+    final path = write('big.json', jsonEncode(big));
+    await tester.pumpWidget(
+      MaterialApp(home: LevelScreen(levelPath: path, autosaveInterval: null)),
+    );
 
-      final scrollables = find.ancestor(
-        of: find.byKey(const Key('level-canvas')),
-        matching: find.byType(Scrollable),
-      );
-      final states = tester.stateList<ScrollableState>(scrollables).toList();
-      expect(
-        states.map((s) => s.widget.axis),
-        containsAll([Axis.vertical, Axis.horizontal]),
-      );
-      for (final state in states) {
-        expect(
-          state.position.maxScrollExtent,
-          greaterThan(0),
-          reason: 'the ${state.widget.axis} view has somewhere to scroll',
-        );
-      }
-    },
-  );
+    final viewer = tester.widget<InteractiveViewer>(
+      find.byKey(const Key('level-canvas-viewer')),
+    );
+    expect(viewer.panEnabled, isFalse);
+    expect(viewer.minScale, 0.25);
+    expect(viewer.maxScale, 2.5);
+    expect(find.byKey(const Key('level-pan-mode')), findsOneWidget);
+    expect(find.byKey(const Key('level-zoom-fit')), findsOneWidget);
+    expect(find.text('100%'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('level-zoom-in')));
+    await tester.pump();
+    expect(
+      viewer.transformationController!.value.getMaxScaleOnAxis(),
+      closeTo(1.25, 1e-9),
+    );
+    await tester.tap(find.byKey(const Key('level-zoom-fit')));
+    await tester.pump();
+    expect(
+      viewer.transformationController!.value.getMaxScaleOnAxis(),
+      lessThanOrEqualTo(1),
+    );
+    await tester.tap(find.byKey(const Key('level-pan-mode')));
+    await tester.pump();
+    expect(
+      tester
+          .widget<InteractiveViewer>(
+            find.byKey(const Key('level-canvas-viewer')),
+          )
+          .panEnabled,
+      isTrue,
+    );
+    final beforePan = viewer.transformationController!.value.clone();
+    await tester.drag(
+      find.byKey(const Key('level-canvas-viewer')),
+      const Offset(48, 32),
+    );
+    await tester.pump();
+    expect(
+      viewer.transformationController!.value.getTranslation().x,
+      isNot(beforePan.getTranslation().x),
+    );
+  });
+
+  testWidgets('palette and inspector panes resize and collapse independently', (
+    tester,
+  ) async {
+    final path = write('level.json', jsonEncode(_level()));
+    await tester.pumpWidget(MaterialApp(home: LevelScreen(levelPath: path)));
+
+    expect(tester.getSize(find.byKey(const Key('palette-pane'))).width, 200);
+    expect(tester.getSize(find.byKey(const Key('inspector-pane'))).width, 300);
+
+    await tester.drag(
+      find.byKey(const Key('palette-resize-handle')),
+      const Offset(32, 0),
+    );
+    await tester.pump();
+    expect(tester.getSize(find.byKey(const Key('palette-pane'))).width, 232);
+
+    await tester.tap(find.byKey(const Key('palette-collapse')));
+    await tester.pump();
+    expect(tester.getSize(find.byKey(const Key('palette-pane'))).width, 44);
+    expect(find.byKey(const Key('palette-search')), findsNothing);
+    await tester.tap(find.byKey(const Key('palette-expand')));
+    await tester.pump();
+    expect(tester.getSize(find.byKey(const Key('palette-pane'))).width, 232);
+
+    await tester.drag(
+      find.byKey(const Key('inspector-resize-handle')),
+      const Offset(-40, 0),
+    );
+    await tester.pump();
+    expect(tester.getSize(find.byKey(const Key('inspector-pane'))).width, 332);
+
+    await tester.tap(find.byKey(const Key('inspector-collapse')));
+    await tester.pump();
+    expect(tester.getSize(find.byKey(const Key('inspector-pane'))).width, 44);
+    expect(find.text('Select an entity to edit its properties.'), findsNothing);
+    await tester.tap(find.byKey(const Key('inspector-expand')));
+    await tester.pump();
+    expect(tester.getSize(find.byKey(const Key('inspector-pane'))).width, 332);
+  });
 }

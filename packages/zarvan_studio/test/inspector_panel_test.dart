@@ -47,6 +47,10 @@ void main() {
     File(path).writeAsStringSync(jsonEncode(_level()));
     await tester.pumpWidget(MaterialApp(home: LevelScreen(levelPath: path)));
     await selectPlayer(tester);
+    await tester.ensureVisible(
+      find.byKey(const Key('field-pushable.pushSpeed')),
+    );
+    await tester.pumpAndSettle();
 
     expect(find.byKey(const Key('component-position')), findsOneWidget);
     expect(find.byKey(const Key('field-position.x')), findsOneWidget);

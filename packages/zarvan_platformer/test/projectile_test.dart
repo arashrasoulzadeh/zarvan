@@ -9,8 +9,8 @@ World _buildWorld() {
   registerFlutterComponents(world);
   registerPlatformerComponents(world);
   world.addSystem(MovementSystem());
-  world.addSystem(CollisionSystem());
   world.addSystem(ProjectileSystem());
+  world.addSystem(CollisionSystem());
   return world;
 }
 
@@ -91,6 +91,33 @@ void main() {
       },
     );
 
+    test('a fast projectile hits a target it crosses between ticks', () {
+      final world = _buildWorld();
+      installProjectileDamage(world);
+
+      final target = world.spawn();
+      world.componentsOf<Position>().set(target, Position(50, 0));
+      world.componentsOf<Velocity>().set(target, Velocity(0, 0));
+      world.componentsOf<Collider>().set(target, Collider(3));
+      world.componentsOf<Health>().set(target, Health(current: 50, max: 50));
+
+      final projectile = spawnProjectile(
+        world,
+        x: 0,
+        y: 0,
+        vx: 1000,
+        vy: 0,
+        radius: 2,
+        damage: 15,
+      );
+
+      // It ends at x=100, past this target's 10px combined diameter.
+      world.step(0.1);
+
+      expect(world.componentsOf<Position>().get(projectile), isNull);
+      expect(world.componentsOf<Health>().get(target)!.current, 35);
+    });
+
     test('a projectile never damages its own owner', () {
       final world = _buildWorld();
       installProjectileDamage(world);
@@ -162,7 +189,10 @@ void main() {
         world.componentsOf<Position>().set(target, Position(100, 0));
         world.componentsOf<Velocity>().set(target, Velocity(0, 0));
         world.componentsOf<Collider>().set(target, Collider(10));
-        world.componentsOf<Health>().set(target, Health(current: 100, max: 100));
+        world.componentsOf<Health>().set(
+          target,
+          Health(current: 100, max: 100),
+        );
 
         spawnProjectile(
           world,

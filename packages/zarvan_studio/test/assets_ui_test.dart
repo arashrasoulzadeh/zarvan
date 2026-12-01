@@ -462,6 +462,18 @@ void main() {
           ),
         );
 
+    Future<void> revealBrush(WidgetTester tester, String name) =>
+        tester.scrollUntilVisible(
+          find.byKey(Key('brush-$name')),
+          100,
+          scrollable: find
+              .descendant(
+                of: find.byKey(const Key('brush-panel')),
+                matching: find.byType(Scrollable),
+              )
+              .first,
+        );
+
     testWidgets(
       'a typed tile brush appears in the panel, stamps the level, and undoes in one step',
       (tester) async {
@@ -489,6 +501,8 @@ void main() {
         expect(find.byKey(const Key('brush-ledge')), findsOneWidget);
         expect(BrushStore(root.path).load().named('ledge'), isA<TileBrush>());
 
+        await revealBrush(tester, 'ledge');
+        await tester.pumpAndSettle();
         await tester.tap(find.byKey(const Key('brush-ledge')));
         await tester.pump();
         final canvas = tester.getTopLeft(find.byKey(const Key('level-canvas')));
@@ -560,6 +574,8 @@ void main() {
         await tester.enterText(find.byKey(const Key('prompt-field')), 'hero');
         await tester.tap(find.byKey(const Key('prompt-ok')));
         await tester.pumpAndSettle();
+        await revealBrush(tester, 'hero');
+        await tester.pumpAndSettle();
         expect(File('${root.path}/prefabs/hero.json').existsSync(), isTrue);
         expect(find.byKey(const Key('brush-hero')), findsOneWidget);
         expect(BrushStore(root.path).load().named('hero'), isA<PrefabBrush>());
@@ -586,6 +602,17 @@ void main() {
       );
       await openLevel(tester, root);
       expect(find.byKey(const Key('brush-old')), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('brush-delete-old')),
+        100,
+        scrollable: find
+            .descendant(
+              of: find.byKey(const Key('brush-panel')),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('brush-delete-old')));
       await tester.pump();
       expect(find.byKey(const Key('brush-old')), findsNothing);

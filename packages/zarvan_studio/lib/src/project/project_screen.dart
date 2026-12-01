@@ -24,6 +24,23 @@ import 'pub_get.dart';
 import 'git_panel.dart';
 import 'git_status.dart';
 
+enum _ProjectTool { gitChanges, refreshGit, getPackages, terminal }
+
+class _OpenDocument {
+  final String path;
+  GraphType newGraphType;
+  int jumpLine;
+  int jumpCharacter;
+  int revision = 0;
+
+  _OpenDocument(
+    this.path, {
+    this.newGraphType = GraphType.dialogue,
+    this.jumpLine = 0,
+    this.jumpCharacter = 0,
+  });
+}
+
 /// A project window: the file manager on the left, and the file you pick open on
 /// the right. Level files open in the level editor, and every other file opens in
 /// the code editor. Nothing is opened until you pick it, so the window starts empty.
@@ -58,11 +75,7 @@ class ProjectScreen extends StatefulWidget {
 
 class _ProjectScreenState extends State<ProjectScreen> {
   String? _open;
-
-  /// The kind of graph to create when the file just opened doesn't exist yet.
-  GraphType _newGraphType = GraphType.dialogue;
-  int _jumpLine = 0;
-  int _jumpCharacter = 0;
+  final List<_OpenDocument> _documents = [];
 
   /// Folders the designer has expanded. Empty at start, so the tree opens closed.
   final Set<String> _expanded = {};
@@ -118,22 +131,67 @@ class _ProjectScreenState extends State<ProjectScreen> {
     }
   });
 
+  void _openDocument(
+    String path, {
+    GraphType? newGraphType,
+    int? jumpLine,
+    int? jumpCharacter,
+  }) {
+    setState(() {
+      final index = _documents.indexWhere((entry) => entry.path == path);
+      if (index < 0) {
+        _documents.add(
+          _OpenDocument(
+            path,
+            newGraphType: newGraphType ?? GraphType.dialogue,
+            jumpLine: jumpLine ?? 0,
+            jumpCharacter: jumpCharacter ?? 0,
+          ),
+        );
+      } else if (jumpLine != null || jumpCharacter != null) {
+        final document = _documents[index];
+        document
+          ..jumpLine = jumpLine ?? document.jumpLine
+          ..jumpCharacter = jumpCharacter ?? document.jumpCharacter;
+        document.revision++;
+      }
+      _open = path;
+      _atlasOpen = null;
+      _assetsOpen = false;
+      _gitOpen = false;
+    });
+  }
+
+  void _selectDocument(String path) => setState(() {
+    _open = path;
+    _atlasOpen = null;
+  });
+
+  void _closeDocument(String path) {
+    setState(() {
+      final index = _documents.indexWhere((document) => document.path == path);
+      if (index < 0) return;
+      _documents.removeAt(index);
+      if (_open == path) {
+        _open = _documents.isEmpty
+            ? null
+            : _documents[(index - 1).clamp(0, _documents.length - 1).toInt()]
+                  .path;
+      }
+    });
+  }
+
   /// Opens the file a problem came from, then dismisses the problems panel.
   void _openProblem(ProjectProblem problem) {
-    setState(() {
-      _open = problem.file;
-      _jumpLine = 0;
-      _jumpCharacter = 0;
-      _problemsOpen = false;
-    });
+    _openDocument(problem.file);
+    setState(() => _problemsOpen = false);
   }
 
   /// Starts a new graph: opens the next free `graphs/graphN.json`. The file is
   /// created on the graph editor's first save, so abandoning it leaves nothing behind.
   void _newGraph(GraphType type) {
+    _openDocument(widget.project.nextGraphPath(), newGraphType: type);
     setState(() {
-      _newGraphType = type;
-      _open = widget.project.nextGraphPath();
       _problemsOpen = false;
       _filter = FileKind.all;
     });
@@ -157,11 +215,11 @@ class _ProjectScreenState extends State<ProjectScreen> {
   }
 
   void _openMatch(ProjectMatch match) {
-    setState(() {
-      _open = match.relativePath;
-      _jumpLine = match.line;
-      _jumpCharacter = match.character;
-    });
+    _openDocument(
+      match.relativePath,
+      jumpLine: match.line,
+      jumpCharacter: match.character,
+    );
   }
 
   @override
@@ -237,16 +295,18 @@ class _ProjectScreenState extends State<ProjectScreen> {
         appBar: AppBar(
           title: Text(p.basename(widget.project.root)),
           actions: [
-            IconButton(
-              key: const Key('project-assets'),
-              tooltip: StudioStrings.t('project.assets'),
-              onPressed: _toggleAssets,
-              icon: const Icon(Icons.perm_media_outlined),
+            Tooltip(
+              message: StudioStrings.t('project.assets'),
+              child: TextButton.icon(
+                key: const Key('project-assets'),
+                onPressed: _toggleAssets,
+                icon: const Icon(Icons.perm_media_outlined),
+                label: Text(StudioStrings.t('project.assets.short')),
+              ),
             ),
             PopupMenuButton<GraphType>(
               key: const Key('project-new-graph'),
               tooltip: StudioStrings.t('project.newGraph'),
-              icon: const Icon(Icons.account_tree_outlined),
               onSelected: _newGraph,
               itemBuilder: (_) => [
                 PopupMenuItem(
@@ -265,46 +325,76 @@ class _ProjectScreenState extends State<ProjectScreen> {
                   child: Text(StudioStrings.t('project.newGraph.stateMachine')),
                 ),
               ],
-            ),
-            IconButton(
-              key: const Key('project-git-refresh'),
-              tooltip: StudioStrings.t('project.gitRefresh'),
-              onPressed: _refreshGit,
-              icon: const Icon(Icons.source_outlined),
-            ),
-            IconButton(
-              key: const Key('project-git-panel'),
-              tooltip: StudioStrings.t('git.title'),
-              onPressed: _toggleGit,
-              icon: Icon(_gitOpen ? Icons.difference : Icons.difference_outlined),
-            ),
-            IconButton(
-              key: const Key('project-pub-get'),
-              tooltip: StudioStrings.t('project.pubGet'),
-              onPressed: _pubGet,
-              icon: const Icon(Icons.download_for_offline_outlined),
-            ),
-            IconButton(
-              key: const Key('project-terminal'),
-              tooltip: StudioStrings.t('terminal.title'),
-              onPressed: () => setState(() => _terminalOpen = !_terminalOpen),
-              icon: Icon(
-                _terminalOpen
-                    ? Icons.terminal
-                    : Icons.terminal_outlined,
+              child: SizedBox(
+                height: 48,
+                child: Center(
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.account_tree_outlined),
+                      const SizedBox(width: 8),
+                      Text(StudioStrings.t('project.newGraph.short')),
+                    ],
+                  ),
+                ),
               ),
             ),
-            IconButton(
-              key: const Key('project-problems'),
-              tooltip: StudioStrings.t('project.problems'),
-              onPressed: _toggleProblems,
-              icon: const Icon(Icons.rule),
+            Tooltip(
+              message: StudioStrings.t('project.problems'),
+              child: TextButton.icon(
+                key: const Key('project-problems'),
+                onPressed: _toggleProblems,
+                icon: const Icon(Icons.rule_outlined),
+                label: Text(StudioStrings.t('project.problems.short')),
+              ),
             ),
-            IconButton(
-              key: const Key('project-search'),
-              tooltip: StudioStrings.t('project.search'),
-              onPressed: _openSearch,
-              icon: const Icon(Icons.search),
+            Tooltip(
+              message: StudioStrings.t('project.search'),
+              child: TextButton.icon(
+                key: const Key('project-search'),
+                onPressed: _openSearch,
+                icon: const Icon(Icons.search),
+                label: Text(StudioStrings.t('project.search.short')),
+              ),
+            ),
+            PopupMenuButton<_ProjectTool>(
+              key: const Key('project-tools'),
+              tooltip: StudioStrings.t('project.tools'),
+              icon: const Icon(Icons.build_outlined),
+              onSelected: (tool) {
+                switch (tool) {
+                  case _ProjectTool.gitChanges:
+                    _toggleGit();
+                  case _ProjectTool.refreshGit:
+                    _refreshGit();
+                  case _ProjectTool.getPackages:
+                    _pubGet();
+                  case _ProjectTool.terminal:
+                    setState(() => _terminalOpen = !_terminalOpen);
+                }
+              },
+              itemBuilder: (_) => [
+                PopupMenuItem(
+                  key: const Key('project-git-panel'),
+                  value: _ProjectTool.gitChanges,
+                  child: Text(StudioStrings.t('project.gitChanges')),
+                ),
+                PopupMenuItem(
+                  key: const Key('project-git-refresh'),
+                  value: _ProjectTool.refreshGit,
+                  child: Text(StudioStrings.t('project.gitRefresh')),
+                ),
+                PopupMenuItem(
+                  key: const Key('project-pub-get'),
+                  value: _ProjectTool.getPackages,
+                  child: Text(StudioStrings.t('project.pubGet.short')),
+                ),
+                PopupMenuItem(
+                  key: const Key('project-terminal'),
+                  value: _ProjectTool.terminal,
+                  child: Text(StudioStrings.t('terminal.title')),
+                ),
+              ],
             ),
           ],
         ),
@@ -317,46 +407,28 @@ class _ProjectScreenState extends State<ProjectScreen> {
               Expanded(
                 child: Row(
                   children: [
-                    SizedBox(
-                      width: 260,
-                      child: _assetsOpen
-                          ? AssetBrowserPanel(
-                              index: AssetIndex.scan(widget.project.root),
-                              onClose: _toggleAssets,
-                              onOpenAtlas: (atlas) => setState(() {
-                                _atlasOpen = atlas;
-                                _open = null;
-                              }),
-                              onOpenFile: (path) => setState(() {
-                                _open = path;
-                                _atlasOpen = null;
-                                _jumpLine = 0;
-                                _jumpCharacter = 0;
-                              }),
-                            )
-                          : _gitOpen
-                          ? GitPanel(
-                              projectRoot: widget.project.root,
-                              changes: _git,
-                              gitRunner: widget.gitRunner,
-                              onClose: _toggleGit,
-                              onRefresh: _refreshGit,
-                              onOpenFile: (path) => setState(() {
-                                _open = path;
-                                _atlasOpen = null;
-                                _jumpLine = 0;
-                                _jumpCharacter = 0;
-                              }),
-                            )
-                          : _problemsOpen
-                          ? _problemsPanel()
-                          : (_searchOpen ? _searchPanel() : _treePanel(shown)),
-                    ),
+                    SizedBox(width: 260, child: _treePanel(shown)),
                     VerticalDivider(
                       width: 1,
                       color: Theme.of(context).dividerColor,
                     ),
-                    Expanded(child: _content()),
+                    Expanded(
+                      child: Column(
+                        children: [
+                          Expanded(child: _content()),
+                          if (_auxiliaryPanelOpen) ...[
+                            Divider(
+                              height: 1,
+                              color: Theme.of(context).dividerColor,
+                            ),
+                            SizedBox(
+                              height: _assetsOpen ? 240 : 220,
+                              child: _auxiliaryPanel(),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -577,18 +649,17 @@ class _ProjectScreenState extends State<ProjectScreen> {
         overflow: TextOverflow.ellipsis,
       ),
       trailing: _gitBadge(entry),
-      onTap: () => setState(() {
+      onTap: () {
         if (entry.isDirectory) {
-          if (!_expanded.remove(entry.relativePath)) {
-            _expanded.add(entry.relativePath);
-          }
+          setState(() {
+            if (!_expanded.remove(entry.relativePath)) {
+              _expanded.add(entry.relativePath);
+            }
+          });
         } else {
-          _open = entry.relativePath;
-          _atlasOpen = null;
-          _jumpLine = 0;
-          _jumpCharacter = 0;
+          _openDocument(entry.relativePath);
         }
-      }),
+      },
     );
   }
 
@@ -614,13 +685,112 @@ class _ProjectScreenState extends State<ProjectScreen> {
         ],
       );
     }
-    final open = _open;
-    if (open == null) {
+    if (_documents.isEmpty) {
       return Center(
         key: const Key('no-file-open'),
         child: Text(StudioStrings.t('project.noFile')),
       );
     }
+    final activeIndex = _documents.indexWhere(
+      (document) => document.path == _open,
+    );
+    return Column(
+      children: [
+        _documentTabs(),
+        Expanded(
+          child: IndexedStack(
+            index: activeIndex < 0 ? 0 : activeIndex,
+            children: [
+              for (final document in _documents) _buildDocument(document),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  bool get _auxiliaryPanelOpen =>
+      _assetsOpen || _gitOpen || _problemsOpen || _searchOpen;
+
+  Widget _auxiliaryPanel() {
+    if (_assetsOpen) {
+      return AssetBrowserPanel(
+        index: AssetIndex.scan(widget.project.root),
+        onClose: _toggleAssets,
+        onOpenAtlas: (atlas) => setState(() {
+          _atlasOpen = atlas;
+          _open = null;
+        }),
+        onOpenFile: _openDocument,
+      );
+    }
+    if (_gitOpen) {
+      return GitPanel(
+        projectRoot: widget.project.root,
+        changes: _git,
+        gitRunner: widget.gitRunner,
+        onClose: _toggleGit,
+        onRefresh: _refreshGit,
+        onOpenFile: _openDocument,
+      );
+    }
+    if (_problemsOpen) return _problemsPanel();
+    if (_searchOpen) return _searchPanel();
+    return const SizedBox.shrink();
+  }
+
+  Widget _documentTabs() => SizedBox(
+    height: 40,
+    child: Material(
+      color: Theme.of(context).colorScheme.surfaceContainerLow,
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        children: [
+          for (final document in _documents)
+            Padding(
+              padding: const EdgeInsets.only(left: 4, top: 4, bottom: 4),
+              child: Material(
+                color: document.path == _open
+                    ? Theme.of(context).colorScheme.secondaryContainer
+                    : Colors.transparent,
+                borderRadius: BorderRadius.circular(6),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    InkWell(
+                      key: Key('project-tab-${document.path}'),
+                      borderRadius: BorderRadius.circular(6),
+                      onTap: () => _selectDocument(document.path),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 8,
+                        ),
+                        child: Tooltip(
+                          message: document.path,
+                          child: Text(p.basename(document.path)),
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      key: Key('project-tab-close-${document.path}'),
+                      tooltip: 'Close',
+                      visualDensity: VisualDensity.compact,
+                      iconSize: 16,
+                      onPressed: () => _closeDocument(document.path),
+                      icon: const Icon(Icons.close),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+        ],
+      ),
+    ),
+  );
+
+  Widget _buildDocument(_OpenDocument document) {
+    final open = document.path;
     final fullPath = p.join(widget.project.root, open);
     // Only engine LevelDocument JSON (`entities` list) opens in the tile
     // editor. Game-specific sidecars under assets/levels/ (Mobarez wave
@@ -639,7 +809,7 @@ class _ProjectScreenState extends State<ProjectScreen> {
       return GraphCanvasScreen(
         key: ValueKey(fullPath),
         graphPath: fullPath,
-        newType: _newGraphType,
+        newType: document.newGraphType,
       );
     }
     if (kindOf(ProjectEntry(open, isDirectory: false)) == FileKind.image) {
@@ -657,12 +827,14 @@ class _ProjectScreenState extends State<ProjectScreen> {
         // The jump position is part of the key so picking a different match in
         // the same already-open file creates a fresh editor at that position,
         // rather than reusing state whose cursor was set only in initState.
-        key: ValueKey('$fullPath:$_jumpLine:$_jumpCharacter'),
+        key: ValueKey(
+          '$fullPath:${document.jumpLine}:${document.jumpCharacter}:${document.revision}',
+        ),
         filePath: fullPath,
         projectRoot: widget.project.root,
         useLanguageServer: widget.useLanguageServer,
-        initialLine: _jumpLine,
-        initialCharacter: _jumpCharacter,
+        initialLine: document.jumpLine,
+        initialCharacter: document.jumpCharacter,
       );
     }
     return Center(child: Text(StudioStrings.t('project.fileGone')));
@@ -671,9 +843,7 @@ class _ProjectScreenState extends State<ProjectScreen> {
   /// True when [path] is engine LevelDocument JSON (has an `entities` list).
   static bool _looksLikeEngineLevel(String path) {
     try {
-      return Level.looksLikeDocument(
-        jsonDecode(File(path).readAsStringSync()),
-      );
+      return Level.looksLikeDocument(jsonDecode(File(path).readAsStringSync()));
     } on Object {
       return false;
     }

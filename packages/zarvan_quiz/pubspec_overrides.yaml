@@ -8,3 +8,5 @@ dependency_overrides:
     path: ../zarvan_core
   zarvan_flutter:
     path: ../zarvan_flutter
+  zarvan_database:
+    path: ../zarvan_database

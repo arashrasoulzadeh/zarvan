@@ -48,7 +48,6 @@ class _EntityPaletteState extends State<EntityPalette> {
   Widget build(BuildContext context) {
     final pending = widget.editor.pendingComponent;
     return Container(
-      width: 200,
       decoration: BoxDecoration(
         border: Border(
           right: BorderSide(color: Theme.of(context).dividerColor),

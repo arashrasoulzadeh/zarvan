@@ -100,6 +100,25 @@ void main() {
       });
     });
 
+    test('a game-owned shader asset is included in warmup', () {
+      final world = _world();
+      world.componentsOf<ShaderEffect>().set(
+        world.spawn(),
+        ShaderEffect(
+          shaderAsset: 'shaders/quiz_home.frag',
+          width: 1,
+          height: 1,
+        ),
+      );
+      expect(EngineWarmup.neededShaders(world), {
+        'effect-asset:shaders/quiz_home.frag',
+      });
+      expect(
+        EffectShader.forAsset('shaders/quiz_home.frag'),
+        same(EffectShader.forAsset('shaders/quiz_home.frag')),
+      );
+    });
+
     test('an unknown kind draws nothing, so nothing is warmed', () {
       final world = _world();
       world.componentsOf<ShaderEffect>().set(

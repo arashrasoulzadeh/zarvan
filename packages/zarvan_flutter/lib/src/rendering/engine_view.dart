@@ -3796,6 +3796,7 @@ class _EnginePainter extends CustomPainter {
       final entity = effects.entityAt(i);
       final fx = effects.denseAt(i);
       final pos = positions.get(entity);
+      final isCustom = fx.shaderAsset != null;
       final isShine = fx.kind == ShaderEffect.shine;
       // Glows and shines are additive and take one colour whose alpha is the
       // intensity; the portal and orb (both a rect filled from a picture,
@@ -3811,6 +3812,7 @@ class _EnginePainter extends CustomPainter {
           fx.kind == ShaderEffect.kashi ||
           fx.kind == ShaderEffect.curtain;
       final isPicture =
+          isCustom ||
           fx.kind == ShaderEffect.portal ||
           isOrb ||
           isAurora ||
@@ -3838,27 +3840,29 @@ class _EnginePainter extends CustomPainter {
           )) {
             return;
           }
-          final effectShader = (isShine
-              ? EffectShader.shine
-              : isGlow
-              ? EffectShader.glow
-              : isOrb
-              ? EffectShader.orb
-              : isAurora
-              ? EffectShader.aurora
-              : isOrnate
-              ? EffectShader.ornate
-              : isPortrait
-              ? EffectShader.forKind(fx.kind)!
-              : isVeil
-              ? (fx.kind == ShaderEffect.ink
-                    ? EffectShader.ink
-                    : fx.kind == ShaderEffect.kashi
-                    ? EffectShader.kashi
-                    : fx.kind == ShaderEffect.curtain
-                    ? EffectShader.curtain
-                    : EffectShader.veil)
-              : EffectShader.portal);
+          final effectShader = isCustom
+              ? EffectShader.forAsset(fx.shaderAsset!)
+              : (isShine
+                    ? EffectShader.shine
+                    : isGlow
+                    ? EffectShader.glow
+                    : isOrb
+                    ? EffectShader.orb
+                    : isAurora
+                    ? EffectShader.aurora
+                    : isOrnate
+                    ? EffectShader.ornate
+                    : isPortrait
+                    ? EffectShader.forKind(fx.kind)!
+                    : isVeil
+                    ? (fx.kind == ShaderEffect.ink
+                          ? EffectShader.ink
+                          : fx.kind == ShaderEffect.kashi
+                          ? EffectShader.kashi
+                          : fx.kind == ShaderEffect.curtain
+                          ? EffectShader.curtain
+                          : EffectShader.veil)
+                    : EffectShader.portal);
           final shader = effectShaders.shaderFor(entity, effectShader);
           if (shader == null) return;
           ui.Image? img(int i) =>
@@ -3904,7 +3908,7 @@ class _EnginePainter extends CustomPainter {
                 ..setFloat(k++, col.b)
                 ..setFloat(k++, col.a);
             }
-            if (isPortrait || isVeil) {
+            if (isCustom || isPortrait || isVeil) {
               for (var n = 0; n < 4; n++) {
                 shader.setFloat(k++, n < fx.params.length ? fx.params[n] : 0);
               }
@@ -3923,10 +3927,16 @@ class _EnginePainter extends CustomPainter {
                 ..setFloat(k++, fx.border);
             }
           }
-          if (!isAurora && !isOrnate && !isPortrait && !isVeil) {
+          if (!isCustom && !isAurora && !isOrnate && !isPortrait && !isVeil) {
             shader
               ..setImageSampler(0, first ?? blankShaderImage())
               ..setImageSampler(1, second ?? first ?? blankShaderImage());
+          }
+          if (fx.rotation != 0) {
+            canvas.save();
+            canvas.translate(center.dx, center.dy);
+            canvas.rotate(fx.rotation);
+            canvas.translate(-center.dx, -center.dy);
           }
           canvas.drawRect(
             rect,
@@ -3934,6 +3944,7 @@ class _EnginePainter extends CustomPainter {
               ..shader = shader
               ..blendMode = isGlow ? BlendMode.plus : BlendMode.srcOver,
           );
+          if (fx.rotation != 0) canvas.restore();
         }),
       );
     }

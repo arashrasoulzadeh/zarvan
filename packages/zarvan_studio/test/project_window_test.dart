@@ -175,7 +175,7 @@ void main() {
       await tester.tap(find.byKey(const Key('file-assets/logo.png')));
       await tester.pump();
       expect(find.byKey(const Key('image-view')), findsOneWidget);
-      expect(find.text('logo.png'), findsOneWidget);
+      expect(find.byKey(const Key('image-name')), findsOneWidget);
     },
   );
 }

@@ -73,6 +73,8 @@ void main() {
     );
 
     expect(find.byKey(const Key('studio-terminal')), findsNothing);
+    await tester.tap(find.byKey(const Key('project-tools')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('project-terminal')));
     await tester.pump();
     expect(find.byKey(const Key('studio-terminal')), findsOneWidget);

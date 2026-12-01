@@ -149,6 +149,8 @@ void main() {
       );
 
       final before = calls;
+      await tester.tap(find.byKey(const Key('project-tools')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('project-git-refresh')));
       await tester.pumpAndSettle();
       expect(calls, greaterThan(before));

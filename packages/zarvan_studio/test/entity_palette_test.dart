@@ -40,6 +40,10 @@ void main() {
       final canvas = find.byKey(const Key('level-canvas'));
       await tester.tapAt(tester.getTopLeft(canvas) + const Offset(40, 30));
       await tester.pump();
+      await tester.ensureVisible(
+        find.byKey(const Key('field-pushable.pushSpeed')),
+      );
+      await tester.pumpAndSettle();
 
       expect(find.text('Selected: entity 2'), findsOneWidget);
       expect(find.byKey(const Key('component-pushable')), findsOneWidget);

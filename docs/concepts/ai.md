@@ -129,8 +129,10 @@ world.events.emit(const SoundEvent(x: 150, y: 100, loudness: 120, tag: 'footstep
 - Emit `SoundEvent` from your gameplay code (a gunshot, a thrown rock, a footstep system).
 
 `InvestigateBehavior` (in `zarvan_platformer`) walks toward `lastHeardSound` along x, avoids ledges, and
-clears the memory on arrival. Its `timeout` parameter is accepted but **not implemented yet**. Use it as a
-leaf in a tree or a state in a machine.
+clears the memory on arrival. Set `timeout` to the maximum age in seconds for a sound; once its `age`
+reaches that limit, the behavior clears the memory and stops. `HearingSystem` ages remembered sounds each
+update. If `timeout` is `null` (the default), the behavior keeps investigating until it arrives or the
+memory is cleared by other game logic. Use it as a leaf in a tree or a state in a machine.
 
 ## Fleeing
 

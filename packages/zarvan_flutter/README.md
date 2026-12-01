@@ -20,6 +20,7 @@ content) lives in `zarvan_core`, which stays Flutter-free.
 - [Draw order (z-index)](#draw-order-z-index)
 - [Masking/clipping (`ClipShape`)](#maskingclipping-clipshape)
 - [Flat shapes (`Shape`)](#flat-shapes-shape)
+- [Game-owned fragment shaders](#game-owned-fragment-shaders)
 - [Capturing an image](#capturing-an-image)
 - [Lighting (`Light2D`)](#lighting-light2d)
 - [Audio](#audio)
@@ -455,8 +456,42 @@ world.componentsOf<Shape>().set(
 `strokeWidth: 0` fills a circle or rounded rect, `> 0` outlines it; a ring is
 always an outline. `dashLength`/`gapLength` dash an outline. `alpha` fades the
 whole shape. `screenSpace: true` ignores the camera (like `Text.screenSpace`).
+`rotation` rotates the shape around its centre, in radians.
 200 shapes cost about 0.5 ms of paint per frame
 (`benchmark/shape_benchmark_test.dart`).
+
+## Game-owned fragment shaders
+
+Games can keep their fragment shader source alongside their own assets and
+have ZARVAN compile and draw it as a live scene effect. Register the shader in
+the game's Flutter manifest and attach its compiled asset key to an entity:
+
+```yaml
+flutter:
+  shaders:
+    - shaders/quiz_world.frag
+```
+
+```dart
+world.spawnWith([
+  Position(world.width / 2, world.height / 2),
+  ShaderEffect(
+    shaderAsset: 'shaders/quiz_world.frag',
+    width: world.width,
+    height: world.height,
+    zIndex: -100,
+  ),
+]);
+```
+
+The shader is rendered by the engine every frame. Its float uniforms are the
+screen-space rect `(left, top, width, height)`, elapsed seconds, image count,
+blur, and image aspect, followed by `rimArgb`, `armArgb`, and `coreArgb` as
+RGBA floats, then four `params` values (missing values are zero). Game-owned
+background shaders usually need no image samplers; effects can use
+`ShaderEffect.params` for their own four controls. Shader assets are compiled
+by Flutter, so the path must be listed under `flutter.shaders`. Set
+`ShaderEffect.rotation` to rotate the effect around its centre, in radians.
 
 ## Instant touches (`Scene.handlePointerDown`)
 

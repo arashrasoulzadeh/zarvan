@@ -12,6 +12,13 @@ import 'shape.dart';
 void paintShape(Canvas canvas, Shape shape, Offset center, double scale) {
   final alpha = shape.alpha.clamp(0.0, 1.0);
   if (alpha <= 0) return;
+  final rotated = shape.rotation != 0;
+  if (rotated) {
+    canvas.save();
+    canvas.translate(center.dx, center.dy);
+    canvas.rotate(shape.rotation);
+    canvas.translate(-center.dx, -center.dy);
+  }
   final base = Color(shape.colorArgb);
   final color = base.withValues(alpha: base.a * alpha);
 
@@ -68,4 +75,5 @@ void paintShape(Canvas canvas, Shape shape, Offset center, double scale) {
   } else {
     canvas.drawPath(path, paint);
   }
+  if (rotated) canvas.restore();
 }

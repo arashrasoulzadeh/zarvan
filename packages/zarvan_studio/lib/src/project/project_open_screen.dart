@@ -10,6 +10,7 @@ import '../prefs/recent_projects.dart';
 import '../prefs/shortcuts.dart' show studioPrefsFile;
 import '../prefs/strings.dart';
 import 'git_status.dart';
+import 'create_project.dart';
 import 'project_screen.dart';
 import 'studio_project.dart';
 
@@ -28,11 +29,20 @@ class ProjectOpenScreen extends StatefulWidget {
   /// Prefs file for the recent-projects list. Null uses `~/.zarvan/studio_prefs.json`.
   final File? prefsFile;
 
+  /// Injectable for tests; the default runs the installed `zarvan` CLI.
+  final Future<CreateProjectResult> Function({
+    required String name,
+    required String template,
+    required String outputDirectory,
+  })?
+  createProject;
+
   const ProjectOpenScreen({
     super.key,
     required this.onOpened,
     this.updateConfig,
     this.prefsFile,
+    this.createProject,
   });
 
   /// Opens the project's level list. Shared by the app and tests that don't
@@ -132,12 +142,33 @@ class _ProjectOpenScreenState extends State<ProjectOpenScreen> {
     }
   }
 
+  void _forget(String path) {
+    forgetRecentProject(path, _prefs);
+    setState(() => _recent = loadRecentProjects(_prefs));
+  }
+
+  Future<void> _showCreateProject() async {
+    final createdPath = await showDialog<String>(
+      context: context,
+      builder: (context) => _CreateProjectDialog(
+        createProject: widget.createProject ?? runCreateProject,
+      ),
+    );
+    if (createdPath != null && mounted) _open(createdPath);
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
         title: Text(StudioStrings.t('project_open_screen.open_project')),
         actions: [
+          TextButton.icon(
+            key: const Key('create-project'),
+            onPressed: _showCreateProject,
+            icon: const Icon(Icons.add),
+            label: Text(StudioStrings.t('project_open_screen.create_project')),
+          ),
           IconButton(
             key: const Key('open-updates'),
             tooltip: StudioStrings.t('bootstrap_screen.updates_and_downloads'),
@@ -148,11 +179,11 @@ class _ProjectOpenScreenState extends State<ProjectOpenScreen> {
       ),
       body: Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 560),
-          child: Padding(
+          constraints: const BoxConstraints(maxWidth: 680),
+          child: SingleChildScrollView(
+            key: const Key('project-entry-scroll'),
             padding: const EdgeInsets.all(24),
             child: Column(
-              mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 TextField(
@@ -220,13 +251,44 @@ class _ProjectOpenScreenState extends State<ProjectOpenScreen> {
                           leading: const Icon(Icons.folder_open, size: 18),
                           title: Text(p.basename(path)),
                           subtitle: Text(
-                            path,
+                            Directory(path).existsSync()
+                                ? path
+                                : '${StudioStrings.t('project_open_screen.missing_folder')} · $path',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
+                          ),
+                          trailing: IconButton(
+                            key: Key('remove-recent-$i'),
+                            tooltip: StudioStrings.t(
+                              'project_open_screen.remove_recent',
+                            ),
+                            onPressed: () => _forget(path),
+                            icon: const Icon(Icons.close),
                           ),
                           onTap: () => _open(path),
                         );
                       },
+                    ),
+                  ),
+                ] else ...[
+                  const SizedBox(height: 24),
+                  Card(
+                    key: const Key('project-entry-empty'),
+                    child: Padding(
+                      padding: const EdgeInsets.all(20),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            StudioStrings.t('project_open_screen.empty_title'),
+                            style: Theme.of(context).textTheme.titleMedium,
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            StudioStrings.t('project_open_screen.empty_help'),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ],
@@ -237,4 +299,168 @@ class _ProjectOpenScreenState extends State<ProjectOpenScreen> {
       ),
     );
   }
+}
+
+class _CreateProjectDialog extends StatefulWidget {
+  final Future<CreateProjectResult> Function({
+    required String name,
+    required String template,
+    required String outputDirectory,
+  })
+  createProject;
+
+  const _CreateProjectDialog({required this.createProject});
+
+  @override
+  State<_CreateProjectDialog> createState() => _CreateProjectDialogState();
+}
+
+class _CreateProjectDialogState extends State<_CreateProjectDialog> {
+  final _name = TextEditingController();
+  final _directory = TextEditingController();
+  String _template = 'default_game';
+  String? _error;
+  bool _creating = false;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _directory.dispose();
+    super.dispose();
+  }
+
+  Future<void> _browse() async {
+    final directory = await getDirectoryPath();
+    if (directory != null) setState(() => _directory.text = directory);
+  }
+
+  Future<void> _create() async {
+    final name = _name.text.trim();
+    final outputDirectory = _directory.text.trim();
+    if (!RegExp(r'^[a-z][a-z0-9_]*$').hasMatch(name)) {
+      setState(
+        () => _error = StudioStrings.t('project_open_screen.invalid_name'),
+      );
+      return;
+    }
+    if (outputDirectory.isEmpty || !Directory(outputDirectory).existsSync()) {
+      setState(
+        () => _error = StudioStrings.t('project_open_screen.invalid_directory'),
+      );
+      return;
+    }
+
+    setState(() {
+      _creating = true;
+      _error = null;
+    });
+    final result = await widget.createProject(
+      name: name,
+      template: _template,
+      outputDirectory: outputDirectory,
+    );
+    if (!mounted) return;
+    if (result.succeeded) {
+      Navigator.of(context).pop(p.join(outputDirectory, name));
+      return;
+    }
+    setState(() {
+      _creating = false;
+      _error = result.output.isEmpty
+          ? StudioStrings.t('project_open_screen.create_failed')
+          : result.output;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    key: const Key('create-project-dialog'),
+    title: Text(StudioStrings.t('project_open_screen.create_project')),
+    content: SizedBox(
+      width: 480,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          TextField(
+            key: const Key('new-project-name'),
+            controller: _name,
+            enabled: !_creating,
+            decoration: InputDecoration(
+              labelText: StudioStrings.t('project_open_screen.project_name'),
+              hintText: 'my_game',
+            ),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            key: const Key('new-project-directory'),
+            controller: _directory,
+            enabled: !_creating,
+            decoration: InputDecoration(
+              labelText: StudioStrings.t('project_open_screen.parent_folder'),
+              suffixIcon: IconButton(
+                tooltip: StudioStrings.t('project_open_screen.browse'),
+                onPressed: _creating ? null : _browse,
+                icon: const Icon(Icons.folder_open),
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          DropdownButtonFormField<String>(
+            key: const Key('new-project-template'),
+            initialValue: _template,
+            decoration: InputDecoration(
+              labelText: StudioStrings.t('project_open_screen.starter'),
+            ),
+            items: const [
+              DropdownMenuItem(
+                value: 'default_game',
+                child: Text('Platformer'),
+              ),
+              DropdownMenuItem(value: 'topdown_game', child: Text('Top-down')),
+              DropdownMenuItem(value: 'strategy_game', child: Text('Strategy')),
+              DropdownMenuItem(value: 'idle_game', child: Text('Idle game')),
+            ],
+            onChanged: _creating
+                ? null
+                : (value) => setState(() => _template = value ?? _template),
+          ),
+          if (_creating) ...[
+            const SizedBox(height: 12),
+            Text(StudioStrings.t('project_open_screen.creating')),
+          ],
+          if (_error != null) ...[
+            const SizedBox(height: 12),
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxHeight: 120),
+              child: SingleChildScrollView(
+                child: Text(
+                  _error!,
+                  key: const Key('create-project-error'),
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    ),
+    actions: [
+      TextButton(
+        onPressed: _creating ? null : () => Navigator.of(context).pop(),
+        child: Text(StudioStrings.t('common.cancel')),
+      ),
+      FilledButton.icon(
+        key: const Key('confirm-create-project'),
+        onPressed: _creating ? null : _create,
+        icon: _creating
+            ? const SizedBox.square(
+                dimension: 16,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              )
+            : const Icon(Icons.add),
+        label: Text(StudioStrings.t('project_open_screen.create')),
+      ),
+    ],
+  );
 }

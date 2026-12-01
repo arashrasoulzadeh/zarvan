@@ -78,6 +78,7 @@ void addOperationCommands(
       actor: 'cli',
       imageCodec: const PackageImageCodec(),
       docsRoot: findDocsRoot(),
+      databaseKeyProvider: readDatabaseKey,
     );
   }
 

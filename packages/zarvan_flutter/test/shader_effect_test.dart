@@ -9,6 +9,7 @@ void main() {
     final fx = ShaderEffect(
       width: 30,
       height: 70,
+      rotation: 0.15,
       zIndex: 3,
       speed: 2,
       images: const ['sky', 'far'],
@@ -20,11 +21,16 @@ void main() {
       intensity: 0.8,
       period: 7,
       rimArgb: 0xFF112233,
+      shaderAsset: 'shaders/quiz_world.frag',
+      params: const [0.1, 0.2, 0.3, 0.4],
     );
     final back = ShaderEffect.fromJson(fx.toJson());
     expect(back.kind, ShaderEffect.portal);
+    expect(back.shaderAsset, 'shaders/quiz_world.frag');
+    expect(back.params, [0.1, 0.2, 0.3, 0.4]);
     expect(back.width, 30);
     expect(back.height, 70);
+    expect(back.rotation, 0.15);
     expect(back.zIndex, 3);
     expect(back.speed, 2);
     expect(back.images, ['sky', 'far']);

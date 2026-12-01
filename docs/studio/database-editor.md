@@ -1,8 +1,9 @@
 # ZARVAN Database Editor
 
 ZARVAN DB Editor is a desktop GUI for the JSON document snapshots used by
-[`zarvan_database`](../packages/zarvan_database.md). It is a focused data tool
-that can be used independently of the ZARVAN game editor.
+[`zarvan_database`](../packages/zarvan_database.md), including the quiz content
+JSON format (`schemaVersion`, `categories`, and `questions`). It is a focused
+data tool that can be used independently of the ZARVAN game editor.
 
 ## Features
 
@@ -12,9 +13,11 @@ that can be used independently of the ZARVAN game editor.
 - Create, edit, and delete documents in the JSON editor.
 - Create collections and save the updated snapshot to disk.
 
-The editor edits ZARVAN's versioned JSON snapshot format. It is not an SQLite
-or SQL editor. Keep a backup when editing important data. Changes are applied
-to the open snapshot in memory and written to disk when Save is pressed.
+The editor edits the generic ZARVAN snapshot format and the unencrypted quiz
+content JSON format. It is not an SQLite or SQL editor. Encrypted quiz assets
+must be decrypted before opening them. Keep a backup when editing important
+data. Changes are applied to the open snapshot in memory and written to disk
+when Save is pressed, in the source file's format.
 
 ## Requirements
 

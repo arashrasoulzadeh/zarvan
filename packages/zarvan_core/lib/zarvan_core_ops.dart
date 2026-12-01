@@ -6,9 +6,12 @@
 library;
 
 export 'src/ops/all_operations.dart';
+export 'src/ops/database_storage_adapter.dart';
 export 'src/ops/atlas_packer.dart';
 export 'src/ops/cancellation.dart';
 export 'src/ops/context.dart';
+export 'src/ops/database_key.dart';
+export 'src/ops/groups/database_ops.dart' show databaseOperations;
 export 'src/ops/files.dart';
 export 'src/ops/image_codec.dart';
 export 'src/ops/level_render.dart';

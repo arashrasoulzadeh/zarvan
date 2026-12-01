@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Added `zarvan db keygen` for a private per-game AES-256 key and registry-backed
+  `zarvan db` document operations.
+
 ## 0.1.0
 
 Initial release. See the repository's

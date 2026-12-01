@@ -53,6 +53,27 @@ behind solid tiles. This is tile connectivity, not physics: it can't
 tell a gap too wide to jump from one that's crossable, so it's not a
 substitute for actual playtesting.
 
+## Work with the game database
+
+Each project gets its own random AES-256 key. Run this once from the game
+project (or pass `--project <folder>`):
+
+```bash
+zarvan db keygen
+zarvan db key-status --json
+zarvan db create
+zarvan db insert --collection questions --args '{"document":{"_id":"space.earth","categoryId":"space","answer":"Earth"}}'
+zarvan db find --collection questions --field categoryId --value space
+zarvan db export --collection questions
+```
+
+`keygen` stores the key in the project's ignored `.env` with owner-only file
+permissions on macOS/Linux; it never prints the key. The MCP server reads the
+selected project's `ZARVAN_DB_KEY` from `.env` on each operation, falling back
+to the process environment only if the project has no key. Database writes use
+the same preview, undo, and safety pipeline as the other engine operations. The key is for local
+CLI/MCP tools; a shipped game must use the platform's secure key storage.
+
 ## Pack sprite sheets
 
 Packs every image under a directory into one sprite sheet + region

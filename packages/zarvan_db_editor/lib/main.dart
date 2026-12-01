@@ -33,12 +33,18 @@ class EditorHome extends StatefulWidget {
 class _EditorHomeState extends State<EditorHome> {
   final path = TextEditingController();
   final filter = TextEditingController();
+  final queryValue = TextEditingController();
   final json = TextEditingController();
   Map<String, dynamic>? snapshot;
   String? collection;
   String? selectedId;
   String status = 'Open a database snapshot to begin';
   bool dirty = false;
+  bool quizContentFormat = false;
+  bool showFields = false;
+  static const pageSize = 100;
+  int page = 0;
+  String queryField = '';
 
   List<String> get collections =>
       ((snapshot?['collections'] as Map?)?.keys ?? const <String>[])
@@ -48,17 +54,32 @@ class _EditorHomeState extends State<EditorHome> {
   List<Map<String, dynamic>> get documents {
     final rows = (snapshot?['collections']?[collection] as List?) ?? const [];
     final needle = filter.text.toLowerCase();
+    final query = queryValue.text.trim();
+    Object? expected = query;
+    if (query.isNotEmpty) {
+      try {
+        expected = jsonDecode(query);
+      } on FormatException {
+        // Unquoted text is treated as a string value.
+      }
+    }
     return rows
         .whereType<Map>()
         .map((e) => Map<String, dynamic>.from(e))
         .where(
-          (e) => needle.isEmpty || jsonEncode(e).toLowerCase().contains(needle),
+          (e) =>
+              (needle.isEmpty ||
+                  jsonEncode(e).toLowerCase().contains(needle)) &&
+              (query.isEmpty ||
+                  queryField.isEmpty ||
+                  jsonEncode(e[queryField]) == jsonEncode(expected)),
         )
         .toList()
       ..sort((a, b) => '${a['_id']}'.compareTo('${b['_id']}'));
   }
 
   Future<void> openDb() async {
+    setState(() => status = 'Choose a database file…');
     try {
       final selected = await openFile(
         acceptedTypeGroups: [
@@ -68,14 +89,35 @@ class _EditorHomeState extends State<EditorHome> {
           ),
         ],
       );
-      if (selected == null) return;
+      if (selected == null) {
+        if (mounted) setState(() => status = 'Open cancelled');
+        return;
+      }
       final file = File(selected.path);
-      final parsed =
-          jsonDecode(await file.readAsString()) as Map<String, dynamic>;
-      if (parsed['formatVersion'] != 1 || parsed['collections'] is! Map)
+      final decoded = jsonDecode(await file.readAsString());
+      if (decoded is! Map) {
+        throw const FormatException('The database root must be a JSON object.');
+      }
+      final parsed = Map<String, dynamic>.from(decoded);
+      final isZarvanSnapshot =
+          parsed['formatVersion'] == 1 && parsed['collections'] is Map;
+      final isQuizContent =
+          parsed['schemaVersion'] is int &&
+          parsed['categories'] is List &&
+          parsed['questions'] is List;
+      if (!isZarvanSnapshot && !isQuizContent) {
         throw const FormatException(
-          'Unsupported database snapshot. Expected formatVersion 1 with collections.',
+          'Unsupported JSON database. Expected a ZARVAN snapshot or a quiz database with schemaVersion, categories, and questions.',
         );
+      }
+      quizContentFormat = isQuizContent && !isZarvanSnapshot;
+      if (quizContentFormat) {
+        parsed['formatVersion'] = 1;
+        parsed['collections'] = {
+          'categories': _withStableIds(parsed.remove('categories') as List),
+          'questions': _withStableIds(parsed.remove('questions') as List),
+        };
+      }
       setState(() {
         snapshot = parsed;
         collection =
@@ -83,12 +125,16 @@ class _EditorHomeState extends State<EditorHome> {
                   ..sort())
                 .firstOrNull;
         selectedId = null;
+        page = 0;
         json.clear();
         dirty = false;
         status = 'Loaded ${file.path}';
       });
     } catch (e) {
-      message('Could not open database: $e');
+      if (mounted) {
+        setState(() => status = 'Could not open database');
+        message('Could not open database: $e');
+      }
     }
   }
 
@@ -108,7 +154,7 @@ class _EditorHomeState extends State<EditorHome> {
         path.text = target;
       }
       await File(target).writeAsString(
-        '${const JsonEncoder.withIndent('  ').convert(snapshot)}\n',
+        '${const JsonEncoder.withIndent('  ').convert(_snapshotForDisk())}\n',
       );
       setState(() {
         dirty = false;
@@ -134,6 +180,7 @@ class _EditorHomeState extends State<EditorHome> {
         'schemaVersion': 1,
         'collections': <String, dynamic>{},
       };
+      quizContentFormat = false;
       collection = null;
       selectedId = null;
       dirty = true;
@@ -141,21 +188,72 @@ class _EditorHomeState extends State<EditorHome> {
     });
   }
 
+  Map<String, dynamic> _snapshotForDisk() {
+    final output = Map<String, dynamic>.from(snapshot!);
+    if (quizContentFormat) {
+      final collections = output.remove('collections') as Map;
+      output.remove('formatVersion');
+      output['categories'] = _withoutStableIds(
+        (collections['categories'] as List?) ?? const [],
+      );
+      output['questions'] = _withoutStableIds(
+        (collections['questions'] as List?) ?? const [],
+      );
+    }
+    return output;
+  }
+
+  List<Map<String, dynamic>> _withStableIds(List rows) => [
+    for (final row in rows)
+      if (row is Map) {...Map<String, dynamic>.from(row), '_id': row['id']},
+  ];
+
+  List<Map<String, dynamic>> _withoutStableIds(List rows) => [
+    for (final row in rows)
+      if (row is Map)
+        (() {
+          final document = Map<String, dynamic>.from(row);
+          final id = document.remove('_id');
+          document['id'] = id;
+          return document;
+        })(),
+  ];
+
   void select(Map<String, dynamic> doc) {
     setState(() {
       selectedId = doc['_id'] as String?;
-      json.text = const JsonEncoder.withIndent('  ').convert(doc);
+      json.text = const JsonEncoder.withIndent(
+        '  ',
+      ).convert(_displayDocument(doc));
     });
+  }
+
+  Map<String, dynamic> _displayDocument(Map<String, dynamic> document) {
+    final shown = Map<String, dynamic>.from(document);
+    if (quizContentFormat) shown.remove('_id');
+    return shown;
   }
 
   void commitDocument() {
     try {
-      final value = jsonDecode(json.text);
-      if (value is! Map ||
-          value['_id'] is! String ||
-          (value['_id'] as String).trim().isEmpty)
+      final decoded = jsonDecode(json.text);
+      if (decoded is! Map)
+        throw const FormatException('A document must be a JSON object.');
+      final value = Map<String, dynamic>.from(decoded);
+      if (quizContentFormat) {
+        final id = value['_id'] ?? value['id'] ?? selectedId;
+        value.remove('_id');
+        if (id is! String || id.trim().isEmpty) {
+          throw const FormatException(
+            'Document must have a non-empty string id.',
+          );
+        }
+        value['id'] = id;
+        value['_id'] = id;
+      }
+      if (value['_id'] is! String || (value['_id'] as String).trim().isEmpty)
         throw const FormatException(
-          'Document must be an object with a non-empty string _id.',
+          'Document must have a non-empty string _id.',
         );
       final rows = snapshot!['collections'][collection] as List;
       final index = rows.indexWhere((e) => e is Map && e['_id'] == selectedId);
@@ -185,9 +283,82 @@ class _EditorHomeState extends State<EditorHome> {
   void newDocument() {
     setState(() {
       selectedId = null;
-      json.text = const JsonEncoder.withIndent(
-        '  ',
-      ).convert({'_id': 'new-document'});
+      json.text = const JsonEncoder.withIndent('  ').convert(
+        quizContentFormat ? {'id': 'new-document'} : {'_id': 'new-document'},
+      );
+    });
+  }
+
+  List<String> get visibleFields => {
+    for (final doc in documents.take(pageSize)) ...doc.keys,
+  }.where((field) => field != '_id').toList()..sort();
+
+  Future<void> addCollection() async {
+    final nameController = TextEditingController();
+    final name = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Create collection'),
+        content: TextField(
+          controller: nameController,
+          autofocus: true,
+          decoration: const InputDecoration(labelText: 'Collection name'),
+          onSubmitted: (value) => Navigator.pop(context, value.trim()),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, nameController.text.trim()),
+            child: const Text('Create'),
+          ),
+        ],
+      ),
+    );
+    nameController.dispose();
+    if (name == null ||
+        name.isEmpty ||
+        snapshot!['collections'].containsKey(name))
+      return;
+    setState(() {
+      snapshot!['collections'][name] = [];
+      collection = name;
+      selectedId = null;
+      json.clear();
+      dirty = true;
+      status = 'Collection $name created';
+    });
+  }
+
+  Future<void> deleteCollection(String name) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('Delete "$name"?'),
+        content: Text(
+          'This removes ${(snapshot!['collections'][name] as List).length} documents from the open snapshot.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Delete collection'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    setState(() {
+      (snapshot!['collections'] as Map).remove(name);
+      collection = collections.firstOrNull;
+      selectedId = null;
+      json.clear();
+      dirty = true;
     });
   }
 
@@ -278,9 +449,9 @@ class _EditorHomeState extends State<EditorHome> {
               ? _welcome()
               : Row(
                   children: [
-                    SizedBox(width: 220, child: _collections()),
+                    SizedBox(width: 248, child: _collections()),
                     const VerticalDivider(width: 1),
-                    SizedBox(width: 340, child: _documents()),
+                    SizedBox(width: 440, child: _documents()),
                     const VerticalDivider(width: 1),
                     Expanded(child: _editor()),
                   ],
@@ -369,15 +540,8 @@ class _EditorHomeState extends State<EditorHome> {
               ),
             ),
             IconButton(
-              tooltip: 'Add collection',
-              onPressed: () {
-                final name = 'collection_${collections.length + 1}';
-                (snapshot!['collections'] as Map)[name] = [];
-                setState(() {
-                  collection = name;
-                  dirty = true;
-                });
-              },
+              tooltip: 'Create collection',
+              onPressed: quizContentFormat ? null : addCollection,
               icon: const Icon(Icons.add, size: 19),
             ),
           ],
@@ -389,15 +553,32 @@ class _EditorHomeState extends State<EditorHome> {
             for (final name in collections)
               ListTile(
                 selected: name == collection,
-                leading: const Icon(Icons.table_chart_outlined, size: 18),
+                leading: const Icon(Icons.table_rows_outlined, size: 19),
                 title: Text(name, overflow: TextOverflow.ellipsis),
-                trailing: Text(
-                  '${(snapshot!['collections'][name] as List).length}',
-                  style: const TextStyle(color: Colors.white54),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      '${(snapshot!['collections'][name] as List).length}',
+                      style: const TextStyle(color: Colors.white54),
+                    ),
+                    if (!quizContentFormat)
+                      PopupMenuButton<String>(
+                        tooltip: 'Collection actions',
+                        onSelected: (_) => deleteCollection(name),
+                        itemBuilder: (_) => const [
+                          PopupMenuItem(
+                            value: 'delete',
+                            child: Text('Delete collection'),
+                          ),
+                        ],
+                      ),
+                  ],
                 ),
                 onTap: () => setState(() {
                   collection = name;
                   selectedId = null;
+                  page = 0;
                   json.clear();
                 }),
               ),
@@ -406,81 +587,259 @@ class _EditorHomeState extends State<EditorHome> {
       ),
     ],
   );
-  Widget _documents() => Column(
-    children: [
-      Padding(
-        padding: const EdgeInsets.fromLTRB(12, 16, 12, 8),
-        child: TextField(
-          controller: filter,
-          onChanged: (_) => setState(() {}),
-          decoration: const InputDecoration(
-            prefixIcon: Icon(Icons.search),
-            hintText: 'Filter documents…',
-            isDense: true,
-            border: OutlineInputBorder(),
+  Widget _documents() {
+    final rows = documents;
+    final pageRows = rows.skip(page * pageSize).take(pageSize).toList();
+    final fields = visibleFields.take(2).toList();
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(14, 14, 14, 8),
+          child: TextField(
+            controller: filter,
+            onChanged: (_) => setState(() => page = 0),
+            decoration: InputDecoration(
+              prefixIcon: const Icon(Icons.search),
+              hintText: 'Search documents',
+              isDense: true,
+              suffixIcon: filter.text.isEmpty
+                  ? null
+                  : IconButton(
+                      onPressed: () {
+                        filter.clear();
+                        setState(() => page = 0);
+                      },
+                      icon: const Icon(Icons.close),
+                    ),
+              border: const OutlineInputBorder(),
+            ),
           ),
         ),
-      ),
-      Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        child: Row(
-          children: [
-            Text(
-              '${documents.length} DOCUMENTS',
-              style: const TextStyle(
-                fontSize: 10,
-                letterSpacing: 1,
-                color: Colors.white54,
+        Padding(
+          padding: const EdgeInsets.fromLTRB(14, 4, 14, 10),
+          child: Row(
+            children: [
+              Expanded(
+                child: DropdownButtonFormField<String>(
+                  value: queryField,
+                  isExpanded: true,
+                  decoration: const InputDecoration(
+                    labelText: 'Field',
+                    isDense: true,
+                    border: OutlineInputBorder(),
+                  ),
+                  items: [
+                    const DropdownMenuItem(value: '', child: Text('Any field')),
+                    for (final field in visibleFields)
+                      DropdownMenuItem(
+                        value: field,
+                        child: Text(field, overflow: TextOverflow.ellipsis),
+                      ),
+                  ],
+                  onChanged: (value) => setState(() {
+                    queryField = value ?? '';
+                    page = 0;
+                  }),
+                ),
               ),
-            ),
-            const Spacer(),
-            IconButton(
-              tooltip: 'New document',
-              onPressed: newDocument,
-              icon: const Icon(Icons.add, size: 19),
-            ),
-          ],
-        ),
-      ),
-      Expanded(
-        child: ListView(
-          children: [
-            for (final doc in documents)
-              ListTile(
-                selected: doc['_id'] == selectedId,
-                dense: true,
-                leading: const Icon(Icons.data_object, size: 18),
-                title: Text('${doc['_id']}', overflow: TextOverflow.ellipsis),
-                onTap: () => select(doc),
+              const SizedBox(width: 8),
+              Expanded(
+                child: TextField(
+                  controller: queryValue,
+                  onChanged: (_) => setState(() => page = 0),
+                  decoration: const InputDecoration(
+                    labelText: 'Exact value',
+                    hintText: 'e.g. birds',
+                    isDense: true,
+                    border: OutlineInputBorder(),
+                  ),
+                ),
               ),
-          ],
+            ],
+          ),
         ),
-      ),
-    ],
-  );
+        Padding(
+          padding: const EdgeInsets.fromLTRB(14, 0, 8, 6),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  collection == null ? 'DOCUMENTS' : collection!.toUpperCase(),
+                  style: const TextStyle(
+                    fontSize: 11,
+                    letterSpacing: 1.1,
+                    color: Colors.white60,
+                  ),
+                ),
+              ),
+              Text(
+                '${rows.length} results',
+                style: const TextStyle(fontSize: 11, color: Colors.white54),
+              ),
+              IconButton(
+                tooltip: 'New document',
+                onPressed: collection == null ? null : newDocument,
+                icon: const Icon(Icons.add, size: 19),
+              ),
+            ],
+          ),
+        ),
+        Container(height: 1, color: Colors.white12),
+        Expanded(
+          child: pageRows.isEmpty
+              ? const Center(
+                  child: Text(
+                    'No documents match this query',
+                    style: TextStyle(color: Colors.white54),
+                  ),
+                )
+              : ListView.builder(
+                  itemCount: pageRows.length,
+                  itemBuilder: (context, index) {
+                    final doc = pageRows[index];
+                    final summary = fields
+                        .map((field) => '$field: ${_shortValue(doc[field])}')
+                        .join('   ·   ');
+                    return ListTile(
+                      selected: doc['_id'] == selectedId,
+                      dense: true,
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 2,
+                      ),
+                      leading: const Icon(
+                        Icons.data_object,
+                        size: 18,
+                        color: Color(0xffc8a66a),
+                      ),
+                      title: Text(
+                        '${doc['_id']}',
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontFamily: 'monospace',
+                          fontSize: 13,
+                        ),
+                      ),
+                      subtitle: summary.isEmpty
+                          ? null
+                          : Text(
+                              summary,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 11,
+                                color: Colors.white54,
+                              ),
+                            ),
+                      onTap: () => select(doc),
+                    );
+                  },
+                ),
+        ),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          decoration: const BoxDecoration(
+            border: Border(top: BorderSide(color: Colors.white12)),
+          ),
+          height: 46,
+          child: Row(
+            children: [
+              Text(
+                '${rows.isEmpty ? 0 : page * pageSize + 1}–${(page * pageSize + pageSize).clamp(0, rows.length)} of ${rows.length}',
+                style: const TextStyle(fontSize: 11, color: Colors.white54),
+              ),
+              const Spacer(),
+              IconButton(
+                tooltip: 'Previous page',
+                onPressed: page == 0 ? null : () => setState(() => page--),
+                icon: const Icon(Icons.chevron_left),
+              ),
+              IconButton(
+                tooltip: 'Next page',
+                onPressed: (page + 1) * pageSize >= rows.length
+                    ? null
+                    : () => setState(() => page++),
+                icon: const Icon(Icons.chevron_right),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  String _shortValue(Object? value) {
+    final text = value is String ? value : jsonEncode(value);
+    return text.length > 80 ? '${text.substring(0, 77)}…' : text;
+  }
+
+  int get _editorFieldCount {
+    try {
+      final value = jsonDecode(json.text);
+      return value is Map ? value.length : 0;
+    } on FormatException {
+      return 0;
+    }
+  }
+
   Widget _editor() => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      Padding(
-        padding: const EdgeInsets.fromLTRB(20, 14, 20, 10),
+      Container(
+        padding: const EdgeInsets.fromLTRB(22, 18, 22, 16),
+        decoration: const BoxDecoration(
+          border: Border(bottom: BorderSide(color: Colors.white12)),
+        ),
         child: Row(
           children: [
-            const Expanded(
-              child: Text(
-                'DOCUMENT EDITOR',
-                style: TextStyle(
-                  fontSize: 11,
-                  letterSpacing: 1.2,
-                  color: Colors.white60,
-                ),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    selectedId == null ? 'New document' : selectedId!,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    selectedId == null
+                        ? 'Unsaved document'
+                        : '$_editorFieldCount fields  ·  ${collection ?? ''}',
+                    style: const TextStyle(fontSize: 11, color: Colors.white54),
+                  ),
+                ],
               ),
             ),
-            OutlinedButton.icon(
-              onPressed: selectedId == null ? null : deleteDocument,
-              icon: const Icon(Icons.delete_outline, size: 17),
-              label: const Text('Delete'),
+            SegmentedButton<bool>(
+              segments: const [
+                ButtonSegment(
+                  value: false,
+                  icon: Icon(Icons.data_object),
+                  label: Text('JSON'),
+                ),
+                ButtonSegment(
+                  value: true,
+                  icon: Icon(Icons.view_list_outlined),
+                  label: Text('Fields'),
+                ),
+              ],
+              selected: {showFields},
+              onSelectionChanged: (value) =>
+                  setState(() => showFields = value.first),
+              showSelectedIcon: false,
             ),
-            const SizedBox(width: 8),
+            const SizedBox(width: 14),
+            IconButton(
+              tooltip: 'Delete document',
+              onPressed: selectedId == null ? null : deleteDocument,
+              icon: const Icon(Icons.delete_outline),
+            ),
+            const SizedBox(width: 6),
             FilledButton.icon(
               onPressed: commitDocument,
               icon: const Icon(Icons.check, size: 17),
@@ -491,27 +850,102 @@ class _EditorHomeState extends State<EditorHome> {
       ),
       Expanded(
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 0, 20, 18),
-          child: TextField(
-            controller: json,
-            expands: true,
-            minLines: null,
-            maxLines: null,
-            style: const TextStyle(
-              fontFamily: 'monospace',
-              fontSize: 13,
-              height: 1.5,
-            ),
-            decoration: const InputDecoration(
-              hintText: 'Select a document or create one. Edit its JSON here.',
-              alignLabelWithHint: true,
-              border: OutlineInputBorder(),
-            ),
-          ),
+          padding: const EdgeInsets.fromLTRB(22, 18, 22, 20),
+          child: showFields
+              ? _fieldInspector()
+              : TextField(
+                  controller: json,
+                  onChanged: (_) => setState(() {}),
+                  expands: true,
+                  minLines: null,
+                  maxLines: null,
+                  textAlignVertical: TextAlignVertical.top,
+                  style: const TextStyle(
+                    fontFamily: 'monospace',
+                    fontSize: 13,
+                    height: 1.55,
+                  ),
+                  decoration: const InputDecoration(
+                    hintText: 'Select a document or create one.',
+                    alignLabelWithHint: true,
+                    contentPadding: EdgeInsets.all(18),
+                    border: OutlineInputBorder(),
+                  ),
+                ),
         ),
       ),
     ],
   );
+
+  Widget _fieldInspector() {
+    Map<String, dynamic>? doc;
+    try {
+      final value = jsonDecode(json.text);
+      if (value is Map) doc = Map<String, dynamic>.from(value);
+    } on FormatException {
+      return const Center(child: Text('Fix the JSON before viewing fields.'));
+    }
+    if (doc == null || doc!.isEmpty)
+      return const Center(child: Text('No fields yet.'));
+    final fields = doc!.entries.toList()
+      ..sort((a, b) => a.key.compareTo(b.key));
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: const Color(0xff17191c),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: Colors.white12),
+      ),
+      child: ListView.separated(
+        itemCount: fields.length,
+        separatorBuilder: (_, _) =>
+            const Divider(height: 1, color: Colors.white10),
+        itemBuilder: (context, index) {
+          final entry = fields[index];
+          final type = entry.value == null
+              ? 'null'
+              : entry.value is List
+              ? 'array'
+              : entry.value is Map
+              ? 'object'
+              : entry.value.runtimeType.toString().toLowerCase();
+          return Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(
+                  width: 190,
+                  child: Text(
+                    entry.key,
+                    style: const TextStyle(
+                      fontFamily: 'monospace',
+                      color: Color(0xffe4c489),
+                    ),
+                  ),
+                ),
+                SizedBox(
+                  width: 90,
+                  child: Text(
+                    type,
+                    style: const TextStyle(fontSize: 11, color: Colors.white54),
+                  ),
+                ),
+                Expanded(
+                  child: SelectableText(
+                    _shortValue(entry.value),
+                    style: const TextStyle(
+                      fontFamily: 'monospace',
+                      fontSize: 12,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
 }
 
 extension<T> on List<T> {

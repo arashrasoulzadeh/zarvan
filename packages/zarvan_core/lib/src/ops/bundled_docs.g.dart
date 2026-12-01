@@ -3611,6 +3611,257 @@ zarvan asset pack
 
 REST: `POST /v1/asset/pack` · MCP tool: `asset.pack` · JSON-RPC method: `asset.pack`
 
+## db
+
+### `db.collection_names`
+
+List collections in a game database.
+
+Returns collection names in stable alphabetical order.
+
+*read*, needs an open project, idempotent.
+
+| Parameter | Type | Description |
+|---|---|---|
+| `database` | string; default `"game"` | Database name; defaults to `game`. |
+
+```bash
+zarvan db collection-names
+```
+
+REST: `POST /v1/db/collection_names` · MCP tool: `db.collection_names` · JSON-RPC method: `db.collection_names`
+
+### `db.create`
+
+Create an encrypted game database snapshot.
+
+Creates an empty AES-256-GCM protected database under `.zarvan/databases/`. The project key comes from `ZARVAN_DB_KEY` in the process environment or local `.env`. This operation is undoable through the normal proposal pipeline.
+
+*write*, needs an open project.
+
+| Parameter | Type | Description |
+|---|---|---|
+| `database` | string; default `"game"` | Database name; defaults to `game`. |
+| `apply` | boolean | Write now (default for write operations) or only preview (default for destructive ones). |
+| `confirmation` | string | The token returned by the preview of a destructive operation; applies exactly that change. |
+
+Errors: `already_exists`, `forbidden`.
+
+```bash
+zarvan db create
+```
+
+REST: `POST /v1/db/create` · MCP tool: `db.create` · JSON-RPC method: `db.create`
+
+### `db.delete`
+
+Delete one document after a preview and confirmation.
+
+Destructive. Preview the target document, then repeat with its confirmation token to commit the deletion.
+
+*destructive*, needs an open project.
+
+| Parameter | Type | Description |
+|---|---|---|
+| `collection` | string; required | Collection name. |
+| `id` | string; required | Stable document `_id` to remove. |
+| `database` | string; default `"game"` | Database name; defaults to `game`. |
+| `apply` | boolean | Write now (default for write operations) or only preview (default for destructive ones). |
+| `confirmation` | string | The token returned by the preview of a destructive operation; applies exactly that change. |
+
+```bash
+zarvan db delete <id>
+```
+
+REST: `POST /v1/db/delete` · MCP tool: `db.delete` · JSON-RPC method: `db.delete`
+
+### `db.drop`
+
+Delete an encrypted database after a preview and confirmation.
+
+Destructive. This removes the whole database snapshot; preview and confirm it before deleting.
+
+*destructive*, needs an open project.
+
+| Parameter | Type | Description |
+|---|---|---|
+| `database` | string; default `"game"` | Database name; defaults to `game`. |
+| `apply` | boolean | Write now (default for write operations) or only preview (default for destructive ones). |
+| `confirmation` | string | The token returned by the preview of a destructive operation; applies exactly that change. |
+
+```bash
+zarvan db drop
+```
+
+REST: `POST /v1/db/drop` · MCP tool: `db.drop` · JSON-RPC method: `db.drop`
+
+### `db.export`
+
+Export a collection as JSON documents.
+
+Returns decrypted document data for backup or migration. MCP callers must be trusted to receive the contents.
+
+*read*, needs an open project, idempotent.
+
+| Parameter | Type | Description |
+|---|---|---|
+| `collection` | string; required | Collection name. |
+| `database` | string; default `"game"` | Database name; defaults to `game`. |
+| `limit` | integer; default `1000`; 1 to 1000 | Maximum documents to return (1 to 1000). |
+| `offset` | integer; default `0`; 0 to ∞ | Number of earlier `_id`-ordered documents to skip. |
+
+```bash
+zarvan db export
+```
+
+REST: `POST /v1/db/export` · MCP tool: `db.export` · JSON-RPC method: `db.export`
+
+### `db.find`
+
+Find documents by exact field value.
+
+The agent operation scans the selected collection for an exact match. Game code can use the package API with declared indexes for fast repeated lookups. Pass any JSON value; null also matches a missing field.
+
+*read*, needs an open project, idempotent.
+
+| Parameter | Type | Description |
+|---|---|---|
+| `collection` | string; required | Collection name. |
+| `field` | string; required | Document field to compare. |
+| `value` | json; required | Exact JSON value to match. |
+| `database` | string; default `"game"` | Database name; defaults to `game`. |
+
+```bash
+zarvan db find
+```
+
+REST: `POST /v1/db/find` · MCP tool: `db.find` · JSON-RPC method: `db.find`
+
+### `db.get`
+
+Read one document by stable `_id`.
+
+Returns one document or `not_found`.
+
+*read*, needs an open project, idempotent.
+
+| Parameter | Type | Description |
+|---|---|---|
+| `collection` | string; required | Collection name. |
+| `id` | string; required | Stable document `_id`. |
+| `database` | string; default `"game"` | Database name; defaults to `game`. |
+
+Errors: `not_found`.
+
+```bash
+zarvan db get <id>
+```
+
+REST: `POST /v1/db/get` · MCP tool: `db.get` · JSON-RPC method: `db.get`
+
+### `db.import`
+
+Import documents into a collection by stable `_id`.
+
+Upserts each JSON document in one transaction. This merges those IDs and leaves other documents untouched.
+
+*write*, needs an open project.
+
+| Parameter | Type | Description |
+|---|---|---|
+| `collection` | string; required | Collection name. |
+| `documents` | array; required | JSON document objects. Use --args or MCP for objects. |
+| `database` | string; default `"game"` | Database name; defaults to `game`. |
+| `apply` | boolean | Write now (default for write operations) or only preview (default for destructive ones). |
+| `confirmation` | string | The token returned by the preview of a destructive operation; applies exactly that change. |
+
+```bash
+zarvan db import
+```
+
+REST: `POST /v1/db/import` · MCP tool: `db.import` · JSON-RPC method: `db.import`
+
+### `db.insert`
+
+Insert a JSON document with a unique `_id`.
+
+The transaction fails with `already_exists` if the stable `_id` is already in the collection.
+
+*write*, needs an open project.
+
+| Parameter | Type | Description |
+|---|---|---|
+| `collection` | string; required | Collection name. |
+| `document` | object; required | JSON object with a unique non-empty string `_id`. |
+| `database` | string; default `"game"` | Database name; defaults to `game`. |
+| `apply` | boolean | Write now (default for write operations) or only preview (default for destructive ones). |
+| `confirmation` | string | The token returned by the preview of a destructive operation; applies exactly that change. |
+
+Errors: `already_exists`.
+
+```bash
+zarvan db insert
+```
+
+REST: `POST /v1/db/insert` · MCP tool: `db.insert` · JSON-RPC method: `db.insert`
+
+### `db.key_status`
+
+Check whether this game has a database key configured.
+
+Reports only whether `ZARVAN_DB_KEY` is available. The key itself is never returned. Configure it with `zarvan db keygen` or the environment of the MCP server.
+
+*read*, needs an open project, idempotent.
+
+```bash
+zarvan db key-status
+```
+
+REST: `POST /v1/db/key_status` · MCP tool: `db.key_status` · JSON-RPC method: `db.key_status`
+
+### `db.list`
+
+List documents in a database collection.
+
+Returns documents in stable `_id` order. Results default to 100 documents and are capped at 1000 to keep MCP responses bounded. Use `offset` to fetch the next page.
+
+*read*, needs an open project, idempotent.
+
+| Parameter | Type | Description |
+|---|---|---|
+| `collection` | string; required | Collection name. |
+| `database` | string; default `"game"` | Database name; defaults to `game`. |
+| `limit` | integer; default `100`; 1 to 1000 | Maximum documents to return (1 to 1000). |
+| `offset` | integer; default `0`; 0 to ∞ | Number of earlier `_id`-ordered documents to skip. |
+
+```bash
+zarvan db list
+```
+
+REST: `POST /v1/db/list` · MCP tool: `db.list` · JSON-RPC method: `db.list`
+
+### `db.upsert`
+
+Insert or replace a document by stable `_id`.
+
+Atomically replaces the existing document with the same `_id`.
+
+*write*, needs an open project.
+
+| Parameter | Type | Description |
+|---|---|---|
+| `collection` | string; required | Collection name. |
+| `document` | object; required | JSON object with a stable non-empty string `_id`. |
+| `database` | string; default `"game"` | Database name; defaults to `game`. |
+| `apply` | boolean | Write now (default for write operations) or only preview (default for destructive ones). |
+| `confirmation` | string | The token returned by the preview of a destructive operation; applies exactly that change. |
+
+```bash
+zarvan db upsert
+```
+
+REST: `POST /v1/db/upsert` · MCP tool: `db.upsert` · JSON-RPC method: `db.upsert`
+
 ## engine
 
 ### `engine.capabilities`
@@ -5734,7 +5985,7 @@ curl -H "Authorization: Bearer \$TOKEN" -H \'Content-Type: application/json\' -d
 
 ## Catalogue size
 
-This registry has **99** operations (96 served over MCP/HTTP; Flutter-only ones stay CLI-only).
+This registry has **111** operations (108 served over MCP/HTTP; Flutter-only ones stay CLI-only).
 
 ''',
 

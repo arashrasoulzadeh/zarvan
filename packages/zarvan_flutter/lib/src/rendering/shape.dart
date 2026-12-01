@@ -32,6 +32,9 @@ class Shape {
   double width;
   double height;
   double cornerRadius;
+
+  /// Rotation around the shape centre, in radians.
+  double rotation;
   double strokeWidth;
   int colorArgb;
   double dashLength;
@@ -47,6 +50,7 @@ class Shape {
     this.width = 40,
     this.height = 40,
     this.cornerRadius = 0,
+    this.rotation = 0,
     this.strokeWidth = 0,
     this.colorArgb = 0xFFFFFFFF,
     this.dashLength = 0,
@@ -64,6 +68,7 @@ class Shape {
     'width': width,
     'height': height,
     'cornerRadius': cornerRadius,
+    'rotation': rotation,
     'strokeWidth': strokeWidth,
     'colorArgb': colorArgb,
     'dashLength': dashLength,
@@ -81,6 +86,7 @@ class Shape {
     width: (json['width'] as num?)?.toDouble() ?? 40,
     height: (json['height'] as num?)?.toDouble() ?? 40,
     cornerRadius: (json['cornerRadius'] as num?)?.toDouble() ?? 0,
+    rotation: (json['rotation'] as num?)?.toDouble() ?? 0,
     strokeWidth: (json['strokeWidth'] as num?)?.toDouble() ?? 0,
     colorArgb: (json['colorArgb'] as num?)?.toInt() ?? 0xFFFFFFFF,
     dashLength: (json['dashLength'] as num?)?.toDouble() ?? 0,

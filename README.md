@@ -90,6 +90,7 @@ ZARVAN با الهام از این ایده، یک **موتور بازی عام�
 | [`packages/zarvan_ads`](packages/zarvan_ads/README.md) | Optional mobile ads integration. |
 | [`packages/zarvan_eye`](packages/zarvan_eye/README.md) | Pure-Dart analytics and error-reporting client. |
 | [`packages/zarvan_studio`](docs/packages/zarvan_studio.md) | Desktop authoring application for levels, graphs and assets. |
+| [`packages/zarvan_achievements`](packages/zarvan_achievements/README.md) | Data-defined achievements with validated catalogs, named-metric progress, unlock events, and portable save state. |
 | [`packages/zarvan_api`](packages/zarvan_api/README.md) | MCP server and HTTP / JSON-RPC API over one operation registry (`zarvan_core`); every operation is also a `zarvan` command. Spec in [engine_mcp.md](engine_mcp.md), walkthrough in [tutorial 6](docs/tutorials/06-agent-api.md). |
 | [`packages/zarvan_cli`](packages/zarvan_cli/README.md) | The `zarvan` CLI — scaffolds new Flutter games wired to the engine, updates their pinned version, lints content files. |
 

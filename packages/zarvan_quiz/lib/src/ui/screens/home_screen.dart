@@ -1,8 +1,9 @@
 import 'dart:math' as math;
 
-import 'package:zarvan_core/zarvan_core.dart' show UiRect, World;
+import 'package:zarvan_core/zarvan_core.dart' show Position, UiRect, World;
 import 'package:zarvan_core/zarvan_core_quiz.dart';
-import 'package:zarvan_flutter/zarvan_flutter.dart' show UiButton;
+import 'package:zarvan_flutter/zarvan_flutter.dart'
+    show ShaderEffect, UiButton;
 
 import '../medal_overlay.dart';
 import '../ornaments.dart';
@@ -37,6 +38,9 @@ import 'settings_screen.dart';
 /// glows breathe by themselves and the clouds and blossoms drift in [update].
 class QuizHomeScreen extends QuizScreen {
   QuizHomeScreen(super.kit);
+
+  static const _brandShader =
+      'packages/zarvan_quiz/shaders/brand_logo.frag';
 
   late final MedalOverlay _medal = MedalOverlay(this);
   final List<DriftingCloud> _clouds = [];
@@ -76,19 +80,11 @@ class QuizHomeScreen extends QuizScreen {
     gear.bg.shape!.colorArgb = _cream;
     gear.label.text!.colorArgb = _cream;
 
-    // The heading, with a soft shadow under it.
+    // The emblem and lettering are drawn as one custom fragment effect, so
+    // every part can be animated without a raster logo.
     spread(0.12);
     const cx = QuizScreen.worldWidth / 2;
-    final heading = theme.poemFontFamily ?? theme.fontFamily;
-    label(
-      s.wallTitle,
-      cx + 1.5,
-      79.5,
-      size: 40,
-      color: 0x99102040,
-      fontFamily: heading,
-    );
-    label(s.wallTitle, cx, 78, size: 40, color: _cream, fontFamily: heading);
+    _brandLogo(cx, 70);
 
     // The authors: five to a row.
     spread(0.3);
@@ -108,7 +104,7 @@ class QuizHomeScreen extends QuizScreen {
       final x = rtl
           ? QuizScreen.worldWidth - left - cardW - col * (cardW + gap)
           : left + col * (cardW + gap);
-      final y = 118.0 + row * (cardH + 12);
+      final y = 136.0 + row * (cardH + 12);
       _card(
         authors[i],
         x,
@@ -211,6 +207,24 @@ class QuizHomeScreen extends QuizScreen {
     about.bg.shape!.alpha = 0;
     about.label.text!.colorArgb = _cream;
     openVeil();
+  }
+
+  void _brandLogo(double x, double y) {
+    final id = world.spawn();
+    world.componentsOf<Position>().set(id, Position(x, y + yShift));
+    world.componentsOf<ShaderEffect>().set(
+      id,
+      ShaderEffect(
+        shaderAsset: _brandShader,
+        width: 132,
+        height: 132,
+        zIndex: 9,
+        rimArgb: 0xFFFFB300,
+        armArgb: 0xFF6500B8,
+        coreArgb: 0xFFFFF2BF,
+        params: const [0.7, 0.18, 0, 0],
+      ),
+    );
   }
 
   /// A green velvet cartouche button over [r] showing [text].

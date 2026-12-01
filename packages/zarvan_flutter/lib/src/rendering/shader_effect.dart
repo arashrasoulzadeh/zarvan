@@ -17,6 +17,12 @@ class ShaderEffect {
   /// Which shader draws it; unknown kinds draw nothing.
   String kind;
 
+  /// Optional Flutter fragment shader asset supplied by the game. When set,
+  /// ZARVAN compiles and draws this shader every frame. The shader receives
+  /// the standard rect/time uniforms, then three RGBA colours, then four
+  /// values from [params]. Register the asset in the game's `flutter.shaders`.
+  String? shaderAsset;
+
   /// Up to four numbers the kind reads (`portrait`: beard length, beard
   /// spread, headwear, flags; `veil`: progress, origin x, origin y), set
   /// each frame by the game. Missing ones are 0.
@@ -25,6 +31,9 @@ class ShaderEffect {
   /// Size of the rect the effect fills, in world units.
   double width;
   double height;
+
+  /// Rotation around the effect centre, in radians.
+  double rotation;
 
   /// Draw order relative to every other renderable.
   int zIndex;
@@ -72,8 +81,10 @@ class ShaderEffect {
 
   ShaderEffect({
     this.kind = portal,
+    this.shaderAsset,
     required this.width,
     required this.height,
+    this.rotation = 0,
     this.zIndex = 0,
     this.speed = 1,
     this.images = const [],
@@ -211,8 +222,10 @@ class ShaderEffect {
 
   Map<String, dynamic> toJson() => {
     'kind': kind,
+    'shaderAsset': shaderAsset,
     'width': width,
     'height': height,
+    'rotation': rotation,
     'zIndex': zIndex,
     'speed': speed,
     'images': images,
@@ -231,8 +244,10 @@ class ShaderEffect {
 
   factory ShaderEffect.fromJson(Map<String, dynamic> json) => ShaderEffect(
     kind: json['kind'] as String? ?? portal,
+    shaderAsset: json['shaderAsset'] as String?,
     width: (json['width'] as num).toDouble(),
     height: (json['height'] as num).toDouble(),
+    rotation: (json['rotation'] as num?)?.toDouble() ?? 0,
     zIndex: (json['zIndex'] as num?)?.toInt() ?? 0,
     speed: (json['speed'] as num?)?.toDouble() ?? 1,
     images: ((json['images'] as List?) ?? const []).cast<String>(),
@@ -259,6 +274,14 @@ class ShaderEffect {
 class EffectShader {
   EffectShader._(String file)
     : _assetKey = 'packages/zarvan_flutter/shaders/$file';
+
+  static final Map<String, EffectShader> _custom = {};
+
+  /// Returns the cached live shader for a game-owned Flutter shader asset.
+  static EffectShader forAsset(String assetKey) =>
+      _custom.putIfAbsent(assetKey, () => EffectShader._asset(assetKey));
+
+  EffectShader._asset(this._assetKey);
 
   /// `portal.frag`.
   static final portal = EffectShader._('portal.frag');

@@ -22,6 +22,38 @@ void main() {
     expect(recent.length, 2);
   });
 
+  test('forgetRecentProject removes only the selected entry', () {
+    final dir = Directory.systemTemp.createTempSync('recent_forget');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final prefs = File('${dir.path}/studio_prefs.json');
+    rememberRecentProject('${dir.path}/a', prefs);
+    rememberRecentProject('${dir.path}/b', prefs);
+
+    forgetRecentProject('${dir.path}/a', prefs);
+
+    expect(loadRecentProjects(prefs), [p.normalize(p.absolute('${dir.path}/b'))]);
+  });
+
+  testWidgets('empty project entry explains how to create a starter', (
+    tester,
+  ) async {
+    final dir = Directory.systemTemp.createTempSync('empty_recent');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final prefs = File('${dir.path}/studio_prefs.json');
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ProjectOpenScreen(
+          prefsFile: prefs,
+          onOpened: (_, _) => fail('should not open'),
+        ),
+      ),
+    );
+
+    expect(find.byKey(const Key('project-entry-empty')), findsOneWidget);
+    expect(find.textContaining('zarvan create my_game'), findsOneWidget);
+  });
+
   testWidgets('open screen lists recent projects and opens one', (tester) async {
     final dir = Directory.systemTemp.createTempSync('recent_ui');
     addTearDown(() => dir.deleteSync(recursive: true));
@@ -48,5 +80,29 @@ void main() {
     await tester.tap(find.byKey(const Key('recent-0')));
     await tester.pump();
     expect(opened?.root, p.normalize(p.absolute(game.path)));
+  });
+
+  testWidgets('recent project can be removed from the list', (tester) async {
+    final dir = Directory.systemTemp.createTempSync('recent_remove_ui');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final prefs = File('${dir.path}/studio_prefs.json');
+    rememberRecentProject('${dir.path}/missing-game', prefs);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ProjectOpenScreen(
+          prefsFile: prefs,
+          onOpened: (_, _) => fail('should not open'),
+        ),
+      ),
+    );
+    expect(find.textContaining('Folder not found'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('remove-recent-0')));
+    await tester.pump();
+
+    expect(find.byKey(const Key('recent-projects')), findsNothing);
+    expect(find.byKey(const Key('project-entry-empty')), findsOneWidget);
+    expect(loadRecentProjects(prefs), isEmpty);
   });
 }

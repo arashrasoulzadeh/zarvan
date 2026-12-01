@@ -52,3 +52,24 @@ void rememberRecentProject(String projectRoot, [File? prefsFile]) {
     const JsonEncoder.withIndent('  ').convert(json),
   );
 }
+
+/// Removes a project from the Studio landing screen without touching the project.
+void forgetRecentProject(String projectRoot, [File? prefsFile]) {
+  final file = prefsFile ?? studioPrefsFile();
+  final absolute = p.normalize(p.absolute(projectRoot));
+  Map<String, dynamic> json = {};
+  try {
+    if (file.existsSync()) {
+      final decoded = jsonDecode(file.readAsStringSync());
+      if (decoded is Map) json = Map<String, dynamic>.from(decoded);
+    }
+  } on Object {
+    json = {};
+  }
+  json[_recentKey] = [
+    for (final path in loadRecentProjects(file))
+      if (p.normalize(p.absolute(path)) != absolute) path,
+  ];
+  file.parent.createSync(recursive: true);
+  file.writeAsStringSync(const JsonEncoder.withIndent('  ').convert(json));
+}

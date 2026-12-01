@@ -34,6 +34,11 @@ dependencies:
       url: https://github.com/arashrasoulzadeh/zarvan.git
       path: packages/zarvan_flutter
       ref: main
+  zarvan_database:
+    git:
+      url: https://github.com/arashrasoulzadeh/zarvan.git
+      path: packages/zarvan_database
+      ref: main
 
 dev_dependencies:
   flutter_test:
@@ -41,3 +46,5 @@ dev_dependencies:
   flutter_lints: ^6.0.0
 
 flutter:
+  shaders:
+    - shaders/brand_logo.frag

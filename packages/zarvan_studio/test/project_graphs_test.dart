@@ -183,6 +183,18 @@ void main() {
       ),
     );
 
+    testWidgets('primary project work areas have visible labels', (
+      tester,
+    ) async {
+      await open(tester);
+
+      expect(find.text('Assets'), findsOneWidget);
+      expect(find.text('New'), findsOneWidget);
+      expect(find.text('Problems'), findsOneWidget);
+      expect(find.text('Search'), findsOneWidget);
+      expect(find.byKey(const Key('project-tools')), findsOneWidget);
+    });
+
     testWidgets(
       'the Graphs filter lists graphs and picking one opens the graph editor',
       (tester) async {
@@ -202,6 +214,49 @@ void main() {
       },
     );
 
+    testWidgets('open documents stay in tabs and closing selects a neighbor', (
+      tester,
+    ) async {
+      Directory('${root.path}/graphs').createSync();
+      File('${root.path}/graphs/first.json').writeAsStringSync(_graphJson());
+      File('${root.path}/graphs/second.json').writeAsStringSync(_graphJson());
+      await open(tester);
+
+      await tester.tap(find.byKey(const Key('filter-graph')));
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('file-graphs/first.json')));
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('file-graphs/second.json')));
+      await tester.pump();
+
+      expect(
+        find.byKey(const Key('project-tab-graphs/first.json')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const Key('project-tab-graphs/second.json')),
+        findsOneWidget,
+      );
+      expect(find.byType(GraphCanvasScreen), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('project-tab-graphs/first.json')));
+      await tester.pump();
+      await tester.tap(
+        find.byKey(const Key('project-tab-close-graphs/first.json')),
+      );
+      await tester.pump();
+
+      expect(
+        find.byKey(const Key('project-tab-graphs/first.json')),
+        findsNothing,
+      );
+      expect(
+        find.byKey(const Key('project-tab-graphs/second.json')),
+        findsOneWidget,
+      );
+      expect(find.byType(GraphCanvasScreen), findsOneWidget);
+    });
+
     testWidgets(
       'New graph opens an empty editor for the next free name; saving creates the file',
       (tester) async {
@@ -212,7 +267,10 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.byType(GraphCanvasScreen), findsOneWidget);
-        expect(find.text('graph1.json'), findsOneWidget);
+        expect(
+          find.byKey(const Key('project-tab-graphs/graph1.json')),
+          findsOneWidget,
+        );
         expect(
           File('${root.path}/graphs/graph1.json').existsSync(),
           isFalse,

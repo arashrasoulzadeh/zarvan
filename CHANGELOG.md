@@ -10,12 +10,14 @@ pubspec.yaml.
 
 ### Added (zarvan_quiz)
 - `QuizAnalyticsObserver` maps quiz session events to provider-neutral analytics callbacks. `QuizContentRepository` loads a quiz bank and game-supplied stop words from assets.
+- `QuizHomeScreen` now draws the Persian game branding procedurally in a fragment shader, with no logo image asset.
 
 ### Changed (audio)
 - `AudioManager` pauses music and active effects while the app is unfocused, resumes them on focus, and defers new music requests until then.
 - Added music fade/crossfade helpers, separate UI/effects/voice buses, priority-based sound replacement at the concurrency limit, and position-following one-shot audio.
 
 ### Changed (engine)
+- `Shape` and `ShaderEffect` rotate around their centres, so photo cards and their live shader highlights can use fanned layouts.
 - Audio players no longer run `audioplayers`' per-frame position updater (`createEnginePlayer`). It woke the app on every display frame while music played, so on a 120 Hz phone Shaer rendered ~120 frames/s under a 30 fps cap. `ShaderPostProcessed` likewise stops its ticker while post-processing is off.
 - `maxFps` now lets the ticker sleep between frames when the cap leaves room (30 fps on a 60/120 Hz display) instead of waking at the display rate to skip them; measured on a 120 Hz phone, a 30 fps game was still rendering ~120 frames/s. The frame-spike threshold also scales with the cap.
 - With `GameConfig.logFrameTimings`: a `[zarvan:startup]` line breaks the first load into phases (`StartupTimeline`), and the timing line reports `fps=`, the frames actually rendered per second.
@@ -26,7 +28,16 @@ pubspec.yaml.
 ### Changed (documentation)
 - Rebuilt the MkDocs home as a focused ZARVAN landing page with direct paths to the generated docs, agent hub, tutorials, architecture, and Persian documentation. The full navigation and sidebar remain available on inner documentation pages.
 
+### Changed (Studio)
+- Began the Studio workspace rework: the project explorer stays visible while Assets, Problems, Search, and Git open in a lower panel; project documents now open in persistent, switchable tabs.
+- Replaced the crowded project toolbar icons with labeled primary actions and a Tools menu. The level editor now has a separate, horizontally scrollable action bar with visible labels for preview, game launch, save/history, and canvas visibility, plus explicit pan mode, zoom/fit controls, resizable/collapsible palette and inspector panes, and scrollable brush/inspector content; refreshed its screenshot.
+- Improved project entry: first-run guidance points to `zarvan create`, the screen scrolls on short windows, and missing recent folders are labeled and removable without deleting project data.
+- Added a Create Project wizard for all four existing starter templates. It delegates generation and package setup to `zarvan create`, then opens the result; desktop CLI discovery remains to be completed.
+
 ### Added (engine)
+- Added `zarvan_achievements`, a standalone data-driven package with bounded catalog validation, safe progress restoration, and one-time unlock events.
+- Platformer projectiles now use swept circle hits between ticks, so fast shots
+  cannot pass through a damageable target between discrete collision checks.
 - `zarvan_quiz` rebuilt on the Shaer types (phase 07): `QuizSession`, `QuizLifecycleHost`, `QuizQuestionCard`, `QuizOptions`, `QuizFeedback`, `QuizHud`; `QuizRound.bank`.
 - Quiz agent operations for Shaer phase 06: `quiz.validate_bank` (R-VAL report, exits 1 on errors), `quiz.generate`, `quiz.start`/`answer`/`state` over `QuizRound.resume`, and `quiz.simulate` with answer policies; each has a `zarvan quiz` command.
 - Quiz progress for Shaer phase 05: `QuizProgress` (stage stars and unlocks, records, daily history and streak, coins with the R-PROG rules), `applyRun(QuizRound)`, and `QuizProgressStore` over `KeyValueStore`. The earlier `QuizProgress` is renamed `SimpleQuizProgress`.

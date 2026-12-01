@@ -76,6 +76,7 @@ void main() {
           width: 31,
           height: 17,
           cornerRadius: 5,
+          rotation: 0.18,
           strokeWidth: 3,
           colorArgb: 0xFF123456,
           dashLength: 6,

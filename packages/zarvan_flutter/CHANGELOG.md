@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- `ShaderEffect.shaderAsset` lets games render their own Flutter fragment
+  shaders live through the ZARVAN renderer, with warmup and serializable
+  parameters. Shapes and shader effects can rotate around their centres for
+  card-style layouts.
+
 ## 0.1.0
 
 Initial release. See the repository's

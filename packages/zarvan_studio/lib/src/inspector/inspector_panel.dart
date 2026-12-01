@@ -24,6 +24,7 @@ class InspectorPanel extends StatefulWidget {
   /// a "Pick sprite" button that chooses from the declared atlases.
   final String? projectRoot;
   final AssetIndex? assets;
+  final double width;
 
   const InspectorPanel({
     super.key,
@@ -31,6 +32,7 @@ class InspectorPanel extends StatefulWidget {
     required this.onChanged,
     this.projectRoot,
     this.assets,
+    this.width = 300,
   });
 
   @override
@@ -62,7 +64,7 @@ class _InspectorPanelState extends State<InspectorPanel> {
     final selected = widget.editor.selected;
 
     return Container(
-      width: 300,
+      width: widget.width,
       decoration: BoxDecoration(
         border: Border(left: BorderSide(color: Theme.of(context).dividerColor)),
       ),
@@ -73,18 +75,23 @@ class _InspectorPanelState extends State<InspectorPanel> {
                 child: Text(StudioStrings.t('inspector.none')),
               ),
             )
-          : ListView(
+          : SingleChildScrollView(
               key: const Key('inspector'),
-              padding: const EdgeInsets.all(12),
-              children: [
-                Text(
-                  selected.name ?? 'Unnamed entity',
-                  style: Theme.of(context).textTheme.titleMedium,
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      selected.name ?? 'Unnamed entity',
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                    const SizedBox(height: 8),
+                    for (final component in components)
+                      _componentSection(component),
+                  ],
                 ),
-                const SizedBox(height: 8),
-                for (final component in components)
-                  _componentSection(component),
-              ],
+              ),
             ),
     );
   }

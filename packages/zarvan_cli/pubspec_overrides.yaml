@@ -6,3 +6,5 @@ dependency_overrides:
     path: ../zarvan_core
   zarvan_schema:
     path: ../zarvan_schema
+  zarvan_database:
+    path: ../zarvan_database

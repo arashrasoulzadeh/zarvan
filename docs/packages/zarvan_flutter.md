@@ -39,7 +39,7 @@ void main() => runGame(MyGame());
 
 See [Rendering](../concepts/rendering.md), [Lighting](../concepts/lighting.md),
 [Post-processing](../concepts/post-processing.md) and the
-[splash screen](../concepts/splash-screen.md).
+[splash screen](../concepts/splash-screen.md), and [Audio](../concepts/audio.md).
 
 ## Install
 

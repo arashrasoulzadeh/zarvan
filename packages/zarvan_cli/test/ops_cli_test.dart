@@ -89,6 +89,44 @@ void main() {
   });
 
   test(
+    'project file operations are exposed through CLI preview and apply',
+    () async {
+      final params = {
+        'path': 'lib/agent_authored.dart',
+        'content': 'class AgentAuthored {}\n',
+      };
+      final preview = await run([
+        'project',
+        'write-file',
+        '--args',
+        jsonEncode(params),
+        '--json',
+      ]);
+      expect(preview.code, ErrorCode.confirmationRequired.exit);
+      expect(preview.json['data']['preview'], isTrue);
+      expect(
+        File('${project.path}/lib/agent_authored.dart').existsSync(),
+        isFalse,
+      );
+
+      final token = preview.json['data']['confirmation'] as String;
+      final applied = await run([
+        'project',
+        'write-file',
+        '--args',
+        jsonEncode({...params, 'confirmation': token}),
+        '--json',
+      ]);
+      expect(applied.code, 0, reason: applied.err);
+      expect(
+        File('${project.path}/lib/agent_authored.dart').readAsStringSync(),
+        params['content'],
+      );
+      expect(applied.json['undoId'], isNotNull);
+    },
+  );
+
+  test(
     'positional arguments, typed flags and arrays reach the operation',
     () async {
       final r = await run([

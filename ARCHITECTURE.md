@@ -25,6 +25,7 @@ It does not by itself imply an integrated hosted AI model or service.
 | [zarvan_ads](packages/zarvan_ads/README.md) | Optional mobile ads integration | None |
 | [zarvan_api](packages/zarvan_api/README.md) | MCP, REST and JSON-RPC over the registry | `zarvan_core`, `zarvan_schema` |
 | [zarvan_studio](docs/packages/zarvan_studio.md) | Desktop authoring application | `zarvan_core`, `zarvan_schema`, `zarvan_flutter`, `zarvan_platformer` |
+| [zarvan_db_editor](docs/packages/zarvan_db_editor.md) | Desktop editor for JSON database snapshots (not imported by games) | Flutter SDK |
 | [zarvan_eye](packages/zarvan_eye/README.md) | Dart client for the Eye analytics collector | None |
 
 Core has no Flutter dependency. The shell must not depend on platformer

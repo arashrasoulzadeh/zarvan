@@ -28,7 +28,7 @@ dependencies:
       url: https://github.com/arashrasoulzadeh/zarvan.git
       path: packages/zarvan_core
       ref: main
-  image: ^4.7.0
+  image: ^4.12.0
 
 dev_dependencies:
   test: ^1.25.0

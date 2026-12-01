@@ -95,6 +95,7 @@ class CreateCommand extends Command<int> {
       'ENGINE_REPO_URL': args['engine-repo'] as String,
       'ENGINE_REF': args['ref'] as String,
     });
+    _ignoreStudioState(projectDir);
 
     _brandNativeLaunchScreen(projectDir);
 
@@ -148,5 +149,15 @@ Run `zarvan upgrade` inside the project later to pull engine updates.''');
 </layer-list>
 ''');
     }
+  }
+
+  void _ignoreStudioState(Directory projectDir) {
+    final file = File('${projectDir.path}/.gitignore');
+    final existing = file.existsSync() ? file.readAsStringSync() : '';
+    if (existing.split('\n').any((line) => line.trim() == '.studio/')) return;
+    final separator = existing.isEmpty || existing.endsWith('\n') ? '' : '\n';
+    file.writeAsStringSync(
+      '$existing${separator}\n# ZARVAN local editor and API state\n.studio/\n',
+    );
   }
 }

@@ -91,10 +91,100 @@ void main() {
     expect(atlas.image.width, 4);
   });
 
+  test(
+    'catalog page entries route each member to its own streamed atlas',
+    () async {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      final image = await _tinyImage();
+      final pngBytes = (await image.toByteData(
+        format: ui.ImageByteFormat.png,
+      ))!.buffer.asUint8List();
+      const catalog = '''
+{"version":2,"groups":{
+  "collections/mammals/page-000":{"source":"assets/images/mammals","members":["cat/variant-01"],"tiers":{"1.0":{"image":"assets/packed/page-000.webp","manifest":"assets/packed/page-000.json","width":128,"height":128}}},
+  "collections/mammals/page-001":{"source":"assets/images/mammals","members":["dog/variant-01"],"tiers":{"1.0":{"image":"assets/packed/page-001.webp","manifest":"assets/packed/page-001.json","width":128,"height":128}}}
+}}
+''';
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMessageHandler('flutter/assets', (message) async {
+            final key = const StringCodec().decodeMessage(message);
+            if (key == 'assets/packed/catalog.json') {
+              return const StringCodec().encodeMessage(catalog);
+            }
+            if (key == 'assets/packed/page-000.json') {
+              return const StringCodec().encodeMessage(
+                '{"width":4,"height":4,"regions":{"cat/variant-01":{"x":0,"y":0,"w":4,"h":4}}}',
+              );
+            }
+            if (key == 'assets/packed/page-000.webp') {
+              return ByteData.sublistView(pngBytes);
+            }
+            return null;
+          });
+      addTearDown(() {
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMessageHandler('flutter/assets', null);
+      });
+      final registry = AtlasRegistry();
+      final catalogIndex = await SpriteAtlasCatalog.loadFromAssets(
+        catalogAssetPath: 'assets/packed/catalog.json',
+        registry: registry,
+      );
+
+      expect(
+        catalogIndex.groupForAsset('assets/images/mammals/cat/variant-01.webp'),
+        'collections/mammals/page-000',
+      );
+      expect(
+        catalogIndex.groupForAsset('assets/images/mammals/dog/variant-01.webp'),
+        'collections/mammals/page-001',
+      );
+      const groupId = 'collections/mammals/page-000';
+      await catalogIndex.loadGroup(groupId);
+      await catalogIndex.loadGroup(groupId);
+      expect(
+        catalogIndex.regionForAsset(
+          groupId,
+          'assets/images/mammals/cat/variant-01.webp',
+        ),
+        const Rect.fromLTWH(0, 0, 4, 4),
+      );
+      expect(catalogIndex.unloadGroup(groupId), isTrue);
+      expect(registry.has('packed-group:$groupId'), isTrue);
+      expect(catalogIndex.unloadGroup(groupId), isTrue);
+      expect(registry.has('packed-group:$groupId'), isFalse);
+    },
+  );
+
   test('AtlasRegistry.resolve throws ArgumentError for an unregistered id', () {
     final registry = AtlasRegistry();
     expect(() => registry.resolve('missing'), throwsArgumentError);
     expect(registry.has('missing'), isFalse);
+  });
+
+  test('loadImageCardArtwork caches the composed raster by atlas id', () async {
+    final registry = AtlasRegistry();
+    final source = await _tinyImage();
+    final first = await registry.loadImageCardArtwork(
+      'category:birds',
+      source: source,
+      size: const ui.Size(4, 4),
+      style: const ImageCardArtworkStyle(
+        bottomOverlayFraction: .5,
+        bottomBlurSigma: 1,
+      ),
+    );
+    final second = await registry.loadImageCardArtwork(
+      'category:birds',
+      source: source,
+      size: const ui.Size(8, 8),
+    );
+
+    expect(identical(first, second), isTrue);
+    expect(identical(registry.resolve('category:birds'), first), isTrue);
+    expect(second.image.width, 4);
+    expect(registry.unregister('category:birds'), isTrue);
+    source.dispose();
   });
 
   test(

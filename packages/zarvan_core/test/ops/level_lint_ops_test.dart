@@ -70,6 +70,10 @@ class _RenderCodec implements ImageCodec {
     final i = image as _RenderImage;
     return Uint8List.fromList([0x89, 0x50, 0x4E, 0x47, i.width, i.height]);
   }
+
+  @override
+  Uint8List encodeWebP(EngineImage image, {int quality = 85}) =>
+      encodePng(image);
 }
 
 void main() {
@@ -157,29 +161,32 @@ void main() {
     expect(r.containsKey('pngBase64'), isFalse);
   });
 
-  test('includeRender returns a base64 PNG preview when a codec is set', () async {
-    final s = await Scratch.create();
-    final ctx = OpContext(
-      project: s.ctx.project,
-      actor: 'test',
-      imageCodec: _RenderCodec(),
-    );
-    final result = await s.registry.call('level.lint', {
-      'path': lv,
-      'includeRender': true,
-    }, ctx);
-    expect(result.ok, isTrue, reason: '${result.error}');
-    final r = (result.data! as Map).cast<String, Object?>();
-    expect(r['ok'], isTrue);
-    final b64 = r['pngBase64'] as String;
-    expect(base64Decode(b64).take(4), [0x89, 0x50, 0x4E, 0x47]);
-    final meta = (r['render'] as Map).cast<String, Object?>();
-    expect(meta['cols'], 4);
-    expect(meta['rows'], 2);
-    expect(meta['markers'], 2); // player + coin_1
-    expect(meta['width'], 4 * levelRenderPixelsPerTile);
-    expect(meta['height'], 2 * levelRenderPixelsPerTile);
-  });
+  test(
+    'includeRender returns a base64 PNG preview when a codec is set',
+    () async {
+      final s = await Scratch.create();
+      final ctx = OpContext(
+        project: s.ctx.project,
+        actor: 'test',
+        imageCodec: _RenderCodec(),
+      );
+      final result = await s.registry.call('level.lint', {
+        'path': lv,
+        'includeRender': true,
+      }, ctx);
+      expect(result.ok, isTrue, reason: '${result.error}');
+      final r = (result.data! as Map).cast<String, Object?>();
+      expect(r['ok'], isTrue);
+      final b64 = r['pngBase64'] as String;
+      expect(base64Decode(b64).take(4), [0x89, 0x50, 0x4E, 0x47]);
+      final meta = (r['render'] as Map).cast<String, Object?>();
+      expect(meta['cols'], 4);
+      expect(meta['rows'], 2);
+      expect(meta['markers'], 2); // player + coin_1
+      expect(meta['width'], 4 * levelRenderPixelsPerTile);
+      expect(meta['height'], 2 * levelRenderPixelsPerTile);
+    },
+  );
 
   test('includeRender needs a tileMap', () async {
     final s = await Scratch.create();

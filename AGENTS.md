@@ -4,6 +4,11 @@ ZARVAN is a Dart 2D game engine with a Flutter application shell. This file is f
 
 ## Start here
 
+Use [FOR_AGENTS.MD](FOR_AGENTS.MD) as the repository-wide map of documentation,
+packages, public libraries, and major source systems. Keep that map current
+whenever repository structure or documentation navigation changes (details at
+the end of the map).
+
 | Task | Read first |
 |---|---|
 | Understand the engine and package boundaries | [Architecture](ARCHITECTURE.md), [package map](docs/packages.md) |

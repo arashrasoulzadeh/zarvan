@@ -115,6 +115,7 @@ nav:
       - zarvan_api: packages/zarvan_api.md
       - zarvan_cli: packages/zarvan_cli.md
       - zarvan_studio: packages/zarvan_studio.md
+      - zarvan_db_editor: packages/zarvan_db_editor.md
   - فارسی:
       - صفحه‌ی اصلی: fa/index.md
       - مفهوم ZARVAN: fa/concept.md

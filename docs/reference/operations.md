@@ -162,9 +162,9 @@ REST: `POST /v1/asset/index` · MCP tool: `asset.index` · JSON-RPC method: `ass
 
 ### `asset.pack`
 
-Pack every image under a directory into one sprite sheet + region manifest.
+Pack images into bounded sprite atlas pages and region manifests.
 
-Recursively loads images under `input`, MaxRects-packs them (with optional resolution tiers via `scales`), and proposes the PNG sheet(s) plus JSON manifest(s) that `SpriteAtlas.fromManifest` reads. Needs an [ImageCodec] on the context (`zarvan_cli` / `zarvan_api` inject one); without it returns `unsupported`. Same behaviour as `zarvan pack-assets`.
+Recursively loads images under `input`, MaxRects-packs them (with optional resolution tiers via `scales`), and proposes PNG sheet(s) plus JSON manifest(s) that `SpriteAtlas.fromManifest` reads. Set `maxAtlasSize` to split large inputs into numbered pages without resizing source images. Needs an [ImageCodec] on the context (`zarvan_cli` / `zarvan_api` inject one); without it returns `unsupported`. Same behaviour as `zarvan pack-assets`.
 
 *write*, needs an open project, idempotent.
 
@@ -176,7 +176,12 @@ Recursively loads images under `input`, MaxRects-packs them (with optional resol
 | `padding` | integer; default `2`; 0 to 64 | Pixel padding between packed regions. |
 | `maxWidth` | integer; default `2048`; 1 to 16384 | Requested maximum atlas width in pixels. |
 | `scales` | string; default `"1.0"` | Comma-separated tiers, e.g. "1.0,0.5,0.25". |
+| `regionNames` | string; default `"basename"` | Use basename or input-relative image paths as atlas region names. |
+| `recursive` | boolean; default `true` | Scan nested directories below input. |
+| `format` | string; default `"png"` | Atlas output format: png or webp. |
+| `quality` | integer; default `85`; 1 to 100 | Lossy WebP encoding quality (ignored for PNG). |
 | `maxAttempts` | integer; default `20`; 1 to 100 | Grow-and-retry attempts before giving up. |
+| `maxAtlasSize` | integer; default `0`; 0 to 16384 | Hard square atlas limit in pixels. Zero keeps the legacy single-sheet behavior. |
 | `apply` | boolean | Write now (default for write operations) or only preview (default for destructive ones). |
 | `confirmation` | string | The token returned by the preview of a destructive operation; applies exactly that change. |
 
@@ -1528,6 +1533,28 @@ Implemented by `zarvan create` because it runs `flutter create` and `pub get`; s
 zarvan create <name>
 ```
 
+### `project.delete_file`
+
+Delete one text or binary file from the open project.
+
+Individual UTF-8 text files up to 1 MiB and binary assets up to 16 MiB can be removed. The operation previews the diff and requires a confirmation token. Use project.tree and project.read_file to inspect text targets first.
+
+*destructive*, needs an open project.
+
+| Parameter | Type | Description |
+|---|---|---|
+| `path` | path; required | Project-relative UTF-8 text file to remove. |
+| `apply` | boolean | Write now (default for write operations) or only preview (default for destructive ones). |
+| `confirmation` | string | The token returned by the preview of a destructive operation; applies exactly that change. |
+
+Errors: `not_found`, `forbidden`, `too_large`, `confirmation_required`.
+
+```bash
+zarvan project delete-file <path>
+```
+
+REST: `POST /v1/project/delete_file` · MCP tool: `project.delete_file` · JSON-RPC method: `project.delete_file`
+
 ### `project.doctor`
 
 A health check of the project: content problems and engine dependency wiring.
@@ -1609,6 +1636,31 @@ zarvan project open <path>
 
 REST: `POST /v1/project/open` · MCP tool: `project.open` · JSON-RPC method: `project.open`
 
+### `project.patch_file`
+
+Replace an exact text snippet in one project file.
+
+Reads a UTF-8 text file and replaces the requested number of exact matches. The proposed change is diffed, validated, and requires a confirmation token before writing. Use project.read_file first so the match is based on current content.
+
+*destructive*, needs an open project.
+
+| Parameter | Type | Description |
+|---|---|---|
+| `path` | path; required | Project-relative UTF-8 text file to patch. |
+| `find` | string; required | Exact non-empty text to find. |
+| `replace` | string; required | Text to insert in place of each match; may be empty. |
+| `occurrences` | integer; default `1`; 1 to 10000 | Expected exact match count; mismatches fail without writing. |
+| `apply` | boolean | Write now (default for write operations) or only preview (default for destructive ones). |
+| `confirmation` | string | The token returned by the preview of a destructive operation; applies exactly that change. |
+
+Errors: `not_found`, `validation_failed`, `forbidden`, `too_large`, `confirmation_required`.
+
+```bash
+zarvan project patch-file <path>
+```
+
+REST: `POST /v1/project/patch_file` · MCP tool: `project.patch_file` · JSON-RPC method: `project.patch_file`
+
 ### `project.problems`
 
 Every problem in the project's levels, graphs and idle game as one flat list.
@@ -1627,7 +1679,7 @@ REST: `POST /v1/project/problems` · MCP tool: `project.problems` · JSON-RPC me
 
 Read one text file of the project.
 
-Any UTF-8 text file inside the project, up to 1 MiB. Binary files are refused, and so is the API token (`.studio/api-token`).
+Any UTF-8 text file inside the project, up to 1 MiB. Binary files, credentials, signing files, repository metadata and the complete `.studio/` directory are refused.
 
 *read*, needs an open project, idempotent.
 
@@ -1733,6 +1785,52 @@ zarvan project validate
 ```
 
 REST: `POST /v1/project/validate` · MCP tool: `project.validate` · JSON-RPC method: `project.validate`
+
+### `project.write_binary`
+
+Create or replace a binary asset in the open project.
+
+Writes a base64-encoded asset such as an image, audio clip, or font. The decoded file is limited to 16 MiB. Changes show a hash and byte-size diff and require the returned confirmation token. API credentials, signing keys, repository metadata, and symbolic-link targets are excluded.
+
+*destructive*, needs an open project.
+
+| Parameter | Type | Description |
+|---|---|---|
+| `path` | path; required | Project-relative binary asset path. |
+| `contentBase64` | string; required | Complete new asset contents, base64 encoded, up to 16 MiB decoded. |
+| `apply` | boolean | Write now (default for write operations) or only preview (default for destructive ones). |
+| `confirmation` | string | The token returned by the preview of a destructive operation; applies exactly that change. |
+
+Errors: `forbidden`, `invalid_params`, `too_large`, `confirmation_required`.
+
+```bash
+zarvan project write-binary <path>
+```
+
+REST: `POST /v1/project/write_binary` · MCP tool: `project.write_binary` · JSON-RPC method: `project.write_binary`
+
+### `project.write_file`
+
+Create or replace a UTF-8 text file in the open project.
+
+Use this for game code and configuration that do not have a dedicated structured operation. The file is limited to 1 MiB. Changes always show a diff and require the returned confirmation token. Level JSON still passes the normal level validator. API credentials, signing keys, repository metadata and binary files are not writable through this operation.
+
+*destructive*, needs an open project.
+
+| Parameter | Type | Description |
+|---|---|---|
+| `path` | path; required | Project-relative UTF-8 text file to create or replace. |
+| `content` | string; required | Complete new file contents, up to 1 MiB of UTF-8 text. |
+| `apply` | boolean | Write now (default for write operations) or only preview (default for destructive ones). |
+| `confirmation` | string | The token returned by the preview of a destructive operation; applies exactly that change. |
+
+Errors: `forbidden`, `too_large`, `confirmation_required`.
+
+```bash
+zarvan project write-file <path>
+```
+
+REST: `POST /v1/project/write_file` · MCP tool: `project.write_file` · JSON-RPC method: `project.write_file`
 
 ## quiz
 

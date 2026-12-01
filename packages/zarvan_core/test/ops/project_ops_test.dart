@@ -97,6 +97,116 @@ void main() {
   });
 
   test(
+    'project.write_file creates and updates text only after confirmation',
+    () async {
+      final s = await Scratch.create();
+      final args = {
+        'path': 'lib/new_feature.dart',
+        'content': 'class Feature {}\n',
+      };
+      final preview = (await s.call('project.write_file', args)).data! as Map;
+      expect(preview['preview'], isTrue);
+      expect(s.exists('lib/new_feature.dart'), isFalse);
+      final applied = await s.call('project.write_file', {
+        ...args,
+        'confirmation': preview['confirmation'],
+      });
+      expect(applied.ok, isTrue, reason: '${applied.error}');
+      expect(s.read('lib/new_feature.dart'), args['content']);
+      expect(applied.undoId, isNotNull);
+      expect(
+        await s.failure('project.write_file', {
+          'path': '.env',
+          'content': 'secret=value',
+        }),
+        ErrorCode.forbidden,
+      );
+      expect(
+        await s.failure('project.read_file', {
+          'path': '.studio/cli-confirmation-key',
+        }),
+        ErrorCode.forbidden,
+      );
+      expect(
+        await s.failure('project.read_file', {'path': '.env'}),
+        ErrorCode.forbidden,
+      );
+    },
+  );
+
+  test(
+    'project.patch_file replaces exact text and checks the expected count',
+    () async {
+      final s = await Scratch.create();
+      final args = {
+        'path': 'lib/main.dart',
+        'find': 'Hero',
+        'replace': 'Player',
+        'occurrences': 1,
+      };
+      final preview = (await s.call('project.patch_file', args)).data! as Map;
+      expect(preview['preview'], isTrue);
+      expect(s.read('lib/main.dart'), 'class Hero {}\n');
+      final applied = await s.call('project.patch_file', {
+        ...args,
+        'confirmation': preview['confirmation'],
+      });
+      expect(applied.ok, isTrue, reason: '${applied.error}');
+      expect(s.read('lib/main.dart'), 'class Player {}\n');
+      expect(
+        await s.failure('project.patch_file', {...args, 'occurrences': 2}),
+        ErrorCode.validationFailed,
+      );
+    },
+  );
+
+  test('project.delete_file previews before deleting text files', () async {
+    final s = await Scratch.create();
+    final args = {'path': 'lib/main.dart'};
+    final preview = (await s.call('project.delete_file', args)).data! as Map;
+    expect(preview['preview'], isTrue);
+    expect(s.exists('lib/main.dart'), isTrue);
+    final applied = await s.call('project.delete_file', {
+      ...args,
+      'confirmation': preview['confirmation'],
+    });
+    expect(applied.ok, isTrue, reason: '${applied.error}');
+    expect(s.exists('lib/main.dart'), isFalse);
+    expect(applied.undoId, isNotNull);
+  });
+
+  test(
+    'project.write_binary and project.delete_file manage binary assets',
+    () async {
+      final s = await Scratch.create();
+      const bytes = [0, 1, 2, 255, 10];
+      final args = {
+        'path': 'assets/images/agent.png',
+        'contentBase64': base64Encode(bytes),
+      };
+      final preview = (await s.call('project.write_binary', args)).data! as Map;
+      expect(preview['preview'], isTrue);
+      final applied = await s.call('project.write_binary', {
+        ...args,
+        'confirmation': preview['confirmation'],
+      });
+      expect(applied.ok, isTrue, reason: '${applied.error}');
+      expect(File('${s.dir.path}/${args['path']}').readAsBytesSync(), bytes);
+
+      final deleteArgs = {'path': args['path']};
+      final deletePreview =
+          (await s.call('project.delete_file', deleteArgs)).data! as Map;
+      expect(deletePreview['preview'], isTrue);
+      final deleted = await s.call('project.delete_file', {
+        ...deleteArgs,
+        'confirmation': deletePreview['confirmation'],
+      });
+      expect(deleted.ok, isTrue, reason: '${deleted.error}');
+      expect(s.exists(args['path']!), isFalse);
+    },
+  );
+
+  test(
     'project.tree lists files, filters by kind and truncates with a warning',
     () async {
       final s = await Scratch.create();

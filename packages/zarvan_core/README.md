@@ -169,6 +169,17 @@ Guide: <https://meetarash.ir/zarvan/concepts/turn-based-strategy/> · Tutorial:
 
 ## The agent-facing API
 
+The project operation group can also create, patch, and delete UTF-8 files
+through `project.write_file`, `project.patch_file`, and `project.delete_file`.
+Binary assets can be written as base64 with `project.write_binary` and removed
+with `project.delete_file`.
+These operations are available to MCP and CLI clients, return a diff preview,
+require a confirmation token, and join the same undo journal as structured
+content edits. Protected credentials, signing keys, and
+repository metadata are excluded. Prefer structured operations such as
+`level.*` and `graph.*` when available so their domain validation runs.
+
+
 This is the part that makes the engine "AI-agent-friendly," not just a
 physics loop:
 

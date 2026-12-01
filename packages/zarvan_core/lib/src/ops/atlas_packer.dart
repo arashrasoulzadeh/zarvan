@@ -26,6 +26,68 @@ class PackedAtlas {
   final Map<String, PackRect> regions;
 }
 
+/// Splits images into fixed-size pages without resizing their source pixels.
+///
+/// The returned pages are useful for runtime streaming: each page can be
+/// loaded and released independently while every region remains at its
+/// requested resolution.
+List<List<PackItem>> partitionAtlasItems(
+  List<PackItem> items, {
+  int maxAtlasSize = 2048,
+  int padding = 2,
+}) {
+  if (items.isEmpty) throw ArgumentError('partitionAtlasItems needs images');
+  if (maxAtlasSize < 1) {
+    throw ArgumentError.value(maxAtlasSize, 'maxAtlasSize', 'must be positive');
+  }
+  final sorted = [...items]
+    ..sort((a, b) {
+      final areaCompare =
+          (b.image.width + padding) * (b.image.height + padding) -
+          (a.image.width + padding) * (a.image.height + padding);
+      return areaCompare != 0 ? areaCompare : a.name.compareTo(b.name);
+    });
+  final pages = <List<PackItem>>[];
+  for (final item in sorted) {
+    if (item.image.width + padding > maxAtlasSize ||
+        item.image.height + padding > maxAtlasSize) {
+      throw StateError(
+        'Image "${item.name}" (${item.image.width}x${item.image.height}) '
+        'cannot fit the $maxAtlasSize x $maxAtlasSize atlas limit without resizing.',
+      );
+    }
+    var placed = false;
+    for (final page in pages) {
+      final candidate = [...page, item]
+        ..sort((a, b) => a.name.compareTo(b.name));
+      if (_tryPack(candidate, padding, maxAtlasSize, maxAtlasSize) != null) {
+        page.add(item);
+        placed = true;
+        break;
+      }
+    }
+    if (!placed) pages.add([item]);
+  }
+  return pages;
+}
+
+/// Packs one pre-partitioned page inside its hard square bound.
+PackedAtlas packAtlasPage(
+  ImageCodec codec,
+  List<PackItem> items, {
+  int maxAtlasSize = 2048,
+  int padding = 2,
+}) {
+  final sorted = [...items]..sort((a, b) => a.name.compareTo(b.name));
+  final placements = _tryPack(sorted, padding, maxAtlasSize, maxAtlasSize);
+  if (placements == null) {
+    throw StateError(
+      'The atlas page exceeds the $maxAtlasSize x $maxAtlasSize limit.',
+    );
+  }
+  return _composeAtlas(codec, sorted, placements, padding);
+}
+
 /// MaxRects bin-packer (Best Short Side Fit): for each item, place it in whichever free
 /// rectangle leaves the smallest leftover short side. Replaced an earlier row/shelf packer
 /// that wasted space whenever items in the same row had different heights.
@@ -95,6 +157,15 @@ PackedAtlas packAtlas(
     );
   }
 
+  return _composeAtlas(codec, sorted, placements, padding);
+}
+
+PackedAtlas _composeAtlas(
+  ImageCodec codec,
+  List<PackItem> items,
+  Map<String, PackRect> placements,
+  int padding,
+) {
   var sheetWidth = 0;
   var sheetHeight = 0;
   for (final rect in placements.values) {
@@ -105,9 +176,8 @@ PackedAtlas packAtlas(
   }
   sheetWidth += padding;
   sheetHeight += padding;
-
   final sheet = codec.create(sheetWidth, sheetHeight);
-  for (final item in sorted) {
+  for (final item in items) {
     final rect = placements[item.name]!;
     codec.composite(sheet, item.image, dstX: rect.x, dstY: rect.y);
   }
@@ -255,7 +325,9 @@ String tieredAtlasPath(String path, double scale) {
 String defaultManifestPath(String outputImagePath) {
   final slash = outputImagePath.lastIndexOf('/');
   final dir = slash < 0 ? '' : outputImagePath.substring(0, slash + 1);
-  final file = slash < 0 ? outputImagePath : outputImagePath.substring(slash + 1);
+  final file = slash < 0
+      ? outputImagePath
+      : outputImagePath.substring(slash + 1);
   final dot = file.lastIndexOf('.');
   final base = dot < 0 ? file : file.substring(0, dot);
   return '${dir}$base.json';

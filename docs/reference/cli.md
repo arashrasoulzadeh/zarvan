@@ -10,6 +10,19 @@ dart pub global activate --source git \
 
 Run `zarvan help <command>` any time; the tables below mirror that output.
 
+The `zarvan <group> <verb>` operation commands are generated from the same
+registry used by MCP, REST, and JSON-RPC. Use `zarvan project write-file`,
+`zarvan project patch-file`, and `zarvan project delete-file` for project text
+files; each previews a diff and takes a `--confirmation` token to apply. Use
+`--args` or `--stdin` for complete file contents, and `--json` for the result
+envelope. See the [operations reference](operations.md) for all parameters and
+the [agent hub](../agents.md) for validation and safety behavior.
+Binary assets can be created or replaced with `zarvan project write-binary`
+using base64 input; `project delete-file` handles text and binary files. The
+CLI keeps its random confirmation key under the ignored `.studio/` directory,
+so a token from a preview works in a later `zarvan` process. File operations
+cannot read or overwrite that key.
+
 | Command | One line |
 |---|---|
 | [`create`](#create) | Scaffold a new Flutter game |
@@ -70,11 +83,26 @@ Great in CI, and for an agent to check a level it just wrote.
 zarvan pack-assets --input art/sprites --output-image assets/packed/atlas.png --scales 1.0,0.5
 ```
 
-MaxRects bin-packs every image under `--input` into one sheet plus a region
-manifest for `GameConfig.packedAtlasId`. Options: `--input/-i`,
+MaxRects bin-packs images into sheet(s) plus region manifests. Options: `--input/-i`,
 `--output-image/-o`, `--output-manifest/-m`, `--padding` (default 2),
 `--max-width` (default 2048, a hint not a cap), `--scales` (e.g.
-`"1.0,0.5,0.25"` → `atlas@0.5x.png` …). Not run automatically by any build hook.
+`"1.0,0.5,0.25"` → `atlas@0.5x.png` …), `--region-names basename|relative`,
+and `--format png|webp`. `--quality 1..100` selects lossy WebP quality
+(default 85).
+
+Use `--group-by-directory` with `--output-directory` and `--catalog` to create
+one atlas per image-containing directory. Add `--group-depth N` to select
+directories exactly N levels below the input and pack their contents
+recursively. `--group-id-prefix` and `--append-catalog` let multiple source
+roots write into one catalog. `--source-prefix` and `--output-prefix` record
+project-relative asset paths; repeat `--exclude` for directories to skip. When
+configured with `packedAtlasGroups` in `assets/game_config.json`,
+`zarvan build-release` runs each grouped source before the Flutter build.
+
+Run `zarvan pack-configured-assets` to execute the same configured packing step
+before a non-release Flutter target. Source MD5 hashes and pack options,
+including WebP quality, are cached; unchanged groups reuse their generated
+sheets and manifests.
 
 ## build-release
 

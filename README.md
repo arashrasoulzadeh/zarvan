@@ -14,6 +14,8 @@
 
 [Documentation](https://meetarash.ir/zarvan/) · [Getting started](docs/getting-started.md) · [Package map](docs/packages.md) · [فارسی](docs/fa/index.md)
 
+Working on this repository with an AI coding agent? Start with the [agent repository map](FOR_AGENTS.MD) and [contributor guide](AGENTS.md).
+
 ZARVAN keeps game rules in a **pure-Dart simulation** and uses Flutter as the cross-platform shell for rendering, input, audio, and app packaging. Fixed-step updates and seeded randomness make worlds reproducible. ECS state is serializable and can be inspected or changed through validated operations shared by the CLI and agent APIs.
 
 The engine is designed for trusted game code and cooperative agents. `WorldView` and `Behavior` provide a structured runtime-agent interface; they are not a security sandbox for arbitrary Dart code.
@@ -78,6 +80,7 @@ See [authoring with less code](docs/concepts/authoring.md) for systems, queries,
 | [`zarvan_api`](packages/zarvan_api/README.md) | MCP, HTTP, and JSON-RPC access to the engine operation registry. |
 | [`zarvan_cli`](packages/zarvan_cli/README.md) | Game scaffolding, upgrades, content checks, database commands, asset packing, and engine operations. |
 | [`zarvan_studio`](docs/packages/zarvan_studio.md) | Desktop authoring tools for levels, graphs, and assets. |
+| [`zarvan_db_editor`](docs/packages/zarvan_db_editor.md) | Standalone desktop editor for JSON database snapshots. |
 | [`zarvan_eye`](packages/zarvan_eye/README.md) · [`zarvan_ads`](packages/zarvan_ads/README.md) | Optional analytics, error reporting, and mobile ads integrations. |
 
 See [the package guide](docs/packages.md) for package boundaries and dependency direction.
@@ -100,7 +103,7 @@ The CLI keeps the development key in the project's ignored `.env`; shipped games
 
 ## Agents and authoring tools
 
-The same operation registry is available through the CLI and agent transports. Discover capabilities and inspect an operation's schema before calling it:
+The same operation registry is available through the CLI and agent transports. Agents can use structured domain operations or reviewable file operations to create, patch and delete custom project code and configuration. Discover capabilities and inspect an operation's schema before calling it:
 
 ```bash
 zarvan engine capabilities --json

@@ -12,7 +12,7 @@ import '../param.dart';
 import '../project/asset_index.dart';
 import '../result.dart';
 
-const _imageExtensions = {'.png', '.jpg', '.jpeg', '.bmp', '.gif'};
+const _imageExtensions = {'.png', '.jpg', '.jpeg', '.bmp', '.gif', '.webp'};
 
 /// `asset.*`: what art and data a project contains, and packing atlases.
 List<Operation> assetOperations() => [
@@ -56,7 +56,11 @@ List<Operation> assetOperations() => [
     scope: OperationScope.project,
     idempotent: true,
     params: const [
-      Param('atlas', ParamType.string, required: true, positional: true,
+      Param(
+        'atlas',
+        ParamType.string,
+        required: true,
+        positional: true,
         description: 'Atlas ID returned by asset.index.',
       ),
     ],
@@ -100,10 +104,11 @@ List<Operation> assetOperations() => [
   Operation(
     name: 'asset.pack',
     summary:
-        'Pack every image under a directory into one sprite sheet + region manifest.',
+        'Pack images into bounded sprite atlas pages and region manifests.',
     description:
         'Recursively loads images under `input`, MaxRects-packs them (with optional resolution tiers via '
-        '`scales`), and proposes the PNG sheet(s) plus JSON manifest(s) that `SpriteAtlas.fromManifest` reads. '
+        '`scales`), and proposes PNG sheet(s) plus JSON manifest(s) that `SpriteAtlas.fromManifest` reads. '
+        'Set `maxAtlasSize` to split large inputs into numbered pages without resizing source images. '
         'Needs an [ImageCodec] on the context (`zarvan_cli` / `zarvan_api` inject one); without it returns '
         '`unsupported`. Same behaviour as `zarvan pack-assets`.',
     kind: OperationKind.write,
@@ -129,7 +134,12 @@ List<Operation> assetOperations() => [
         description: 'Defaults to outputImage with a .json extension.',
         cliFlag: 'output-manifest',
       ),
-      Param('padding', ParamType.integer, min: 0, max: 64, defaultValue: 2,
+      Param(
+        'padding',
+        ParamType.integer,
+        min: 0,
+        max: 64,
+        defaultValue: 2,
         description: 'Pixel padding between packed regions.',
       ),
       Param(
@@ -148,6 +158,34 @@ List<Operation> assetOperations() => [
         description: 'Comma-separated tiers, e.g. "1.0,0.5,0.25".',
       ),
       Param(
+        'regionNames',
+        ParamType.string,
+        defaultValue: 'basename',
+        cliFlag: 'region-names',
+        description:
+            'Use basename or input-relative image paths as atlas region names.',
+      ),
+      Param(
+        'recursive',
+        ParamType.boolean,
+        defaultValue: true,
+        description: 'Scan nested directories below input.',
+      ),
+      Param(
+        'format',
+        ParamType.string,
+        defaultValue: 'png',
+        description: 'Atlas output format: png or webp.',
+      ),
+      Param(
+        'quality',
+        ParamType.integer,
+        min: 1,
+        max: 100,
+        defaultValue: 85,
+        description: 'Lossy WebP encoding quality (ignored for PNG).',
+      ),
+      Param(
         'maxAttempts',
         ParamType.integer,
         min: 1,
@@ -156,11 +194,22 @@ List<Operation> assetOperations() => [
         description: 'Grow-and-retry attempts before giving up.',
         cliFlag: 'max-attempts',
       ),
+      Param(
+        'maxAtlasSize',
+        ParamType.integer,
+        min: 0,
+        max: 16384,
+        defaultValue: 0,
+        cliFlag: 'max-atlas-size',
+        description:
+            'Hard square atlas limit in pixels. Zero keeps the legacy single-sheet behavior.',
+      ),
     ],
     errors: {
       ErrorCode.unsupported:
           'No ImageCodec is available on this server/CLI build.',
-      ErrorCode.notFound: 'The input directory does not exist or has no images.',
+      ErrorCode.notFound:
+          'The input directory does not exist or has no images.',
       ErrorCode.validationFailed: 'Duplicate region names or bad scales.',
       ErrorCode.internal: 'The packer could not fit the images.',
     },
@@ -190,11 +239,39 @@ OpOutcome _packAssets(OpContext ctx, Map<String, Object?> a) {
   final padding = a['padding']! as int;
   final maxWidth = a['maxWidth']! as int;
   final maxAttempts = a['maxAttempts']! as int;
+  final quality = a['quality']! as int;
+  final maxAtlasSize = a['maxAtlasSize']! as int;
+  if (maxAtlasSize == 1) {
+    throw OpError(
+      ErrorCode.validationFailed,
+      'maxAtlasSize must be 0 or at least 2.',
+    );
+  }
   final outputImage = a['outputImage']! as String;
   final outputManifest =
       (a['outputManifest'] as String?) ?? defaultManifestPath(outputImage);
 
-  final items = _loadPackItems(ctx, codec, inputAbs);
+  final regionNames = a['regionNames']! as String;
+  if (regionNames != 'basename' && regionNames != 'relative') {
+    throw OpError(
+      ErrorCode.validationFailed,
+      'regionNames must be "basename" or "relative".',
+    );
+  }
+  final format = a['format']! as String;
+  if (format != 'png' && format != 'webp') {
+    throw OpError(
+      ErrorCode.validationFailed,
+      'format must be "png" or "webp".',
+    );
+  }
+  final items = _loadPackItems(
+    ctx,
+    codec,
+    inputAbs,
+    relativeNames: regionNames == 'relative',
+    recursive: a['recursive']! as bool,
+  );
   if (items.isEmpty) {
     throw OpError(
       ErrorCode.notFound,
@@ -212,6 +289,20 @@ OpOutcome _packAssets(OpContext ctx, Map<String, Object?> a) {
     );
   }
 
+  final largestScale = scales.reduce((a, b) => a > b ? a : b);
+  final largestTierItems = largestScale == 1.0
+      ? items
+      : [
+          for (final item in items)
+            PackItem(item.name, codec.resize(item.image, largestScale)),
+        ];
+  final pageNames = maxAtlasSize == 0
+      ? null
+      : partitionAtlasItems(
+          largestTierItems,
+          maxAtlasSize: maxAtlasSize,
+          padding: padding,
+        ).map((page) => page.map((item) => item.name).toList()).toList();
   final changes = <FileChange>[];
   final written = <Map<String, Object?>>[];
   for (var i = 0; i < scales.length; i++) {
@@ -228,51 +319,63 @@ OpOutcome _packAssets(OpContext ctx, Map<String, Object?> a) {
             for (final item in items)
               PackItem(item.name, codec.resize(item.image, scale)),
           ];
-    final PackedAtlas packed;
-    try {
-      packed = packAtlas(
-        codec,
-        scaled,
-        padding: padding,
-        maxWidth: maxWidth,
-        maxAttempts: maxAttempts,
-      );
-    } on StateError catch (e) {
-      throw OpError(ErrorCode.internal, e.message);
+    final pages = <Map<String, Object?>>[];
+    if (pageNames == null) {
+      try {
+        final packed = packAtlas(
+          codec,
+          scaled,
+          padding: padding,
+          maxWidth: maxWidth,
+          maxAttempts: maxAttempts,
+        );
+        pages.add(
+          _writePackedPage(
+            ctx,
+            codec,
+            changes,
+            packed,
+            outputImage: outputImage,
+            outputManifest: outputManifest,
+            scale: scale,
+            pageIndex: 0,
+            format: format,
+            quality: quality,
+          ),
+        );
+      } on StateError catch (e) {
+        throw OpError(ErrorCode.internal, e.message);
+      }
+    } else {
+      final byName = {for (final item in scaled) item.name: item};
+      for (var pageIndex = 0; pageIndex < pageNames.length; pageIndex++) {
+        try {
+          final packed = packAtlasPage(
+            codec,
+            [for (final name in pageNames[pageIndex]) byName[name]!],
+            maxAtlasSize: maxAtlasSize,
+            padding: padding,
+          );
+          pages.add(
+            _writePackedPage(
+              ctx,
+              codec,
+              changes,
+              packed,
+              outputImage: outputImage,
+              outputManifest: outputManifest,
+              scale: scale,
+              pageIndex: pageIndex,
+              format: format,
+              quality: quality,
+            )..['regions'] = pageNames[pageIndex],
+          );
+        } on StateError catch (e) {
+          throw OpError(ErrorCode.internal, e.message);
+        }
+      }
     }
-    final imageRel = tieredAtlasPath(outputImage, scale);
-    final manifestRel = tieredAtlasPath(outputManifest, scale);
-    final png = codec.encodePng(packed.sheet);
-    final manifestText = const JsonEncoder.withIndent('  ').convert({
-      'regions': {
-        for (final e in packed.regions.entries) e.key: e.value.toJson(),
-      },
-    });
-
-    final imageAbs = project.resolve(imageRel);
-    final manifestAbs = project.resolve(manifestRel);
-    changes.add(
-      FileChange(
-        path: imageRel,
-        beforeBytes: ctx.files.readBytes(imageAbs),
-        afterBytes: Uint8List.fromList(png),
-      ),
-    );
-    changes.add(
-      FileChange(
-        path: manifestRel,
-        before: ctx.files.read(manifestAbs),
-        after: manifestText,
-      ),
-    );
-    written.add({
-      'image': imageRel,
-      'manifest': manifestRel,
-      'scale': scale,
-      'width': packed.sheet.width,
-      'height': packed.sheet.height,
-      'regions': packed.regions.length,
-    });
+    written.add({'scale': scale, 'pages': pages});
   }
   ctx.reportProgress(
     progress: scales.length,
@@ -292,6 +395,63 @@ OpOutcome _packAssets(OpContext ctx, Map<String, Object?> a) {
       'regions': [for (final i in items) i.name]..sort(),
     },
   );
+}
+
+Map<String, Object?> _writePackedPage(
+  OpContext ctx,
+  ImageCodec codec,
+  List<FileChange> changes,
+  PackedAtlas packed, {
+  required String outputImage,
+  required String outputManifest,
+  required double scale,
+  required int pageIndex,
+  required String format,
+  required int quality,
+}) {
+  final imageBase = _pagePath(outputImage, pageIndex);
+  final manifestBase = _pagePath(outputManifest, pageIndex);
+  final imageRel = tieredAtlasPath(imageBase, scale);
+  final manifestRel = tieredAtlasPath(manifestBase, scale);
+  final encoded = format == 'webp'
+      ? codec.encodeWebP(packed.sheet, quality: quality)
+      : codec.encodePng(packed.sheet);
+  final manifestText = const JsonEncoder.withIndent('  ').convert({
+    'width': packed.sheet.width,
+    'height': packed.sheet.height,
+    'regions': {
+      for (final e in packed.regions.entries) e.key: e.value.toJson(),
+    },
+  });
+  changes.add(
+    FileChange(
+      path: imageRel,
+      beforeBytes: ctx.files.readBytes(ctx.project!.resolve(imageRel)),
+      afterBytes: Uint8List.fromList(encoded),
+    ),
+  );
+  changes.add(
+    FileChange(
+      path: manifestRel,
+      before: ctx.files.read(ctx.project!.resolve(manifestRel)),
+      after: manifestText,
+    ),
+  );
+  return {
+    'image': imageRel,
+    'manifest': manifestRel,
+    'width': packed.sheet.width,
+    'height': packed.sheet.height,
+    'regions': packed.regions.keys.toList()..sort(),
+  };
+}
+
+String _pagePath(String path, int pageIndex) {
+  if (pageIndex == 0) return path;
+  final slash = path.lastIndexOf('/');
+  final dot = path.lastIndexOf('.');
+  final extensionIndex = dot > slash ? dot : path.length;
+  return '${path.substring(0, extensionIndex)}-page-${pageIndex.toString().padLeft(3, '0')}${path.substring(extensionIndex)}';
 }
 
 List<double> _parseScales(String text) {
@@ -318,20 +478,28 @@ List<double> _parseScales(String text) {
 List<PackItem> _loadPackItems(
   OpContext ctx,
   ImageCodec codec,
-  String inputAbs,
-) {
-  final paths = ctx.files
-      .list(inputAbs, recursive: true)
-      .where((f) => _imageExtensions.contains(p.extension(f).toLowerCase()))
-      .toList()
-    ..sort();
+  String inputAbs, {
+  bool relativeNames = false,
+  bool recursive = true,
+}) {
+  final paths =
+      ctx.files
+          .list(inputAbs, recursive: recursive)
+          .where((f) => _imageExtensions.contains(p.extension(f).toLowerCase()))
+          .toList()
+        ..sort();
   final items = <PackItem>[];
   for (final path in paths) {
     final bytes = ctx.files.readBytes(path);
     if (bytes == null) continue;
     final decoded = codec.decode(bytes);
     if (decoded == null) continue;
-    items.add(PackItem(p.basenameWithoutExtension(path), decoded));
+    final name = relativeNames
+        ? p
+              .withoutExtension(p.relative(path, from: inputAbs))
+              .replaceAll('\\', '/')
+        : p.basenameWithoutExtension(path);
+    items.add(PackItem(name, decoded));
   }
   return items;
 }

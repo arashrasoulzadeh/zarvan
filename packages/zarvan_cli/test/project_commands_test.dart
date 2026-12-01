@@ -111,6 +111,12 @@ void main() {
       ).readAsStringSync();
       expect(pubspec, contains('name: my_game'));
       expect(pubspec, contains('https://example.com/engine.git'));
+      expect(
+        File('${tmp.path}/my_game/.gitignore').readAsStringSync(),
+        contains('.studio/'),
+        reason:
+            'API tokens, undo history, and CLI confirmation keys are local state.',
+      );
       // core + flutter + platformer, plus zarvan_cli as the build-time asset transformer.
       expect('ref: test-ref'.allMatches(pubspec).length, 4);
       expect(pubspec, contains('package: zarvan_cli'));

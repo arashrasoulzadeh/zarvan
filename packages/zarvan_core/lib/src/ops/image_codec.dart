@@ -68,4 +68,11 @@ abstract class ImageCodec {
   });
 
   Uint8List encodePng(EngineImage image);
+
+  /// Encodes an image atlas as lossy WebP when supported by the host codec.
+  ///
+  /// The CLI implementation uses quality 90 by default to keep photo atlases
+  /// compact while retaining enough detail for high-density game screens.
+  Uint8List encodeWebP(EngineImage image, {int quality = 85}) =>
+      throw UnsupportedError('This image codec cannot encode WebP.');
 }

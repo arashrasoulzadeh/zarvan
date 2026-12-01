@@ -1,5 +1,28 @@
 # Changelog
 
+## Unreleased
+
+- The MCP/CLI project operations can create, patch, replace, and delete project
+  text files, plus create or replace binary assets from base64. Writes and
+  deletes use diff previews, confirmation, undo, project-path checks, and
+  protect credentials and signing keys. CLI confirmation tokens persist across
+  invocations through a random key in the ignored `.studio/` directory.
+- `zarvan pack-assets` can now pack directory groups into separate PNG or WebP
+  atlas pages and emit a page-indexed catalog, with relative region names and
+  directory excludes. A configurable hard page limit keeps each texture within
+  GPU-friendly dimensions without resizing source images.
+- `zarvan build-release` automatically packs grouped atlases when configured in
+  `assets/game_config.json`.
+- Configured atlas jobs cache each generated group by MD5 source-content hash and
+  packing options; unchanged groups are restored without repacking.
+- WebP packing quality is configurable; grouped packing uses quality 95 and the
+  slower, smaller encoder mode by default.
+- `zarvan pack-configured-assets` runs the same configured asset preparation
+  step for non-release Flutter build targets.
+- `zarvan_flutter` adds `SpriteAtlasCatalog` for on-demand group loading and
+  unloading; atlas loaders can decode at a requested pixel size and scale
+  regions from manifest dimensions.
+
 All notable changes to this project are documented in this file, newest
 first. `v0.1.0` is tagged locally (see [TODO.md](TODO.md)) but not yet
 pushed to the remote or published to pub.dev — still consumed via the

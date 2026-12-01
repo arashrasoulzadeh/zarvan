@@ -110,6 +110,17 @@ class PackageImageCodec implements ImageCodec {
   @override
   Uint8List encodePng(EngineImage image) =>
       Uint8List.fromList(img.encodePng((image as _Img).image));
+
+  @override
+  Uint8List encodeWebP(EngineImage image, {int quality = 85}) =>
+      Uint8List.fromList(
+        img.encodeWebP(
+          (image as _Img).image,
+          lossless: false,
+          quality: quality.clamp(1, 100).toInt(),
+          method: 6,
+        ),
+      );
 }
 
 class _Img implements EngineImage {

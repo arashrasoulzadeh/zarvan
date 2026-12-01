@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:image/image.dart' as img;
@@ -12,7 +13,7 @@ void main() {
   void config(Map<String, Object?> json) {
     Directory('${dir.path}/assets').createSync();
     File('${dir.path}/assets/game_config.json').writeAsStringSync(
-      '{"worldWidth":1,"worldHeight":1,${json.entries.map((e) => '"${e.key}":"${e.value}"').join(',')}}',
+      jsonEncode({'worldWidth': 1, 'worldHeight': 1, ...json}),
     );
   }
 
@@ -54,6 +55,58 @@ void main() {
       expect(File('${dir.path}/assets/atlas.png').existsSync(), isTrue);
       final manifest = File('${dir.path}/assets/atlas.json').readAsStringSync();
       expect(manifest, allOf(contains('"a"'), contains('"b"')));
+    },
+  );
+
+  test(
+    'configured grouped packing emits page-specific catalog entries',
+    () async {
+      config({
+        'packedAtlasGroups': [
+          {
+            'source': 'assets/images/collections',
+            'depth': 1,
+            'idPrefix': 'collections',
+          },
+        ],
+        'packedAtlasGroupsDirectory': 'assets/packed/images',
+        'packedAtlasGroupsCatalog': 'assets/packed/images/catalog.json',
+        'packedAtlasGroupsMaxSize': 20,
+        'packedAtlasGroupsFormat': 'png',
+      });
+      final source = Directory('${dir.path}/assets/images/collections/sample')
+        ..createSync(recursive: true);
+      for (final name in ['a', 'b', 'c', 'd', 'e']) {
+        File('${source.path}/$name.png').writeAsBytesSync(
+          img.encodePng(
+            img.Image(width: 8, height: 8)..clear(img.ColorRgb8(80, 120, 200)),
+          ),
+        );
+      }
+
+      expect(await packConfiguredAtlas(dir.path), 0);
+      final catalog =
+          jsonDecode(
+                File(
+                  '${dir.path}/assets/packed/images/catalog.json',
+                ).readAsStringSync(),
+              )
+              as Map;
+      expect(catalog['version'], 2);
+      final groups = (catalog['groups'] as Map).cast<String, Map>();
+      expect(
+        groups.keys,
+        containsAll([
+          'collections/sample/page-000',
+          'collections/sample/page-001',
+        ]),
+      );
+      expect(
+        groups.values.expand(
+          (page) => (page['members'] as List).cast<String>(),
+        ),
+        containsAll(['a', 'b', 'c', 'd', 'e']),
+      );
     },
   );
 }

@@ -52,6 +52,7 @@ packages/**/build/
 packages/**/.pub-cache/
 packages/**/pubspec.lock
 packages/**/coverage/
+**/.studio/
 
 # This repo only tracks the engine itself (packages/). Any Flutter game
 # scaffolded here via `zarvan create` (e.g. test_game/) is local-only

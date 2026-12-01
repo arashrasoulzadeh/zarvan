@@ -89,10 +89,59 @@ zarvan pack-assets --input art/sprites --output-image assets/packed/atlas.png
 - `--output-manifest`/`-m` — where to write the region JSON (defaults to `--output-image` with a `.json` extension).
 - `--padding` — transparent pixels between packed regions, to avoid texture-filtering bleed (default `2`).
 - `--max-width` — starting width hint for the packer; it grows the sheet if needed, this isn't a hard cap (default `2048`).
+- `--max-atlas-size` — optional hard square limit. With grouped packing, automatic builds default to `2048`; each page retains source resolution and gets its own indexed image and manifest. A source image larger than the limit fails with its path instead of being resized.
 - `--scales` — comma-separated resolution tiers, e.g. `"1.0,0.5,0.25"`, each packed to its own sheet+manifest pair with an `@<scale>x` suffix (e.g. `atlas@0.5x.png`) for a mobile game to load a smaller sheet at lower screen density instead of always paying full source-resolution texture memory. Picking which tier to load at runtime is the consuming game's decision, not this command's.
 
-Run this before `flutter run`/`flutter build` whenever your source
-sprite images change — it isn't run automatically by any build hook.
+For category or room assets, pack each directory that directly contains
+images into bounded atlas pages and generate a catalog. Catalog v2 records
+which page owns each image, so `SpriteAtlasCatalog.groupForAsset` selects one
+page and `loadGroup` loads only that page:
+
+```bash
+zarvan pack-assets --input assets/images \
+  --group-by-directory \
+  --group-depth 1 --group-id-prefix collections \
+  --output-directory assets/packed/images \
+  --catalog assets/packed/images/catalog.json \
+  --source-prefix assets/images --output-prefix assets/packed/images \
+  --format webp --scales 1.0 --max-atlas-size 2048
+```
+
+`--exclude <directory>` can be repeated to leave out groups such as `home` or
+`logo`. `--format webp` creates compact lossy WebP sheets; the default is PNG.
+`--quality 1..100` sets WebP quality (default 85).
+`--group-by-directory` records relative image paths as region names so equal
+filenames in different folders do not collide. `--group-depth` selects group
+folders at a fixed depth and recursively packs their contents; omit it to pack
+each image-containing directory separately. Use `--group-id-prefix` and
+`--append-catalog` to merge multiple source roots into one catalog. Add the
+generated output folder to Flutter assets.
+
+Builds can run this automatically when `assets/game_config.json` contains:
+
+```json
+{
+  "autoPackAssets": true,
+  "packedAtlasGroups": [
+    {"source": "assets/images/collections", "depth": 1, "idPrefix": "collections"},
+    {"source": "assets/images/football/world-top-10", "depth": 1, "idPrefix": "football/world-top-10"}
+  ],
+  "packedAtlasGroupsDirectory": "assets/packed/images",
+  "packedAtlasGroupsCatalog": "assets/packed/images/catalog.json",
+  "packedAtlasGroupsCacheDirectory": ".zarvan/cache/atlas-packs",
+  "packedAtlasGroupsQuality": 95,
+  "packedAtlasGroupsMaxSize": 2048,
+  "packedAtlasGroupsScales": "1.0",
+  "packedAtlasGroupsFormat": "webp",
+  "packedAtlasGroupsExclude": ["home", "logo"]
+}
+```
+
+`zarvan build-release` packs these groups before building. The generated atlases
+are fingerprinted with MD5 source hashes and build options; unchanged groups
+are restored from the cache directory without running the packer again. For
+other Flutter targets, run `zarvan pack-configured-assets` before the Flutter
+build. The ordinary `flutter run` command does not invoke Zarvan's build step.
 
 
 Full command reference (including `build-release` and `studio`): <https://meetarash.ir/zarvan/reference/cli/>.

@@ -14,6 +14,9 @@ Choose the role before choosing an API. A repository coding agent, a game-conten
 | External strategy player | [Tutorial 3](tutorials/03-agent-driven-game.md) | Filtered observations and validated orders |
 | Trusted runtime behavior | [Runtime agent API](concepts/agent-api.md) | `Behavior.decide(WorldView, EntityId)` returns an `Action` |
 
+For a directory-by-directory map of repository documentation, packages, public
+libraries, and major systems, see [FOR_AGENTS.MD on GitHub](https://github.com/arashrasoulzadeh/zarvan/blob/main/FOR_AGENTS.MD).
+
 ## Discover the contract
 
 Before invoking a tool, call `engine.capabilities` to discover restrictions and registry version, `engine.operations` to enumerate available operations, and `engine.operation` with `{"name":"level.list"}` (or the operation you need) to obtain its input schema, errors and examples. Use `engine.docs` for available Markdown documentation.
@@ -31,6 +34,21 @@ See [operations](reference/operations.md), [components](reference/components.md)
 The site publishes [agent-docs/manifest.json](https://meetarash.ir/zarvan/agent-docs/manifest.json), a versioned JSON index with source paths, canonical page URLs, Markdown URLs, language and SHA-256 hashes. The hashes identify content, not engine compatibility. The [world operation group](https://meetarash.ir/zarvan/agent-docs/operations/world.md) and other per-group Markdown references carry the common permission contract; discover their URLs in the manifest.
 
 Prefer a single relevant Markdown page or group over the full corpus. For exact parameters and permissions of the installed engine, still query the live registry. Relative links in raw Markdown refer to the original source paths.
+
+## Author and edit project files
+
+Use the structured `level.*`, `graph.*`, `animation.*`, `i18n.*`, and other
+domain operations when they fit the file type. For custom Dart code, app
+configuration, and other UTF-8 project files, `project.read_file`,
+`project.write_file`, `project.patch_file`, and `project.delete_file` provide a
+reviewable fallback across MCP and CLI. `project.write_binary` creates or
+replaces base64 encoded image, audio, and other binary assets. Writes and deletes show a diff and
+require the confirmation token returned by the preview. Use `project.write_binary`
+for base64 encoded assets up to 16 MiB; deletes support those assets too. Level
+JSON still goes through level validation; API credentials, signing keys,
+repository metadata, and symbolic-link targets are excluded. Use
+`project.read_file` and `project.tree` before editing, then run the project's
+appropriate analyzer, tests, or content validator.
 
 ## Observe, validate, act, observe again
 

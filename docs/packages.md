@@ -17,6 +17,7 @@ flowchart LR
     eye[zarvan_eye]
     achievements[zarvan_achievements]
     platformer --> studio[zarvan_studio]
+    dbEditor[zarvan_db_editor desktop app]
 ```
 
 | Package | Audience | What it gives you | Runtime |
@@ -35,6 +36,7 @@ flowchart LR
 | [`zarvan_ads`](packages/zarvan_ads.md) | Game makers | Banner, interstitial and rewarded ads behind one `AdService`, with consent and pacing. | Flutter |
 | [`zarvan_cli`](packages/zarvan_cli.md) | Game makers, agents | The `zarvan` command: `create`, `upgrade`, `lint`, and every operation as a command. | Pure Dart |
 | [`zarvan_studio`](packages/zarvan_studio.md) | Game makers | The visual Studio for editing levels and content. | Flutter |
+| [`zarvan_db_editor`](packages/zarvan_db_editor.md) | Game-data authors | Standalone desktop app for browsing and editing JSON database snapshots. | Flutter desktop app |
 
 Every package has its own page: click its name in the table.
 

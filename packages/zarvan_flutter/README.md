@@ -206,6 +206,15 @@ as `HudBar`.
 
 ## Sprites and atlases
 
+`SpriteAtlasCatalog` supports version 1 single-sheet catalogs and version 2
+indexed page catalogs. Version 2 maps each source image to a numbered atlas
+page. `groupForAsset` selects the page for a path; load and unload that page
+without decoding the rest of the folder. Pages can be bounded to 2048×2048 at
+build time while retaining source resolution. `SpriteAtlas.loadFromAssets` and
+`AtlasRegistry.loadFromAssets` accept an optional `targetPixelSize` to decode a
+smaller texture and scale manifest regions to match. Use this when a source
+image is displayed at a known maximum size to reduce texture memory.
+
 ```dart
 final atlas = await SpriteAtlas.loadFromAssets(
   imageAssetPath: 'assets/characters.png',
@@ -681,6 +690,9 @@ scene-rendered interfaces:
 
 - `composeImageCardArtwork` fits or crops an image into a fixed raster, masks
   rounded corners, and can bake a blurred bottom caption tint once.
+- `AtlasRegistry.loadImageCardArtwork` stores that prepared raster under an
+  atlas id, coalesces concurrent requests, and keeps it in memory until
+  `unregister` releases it.
 - `ResponsiveWorldLayout` projects authored rectangles onto a changing world
   size with uniform scaling and top or bottom anchoring.
 - `ViewportScrollController` owns bounded offset, drag, and time-based smooth

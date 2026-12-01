@@ -8,6 +8,7 @@ import 'package:zarvan_cli/src/lint_command.dart';
 import 'package:zarvan_cli/src/ops_cli.dart';
 import 'package:zarvan_core/zarvan_core_ops.dart';
 import 'package:zarvan_cli/src/pack_assets_command.dart';
+import 'package:zarvan_cli/src/pack_configured_assets_command.dart';
 import 'package:zarvan_cli/src/upgrade_command.dart';
 import 'package:zarvan_cli/src/build_release_command.dart';
 import 'package:zarvan_cli/src/studio_command.dart';
@@ -22,6 +23,7 @@ Future<void> main(List<String> arguments) async {
         ..addCommand(UpgradeCommand())
         ..addCommand(LintCommand())
         ..addCommand(PackAssetsCommand())
+        ..addCommand(PackConfiguredAssetsCommand())
         ..addCommand(BuildReleaseCommand())
         ..addCommand(IdleCommand())
         ..addCommand(StudioCommand());

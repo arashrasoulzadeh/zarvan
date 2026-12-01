@@ -81,6 +81,7 @@ final state = game.world.toJson();
 <div class="zv-landing__links" markdown>
 [:material-rocket-launch: **Start building**](getting-started.md){ .md-button .md-button--primary }
 [:material-robot-outline: **For agents**](agents.md){ .md-button }
+[:material-map-outline: **Repository map for coding agents**](https://github.com/arashrasoulzadeh/zarvan/blob/main/FOR_AGENTS.MD){ .md-button }
 [:material-code-tags: **Examples**](examples/README.md){ .md-button }
 [:material-trophy: **Achievements**](packages/zarvan_achievements.md){ .md-button }
 [:material-translate: **فارسی**](fa/index.md){ .md-button }

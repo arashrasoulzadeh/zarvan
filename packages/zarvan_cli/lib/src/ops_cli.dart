@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:args/args.dart';
 import 'package:args/command_runner.dart';
@@ -57,6 +58,14 @@ void addOperationCommands(
   CliIo? io,
   OpContext Function(ArgResults global)? makeContext,
 }) {
+  // CLI calls normally run in separate processes. Persist the confirmation
+  // secret per project so a reviewed destructive preview can be applied by
+  // the next `zarvan` invocation, as it can in a long-lived MCP session.
+  final cliRegistry = OperationRegistry(
+    registry.all,
+    version: registry.version,
+    finisher: _finishCliWrite,
+  );
   runner.argParser
     ..addOption(
       'project',
@@ -83,7 +92,7 @@ void addOperationCommands(
   }
 
   final groups = <String, Command<int>>{};
-  for (final op in registry.all) {
+  for (final op in cliRegistry.all) {
     // Flutter-dependent operations keep their dedicated top-level commands (create, upgrade, build-release).
     if (op.requiresFlutter) continue;
     final groupName = op.cli.group ?? op.group;
@@ -95,8 +104,44 @@ void addOperationCommands(
       runner.addCommand(group);
     final verb = op.cli.verb ?? op.verb.replaceAll('_', '-');
     if (group.subcommands.containsKey(verb)) continue;
-    group.addSubcommand(_OpCommand(op, registry, context, cliIo));
+    group.addSubcommand(_OpCommand(op, cliRegistry, context, cliIo));
   }
+}
+
+Future<OpResult> _finishCliWrite(
+  Operation op,
+  Map<String, Object?> args,
+  OpOutcome outcome,
+  OpContext ctx,
+) {
+  final project = ctx.project;
+  if (project == null) {
+    return SafetyPipeline().finish(op, args, outcome, ctx);
+  }
+  final keyFile = File(p.join(project.root, '.studio', 'cli-confirmation-key'));
+  List<int> key;
+  if (keyFile.existsSync()) {
+    key = keyFile.readAsBytesSync();
+    if (key.length != 32) {
+      throw OpError(
+        ErrorCode.ioError,
+        'The CLI confirmation key is unreadable; restore or remove ${keyFile.path}.',
+      );
+    }
+  } else {
+    key = List<int>.generate(32, (_) => Random.secure().nextInt(256));
+    keyFile.parent.createSync(recursive: true);
+    try {
+      keyFile.createSync(exclusive: true);
+      keyFile.writeAsBytesSync(key, flush: true);
+    } on FileSystemException {
+      // Another CLI process may have initialized the key concurrently.
+      if (!keyFile.existsSync()) rethrow;
+      key = keyFile.readAsBytesSync();
+      if (key.length != 32) rethrow;
+    }
+  }
+  return SafetyPipeline(secret: key).finish(op, args, outcome, ctx);
 }
 
 class _GroupCommand extends Command<int> {

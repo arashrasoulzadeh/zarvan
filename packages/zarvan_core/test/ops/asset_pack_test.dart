@@ -21,7 +21,10 @@ class _FakeCodec implements ImageCodec {
   EngineImage? decode(Uint8List bytes) {
     // Tiny custom header: 'FAKE' + w + h + r + g + b (7 bytes after magic).
     if (bytes.length < 11) return null;
-    if (bytes[0] != 0x46 || bytes[1] != 0x41 || bytes[2] != 0x4B || bytes[3] != 0x45) {
+    if (bytes[0] != 0x46 ||
+        bytes[1] != 0x41 ||
+        bytes[2] != 0x4B ||
+        bytes[3] != 0x45) {
       return null;
     }
     return _FakeImage(bytes[4], bytes[5], bytes[6], bytes[7], bytes[8]);
@@ -40,7 +43,8 @@ class _FakeCodec implements ImageCodec {
   }
 
   @override
-  EngineImage create(int width, int height) => _FakeImage(width, height, 0, 0, 0);
+  EngineImage create(int width, int height) =>
+      _FakeImage(width, height, 0, 0, 0);
 
   @override
   void fill(EngineImage image, EngineColor color) {}
@@ -99,6 +103,10 @@ class _FakeCodec implements ImageCodec {
       i.b,
     ]);
   }
+
+  @override
+  Uint8List encodeWebP(EngineImage image, {int quality = 85}) =>
+      encodePng(image);
 }
 
 Uint8List _fakeBytes(int w, int h, int r, int g, int b) =>
@@ -167,6 +175,40 @@ void main() {
     expect(File(p.join(tmp.path, 'out', 'atlas.png')).existsSync(), isFalse);
   });
 
+  test(
+    'asset.pack writes numbered bounded pages with source region names',
+    () async {
+      final source = Directory(p.join(tmp.path, 'src'))..createSync();
+      for (var i = 0; i < 5; i++) {
+        File(p.join(source.path, 'image-$i.png'))
+          ..writeAsBytesSync(_fakeBytes(8, 8, i, 0, 0));
+      }
+      final result = await registry.call('asset.pack', {
+        'input': 'src',
+        'outputImage': 'out/atlas.png',
+        'maxAtlasSize': 20,
+        'apply': true,
+      }, ctx(codec: _FakeCodec()));
+      expect(result.ok, isTrue, reason: result.error?.message);
+      final data = result.data as Map;
+      final tier = (data['tiers'] as List).single as Map;
+      final pages = (tier['pages'] as List).cast<Map>();
+      expect(pages, hasLength(2));
+      expect(pages.first['image'], 'out/atlas.png');
+      expect(pages[1]['image'], 'out/atlas-page-001.png');
+      expect(
+        pages
+            .expand((page) => (page['regions'] as List).cast<String>())
+            .toSet(),
+        {'image-0', 'image-1', 'image-2', 'image-3', 'image-4'},
+      );
+      expect(
+        File(p.join(tmp.path, 'out/atlas-page-001.png')).existsSync(),
+        isTrue,
+      );
+    },
+  );
+
   test('packAtlas places non-overlapping regions', () {
     final codec = _FakeCodec();
     final items = [
@@ -188,10 +230,36 @@ void main() {
     }
   });
 
+  test('bounded atlas packing splits pages without resizing source images', () {
+    final codec = _FakeCodec();
+    final items = [
+      for (var i = 0; i < 5; i++) PackItem('i$i', codec.create(8, 8)),
+    ];
+    final pages = partitionAtlasItems(items, maxAtlasSize: 20, padding: 2);
+
+    expect(pages, hasLength(2));
+    expect(pages.expand((page) => page.map((item) => item.name)).toSet(), {
+      'i0',
+      'i1',
+      'i2',
+      'i3',
+      'i4',
+    });
+    for (final page in pages) {
+      expect(page.every((item) => item.image.width == 8), isTrue);
+      final packed = packAtlasPage(codec, page, maxAtlasSize: 20, padding: 2);
+      expect(packed.sheet.width, lessThanOrEqualTo(20));
+      expect(packed.sheet.height, lessThanOrEqualTo(20));
+    }
+  });
+
   test('tieredAtlasPath and defaultManifestPath', () {
     expect(tieredAtlasPath('assets/atlas.png', 1.0), 'assets/atlas.png');
     expect(tieredAtlasPath('assets/atlas.png', 0.5), 'assets/atlas@0.5x.png');
-    expect(defaultManifestPath('assets/packed/atlas.png'), 'assets/packed/atlas.json');
+    expect(
+      defaultManifestPath('assets/packed/atlas.png'),
+      'assets/packed/atlas.json',
+    );
   });
 
   test('reports progress once per scale tier', () async {

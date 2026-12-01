@@ -5,6 +5,11 @@
 An MCP server and an HTTP / JSON-RPC API over the operation registry in
 `zarvan_core`. Every operation is declared once. Non-Flutter operations are available on CLI, MCP, REST and JSON-RPC; Flutter-dependent operations are CLI-only.
 
+Project source and UTF-8 text files can be created, patched, or deleted through
+the shared project operations with diff previews and confirmation. Base64
+binary assets can be created or replaced with `project.write_binary` and
+removed with `project.delete_file`.
+
 ## Surfaces
 
 | Surface | Where |

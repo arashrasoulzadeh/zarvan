@@ -1,5 +1,11 @@
 # zarvan_core
 
+Project authoring operations include structured level, graph, animation,
+localization, and other domain edits, plus general project-file operations for
+custom UTF-8 code/configuration and base64 binary assets. Generic writes and
+deletes preview a diff, require confirmation, and are undoable. See the
+[agent hub](../agents.md) and [operations reference](../reference/operations.md).
+
 **Runtime:** pure Dart, no Flutter · **Audience:** developers, agents · **Depends on:** `zarvan_schema`
 
 The engine itself. Everything that is not drawing, input or audio lives here,

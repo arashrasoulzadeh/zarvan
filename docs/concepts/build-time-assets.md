@@ -56,3 +56,39 @@ Add the source folder to `assets/game_config.json`:
 (`--dry-run` only reports it). `packedAtlasSource` is ignored at runtime.
 Plain `flutter run` does not pack; use `zarvan pack-assets` or `build-release`
 when the art changes.
+
+For larger games, use directory groups instead of a single atlas:
+
+```json
+{
+  "autoPackAssets": true,
+  "packedAtlasGroupsDirectory": "assets/packed/images",
+  "packedAtlasGroupsCatalog": "assets/packed/images/catalog.json",
+  "packedAtlasGroupsCacheDirectory": ".zarvan/cache/atlas-packs",
+  "packedAtlasGroupsQuality": 85,
+  "packedAtlasGroups": [
+    {"source": "assets/images/collections", "depth": 1, "idPrefix": "collections"},
+    {"source": "assets/images/football/world-top-10", "depth": 1, "idPrefix": "football/world-top-10"}
+  ],
+  "packedAtlasGroupsScales": "1.0",
+  "packedAtlasGroupsFormat": "webp",
+  "packedAtlasGroupsExclude": ["home", "logo"]
+}
+```
+
+`zarvan build-release` packs the configured group roots and writes a catalog.
+Set each job's `depth` to select category folders and recursively include their
+images. For a local Flutter run, pack first with `zarvan pack-assets
+--group-by-directory`. Add the output directory to
+`flutter.assets` and remove source images from that bundle only after confirming
+that all runtime references are resolved through the catalog. In game code,
+`SpriteAtlasCatalog.loadFromAssets` reads the catalog without decoding texture
+images, `loadGroup` decodes one tier on demand, and `unloadGroup` releases its
+image. Both atlas loaders accept `targetPixelSize`; the manifest records source
+dimensions so region rectangles scale with a downsampled decode.
+
+`zarvan build-release` runs the configured jobs automatically. For other
+Flutter build targets, `zarvan pack-configured-assets` runs the same build step.
+It stores generated group files and metadata in the configured cache folder,
+hashes source image contents with MD5, and skips repacking when source content
+and packing options including WebP quality are unchanged.

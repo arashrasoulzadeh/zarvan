@@ -87,7 +87,7 @@ List<Operation> engineOperations(OperationRegistry Function() registry) => [
         'List operation groups, unsupported operations and the active restrictions.',
     description:
         'Tells a client what to expect before it calls anything: how many operations each group has, which ones '
-        'exist but are not served here (they need the Flutter SDK), whether the server is read-only and which '
+        'are unavailable in this server runtime (for example, when a required CLI adapter is missing), whether the server is read-only and which '
         'operations the allow/deny lists hide.',
     kind: OperationKind.read,
     scope: OperationScope.pure,
@@ -207,9 +207,7 @@ List<Operation> engineOperations(OperationRegistry Function() registry) => [
         description: 'Docs-relative path (`.md` optional), e.g. concepts/ecs.',
       ),
     ],
-    errors: {
-      ErrorCode.notFound: 'That page is missing or excluded.',
-    },
+    errors: {ErrorCode.notFound: 'That page is missing or excluded.'},
     handler: (ctx, a) {
       final root = ctx.docsRoot;
       final page = a['page'] as String?;

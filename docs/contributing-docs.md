@@ -59,6 +59,7 @@ dart run tool/gen_api_docs.dart --transports > ../../docs/reference/transports.m
 ```
 
 `packages/zarvan_api/test/docs_test.dart` fails when either committed page is stale or a public operation parameter has no description.
+When changing operation availability or API transport behavior, also review the API package docs, [agent API tutorial](tutorials/06-agent-api.md), [agent hub](agents.md), `engine_mcp.md`, and any matching landing-page copy. Flutter-dependent operations are API-backed through the configured CLI adapter; they are not CLI-only.
 
 ## Agent discovery and offline documentation
 

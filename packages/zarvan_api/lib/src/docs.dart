@@ -180,9 +180,7 @@ String renderTransportsQuickStart(OperationRegistry registry) {
     ..writeln('## Catalogue size')
     ..writeln()
     ..writeln(
-      'This registry has **${registry.all.length}** operations '
-      '(${registry.all.where((o) => !o.requiresFlutter).length} served over MCP/HTTP; '
-      'Flutter-only ones stay CLI-only).',
+      'This registry has **${registry.all.length}** operations. The API serves all of them over MCP/HTTP when the configured `zarvan` CLI and Flutter SDK are available; three operations (`project.create`, `project.upgrade`, `release.build`) run as child processes.',
     )
     ..writeln();
   return b.toString();

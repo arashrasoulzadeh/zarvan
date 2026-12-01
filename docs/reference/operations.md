@@ -450,7 +450,7 @@ REST: `POST /v1/db/upsert` · MCP tool: `db.upsert` · JSON-RPC method: `db.upse
 
 List operation groups, unsupported operations and the active restrictions.
 
-Tells a client what to expect before it calls anything: how many operations each group has, which ones exist but are not served here (they need the Flutter SDK), whether the server is read-only and which operations the allow/deny lists hide.
+Tells a client what to expect before it calls anything: how many operations each group has, which ones are unavailable in this server runtime (for example, when a required CLI adapter is missing), whether the server is read-only and which operations the allow/deny lists hide.
 
 *read*, idempotent.
 

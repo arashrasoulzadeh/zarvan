@@ -3,7 +3,7 @@
 **Runtime:** pure Dart · **Audience:** agents, operators · **Depends on:** `zarvan_core`, `zarvan_schema`
 
 An MCP server and an HTTP / JSON-RPC API over the operation registry in
-`zarvan_core`. Every operation is declared once. Non-Flutter operations are available on CLI, MCP, REST and JSON-RPC; Flutter-dependent operations are CLI-only.
+`zarvan_core`. Every operation is declared once and available on CLI, MCP, REST and JSON-RPC. The Flutter-dependent operations (`project.create`, `project.upgrade`, `release.build`) are delegated by the API to the configured `zarvan` CLI child process.
 
 Project source and UTF-8 text files can be created, patched, or deleted through
 the shared project operations with diff previews and confirmation. Base64
@@ -26,13 +26,14 @@ dart run bin/zarvan_api.dart --project /path/to/game          # MCP over stdio
 dart run bin/zarvan_api.dart --http --project /path/to/game   # REST + JSON-RPC + MCP
 ```
 
-Flags: `--read-only`, `--allow <glob>`, `--deny <glob>`, `--log`, `--port`,
+Flags: `--read-only`, `--allow <glob>`, `--deny <glob>`, `--log`, `--port`, `--cli-executable`,
 `--bind`, `--token`, `--rotate-token`, `--max-result-bytes`, `--requests-per-minute`.
 
 ## Behavior
 
 - Read-classified operations do not write project content, but `world.build`, `world.step`, `world.patch` and `world.discard` change in-memory state. `--read-only` does not block them. Use a server allowlist for stricter observation-only access.
 - Journalled file writes are validated and undoable with `undo.undo`.
+- Flutter-dependent operations return a command preview until `apply:true`; executed process writes are outside the undo journal. Configure the child CLI with `--cli-executable`.
 - Destructive writes return a preview and a confirmation token.
 - One result envelope: `{ok, data, warnings, diff?, undoId?, durationMs}` or `{ok:false, error:{code, message, hint?}}`.
 - Loopback only by default, bearer token, Host-header check, size and rate limits.

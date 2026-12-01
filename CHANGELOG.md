@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- `project.create`, `project.upgrade`, and `release.build` are available through MCP,
+  REST, and JSON-RPC by delegating to the configured `zarvan` CLI. They return a
+  command preview until `apply:true`; executed process effects are outside the
+  API undo journal. The generated operation and transport guides now cover all
+  registry operations.
 - The MCP/CLI project operations can create, patch, replace, and delete project
   text files, plus create or replace binary assets from base64. Writes and
   deletes use diff previews, confirmation, undo, project-path checks, and

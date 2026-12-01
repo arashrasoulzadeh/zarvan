@@ -5,14 +5,17 @@
 - [x] Phase 0 - scaffolding (`packages/zarvan_api`, CI workflow, docs rows)
 - [x] Phase 1 - registry core in `zarvan_core` (`zarvan_core_ops.dart`: Operation, Param/ParamValidator, results/errors, context/policy, registry+dispatcher, JSON Schema, path sandbox, `engine.*` operations); tests in `packages/zarvan_core/test/ops/`
 - [x] Phase 2 - write safety (`safety.dart` SafetyPipeline: validation, locks, diff, preview + HMAC confirmation token, atomic write with rollback, undo journal `.studio/undo/`; `undo.list/undo/redo`). Token format `v1:<op>:<argsHash>:<beforeHash>:<expiry>:<hmac>` (base64url). Redo walks forward from the oldest undone entry.
-- [x] Phase 3 (see TODO.md for `asset.*`, `project.symbols`) - read operations in `zarvan_core`: `project.open/close/info/tree/search/validate/git_status`, `level.list/read/validate/diff/lock_status`, `schema.components/component/template/validate_component`, `idle.validate/simulate/format_number`, `release.plan` (+ declared `release.build`, requiresFlutter). Moved into core with shims left in `zarvan_studio`/`zarvan_cli`: `StudioProject`, project tree/search, git status, find/replace, `release_plan.dart`. CLI binding generated from the registry is done (`zarvan_cli/lib/src/ops_cli.dart`: `zarvan <group> <verb>`, `--json/--stdin/--args`, legacy verbs kept). Still to do in this phase: `level.lint`, `asset.*`, `project.symbols/problems`, `graph.*`.
-- [x] Phase 4 (legacy `studio` commands deliberately left as they are, see TODO.md) - write operations: `level.create/add_entity/remove_entity/move_entity/set_field/set_layer/add_component/remove_component/paint_tile/fill_region` done (`level_write_ops.dart`, reuse the studio `EditCommand`s, validate the edited level, undoable). `prefab.list/read/save/place` and `level.import_tmx/export_tmx` done. Still to do: legacy `studio` commands as adapters with golden comparison.
+- [x] Phase 3 - project, level, schema, graph, asset, localization, and project-analysis operations are registered in `zarvan_core`; CLI registry commands and package-specific codecs are bound by `zarvan_cli` and `zarvan_api`.
+- [x] Phase 4 - level and prefab authoring operations, TMX import/export, project file create/patch/binary-write/delete, previews, confirmation, and undo are implemented and covered by the shared operation registry.
 - [x] Phase 6 (SSE streaming and cancellation left, see TODO.md) - `zarvan_api` server: JSON-RPC core, MCP session (initialize, ping, tools/list with pagination, tools/call, resources + templates, prompts/list stub), stdio transport, `--project/--read-only/--allow/--deny/--underscore-tool-names`, and HTTP (`--http`: `POST /mcp`, REST `/v1/<group>/<verb>`, `GET /v1/engine/operations`, `/v1/openapi.json`, `/v1/health`, `POST /rpc` with batches and `rpc.discover`; bearer token in `.studio/api-token` 0600, constant-time compare, Host check against DNS rebinding, body limit, `X-Request-Id`, `--allow-remote` gate) done (`packages/zarvan_api/lib/src`). Request log (`.studio/api-requests.jsonl`, rotated, no args/results), result-size limit (`too_large`) and rate/concurrency limits (429 + `Retry-After`) are done. Prompts (`build_level`, `fix_validation_problems`, `balance_idle_game`, in code with a stale-operation test) are done. `project://` resources and `project.read_file` done. `zarvan_api.yaml`, `Idempotency-Key`, CORS and the failed-auth delay are done. Still to do: SSE streaming, `Retry-After` for concurrency, logging levels.
-- [x] Phase 7 (partial) - `zarvan_api/test/parity_test.dart`: every served operation is an MCP tool and a REST path, Flutter-only ones (`release.build`, `project.create`, `project.upgrade`) are declared but CLI-only; CLI parity is `zarvan_cli/test/ops_cli_test.dart`. `zarvan_api/test/e2e_test.dart` walks the whole agent workflow (open, create, edit, validate, world.build/step/query, destructive preview + confirmation, undo). Generated reference `docs/reference/operations.md` with a drift test is done. Still to do: a generated per-transport quick-start page.
+- [x] Phase 7 - registry parity is tested across CLI, MCP, REST, OpenAPI and JSON-RPC. The API registry delegates `project.create`, `project.upgrade` and `release.build` to the configured `zarvan` CLI (`--cli-executable` / `cliExecutable`). These operations preview by default and execute with `apply:true`; process side effects are outside the undo journal. Generated operation and transport references have drift tests.
 
 - [x] Phase 8 - `zarvan_database` is a standalone pure-Dart JSON document package (no SQLite); `zarvan_core` exposes `db.*` operations to the generated CLI and MCP/HTTP registry. `zarvan db keygen` creates a per-project AES-256 key in ignored `.env`; encrypted database changes use the normal preview/undo pipeline. Secret values are never returned by an operation.
+- [x] Phase 9 - API adapter delegates `project.create`, `project.upgrade` and `release.build` to the installed `zarvan` CLI. `apply:false` previews the command, `apply:true` runs it; child-process side effects are not covered by undo. Updated package guides, transport counts, landing copy, generated references and this design record.
 
-Status: **implemented through phase 8**; remaining transport work is tracked in `TODO.md` under "Operation registry and agent API". The text below is the original specification and is kept as the design record; where the progress log says otherwise, the progress log and code win.
+Status: **implemented through phase 9**. The first eight phases delivered the shared registry and transports; phase 9 added the CLI adapter for Flutter-dependent operations and synchronized the API docs. Future API work should be added to `TODO.md`. The text below is the original specification and is kept as the design record; where the progress log or current code says otherwise, those are authoritative.
+
+Current API behavior: all registry operations are exposed through MCP, REST and JSON-RPC. Operations that need Flutter run through the configured `zarvan` CLI child process; install Flutter and the CLI on the API host, then use `apply:true` to execute. Their external process effects are not covered by the API undo journal. The historical proposal below predates this adapter and is not the current availability contract.
 
 ## Goal
 
@@ -81,7 +84,7 @@ is in v1 (see questions).
 | Projects | **One project root per server run** (`--project <dir>`), plus an explicit `project.open` / `project.switch` operation; every project operation is scoped to the open root. |
 | Write safety | **Dry-run by default for destructive operations** (apply with `apply: true`), an **undo log** for writes, and a **`--read-only`** mode that disables all writes. |
 | Auth | **Bearer token**, bound to **localhost by default**; remote binding needs an explicit flag. |
-| Flutter-dependent operations | **Excluded from v1** (preview, run game, live world, profiling). Everything pure-Dart is covered. |
+| Flutter-dependent operations | The API delegates project creation, upgrades and release builds to the configured CLI/Flutter host; preview, run game, live world and profiling remain separate concerns. |
 | v1 scope | **Everything in the inventory**, built in phases behind one release; released when the parity test is green. |
 | "All engine functions" | **Curated operations over data**, not raw Dart calls. Closures/streams/live objects are excluded. Adding a public engine feature should add an operation (checklist in CONTRIBUTING). |
 | CLI mirror | Every operation is **`zarvan <group> <op>`** with `--json` output and JSON input via flags or stdin. Existing commands keep working (as the friendly form of the same operations). |
@@ -114,11 +117,11 @@ the left is what the friendly CLI form keeps being.
 
 | Today's CLI | Operation | Kind | Scope | Notes |
 |---|---|---|---|---|
-| `create <name> --template --org --output-dir` | `project.create` | W | P | needs the Flutter SDK; shells out to `flutter create` (long-running, **excluded from v1 API**, stays CLI-only until a host exists; the registry marks it `requiresFlutter`) |
-| `upgrade --ref` | `project.upgrade` | W | J | rewrites engine `ref:` in pubspec, runs pub; `requiresFlutter` |
+| `create <name> --template --org --output-dir` | `project.create` | W | P | needs Flutter; API delegates to configured `zarvan` CLI, preview by default, execute with `apply:true` |
+| `upgrade --ref` | `project.upgrade` | W | J | rewrites engine `ref:` in pubspec, runs pub; API delegates to CLI, preview by default |
 | `lint <level> --render --playable` | `level.lint` | R | J | `--render` returns a PNG (base64 in API) |
 | `pack-assets -i -o -m --padding --max-width --scales` | `asset.pack` | W | J | pure Dart (image package) |
-| `build-release ...` | `release.build` | W | J | `requiresFlutter`; its plan part (`release_plan.dart`) is pure and becomes `release.plan` (R) |
+| `build-release ...` | `release.build` | W | J | API delegates to CLI; preview by default, execute with `apply:true`; its plan part (`release_plan.dart`) is pure and available as `release.plan` (R) |
 | `idle simulate <game.json> --days --prestige-at` | `idle.simulate` | R | P | already a registry-shaped function (`simulateIdle`) |
 | `idle validate <game.json>` | `idle.validate` | R | P | |
 | `studio validate [project]` | `project.validate` | R | J | all levels against schemas; `--strict` |
@@ -141,10 +144,10 @@ Operations with no CLI form yet (to add, each with a CLI command): `project.open
 `idle.state/buy_plan/best_purchase`, `strategy.*`, `asset.index/atlas_regions`, `i18n.*`, `save.encode/decode/migrate`,
 `engine.health/capabilities/operations`, `undo.list/undo/redo`.
 
-**Consequence of the 1:1 rule for Flutter-dependent commands.** `create`, `upgrade` and `build-release` need the Flutter SDK and
-long-running processes. They stay in the registry as operations flagged `requiresFlutter`, **implemented in `zarvan_cli`** (which
-may run processes) and **not served by `zarvan_api` in v1**; the parity test knows this flag, so the rule reads: every operation has
-a CLI command; every non-`requiresFlutter` operation also has MCP, REST and JSON-RPC bindings.
+**Flutter-dependent operations.** `project.create`, `project.upgrade` and `release.build` need Flutter and may run for minutes.
+The API binds them through its configured `zarvan` CLI adapter, with a command preview before execution. The core-only registry
+retains `requiresFlutter` metadata; the API adapter replaces the handlers and marks these operations as served. External process
+effects are not journalled for undo.
 
 ## Operation groups (draft, to be turned into the registry)
 
@@ -183,8 +186,7 @@ operation catalogue) - `undo.*` (list, undo, redo).
 
 - A large surface multiplies maintenance; the registry + parity test is the mitigation.
 - Write operations through an agent can destroy a project; needs dry-run/undo/locks decided up front.
-- Operations that need Flutter (rendering, preview, running a game) cannot live in pure-Dart `zarvan_core`; they would be
-  exposed only where a Flutter-capable host exists (or excluded from v1).
+- Operations that need Flutter cannot live in pure-Dart `zarvan_core`; the API exposes project creation, upgrades and release builds by delegating to a Flutter-capable `zarvan` CLI host.
 - MCP spec evolves; pin the protocol version and isolate it behind an adapter.
 
 ---
@@ -297,7 +299,7 @@ class Operation {
     required this.handler,                   // FutureOr<OpResult> Function(OpContext, Map<String, Object?> args)
     this.errors = const [],                  // ErrorCode values this operation can return, with a sentence each
     this.examples = const [],                // List<Example>(title, args, result) - executed by tests
-    this.requiresFlutter = false,            // true: implemented in zarvan_cli, not served by zarvan_api (v1)
+    this.requiresFlutter = false,            // core needs an API/CLI adapter for Flutter-dependent operations
     this.since = '0.1.0',
     this.deprecated,                         // Deprecation(since, removeIn, replacement)
     this.cli,                                // CliHints: friendly aliases, positional params, legacy name
@@ -482,9 +484,7 @@ acquire). `level.lock {path, force?}` / `level.unlock {path, force?}` expose `ac
    `level.add_entity` (file positional becomes `path`); `lint`, `pack-assets`, `idle simulate`, etc. likewise. Legacy output text is
    preserved byte for byte where tests pin it; `--json` is new. Each legacy command is marked `deprecated: false` (they stay), they
    are simply aliases.
-8. **`requiresFlutter` operations** (`project.create`, `project.upgrade`, `release.build`) are bound in `zarvan_cli` with their current
-   process-running implementation and the same registry metadata; `zarvan_api` lists them in `engine.capabilities.unsupported` and
-   returns `unsupported` if called.
+8. **`requiresFlutter` operations** (`project.create`, `project.upgrade`, `release.build`) use the CLI's process-running implementations; `zarvan_api` delegates to the configured CLI executable and serves them in the API-adapted registry.
 
 ## G. MCP server (zarvan_api)
 
@@ -505,7 +505,7 @@ acquire). `level.lock {path, force?}` / `level.unlock {path, force?}` expose `ac
 
 ### G.2 Tools
 
-One MCP tool per non-`requiresFlutter` operation. Mapping:
+One MCP tool per API-served operation. Flutter-dependent operations are bound through the CLI adapter. Mapping:
 
 - `name`: the dotted operation name (`level.add_entity`). *(MCP allows `.` in tool names; if a client rejects dots, the server
   has `--tool-name-style underscore` which exposes `level_add_entity`; the registry name is unchanged.)*
@@ -815,11 +815,10 @@ Drift tests (like `component_docs_test.dart`): the generated files must equal th
 - `request_log_test`: one line per call, no args by default, redaction of `secret` params at debug level, rotation.
 - `docs_drift_test`: generated docs equal committed docs.
 - **`parity_test` (the 1:1 rule)**: iterates `buildRegistry()`; asserts for each operation: has a CLI command name (or is in
-  `legacyAliases`), and unless `requiresFlutter` also an MCP tool, a REST route, an OpenAPI path and a JSON-RPC method; asserts the
-  reverse (no CLI group/verb, tool, route or method without an operation); asserts `requiresFlutter` ops are listed in
-  `engine.capabilities.unsupported`; asserts allow/deny filtering hides an operation on **all** surfaces simultaneously.
+  `legacyAliases`); every operation in the API-adapted registry has an MCP tool, REST route, OpenAPI path and JSON-RPC method; asserts the
+  reverse (no CLI group/verb, tool, route or method without an operation); asserts allow/deny filtering hides an operation on **all** surfaces simultaneously.
 - `e2e_test` (process level, runs in CI): start `zarvan_api mcp-stdio` as a subprocess with a scratch project; a small Dart MCP client
-  performs: initialize -> tools/list (count == registry non-Flutter count) -> project.info -> level.create -> level.add_entity ->
+  performs: initialize -> tools/list (count == API-adapted registry count) -> project.info -> level.create -> level.add_entity ->
   level.remove_entity (preview, then apply with the token) -> project.validate -> undo.undo -> idle.simulate on the sample game ->
   `world.build/step/snapshot`. Repeat the same script over HTTP (`/mcp`, `/rpc`, `/v1`) with the bearer token and assert identical
   `data` for the same operation across all four transports.
@@ -906,17 +905,16 @@ prompts; (d) HTTP: `/mcp`, REST, JSON-RPC, OpenAPI. *Accept:* L.3 tests green ex
 9. A prompt-injection note in `instructions` and the docs: file contents returned by `project://` resources are **data**; destructive
    operations require the confirmation round-trip precisely so a poisoned file cannot silently trigger them.
 
-## P. Non-goals for v1
+## P. Original non-goals for v1
 
-Rendering/preview, running a game, profiling, hot reload, Flutter-based operations over the API, multi-project workspaces, TLS
+Rendering/preview, running a game, profiling and hot reload remain outside the API; project creation, upgrades and release builds are supported through the CLI adapter. Multi-project workspaces, TLS
 termination, OAuth, WebSocket transport, per-operation permissions per token (only global allow/deny), operation batching with
 transactions, auto-generated operations from reflection.
 
 ## Q. Definition of done
 
 - Every operation in J exists with description, params, result spec, errors and at least one tested example.
-- `parity_test` green: CLI, MCP, REST, OpenAPI and JSON-RPC cover exactly the registry (minus `requiresFlutter`, which are CLI-only
-  and listed as unsupported).
+- `parity_test` green: CLI, MCP, REST, OpenAPI and JSON-RPC cover the full API-adapted registry, including Flutter-dependent operations through the configured CLI adapter.
 - All legacy CLI tests green and unchanged; legacy commands are adapters over the registry.
 - e2e script passes over stdio, `/mcp`, `/rpc` and `/v1` with identical data.
 - Generated docs committed and drift-tested; `docs/reference/mcp.md` explains setup for Claude Desktop and Claude Code.
@@ -1053,11 +1051,10 @@ Drift tests (like `component_docs_test.dart`): the generated files must equal th
 - `request_log_test`: one line per call, no args by default, redaction of `secret` params at debug level, rotation.
 - `docs_drift_test`: generated docs equal committed docs.
 - **`parity_test` (the 1:1 rule)**: iterates `buildRegistry()`; asserts for each operation: has a CLI command name (or is in
-  `legacyAliases`), and unless `requiresFlutter` also an MCP tool, a REST route, an OpenAPI path and a JSON-RPC method; asserts the
-  reverse (no CLI group/verb, tool, route or method without an operation); asserts `requiresFlutter` ops are listed in
-  `engine.capabilities.unsupported`; asserts allow/deny filtering hides an operation on **all** surfaces simultaneously.
+  `legacyAliases`); every operation in the API-adapted registry has an MCP tool, REST route, OpenAPI path and JSON-RPC method; asserts the
+  reverse (no CLI group/verb, tool, route or method without an operation); asserts allow/deny filtering hides an operation on **all** surfaces simultaneously.
 - `e2e_test` (process level, runs in CI): start `zarvan_api mcp-stdio` as a subprocess with a scratch project; a small Dart MCP client
-  performs: initialize -> tools/list (count == registry non-Flutter count) -> project.info -> level.create -> level.add_entity ->
+  performs: initialize -> tools/list (count == API-adapted registry count) -> project.info -> level.create -> level.add_entity ->
   level.remove_entity (preview, then apply with the token) -> project.validate -> undo.undo -> idle.simulate on the sample game ->
   `world.build/step/snapshot`. Repeat the same script over HTTP (`/mcp`, `/rpc`, `/v1`) with the bearer token and assert identical
   `data` for the same operation across all four transports.
@@ -1144,17 +1141,16 @@ prompts; (d) HTTP: `/mcp`, REST, JSON-RPC, OpenAPI. *Accept:* L.3 tests green ex
 9. A prompt-injection note in `instructions` and the docs: file contents returned by `project://` resources are **data**; destructive
    operations require the confirmation round-trip precisely so a poisoned file cannot silently trigger them.
 
-## P. Non-goals for v1
+## P. Original non-goals for v1
 
-Rendering/preview, running a game, profiling, hot reload, Flutter-based operations over the API, multi-project workspaces, TLS
+Rendering/preview, running a game, profiling and hot reload remain outside the API; project creation, upgrades and release builds are supported through the CLI adapter. Multi-project workspaces, TLS
 termination, OAuth, WebSocket transport, per-operation permissions per token (only global allow/deny), operation batching with
 transactions, auto-generated operations from reflection.
 
 ## Q. Definition of done
 
 - Every operation in J exists with description, params, result spec, errors and at least one tested example.
-- `parity_test` green: CLI, MCP, REST, OpenAPI and JSON-RPC cover exactly the registry (minus `requiresFlutter`, which are CLI-only
-  and listed as unsupported).
+- `parity_test` green: CLI, MCP, REST, OpenAPI and JSON-RPC cover the full API-adapted registry, including Flutter-dependent operations through the configured CLI adapter.
 - All legacy CLI tests green and unchanged; legacy commands are adapters over the registry.
 - e2e script passes over stdio, `/mcp`, `/rpc` and `/v1` with identical data.
 - Generated docs committed and drift-tested; `docs/reference/mcp.md` explains setup for Claude Desktop and Claude Code.
@@ -1235,7 +1231,7 @@ change as little as possible. **Rule:** a file moves only together with its test
 | `pack_assets_command.dart` (~500 lines, private `_PackItem`, `_Rect`, `_PackedSheet`) | the whole packer | `asset.pack`; **needs `package:image`** for decode/resize/encode: so `asset.pack` is the **one** operation implemented in `zarvan_cli` and `zarvan_api` via an injected `ImageCodec` interface in `OpContext` (`decode(bytes)`, `encodePng`, `resize`), with the implementation in a new tiny package-internal file `zarvan_api/lib/src/image_codec.dart` and `zarvan_cli/lib/src/image_codec.dart` (each wraps `package:image`). Registry-wise it stays a normal operation; if no codec is in the context it returns `unsupported`. |
 | `release_plan.dart` | `planAndroid(...)`, `planIos(...)`, `ReleasePlan`, `automaticExportOptions` (already pure functions) | `release.plan` handler (move file to core as is; pure) |
 | `idle_command.dart` | `SimulateCommand.run`, `ValidateIdleCommand.run` bodies | `idle.simulate`, `idle.validate` |
-| `create_command.dart`, `upgrade_command.dart`, `build_release_command.dart`, `template.dart`, `process_utils.dart` | process-running code | stay in `zarvan_cli` as `requiresFlutter` handlers registered into the registry at CLI start-up |
+| `create_command.dart`, `upgrade_command.dart`, `build_release_command.dart`, `template.dart`, `process_utils.dart` | process-running code | CLI owns the commands; `zarvan_api` invokes them through its configured child-process adapter |
 
 ### R.4 Studio graph code
 
@@ -1818,5 +1814,5 @@ Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
 | Proposal | a write handler's list of file changes, not yet applied |
 | Preview | the dry-run result of a proposal (diff, summary, confirmation token) |
 | Project | a game folder with `pubspec.yaml` and `assets/levels`; at most one is open per server |
-| `requiresFlutter` | an operation implemented in the CLI (needs the Flutter SDK or long-running processes) and not served by `zarvan_api` |
+| `requiresFlutter` | core operation metadata indicating that a surface needs a Flutter-capable handler; the API adapter delegates it to the configured CLI |
 | Parity test | the test that fails when the registry and any surface disagree |

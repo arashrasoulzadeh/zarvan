@@ -57,17 +57,22 @@ class OperationRegistry {
 
   /// A copy of the registry with [replacements] swapped in by name (the CLI uses this to give the
   /// `requiresFlutter` operations their process-running handlers).
-  OperationRegistry replacing(Map<String, OpHandler> replacements) =>
-      OperationRegistry(
-        [
-          for (final o in all)
-            replacements.containsKey(o.name)
-                ? o.copyWith(handler: replacements[o.name])
-                : o,
-        ],
-        version: version,
-        finisher: finisher,
-      );
+  OperationRegistry replacing(
+    Map<String, OpHandler> replacements, {
+    Set<String> exposeFlutter = const {},
+  }) => OperationRegistry(
+    [
+      for (final o in all)
+        replacements.containsKey(o.name)
+            ? o.copyWith(
+                handler: replacements[o.name],
+                requiresFlutter: exposeFlutter.contains(o.name) ? false : null,
+              )
+            : o,
+    ],
+    version: version,
+    finisher: finisher,
+  );
 
   /// Runs [name] with [rawArgs]. Never throws: every failure is an [OpResult.failure].
   ///
@@ -117,7 +122,10 @@ class OperationRegistry {
               'Write operations are not available (no safety pipeline).',
             );
           }
-          result = await ctx.serialize(op.kind, () => f(op, args, outcome, ctx));
+          result = await ctx.serialize(
+            op.kind,
+            () => f(op, args, outcome, ctx),
+          );
         } else {
           result = OpResult.success(
             outcome.data,

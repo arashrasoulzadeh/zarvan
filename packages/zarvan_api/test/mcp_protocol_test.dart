@@ -120,8 +120,7 @@ void main() {
       );
       expect(
         names,
-        isNot(contains('project.create')),
-        reason: 'Flutter-only operations are CLI-only',
+        containsAll(['project.create', 'project.upgrade', 'release.build']),
       );
       final add = all.firstWhere((t) => t['name'] == 'level.add_entity');
       expect((add['inputSchema'] as Map)['properties'], contains('apply'));

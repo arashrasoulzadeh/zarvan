@@ -137,10 +137,10 @@ List<Operation> projectOperations() => [
   Operation(
     name: 'project.create',
     summary:
-        'Generate a new game project from a starter template (needs the Flutter SDK; available from the CLI).',
+        'Generate a new game project from a starter template (needs the Flutter SDK).',
     description:
-        'Implemented by `zarvan create` because it runs `flutter create` and `pub get`; servers without Flutter '
-        'list it under `engine.capabilities.unsupported`.',
+        'Runs `zarvan create` because it runs `flutter create` and `pub get`. The API server delegates to the installed '
+        '`zarvan` CLI; call with `apply:true` to execute, otherwise it returns a command preview. Process writes are not journalled for undo.',
     kind: OperationKind.write,
     scope: OperationScope.pure,
     requiresFlutter: true,
@@ -187,12 +187,21 @@ List<Operation> projectOperations() => [
   Operation(
     name: 'project.upgrade',
     summary:
-        'Upgrade a project to the current engine version (needs the Flutter SDK; available from the CLI).',
+        'Upgrade a project to the current engine version (needs the Flutter SDK).',
     description:
-        'Implemented by `zarvan upgrade` because it runs `flutter pub upgrade`.',
+        'Runs `zarvan upgrade` because it runs `flutter pub upgrade`. The API server delegates to the installed '
+        '`zarvan` CLI; call with `apply:true` to execute, otherwise it returns a command preview. Process writes are not journalled for undo.',
     kind: OperationKind.write,
     scope: OperationScope.project,
     requiresFlutter: true,
+    params: const [
+      Param(
+        'ref',
+        ParamType.string,
+        defaultValue: 'main',
+        description: 'Git ref (branch or tag) to upgrade engine packages to.',
+      ),
+    ],
     handler: (ctx, a) => throw OpError(
       ErrorCode.unsupported,
       'project.upgrade needs the Flutter SDK; run zarvan upgrade.',

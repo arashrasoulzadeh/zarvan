@@ -24,7 +24,7 @@ void main() {
     int maxBytes = 1048576,
   }) => EngineHttpServer.start(
     McpSession(
-      buildRegistry(),
+      buildApiRegistry(),
       OpContext(
         project: ProjectRoot(project.path),
         policy: Policy(readOnly: readOnly),
@@ -125,11 +125,14 @@ void main() {
         200,
       );
       expect((await send('POST', '/v1/nope/nothing')).status, 404);
-      expect(
-        (await send('POST', '/v1/project/create')).status,
-        404,
-        reason: 'Flutter operations are not served',
+      final preview = await send(
+        'POST',
+        '/v1/project/create',
+        body: {'name': 'demo_game', 'apply': false},
       );
+      expect(preview.status, 200);
+      expect(preview.body['data']['applied'], false);
+      expect(preview.body['data']['command'], contains('create'));
       final get = await send('GET', '/v1/level/list');
       expect(get.status, 405);
       expect(get.headers.value('allow'), 'POST');
@@ -192,7 +195,7 @@ void main() {
       expect(api.body['openapi'], '3.1.0');
       final paths = api.body['paths'] as Map;
       expect(paths, contains('/v1/level/add_entity'));
-      expect(paths, isNot(contains('/v1/project/create')));
+      expect(paths, contains('/v1/project/create'));
     },
   );
 

@@ -27,7 +27,7 @@ curl -H "Authorization: Bearer $(cat /path/to/game/.studio/api-token)" -X POST l
 
 Flags: `--read-only`, `--allow <glob>`, `--deny <glob>`, `--underscore-tool-names`, `--log`, `--max-result-bytes`,
 `--requests-per-minute`, `--port`, `--bind` (beyond localhost needs `--allow-remote`), `--token`, `--rotate-token`,
-`--print-token`.
+`--print-token`, `--cli-executable`.
 
 ## How operations behave
 
@@ -35,8 +35,12 @@ Flags: `--read-only`, `--allow <glob>`, `--deny <glob>`, `--underscore-tool-name
 - Journalled file writes are validated and undoable with `undo.undo` (last 100 in `.studio/undo/`). Destructive writes answer with a preview and confirmation token; send the token back to apply.
 - Results are one envelope: `{ok, data, warnings, diff?, undoId?, durationMs}` or `{ok:false, error:{code, message, hint?}}`.
   Operation failures are `isError` MCP results; the `error.code` is stable (`not_found`, `validation_failed`, `read_only`, ...).
-- Operations that need the Flutter SDK (`release.build`, `project.create`, `project.upgrade`) are listed by `engine.capabilities`
-  but only run from the CLI.
+- Operations that need the Flutter SDK (`release.build`, `project.create`, `project.upgrade`) run through the installed
+  `zarvan` CLI child process. The API server defaults to `zarvan` on `PATH`; configure another executable with
+  `--cli-executable /path/to/zarvan` or `cliExecutable` in `zarvan_api.yaml`.
+- These process operations return a command preview unless called with `apply:true`. Applied commands return their
+  exit code and captured output; their file changes are outside the API undo journal. Release signing passwords are
+  passed to the child process through `ZARVAN_KEYSTORE_PASSWORD` and `ZARVAN_KEY_PASSWORD` environment variables.
 - Every call is logged to `.studio/api-requests.jsonl` (no arguments or results).
 
 ## Security

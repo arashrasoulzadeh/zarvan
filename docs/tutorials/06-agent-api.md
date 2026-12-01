@@ -121,5 +121,7 @@ them. Inspect both outer `ok` and inner validation results before applying.
 
 ## What an agent cannot do
 
-Operations that need the Flutter SDK (`project.create`, `project.upgrade`, `release.build`) exist as CLI commands only
-(`zarvan create`, `upgrade`, `build-release`); `engine.capabilities` lists them as unsupported.
+Operations that need the Flutter SDK (`project.create`, `project.upgrade`, `release.build`) are exposed through MCP,
+REST and JSON-RPC when the API host has the `zarvan` CLI installed. The server delegates them to that child process;
+configure its path with `--cli-executable`. They return a command preview until called with `apply:true`. Applied
+commands run outside the API undo journal, so inspect their output and filesystem effects before continuing.

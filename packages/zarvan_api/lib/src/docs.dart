@@ -45,7 +45,7 @@ String renderOperationsReference(OperationRegistry registry) {
     )
     ..writeln()
     ..writeln(
-      'Non-Flutter operations are available on CLI, MCP, REST and JSON-RPC; Flutter-dependent operations are CLI-only. '
+      'Engine operations are available on CLI, MCP, REST and JSON-RPC. Flutter-dependent operations are delegated by the API server to the installed `zarvan` CLI (`--cli-executable`); they require Flutter and run as child processes. '
       'Read-classified operations do not write project content but can change session or sandbox-world state. '
       'Journalled file writes can be undone with `undo.undo`; destructive writes require preview and confirmation. '
       'Results are `{ok, data, warnings, diff?, undoId?, durationMs}` or `{ok:false, error:{code, message, hint?}}`.',
@@ -80,7 +80,7 @@ String renderOperationsReference(OperationRegistry registry) {
         '*${op.kind.name}*'
         '${op.scope == OperationScope.project ? ', needs an open project' : ''}'
         '${op.idempotent ? ', idempotent' : ''}'
-        '${op.requiresFlutter ? ', **CLI only (needs the Flutter SDK)**' : ''}.',
+        '${op.requiresFlutter ? ', **needs Flutter; API delegates to the zarvan CLI**' : ''}.',
       );
       b.writeln();
       final params = [...op.params, ...op.implicitParams];
@@ -103,13 +103,11 @@ String renderOperationsReference(OperationRegistry registry) {
         ..writeln('```bash')
         ..writeln(_cli(op))
         ..writeln('```');
-      if (!op.requiresFlutter) {
-        b
-          ..writeln()
-          ..writeln(
-            'REST: `POST /v1/${op.group}/${op.verb}` · MCP tool: `${op.name}` · JSON-RPC method: `${op.name}`',
-          );
-      }
+      b
+        ..writeln()
+        ..writeln(
+          'REST: `POST /v1/${op.group}/${op.verb}` · MCP tool: `${op.name}` · JSON-RPC method: `${op.name}`',
+        );
       b.writeln();
     }
   }
@@ -131,7 +129,7 @@ String renderTransportsQuickStart(OperationRegistry registry) {
     )
     ..writeln()
     ..writeln(
-      'Every non-Flutter operation is reachable four ways. Full parameter tables: '
+      'Operations are reachable four ways when their required runtime is available. Flutter-dependent operations use the configured `zarvan` CLI child process. Full parameter tables: '
       '[operations reference](operations.md). Walkthrough: '
       '[tutorial 6](../tutorials/06-agent-api.md).',
     )

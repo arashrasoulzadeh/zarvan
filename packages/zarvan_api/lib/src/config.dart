@@ -33,6 +33,7 @@ List<String> configToArgs(String yamlText) {
     'operations',
     'limits',
     'log',
+    'cliExecutable',
   };
   for (final k in doc.keys) {
     if (!known.contains(k))
@@ -49,6 +50,7 @@ List<String> configToArgs(String yamlText) {
   if (doc['readOnly'] == true) out.add('--read-only');
   scalar('bind', doc['bind']);
   scalar('port', doc['port']);
+  scalar('cli-executable', doc['cliExecutable']);
   for (final o in (doc['allowedOrigins'] as List? ?? const [])) {
     out
       ..add('--allow-origin')

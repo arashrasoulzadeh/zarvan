@@ -24,9 +24,13 @@ import 'registry.dart';
 import 'safety.dart';
 
 /// Builds the registry with every operation of this version. Later phases append their groups here.
-OperationRegistry buildRegistry({ProposalFinisher? finisher}) {
+OperationRegistry buildRegistry({
+  ProposalFinisher? finisher,
+  Map<String, OpHandler> replacements = const {},
+  Set<String> exposeFlutter = const {},
+}) {
   late final OperationRegistry registry;
-  final ops = <Operation>[
+  final baseOps = <Operation>[
     ...engineOperations(() => registry),
     ...databaseOperations(),
     ...projectOperations(),
@@ -48,6 +52,16 @@ OperationRegistry buildRegistry({ProposalFinisher? finisher}) {
     ...strategyOperations(),
     ...releaseOperations(),
     ...undoOperations(),
+  ];
+  final ops = [
+    for (final op in baseOps)
+      if (replacements.containsKey(op.name))
+        op.copyWith(
+          handler: replacements[op.name],
+          requiresFlutter: exposeFlutter.contains(op.name) ? false : null,
+        )
+      else
+        op,
   ];
   registry = OperationRegistry(
     ops,

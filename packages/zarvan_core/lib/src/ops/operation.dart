@@ -92,7 +92,7 @@ class Operation {
   final Map<ErrorCode, String> errors;
   final List<Example> examples;
 
-  /// Needs the Flutter SDK or long-running processes: implemented in `zarvan_cli`, not served by `zarvan_api` (v1).
+  /// Needs the Flutter SDK or a long-running process. API servers can expose it through a configured CLI adapter.
   final bool requiresFlutter;
 
   /// Calling twice with the same arguments has the same effect as once.

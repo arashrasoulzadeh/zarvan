@@ -160,9 +160,13 @@ class BuildReleaseCommand extends Command<int> {
         buildNumber: resolvedBuildNumber,
         engineCommit: engineCommit,
         keystorePath: args['keystore-path'] as String?,
-        keystorePassword: args['keystore-password'] as String?,
+        keystorePassword:
+            args['keystore-password'] as String? ??
+            Platform.environment['ZARVAN_KEYSTORE_PASSWORD'],
         keyAlias: args['key-alias'] as String?,
-        keyPassword: args['key-password'] as String?,
+        keyPassword:
+            args['key-password'] as String? ??
+            Platform.environment['ZARVAN_KEY_PASSWORD'],
         splitPerAbi: args['split-per-abi'] as bool,
         verbose: verbose,
         dryRun: dryRun,

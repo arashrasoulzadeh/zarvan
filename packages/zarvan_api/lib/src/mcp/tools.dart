@@ -10,13 +10,17 @@ String renderToolDescription(Operation op) {
   final b = StringBuffer(op.summary);
   if (op.description.isNotEmpty) b.write('\n\n${op.description}');
   b.write('\n\nKind: ');
-  b.write(switch (op.kind) {
-    OperationKind.read => 'read (changes nothing).',
-    OperationKind.write =>
-      'write (applies by default; pass apply:false to preview, undo with undo.undo).',
-    OperationKind.destructive =>
-      'destructive (call once to get a preview and a confirmation token, then again with that token).',
-  });
+  b.write(
+    op.requiresFlutter
+        ? 'write (returns a command preview by default; pass apply:true to run the `zarvan` CLI child process; side effects are not covered by undo.undo).'
+        : switch (op.kind) {
+            OperationKind.read => 'read (changes nothing).',
+            OperationKind.write =>
+              'write (applies by default; pass apply:false to preview, undo with undo.undo).',
+            OperationKind.destructive =>
+              'destructive (call once to get a preview and a confirmation token, then again with that token).',
+          },
+  );
   if (op.scope == OperationScope.project) {
     b.write(' Needs an open project (project.open).');
   }

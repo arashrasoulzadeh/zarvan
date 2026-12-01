@@ -5,11 +5,8 @@ import 'package:test/test.dart';
 /// The 1:1 rule: every served operation is an MCP tool, a REST path and a JSON-RPC method; the CLI side of the
 /// rule is asserted in zarvan_cli's ops_cli_test, which walks the same registry.
 void main() {
-  final registry = buildRegistry();
-  final served = [
-    for (final o in registry.all)
-      if (!o.requiresFlutter) o,
-  ];
+  final registry = buildApiRegistry();
+  final served = registry.all;
 
   test('every served operation is an MCP tool and nothing else is', () async {
     final session = McpSession(registry, OpContext());
@@ -59,20 +56,17 @@ void main() {
     expect(paths, {for (final o in served) '/v1/${o.group}/${o.verb}'});
   });
 
-  test(
-    'operations the server cannot serve are exactly the Flutter-dependent ones',
-    () {
-      final hidden = registry.all
-          .where((o) => o.requiresFlutter)
-          .map((o) => o.name)
-          .toSet();
-      expect(
-        hidden,
-        containsAll(['project.create', 'project.upgrade', 'release.build']),
-      );
-      expect(served.length + hidden.length, registry.all.length);
-    },
-  );
+  test('API registry serves Flutter operations through the CLI adapter', () {
+    final hidden = registry.all
+        .where((o) => o.requiresFlutter)
+        .map((o) => o.name)
+        .toSet();
+    expect(hidden, isEmpty);
+    expect(
+      served.map((o) => o.name),
+      containsAll(['project.create', 'project.upgrade', 'release.build']),
+    );
+  });
 
   test(
     'every tool has a description with its kind and an input schema that forbids unknown keys',

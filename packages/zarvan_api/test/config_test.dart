@@ -21,6 +21,7 @@ limits:
 log:
   file: .studio/x.jsonl
   level: debug
+cliExecutable: /opt/zarvan/bin/zarvan
 ''');
     expect(args, [
       '--project',
@@ -30,6 +31,8 @@ log:
       '127.0.0.1',
       '--port',
       '7500',
+      '--cli-executable',
+      '/opt/zarvan/bin/zarvan',
       '--allow-origin',
       'https://a.example',
       '--allow',

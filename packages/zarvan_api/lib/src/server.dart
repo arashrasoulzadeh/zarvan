@@ -12,6 +12,7 @@ import 'mcp/session.dart';
 import 'request_log.dart';
 import 'mcp/stdio.dart';
 import 'version.dart';
+import 'flutter_operations.dart';
 
 ArgParser buildServerParser() => ArgParser()
   ..addFlag('version', abbr: 'v', negatable: false, help: 'Print the version.')
@@ -93,7 +94,19 @@ ArgParser buildServerParser() => ArgParser()
     help:
         'Folder of engine markdown docs for engine.docs (default: nearest '
         'repo docs/ above the working directory, if present).',
+  )
+  ..addOption(
+    'cli-executable',
+    defaultsTo: 'zarvan',
+    help: 'Path/name of the zarvan CLI used for Flutter-dependent operations.',
   );
+
+/// API registry with CLI-backed handlers for Flutter-dependent operations.
+OperationRegistry buildApiRegistry({String cliExecutable = 'zarvan'}) =>
+    buildRegistry(
+      replacements: flutterOperationHandlers(executable: cliExecutable),
+      exposeFlutter: flutterOperationNames,
+    );
 
 /// Runs the server: MCP over stdio for now. Returns the process exit code.
 Future<int> runServer(
@@ -142,7 +155,7 @@ Future<int> runServer(
   }
   final ctx = contextFromArgs(r, project, error);
   final session = McpSession(
-    buildRegistry(),
+    buildApiRegistry(cliExecutable: r['cli-executable'] as String),
     ctx,
     underscoreNames: r['underscore-tool-names'] as bool,
     maxResultBytes: int.tryParse(r['max-result-bytes'] as String) ?? 8388608,

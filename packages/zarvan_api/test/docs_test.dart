@@ -41,11 +41,11 @@ void main() {
     }
   });
 
-  test('every operation has a section and Flutter-only ones say so', () {
+  test('every operation has a section and Flutter-dependent ones are called out', () {
     final text = renderOperationsReference(buildRegistry());
     for (final op in buildRegistry().all) {
       expect(text, contains('### `${op.name}`'));
     }
-    expect(text, contains('CLI only (needs the Flutter SDK)'));
+    expect(text, contains('needs Flutter; API delegates to the zarvan CLI'));
   });
 }

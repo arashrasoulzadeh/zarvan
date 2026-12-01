@@ -60,3 +60,51 @@ dependencies:
 - [Changelog](https://github.com/arashrasoulzadeh/zarvan/blob/main/packages/zarvan_flutter/CHANGELOG.md)
 - [Generated API reference](https://meetarash.ir/zarvan/api/zarvan_flutter/)
 - [All packages](../packages.md)
+
+## Scene UI helpers
+
+`zarvan_flutter` exports reusable scene helpers without imposing a widget
+layout or deciding how a game draws its pages:
+
+- `composeImageCardArtwork` fits an image into a fixed raster, clips rounded
+  corners, and optionally pre-renders a blurred lower caption tint. Use
+  `CardImageFit.cover` to fill the card or `contain` to preserve the full image;
+  the returned `ui.Image` is owned by the caller and must be disposed.
+- `ResponsiveWorldLayout` maps design-canvas rectangles to the current world
+  using one scale factor. `fromTop` distributes extra height by a share, while
+  `fromBottom` keeps controls attached to the viewport bottom.
+- `ViewportScrollController` clamps offsets, accepts cumulative drag distance,
+  and eases toward requested offsets using simulation `dt`.
+- `TabTransitionController` exposes a fractional tab position and a brief blur
+  value for the game to apply to its own transition.
+- `IndependentImageCarousel` chooses unique values for slots; the game owns
+  each slot's timer, image loading, and animation.
+
+```dart
+import 'dart:ui' as ui;
+
+final card = await composeImageCardArtwork(
+  source: sourceImage,
+  size: const ui.Size(320, 220),
+  style: const ImageCardArtworkStyle(
+    fit: CardImageFit.cover,
+    cornerRadius: 20,
+    bottomOverlayFraction: .36,
+    bottomBlurSigma: 10,
+  ),
+);
+// Keep `card` alive while it is used, then call card.dispose().
+
+final layout = ResponsiveWorldLayout(
+  designSize: const ui.Size(400, 800),
+  viewport: ui.Rect.fromLTWH(0, 0, world.width, world.height),
+);
+final panelRect = layout.fromTop(
+  const ui.Rect.fromLTWH(20, 120, 360, 180),
+  extraHeightShare: .4,
+);
+
+final scroll = ViewportScrollController(maxOffset: 900);
+scroll.scrollTo(240, smooth: true);
+scroll.update(dt); // Call from the scene update loop.
+```

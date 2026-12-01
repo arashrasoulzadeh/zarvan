@@ -112,3 +112,26 @@ dependencies:
 See the [package README](../../packages/zarvan_achievements/README.md) for
 additional examples and the [changelog](https://github.com/arashrasoulzadeh/zarvan/blob/main/packages/zarvan_achievements/CHANGELOG.md)
 for changes.
+
+## Achievement display ordering
+
+The package exports `sortAchievementProgress` for a stable presentation order:
+unlocked entries come first, followed by higher completion fractions, while
+items with equal status retain their input order. The caller supplies unlock
+and completion callbacks, so ordering works with game-specific status objects
+without coupling the package to any UI framework.
+
+```dart
+final sample = [
+  (earned: false, progress: .75),
+  (earned: true, progress: 1.0),
+];
+final ordered = sortAchievementProgress(
+  sample,
+  isUnlocked: (status) => status.earned,
+  completion: (status) => status.progress,
+);
+```
+
+Completion values are clamped to `0..1`; non-finite values are treated as zero.
+The returned list is immutable.

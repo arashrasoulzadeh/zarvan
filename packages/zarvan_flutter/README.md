@@ -673,3 +673,41 @@ widget tests has diminishing returns past a point — see
 `test/audio_manager_test.dart`'s comment for where this project drew
 that line. Real playback/orientation/lifecycle behavior should be
 verified on an actual device, not assumed from passing unit tests.
+
+## Reusable scene UI helpers
+
+`zarvan_flutter` also exports small state and artwork helpers for custom
+scene-rendered interfaces:
+
+- `composeImageCardArtwork` fits or crops an image into a fixed raster, masks
+  rounded corners, and can bake a blurred bottom caption tint once.
+- `ResponsiveWorldLayout` projects authored rectangles onto a changing world
+  size with uniform scaling and top or bottom anchoring.
+- `ViewportScrollController` owns bounded offset, drag, and time-based smooth
+  scrolling state for a scene's own content.
+- `TabTransitionController` supplies a fractional tab position and motion-blur
+  value while the game draws its own tab art.
+- `IndependentImageCarousel` assigns unique source items to independently
+  rotating slots without coordinating their animation or timers.
+
+These helpers do not impose widgets, page structure, labels, or game content.
+
+```dart
+import 'dart:ui' as ui;
+
+final artwork = await composeImageCardArtwork(
+  source: sourceImage,
+  size: const ui.Size(320, 220),
+  style: const ImageCardArtworkStyle(
+    fit: CardImageFit.cover,
+    cornerRadius: 20,
+    bottomOverlayFraction: .36,
+    bottomBlurSigma: 10,
+  ),
+);
+// Dispose the returned ui.Image when the scene no longer needs it.
+
+final scroll = ViewportScrollController(maxOffset: 900);
+scroll.scrollTo(240, smooth: true);
+scroll.update(dt); // Call from the scene update loop.
+```

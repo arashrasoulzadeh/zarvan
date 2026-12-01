@@ -84,3 +84,24 @@ Run `dart test` and `dart analyze --fatal-infos` from this package.
 
 See the [ZARVAN package guide](../../docs/packages/zarvan_achievements.md) for
 the full catalog format, trust boundary, and Git installation instructions.
+
+## Achievement presentation order
+
+`sortAchievementProgress` returns a stable immutable list with unlocked items
+first, then higher completion fractions. Pass predicates for unlock state and
+completion so the package stays independent of a game's status model and UI.
+Equal progress retains the catalog or input order. Completion values are
+clamped to `0..1`, non-finite values become zero, and the returned list is
+immutable.
+
+```dart
+final sample = [
+  (earned: false, progress: .75),
+  (earned: true, progress: 1.0),
+];
+final ordered = sortAchievementProgress(
+  sample,
+  isUnlocked: (status) => status.earned,
+  completion: (status) => status.progress,
+);
+```

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Add reusable rounded image-card composition, responsive world projection,
+  bounded smooth viewport scrolling, fractional tab transitions, and unique
+  independent carousel assignment for scene-owned interfaces.
+
 - `ShaderEffect.shaderAsset` lets games render their own Flutter fragment
   shaders live through the ZARVAN renderer, with warmup and serializable
   parameters. Shapes and shader effects can rotate around their centres for

@@ -1,0 +1,304 @@
+import 'dart:async';
+
+import 'package:flutter/services.dart' show AssetBundle;
+import 'package:zarvan_core/zarvan_core.dart' show GameState, World;
+
+import 'game_network.dart';
+import 'loading_controller.dart';
+import 'scene.dart' show Scene;
+
+typedef GameLoadStepAction =
+    Future<void> Function(
+      GameLoadingContext context,
+      GameLoadingStepProgress progress,
+    );
+
+/// One game- or scene-owned preparation task.
+///
+/// Steps with satisfied dependencies run concurrently, up to the runner's
+/// configured limit. IDs must be unique across the game's and scene's steps.
+class GameLoadStep {
+  const GameLoadStep({
+    required this.id,
+    required this.label,
+    required this.run,
+    this.dependsOn = const [],
+    this.weight = 1,
+  });
+
+  final String id;
+  final String label;
+  final List<String> dependsOn;
+
+  /// Relative contribution to pipeline progress. Must be finite and positive.
+  final double weight;
+  final GameLoadStepAction run;
+}
+
+/// Shared data available to preparation steps before `Scene.populate`.
+class GameLoadingContext {
+  const GameLoadingContext({
+    required this.scene,
+    required this.world,
+    required this.gameState,
+    required this.assetBundle,
+    required this.network,
+    required this.cancellation,
+  });
+
+  final Scene scene;
+  final World world;
+  final GameState gameState;
+  final AssetBundle assetBundle;
+  final GameNetwork network;
+  final GameLoadingCancellation cancellation;
+}
+
+/// Cooperative cancellation signal for work belonging to one scene load.
+///
+/// The runner cancels a pending scene load when it is replaced or popped.
+/// Custom steps should check [isCancelled] between chunks of work, or await
+/// their own cancellable APIs, to stop promptly.
+class GameLoadingCancellation {
+  final Completer<void> _cancelled = Completer<void>();
+  final Set<void Function()> _listeners = {};
+
+  bool get isCancelled => _cancelled.isCompleted;
+  Future<void> get whenCancelled => _cancelled.future;
+
+  void cancel() {
+    if (isCancelled) return;
+    _cancelled.complete();
+    for (final listener in List<void Function()>.of(_listeners)) {
+      listener();
+    }
+    _listeners.clear();
+  }
+
+  void throwIfCancelled() {
+    if (isCancelled) throw const GameLoadingCancelledException();
+  }
+
+  void Function() addCancelListener(void Function() listener) {
+    if (isCancelled) {
+      listener();
+      return () {};
+    }
+    _listeners.add(listener);
+    return () => _listeners.remove(listener);
+  }
+}
+
+class GameLoadingCancelledException implements Exception {
+  const GameLoadingCancelledException();
+
+  @override
+  String toString() => 'Game loading was cancelled.';
+}
+
+/// Progress reporter for a single step. Values are clamped to the [0, 1]
+/// range; steps without incremental work can leave progress unreported.
+class GameLoadingStepProgress {
+  GameLoadingStepProgress(this._report);
+
+  final void Function(double fraction) _report;
+
+  void report(double fraction) => _report(fraction.clamp(0, 1).toDouble());
+}
+
+/// Executes a dependency graph of game preparation work.
+class GameLoadingPipeline {
+  const GameLoadingPipeline({required this.maxParallelSteps});
+
+  final int maxParallelSteps;
+
+  Future<void> run({
+    required List<GameLoadStep> steps,
+    required GameLoadingContext context,
+    required LoadingController loadingController,
+    void Function(double fraction, String label)? onProgress,
+  }) async {
+    if (steps.isEmpty) return;
+    if (maxParallelSteps < 1) {
+      throw ArgumentError.value(
+        maxParallelSteps,
+        'maxParallelSteps',
+        'Must be at least 1.',
+      );
+    }
+
+    final pending = <String, GameLoadStep>{};
+    for (final step in steps) {
+      if (step.id.trim().isEmpty) {
+        throw ArgumentError('Game loading step IDs cannot be empty.');
+      }
+      if (!step.weight.isFinite || step.weight <= 0) {
+        throw ArgumentError.value(step.weight, 'weight', 'Must be positive.');
+      }
+      if (pending.containsKey(step.id)) {
+        throw ArgumentError('Duplicate game loading step ID "${step.id}".');
+      }
+      pending[step.id] = step;
+    }
+    for (final step in steps) {
+      for (final dependency in step.dependsOn) {
+        if (!pending.containsKey(dependency)) {
+          throw ArgumentError(
+            'Step "${step.id}" depends on unknown step "$dependency".',
+          );
+        }
+        if (dependency == step.id) {
+          throw ArgumentError('Step "${step.id}" cannot depend on itself.');
+        }
+      }
+    }
+
+    final topological = <String>{};
+    while (topological.length < pending.length) {
+      final newlyReady = pending.values
+          .where(
+            (step) =>
+                !topological.contains(step.id) &&
+                step.dependsOn.every(topological.contains),
+          )
+          .map((step) => step.id)
+          .toList(growable: false);
+      if (newlyReady.isEmpty) {
+        final cyclic = pending.keys
+            .where((id) => !topological.contains(id))
+            .join(', ');
+        throw StateError(
+          'Game loading steps contain a dependency cycle: $cyclic.',
+        );
+      }
+      topological.addAll(newlyReady);
+    }
+
+    final totalWeight = steps.fold<double>(0, (sum, step) => sum + step.weight);
+    final completed = <String>{};
+    final progressById = <String, double>{};
+    final running = <String, Future<_StepResult>>{};
+
+    double aggregateProgress() =>
+        steps.fold<double>(
+          0,
+          (sum, step) => sum + step.weight * (progressById[step.id] ?? 0),
+        ) /
+        totalWeight;
+
+    Future<_StepResult> start(GameLoadStep step) async {
+      context.cancellation.throwIfCancelled();
+      final task = loadingController.begin(step.label);
+      final removeCancellationListener = context.cancellation.addCancelListener(
+        task.finish,
+      );
+      var active = true;
+      final reporter = GameLoadingStepProgress((fraction) {
+        if (!active || context.cancellation.isCancelled) return;
+        progressById[step.id] = fraction;
+        final aggregate = aggregateProgress();
+        onProgress?.call(aggregate, step.label);
+        task.report(label: step.label, progress: fraction);
+      });
+      try {
+        await step.run(context, reporter);
+        context.cancellation.throwIfCancelled();
+        progressById[step.id] = 1;
+        final aggregate = aggregateProgress();
+        onProgress?.call(aggregate, step.label);
+        task.report(label: step.label, progress: 1);
+        return _StepResult(step.id);
+      } catch (error, stackTrace) {
+        return _StepResult(step.id, error: error, stackTrace: stackTrace);
+      } finally {
+        active = false;
+        removeCancellationListener();
+        task.finish();
+      }
+    }
+
+    // Seed progress at zero so splash screens can show the active step before
+    // it reports a more specific fraction.
+    onProgress?.call(0, steps.first.label);
+    while (pending.isNotEmpty || running.isNotEmpty) {
+      final ready = pending.values
+          .where((step) => step.dependsOn.every(completed.contains))
+          .toList(growable: false);
+      for (final step in ready) {
+        if (running.length >= maxParallelSteps) break;
+        pending.remove(step.id);
+        progressById.putIfAbsent(step.id, () => 0);
+        running[step.id] = start(step);
+      }
+
+      if (running.isEmpty) {
+        throw StateError(
+          'Game loading steps contain a dependency cycle: '
+          '${pending.keys.join(', ')}.',
+        );
+      }
+
+      final resultOrCancellation = await Future.any<Object>([
+        ...running.values,
+        context.cancellation.whenCancelled.then((_) => const _Cancelled()),
+      ]);
+      if (resultOrCancellation is _Cancelled) {
+        throw const GameLoadingCancelledException();
+      }
+      final result = resultOrCancellation as _StepResult;
+      running.remove(result.id);
+      if (result.error != null) {
+        if (result.error is GameLoadingCancelledException) {
+          throw const GameLoadingCancelledException();
+        }
+        // Don't start downstream work after failure. Signal running siblings
+        // and release their overlay handles; cooperative steps can stop too.
+        context.cancellation.cancel();
+        Error.throwWithStackTrace(
+          GameLoadingStepException(
+            stepId: result.id,
+            label: steps.firstWhere((step) => step.id == result.id).label,
+            cause: result.error!,
+          ),
+          result.stackTrace ?? StackTrace.current,
+        );
+      }
+      completed.add(result.id);
+      progressById[result.id] = 1;
+      final activeId = running.isEmpty ? null : running.keys.first;
+      final label = activeId == null
+          ? steps.firstWhere((step) => step.id == result.id).label
+          : steps.firstWhere((step) => step.id == activeId).label;
+      onProgress?.call(aggregateProgress(), label);
+    }
+    onProgress?.call(1, steps.last.label);
+  }
+}
+
+/// A step failure keeps its stable ID and label for logs and diagnostics.
+class GameLoadingStepException implements Exception {
+  const GameLoadingStepException({
+    required this.stepId,
+    required this.label,
+    required this.cause,
+  });
+
+  final String stepId;
+  final String label;
+  final Object cause;
+
+  @override
+  String toString() => 'Game loading step "$stepId" ($label) failed: $cause';
+}
+
+class _StepResult {
+  const _StepResult(this.id, {this.error, this.stackTrace});
+
+  final String id;
+  final Object? error;
+  final StackTrace? stackTrace;
+}
+
+class _Cancelled {
+  const _Cancelled();
+}

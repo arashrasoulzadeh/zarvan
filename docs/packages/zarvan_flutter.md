@@ -10,7 +10,8 @@ The Flutter shell: rendering, input, camera, audio and save/load. It contains
 | Area | What it gives you |
 |---|---|
 | `Game`, `Scene`, `runGame` | You extend `Game` and return the first `Scene`; `runGame` handles orientation, asset loading, lifecycle, scene switching and the render loop. |
-| Shared networking and loading | `Game.network` / `Scene.network` provide a shared `package:http` client and opt-in loading tracking for requests and SDK operations. |
+| Loading pipeline | Game and scene preparation steps declare dependencies, run in parallel when possible, report weighted progress, and stop loading on failure. |
+| Shared networking | `Game.network` / `Scene.network` provide a shared `package:http` client and opt-in loading tracking for requests and SDK operations. |
 | `GameConfig` | Atlases, audio, startup splash hand-off and per-game settings. |
 | Rendering | Sprites and atlases, tile renderer, parallax, particles, lighting (`Light2D`), z-index draw order, `ClipShape` masking, flat shapes, post-processing, image capture. |
 | Input | Keyboard, pointer, mobile touch controls, joystick, haptics. |

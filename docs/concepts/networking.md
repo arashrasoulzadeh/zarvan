@@ -251,4 +251,5 @@ final account = await network.withLoading(
 Scene changes, scene overlays, and local or remote packed-asset reads already
 share the engine's loading controller. Other game-owned asynchronous work can
 use `Scene.withLoading` or `loadingController.begin(...)`. The
-[loading guide](splash-screen.md) describes the overlay and worker lifecycle.
+[loading guide](splash-screen.md) describes the overlay, worker lifecycle, and
+dependency-aware preparation pipeline.

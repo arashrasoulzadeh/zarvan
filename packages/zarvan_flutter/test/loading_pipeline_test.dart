@@ -1,0 +1,257 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show rootBundle;
+import 'package:flutter_test/flutter_test.dart';
+import 'package:zarvan_core/zarvan_core.dart';
+import 'package:zarvan_flutter/zarvan_flutter.dart';
+
+void main() {
+  test(
+    'runs independent steps concurrently and dependencies in order',
+    () async {
+      final started = <String>[];
+      final firstGate = Completer<void>();
+      final secondGate = Completer<void>();
+      final dependentGate = Completer<void>();
+      final loading = LoadingController(enabled: false);
+      final pipeline = GameLoadingPipeline(maxParallelSteps: 2);
+      final context = _context();
+      final reportedProgress = <double>[];
+
+      final future = pipeline.run(
+        steps: [
+          GameLoadStep(
+            id: 'config',
+            label: 'Config',
+            weight: 2,
+            run: (context, progress) async {
+              started.add('config');
+              progress.report(.5);
+              await firstGate.future;
+            },
+          ),
+          GameLoadStep(
+            id: 'audio',
+            label: 'Audio',
+            run: (context, progress) async {
+              started.add('audio');
+              await secondGate.future;
+            },
+          ),
+          GameLoadStep(
+            id: 'profile',
+            label: 'Profile',
+            dependsOn: const ['config'],
+            run: (context, progress) async {
+              started.add('profile');
+              await dependentGate.future;
+            },
+          ),
+        ],
+        context: context,
+        loadingController: loading,
+        onProgress: (fraction, label) => reportedProgress.add(fraction),
+      );
+
+      await Future<void>.delayed(Duration.zero);
+      expect(started, ['config', 'audio']);
+      firstGate.complete();
+      await Future<void>.delayed(Duration.zero);
+      expect(started, ['config', 'audio', 'profile']);
+      dependentGate.complete();
+      secondGate.complete();
+      await future;
+      expect(loading.activeCount, 0);
+      expect(reportedProgress.last, 1);
+
+      context.network.dispose();
+      loading.dispose();
+    },
+  );
+
+  test(
+    'a failed step stops dependent work and reports its stable ID',
+    () async {
+      final loading = LoadingController(enabled: false);
+      final context = _context();
+      var dependentStarted = false;
+
+      await expectLater(
+        GameLoadingPipeline(maxParallelSteps: 3).run(
+          steps: [
+            GameLoadStep(
+              id: 'download-config',
+              label: 'Download config',
+              run: (context, progress) async => throw StateError('offline'),
+            ),
+            GameLoadStep(
+              id: 'build-world',
+              label: 'Build world',
+              dependsOn: const ['download-config'],
+              run: (context, progress) async {
+                dependentStarted = true;
+              },
+            ),
+          ],
+          context: context,
+          loadingController: loading,
+        ),
+        throwsA(
+          isA<GameLoadingStepException>()
+              .having((error) => error.stepId, 'stepId', 'download-config')
+              .having((error) => error.cause, 'cause', isA<StateError>()),
+        ),
+      );
+
+      expect(dependentStarted, isFalse);
+      expect(loading.activeCount, 0);
+      context.network.dispose();
+      loading.dispose();
+    },
+  );
+
+  test('rejects a dependency cycle before running any step', () async {
+    final loading = LoadingController(enabled: false);
+    final context = _context();
+    var ran = false;
+
+    await expectLater(
+      GameLoadingPipeline(maxParallelSteps: 2).run(
+        steps: [
+          GameLoadStep(
+            id: 'a',
+            label: 'A',
+            dependsOn: const ['b'],
+            run: (context, progress) async {
+              ran = true;
+            },
+          ),
+          GameLoadStep(
+            id: 'b',
+            label: 'B',
+            dependsOn: const ['a'],
+            run: (context, progress) async {
+              ran = true;
+            },
+          ),
+        ],
+        context: context,
+        loadingController: loading,
+      ),
+      throwsStateError,
+    );
+    expect(ran, isFalse);
+
+    context.network.dispose();
+    loading.dispose();
+  });
+
+  test('cancelling a load releases its loading task', () async {
+    final loading = LoadingController(enabled: false);
+    final context = _context();
+    final started = Completer<void>();
+    final run = GameLoadingPipeline(maxParallelSteps: 1).run(
+      steps: [
+        GameLoadStep(
+          id: 'remote-data',
+          label: 'Remote data',
+          run: (context, progress) async {
+            started.complete();
+            await context.cancellation.whenCancelled;
+            context.cancellation.throwIfCancelled();
+          },
+        ),
+      ],
+      context: context,
+      loadingController: loading,
+    );
+    await started.future;
+    context.cancellation.cancel();
+
+    await expectLater(run, throwsA(isA<GameLoadingCancelledException>()));
+    expect(loading.activeCount, 0);
+    context.network.dispose();
+    loading.dispose();
+  });
+
+  testWidgets('GameRunner runs game and scene steps before populate', (
+    tester,
+  ) async {
+    final order = <String>[];
+    final scene = _PipelineScene(order);
+    final game = _PipelineGame(scene, order);
+
+    await tester.pumpWidget(MaterialApp(home: GameRunner(game: game)));
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+
+    expect(order, ['game-step', 'scene-step', 'populate']);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+}
+
+GameLoadingContext _context() {
+  final scene = _PipelineScene([]);
+  final game = _PipelineGame(scene, []);
+  return GameLoadingContext(
+    scene: scene,
+    world: World(width: 20, height: 20),
+    gameState: GameState(),
+    assetBundle: rootBundle,
+    network: game.network,
+    cancellation: GameLoadingCancellation(),
+  );
+}
+
+class _PipelineGame extends Game {
+  _PipelineGame(this.scene, this.order);
+
+  final _PipelineScene scene;
+  final List<String> order;
+
+  @override
+  GameConfig get config => const GameConfig(
+    worldWidth: 100,
+    worldHeight: 100,
+    onScreenControls: OnScreenControlsMode.off,
+  );
+
+  @override
+  Scene createInitialScene() => scene;
+
+  @override
+  List<GameLoadStep> loadingSteps(Scene scene) => [
+    GameLoadStep(
+      id: 'game',
+      label: 'Game data',
+      run: (context, progress) async => order.add('game-step'),
+    ),
+  ];
+}
+
+class _PipelineScene extends Scene {
+  _PipelineScene(this.order);
+
+  final List<String> order;
+
+  @override
+  List<GameLoadStep> get loadingSteps => [
+    GameLoadStep(
+      id: 'scene',
+      label: 'Scene data',
+      dependsOn: const ['game'],
+      run: (context, progress) async => order.add('scene-step'),
+    ),
+  ];
+
+  @override
+  Future<void> populate(
+    World world,
+    SceneController scenes,
+    GameState state,
+  ) async {
+    order.add('populate');
+  }
+}

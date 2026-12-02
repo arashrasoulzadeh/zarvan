@@ -69,6 +69,7 @@ export 'src/logic/zarvan_remote_asset_bundle.dart';
 export 'src/logic/shared_preferences_asset_cache.dart';
 export 'src/logic/asset_worker.dart';
 export 'src/logic/loading_controller.dart';
+export 'src/logic/loading_pipeline.dart';
 export 'src/logic/game_network.dart';
 export 'src/ui/loading_overlay.dart';
 export 'src/logic/level_scene.dart';

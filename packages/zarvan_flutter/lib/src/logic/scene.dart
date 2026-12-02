@@ -10,6 +10,7 @@ import 'scene_transition.dart';
 import 'game_flow.dart';
 import 'loading_controller.dart';
 import 'game_network.dart';
+import 'loading_pipeline.dart';
 
 /// One level/room a `Game` can be showing. `GameRunner` builds a fresh
 /// `World` per scene (not a bulk-clear of the previous one, so no
@@ -26,6 +27,7 @@ abstract class Scene {
   AssetBundle? _assetBundle;
   LoadingController? _loadingController;
   GameNetwork? _network;
+  GameLoadingCancellation? _loadingCancellation;
 
   /// Stable ID used to select this scene's `.zarvanasset` pack. Null keeps
   /// the project's loose-asset behavior and still permits shared pack assets.
@@ -56,6 +58,15 @@ abstract class Scene {
   /// Installed by `GameRunner` before [populate].
   void bindNetwork(GameNetwork network) => _network = network;
 
+  /// Cancellation signal for this scene's current load, if any. Long-running
+  /// scene preparation can check this between chunks or attach an abort hook.
+  GameLoadingCancellation? get loadingCancellation => _loadingCancellation;
+
+  /// Installed by `GameRunner` before loading this scene.
+  void bindLoadingCancellation(GameLoadingCancellation cancellation) {
+    _loadingCancellation = cancellation;
+  }
+
   /// Tracks a later asynchronous operation so a slow task can show the shared
   /// loading overlay. Calls made before this scene is attached run normally.
   Future<T> withLoading<T>(String label, Future<T> Function() work) {
@@ -67,6 +78,10 @@ abstract class Scene {
   void bindLoadingController(LoadingController controller) {
     _loadingController = controller;
   }
+
+  /// Additional work to run whenever this scene loads. Steps run after the
+  /// asset bundle is attached and before [populate], with the game's steps.
+  List<GameLoadStep> get loadingSteps => const [];
 
   /// The rules/lifecycle flow that owns this scene. Visual scenes may be
   /// shared by multiple flows without sharing their progression policy.

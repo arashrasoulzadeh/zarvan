@@ -12,6 +12,7 @@ import 'package:flutter/services.dart' show AssetBundle, FontLoader, rootBundle;
 import 'zarvan_asset_bundle.dart';
 import 'loading_controller.dart';
 import 'game_network.dart';
+import 'loading_pipeline.dart';
 
 import '../rendering/camera.dart';
 import '../rendering/engine_warmup.dart';
@@ -48,6 +49,15 @@ abstract class Game {
   /// remain background work by default; pass `loadingLabel` or use
   /// `network.withLoading` when a wait should show the loading overlay.
   GameNetwork get network => _network ??= GameNetwork();
+
+  /// Preparation tasks to run whenever [scene] loads, after its asset bundle
+  /// is available and before [Scene.populate]. Dependencies allow the runner
+  /// to parallelize independent work and order tasks that rely on each other.
+  List<GameLoadStep> loadingSteps(Scene scene) => const [];
+
+  /// Maximum number of independent [loadingSteps] and scene steps to run at
+  /// once. Defaults to four.
+  int get maxParallelLoadingSteps => 4;
 
   GameConfig get config;
 
@@ -214,7 +224,11 @@ class _GameRunnerState extends State<GameRunner> with WidgetsBindingObserver {
 
   /// Scenes suspended by `pushScene`, newest last, each with the overlays it
   /// had; popping restores them untouched.
-  final List<(Future<_LoadedGame>, List<_LoadedGame>)> _suspended = [];
+  final List<(Future<_LoadedGame>, List<_LoadedGame>, GameLoadingCancellation?)>
+  _suspended = [];
+  final Set<GameLoadingCancellation> _loadingCancellations = {};
+  final Set<GameLoadingCancellation> _overlayLoadingCancellations = {};
+  GameLoadingCancellation? _currentSceneLoadCancellation;
 
   /// The in-flight snapshot transition: the outgoing scene's frame, its config,
   /// and a completer `_loadSceneWithTransition` awaits. Null when none.
@@ -273,7 +287,9 @@ class _GameRunnerState extends State<GameRunner> with WidgetsBindingObserver {
   Future<_LoadedGame> _loadInitial(Scene scene) async {
     final hold = widget.game.splash.minDuration;
     final minimum = hold == Duration.zero ? null : Future<void>.delayed(hold);
-    final loaded = await _load(scene);
+    final cancellation = _newLoadingCancellation();
+    _currentSceneLoadCancellation = cancellation;
+    final loaded = await _load(scene, cancellation);
     _loadingController.enabled = true;
     if (minimum != null) await minimum;
     _mark('splash-held');
@@ -287,10 +303,17 @@ class _GameRunnerState extends State<GameRunner> with WidgetsBindingObserver {
   /// was paused underneath it moot.
   void _loadScene(Scene next) {
     final outgoing = _future;
+    _currentSceneLoadCancellation?.cancel();
+    for (final cancellation in _overlayLoadingCancellations) {
+      cancellation.cancel();
+    }
+    _overlayLoadingCancellations.clear();
+    final cancellation = _newLoadingCancellation();
+    _currentSceneLoadCancellation = cancellation;
     final dropped = List<_LoadedGame>.of(_overlays);
     final incoming = _loadingController.track(
       'Loading scene',
-      () => _load(next),
+      () => _load(next, cancellation),
     );
     setState(() {
       _future = incoming;
@@ -303,10 +326,16 @@ class _GameRunnerState extends State<GameRunner> with WidgetsBindingObserver {
   }
 
   void _pushScene(Scene next) {
-    _suspended.add((_future, List.of(_overlays)));
+    _suspended.add((
+      _future,
+      List.of(_overlays),
+      _currentSceneLoadCancellation,
+    ));
+    final cancellation = _newLoadingCancellation();
+    _currentSceneLoadCancellation = cancellation;
     final incoming = _loadingController.track(
       'Loading scene',
-      () => _load(next),
+      () => _load(next, cancellation),
     );
     setState(() {
       _future = incoming;
@@ -317,8 +346,11 @@ class _GameRunnerState extends State<GameRunner> with WidgetsBindingObserver {
   void _popScene() {
     if (_suspended.isEmpty) return;
     final outgoing = _future;
+    _currentSceneLoadCancellation?.cancel();
     final dropped = List<_LoadedGame>.of(_overlays);
-    final (restored, restoredOverlays) = _suspended.removeLast();
+    final (restored, restoredOverlays, restoredCancellation) = _suspended
+        .removeLast();
+    _currentSceneLoadCancellation = restoredCancellation;
     setState(() {
       _future = restored;
       _overlays
@@ -478,12 +510,20 @@ class _GameRunnerState extends State<GameRunner> with WidgetsBindingObserver {
   /// behind `SceneController.pushOverlay`'s "pause without losing
   /// state" contract.
   Future<void> _pushOverlay(Scene overlay) async {
-    final loaded = await _loadingController.track(
-      'Loading scene',
-      () => _load(overlay),
-    );
-    if (!mounted) return;
-    setState(() => _overlays.add(loaded));
+    final cancellation = _newLoadingCancellation();
+    _overlayLoadingCancellations.add(cancellation);
+    try {
+      final loaded = await _loadingController.track(
+        'Loading scene',
+        () => _load(overlay, cancellation),
+      );
+      if (!mounted || cancellation.isCancelled) return;
+      setState(() => _overlays.add(loaded));
+    } on GameLoadingCancelledException {
+      // A full scene replacement made this overlay obsolete while it loaded.
+    } finally {
+      _overlayLoadingCancellations.remove(cancellation);
+    }
   }
 
   void _popOverlay() {
@@ -611,12 +651,35 @@ class _GameRunnerState extends State<GameRunner> with WidgetsBindingObserver {
   /// previous one — the previous scene's systems (added in its own
   /// `populate`) would otherwise keep running against the new scene's
   /// entities, a class of bug a fresh `World` rules out entirely.
-  Future<_LoadedGame> _load(Scene scene) async {
+  GameLoadingCancellation _newLoadingCancellation() {
+    final cancellation = GameLoadingCancellation();
+    _loadingCancellations.add(cancellation);
+    return cancellation;
+  }
+
+  Future<_LoadedGame> _load(
+    Scene scene,
+    GameLoadingCancellation cancellation,
+  ) async {
+    try {
+      return await _prepareScene(scene, cancellation);
+    } finally {
+      _loadingCancellations.remove(cancellation);
+    }
+  }
+
+  Future<_LoadedGame> _prepareScene(
+    Scene scene,
+    GameLoadingCancellation cancellation,
+  ) async {
     final progress = widget.game.loadingProgress;
+    cancellation.throwIfCancelled();
     scene.bindLoadingController(_loadingController);
     scene.bindNetwork(widget.game.network);
+    scene.bindLoadingCancellation(cancellation);
     progress.report(0.05, 'Preparing');
     await _ensureDefaultFontLoaded();
+    cancellation.throwIfCancelled();
     _mark('font');
     progress.report(0.15, 'Loading world');
     final world = World(
@@ -628,6 +691,7 @@ class _GameRunnerState extends State<GameRunner> with WidgetsBindingObserver {
     world.addSystem(SceneTransitionSystem());
     progress.report(0.16, 'Loading asset packs');
     final customAssetBundle = await scene.createAssetBundle(rootBundle);
+    cancellation.throwIfCancelled();
     if (customAssetBundle != null) {
       scene.bindAssetBundle(customAssetBundle);
     } else if (scene.assetPackSceneId != null) {
@@ -637,6 +701,7 @@ class _GameRunnerState extends State<GameRunner> with WidgetsBindingObserver {
         loadingController: _loadingController,
       );
       final packedAssets = await _zarvanPackBundleFuture!;
+      cancellation.throwIfCancelled();
       if (packedAssets != null) {
         progress.report(0.21, 'Opening scene assets');
         scene.bindAssetBundle(
@@ -647,18 +712,44 @@ class _GameRunnerState extends State<GameRunner> with WidgetsBindingObserver {
         );
       }
     }
-    progress.report(0.24, 'Building scene');
+    final loadingSteps = [
+      ...widget.game.loadingSteps(scene),
+      ...scene.loadingSteps,
+    ];
+    if (loadingSteps.isNotEmpty) {
+      final context = GameLoadingContext(
+        scene: scene,
+        world: world,
+        gameState: _gameState,
+        assetBundle: scene.assetBundle,
+        network: widget.game.network,
+        cancellation: cancellation,
+      );
+      await GameLoadingPipeline(
+        maxParallelSteps: widget.game.maxParallelLoadingSteps,
+      ).run(
+        steps: loadingSteps,
+        context: context,
+        loadingController: _loadingController,
+        onProgress: (fraction, label) =>
+            progress.report(0.24 + 0.12 * fraction, 'Preparing: $label'),
+      );
+    }
+    progress.report(0.38, 'Building scene');
     await scene.populate(world, _sceneController, _gameState);
+    cancellation.throwIfCancelled();
     _mark('populate');
 
     progress.report(0.5, 'Loading assets');
     scene.assetProgressSink = (fraction, label) =>
         progress.report(0.5 + 0.35 * fraction.clamp(0.0, 1.0), label);
     final atlasRegistry = await scene.loadAssets();
+    cancellation.throwIfCancelled();
     _mark('assets');
     scene.assetProgressSink = null;
     progress.report(0.85, 'Loading assets');
     await _registerPackedAtlas(atlasRegistry, bundle: scene.assetBundle);
+    cancellation.throwIfCancelled();
     final camera = scene.createCamera(world)
       ..shakeIntensity = widget.game.screenShakeIntensity;
     final inputController = widget.game.createInputController();
@@ -670,8 +761,10 @@ class _GameRunnerState extends State<GameRunner> with WidgetsBindingObserver {
       warmPostFx: !widget.game.postFx.value.isIdentity,
       extraEffects: widget.game.laterEffects,
     );
+    cancellation.throwIfCancelled();
     _mark('warm-up');
     await scene.warmUp(world);
+    cancellation.throwIfCancelled();
     scene.onEnter(world);
     _mark('scene-ready');
     progress.report(1, 'Ready');
@@ -733,6 +826,10 @@ class _GameRunnerState extends State<GameRunner> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    for (final cancellation in _loadingCancellations) {
+      cancellation.cancel();
+    }
+    _currentSceneLoadCancellation?.cancel();
     _loadingController.dispose();
     widget.game.network.dispose();
     _unlockTimer?.cancel();

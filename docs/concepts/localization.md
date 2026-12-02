@@ -54,6 +54,25 @@ In a Flutter game, `LocalizationFlutter` (in `zarvan_flutter`) wraps the same ma
 `initialize(supportedLocales: ..., initialLocale: ...)`, `textDirection`, `rtlAwareAlign` and
 `localeTextStyle` (which applies a locale's font override).
 
+Load a translation JSON through the loading pipeline before a scene builds its UI:
+
+```dart
+@override
+List<GameLoadStep> loadingSteps(Scene scene) => [
+  LocalizationFlutter.loadStep(
+    id: 'translations',
+    assetPath: 'assets/i18n.json',
+    supportedLocales: const ['en', 'fa'],
+    initialLocale: 'fa',
+  ),
+];
+```
+
+The step reads from the active `Scene.assetBundle`, so packed translations work
+too. Translation files are cached once per game and asset path; choosing a
+different locale later still uses the already loaded strings. A failed read is
+removed from the cache, so a later load can retry.
+
 ## Right to left
 
 `LocaleInfo.common` knows about 32 locales, including their native names and which are

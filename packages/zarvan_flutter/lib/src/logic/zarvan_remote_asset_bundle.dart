@@ -4,6 +4,7 @@ import 'package:zarvan_assets/zarvan_assets_runtime.dart';
 
 import 'asset_worker.dart';
 import 'loading_controller.dart';
+import 'loading_pipeline.dart';
 
 /// Downloads indexed packs over HTTP range requests and falls back to a base
 /// Flutter bundle for unmapped assets. Inject a persistent cache for offline
@@ -165,6 +166,39 @@ class ZarvanRemoteAssetBundle extends CachingAssetBundle {
       packClient: _packClient,
       scenePackId: packId,
       clientOwner: _clientOwner,
+    );
+  }
+
+  /// Creates a loading-pipeline step that downloads and verifies remote packs
+  /// ahead of a later scene switch. The step shares the same pack client and
+  /// chunk cache as this bundle, so a subsequent [forScene] can reuse the
+  /// prepared archives without requesting their bytes again.
+  GameLoadStep preloadStep({
+    required String id,
+    required Iterable<String> packIds,
+    String label = 'Preloading remote asset packs',
+    List<String> dependsOn = const [],
+    double weight = 1,
+  }) {
+    final ids = List<String>.unmodifiable(packIds.toSet());
+    return GameLoadStep(
+      id: id,
+      label: label,
+      dependsOn: dependsOn,
+      weight: weight,
+      run: (context, progress) async {
+        context.cancellation.throwIfCancelled();
+        if (ids.isEmpty) {
+          progress.report(1);
+          return;
+        }
+        for (var index = 0; index < ids.length; index++) {
+          context.cancellation.throwIfCancelled();
+          await _packClient.loadPack(ids[index]);
+          progress.report((index + 1) / ids.length);
+        }
+        context.cancellation.throwIfCancelled();
+      },
     );
   }
 

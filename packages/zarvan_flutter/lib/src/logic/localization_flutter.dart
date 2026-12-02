@@ -3,11 +3,64 @@ import 'dart:ui'
     show TextAlign, TextDirection, TextStyle, Color, FontWeight, FontStyle;
 
 import 'package:zarvan_core/zarvan_core.dart';
+import 'loading_pipeline.dart';
 
 /// Flutter-specific localization integration.
 /// Handles font loading, RTL layout, and text rendering with localization.
 class LocalizationFlutter {
   static LocalizationManager get _manager => LocalizationManager.instance;
+  static final Expando<Map<String, _TranslationLoad>> _translationLoads =
+      Expando();
+
+  /// Creates a loading-pipeline step that reads translations from the current
+  /// scene's asset bundle before the scene builds its UI.
+  static GameLoadStep loadStep({
+    required String id,
+    required String assetPath,
+    String label = 'Loading translations',
+    List<String> supportedLocales = const [
+      'en',
+      'es',
+      'fr',
+      'de',
+      'ja',
+      'ar',
+      'fa',
+      'zh',
+    ],
+    String? initialLocale,
+    List<String> dependsOn = const [],
+    double weight = 1,
+  }) => GameLoadStep(
+    id: id,
+    label: label,
+    dependsOn: dependsOn,
+    weight: weight,
+    run: (context, progress) async {
+      context.cancellation.throwIfCancelled();
+      await initialize(supportedLocales: supportedLocales);
+      final loads = _translationLoads[context.network] ??= {};
+      final load = loads.putIfAbsent(
+        assetPath,
+        () => _TranslationLoad(() async {
+          final json = await context.assetBundle.loadString(assetPath);
+          await _manager.loadFromJson(json);
+        }()),
+      );
+      try {
+        await load.future;
+      } catch (_) {
+        if (identical(loads[assetPath], load)) loads.remove(assetPath);
+        rethrow;
+      }
+      context.cancellation.throwIfCancelled();
+      if (initialLocale != null && !load.initialLocaleApplied) {
+        setLocale(initialLocale);
+        load.initialLocaleApplied = true;
+      }
+      progress.report(1);
+    },
+  );
 
   /// Initialize with available locales from assets.
   static Future<void> initialize({
@@ -128,6 +181,13 @@ class LocalizationFlutter {
     if (count == 2) return 'two';
     return 'other';
   }
+}
+
+class _TranslationLoad {
+  _TranslationLoad(this.future);
+
+  final Future<void> future;
+  bool initialLocaleApplied = false;
 }
 
 /// Extension for easy translation on String.

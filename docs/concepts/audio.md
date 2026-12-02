@@ -25,6 +25,31 @@ await cues.crossfadeMusic('cave');
 await cues.fadeMusicOut();
 ```
 
+## Prepare scene audio during loading
+
+Use `GameAudio.preloadStep` from a game or scene's loading steps to warm only
+the named assets that scene needs immediately. The step integrates with the
+loading pipeline's dependencies and progress, and can optionally warm a small
+pool of short-effect players for selected sounds on outputs that support it:
+
+```dart
+@override
+List<GameLoadStep> get loadingSteps => [
+  cues.preloadStep(
+    id: 'scene-audio',
+    label: 'Preparing scene audio',
+    sounds: const ['jump', 'confirm'],
+    tracks: const ['cave'],
+    warmupPlayers: 2,
+  ),
+];
+```
+
+Keep long tracks out of the selected list unless they are needed at entry. An
+output without preloading support simply skips this optional work. See the
+[loading guide](splash-screen.md) for dependencies, concurrency, cancellation,
+and progress reporting.
+
 Unknown names throw an `ArgumentError` listing the registered names. Use
 `GameAudio.silent` in headless runs: it validates names without producing
 sound. `GameAudio` also exposes `sfxVolume` and `musicVolume` multipliers.

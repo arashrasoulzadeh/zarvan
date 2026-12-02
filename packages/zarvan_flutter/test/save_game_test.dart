@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:zarvan_core/zarvan_core.dart';
 import 'package:zarvan_flutter/zarvan_flutter.dart';
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -43,6 +44,48 @@ void main() {
       expect(restored.componentsOf<Collider>().get(restoredId)!.radius, 5);
     },
   );
+
+  test('save then load restores GameState data', () async {
+    await SaveGame.save(
+      _buildWorld()..spawn(),
+      gameState: GameState({'coins': 42, 'unlocked': ['forest']}),
+    );
+
+    final restoredState = GameState({'coins': 0, 'temporary': true});
+    await SaveGame.load(_buildWorld(), gameState: restoredState);
+
+    expect(restoredState.data, {'coins': 42, 'unlocked': ['forest']});
+    expect(restoredState.migrationVersion, 1);
+  });
+
+  test('restoreStep marks the loading context when a save exists', () async {
+    final savedWorld = _buildWorld();
+    final savedEntity = savedWorld.spawn();
+    savedWorld.componentsOf<Position>().set(savedEntity, Position(7, 9));
+    await SaveGame.save(
+      savedWorld,
+      gameState: GameState({'level': 3}),
+    );
+
+    final context = GameLoadingContext(
+      scene: _SaveTestScene(),
+      world: _buildWorld(),
+      gameState: GameState(),
+      assetBundle: rootBundle,
+      network: GameNetwork(),
+      cancellation: GameLoadingCancellation(),
+    );
+    final step = SaveGame.restoreStep(id: 'restore-save');
+    var progress = 0.0;
+
+    await step.run(context, GameLoadingStepProgress((value) => progress = value));
+
+    expect(context.restoredFromSave, isTrue);
+    expect(context.world.entities.count, 1);
+    expect(context.gameState.data, {'level': 3});
+    expect(progress, 1);
+    context.network.dispose();
+  });
 
   test(
     'load returns false and does nothing when no save exists for the slot',
@@ -357,4 +400,9 @@ void main() {
       expect(checksum, isNotNull);
     });
   });
+}
+
+class _SaveTestScene extends Scene {
+  @override
+  Future<void> populate(World world, SceneController scenes, GameState state) async {}
 }

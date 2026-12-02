@@ -37,7 +37,7 @@ class GameLoadStep {
 
 /// Shared data available to preparation steps before `Scene.populate`.
 class GameLoadingContext {
-  const GameLoadingContext({
+  GameLoadingContext({
     required this.scene,
     required this.world,
     required this.gameState,
@@ -52,6 +52,15 @@ class GameLoadingContext {
   final AssetBundle assetBundle;
   final GameNetwork network;
   final GameLoadingCancellation cancellation;
+  bool _restoredFromSave = false;
+
+  /// Whether a loading step restored a saved world into [world].
+  bool get restoredFromSave => _restoredFromSave;
+
+  /// Marks [world] as restored so the runner can expose this during
+  /// `Scene.populate`, where game-specific systems should be installed without
+  /// spawning duplicate saved entities.
+  void markRestoredFromSave() => _restoredFromSave = true;
 }
 
 /// Cooperative cancellation signal for work belonging to one scene load.

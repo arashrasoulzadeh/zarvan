@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
 import 'package:zarvan_core/zarvan_core.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'loading_pipeline.dart';
 
 /// Thrown by [SaveGame.load] when a save's schema version doesn't match
 /// the version the game is currently running, and no `migrate` callback
@@ -57,6 +58,7 @@ class SaveGame {
     String slot = 'default',
     int version = 1,
     Uint8List? thumbnail,
+    GameState? gameState,
   }) async {
     final prefs = await SharedPreferences.getInstance();
     final worldJson = world.toJson();
@@ -66,6 +68,7 @@ class SaveGame {
       'schemaVersion': version,
       'world': worldJson,
       'checksum': checksum,
+      if (gameState != null) 'gameState': gameState.toJson(),
       if (thumbnailB64 != null) 'thumbnail': thumbnailB64,
     };
     await prefs.setString(_key(slot), jsonEncode(envelope));
@@ -111,6 +114,7 @@ class SaveGame {
     )?
     migrate,
     bool verifyChecksum = true,
+    GameState? gameState,
     Future<void> Function(String slot, Map<String, dynamic> worldJson)?
     onCloudSync,
   }) async {
@@ -160,8 +164,59 @@ class SaveGame {
       await onCloudSync(slot, worldJson);
     }
 
+    final savedState = decoded['gameState'];
+    final savedStateData = savedState is Map<String, dynamic>
+        ? savedState['data']
+        : null;
+    if (gameState != null && savedStateData is Map) {
+      gameState.data
+        ..clear()
+        ..addAll(Map<String, dynamic>.from(savedStateData));
+    }
+
     return true;
   }
+
+  /// Builds a loading step that restores a save into the fresh scene world.
+  /// When a save exists, `Scene.isRestoringFromSave` is true during
+  /// `populate`; scenes should install systems there while skipping entity
+  /// creation that is already present in the restored snapshot.
+  static GameLoadStep restoreStep({
+    required String id,
+    String slot = 'default',
+    int version = 1,
+    Map<String, dynamic> Function(
+      Map<String, dynamic> savedWorldJson,
+      int savedVersion,
+    )?
+    migrate,
+    bool verifyChecksum = true,
+    Future<void> Function(String slot, Map<String, dynamic> worldJson)?
+    onCloudSync,
+    List<String> dependsOn = const [],
+    double weight = 1,
+    String label = 'Restoring saved game',
+  }) => GameLoadStep(
+    id: id,
+    label: label,
+    dependsOn: dependsOn,
+    weight: weight,
+    run: (context, progress) async {
+      context.cancellation.throwIfCancelled();
+      final restored = await load(
+        context.world,
+        slot: slot,
+        version: version,
+        migrate: migrate,
+        verifyChecksum: verifyChecksum,
+        gameState: context.gameState,
+        onCloudSync: onCloudSync,
+      );
+      context.cancellation.throwIfCancelled();
+      if (restored) context.markRestoredFromSave();
+      progress.report(1);
+    },
+  );
 
   static Future<bool> hasSave({String slot = 'default'}) async {
     final prefs = await SharedPreferences.getInstance();

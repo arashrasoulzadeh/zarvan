@@ -30,6 +30,31 @@ outputs are deterministic, and an unchanged output keeps its modification
 time. Generated pack paths are excluded from manifest inputs and rejected as
 source declarations.
 
+
+## Prepare remote packs before a scene switch
+
+The current scene's shared and scene packs are fetched when its remote bundle
+is opened. A scene can also ask the loading pipeline to fetch another scene's
+pack while its own preparation steps run. `preloadStep` uses the same verified
+chunk cache and archive client as the remote bundle; a later `forScene` call
+reuses the prepared pack.
+
+```dart
+@override
+List<GameLoadStep> get loadingSteps => [
+  remotePacks.preloadStep(
+    id: 'prefetch-cave',
+    packIds: const ['scene:cave'],
+  ),
+];
+```
+
+Use this for likely next destinations, such as the room behind an open door.
+Prefetching is optional and consumes bandwidth and cache space; do not list
+every scene unless the game intends to download all of them. The pipeline
+reports progress and can run this step alongside independent work. A pack
+download already in the cache is reused.
+
 ## Pipeline
 
 ```yaml

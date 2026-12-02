@@ -12,6 +12,7 @@ import 'game_audio.dart'
         AudioLifecycleOutput,
         AudioOutput,
         AudioPreloadOutput,
+        AudioWarmupOutput,
         AudioStateOutput;
 
 /// Independent sound-effect groups with their own mix level.
@@ -334,6 +335,7 @@ class AudioManager
         AudioOutput,
         AudioLifecycleOutput,
         AudioPreloadOutput,
+        AudioWarmupOutput,
         AudioStateOutput {
   /// [maxPoolSize] is how many idle one-shot players are kept ready.
   AudioManager({this.maxPoolSize = 8}) : assert(maxPoolSize > 0) {

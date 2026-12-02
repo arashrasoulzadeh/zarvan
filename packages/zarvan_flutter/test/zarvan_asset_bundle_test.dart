@@ -4,6 +4,7 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart' show FlutterError;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:zarvan_core/zarvan_core.dart';
 import 'package:http/http.dart' show Response;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -21,6 +22,15 @@ class _Bundle extends CachingAssetBundle {
     if (bytes == null) throw FlutterError('missing $key');
     return ByteData.sublistView(Uint8List.fromList(bytes));
   }
+}
+
+class _RemoteTestScene extends Scene {
+  @override
+  Future<void> populate(
+    World world,
+    SceneController scenes,
+    GameState state,
+  ) async {}
 }
 
 void main() {
@@ -71,6 +81,47 @@ void main() {
       expect((await bundle.load('assets/loose.json')).getUint8(0), 3);
     },
   );
+
+  test('preloads and retains every local pack when requested', () async {
+    final packs = <String, String>{
+      'shared': 'assets/packs/shared.zarvanasset',
+      'scene:room': 'assets/packs/room.zarvanasset',
+    };
+    final files = <String, List<int>>{
+      for (final entry in packs.entries)
+        entry.value: ZarvanAssetArchive.encode({}),
+    };
+    final assets = <String, String>{};
+    for (var i = 0; i < 6; i++) {
+      final id = 'group:g$i';
+      final path = 'assets/packs/groups/g$i.zarvanasset';
+      final asset = 'assets/g$i.json';
+      packs[id] = path;
+      assets[asset] = id;
+      files[path] = ZarvanAssetArchive.encode({
+        asset: [i],
+      });
+    }
+    files['assets/packs/catalog.json'] = utf8.encode(
+      jsonEncode({'version': 1, 'packs': packs, 'assets': assets}),
+    );
+    final source = _Bundle(files);
+    final root = await ZarvanPackAssetBundle.tryLoad(source);
+    final bundle = await root!.forScene('room');
+
+    final stats = await bundle.preloadAll();
+
+    expect(stats.packCount, packs.length);
+    expect(stats.byteLength, greaterThan(0));
+    for (var i = 0; i < 6; i++) {
+      expect(source.loads, contains('assets/packs/groups/g$i.zarvanasset'));
+      expect((await bundle.load('assets/g$i.json')).getUint8(0), i);
+    }
+    expect(
+      source.loads.where((path) => path.endsWith('.zarvanasset')).length,
+      packs.length,
+    );
+  });
 
   test('returns null when an old project has no pack catalog', () async {
     expect(await ZarvanPackAssetBundle.tryLoad(_Bundle({})), isNull);
@@ -124,13 +175,21 @@ void main() {
             sha256: sha256.convert(packBytes).toString(),
             chunks: chunks,
           ),
+          'scene:next': ZarvanRemotePackDescriptor(
+            url: 'https://cdn.example/game/next.zarvanasset',
+            size: packBytes.length,
+            sha256: sha256.convert(packBytes).toString(),
+            chunks: chunks,
+          ),
         },
         assets: {'assets/remote.json': 'scene:room'},
       );
+      var rangeRequests = 0;
       final httpClient = MockClient((request) async {
         if (request.url.path.endsWith('/manifest.json')) {
           return Response(remoteManifest.toJson(), 200);
         }
+        rangeRequests++;
         final match = RegExp(
           r'^bytes=(\d+)-(\d+)$',
         ).firstMatch(request.headers['range']!);
@@ -151,6 +210,28 @@ void main() {
         client: httpClient,
       );
       addTearDown(remote.close);
+
+      final network = GameNetwork();
+      final context = GameLoadingContext(
+        scene: _RemoteTestScene(),
+        world: World(width: 20, height: 20),
+        gameState: GameState(),
+        assetBundle: rootBundle,
+        network: network,
+        cancellation: GameLoadingCancellation(),
+      );
+      var progress = 0.0;
+      await remote
+          .preloadStep(id: 'prefetch-next', packIds: ['scene:next'])
+          .run(context, GameLoadingStepProgress((value) => progress = value));
+      expect(progress, 1);
+      final requestsAfterPreload = rangeRequests;
+      expect(requestsAfterPreload, greaterThan(0));
+
+      await remote.forScene('next');
+      expect(rangeRequests, requestsAfterPreload);
+      network.dispose();
+
       final sceneBundle = await remote.forScene('room');
       expect(
         utf8.decode(

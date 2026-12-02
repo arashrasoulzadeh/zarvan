@@ -1,5 +1,7 @@
 import 'package:zarvan_flutter/zarvan_flutter.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter/services.dart' show rootBundle;
+import 'package:zarvan_core/zarvan_core.dart';
 
 class _Recorder implements AudioOutput {
   final calls = <String>[];
@@ -22,6 +24,36 @@ class _Recorder implements AudioOutput {
   Future<void> pauseMusic() async => calls.add('pause');
   @override
   Future<void> resumeMusic() async => calls.add('resume');
+}
+
+class _PreloadRecorder extends _Recorder
+    implements AudioPreloadOutput, AudioWarmupOutput {
+  final preloaded = <String>[];
+  final warmed = <String>[];
+  int? playerCount;
+
+  @override
+  Future<void> preloadSounds(Iterable<String> assetPaths) async {
+    preloaded.addAll(assetPaths);
+  }
+
+  @override
+  Future<void> warmupSounds(
+    Iterable<String> assetPaths, {
+    int playerCount = 3,
+  }) async {
+    warmed.addAll(assetPaths);
+    this.playerCount = playerCount;
+  }
+}
+
+class _AudioScene extends Scene {
+  @override
+  Future<void> populate(
+    World world,
+    SceneController scenes,
+    GameState state,
+  ) async {}
 }
 
 void main() {
@@ -106,4 +138,47 @@ void main() {
   test('AudioManager can be used as the output', () {
     expect(<AudioManager>[], isA<List<AudioOutput>>());
   });
+
+  test(
+    'preloadStep warms only selected names and reports completion',
+    () async {
+      final output = _PreloadRecorder();
+      final audio = GameAudio(
+        output,
+        sounds: {'jump': 'sfx/jump.wav', 'confirm': 'sfx/confirm.wav'},
+        tracks: {'cave': 'music/cave.mp3', 'menu': 'music/menu.mp3'},
+      );
+      final network = GameNetwork();
+      final context = GameLoadingContext(
+        scene: _AudioScene(),
+        world: World(width: 20, height: 20),
+        gameState: GameState(),
+        assetBundle: rootBundle,
+        network: network,
+        cancellation: GameLoadingCancellation(),
+      );
+      double? reported;
+      final step = audio.preloadStep(
+        id: 'audio',
+        sounds: const ['jump', 'confirm'],
+        tracks: const ['cave'],
+        warmupPlayers: 2,
+      );
+
+      await step.run(
+        context,
+        GameLoadingStepProgress((value) => reported = value),
+      );
+
+      expect(output.preloaded, [
+        'sfx/jump.wav',
+        'sfx/confirm.wav',
+        'music/cave.mp3',
+      ]);
+      expect(output.warmed, ['sfx/jump.wav', 'sfx/confirm.wav']);
+      expect(output.playerCount, 2);
+      expect(reported, 1);
+      network.dispose();
+    },
+  );
 }

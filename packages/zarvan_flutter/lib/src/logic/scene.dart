@@ -28,6 +28,7 @@ abstract class Scene {
   LoadingController? _loadingController;
   GameNetwork? _network;
   GameLoadingCancellation? _loadingCancellation;
+  bool _isRestoringFromSave = false;
 
   /// Stable ID used to select this scene's `.zarvanasset` pack. Null keeps
   /// the project's loose-asset behavior and still permits shared pack assets.
@@ -66,6 +67,14 @@ abstract class Scene {
   void bindLoadingCancellation(GameLoadingCancellation cancellation) {
     _loadingCancellation = cancellation;
   }
+
+  /// True while [populate] prepares a world restored by a loading step. A
+  /// scene should still register its systems, but avoid spawning entities
+  /// already present in the restored world.
+  bool get isRestoringFromSave => _isRestoringFromSave;
+
+  /// Installed by `GameRunner` before [populate].
+  void bindRestoringFromSave(bool value) => _isRestoringFromSave = value;
 
   /// Tracks a later asynchronous operation so a slow task can show the shared
   /// loading overlay. Calls made before this scene is attached run normally.

@@ -677,6 +677,7 @@ class _GameRunnerState extends State<GameRunner> with WidgetsBindingObserver {
     scene.bindLoadingController(_loadingController);
     scene.bindNetwork(widget.game.network);
     scene.bindLoadingCancellation(cancellation);
+    scene.bindRestoringFromSave(false);
     progress.report(0.05, 'Preparing');
     await _ensureDefaultFontLoaded();
     cancellation.throwIfCancelled();
@@ -734,6 +735,7 @@ class _GameRunnerState extends State<GameRunner> with WidgetsBindingObserver {
         onProgress: (fraction, label) =>
             progress.report(0.24 + 0.12 * fraction, 'Preparing: $label'),
       );
+      scene.bindRestoringFromSave(context.restoredFromSave);
     }
     progress.report(0.38, 'Building scene');
     await scene.populate(world, _sceneController, _gameState);

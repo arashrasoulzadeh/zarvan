@@ -1,4 +1,5 @@
 import 'audio_manager.dart';
+import '../logic/loading_pipeline.dart';
 
 /// The playback calls [GameAudio] needs, so it works over the real
 /// [AudioManager] in a game and over a recording fake in tests.
@@ -38,10 +39,16 @@ abstract class AudioLifecycleOutput {
   Future<void> resumeSounds();
 }
 
-/// Optional asset preloading for outputs that can warm short effects.
+/// Optional asset preloading for outputs with a platform audio cache.
 abstract class AudioPreloadOutput {
   /// Loads [assetPaths] into the platform audio cache.
   Future<void> preloadSounds(Iterable<String> assetPaths);
+}
+
+/// Optional player warm-up for outputs that can prepare short one-shot voices.
+abstract class AudioWarmupOutput {
+  /// Prepares up to [playerCount] silent reusable players for these sounds.
+  Future<void> warmupSounds(Iterable<String> assetPaths, {int playerCount = 3});
 }
 
 /// Optional playback state exposed by a platform audio output.
@@ -92,6 +99,69 @@ class GameAudio {
   /// Validates names but makes no sound.
   GameAudio.silent({this.sounds = const {}, this.tracks = const {}})
     : _output = null;
+
+  /// Builds a loading-pipeline step for selected named sounds and tracks.
+  ///
+  /// Only the requested names are preloaded, so long music tracks stay lazy
+  /// unless the scene needs them immediately. Outputs may implement
+  /// [AudioPreloadOutput] and [AudioWarmupOutput] independently; unsupported
+  /// capabilities are skipped.
+  GameLoadStep preloadStep({
+    required String id,
+    String label = 'Preparing audio',
+    Iterable<String> sounds = const [],
+    Iterable<String> tracks = const [],
+    List<String> dependsOn = const [],
+    double weight = 1,
+    int warmupPlayers = 0,
+  }) {
+    if (warmupPlayers < 0) {
+      throw ArgumentError.value(warmupPlayers, 'warmupPlayers');
+    }
+    final soundNames = List<String>.unmodifiable(sounds);
+    final trackNames = List<String>.unmodifiable(tracks);
+    return GameLoadStep(
+      id: id,
+      label: label,
+      dependsOn: dependsOn,
+      weight: weight,
+      run: (context, progress) async {
+        context.cancellation.throwIfCancelled();
+        final soundPaths = <String>{
+          for (final name in soundNames) _lookup(this.sounds, name, 'sound'),
+        }.toList(growable: false);
+        final trackPaths = <String>{
+          for (final name in trackNames) _lookup(this.tracks, name, 'track'),
+        }.toList(growable: false);
+        final paths = <String>{
+          ...soundPaths,
+          ...trackPaths,
+        }.toList(growable: false);
+        final output = _output;
+        if (paths.isNotEmpty && output is AudioPreloadOutput) {
+          await (output as AudioPreloadOutput).preloadSounds(paths);
+          if (warmupPlayers == 0 ||
+              soundPaths.isEmpty ||
+              output is! AudioWarmupOutput) {
+            progress.report(1);
+          } else {
+            progress.report(.7);
+          }
+        }
+        if (paths.isNotEmpty &&
+            warmupPlayers > 0 &&
+            soundPaths.isNotEmpty &&
+            output is AudioWarmupOutput) {
+          await (output as AudioWarmupOutput).warmupSounds(
+            soundPaths,
+            playerCount: warmupPlayers,
+          );
+        }
+        context.cancellation.throwIfCancelled();
+        progress.report(1);
+      },
+    );
+  }
 
   /// The track started by the last [music] call, or null.
   String? get currentTrack => _currentTrack;

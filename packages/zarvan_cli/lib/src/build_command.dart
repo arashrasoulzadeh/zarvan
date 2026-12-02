@@ -5,6 +5,8 @@ import 'package:args/command_runner.dart';
 import 'package:path/path.dart' as p;
 import 'package:zarvan_build/zarvan_build.dart';
 
+import 'asset_pipeline_steps.dart';
+
 /// Runs a project's versioned pipeline configuration.
 class BuildCommand extends Command<int> {
   bool _jsonOutput = false;
@@ -70,7 +72,12 @@ class BuildCommand extends Command<int> {
     try {
       result = await PipelineRunner(
         projectDirectory: projectDirectory,
-        handlers: const [CommandStepHandler()],
+        handlers: const [
+          CommandStepHandler(),
+          ZarvanAssetValidateStepHandler(),
+          ZarvanAssetPackStepHandler(),
+          ZarvanRemoteAssetManifestStepHandler(),
+        ],
         cache: FilePipelineCache(projectDirectory: projectDirectory),
         eventLogFile: '.zarvan/build/runs.jsonl',
       ).run(config, onEvent: _writeEvent);

@@ -26,16 +26,16 @@
 
 ## Phase 2 — ZARVAN asset packs
 
-- [ ] Add a project asset manifest with stable scene IDs, a shared-assets section, and per-scene asset declarations.
-- [ ] Add a generic `.zarvanasset` container with a versioned header, indexed entries, aligned offsets, sizes, and hashes.
-- [ ] Support per-entry or per-block compression and direct reads without unpacking the entire container.
-- [ ] Add pipeline steps for scanning assets, compiling/transcoding assets, building configured atlases, building the shared pack, and building one pack per scene.
-- [ ] Build a pack catalog/index and validate missing references, duplicate ownership, integrity, and format compatibility.
-- [ ] Make pack outputs deterministic and incremental: content/config changes rebuild affected packs; `assets/packs/` is excluded from source inputs.
-- [ ] Add a runtime asset source in `zarvan_flutter` that loads shared and scene packs while preserving loose-asset fallback for existing projects.
-- [ ] Add remote manifests, range/chunk downloads, local caching, integrity checks, and update support using the same hashes.
-- [ ] Add a dry-run migration command that inventories existing projects, proposes scene manifests, validates packs, and leaves original assets intact until success.
-- [ ] Deliver a reusable prompt that invokes the migration command on older game projects.
+- [x] Add a project asset manifest with stable scene IDs, a shared-assets section, and per-scene asset declarations.
+- [x] Add a generic `.zarvanasset` container with a versioned header, indexed entries, aligned offsets, sizes, and hashes.
+- [x] Support per-entry zlib compression and selective reads without decompressing every entry.
+- [x] Add pipeline steps to validate manifest ownership/references and build shared and per-scene packs. Asset transcoding and atlas orchestration remain separate build steps.
+- [x] Build a pack catalog/index and validate missing references, duplicate ownership, per-entry integrity, and format compatibility.
+- [x] Make pack output deterministic and avoid rewriting unchanged packs; generated `assets/packs/` cannot be declared as input.
+- [x] Add a runtime asset source in `zarvan_flutter` that loads shared and scene packs while preserving loose-asset fallback for existing projects.
+- [x] Add remote manifests, range/chunk downloads, persistent local caching on native targets, integrity checks, and update support using the same hashes; web targets can inject IndexedDB cache storage.
+- [x] Add a dry-run migration command that inventories existing assets and proposes a shared manifest while leaving original assets intact. Scene ownership still needs human review.
+- [x] Deliver a reusable prompt that invokes the migration command on older game projects (`docs/guides/zarvan-assets-migration-prompt.md`).
 
 ## Phase 3 — Build observability and remote execution
 

@@ -13,6 +13,9 @@ flowchart LR
     core --> cli[zarvan_cli]
     build[zarvan_build]
     build --> cli
+    assets[zarvan_assets]
+    assets --> cli
+    assets --> flutter
     core --> api[zarvan_api]
     flutter --> quiz[zarvan_quiz]
     ads[zarvan_ads]
@@ -38,6 +41,7 @@ flowchart LR
 | [`zarvan_ads`](packages/zarvan_ads.md) | Game makers | Banner, interstitial and rewarded ads behind one `AdService`, with consent and pacing. | Flutter |
 | [`zarvan_cli`](packages/zarvan_cli.md) | Game makers, agents | The `zarvan` command: `create`, `upgrade`, `lint`, and every operation as a command. | Pure Dart |
 | [`zarvan_build`](packages/zarvan_build.md) | Tool builders | Configurable build-pipeline graphs, bounded parallel execution, command steps, content caching, artifact hashes, and JSONL run events. | Pure Dart |
+| [`zarvan_assets`](packages/zarvan_assets.md) | Game makers, build tools | Versioned `.zarvanasset` archives, scene/shared manifests, deterministic packs, and integrity-checked remote ranges. | Pure Dart |
 | [`zarvan_studio`](packages/zarvan_studio.md) | Game makers | The visual Studio for editing levels and content. | Flutter |
 | [`zarvan_db_editor`](packages/zarvan_db_editor.md) | Game-data authors | Standalone desktop app for browsing and editing JSON database snapshots. | Flutter desktop app |
 

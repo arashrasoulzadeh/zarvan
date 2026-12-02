@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Added the `zarvan_assets` format package, shared/per-scene `.zarvanasset`
+  packs, integrity-checked local and remote runtime loading with loose-asset
+  fallback, ranged content-addressed caching, asset pipeline steps, and a
+  dry-run migration proposal.
 - Added the pure-Dart `zarvan_build` pipeline package and `zarvan build` command,
   including bounded parallel scheduling, command steps, input/output caching,
   artifact hashes, JSONL run events, TTY progress, and a `--json` event stream.

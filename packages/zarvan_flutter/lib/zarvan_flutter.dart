@@ -1,4 +1,5 @@
 export 'dart:ui' show Offset;
+export 'package:zarvan_assets/zarvan_assets_runtime.dart';
 
 export 'src/audio/audio_manager.dart';
 export 'src/audio/game_audio.dart';
@@ -63,6 +64,9 @@ export 'src/rendering/sprite_culling.dart';
 export 'src/input/input.dart';
 export 'src/input/input_facade.dart';
 export 'src/logic/level_asset.dart';
+export 'src/logic/zarvan_asset_bundle.dart';
+export 'src/logic/zarvan_remote_asset_bundle.dart';
+export 'src/logic/shared_preferences_asset_cache.dart';
 export 'src/logic/level_scene.dart';
 export 'src/testing/input_driver.dart';
 export 'src/input/input_bindings_storage.dart';

@@ -15,12 +15,13 @@ It does not by itself imply an integrated hosted AI model or service.
 | [zarvan_core](packages/zarvan_core/README.md) | Entities, components, systems, world serialization, collision primitives, tile data, content loading, behavior API and shared database operations | `zarvan_schema`, `zarvan_database` |
 | [zarvan_schema](packages/zarvan_schema/README.md) | Component schema definitions and validation | None |
 | [zarvan_database](packages/zarvan_database/README.md) | Pure-Dart JSON document storage, transactions, indexes, migrations, and optional encryption | `cryptography` |
-| [zarvan_flutter](packages/zarvan_flutter/README.md) | Game/scene lifecycle, rendering, camera, input, audio, save/load integration | `zarvan_core` |
+| [zarvan_flutter](packages/zarvan_flutter/README.md) | Game/scene lifecycle, rendering, camera, input, audio, save/load integration | `zarvan_core`, `zarvan_assets` |
 | [zarvan_platformer](packages/zarvan_platformer/README.md) | Gravity, jumping, platform/tile resolution, combat, character helpers and animation | `zarvan_core`, `zarvan_flutter` |
 | [zarvan_achievements](packages/zarvan_achievements/README.md) | Validated, data-driven achievement catalogs, progress tracking, unlock notifications, and portable save state | None |
 | [zarvan_strategy](packages/zarvan_strategy/README.md) | One-call wiring and unit spawning for turn-based strategy (rules live in `zarvan_core/lib/src/turn/`) | `zarvan_core`, `zarvan_flutter` |
-| [zarvan_cli](packages/zarvan_cli/README.md) | Game scaffolding, dependency upgrades, content validation, asset packing, and build-pipeline host | `zarvan_core`, `zarvan_schema`, `zarvan_build` |
+| [zarvan_cli](packages/zarvan_cli/README.md) | Game scaffolding, dependency upgrades, content validation, asset packing, and build-pipeline host | `zarvan_core`, `zarvan_schema`, `zarvan_build`, `zarvan_assets` |
 | [zarvan_build](packages/zarvan_build/README.md) | Pure-Dart configurable build graph, scheduler, content cache, artifact metadata, and run events for game-project builds | `crypto`, `path`, `yaml` |
+| [zarvan_assets](packages/zarvan_assets/README.md) | Indexed `.zarvanasset` archives, scene/shared manifests, deterministic builder, remote range manifests and caches | `archive`, `crypto`, `path`, `yaml` |
 | [zarvan_idle](packages/zarvan_idle/README.md) | Idle game widgets and session | `zarvan_core`, `zarvan_flutter` |
 | [zarvan_quiz](packages/zarvan_quiz/README.md) | Quiz scenes and session | `zarvan_core`, `zarvan_flutter` |
 | [zarvan_ads](packages/zarvan_ads/README.md) | Optional mobile ads integration | None |

@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'dart:ui' as ui;
 
-import 'package:flutter/services.dart' show rootBundle;
+import 'package:flutter/services.dart' show AssetBundle, rootBundle;
 
 import '../ui/image_card_artwork.dart';
 
@@ -59,11 +59,13 @@ class SpriteAtlas {
     required String imageAssetPath,
     required String manifestAssetPath,
     ui.Size? targetPixelSize,
+    AssetBundle? bundle,
   }) async {
-    final manifestString = await rootBundle.loadString(manifestAssetPath);
+    final assetBundle = bundle ?? rootBundle;
+    final manifestString = await assetBundle.loadString(manifestAssetPath);
     final manifest = jsonDecode(manifestString) as Map<String, dynamic>;
 
-    final bytes = await rootBundle.load(imageAssetPath);
+    final bytes = await assetBundle.load(imageAssetPath);
     final width = manifest['width'] as num?;
     final height = manifest['height'] as num?;
     final decodeSize = _constrainedDecodeSize(
@@ -130,8 +132,9 @@ class SpriteAtlas {
     required int cell,
     required int frames,
     int gap = 0,
+    AssetBundle? bundle,
   }) async {
-    final bytes = await rootBundle.load(imageAssetPath);
+    final bytes = await (bundle ?? rootBundle).load(imageAssetPath);
     final codec = await ui.instantiateImageCodec(bytes.buffer.asUint8List());
     final frame = await codec.getNextFrame();
     return SpriteAtlas.fromStrip(
@@ -147,8 +150,9 @@ class SpriteAtlas {
     String imageAssetPath, {
     String region = 'full',
     ui.Size? targetPixelSize,
+    AssetBundle? bundle,
   }) async {
-    final bytes = await rootBundle.load(imageAssetPath);
+    final bytes = await (bundle ?? rootBundle).load(imageAssetPath);
     final codec = await ui.instantiateImageCodec(
       bytes.buffer.asUint8List(),
       targetWidth: targetPixelSize?.width.round(),
@@ -216,12 +220,14 @@ class AtlasRegistry {
     required String imageAssetPath,
     required String manifestAssetPath,
     ui.Size? targetPixelSize,
+    AssetBundle? bundle,
   }) => _loadOnce(
     id,
     () => SpriteAtlas.loadFromAssets(
       imageAssetPath: imageAssetPath,
       manifestAssetPath: manifestAssetPath,
       targetPixelSize: targetPixelSize,
+      bundle: bundle,
     ),
   );
 
@@ -316,10 +322,11 @@ class AtlasRegistry {
 
 /// A generated catalog of atlas pages that can be loaded on demand.
 class SpriteAtlasCatalog {
-  SpriteAtlasCatalog._(this._registry, this._groups);
+  SpriteAtlasCatalog._(this._registry, this._groups, this._bundle);
 
   final AtlasRegistry _registry;
   final Map<String, Map<String, dynamic>> _groups;
+  final AssetBundle _bundle;
   final Set<String> _loadedGroups = {};
   final Map<String, int> _groupUseCounts = {};
 
@@ -327,8 +334,10 @@ class SpriteAtlasCatalog {
   static Future<SpriteAtlasCatalog> loadFromAssets({
     required String catalogAssetPath,
     required AtlasRegistry registry,
+    AssetBundle? bundle,
   }) async {
-    final decoded = jsonDecode(await rootBundle.loadString(catalogAssetPath));
+    final assetBundle = bundle ?? rootBundle;
+    final decoded = jsonDecode(await assetBundle.loadString(catalogAssetPath));
     final catalog = (decoded as Map).cast<String, dynamic>();
     if ((catalog['version'] != 1 && catalog['version'] != 2) ||
         catalog['groups'] is! Map) {
@@ -340,7 +349,7 @@ class SpriteAtlasCatalog {
       (key, value) =>
           MapEntry(key.toString(), (value as Map).cast<String, dynamic>()),
     );
-    return SpriteAtlasCatalog._(registry, groups);
+    return SpriteAtlasCatalog._(registry, groups, assetBundle);
   }
 
   /// The group ids recorded in the catalog.
@@ -364,6 +373,7 @@ class SpriteAtlasCatalog {
       imageAssetPath: tier['image'] as String,
       manifestAssetPath: tier['manifest'] as String,
       targetPixelSize: targetPixelSize,
+      bundle: _bundle,
     );
     _groupUseCounts.update(groupId, (count) => count + 1, ifAbsent: () => 1);
     return atlas;

@@ -9,8 +9,9 @@ Studio work at a project level.
 
 ### Core and runtime
 
-- [ ] Add `.zarvanasset` packs, runtime loading with loose-asset fallback,
-  remote updates, and migration tooling. See the [build pipeline roadmap](todo_builder.md).
+- [x] Add the local `.zarvanasset` container, shared/per-scene pack builder,
+  runtime loading with loose-asset fallback, remote range downloads with
+  content-addressed caching, and dry-run manifest proposal. See the [build pipeline roadmap](todo_builder.md).
 - [ ] Add asynchronous, level-scoped asset streaming with progress, cancellation,
   and explicit release of unused assets.
 - [ ] Add runtime input action contexts so a game can switch bindings for

@@ -2,6 +2,7 @@ import 'dart:typed_data';
 import 'dart:ui' show Offset;
 
 import 'package:zarvan_core/zarvan_core.dart';
+import 'package:flutter/services.dart' show AssetBundle, rootBundle;
 
 import '../rendering/camera.dart';
 import '../rendering/sprite_atlas.dart';
@@ -20,6 +21,23 @@ import 'game_flow.dart';
 /// `scenes.loadScene(NextRoomScene())` from inside `populate` (typically
 /// from a collision handler or `Behavior` registered there) to switch.
 abstract class Scene {
+  AssetBundle? _assetBundle;
+
+  /// Stable ID used to select this scene's `.zarvanasset` pack. Null keeps
+  /// the project's loose-asset behavior and still permits shared pack assets.
+  String? get assetPackSceneId => null;
+
+  /// Active bundle with shared/scene packs and loose-asset fallback.
+  /// Use this when loading content or atlases from a scene.
+  AssetBundle get assetBundle => _assetBundle ?? rootBundle;
+
+  /// Installed by GameRunner before [populate].
+  void bindAssetBundle(AssetBundle bundle) => _assetBundle = bundle;
+
+  /// Supplies a custom asset source, for example a remote pack bundle.
+  /// Return null to use the engine's local pack catalog or loose assets.
+  Future<AssetBundle?> createAssetBundle(AssetBundle fallback) async => null;
+
   /// The rules/lifecycle flow that owns this scene. Visual scenes may be
   /// shared by multiple flows without sharing their progression policy.
   GameFlow get flow => const DefaultGameFlow();

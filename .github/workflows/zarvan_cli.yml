@@ -7,6 +7,7 @@ on:
     paths:
       - 'packages/zarvan_cli/**'
       - 'packages/zarvan_build/**'
+      - 'packages/zarvan_assets/**'
       - 'packages/zarvan_strategy/**'
       - 'packages/zarvan_core/**'
       - 'packages/zarvan_flutter/**'
@@ -18,6 +19,7 @@ on:
     paths:
       - 'packages/zarvan_cli/**'
       - 'packages/zarvan_build/**'
+      - 'packages/zarvan_assets/**'
       - 'packages/zarvan_strategy/**'
       - 'packages/zarvan_core/**'
       - 'packages/zarvan_flutter/**'
@@ -32,6 +34,18 @@ jobs:
     defaults:
       run:
         working-directory: packages/zarvan_build
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dart-lang/setup-dart@v1
+      - run: dart pub get
+      - run: dart analyze --fatal-infos
+      - run: dart test
+
+  asset-package:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: packages/zarvan_assets
     steps:
       - uses: actions/checkout@v7
       - uses: dart-lang/setup-dart@v1

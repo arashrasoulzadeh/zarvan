@@ -6,6 +6,7 @@ import 'package:zarvan_cli/src/database_command.dart';
 import 'package:zarvan_cli/src/idle_command.dart';
 import 'package:zarvan_cli/src/lint_command.dart';
 import 'package:zarvan_cli/src/ops_cli.dart';
+import 'package:zarvan_cli/src/asset_pipeline_steps.dart';
 import 'package:zarvan_core/zarvan_core_ops.dart';
 import 'package:zarvan_cli/src/pack_assets_command.dart';
 import 'package:zarvan_cli/src/pack_configured_assets_command.dart';
@@ -27,6 +28,7 @@ Future<void> main(List<String> arguments) async {
         ..addCommand(PackConfiguredAssetsCommand())
         ..addCommand(BuildReleaseCommand())
         ..addCommand(BuildCommand())
+        ..addCommand(AssetsCommand())
         ..addCommand(IdleCommand())
         ..addCommand(StudioCommand());
   runner.addCommand(DatabaseCommand());

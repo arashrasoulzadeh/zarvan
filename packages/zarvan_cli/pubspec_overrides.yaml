@@ -2,6 +2,8 @@
 # for why this exists and why it's safe (ignored when zarvan_cli is
 # fetched as a git dependency by another project).
 dependency_overrides:
+  zarvan_assets:
+    path: ../zarvan_assets
   zarvan_build:
     path: ../zarvan_build
   zarvan_core:

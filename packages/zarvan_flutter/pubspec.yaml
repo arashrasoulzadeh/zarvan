@@ -39,6 +39,11 @@ dependencies:
       url: https://github.com/arashrasoulzadeh/zarvan.git
       path: packages/zarvan_core
       ref: main
+  zarvan_assets:
+    git:
+      url: https://github.com/arashrasoulzadeh/zarvan.git
+      path: packages/zarvan_assets
+      ref: main
   # For SaveGame: shared_preferences works identically on
   # Android/iOS/web/desktop, unlike raw File I/O (path_provider's File
   # APIs don't work on web at all) — the right cross-platform choice
@@ -53,6 +58,7 @@ dependencies:
   http: ^1.2.0
 
 dev_dependencies:
+  crypto: ^3.0.3
   flutter_test:
     sdk: flutter
   integration_test:

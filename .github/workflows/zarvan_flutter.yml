@@ -5,10 +5,12 @@ on:
     branches: [main]
     paths:
       - 'packages/zarvan_flutter/**'
+      - 'packages/zarvan_assets/**'
       - '.github/workflows/zarvan_flutter.yml'
   pull_request:
     paths:
       - 'packages/zarvan_flutter/**'
+      - 'packages/zarvan_assets/**'
       - '.github/workflows/zarvan_flutter.yml'
 
 jobs:

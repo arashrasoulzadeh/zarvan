@@ -115,6 +115,7 @@ nav:
       - zarvan_api: packages/zarvan_api.md
       - zarvan_cli: packages/zarvan_cli.md
       - zarvan_build: packages/zarvan_build.md
+      - zarvan_assets: packages/zarvan_assets.md
       - zarvan_studio: packages/zarvan_studio.md
       - zarvan_db_editor: packages/zarvan_db_editor.md
   - فارسی:
@@ -156,6 +157,7 @@ nav:
       - The ECS: concepts/ecs.md
       - Splash screen and loading: concepts/splash-screen.md
       - Build-time asset optimisation: concepts/build-time-assets.md
+      - ZARVAN asset packs: concepts/zarvan-assets.md
       - Writing games with less code: concepts/authoring.md
       - Content as data: concepts/content-as-data.md
       - Localization: concepts/localization.md

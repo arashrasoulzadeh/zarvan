@@ -23,14 +23,21 @@ Options: `--template`, `--org com.yourcompany`, `--output-dir path/to/parent`, `
 ## Run a configured build pipeline
 
 `zarvan build` reads `zarvan.build.yaml` from the game project root. The first
-runner supports dependency-aware command steps; Flutter build and asset-packing
-handlers will be migrated into it in later phases. See the [pipeline reference](https://meetarash.ir/zarvan/reference/cli/#build)
+runner supports dependency-aware command steps and built-in asset validation,
+packing, and remote-manifest steps (`zarvan.assets.validate`,
+`zarvan.assets.pack`, and `zarvan.assets.remote-manifest`). See the [pipeline reference](https://meetarash.ir/zarvan/reference/cli/#build)
 for the versioned YAML schema and examples.
 
 Interactive terminals show overall progress and the active step. Pass `--json`
 to stream structured JSONL events for an agent or build panel. Declared step
 inputs and outputs enable local caching; run events are also kept in
 `.zarvan/build/runs.jsonl`.
+
+For asset packs, declare ownership in `zarvan.assets.yaml`; configure the pack
+step in this pipeline and include the generated `assets/packs/` directory in
+the game's Flutter assets. Run `zarvan assets migrate` for a read-only
+inventory/proposal, or pass `--write` to save the proposed manifest (all
+inventoried files start in `shared` and should be reviewed for scene ownership).
 
 ## Update an existing game's engine version
 

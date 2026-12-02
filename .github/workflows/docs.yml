@@ -22,6 +22,8 @@ on:
       - "packages/zarvan_eye/lib/**"
       - "packages/zarvan_cli/lib/**"
       - "packages/zarvan_build/lib/**"
+      - "packages/zarvan_assets/lib/**"
+      - "packages/zarvan_assets/README.md"
       - ".github/workflows/docs.yml"
   pull_request:
     paths:
@@ -100,7 +102,7 @@ jobs:
 
       - name: Generate API docs
         run: |
-          for pkg in zarvan_schema zarvan_core zarvan_flutter zarvan_platformer zarvan_strategy zarvan_idle zarvan_quiz zarvan_ads zarvan_eye zarvan_api zarvan_cli zarvan_build; do
+          for pkg in zarvan_schema zarvan_core zarvan_assets zarvan_flutter zarvan_platformer zarvan_strategy zarvan_idle zarvan_quiz zarvan_ads zarvan_eye zarvan_api zarvan_cli zarvan_build; do
             if (cd packages/$pkg && flutter pub get && dart doc . ); then
               mkdir -p site/api/$pkg
               cp -r packages/$pkg/doc/api/. site/api/$pkg/

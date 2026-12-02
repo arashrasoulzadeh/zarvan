@@ -8,7 +8,8 @@ import 'package:flutter/foundation.dart'
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart' show SchedulerBinding;
 import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
-import 'package:flutter/services.dart' show FontLoader, rootBundle;
+import 'package:flutter/services.dart' show AssetBundle, FontLoader, rootBundle;
+import 'zarvan_asset_bundle.dart';
 
 import '../rendering/camera.dart';
 import '../rendering/engine_warmup.dart';
@@ -501,6 +502,7 @@ class _GameRunnerState extends State<GameRunner> with WidgetsBindingObserver {
   /// isn't set or `usePackedAtlas` is off, at no cost beyond the one
   /// null check in [_load].
   Future<SpriteAtlas>? _packedAtlasFuture;
+  Future<ZarvanPackAssetBundle?>? _zarvanPackBundleFuture;
 
   /// Flutter Web's font loading is asynchronous and the framework
   /// doesn't block the first frame on it — normally invisible, since a
@@ -593,6 +595,18 @@ class _GameRunnerState extends State<GameRunner> with WidgetsBindingObserver {
     registerCoreComponents(world);
     registerFlutterComponents(world);
     world.addSystem(SceneTransitionSystem());
+    final customAssetBundle = await scene.createAssetBundle(rootBundle);
+    if (customAssetBundle != null) {
+      scene.bindAssetBundle(customAssetBundle);
+    } else if (scene.assetPackSceneId != null) {
+      _zarvanPackBundleFuture ??= ZarvanPackAssetBundle.tryLoad(rootBundle);
+      final packedAssets = await _zarvanPackBundleFuture!;
+      if (packedAssets != null) {
+        scene.bindAssetBundle(
+          await packedAssets.forScene(scene.assetPackSceneId),
+        );
+      }
+    }
     await scene.populate(world, _sceneController, _gameState);
     _mark('populate');
 
@@ -603,7 +617,7 @@ class _GameRunnerState extends State<GameRunner> with WidgetsBindingObserver {
     _mark('assets');
     scene.assetProgressSink = null;
     progress.report(0.85, 'Loading assets');
-    await _registerPackedAtlas(atlasRegistry);
+    await _registerPackedAtlas(atlasRegistry, bundle: scene.assetBundle);
     final camera = scene.createCamera(world)
       ..shakeIntensity = widget.game.screenShakeIntensity;
     final inputController = widget.game.createInputController();
@@ -632,7 +646,10 @@ class _GameRunnerState extends State<GameRunner> with WidgetsBindingObserver {
   /// something registered under this id (a scene's own `loadAssets`
   /// wins over the auto-registration, e.g. to override just this one
   /// scene during development).
-  Future<void> _registerPackedAtlas(AtlasRegistry atlasRegistry) async {
+  Future<void> _registerPackedAtlas(
+    AtlasRegistry atlasRegistry, {
+    required AssetBundle bundle,
+  }) async {
     final config = widget.game.config;
     final id = config.packedAtlasId;
     final imagePath = config.packedAtlasImage;
@@ -648,6 +665,7 @@ class _GameRunnerState extends State<GameRunner> with WidgetsBindingObserver {
     _packedAtlasFuture ??= SpriteAtlas.loadFromAssets(
       imageAssetPath: imagePath,
       manifestAssetPath: manifestPath,
+      bundle: bundle,
     );
     atlasRegistry.register(id, await _packedAtlasFuture!);
   }

@@ -72,7 +72,7 @@ class LevelScene extends Scene {
     SceneController scenes,
     GameState state,
   ) async {
-    final json = await LevelAsset.read(asset, bundle: bundle);
+    final json = await LevelAsset.read(asset, bundle: bundle ?? assetBundle);
     final named = Level.loadInto(
       world,
       json,

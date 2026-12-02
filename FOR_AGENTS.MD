@@ -49,6 +49,7 @@ Each package's manifest defines its real dependencies. Public imports come from 
 | `zarvan_api` | `packages/zarvan_api/lib/` — MCP, HTTP, and JSON-RPC surfaces for engine operations | [README](packages/zarvan_api/README.md), [package docs](docs/packages/zarvan_api.md) |
 | `zarvan_cli` | `packages/zarvan_cli/` — `zarvan` CLI, scaffolding, validation, packing, and operation commands | [README](packages/zarvan_cli/README.md), [package docs](docs/packages/zarvan_cli.md) |
 | `zarvan_build` | `packages/zarvan_build/lib/` — pure-Dart build graph, scheduler, command step, and run events | [README](packages/zarvan_build/README.md), [package docs](docs/packages/zarvan_build.md) |
+| `zarvan_assets` | `packages/zarvan_assets/lib/` — pure-Dart indexed asset containers, manifests, and deterministic pack builder | [README](packages/zarvan_assets/README.md), [asset packs](docs/concepts/zarvan-assets.md) |
 | `zarvan_studio` | `packages/zarvan_studio/` — Flutter desktop content-authoring app | [README](packages/zarvan_studio/README.md), [package docs](docs/packages/zarvan_studio.md) |
 | `zarvan_eye` | `packages/zarvan_eye/lib/` — analytics client | [README](packages/zarvan_eye/README.md), [package docs](docs/packages/zarvan_eye.md) |
 | `zarvan_ads` | `packages/zarvan_ads/lib/` — optional mobile ads integration | [README](packages/zarvan_ads/README.md), [package docs](docs/packages/zarvan_ads.md) |

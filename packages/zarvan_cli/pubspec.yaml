@@ -23,6 +23,11 @@ dependencies:
       url: https://github.com/arashrasoulzadeh/zarvan.git
       path: packages/zarvan_build
       ref: main
+  zarvan_assets:
+    git:
+      url: https://github.com/arashrasoulzadeh/zarvan.git
+      path: packages/zarvan_assets
+      ref: main
   # Self-referencing git dependency, same pattern as zarvan_flutter (see
   # its pubspec.yaml comment) — `zarvan lint` needs Level.validate().
   # Component schemas for `zarvan studio validate`. Pure Dart, so the CLI

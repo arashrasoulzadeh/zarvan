@@ -323,7 +323,10 @@ class _EngineViewState extends State<EngineView>
   /// the waiting, and skipping it would cost a second wake (two frames per
   /// capped frame, seen as 60 fps under a 30 fps cap on a 120 Hz phone).
   bool _wakeFrame = false;
-  static const _minSleep = Duration(milliseconds: 12);
+  // At 60 fps, a 120 Hz display leaves about 10.7 ms after the 6 ms wake
+  // lead. Keep this below that interval so the ticker can sleep between
+  // processed frames instead of waking and repainting at the display rate.
+  static const _minSleep = Duration(milliseconds: 8);
   final FocusNode _focusNode = FocusNode();
   double _fps = 0;
   int? _memoryBytes;

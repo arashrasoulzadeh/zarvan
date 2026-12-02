@@ -7,9 +7,9 @@ declare `assets/packs/` under `flutter.assets` in `pubspec.yaml`.
 ## Manifest
 
 Every source file has one owner. `shared` is available to all scenes; each key
-under `scenes` is a stable scene ID. A file cannot be assigned more than once.
-Scene IDs contain letters, digits, dots, underscores, or hyphens and cannot be
-`shared`.
+under `scenes` is a stable scene ID; each key under `groups` is a lazy pack ID.
+A file cannot be assigned more than once. IDs contain letters, digits, dots,
+underscores, or hyphens. Scene IDs cannot be `shared`.
 
 ```yaml
 version: 1
@@ -22,14 +22,15 @@ scenes:
   cave:
     - assets/levels/cave.level.json
     - assets/images/cave-background.png
+groups:
+  birds-atlas:
+    - assets/packed/birds.webp
 ```
 
-The builder writes `assets/packs/shared.zarvanasset`, one file under
-`assets/packs/scenes/` for every scene, and `assets/packs/catalog.json`. Pack
-outputs are deterministic, and an unchanged output keeps its modification
-time. Generated pack paths are excluded from manifest inputs and rejected as
-source declarations.
-
+Scene packs open while entering their scene. Group packs open only when a scene
+requests an asset assigned to that group. This keeps large collections of atlas
+pages lazy instead of loading every page when the category browser starts.
+The Flutter runtime keeps the four most recently used group archives in memory.
 
 ## Prepare remote packs before a scene switch
 
@@ -54,6 +55,30 @@ Prefetching is optional and consumes bandwidth and cache space; do not list
 every scene unless the game intends to download all of them. The pipeline
 reports progress and can run this step alongside independent work. A pack
 download already in the cache is reused.
+
+If a listed image has a same-name `.json` sidecar with a top-level `regions`
+map, the asset builder embeds that crop manifest beside the image automatically.
+The JSON is a normal independently compressed and hash-verified archive entry,
+so runtime code and the [Asset Viewer](../desktop-apps.md#asset-viewer)
+can read the same region data. Other JSON assets must be listed explicitly as
+usual.
+
+After `zarvan pack-assets` writes this pair:
+
+```text
+assets/packed/atlas.png
+assets/packed/atlas.json
+```
+
+list only the image in the asset manifest; the asset-pack builder discovers and
+embeds its matching region JSON automatically.
+
+The builder writes `assets/packs/shared.zarvanasset`, one file under
+`assets/packs/scenes/` for every scene, one file under `assets/packs/groups/`
+for every lazy group, and `assets/packs/catalog.json`. Pack outputs are
+deterministic, and an unchanged output keeps its modification time. Generated
+pack paths are excluded from manifest inputs and rejected as source
+declarations.
 
 ## Pipeline
 
@@ -99,12 +124,18 @@ existing `assets/packs/` output as input. Keep `inputs` aligned with the
 manifest's source paths; do not declare the whole `assets/` directory as an
 input because it contains generated `assets/packs/` outputs.
 
+For automatically embedded atlas JSON, keep both the atlas image and sidecar
+JSON in the build step's `inputs` so a crop-manifest edit invalidates the cached
+pack.
+
 Add this directory after the first pack build:
 
 ```yaml
 flutter:
   assets:
     - assets/packs/
+    - assets/packs/scenes/
+    - assets/packs/groups/
 ```
 
 The directory declaration lets Flutter bundle the catalog and generated pack
@@ -123,6 +154,11 @@ an empty list.
 scene code can pass `scene.assetBundle` to `loadJsonAsset`,
 `SpriteAtlas.loadFromAssets`, `AtlasRegistry.loadFromAssets`, or
 `SpriteAtlasCatalog.loadFromAssets`.
+
+Assets assigned to a `groups` entry are resolved through the same bundle and
+their pack is opened on demand. Large atlases can therefore be split by
+collection or atlas page without keeping the loose atlas files in the Flutter
+asset manifest.
 
 Bootstrap files read before a `GameRunner` starts, such as the game's config
 file, must remain loose assets for now; the archive loader is attached during
@@ -161,6 +197,8 @@ class RoomScene extends Scene {
       manifestUri: Uri.parse('https://cdn.example/game/remote_manifest.json'),
       baseBundle: fallback,
       cache: await SharedPreferencesZarvanAssetPackCache.create(),
+      client: network.getClient(),
+      loadingController: loadingController,
       // Load the previously stored manifest string here for offline startup.
       fallbackManifestJson: cachedManifestJson,
     );
@@ -168,6 +206,14 @@ class RoomScene extends Scene {
   }
 }
 ```
+
+`Scene.network` is the game's shared HTTP service. Its `getClient()` returns a
+normal `package:http` client for SDKs and remote services, and all scenes use
+the same transport. Requests do not show the loading overlay by default; use
+`network.getClient(loadingLabel: 'Downloading')` when the HTTP response itself
+should hold it, or `network.withLoading('Signing in', sdk.signIn)` when an SDK
+operation includes additional work after its requests complete. Closing a client
+view does not close the game's shared transport.
 
 Pass a persistent `ZarvanAssetPackCache` to retain verified chunks across
 launches. `SharedPreferencesZarvanAssetPackCache` works across Flutter targets;
@@ -182,6 +228,13 @@ last known good manifest so already cached packs remain usable offline.
 Persist `_remote!.manifest.toJson()` after a successful fetch in the app's
 chosen settings store, then pass that stored JSON as `cachedManifestJson` on
 the next launch.
+
+Scene switches show a blurred loading overlay only after 100 ms. A scene can
+track later work with `withLoading`, or call `loadingController.begin(...)` to
+report progress and finish the task explicitly. Native Flutter targets use a
+Dart isolate for archive verification and entry decompression. The worker
+interface is platform-neutral; Web Worker support is a follow-up, and web
+currently runs this work inline.
 
 The manifest is fetched again when a remote bundle is created. Applications
 choose when to recreate it (for example at launch or after a user-requested

@@ -30,7 +30,7 @@ dart doc .                      # → doc/api/index.html
 
 ## 2. Package READMEs
 
-Use the [package overview](packages.md) to find every package's README and public API. Studio is a desktop application, not an imported library. Selected READMEs:
+Use the [package overview](packages.md) to find every package's README and public API. Studio is a desktop application, not an imported library; its project editor, Database Editor, and Asset Viewer are integrated tools. See [Desktop apps](desktop-apps.md) for the overview. Selected READMEs:
 [zarvan_core](https://github.com/arashrasoulzadeh/zarvan/blob/main/packages/zarvan_core/README.md) ·
 [zarvan_flutter](https://github.com/arashrasoulzadeh/zarvan/blob/main/packages/zarvan_flutter/README.md) ·
 [zarvan_platformer](https://github.com/arashrasoulzadeh/zarvan/blob/main/packages/zarvan_platformer/README.md) ·

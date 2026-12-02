@@ -2,8 +2,7 @@
 
 ZARVAN DB Editor is a desktop GUI for the JSON document snapshots used by
 [`zarvan_database`](../packages/zarvan_database.md), including the quiz content
-JSON format (`schemaVersion`, `categories`, and `questions`). It is a focused
-data tool that can be used independently of the ZARVAN game editor.
+JSON format (`schemaVersion`, `categories`, and `questions`). It is a tool available from the ZARVAN Studio workspace.
 
 ## Features
 
@@ -30,7 +29,7 @@ when Save is pressed, in the source file's format.
 From the repository root:
 
 ```sh
-cd packages/zarvan_db_editor
+cd packages/zarvan_studio
 flutter pub get
 flutter run -d macos
 ```
@@ -43,13 +42,13 @@ device ID (`linux` or `windows`).
 Build a release macOS app bundle:
 
 ```sh
-cd packages/zarvan_db_editor
+cd packages/zarvan_studio
 flutter pub get
 flutter build macos --release
 ```
 
-The app bundle is created at
-`build/macos/Build/Products/Release/zarvan_db_editor.app`. For a development
+The Studio app bundle is created at
+`build/macos/Build/Products/Release/zarvan_studio.app`; open Database Editor from its home screen. For a development
 build, use `flutter build macos --debug`; the output is under `build/macos/Build/Products/Debug/`.
 
 To build a Windows executable or Linux bundle, run the matching build on that

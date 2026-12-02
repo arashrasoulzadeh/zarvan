@@ -14,6 +14,8 @@ Studio work at a project level.
   content-addressed caching, and dry-run manifest proposal. See the [build pipeline roadmap](todo_builder.md).
 - [ ] Add asynchronous, level-scoped asset streaming with progress, cancellation,
   and explicit release of unused assets.
+- [ ] Add a Web Worker implementation for CPU-heavy asset work; native Flutter
+  targets already use the platform worker abstraction with Dart isolates.
 - [ ] Add runtime input action contexts so a game can switch bindings for
   gameplay, menus, dialogue, and other modes. Keyboard and gamepad remapping
   and persistence are already available.

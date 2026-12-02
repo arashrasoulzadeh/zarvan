@@ -15,5 +15,6 @@
 | `zarvan_api` | سرور MCP و API ‏HTTP / JSON-RPC. |
 | `zarvan_cli` | دستور `zarvan`: `create`، `upgrade`، `lint` و هر عملیات به‌صورت فرمان. |
 | `zarvan_studio` | استودیوی بصری برای ویرایش سطح و محتوا. |
+| `zarvan_ui` | قراردادهای بی‌تم کامپوننت‌ها و پیاده‌سازی دسکتاپ با تم روشن و تیرهٔ زروان. |
 
 جزئیات و نمودار وابستگی (انگلیسی): [Packages](../packages.md)

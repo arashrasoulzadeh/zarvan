@@ -41,6 +41,7 @@ Each package's manifest defines its real dependencies. Public imports come from 
 | `zarvan_schema` | `packages/zarvan_schema/lib/` — component schemas and validation | [README](packages/zarvan_schema/README.md), [package docs](docs/packages/zarvan_schema.md) |
 | `zarvan_database` | `packages/zarvan_database/lib/` — JSON document storage, indexes, transactions, migrations, encryption | [README](packages/zarvan_database/README.md), [package docs](docs/packages/zarvan_database.md) |
 | `zarvan_flutter` | `packages/zarvan_flutter/lib/` — Flutter shell, scene lifecycle, rendering, input, audio, camera, persistence | [README](packages/zarvan_flutter/README.md), [package docs](docs/packages/zarvan_flutter.md) |
+| `zarvan_ui` | `packages/zarvan_ui/lib/` — theme-neutral UI contracts and desktop app components/themes | [README](packages/zarvan_ui/README.md), [package docs](docs/packages/zarvan_ui.md) |
 | `zarvan_platformer` | `packages/zarvan_platformer/lib/` — platformer movement, collision, combat, and AI | [README](packages/zarvan_platformer/README.md), [package docs](docs/packages/zarvan_platformer.md) |
 | `zarvan_strategy` | `packages/zarvan_strategy/lib/` — turn-based strategy setup; shared rules are in core | [README](packages/zarvan_strategy/README.md), [package docs](docs/packages/zarvan_strategy.md) |
 | `zarvan_idle` | `packages/zarvan_idle/lib/` — idle-game app/runtime integration; shared simulation rules are in core | [README](packages/zarvan_idle/README.md), [package docs](docs/packages/zarvan_idle.md) |
@@ -53,7 +54,6 @@ Each package's manifest defines its real dependencies. Public imports come from 
 | `zarvan_studio` | `packages/zarvan_studio/` — Flutter desktop content-authoring app | [README](packages/zarvan_studio/README.md), [package docs](docs/packages/zarvan_studio.md) |
 | `zarvan_eye` | `packages/zarvan_eye/lib/` — analytics client | [README](packages/zarvan_eye/README.md), [package docs](docs/packages/zarvan_eye.md) |
 | `zarvan_ads` | `packages/zarvan_ads/lib/` — optional mobile ads integration | [README](packages/zarvan_ads/README.md), [package docs](docs/packages/zarvan_ads.md) |
-| `zarvan_db_editor` | `packages/zarvan_db_editor/` — database editor app/tooling | [README](packages/zarvan_db_editor/README.md) |
 
 The [package guide](docs/packages.md) includes the dependency diagram. Check actual manifests before editing dependency edges. Do not infer dependencies from this summary.
 
@@ -87,6 +87,7 @@ This list groups common areas; it is not an exhaustive source inventory. Use `rg
 - `docs/concepts/` — design and subsystem explanations.
 - `docs/reference/` — component, event, operation, transport, CLI, and glossary references.
 - `docs/packages/` — package descriptions; package source READMEs remain the detailed API guides.
+- [Desktop apps](docs/desktop-apps.md) — Studio and its integrated Database Editor and Asset Viewer guides.
 - `docs/tutorials/` and `docs/examples/` — end-to-end tutorials and focused recipes.
 - `docs/studio/` — Studio user, design, and implementation planning docs.
 - `docs/adr/` — accepted architectural decisions.

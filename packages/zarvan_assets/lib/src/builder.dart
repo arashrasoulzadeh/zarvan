@@ -51,9 +51,32 @@ class ZarvanAssetPackBuilder {
       List<String> assets,
     ) async {
       final bytes = <String, List<int>>{};
+
+      Future<void> addAsset(String asset, File file) async {
+        final previousPack = assetLocations[asset];
+        if (previousPack != null && previousPack != id) {
+          throw FormatException(
+            'Asset "$asset" is included in both "$previousPack" and "$id".',
+          );
+        }
+        if (!bytes.containsKey(asset)) {
+          bytes[asset] = await file.readAsBytes();
+          assetLocations[asset] = id;
+        }
+      }
+
       for (final asset in [...assets]..sort()) {
-        bytes[asset] = await resolved[asset]!.readAsBytes();
-        assetLocations[asset] = id;
+        await addAsset(asset, resolved[asset]!);
+        if (!_isAtlasImage(asset)) continue;
+        final manifestPath = p.posix.setExtension(asset, '.json');
+        final manifestFile = File(p.join(root, manifestPath));
+        if (manifestFile.existsSync() &&
+            await _isAtlasRegionManifest(manifestFile)) {
+          // Atlas packing emits a same-stem JSON file containing the crop
+          // rectangles. Keep it beside its image in the same archive so tools
+          // such as the desktop viewer can preview the individual regions.
+          await addAsset(manifestPath, manifestFile);
+        }
       }
       final target = File(p.join(root, relativeOutput));
       await target.parent.create(recursive: true);
@@ -76,6 +99,13 @@ class ZarvanAssetPackBuilder {
         manifest.scenes[scene]!,
       );
     }
+    for (final group in manifest.groups.keys.toList()..sort()) {
+      await pack(
+        'group:$group',
+        p.join(outputDirectory, 'groups', '$group.zarvanasset'),
+        manifest.groups[group]!,
+      );
+    }
     final expectedScenePacks = manifest.scenes.keys
         .map((id) => '$id.zarvanasset')
         .toSet();
@@ -87,6 +117,21 @@ class ZarvanAssetPackBuilder {
         if (entity is File &&
             p.extension(entity.path) == '.zarvanasset' &&
             !expectedScenePacks.contains(p.basename(entity.path))) {
+          await entity.delete();
+        }
+      }
+    }
+    final expectedGroupPacks = manifest.groups.keys
+        .map((id) => '$id.zarvanasset')
+        .toSet();
+    final groupOutputDirectory = Directory(
+      p.join(root, outputDirectory, 'groups'),
+    );
+    if (groupOutputDirectory.existsSync()) {
+      for (final entity in groupOutputDirectory.listSync(followLinks: false)) {
+        if (entity is File &&
+            p.extension(entity.path) == '.zarvanasset' &&
+            !expectedGroupPacks.contains(p.basename(entity.path))) {
           await entity.delete();
         }
       }
@@ -108,6 +153,24 @@ class ZarvanAssetPackBuilder {
     await _writeIfChanged(catalogFile, utf8.encode(catalogText));
     outputs.add(catalogPath);
     return outputs;
+  }
+}
+
+bool _isAtlasImage(String path) => const {
+  '.png',
+  '.jpg',
+  '.jpeg',
+  '.bmp',
+  '.gif',
+  '.webp',
+}.contains(p.extension(path).toLowerCase());
+
+Future<bool> _isAtlasRegionManifest(File file) async {
+  try {
+    final decoded = jsonDecode(await file.readAsString());
+    return decoded is Map && decoded['regions'] is Map;
+  } on FormatException {
+    return false;
   }
 }
 

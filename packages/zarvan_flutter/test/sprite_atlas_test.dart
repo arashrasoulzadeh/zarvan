@@ -101,7 +101,7 @@ void main() {
       ))!.buffer.asUint8List();
       const catalog = '''
 {"version":2,"groups":{
-  "collections/mammals/page-000":{"source":"assets/images/mammals","members":["cat/variant-01"],"tiers":{"1.0":{"image":"assets/packed/page-000.webp","manifest":"assets/packed/page-000.json","width":128,"height":128}}},
+  "collections/mammals/page-000":{"source":"assets/images/mammals","members":["cat/variant-01"],"tiers":{"1.00":{"image":"assets/packed/page-000.webp","manifest":"assets/packed/page-000.json","width":128,"height":128}}},
   "collections/mammals/page-001":{"source":"assets/images/mammals","members":["dog/variant-01"],"tiers":{"1.0":{"image":"assets/packed/page-001.webp","manifest":"assets/packed/page-001.json","width":128,"height":128}}}
 }}
 ''';

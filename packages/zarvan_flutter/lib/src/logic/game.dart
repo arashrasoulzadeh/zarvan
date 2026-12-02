@@ -41,6 +41,10 @@ import '../rendering/sprite_atlas.dart';
 abstract class Game {
   Game({GameNetwork? network}) : _network = network;
 
+  /// Opens every local Zarvan pack during the initial loading screen and
+  /// retains their compressed bytes in memory. Defaults to lazy loading.
+  bool get preloadAllZarvanAssetPacks => false;
+
   GameNetwork? _network;
 
   /// Shared HTTP transport for this game's scenes and compatible SDKs.
@@ -758,12 +762,30 @@ class _GameRunnerState extends State<GameRunner> with WidgetsBindingObserver {
       cancellation.throwIfCancelled();
       if (packedAssets != null) {
         progress.report(0.21, 'Opening scene assets');
-        scene.bindAssetBundle(
-          await packedAssets.forScene(
-            scene.assetPackSceneId,
-            onProgress: (label) => progress.report(0.22, label),
-          ),
+        final sceneBundle = await packedAssets.forScene(
+          scene.assetPackSceneId,
+          onProgress: (label) => progress.report(0.22, label),
         );
+        cancellation.throwIfCancelled();
+        scene.bindAssetBundle(sceneBundle);
+        if (widget.game.preloadAllZarvanAssetPacks) {
+          progress.report(0.22, 'Preloading all Zarvan asset packs');
+          final stats = await sceneBundle.preloadAll(
+            onProgress: (completed, total, packId) {
+              final fraction = total == 0 ? 1.0 : completed / total;
+              progress.report(
+                0.22 + 0.02 * fraction,
+                'Loading asset pack $completed/$total',
+              );
+            },
+          );
+          cancellation.throwIfCancelled();
+          final mib = stats.byteLength / (1024 * 1024);
+          debugPrint(
+            'ZARVAN packs resident: ${stats.packCount} packs, '
+            '${mib.toStringAsFixed(1)} MiB compressed.',
+          );
+        }
       }
     }
     final loadingSteps = [

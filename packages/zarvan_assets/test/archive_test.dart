@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:crypto/crypto.dart';
@@ -123,6 +124,53 @@ scenes:
       );
     },
   );
+
+  test('builder creates independently loadable lazy asset groups', () async {
+    final temp = await Directory.systemTemp.createTemp('zarvan-asset-groups-');
+    addTearDown(() => temp.delete(recursive: true));
+    final image = File('${temp.path}/assets/packed/atlas.webp')
+      ..createSync(recursive: true);
+    await image.writeAsBytes([1, 2, 3]);
+    await File(
+      '${temp.path}/assets/packed/atlas.json',
+    ).writeAsString('{"regions":{"tile":{"x":0,"y":0,"width":1,"height":1}}}');
+    await File('${temp.path}/zarvan.assets.yaml').writeAsString('''
+version: 1
+shared: []
+scenes:
+  room: []
+groups:
+  birds: [assets/packed/atlas.webp]
+''');
+
+    final outputs = await const ZarvanAssetPackBuilder().build(
+      projectRoot: temp.path,
+    );
+    expect(outputs, contains('assets/packs/groups/birds.zarvanasset'));
+    final catalog =
+        jsonDecode(
+              await File(
+                '${temp.path}/assets/packs/catalog.json',
+              ).readAsString(),
+            )
+            as Map<String, dynamic>;
+    expect(
+      catalog['packs']['group:birds'],
+      'assets/packs/groups/birds.zarvanasset',
+    );
+    expect(catalog['assets']['assets/packed/atlas.webp'], 'group:birds');
+    expect(catalog['assets']['assets/packed/atlas.json'], 'group:birds');
+    final archive = ZarvanAssetArchive.open(
+      await File(
+        '${temp.path}/assets/packs/groups/birds.zarvanasset',
+      ).readAsBytes(),
+    );
+    expect(archive.read('assets/packed/atlas.webp'), orderedEquals([1, 2, 3]));
+    expect(
+      utf8.decode(archive.read('assets/packed/atlas.json')),
+      contains('"regions"'),
+    );
+  });
 
   test(
     'remote pack client verifies ranges and reuses cached chunks offline',

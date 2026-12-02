@@ -1,12 +1,7 @@
-# zarvan_db_editor
+# Database Editor
 
-**Runtime:** Flutter desktop app · **Audience:** game-data authors
+The database editor is now a desktop tool inside [`zarvan_studio`](zarvan_studio.md).
+It browses and edits JSON database snapshots using the Studio desktop shell and
+`zarvan_ui`.
 
-Standalone desktop editor for browsing and changing ZARVAN JSON database
-snapshots. It is an application rather than a runtime library that games
-import. The app depends on Flutter and reads/writes the same snapshot format
-as `zarvan_database`.
-
-See the [database editor guide](../studio/database-editor.md) for features,
-requirements, and build instructions. The [database package guide](zarvan_database.md)
-covers the data format and runtime library.
+See the [Database Editor guide](../studio/database-editor.md) and [Desktop apps](../desktop-apps.md).

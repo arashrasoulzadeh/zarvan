@@ -40,7 +40,7 @@ class TabTransitionController {
       return;
     }
     _elapsed = 0;
-    _duration = distance < 1.5 ? .30 : .23 + .022 * distance;
+    _duration = distance < 1.5 ? .20 : .20 + .018 * distance;
     _peakBlur = distance < 1.5 ? 0 : 2.5 * distance;
   }
 

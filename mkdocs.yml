@@ -101,10 +101,12 @@ nav:
       - Extend the operation registry: guides/extending-operations.md
   - Packages:
       - Overview: packages.md
+      - Desktop apps: desktop-apps.md
       - zarvan_core: packages/zarvan_core.md
       - zarvan_schema: packages/zarvan_schema.md
       - zarvan_database: packages/zarvan_database.md
       - zarvan_flutter: packages/zarvan_flutter.md
+      - zarvan_ui: packages/zarvan_ui.md
       - zarvan_platformer: packages/zarvan_platformer.md
       - zarvan_strategy: packages/zarvan_strategy.md
       - zarvan_idle: packages/zarvan_idle.md
@@ -117,7 +119,6 @@ nav:
       - zarvan_build: packages/zarvan_build.md
       - zarvan_assets: packages/zarvan_assets.md
       - zarvan_studio: packages/zarvan_studio.md
-      - zarvan_db_editor: packages/zarvan_db_editor.md
   - فارسی:
       - صفحه‌ی اصلی: fa/index.md
       - مفهوم ZARVAN: fa/concept.md

@@ -16,13 +16,17 @@ flowchart LR
     assets[zarvan_assets]
     assets --> cli
     assets --> flutter
+    ui[zarvan_ui desktop UI]
     core --> api[zarvan_api]
     flutter --> quiz[zarvan_quiz]
     ads[zarvan_ads]
     eye[zarvan_eye]
     achievements[zarvan_achievements]
     platformer --> studio[zarvan_studio]
-    dbEditor[zarvan_db_editor desktop app]
+    studio --> dbEditor[Database Editor tool]
+    studio --> assetViewer[Asset Viewer tool]
+    assets --> studio
+    ui --> studio
 ```
 
 | Package | Audience | What it gives you | Runtime |
@@ -31,6 +35,7 @@ flowchart LR
 | [`zarvan_database`](packages/zarvan_database.md) | Developers, game makers, agents | Portable JSON document collections, stable IDs, indexed exact-value queries, serialized transactions, schema migrations, injected storage adapters, and optional AES-GCM encryption. It does not use SQLite. | Pure Dart, no Flutter |
 | [`zarvan_schema`](packages/zarvan_schema.md) | Tool builders, agents | Hand-written component schemas used by the CLI and Studio to validate content. | Pure Dart |
 | [`zarvan_flutter`](packages/zarvan_flutter.md) | Developers | The Flutter shell plus reusable scene UI helpers for masked image cards, responsive world layout, smooth scrolling, tab transitions, and independent image carousels. No gameplay logic. | Flutter |
+| [`zarvan_ui`](packages/zarvan_ui.md) | Desktop app developers | Theme-neutral component contracts plus ZARVAN desktop components and light/dark themes. | Flutter desktop UI |
 | [`zarvan_platformer`](packages/zarvan_platformer.md) | Developers | Gravity, jump, tile/platform collision, combat, patrol/follow AI, animation. | Flutter |
 | [`zarvan_strategy`](packages/zarvan_strategy.md) | Developers | One-call wiring for turn-based strategy and unit spawning. | Flutter |
 | [`zarvan_idle`](packages/zarvan_idle.md) | Developers, game makers | Idle/incremental games: widgets, controller, session, saving. | Flutter |
@@ -42,8 +47,11 @@ flowchart LR
 | [`zarvan_cli`](packages/zarvan_cli.md) | Game makers, agents | The `zarvan` command: `create`, `upgrade`, `lint`, and every operation as a command. | Pure Dart |
 | [`zarvan_build`](packages/zarvan_build.md) | Tool builders | Configurable build-pipeline graphs, bounded parallel execution, command steps, content caching, artifact hashes, and JSONL run events. | Pure Dart |
 | [`zarvan_assets`](packages/zarvan_assets.md) | Game makers, build tools | Versioned `.zarvanasset` archives, scene/shared manifests, deterministic packs, and integrity-checked remote ranges. | Pure Dart |
-| [`zarvan_studio`](packages/zarvan_studio.md) | Game makers | The visual Studio for editing levels and content. | Flutter |
-| [`zarvan_db_editor`](packages/zarvan_db_editor.md) | Game-data authors | Standalone desktop app for browsing and editing JSON database snapshots. | Flutter desktop app |
+| [`zarvan_studio`](packages/zarvan_studio.md) | Game makers | Desktop workspace for project editing, database snapshots, and `.zarvanasset` packs. | Flutter desktop app, `zarvan_ui`, `zarvan_assets` |
+
+## Desktop apps
+
+See [Desktop apps](desktop-apps.md) for the ZARVAN Studio workspace and its integrated project editor, Database Editor, and Asset Viewer.
 
 Every package has its own page: click its name in the table.
 

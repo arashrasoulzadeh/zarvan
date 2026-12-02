@@ -9,3 +9,8 @@ integration is provided by `zarvan_flutter`.
 See [ZARVAN asset packs](../concepts/zarvan-assets.md) for the format, pipeline
 configuration, runtime behavior, and migration workflow. The package source
 README is the concise package entry point.
+
+When a listed image has a same-name `.json` sidecar with a top-level `regions`
+map, the builder embeds that crop manifest in the same pack automatically.
+The JSON entry is separately compressed, integrity-checked, and added to the
+runtime catalog.

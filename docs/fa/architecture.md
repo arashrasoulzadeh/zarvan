@@ -17,6 +17,8 @@ flowchart LR
     core --> cli[zarvan_cli]
     core --> api[zarvan_api]
     platformer --> studio[zarvan_studio]
+    assets[zarvan_assets] --> studioTools[Asset Viewer in zarvan_studio]
+    ui[zarvan_ui] --> assetViewer
     ads[zarvan_ads]
     eye[zarvan_eye]
 ```

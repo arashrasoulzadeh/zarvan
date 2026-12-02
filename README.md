@@ -80,8 +80,7 @@ See [authoring with less code](docs/concepts/authoring.md) for systems, queries,
 | [`zarvan_api`](packages/zarvan_api/README.md) | MCP, HTTP, and JSON-RPC access to the engine operation registry. |
 | [`zarvan_cli`](packages/zarvan_cli/README.md) | Game scaffolding, upgrades, content checks, database commands, asset packing, and engine operations. |
 | [`zarvan_build`](packages/zarvan_build/README.md) | Configurable game build pipelines with dependency-aware parallel steps and structured events. |
-| [`zarvan_studio`](docs/packages/zarvan_studio.md) | Desktop authoring tools for levels, graphs, and assets. |
-| [`zarvan_db_editor`](docs/packages/zarvan_db_editor.md) | Standalone desktop editor for JSON database snapshots. |
+| [`zarvan_studio`](docs/packages/zarvan_studio.md) | Desktop workspace for game projects, database editing, and `.zarvanasset` inspection. |
 | [`zarvan_eye`](packages/zarvan_eye/README.md) · [`zarvan_ads`](packages/zarvan_ads/README.md) | Optional analytics, error reporting, and mobile ads integrations. |
 
 See [the package guide](docs/packages.md) for package boundaries and dependency direction.

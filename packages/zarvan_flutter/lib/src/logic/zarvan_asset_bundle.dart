@@ -28,6 +28,7 @@ class ZarvanPackAssetBundle extends CachingAssetBundle {
   final String? _scenePackId;
   final ZarvanAssetWorker _worker;
   final LoadingController? _loadingController;
+  bool _retainAllPacks = false;
 
   /// Returns null only when the catalog is absent, preserving old projects.
   static Future<ZarvanPackAssetBundle?> tryLoad(
@@ -103,6 +104,25 @@ class ZarvanPackAssetBundle extends CachingAssetBundle {
     );
   }
 
+  /// Opens every pack in the catalog and keeps its compressed archive bytes
+  /// resident for the lifetime of this bundle. Entry payloads remain
+  /// compressed until [load] requests them. Returns the packed byte count so
+  /// games can report the memory commitment during startup.
+  Future<({int packCount, int byteLength})> preloadAll({
+    void Function(int completed, int total, String packId)? onProgress,
+  }) async {
+    _retainAllPacks = true;
+    final ids = _packs.keys.toList()..sort();
+    var byteLength = 0;
+    for (var index = 0; index < ids.length; index++) {
+      final id = ids[index];
+      final archive = await _loadPack(id);
+      byteLength += archive.byteLength;
+      onProgress?.call(index + 1, ids.length, id);
+    }
+    return (packCount: ids.length, byteLength: byteLength);
+  }
+
   @override
   Future<ByteData> load(String key) async {
     final packId = _assetPackIds[key];
@@ -155,6 +175,7 @@ class ZarvanPackAssetBundle extends CachingAssetBundle {
   }
 
   void _trimLazyPacks() {
+    if (_retainAllPacks) return;
     final lazyIds = _archives.keys
         .where((id) => id.startsWith('group:'))
         .toList();

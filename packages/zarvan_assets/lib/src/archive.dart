@@ -24,6 +24,9 @@ class ZarvanAssetArchive {
   final Uint8List _bytes;
   final Map<String, ZarvanAssetEntry> entries;
 
+  /// Number of packed bytes retained by this open archive.
+  int get byteLength => _bytes.length;
+
   /// Encodes files in stable path order with per-entry zlib compression when
   /// it reduces size. The output is reproducible for identical inputs.
   static Uint8List encode(Map<String, List<int>> files) {

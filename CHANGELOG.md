@@ -42,6 +42,8 @@
 - `zarvan_flutter` adds `SpriteAtlasCatalog` for on-demand group loading and
   unloading; atlas loaders can decode at a requested pixel size and scale
   regions from manifest dimensions.
+- Atlas tier selection keeps the catalog's original tier key, so Web retains
+  keys such as `1.0` instead of reconstructing them as `1` and failing lookup.
 
 All notable changes to this project are documented in this file, newest
 first. `v0.1.0` is tagged locally (see [TODO.md](TODO.md)) but not yet

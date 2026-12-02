@@ -453,10 +453,12 @@ class SpriteAtlasCatalog {
     if (requestedScale <= 0) {
       throw ArgumentError.value(requestedScale, 'scale', 'must be positive');
     }
-    final scales = keys.map(double.parse).toList()..sort();
-    if (scales.isEmpty)
-      throw const FormatException('Atlas group has no tiers.');
-    final available = scales.where((value) => value <= requestedScale).toList();
-    return (available.isEmpty ? scales.first : available.last).toString();
+    final tiers = [for (final key in keys) MapEntry(key, double.parse(key))]
+      ..sort((left, right) => left.value.compareTo(right.value));
+    if (tiers.isEmpty) throw const FormatException('Atlas group has no tiers.');
+    final available = tiers
+        .where((tier) => tier.value <= requestedScale)
+        .toList();
+    return (available.isEmpty ? tiers.first : available.last).key;
   }
 }

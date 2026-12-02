@@ -1,0 +1,48 @@
+# zarvan_ui
+
+`zarvan_ui` is the reusable UI package for ZARVAN's current desktop apps. It
+separates component contracts from their desktop rendering and default theme.
+It is a Flutter presentation package and does not contain engine or game rules.
+
+## Layers
+
+- `zarvan_ui_base.dart`: theme-neutral component contract, semantic variants,
+  component data, and `ZarvanUiScope`.
+- `zarvan_ui_desktop.dart`: desktop component renderer, the default ZARVAN
+  palettes, and `ZarvanDesktopApp`.
+- `zarvan_ui.dart`: convenience export for both layers.
+
+The base layer describes semantic components without setting color or
+appearance. An implementation of `ZarvanUiComponents` renders these components.
+The desktop implementation is the initial renderer and includes action buttons,
+icon buttons, fields, selectors, toggles, segmented controls, badges, surfaces,
+navigation and list rows, metadata rows, preview cards, empty states, section
+headers, breadcrumbs, progress indicators, and dividers.
+
+## Desktop theme
+
+`ZarvanDesktopApp` installs the desktop renderer and follows system appearance
+by default; both light and dark palettes are provided. Set `themeMode` to pin
+an appearance. Apps can pass separate `ZarvanDesktopThemeData` values to adjust
+semantic color roles in one place.
+
+```dart
+const ZarvanDesktopApp(
+  title: 'ZARVAN Tool',
+  home: ToolHome(),
+  themeMode: ThemeMode.system,
+)
+```
+
+Within that app, `BuildContext.zarvanUi` exposes components by semantic role:
+
+```dart
+context.zarvanUi.badge(
+  label: 'Loaded',
+  tone: ZarvanStatusTone.success,
+  icon: Icons.verified,
+);
+```
+
+See the [package README](https://github.com/arashrasoulzadeh/zarvan/blob/main/packages/zarvan_ui/README.md) for setup and
+additional examples.

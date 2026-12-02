@@ -4,14 +4,19 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 import 'package:yaml/yaml.dart';
 
-/// Project map assigning source assets to the shared pack or a stable scene ID.
+/// Project map assigning source assets to shared, scene, or lazy group packs.
 class ZarvanAssetManifest {
   ZarvanAssetManifest({
     required List<String> shared,
     required Map<String, List<String>> scenes,
+    Map<String, List<String>> groups = const {},
   }) : shared = List.unmodifiable(shared),
        scenes = Map.unmodifiable({
          for (final entry in scenes.entries)
+           entry.key: List<String>.unmodifiable(entry.value),
+       }),
+       groups = Map.unmodifiable({
+         for (final entry in groups.entries)
            entry.key: List<String>.unmodifiable(entry.value),
        }) {
     _validate();
@@ -19,6 +24,7 @@ class ZarvanAssetManifest {
 
   final List<String> shared;
   final Map<String, List<String>> scenes;
+  final Map<String, List<String>> groups;
 
   factory ZarvanAssetManifest.fromYaml(String source) {
     final decoded = loadYaml(source);
@@ -40,7 +46,19 @@ class ZarvanAssetManifest {
         'scenes.${entry.key}',
       );
     }
-    return ZarvanAssetManifest(shared: shared, scenes: scenes);
+    final rawGroups = decoded['groups'] ?? const <String, Object?>{};
+    if (rawGroups is! YamlMap && rawGroups is! Map)
+      throw const FormatException('groups must be a mapping.');
+    final groups = <String, List<String>>{};
+    for (final entry in (rawGroups as Map).entries) {
+      if (entry.key is! String)
+        throw const FormatException('Group IDs must be strings.');
+      groups[entry.key as String] = _stringList(
+        entry.value,
+        'groups.${entry.key}',
+      );
+    }
+    return ZarvanAssetManifest(shared: shared, scenes: scenes, groups: groups);
   }
 
   factory ZarvanAssetManifest.fromJson(String source) {
@@ -48,7 +66,8 @@ class ZarvanAssetManifest {
     if (decoded is! Map ||
         decoded['version'] != 1 ||
         decoded['shared'] is! List ||
-        decoded['scenes'] is! Map) {
+        decoded['scenes'] is! Map ||
+        (decoded['groups'] != null && decoded['groups'] is! Map)) {
       throw const FormatException('Invalid asset manifest JSON.');
     }
     return ZarvanAssetManifest(
@@ -56,6 +75,10 @@ class ZarvanAssetManifest {
       scenes: {
         for (final entry in (decoded['scenes'] as Map).entries)
           entry.key as String: _stringList(entry.value, 'scenes.${entry.key}'),
+      },
+      groups: {
+        for (final entry in (decoded['groups'] as Map? ?? const {}).entries)
+          entry.key as String: _stringList(entry.value, 'groups.${entry.key}'),
       },
     );
   }
@@ -67,11 +90,19 @@ class ZarvanAssetManifest {
       for (final id in scenes.keys.toList()..sort())
         id: [...scenes[id]!]..sort(),
     },
+    'groups': {
+      for (final id in groups.keys.toList()..sort())
+        id: [...groups[id]!]..sort(),
+    },
   });
 
   /// Resolve declared paths and fail for absent sources or duplicate owners.
   Map<String, File> resolveFiles(String projectRoot) {
-    final declarations = <String, List<String>>{'shared': shared, ...scenes};
+    final declarations = <String, List<String>>{
+      'shared': shared,
+      ...scenes,
+      for (final entry in groups.entries) 'group:${entry.key}': entry.value,
+    };
     final result = <String, File>{};
     final owners = <String, String>{};
     for (final entry in declarations.entries) {
@@ -103,6 +134,11 @@ class ZarvanAssetManifest {
     for (final id in scenes.keys) {
       if (id == 'shared' || !_validId.hasMatch(id)) {
         throw FormatException('Invalid scene ID "$id".');
+      }
+    }
+    for (final id in groups.keys) {
+      if (!_validId.hasMatch(id)) {
+        throw FormatException('Invalid asset group ID "$id".');
       }
     }
     for (final entry in <String, List<String>>{

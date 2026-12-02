@@ -9,3 +9,7 @@ dependency_overrides:
     path: ../zarvan_flutter
   zarvan_platformer:
     path: ../zarvan_platformer
+  zarvan_ui:
+    path: ../zarvan_ui
+  zarvan_assets:
+    path: ../zarvan_assets

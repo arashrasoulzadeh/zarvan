@@ -33,6 +33,10 @@ class MyGame extends Game {
 
 To replace the whole screen, override `Game.buildLoadingScreen`; it can listen
 to `Game.loadingProgress` (`fraction` and `label`) for the same progress.
+Failed scene loads replace the splash with `Game.buildLoadingErrorScreen`; the
+default tells the player to check logs, while games can override it to show
+their own recovery UI. The underlying exception is available as
+`Game.loadingMonitor.error`.
 
 ## The engine commit in the footer
 

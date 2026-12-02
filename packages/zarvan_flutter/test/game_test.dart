@@ -80,6 +80,12 @@ class _FailingSceneGame extends Game {
   Scene createInitialScene() => _FailingScene();
 }
 
+class _CustomLoadingErrorGame extends _FailingSceneGame {
+  @override
+  Widget buildLoadingErrorScreen(BuildContext context, Object error) =>
+      Text('Custom failure: $error');
+}
+
 class _TestGame extends Game {
   bool paused = false;
   bool resumed = false;
@@ -273,9 +279,7 @@ void main() {
   );
 
   testWidgets(
-    'a Scene.populate exception is reported via FlutterError.reportError, not silently '
-    'swallowed -- GameRunner would otherwise just hang on the loading screen forever '
-    'with no diagnostic at all',
+    'a Scene.populate exception is reported and replaces the loading screen',
     (tester) async {
       final reported = <FlutterErrorDetails>[];
       final previousOnError = FlutterError.onError;
@@ -295,11 +299,28 @@ void main() {
 
       expect(reported, hasLength(1));
       expect(reported.first.exception, isA<StateError>());
-      // Still shows the loading screen, not a crash -- the fix is making
-      // the failure observable, not changing what the UI does with it.
       expect(find.byType(EngineView), findsNothing);
+      expect(find.text('Unable to load this scene'), findsOneWidget);
     },
   );
+
+  testWidgets('buildLoadingErrorScreen can be overridden', (tester) async {
+    final reported = <FlutterErrorDetails>[];
+    final previousOnError = FlutterError.onError;
+    FlutterError.onError = reported.add;
+    addTearDown(() => FlutterError.onError = previousOnError);
+
+    await tester.pumpWidget(
+      MaterialApp(home: GameRunner(game: _CustomLoadingErrorGame())),
+    );
+    await tester.pump();
+    await tester.pump();
+
+    expect(
+      find.text('Custom failure: Bad state: populate failed on purpose'),
+      findsOneWidget,
+    );
+  });
 
   testWidgets(
     'Game.frameStats defaults to null and GameRunner does not require one',

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Scene load failures show a dedicated customizable error screen instead of the splash.
+
 - Game exposes its runner-managed loading controller through `game.loadingController`.
 
 - Loading overlay shows progress for multiple concurrent tasks.

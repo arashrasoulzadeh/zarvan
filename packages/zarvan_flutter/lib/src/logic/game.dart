@@ -174,6 +174,36 @@ abstract class Game {
     return SplashScreen(config: splash, progress: loadingProgress);
   }
 
+  /// Shown when the initial scene or a later scene fails to load. Override to
+  /// present game-specific recovery actions or diagnostics. The raw [error] is
+  /// also available from [loadingMonitor.error].
+  Widget buildLoadingErrorScreen(BuildContext context, Object error) {
+    final text = Theme.of(context).textTheme;
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.error_outline, color: Colors.white70, size: 36),
+            const SizedBox(height: 12),
+            Text(
+              'Unable to load this scene',
+              textAlign: TextAlign.center,
+              style: text.titleMedium?.copyWith(color: Colors.white),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'Check the device logs for details.',
+              textAlign: TextAlign.center,
+              style: text.bodySmall?.copyWith(color: Colors.white70),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   /// Artwork and options for the default splash: logo, title, accent colour,
   /// minimum time on screen. Override to brand a game; the default shows the
   /// ZARVAN logo.
@@ -923,6 +953,15 @@ class _GameRunnerState extends State<GameRunner> with WidgetsBindingObserver {
               stack: snapshot.stackTrace,
               library: 'zarvan_flutter',
               context: ErrorDescription('while loading a Scene in GameRunner'),
+            ),
+          );
+        }
+        if (snapshot.hasError) {
+          return ColoredBox(
+            color: widget.game.config.backgroundColor,
+            child: widget.game.buildLoadingErrorScreen(
+              context,
+              snapshot.error!,
             ),
           );
         }

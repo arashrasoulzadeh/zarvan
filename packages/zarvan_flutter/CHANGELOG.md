@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Loading steps can be conditional on values produced by their dependencies;
+  skipped step IDs remain available to later steps.
+
 - Loading steps can choose to record a failure and continue the pipeline;
   required steps still abort by default.
 

@@ -98,6 +98,18 @@ List<GameLoadStep> loadingSteps(Scene scene) => [
       progress.report(1);
     },
   ),
+  GameLoadStep(
+    id: 'download-dlc',
+    label: 'Loading extra content',
+    dependsOn: const ['remote-config'],
+    shouldRun: (context) =>
+        context.requireValue<Map<String, dynamic>>('game-config')['dlcEnabled']
+            as bool,
+    run: (context, progress) async {
+      await downloadDlc();
+      progress.report(1);
+    },
+  ),
 ];
 ```
 
@@ -120,7 +132,10 @@ defaults to four. Use `GameLoadingContext.assetBundle`, `world`, `gameState`,
 `scene`, and `network` to work with the scene being prepared. Steps can pass
 temporary typed results to dependent steps with `context.setValue` and
 `context.requireValue`; these values live for one scene load and are not
-persisted. Steps using the continue policy appear in
+persisted. A step's `shouldRun` condition is checked after its dependencies;
+skipped IDs are available through `context.skippedSteps`. Dependencies express
+ordering, so a dependent step still runs after a skipped step unless it also
+checks the relevant config. Steps using the continue policy appear in
 `context.stepFailures`; dependents can check one with `failureForStep(id)`.
 Tasks registered by a game run on each scene load, so memoize any one-time
 initialization in the game or SDK itself. Replacing a scene signals cancellation to its pending

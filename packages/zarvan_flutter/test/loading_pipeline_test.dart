@@ -184,6 +184,54 @@ void main() {
     loading.dispose();
   });
 
+  test('conditions skip steps after their dependencies complete', () async {
+    final loading = LoadingController(enabled: false);
+    final context = _context();
+    var conditionalRan = false;
+    var followingStepRan = false;
+
+    await GameLoadingPipeline(maxParallelSteps: 2).run(
+      steps: [
+        GameLoadStep(
+          id: 'config',
+          label: 'Config',
+          run: (context, progress) async {
+            context.setValue('dlcEnabled', false);
+            progress.report(1);
+          },
+        ),
+        GameLoadStep(
+          id: 'download-dlc',
+          label: 'Optional DLC',
+          dependsOn: const ['config'],
+          shouldRun: (context) => context.requireValue<bool>('dlcEnabled'),
+          run: (context, progress) async {
+            conditionalRan = true;
+          },
+        ),
+        GameLoadStep(
+          id: 'load-core-level',
+          label: 'Core level',
+          dependsOn: const ['download-dlc'],
+          run: (context, progress) async {
+            followingStepRan = true;
+            progress.report(1);
+          },
+        ),
+      ],
+      context: context,
+      loadingController: loading,
+    );
+
+    expect(conditionalRan, isFalse);
+    expect(followingStepRan, isTrue);
+    expect(context.wasStepSkipped('download-dlc'), isTrue);
+    expect(context.skippedSteps, {'download-dlc'});
+    expect(loading.activeCount, 0);
+    context.network.dispose();
+    loading.dispose();
+  });
+
   test('rejects a dependency cycle before running any step', () async {
     final loading = LoadingController(enabled: false);
     final context = _context();

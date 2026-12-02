@@ -34,6 +34,7 @@ class GameLoadStep {
     this.dependsOn = const [],
     this.weight = 1,
     this.failurePolicy = GameLoadFailurePolicy.abort,
+    this.shouldRun,
   });
 
   final String id;
@@ -45,6 +46,11 @@ class GameLoadStep {
 
   /// Whether an error aborts the pipeline or is recorded while it continues.
   final GameLoadFailurePolicy failurePolicy;
+
+  /// Optional condition evaluated after [dependsOn] complete.
+  /// False marks this step skipped and counts it as completed for scheduling.
+  final bool Function(GameLoadingContext context)? shouldRun;
+
   final GameLoadStepAction run;
 }
 
@@ -67,6 +73,7 @@ class GameLoadingContext {
   final GameLoadingCancellation cancellation;
   final Map<String, Object?> _values = {};
   final Map<String, GameLoadingStepException> _stepFailures = {};
+  final Set<String> _skippedSteps = {};
   bool _restoredFromSave = false;
 
   /// Failed steps configured with [GameLoadFailurePolicy.continuePipeline].
@@ -74,6 +81,11 @@ class GameLoadingContext {
       Map.unmodifiable(_stepFailures);
 
   GameLoadingStepException? failureForStep(String id) => _stepFailures[id];
+
+  /// IDs of steps skipped because their [GameLoadStep.shouldRun] was false.
+  Set<String> get skippedSteps => Set.unmodifiable(_skippedSteps);
+
+  bool wasStepSkipped(String id) => _skippedSteps.contains(id);
 
   /// Stores temporary output for another dependent step in this scene load.
   /// Values live only as long as this context and are not saved with the game.
@@ -245,6 +257,13 @@ class GameLoadingPipeline {
 
     Future<_StepResult> start(GameLoadStep step) async {
       context.cancellation.throwIfCancelled();
+      try {
+        if (step.shouldRun != null && !step.shouldRun!(context)) {
+          return _StepResult(step.id, skipped: true);
+        }
+      } catch (error, stackTrace) {
+        return _StepResult(step.id, error: error, stackTrace: stackTrace);
+      }
       final task = loadingController.begin(step.label);
       final removeCancellationListener = context.cancellation.addCancelListener(
         task.finish,
@@ -304,6 +323,7 @@ class GameLoadingPipeline {
       }
       final result = resultOrCancellation as _StepResult;
       running.remove(result.id);
+      if (result.skipped) context._skippedSteps.add(result.id);
       if (result.error != null) {
         if (result.error is GameLoadingCancelledException) {
           throw const GameLoadingCancelledException();
@@ -354,11 +374,17 @@ class GameLoadingStepException implements Exception {
 }
 
 class _StepResult {
-  const _StepResult(this.id, {this.error, this.stackTrace});
+  const _StepResult(
+    this.id, {
+    this.error,
+    this.stackTrace,
+    this.skipped = false,
+  });
 
   final String id;
   final Object? error;
   final StackTrace? stackTrace;
+  final bool skipped;
 }
 
 class _Cancelled {

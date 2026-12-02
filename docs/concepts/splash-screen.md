@@ -151,10 +151,11 @@ immediately when their own call supports cancellation.
 
 `Game.loadingMonitor` is a `ChangeNotifier` with a `steps` map keyed by stable
 step ID. Each immutable snapshot reports label, lifecycle state, progress,
-attempt number, elapsed time, and error. Elapsed time includes retry backoff.
-A custom `buildLoadingScreen` can listen to it to show parallel work and
-skipped, retried, or failed steps alongside the overall `Game.loadingProgress`
-bar.
+dependencies, weight, attempt number, elapsed time, and error. Elapsed time
+includes retry backoff. `weightedProgress` reports the pipeline's aggregate
+progress and `activeStepCount` counts running/retrying steps. A custom
+`buildLoadingScreen` can listen to it to show parallel work and skipped,
+retried, or failed steps alongside the overall `Game.loadingProgress` bar.
 
 ## Warm-up
 

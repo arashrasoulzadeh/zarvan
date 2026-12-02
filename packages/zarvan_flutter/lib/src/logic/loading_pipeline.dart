@@ -98,6 +98,8 @@ class GameLoadingStepSnapshot {
     required this.id,
     required this.label,
     required this.state,
+    this.dependsOn = const [],
+    this.weight = 1,
     this.progress = 0,
     this.attempt = 0,
     this.elapsed = Duration.zero,
@@ -107,6 +109,8 @@ class GameLoadingStepSnapshot {
   final String id;
   final String label;
   final GameLoadStepState state;
+  final List<String> dependsOn;
+  final double weight;
   final double progress;
   final int attempt;
   final Duration elapsed;
@@ -118,6 +122,29 @@ class GameLoadingMonitor extends ChangeNotifier {
   final Map<String, GameLoadingStepSnapshot> _steps = {};
 
   Map<String, GameLoadingStepSnapshot> get steps => Map.unmodifiable(_steps);
+
+  /// Weighted progress across steps in the current scene load, from 0 to 1.
+  double get weightedProgress {
+    if (_steps.isEmpty) return 0;
+    final totalWeight = _steps.values.fold<double>(
+      0,
+      (sum, step) => sum + step.weight,
+    );
+    if (totalWeight <= 0) return 0;
+    return _steps.values.fold<double>(
+          0,
+          (sum, step) => sum + step.weight * step.progress,
+        ) /
+        totalWeight;
+  }
+
+  int get activeStepCount => _steps.values
+      .where(
+        (step) =>
+            step.state == GameLoadStepState.running ||
+            step.state == GameLoadStepState.retrying,
+      )
+      .length;
 
   void reset() {
     if (_steps.isEmpty) return;
@@ -339,6 +366,8 @@ class GameLoadingPipeline {
         id: step.id,
         label: step.label,
         state: state,
+        dependsOn: List.unmodifiable(step.dependsOn),
+        weight: step.weight,
         progress: progress,
         attempt: attempt,
         elapsed: watches[step.id]?.elapsed ?? Duration.zero,
@@ -537,9 +566,11 @@ class GameLoadingPipeline {
           );
         }
         context._stepFailures[result.id] = failure;
+        progressById[result.id] = 1;
         updateStep(
           failedStep,
           GameLoadStepState.failed,
+          progress: 1,
           attempt: result.attempt,
           error: result.error,
         );

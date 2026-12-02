@@ -406,6 +406,9 @@ void main() {
       game.loadingMonitor.steps.values.map((step) => step.state),
       everyElement(GameLoadStepState.succeeded),
     );
+    expect(game.loadingMonitor.steps['scene']?.dependsOn, ['game']);
+    expect(game.loadingMonitor.weightedProgress, 1);
+    expect(game.loadingMonitor.activeStepCount, 0);
     await tester.pumpWidget(const SizedBox.shrink());
     game.loadingMonitor.dispose();
   });

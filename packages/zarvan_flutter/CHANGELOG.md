@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Loading monitor snapshots expose dependencies and weights; the monitor now
+  reports weighted pipeline progress and active step count.
+
 - Loading monitor snapshots now include elapsed time per step, including retry backoff.
 
 - Game exposes a live loading monitor with per-step state, progress, attempts,

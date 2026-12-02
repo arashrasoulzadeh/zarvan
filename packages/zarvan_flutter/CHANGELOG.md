@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Loading monitor distinguishes whole-pipeline success, failure, and cancellation.
+
 - Loading monitor snapshots expose dependencies and weights; the monitor now
   reports weighted pipeline progress and active step count.
 

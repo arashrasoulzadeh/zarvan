@@ -739,7 +739,7 @@ class _GameRunnerState extends State<GameRunner> with WidgetsBindingObserver {
         loadingController: _loadingController,
         onProgress: (fraction, label) =>
             progress.report(0.24 + 0.12 * fraction, 'Preparing: $label'),
-        onStepUpdate: widget.game.loadingMonitor.update,
+        monitor: widget.game.loadingMonitor,
       );
       scene.bindRestoringFromSave(context.restoredFromSave);
     }

@@ -92,6 +92,9 @@ enum GameLoadStepState {
   cancelled,
 }
 
+/// Lifecycle of the whole loading pipeline run.
+enum GameLoadingRunState { idle, running, succeeded, failed, cancelled }
+
 /// Immutable step status published by [GameLoadingPipeline].
 class GameLoadingStepSnapshot {
   const GameLoadingStepSnapshot({
@@ -120,8 +123,12 @@ class GameLoadingStepSnapshot {
 /// Observable state for all steps in the most recent scene load.
 class GameLoadingMonitor extends ChangeNotifier {
   final Map<String, GameLoadingStepSnapshot> _steps = {};
+  GameLoadingRunState _state = GameLoadingRunState.idle;
+  Object? _error;
 
   Map<String, GameLoadingStepSnapshot> get steps => Map.unmodifiable(_steps);
+  GameLoadingRunState get state => _state;
+  Object? get error => _error;
 
   /// Weighted progress across steps in the current scene load, from 0 to 1.
   double get weightedProgress {
@@ -147,8 +154,38 @@ class GameLoadingMonitor extends ChangeNotifier {
       .length;
 
   void reset() {
-    if (_steps.isEmpty) return;
+    if (_steps.isEmpty &&
+        _state == GameLoadingRunState.idle &&
+        _error == null) {
+      return;
+    }
     _steps.clear();
+    _state = GameLoadingRunState.idle;
+    _error = null;
+    notifyListeners();
+  }
+
+  void begin() {
+    _steps.clear();
+    _state = GameLoadingRunState.running;
+    _error = null;
+    notifyListeners();
+  }
+
+  void complete() => _setRunState(GameLoadingRunState.succeeded);
+
+  void fail(Object error) {
+    _error = error;
+    _setRunState(GameLoadingRunState.failed);
+  }
+
+  void cancel([Object? error]) {
+    _error = error;
+    _setRunState(GameLoadingRunState.cancelled);
+  }
+
+  void _setRunState(GameLoadingRunState value) {
+    _state = value;
     notifyListeners();
   }
 
@@ -286,6 +323,36 @@ class GameLoadingPipeline {
   final int maxParallelSteps;
 
   Future<void> run({
+    required List<GameLoadStep> steps,
+    required GameLoadingContext context,
+    required LoadingController loadingController,
+    void Function(double fraction, String label)? onProgress,
+    void Function(GameLoadingStepSnapshot snapshot)? onStepUpdate,
+    GameLoadingMonitor? monitor,
+  }) async {
+    monitor?.begin();
+    try {
+      await _run(
+        steps: steps,
+        context: context,
+        loadingController: loadingController,
+        onProgress: onProgress,
+        onStepUpdate: (snapshot) {
+          monitor?.update(snapshot);
+          onStepUpdate?.call(snapshot);
+        },
+      );
+      monitor?.complete();
+    } on GameLoadingCancelledException catch (error) {
+      monitor?.cancel(error);
+      rethrow;
+    } catch (error) {
+      monitor?.fail(error);
+      rethrow;
+    }
+  }
+
+  Future<void> _run({
     required List<GameLoadStep> steps,
     required GameLoadingContext context,
     required LoadingController loadingController,

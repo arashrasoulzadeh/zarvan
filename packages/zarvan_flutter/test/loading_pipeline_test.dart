@@ -15,6 +15,7 @@ void main() {
       final secondGate = Completer<void>();
       final dependentGate = Completer<void>();
       final loading = LoadingController(enabled: false);
+      final monitor = GameLoadingMonitor();
       final pipeline = GameLoadingPipeline(maxParallelSteps: 2);
       final context = _context();
       final reportedProgress = <double>[];
@@ -52,6 +53,7 @@ void main() {
         context: context,
         loadingController: loading,
         onProgress: (fraction, label) => reportedProgress.add(fraction),
+        monitor: monitor,
       );
 
       await Future<void>.delayed(Duration.zero);
@@ -64,9 +66,12 @@ void main() {
       await future;
       expect(loading.activeCount, 0);
       expect(reportedProgress.last, 1);
+      expect(monitor.state, GameLoadingRunState.succeeded);
+      expect(monitor.error, isNull);
 
       context.network.dispose();
       loading.dispose();
+      monitor.dispose();
     },
   );
 
@@ -75,6 +80,7 @@ void main() {
     () async {
       final loading = LoadingController(enabled: false);
       final context = _context();
+      final monitor = GameLoadingMonitor();
       var dependentStarted = false;
 
       await expectLater(
@@ -96,6 +102,7 @@ void main() {
           ],
           context: context,
           loadingController: loading,
+          monitor: monitor,
         ),
         throwsA(
           isA<GameLoadingStepException>()
@@ -106,8 +113,11 @@ void main() {
 
       expect(dependentStarted, isFalse);
       expect(loading.activeCount, 0);
+      expect(monitor.state, GameLoadingRunState.failed);
+      expect(monitor.error, isA<GameLoadingStepException>());
       context.network.dispose();
       loading.dispose();
+      monitor.dispose();
     },
   );
 
@@ -215,7 +225,7 @@ void main() {
       ],
       context: context,
       loadingController: loading,
-      onStepUpdate: monitor.update,
+      monitor: monitor,
     );
 
     expect(dependentObservedFailure, isTrue);
@@ -225,6 +235,7 @@ void main() {
       monitor.steps['load-current-level']?.state,
       GameLoadStepState.succeeded,
     );
+    expect(monitor.state, GameLoadingRunState.succeeded);
     expect(loading.activeCount, 0);
     context.network.dispose();
     loading.dispose();
@@ -306,7 +317,7 @@ void main() {
       ],
       context: context,
       loadingController: loading,
-      onStepUpdate: monitor.update,
+      monitor: monitor,
     );
 
     expect(conditionalRan, isFalse);
@@ -375,7 +386,7 @@ void main() {
       ],
       context: context,
       loadingController: loading,
-      onStepUpdate: monitor.update,
+      monitor: monitor,
     );
     await started.future;
     context.cancellation.cancel();
@@ -383,6 +394,7 @@ void main() {
     await expectLater(run, throwsA(isA<GameLoadingCancelledException>()));
     expect(loading.activeCount, 0);
     expect(monitor.steps['remote-data']?.state, GameLoadStepState.cancelled);
+    expect(monitor.state, GameLoadingRunState.cancelled);
     context.network.dispose();
     loading.dispose();
     monitor.dispose();
@@ -402,6 +414,7 @@ void main() {
 
     expect(order, ['game-step', 'scene-step', 'populate']);
     expect(game.loadingMonitor.steps.keys, ['game', 'scene']);
+    expect(game.loadingMonitor.state, GameLoadingRunState.succeeded);
     expect(
       game.loadingMonitor.steps.values.map((step) => step.state),
       everyElement(GameLoadStepState.succeeded),

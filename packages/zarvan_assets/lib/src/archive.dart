@@ -107,7 +107,15 @@ class ZarvanAssetArchive {
     if (version != formatVersion) {
       throw FormatException('Unsupported .zarvanasset version: $version.');
     }
-    final indexLength = view.getUint64(12, Endian.little);
+    // `ByteData.getUint64` is unsupported by dart2js. The archive is already
+    // held in a Uint8List, whose practical size is below 4 GiB on web, so a
+    // non-zero high word cannot describe a valid in-memory web archive.
+    final indexLengthLow = view.getUint32(12, Endian.little);
+    final indexLengthHigh = view.getUint32(16, Endian.little);
+    if (indexLengthHigh != 0) {
+      throw const FormatException('Archive index is too large to load.');
+    }
+    final indexLength = indexLengthLow;
     if (indexLength > data.length - 20)
       throw const FormatException('Truncated archive index.');
     final indexStart = 20;
@@ -171,7 +179,24 @@ class ZarvanAssetArchive {
     final entry = entries[name];
     if (entry == null)
       throw StateError('Asset "$name" is not in this archive.');
-    final stored = _bytes.sublist(entry.offset, entry.offset + entry.size);
+    return decodeEntry(entry, storedBytes(name));
+  }
+
+  /// Returns the selected compressed payload for a platform worker.
+  Uint8List storedBytes(String name) {
+    final entry = entries[name];
+    if (entry == null)
+      throw StateError('Asset "$name" is not in this archive.');
+    return Uint8List.fromList(
+      _bytes.sublist(entry.offset, entry.offset + entry.size),
+    );
+  }
+
+  /// Decompresses and verifies one stored payload using its index metadata.
+  static Uint8List decodeEntry(ZarvanAssetEntry entry, List<int> stored) {
+    if (stored.length != entry.size) {
+      throw FormatException('Stored size mismatch for asset "${entry.name}".');
+    }
     final result = Uint8List.fromList(
       entry.compression == 'zlib'
           ? ZLibDecoder().decodeBytes(
@@ -183,7 +208,9 @@ class ZarvanAssetArchive {
     );
     if (result.length != entry.uncompressedSize ||
         sha256.convert(result).toString() != entry.sha256) {
-      throw FormatException('Integrity check failed for asset "$name".');
+      throw FormatException(
+        'Integrity check failed for asset "${entry.name}".',
+      );
     }
     return result;
   }

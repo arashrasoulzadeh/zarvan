@@ -3,6 +3,9 @@ import 'dart:convert';
 import 'package:flutter/services.dart';
 import 'package:zarvan_assets/zarvan_assets_runtime.dart';
 
+import 'asset_worker.dart';
+import 'loading_controller.dart';
+
 /// Reads assets from indexed ZARVAN packs and falls back to the app bundle.
 /// A project without the catalog keeps its legacy loose-asset behavior.
 class ZarvanPackAssetBundle extends CachingAssetBundle {
@@ -12,19 +15,26 @@ class ZarvanPackAssetBundle extends CachingAssetBundle {
     this._assetPackIds,
     this._archives,
     this._scenePackId,
+    this._worker,
+    this._loadingController,
   );
 
   static const String defaultCatalogPath = 'assets/packs/catalog.json';
+  static const int maxCachedLazyPacks = 4;
   final AssetBundle baseBundle;
   final Map<String, String> _packs;
   final Map<String, String> _assetPackIds;
   final Map<String, Future<ZarvanAssetArchive>> _archives;
   final String? _scenePackId;
+  final ZarvanAssetWorker _worker;
+  final LoadingController? _loadingController;
 
   /// Returns null only when the catalog is absent, preserving old projects.
   static Future<ZarvanPackAssetBundle?> tryLoad(
     AssetBundle baseBundle, {
     String catalogPath = defaultCatalogPath,
+    ZarvanAssetWorker? worker,
+    LoadingController? loadingController,
   }) async {
     final Uint8List bytes;
     try {
@@ -60,47 +70,104 @@ class ZarvanPackAssetBundle extends CachingAssetBundle {
       Map.unmodifiable(assets),
       {},
       null,
+      worker ?? createPlatformZarvanAssetWorker(),
+      loadingController,
     );
   }
 
   /// Creates a scene-scoped bundle while sharing already opened packs.
-  Future<ZarvanPackAssetBundle> forScene(String? sceneId) async {
+  Future<ZarvanPackAssetBundle> forScene(
+    String? sceneId, {
+    void Function(String label)? onProgress,
+  }) async {
     final packId = sceneId == null ? null : 'scene:$sceneId';
     if (packId != null && !_packs.containsKey(packId)) {
       throw StateError(
         'No ZARVAN asset pack is configured for scene "$sceneId".',
       );
     }
-    await _loadPack('shared');
-    if (packId != null) await _loadPack(packId);
+    onProgress?.call('Opening shared asset pack');
+    await _loadPack('shared', onProgress: onProgress);
+    if (packId != null) {
+      onProgress?.call('Opening scene asset pack');
+      await _loadPack(packId, onProgress: onProgress);
+    }
     return ZarvanPackAssetBundle._(
       baseBundle,
       _packs,
       _assetPackIds,
       _archives,
       packId,
+      _worker,
+      _loadingController,
     );
   }
 
   @override
   Future<ByteData> load(String key) async {
     final packId = _assetPackIds[key];
-    if (packId == null || (packId != 'shared' && packId != _scenePackId)) {
+    if (packId == null ||
+        (packId != 'shared' &&
+            packId != _scenePackId &&
+            !packId.startsWith('group:'))) {
       return baseBundle.load(key);
     }
-    final archive = await _loadPack(packId);
-    final data = archive.read(key);
-    return ByteData.sublistView(data);
+    final loadAsset = () async {
+      final archive = await _loadPack(packId);
+      final metadata = archive.entries[key]!;
+      final data = await _worker.runBytes(
+        archive.storedBytes(key),
+        metadata,
+        _decodePackedAssetEntry,
+      );
+      return ByteData.sublistView(data);
+    };
+    final tracker = _loadingController;
+    return tracker == null
+        ? loadAsset()
+        : tracker.track('Loading asset', loadAsset);
   }
 
-  Future<ZarvanAssetArchive> _loadPack(String id) =>
-      _archives.putIfAbsent(id, () async {
-        final path = _packs[id];
-        if (path == null) throw StateError('Missing ZARVAN pack "$id".');
-        final bytes = _bytesOf(await baseBundle.load(path));
-        return ZarvanAssetArchive.open(bytes);
-      });
+  Future<ZarvanAssetArchive> _loadPack(
+    String id, {
+    void Function(String label)? onProgress,
+  }) {
+    final cached = _archives.remove(id);
+    if (cached != null) {
+      _archives[id] = cached;
+      return cached;
+    }
+    final future = () async {
+      final path = _packs[id];
+      if (path == null) throw StateError('Missing ZARVAN asset pack "$id".');
+      onProgress?.call('Fetching $id asset pack');
+      final bytes = _bytesOf(await baseBundle.load(path));
+      onProgress?.call('Validating $id asset pack');
+      // Opening reads only the small index; image payload decompression and
+      // integrity checks still go through the asset worker on demand.
+      final archive = ZarvanAssetArchive.open(bytes);
+      onProgress?.call('Loaded $id asset pack');
+      return archive;
+    }();
+    _archives[id] = future;
+    _trimLazyPacks();
+    return future;
+  }
+
+  void _trimLazyPacks() {
+    final lazyIds = _archives.keys
+        .where((id) => id.startsWith('group:'))
+        .toList();
+    while (lazyIds.length > maxCachedLazyPacks) {
+      _archives.remove(lazyIds.removeAt(0));
+    }
+  }
 }
 
 Uint8List _bytesOf(ByteData data) =>
     data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
+
+Uint8List _decodePackedAssetEntry(
+  Uint8List stored,
+  ZarvanAssetEntry metadata,
+) => ZarvanAssetArchive.decodeEntry(metadata, stored);

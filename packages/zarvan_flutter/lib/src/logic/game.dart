@@ -10,6 +10,8 @@ import 'package:flutter/scheduler.dart' show SchedulerBinding;
 import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
 import 'package:flutter/services.dart' show AssetBundle, FontLoader, rootBundle;
 import 'zarvan_asset_bundle.dart';
+import 'loading_controller.dart';
+import 'game_network.dart';
 
 import '../rendering/camera.dart';
 import '../rendering/engine_warmup.dart';
@@ -21,6 +23,7 @@ import '../rendering/viewport.dart';
 import 'game_config.dart';
 import '../input/input.dart';
 import '../ui/splash_screen.dart';
+import '../ui/loading_overlay.dart';
 import '../input/on_screen_controls.dart';
 import '../register_components.dart';
 import 'scene.dart';
@@ -35,6 +38,17 @@ import '../rendering/sprite_atlas.dart';
 /// orientation, asset loading, app-lifecycle pause/resume, scene
 /// switching, and the render loop; you only define *what* the game is.
 abstract class Game {
+  Game({GameNetwork? network}) : _network = network;
+
+  GameNetwork? _network;
+
+  /// Shared HTTP transport for this game's scenes and compatible SDKs.
+  ///
+  /// `network.getClient()` returns a standard `package:http` client. Requests
+  /// remain background work by default; pass `loadingLabel` or use
+  /// `network.withLoading` when a wait should show the loading overlay.
+  GameNetwork get network => _network ??= GameNetwork();
+
   GameConfig get config;
 
   /// The `Scene` (level/room) `GameRunner` loads first. A game with
@@ -187,6 +201,9 @@ class GameRunner extends StatefulWidget {
 
 class _GameRunnerState extends State<GameRunner> with WidgetsBindingObserver {
   final SceneController _sceneController = SceneController();
+  final LoadingController _loadingController = LoadingController(
+    enabled: false,
+  );
   late final GameState _gameState;
   late Future<_LoadedGame> _future;
   bool _paused = false;
@@ -221,6 +238,7 @@ class _GameRunnerState extends State<GameRunner> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    widget.game.network.bindLoadingController(_loadingController);
     widget.game.config.applyOrientation();
     widget.game.config.applyFullscreen();
     _sceneController.attach(
@@ -254,10 +272,10 @@ class _GameRunnerState extends State<GameRunner> with WidgetsBindingObserver {
   /// The first load, held on the splash for `SplashConfig.minDuration`.
   Future<_LoadedGame> _loadInitial(Scene scene) async {
     final hold = widget.game.splash.minDuration;
-    if (hold == Duration.zero) return _load(scene);
-    final minimum = Future<void>.delayed(hold);
+    final minimum = hold == Duration.zero ? null : Future<void>.delayed(hold);
     final loaded = await _load(scene);
-    await minimum;
+    _loadingController.enabled = true;
+    if (minimum != null) await minimum;
     _mark('splash-held');
     return loaded;
   }
@@ -270,8 +288,12 @@ class _GameRunnerState extends State<GameRunner> with WidgetsBindingObserver {
   void _loadScene(Scene next) {
     final outgoing = _future;
     final dropped = List<_LoadedGame>.of(_overlays);
+    final incoming = _loadingController.track(
+      'Loading scene',
+      () => _load(next),
+    );
     setState(() {
-      _future = _load(next);
+      _future = incoming;
       _overlays.clear();
     });
     for (final overlay in dropped.reversed) {
@@ -282,8 +304,12 @@ class _GameRunnerState extends State<GameRunner> with WidgetsBindingObserver {
 
   void _pushScene(Scene next) {
     _suspended.add((_future, List.of(_overlays)));
+    final incoming = _loadingController.track(
+      'Loading scene',
+      () => _load(next),
+    );
     setState(() {
-      _future = _load(next);
+      _future = incoming;
       _overlays.clear();
     });
   }
@@ -452,7 +478,10 @@ class _GameRunnerState extends State<GameRunner> with WidgetsBindingObserver {
   /// behind `SceneController.pushOverlay`'s "pause without losing
   /// state" contract.
   Future<void> _pushOverlay(Scene overlay) async {
-    final loaded = await _load(overlay);
+    final loaded = await _loadingController.track(
+      'Loading scene',
+      () => _load(overlay),
+    );
     if (!mounted) return;
     setState(() => _overlays.add(loaded));
   }
@@ -584,6 +613,8 @@ class _GameRunnerState extends State<GameRunner> with WidgetsBindingObserver {
   /// entities, a class of bug a fresh `World` rules out entirely.
   Future<_LoadedGame> _load(Scene scene) async {
     final progress = widget.game.loadingProgress;
+    scene.bindLoadingController(_loadingController);
+    scene.bindNetwork(widget.game.network);
     progress.report(0.05, 'Preparing');
     await _ensureDefaultFontLoaded();
     _mark('font');
@@ -595,18 +626,28 @@ class _GameRunnerState extends State<GameRunner> with WidgetsBindingObserver {
     registerCoreComponents(world);
     registerFlutterComponents(world);
     world.addSystem(SceneTransitionSystem());
+    progress.report(0.16, 'Loading asset packs');
     final customAssetBundle = await scene.createAssetBundle(rootBundle);
     if (customAssetBundle != null) {
       scene.bindAssetBundle(customAssetBundle);
     } else if (scene.assetPackSceneId != null) {
-      _zarvanPackBundleFuture ??= ZarvanPackAssetBundle.tryLoad(rootBundle);
+      progress.report(0.18, 'Reading asset catalog');
+      _zarvanPackBundleFuture ??= ZarvanPackAssetBundle.tryLoad(
+        rootBundle,
+        loadingController: _loadingController,
+      );
       final packedAssets = await _zarvanPackBundleFuture!;
       if (packedAssets != null) {
+        progress.report(0.21, 'Opening scene assets');
         scene.bindAssetBundle(
-          await packedAssets.forScene(scene.assetPackSceneId),
+          await packedAssets.forScene(
+            scene.assetPackSceneId,
+            onProgress: (label) => progress.report(0.22, label),
+          ),
         );
       }
     }
+    progress.report(0.24, 'Building scene');
     await scene.populate(world, _sceneController, _gameState);
     _mark('populate');
 
@@ -692,6 +733,8 @@ class _GameRunnerState extends State<GameRunner> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _loadingController.dispose();
+    widget.game.network.dispose();
     _unlockTimer?.cancel();
     _timings.stop();
     final active = _snapshotTransition;
@@ -704,6 +747,35 @@ class _GameRunnerState extends State<GameRunner> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _loadingController,
+      builder: (context, _) {
+        final loading = _loadingController.isVisible;
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            _buildGameContent(context, loading: loading),
+            Positioned.fill(
+              child: IgnorePointer(
+                ignoring: !loading,
+                child: AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 140),
+                  child: loading
+                      ? LoadingOverlay(
+                          key: const ValueKey('zarvan-loading'),
+                          controller: _loadingController,
+                        )
+                      : const SizedBox.expand(key: ValueKey('zarvan-idle')),
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _buildGameContent(BuildContext context, {required bool loading}) {
     return FutureBuilder<_LoadedGame>(
       future: _future,
       builder: (context, snapshot) {
@@ -751,7 +823,7 @@ class _GameRunnerState extends State<GameRunner> with WidgetsBindingObserver {
             colorblindMode: widget.game.colorblindMode,
             viewportConfig: widget.game.viewportConfig,
             autoGpuShadows: widget.game.autoGpuShadows,
-            paused: _paused || overlay != null,
+            paused: _paused || overlay != null || loading,
             // Forced off in a real release build regardless of what
             // game_config.json says -- these are debugging aids, not
             // something a shipped build should ever be able to leak
@@ -783,14 +855,14 @@ class _GameRunnerState extends State<GameRunner> with WidgetsBindingObserver {
             // No taps while an overlay is up -- it alone should be
             // interactive, so the paused scene underneath can't be
             // accidentally poked through it.
-            onWorldTap: overlay == null
+            onWorldTap: overlay == null && !loading
                 ? (worldPosition) => loaded.scene.handleTap(
                     loaded.world,
                     _sceneController,
                     worldPosition,
                   )
                 : null,
-            onWorldPointerDown: overlay == null
+            onWorldPointerDown: overlay == null && !loading
                 ? (worldPosition) => loaded.scene.handlePointerDown(
                     loaded.world,
                     _sceneController,
@@ -798,7 +870,7 @@ class _GameRunnerState extends State<GameRunner> with WidgetsBindingObserver {
                     worldPosition.dy,
                   )
                 : null,
-            onWorldDrag: overlay == null
+            onWorldDrag: overlay == null && !loading
                 ? (start, delta, ended) => loaded.scene.handleDrag(
                     loaded.world,
                     _sceneController,
@@ -820,6 +892,7 @@ class _GameRunnerState extends State<GameRunner> with WidgetsBindingObserver {
         // — a menu is tap-driven, not movement/action-driven).
         final showControls =
             controller != null &&
+            !loading &&
             _shouldShowOnScreenControls() &&
             overlay == null &&
             loaded.scene.showOnScreenControls;
@@ -897,7 +970,7 @@ class _GameRunnerState extends State<GameRunner> with WidgetsBindingObserver {
         final shown = children.length == 1
             ? engineView
             : Stack(children: children);
-        return AbsorbPointer(absorbing: _inputLocked, child: shown);
+        return AbsorbPointer(absorbing: _inputLocked || loading, child: shown);
       },
     );
   }

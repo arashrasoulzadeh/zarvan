@@ -8,6 +8,8 @@ import '../rendering/camera.dart';
 import '../rendering/sprite_atlas.dart';
 import 'scene_transition.dart';
 import 'game_flow.dart';
+import 'loading_controller.dart';
+import 'game_network.dart';
 
 /// One level/room a `Game` can be showing. `GameRunner` builds a fresh
 /// `World` per scene (not a bulk-clear of the previous one, so no
@@ -22,6 +24,8 @@ import 'game_flow.dart';
 /// from a collision handler or `Behavior` registered there) to switch.
 abstract class Scene {
   AssetBundle? _assetBundle;
+  LoadingController? _loadingController;
+  GameNetwork? _network;
 
   /// Stable ID used to select this scene's `.zarvanasset` pack. Null keeps
   /// the project's loose-asset behavior and still permits shared pack assets.
@@ -37,6 +41,32 @@ abstract class Scene {
   /// Supplies a custom asset source, for example a remote pack bundle.
   /// Return null to use the engine's local pack catalog or loose assets.
   Future<AssetBundle?> createAssetBundle(AssetBundle fallback) async => null;
+
+  /// Loading tracker installed by [GameRunner] before this scene is prepared.
+  /// Use [withLoading] for scene-owned asynchronous work after entry.
+  LoadingController? get loadingController => _loadingController;
+
+  /// Game-scoped network service shared across scene switches.
+  GameNetwork get network =>
+      _network ??
+      (throw StateError(
+        'Scene.network is available after GameRunner attaches the scene.',
+      ));
+
+  /// Installed by `GameRunner` before [populate].
+  void bindNetwork(GameNetwork network) => _network = network;
+
+  /// Tracks a later asynchronous operation so a slow task can show the shared
+  /// loading overlay. Calls made before this scene is attached run normally.
+  Future<T> withLoading<T>(String label, Future<T> Function() work) {
+    final controller = _loadingController;
+    return controller == null ? work() : controller.track(label, work);
+  }
+
+  /// Installed by [GameRunner] before [createAssetBundle] and [populate].
+  void bindLoadingController(LoadingController controller) {
+    _loadingController = controller;
+  }
 
   /// The rules/lifecycle flow that owns this scene. Visual scenes may be
   /// shared by multiple flows without sharing their progression policy.

@@ -202,3 +202,53 @@ Full rooms are hidden, a room vanishes when its host's connection ends (so a cra
 creator can change or close it, and sizes and counts are capped. The lobby does not relay traffic or get through
 NAT: hosts must be reachable (a server or a forwarded port), and it has no accounts. Protect it with the same
 `wss://` and, if needed, your own token check in front of `accept`.
+
+## Game HTTP client and loading
+
+The multiplayer interfaces above are transport-agnostic. Separately,
+`zarvan_flutter` exposes `Game.network` and `Scene.network` for HTTP APIs,
+downloads, and SDKs that accept `package:http`'s `http.Client`. All scenes of a
+game share the same underlying transport, including while
+`Scene.createAssetBundle` runs.
+
+```dart
+class AccountScene extends Scene {
+  late final AccountSdk account;
+
+  @override
+  Future<void> populate(World world, SceneController scenes, GameState state) async {
+    account = AccountSdk(client: network.getClient());
+    // Build the scene as usual.
+  }
+}
+```
+
+`getClient()` returns an ordinary `http.Client`. Each client view shares the
+game transport; closing a view does not close the transport. `GameRunner` closes
+the transport it created when the game is disposed. A client injected into
+`GameNetwork` remains owned by its caller.
+
+Network requests are background work by default. Give the client a label when a
+request should keep the shared loading overlay active until its response body is
+read:
+
+```dart
+final client = network.getClient(loadingLabel: 'Checking for updates');
+final updates = UpdateSdk(client: client);
+```
+
+The overlay appears only when tracked work lasts beyond the normal 100 ms delay.
+When a larger SDK operation does additional work after receiving the response,
+track the complete operation instead:
+
+```dart
+final account = await network.withLoading(
+  'Signing in',
+  () => accountSdk.signIn(email, password),
+);
+```
+
+Scene changes, scene overlays, and local or remote packed-asset reads already
+share the engine's loading controller. Other game-owned asynchronous work can
+use `Scene.withLoading` or `loadingController.begin(...)`. The
+[loading guide](splash-screen.md) describes the overlay and worker lifecycle.

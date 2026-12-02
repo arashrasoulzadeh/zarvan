@@ -47,6 +47,26 @@ The footer shows `ZARVAN_COMMIT`, a compile-time define:
 Progress is reported by `GameRunner`: preparing, world, assets (per asset when
 the scene calls `reportAssetProgress(done, total)`), warming up, ready.
 
+## Scene loading overlay
+
+After the first scene has loaded, `GameRunner` tracks scene changes, scene
+overlays, local packed-asset reads, and remote asset-pack work. If tracked work
+lasts longer than 100 ms, a blurred dark overlay appears over the current game
+with its active label and progress when available. Short work does not flash an
+overlay. The running scene is paused and input is blocked while it is visible.
+
+Game-owned asynchronous work outside those engine paths is opt-in. In a
+`Scene`, use `withLoading('Saving', saveGame)` or call
+`loadingController.begin('Uploading')` and finish the returned task when the
+operation ends. That lets the engine combine concurrent work into one overlay.
+The controller and overlay are managed by `GameRunner`; a game does not need
+to add a widget or worker thread itself.
+
+Native asset archive verification and decompression run through the platform
+worker in a Dart isolate. The worker boundary is platform-neutral; Web currently
+uses its inline implementation. See [shared networking](networking.md) for
+network requests and SDK operations that need the same loading behavior.
+
 ## Warm-up
 
 After the world is populated and before the first frame, the engine warms what

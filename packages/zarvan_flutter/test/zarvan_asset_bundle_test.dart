@@ -12,9 +12,11 @@ import 'package:zarvan_flutter/zarvan_flutter.dart';
 class _Bundle extends CachingAssetBundle {
   _Bundle(this.files);
   final Map<String, List<int>> files;
+  final loads = <String>[];
 
   @override
   Future<ByteData> load(String key) async {
+    loads.add(key);
     final bytes = files[key];
     if (bytes == null) throw FlutterError('missing $key');
     return ByteData.sublistView(Uint8List.fromList(bytes));
@@ -31,6 +33,9 @@ void main() {
       final roomPack = ZarvanAssetArchive.encode({
         'assets/room.json': [2],
       });
+      final birdPack = ZarvanAssetArchive.encode({
+        'assets/birds.json': [4],
+      });
       final source = _Bundle({
         'assets/packs/catalog.json': utf8.encode(
           jsonEncode({
@@ -38,22 +43,31 @@ void main() {
             'packs': {
               'shared': 'assets/packs/shared.zarvanasset',
               'scene:room': 'assets/packs/room.zarvanasset',
+              'group:birds': 'assets/packs/groups/birds.zarvanasset',
             },
             'assets': {
               'assets/shared.json': 'shared',
               'assets/room.json': 'scene:room',
+              'assets/birds.json': 'group:birds',
             },
           }),
         ),
         'assets/packs/shared.zarvanasset': sharedPack,
         'assets/packs/room.zarvanasset': roomPack,
+        'assets/packs/groups/birds.zarvanasset': birdPack,
         'assets/loose.json': [3],
       });
 
       final root = await ZarvanPackAssetBundle.tryLoad(source);
       final bundle = await root!.forScene('room');
+      expect(
+        source.loads,
+        isNot(contains('assets/packs/groups/birds.zarvanasset')),
+      );
       expect((await bundle.load('assets/shared.json')).getUint8(0), 1);
       expect((await bundle.load('assets/room.json')).getUint8(0), 2);
+      expect((await bundle.load('assets/birds.json')).getUint8(0), 4);
+      expect(source.loads, contains('assets/packs/groups/birds.zarvanasset'));
       expect((await bundle.load('assets/loose.json')).getUint8(0), 3);
     },
   );

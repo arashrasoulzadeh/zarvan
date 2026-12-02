@@ -4,6 +4,7 @@ import 'package:crypto/crypto.dart';
 
 import 'archive.dart';
 import 'remote_manifest.dart';
+import 'worker.dart';
 
 /// Fetches a byte range from a remote pack URL. Returned bytes must match the
 /// requested range length; HTTP adapters should validate status and range.
@@ -45,6 +46,7 @@ class ZarvanRemotePackClient {
     required this.manifestUri,
     required this.fetchRange,
     required this.cache,
+    this.worker = const InlineZarvanAssetWorker(),
     this.maxParallelChunks = 4,
     this.onChunkProgress,
   }) {
@@ -57,6 +59,7 @@ class ZarvanRemotePackClient {
   final Uri manifestUri;
   final ZarvanPackRangeFetcher fetchRange;
   final ZarvanAssetPackCache cache;
+  final ZarvanAssetWorker worker;
   final int maxParallelChunks;
   final void Function(String packId, int complete, int total)? onChunkProgress;
   final Map<String, Future<ZarvanAssetArchive>> _archives = {};
@@ -98,11 +101,6 @@ class ZarvanRemotePackClient {
               chunk,
               packId,
             );
-            if (!_validChunk(data, chunk)) {
-              throw FormatException(
-                'Cached chunk metadata conflicts for "$packId" at ${chunk.offset}.',
-              );
-            }
             chunks[index] = data;
             completed++;
             onChunkProgress?.call(packId, completed, descriptor.chunks.length);
@@ -114,12 +112,11 @@ class ZarvanRemotePackClient {
       output.add(chunk!);
     }
     final bytes = output.takeBytes();
-    if (bytes.length != descriptor.size ||
-        sha256.convert(bytes).toString() != descriptor.sha256) {
-      throw FormatException(
-        'Remote pack integrity check failed for "$packId".',
-      );
-    }
+    await worker.runBytes(
+      bytes,
+      (size: descriptor.size, hash: descriptor.sha256, id: packId),
+      _verifyPackBytes,
+    );
     return ZarvanAssetArchive.open(bytes);
   }
 
@@ -130,7 +127,7 @@ class ZarvanRemotePackClient {
     String packId,
   ) async {
     var data = await cache.read(chunk.sha256);
-    if (data != null && _validChunk(data, chunk)) return data;
+    if (data != null && await _isValidChunk(data, chunk)) return data;
     if (data != null) await cache.remove(chunk.sha256);
     final downloaded = await fetchRange(
       uri,
@@ -138,7 +135,7 @@ class ZarvanRemotePackClient {
       chunk.length,
       totalSize,
     );
-    if (!_validChunk(downloaded, chunk)) {
+    if (!await _isValidChunk(downloaded, chunk)) {
       throw FormatException(
         'Remote chunk integrity check failed for "$packId" at ${chunk.offset}.',
       );
@@ -165,8 +162,30 @@ class ZarvanRemotePackClient {
       rethrow;
     }
   }
+
+  Future<bool> _isValidChunk(List<int> bytes, ZarvanRemotePackChunk chunk) =>
+      worker.runBytes(
+        Uint8List.fromList(bytes),
+        chunk,
+        _verifyChunkBytes,
+      );
 }
 
 bool _validChunk(List<int> bytes, ZarvanRemotePackChunk chunk) =>
     bytes.length == chunk.length &&
     sha256.convert(bytes).toString() == chunk.sha256;
+
+bool _verifyChunkBytes(Uint8List bytes, ZarvanRemotePackChunk chunk) =>
+    _validChunk(bytes, chunk);
+
+typedef _PackValidationMessage = ({int size, String hash, String id});
+
+bool _verifyPackBytes(Uint8List bytes, _PackValidationMessage message) {
+  if (bytes.length != message.size ||
+      sha256.convert(bytes).toString() != message.hash) {
+    throw FormatException(
+      'Remote pack integrity check failed for "${message.id}".',
+    );
+  }
+  return true;
+}

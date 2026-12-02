@@ -2,6 +2,9 @@ import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:zarvan_assets/zarvan_assets_runtime.dart';
 
+import 'asset_worker.dart';
+import 'loading_controller.dart';
+
 /// Downloads indexed packs over HTTP range requests and falls back to a base
 /// Flutter bundle for unmapped assets. Inject a persistent cache for offline
 /// reuse; [MemoryZarvanAssetPackCache] is the web-safe default.
@@ -12,6 +15,9 @@ class ZarvanRemoteAssetBundle extends CachingAssetBundle {
     required this.manifest,
     required this.client,
     required this.cache,
+    required this.worker,
+    required this.loadingController,
+    required this.remoteLoadingState,
     required ZarvanRemotePackClient packClient,
     required String? scenePackId,
     required _HttpClientOwner clientOwner,
@@ -24,16 +30,23 @@ class ZarvanRemoteAssetBundle extends CachingAssetBundle {
   final ZarvanRemoteAssetManifest manifest;
   final http.Client client;
   final ZarvanAssetPackCache cache;
+  final ZarvanAssetWorker worker;
+  final LoadingController? loadingController;
+  final _RemoteLoadingState remoteLoadingState;
   final ZarvanRemotePackClient _packClient;
   final String? _scenePackId;
   final _HttpClientOwner _clientOwner;
 
   /// Fetches the newest remote manifest. On failure, [fallbackManifestJson]
   /// may supply a last-known-good manifest; chunk bytes remain in [cache].
+  /// Pass a scene's [LoadingController] to show slow asset work in the shared
+  /// delayed loading overlay.
   static Future<ZarvanRemoteAssetBundle> fromUri({
     required Uri manifestUri,
     required AssetBundle baseBundle,
     ZarvanAssetPackCache? cache,
+    ZarvanAssetWorker? worker,
+    LoadingController? loadingController,
     http.Client? client,
     int maxParallelChunks = 4,
     String? fallbackManifestJson,
@@ -58,13 +71,19 @@ class ZarvanRemoteAssetBundle extends CachingAssetBundle {
     }
     final parsed = ZarvanRemoteAssetManifest.fromJson(manifestJson);
     final actualCache = cache ?? MemoryZarvanAssetPackCache();
+    final actualWorker = worker ?? createPlatformZarvanAssetWorker();
     final fullResponses = <String, Uint8List>{};
+    final remoteLoadingState = _RemoteLoadingState();
     final packClient = ZarvanRemotePackClient(
       manifest: parsed,
       manifestUri: manifestUri,
       cache: actualCache,
+      worker: actualWorker,
       maxParallelChunks: maxParallelChunks,
-      onChunkProgress: onChunkProgress,
+      onChunkProgress: (packId, complete, total) {
+        onChunkProgress?.call(packId, complete, total);
+        remoteLoadingState.report(packId, complete, total);
+      },
       fetchRange: (uri, offset, length, totalSize) async {
         final full = fullResponses[uri.toString()];
         if (full != null) return full.sublist(offset, offset + length);
@@ -97,6 +116,9 @@ class ZarvanRemoteAssetBundle extends CachingAssetBundle {
       manifest: parsed,
       client: httpClient,
       cache: actualCache,
+      worker: actualWorker,
+      loadingController: loadingController,
+      remoteLoadingState: remoteLoadingState,
       packClient: packClient,
       scenePackId: null,
       clientOwner: clientOwner,
@@ -111,14 +133,35 @@ class ZarvanRemoteAssetBundle extends CachingAssetBundle {
         'No remote asset pack is configured for scene "$sceneId".',
       );
     }
-    await _packClient.loadPack('shared');
-    if (packId != null) await _packClient.loadPack(packId);
+    final loadPacks = () async {
+      await _packClient.loadPack('shared');
+      if (packId != null) await _packClient.loadPack(packId);
+    };
+    final tracker = loadingController;
+    if (tracker == null) {
+      await loadPacks();
+    } else {
+      final task = tracker.begin('Loading scene assets');
+      remoteLoadingState.begin(
+        task,
+        ['shared', if (packId != null) packId],
+      );
+      try {
+        await loadPacks();
+      } finally {
+        remoteLoadingState.end();
+        task.finish();
+      }
+    }
     return ZarvanRemoteAssetBundle._(
       baseBundle: baseBundle,
       manifestUri: manifestUri,
       manifest: manifest,
       client: client,
       cache: cache,
+      worker: worker,
+      loadingController: loadingController,
+      remoteLoadingState: remoteLoadingState,
       packClient: _packClient,
       scenePackId: packId,
       clientOwner: _clientOwner,
@@ -131,8 +174,18 @@ class ZarvanRemoteAssetBundle extends CachingAssetBundle {
     if (packId == null || (packId != 'shared' && packId != _scenePackId)) {
       return baseBundle.load(key);
     }
-    final archive = await _packClient.loadPack(packId);
-    return ByteData.sublistView(archive.read(key));
+    final tracker = loadingController;
+    final load = () async {
+      final archive = await _packClient.loadPack(packId);
+      final metadata = archive.entries[key]!;
+      final bytes = await worker.runBytes(
+        archive.storedBytes(key),
+        metadata,
+        _decodeRemoteAssetEntry,
+      );
+      return ByteData.sublistView(bytes);
+    };
+    return tracker == null ? load() : tracker.track('Loading asset', load);
   }
 
   /// Closes the HTTP client created by [fromUri]. Injected clients remain owned
@@ -153,3 +206,34 @@ class _HttpClientOwner {
     _closed = true;
   }
 }
+
+class _RemoteLoadingState {
+  LoadingTask? activeTask;
+  Set<String> _expectedPacks = {};
+  final Map<String, double> _progress = {};
+
+  void begin(LoadingTask task, List<String> packIds) {
+    activeTask = task;
+    _expectedPacks = packIds.toSet();
+    _progress.clear();
+  }
+
+  void report(String packId, int complete, int total) {
+    if (total <= 0 || !_expectedPacks.contains(packId)) return;
+    _progress[packId] = (complete / total).clamp(0, 1).toDouble();
+    final progress = _expectedPacks.fold<double>(
+      0,
+      (sum, id) => sum + (_progress[id] ?? 0),
+    ) / _expectedPacks.length;
+    activeTask?.report(label: 'Downloading assets', progress: progress);
+  }
+
+  void end() {
+    activeTask = null;
+    _expectedPacks = {};
+    _progress.clear();
+  }
+}
+
+Uint8List _decodeRemoteAssetEntry(Uint8List stored, ZarvanAssetEntry metadata) =>
+    ZarvanAssetArchive.decodeEntry(metadata, stored);

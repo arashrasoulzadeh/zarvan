@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Added a delayed, blurred loading overlay for slow scene and asset work, plus a
+  platform worker abstraction that moves native pack verification and asset
+  decompression into Dart isolates.
+- Added a per-game `Game.network` / `Scene.network` service that exposes a
+  standard `package:http` client and opt-in loading tracking for SDK calls.
 - Added the `zarvan_assets` format package, shared/per-scene `.zarvanasset`
   packs, integrity-checked local and remote runtime loading with loose-asset
   fallback, ranged content-addressed caching, asset pipeline steps, and a

@@ -178,6 +178,10 @@ abstract class Game {
   /// Fed by `GameRunner` while the initial scene loads; the default splash
   /// draws it. A custom [buildLoadingScreen] can listen to it too.
   final LoadingProgress loadingProgress = LoadingProgress();
+
+  /// Observable per-step state for the current scene load. Custom loading
+  /// screens can listen for progress from parallel preparation steps.
+  final GameLoadingMonitor loadingMonitor = GameLoadingMonitor();
 }
 
 class _LoadedGame {
@@ -673,6 +677,7 @@ class _GameRunnerState extends State<GameRunner> with WidgetsBindingObserver {
     GameLoadingCancellation cancellation,
   ) async {
     final progress = widget.game.loadingProgress;
+    widget.game.loadingMonitor.reset();
     cancellation.throwIfCancelled();
     scene.bindLoadingController(_loadingController);
     scene.bindNetwork(widget.game.network);
@@ -734,6 +739,7 @@ class _GameRunnerState extends State<GameRunner> with WidgetsBindingObserver {
         loadingController: _loadingController,
         onProgress: (fraction, label) =>
             progress.report(0.24 + 0.12 * fraction, 'Preparing: $label'),
+        onStepUpdate: widget.game.loadingMonitor.update,
       );
       scene.bindRestoringFromSave(context.restoredFromSave);
     }

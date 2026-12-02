@@ -115,6 +115,7 @@ void main() {
     final loading = LoadingController(enabled: false);
     final context = _context();
     var attempts = 0;
+    final states = <GameLoadStepState>[];
 
     await GameLoadingPipeline(maxParallelSteps: 1).run(
       steps: [
@@ -134,9 +135,12 @@ void main() {
       ],
       context: context,
       loadingController: loading,
+      onStepUpdate: (snapshot) => states.add(snapshot.state),
     );
 
     expect(attempts, 3);
+    expect(states, contains(GameLoadStepState.retrying));
+    expect(states.last, GameLoadStepState.succeeded);
     expect(context.stepFailures, isEmpty);
     expect(loading.activeCount, 0);
     context.network.dispose();
@@ -181,6 +185,7 @@ void main() {
   test('continue policy records failure and runs dependents', () async {
     final loading = LoadingController(enabled: false);
     final context = _context();
+    final monitor = GameLoadingMonitor();
     var dependentObservedFailure = false;
 
     await GameLoadingPipeline(maxParallelSteps: 2).run(
@@ -205,13 +210,20 @@ void main() {
       ],
       context: context,
       loadingController: loading,
+      onStepUpdate: monitor.update,
     );
 
     expect(dependentObservedFailure, isTrue);
     expect(context.stepFailures.keys, ['optional-prefetch']);
+    expect(monitor.steps['optional-prefetch']?.state, GameLoadStepState.failed);
+    expect(
+      monitor.steps['load-current-level']?.state,
+      GameLoadStepState.succeeded,
+    );
     expect(loading.activeCount, 0);
     context.network.dispose();
     loading.dispose();
+    monitor.dispose();
   });
 
   test('dependent steps can read typed values from earlier steps', () async {
@@ -254,6 +266,7 @@ void main() {
   test('conditions skip steps after their dependencies complete', () async {
     final loading = LoadingController(enabled: false);
     final context = _context();
+    final monitor = GameLoadingMonitor();
     var conditionalRan = false;
     var followingStepRan = false;
 
@@ -288,15 +301,18 @@ void main() {
       ],
       context: context,
       loadingController: loading,
+      onStepUpdate: monitor.update,
     );
 
     expect(conditionalRan, isFalse);
     expect(followingStepRan, isTrue);
     expect(context.wasStepSkipped('download-dlc'), isTrue);
     expect(context.skippedSteps, {'download-dlc'});
+    expect(monitor.steps['download-dlc']?.state, GameLoadStepState.skipped);
     expect(loading.activeCount, 0);
     context.network.dispose();
     loading.dispose();
+    monitor.dispose();
   });
 
   test('rejects a dependency cycle before running any step', () async {
@@ -339,6 +355,7 @@ void main() {
     final loading = LoadingController(enabled: false);
     final context = _context();
     final started = Completer<void>();
+    final monitor = GameLoadingMonitor();
     final run = GameLoadingPipeline(maxParallelSteps: 1).run(
       steps: [
         GameLoadStep(
@@ -353,14 +370,17 @@ void main() {
       ],
       context: context,
       loadingController: loading,
+      onStepUpdate: monitor.update,
     );
     await started.future;
     context.cancellation.cancel();
 
     await expectLater(run, throwsA(isA<GameLoadingCancelledException>()));
     expect(loading.activeCount, 0);
+    expect(monitor.steps['remote-data']?.state, GameLoadStepState.cancelled);
     context.network.dispose();
     loading.dispose();
+    monitor.dispose();
   });
 
   testWidgets('GameRunner runs game and scene steps before populate', (
@@ -376,7 +396,13 @@ void main() {
     }
 
     expect(order, ['game-step', 'scene-step', 'populate']);
+    expect(game.loadingMonitor.steps.keys, ['game', 'scene']);
+    expect(
+      game.loadingMonitor.steps.values.map((step) => step.state),
+      everyElement(GameLoadStepState.succeeded),
+    );
     await tester.pumpWidget(const SizedBox.shrink());
+    game.loadingMonitor.dispose();
   });
 }
 

@@ -149,6 +149,12 @@ preparation steps; custom work can check `context.cancellation.isCancelled` or
 call `throwIfCancelled()` between chunks. Network and platform APIs only stop
 immediately when their own call supports cancellation.
 
+`Game.loadingMonitor` is a `ChangeNotifier` with a `steps` map keyed by stable
+step ID. Each immutable snapshot reports label, lifecycle state, progress,
+attempt number, and error. A custom `buildLoadingScreen` can listen to it to
+show parallel work and skipped, retried, or failed steps alongside the overall
+`Game.loadingProgress` bar.
+
 ## Warm-up
 
 After the world is populated and before the first frame, the engine warms what

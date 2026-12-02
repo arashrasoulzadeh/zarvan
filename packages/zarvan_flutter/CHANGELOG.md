@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Game exposes a live loading monitor with per-step state, progress, attempts,
+  and errors for custom loading screens.
+
 - Idempotent loading steps can opt into bounded retries with cancellable backoff.
 
 - Loading steps can be conditional on values produced by their dependencies;

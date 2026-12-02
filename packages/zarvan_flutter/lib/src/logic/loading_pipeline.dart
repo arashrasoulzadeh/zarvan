@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show ChangeNotifier;
 import 'package:flutter/services.dart' show AssetBundle;
 import 'package:zarvan_core/zarvan_core.dart' show GameState, World;
 
@@ -78,6 +79,54 @@ class GameLoadStep {
   final GameLoadRetryPolicy? retryPolicy;
 
   final GameLoadStepAction run;
+}
+
+/// Current lifecycle state for a loading step.
+enum GameLoadStepState {
+  pending,
+  running,
+  retrying,
+  succeeded,
+  failed,
+  skipped,
+  cancelled,
+}
+
+/// Immutable step status published by [GameLoadingPipeline].
+class GameLoadingStepSnapshot {
+  const GameLoadingStepSnapshot({
+    required this.id,
+    required this.label,
+    required this.state,
+    this.progress = 0,
+    this.attempt = 0,
+    this.error,
+  });
+
+  final String id;
+  final String label;
+  final GameLoadStepState state;
+  final double progress;
+  final int attempt;
+  final Object? error;
+}
+
+/// Observable state for all steps in the most recent scene load.
+class GameLoadingMonitor extends ChangeNotifier {
+  final Map<String, GameLoadingStepSnapshot> _steps = {};
+
+  Map<String, GameLoadingStepSnapshot> get steps => Map.unmodifiable(_steps);
+
+  void reset() {
+    if (_steps.isEmpty) return;
+    _steps.clear();
+    notifyListeners();
+  }
+
+  void update(GameLoadingStepSnapshot snapshot) {
+    _steps[snapshot.id] = snapshot;
+    notifyListeners();
+  }
 }
 
 /// Shared data available to preparation steps before `Scene.populate`.
@@ -212,6 +261,7 @@ class GameLoadingPipeline {
     required GameLoadingContext context,
     required LoadingController loadingController,
     void Function(double fraction, String label)? onProgress,
+    void Function(GameLoadingStepSnapshot snapshot)? onStepUpdate,
   }) async {
     if (steps.isEmpty) return;
     if (maxParallelSteps < 1) {
@@ -273,6 +323,47 @@ class GameLoadingPipeline {
     final completed = <String>{};
     final progressById = <String, double>{};
     final running = <String, Future<_StepResult>>{};
+    final snapshots = <String, GameLoadingStepSnapshot>{};
+
+    void updateStep(
+      GameLoadStep step,
+      GameLoadStepState state, {
+      double progress = 0,
+      int attempt = 0,
+      Object? error,
+    }) {
+      final snapshot = GameLoadingStepSnapshot(
+        id: step.id,
+        label: step.label,
+        state: state,
+        progress: progress,
+        attempt: attempt,
+        error: error,
+      );
+      snapshots[step.id] = snapshot;
+      onStepUpdate?.call(snapshot);
+    }
+
+    for (final step in steps) {
+      updateStep(step, GameLoadStepState.pending);
+    }
+
+    void cancelRemainingSteps({String? exceptId}) {
+      for (final step in steps) {
+        if (step.id == exceptId) continue;
+        final current = snapshots[step.id]!;
+        if (current.state == GameLoadStepState.pending ||
+            current.state == GameLoadStepState.running ||
+            current.state == GameLoadStepState.retrying) {
+          updateStep(
+            step,
+            GameLoadStepState.cancelled,
+            progress: current.progress,
+            attempt: current.attempt,
+          );
+        }
+      }
+    }
 
     double aggregateProgress() =>
         steps.fold<double>(
@@ -298,6 +389,12 @@ class GameLoadingPipeline {
       final reporter = GameLoadingStepProgress((fraction) {
         if (!active || context.cancellation.isCancelled) return;
         progressById[step.id] = fraction;
+        updateStep(
+          step,
+          GameLoadStepState.running,
+          progress: fraction,
+          attempt: snapshots[step.id]?.attempt ?? 1,
+        );
         final aggregate = aggregateProgress();
         onProgress?.call(aggregate, step.label);
         task.report(label: step.label, progress: fraction);
@@ -306,11 +403,18 @@ class GameLoadingPipeline {
         var attempt = 0;
         while (true) {
           attempt++;
+          updateStep(step, GameLoadStepState.running, attempt: attempt);
           try {
             context.cancellation.throwIfCancelled();
             await step.run(context, reporter);
             context.cancellation.throwIfCancelled();
             progressById[step.id] = 1;
+            updateStep(
+              step,
+              GameLoadStepState.succeeded,
+              progress: 1,
+              attempt: attempt,
+            );
             final aggregate = aggregateProgress();
             onProgress?.call(aggregate, step.label);
             task.report(label: step.label, progress: 1);
@@ -320,10 +424,21 @@ class GameLoadingPipeline {
             if (retryPolicy == null ||
                 attempt >= retryPolicy.maxAttempts ||
                 error is GameLoadingCancelledException) {
-              return _StepResult(step.id, error: error, stackTrace: stackTrace);
+              return _StepResult(
+                step.id,
+                error: error,
+                stackTrace: stackTrace,
+                attempt: attempt,
+              );
             }
 
             progressById[step.id] = 0;
+            updateStep(
+              step,
+              GameLoadStepState.retrying,
+              attempt: attempt,
+              error: error,
+            );
             final retryLabel =
                 'Retrying ${step.label} ($attempt/${retryPolicy.maxAttempts - 1})';
             final aggregate = aggregateProgress();
@@ -370,16 +485,28 @@ class GameLoadingPipeline {
         context.cancellation.whenCancelled.then((_) => const _Cancelled()),
       ]);
       if (resultOrCancellation is _Cancelled) {
+        cancelRemainingSteps();
         throw const GameLoadingCancelledException();
       }
       final result = resultOrCancellation as _StepResult;
       running.remove(result.id);
-      if (result.skipped) context._skippedSteps.add(result.id);
+      final completedStep = steps.firstWhere((step) => step.id == result.id);
+      if (result.skipped) {
+        context._skippedSteps.add(result.id);
+        updateStep(completedStep, GameLoadStepState.skipped, progress: 1);
+      }
       if (result.error != null) {
         if (result.error is GameLoadingCancelledException) {
+          updateStep(
+            completedStep,
+            GameLoadStepState.cancelled,
+            attempt: result.attempt,
+            error: result.error,
+          );
+          cancelRemainingSteps(exceptId: result.id);
           throw const GameLoadingCancelledException();
         }
-        final failedStep = steps.firstWhere((step) => step.id == result.id);
+        final failedStep = completedStep;
         final failure = GameLoadingStepException(
           stepId: result.id,
           label: failedStep.label,
@@ -389,12 +516,25 @@ class GameLoadingPipeline {
           // Don't start downstream work after fatal failure. Signal running
           // siblings so cooperative steps can stop too.
           context.cancellation.cancel();
+          updateStep(
+            failedStep,
+            GameLoadStepState.failed,
+            attempt: result.attempt,
+            error: result.error,
+          );
+          cancelRemainingSteps(exceptId: result.id);
           Error.throwWithStackTrace(
             failure,
             result.stackTrace ?? StackTrace.current,
           );
         }
         context._stepFailures[result.id] = failure;
+        updateStep(
+          failedStep,
+          GameLoadStepState.failed,
+          attempt: result.attempt,
+          error: result.error,
+        );
       }
       completed.add(result.id);
       progressById[result.id] = 1;
@@ -430,12 +570,14 @@ class _StepResult {
     this.error,
     this.stackTrace,
     this.skipped = false,
+    this.attempt = 0,
   });
 
   final String id;
   final Object? error;
   final StackTrace? stackTrace;
   final bool skipped;
+  final int attempt;
 }
 
 class _Cancelled {

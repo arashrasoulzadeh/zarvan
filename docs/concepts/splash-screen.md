@@ -80,7 +80,8 @@ List<GameLoadStep> loadingSteps(Scene scene) => [
     label: 'Loading game settings',
     weight: 2,
     run: (context, progress) async {
-      await settings.load(client: context.network.getClient());
+      final config = await settings.load(client: context.network.getClient());
+      context.setValue('game-config', config);
       progress.report(1);
     },
   ),
@@ -89,7 +90,8 @@ List<GameLoadStep> loadingSteps(Scene scene) => [
     label: 'Loading player profile',
     dependsOn: const ['remote-config'],
     run: (context, progress) async {
-      await profile.load();
+      final config = context.requireValue<Map<String, dynamic>>('game-config');
+      await profile.load(apiBase: config['apiBase'] as String);
       progress.report(1);
     },
   ),
@@ -100,9 +102,11 @@ Override `Scene.loadingSteps` for scene-specific work. Both hooks run after the
 scene asset bundle is available and before `populate`; step IDs must be unique
 across the two lists. `Game.maxParallelLoadingSteps` controls concurrency and
 defaults to four. Use `GameLoadingContext.assetBundle`, `world`, `gameState`,
-`scene`, and `network` to work with the scene being prepared. Tasks registered
-by a game run on each scene load, so memoize any one-time initialization in the
-game or SDK itself. Replacing a scene signals cancellation to its pending
+`scene`, and `network` to work with the scene being prepared. Steps can pass
+temporary typed results to dependent steps with `context.setValue` and
+`context.requireValue`; these values live for one scene load and are not
+persisted. Tasks registered by a game run on each scene load, so memoize any
+one-time initialization in the game or SDK itself. Replacing a scene signals cancellation to its pending
 preparation steps; custom work can check `context.cancellation.isCancelled` or
 call `throwIfCancelled()` between chunks. Network and platform APIs only stop
 immediately when their own call supports cancellation.

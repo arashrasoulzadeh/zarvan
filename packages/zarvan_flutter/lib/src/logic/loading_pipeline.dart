@@ -52,7 +52,35 @@ class GameLoadingContext {
   final AssetBundle assetBundle;
   final GameNetwork network;
   final GameLoadingCancellation cancellation;
+  final Map<String, Object?> _values = {};
   bool _restoredFromSave = false;
+
+  /// Stores temporary output for another dependent step in this scene load.
+  /// Values live only as long as this context and are not saved with the game.
+  void setValue(String key, Object? value) {
+    if (key.trim().isEmpty) {
+      throw ArgumentError.value(key, 'key', 'Must not be empty.');
+    }
+    _values[key] = value;
+  }
+
+  /// Reads a value written by an earlier dependency, checking its type.
+  /// Throws [StateError] when [key] is missing or contains a different type.
+  T requireValue<T>(String key) {
+    if (!_values.containsKey(key)) {
+      throw StateError('Game loading context has no value "$key".');
+    }
+    final value = _values[key];
+    if (value is! T) {
+      throw StateError(
+        'Game loading context value "$key" is ${value.runtimeType}, '
+        'not $T.',
+      );
+    }
+    return value;
+  }
+
+  bool hasValue(String key) => _values.containsKey(key);
 
   /// Whether a loading step restored a saved world into [world].
   bool get restoredFromSave => _restoredFromSave;

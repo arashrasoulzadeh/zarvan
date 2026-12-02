@@ -111,6 +111,43 @@ void main() {
     },
   );
 
+  test('dependent steps can read typed values from earlier steps', () async {
+    final loading = LoadingController(enabled: false);
+    final context = _context();
+    var received = '';
+
+    await GameLoadingPipeline(maxParallelSteps: 2).run(
+      steps: [
+        GameLoadStep(
+          id: 'remote-config',
+          label: 'Remote config',
+          run: (context, progress) async {
+            context.setValue('endpoint', 'https://cdn.example/game');
+            progress.report(1);
+          },
+        ),
+        GameLoadStep(
+          id: 'download-level',
+          label: 'Level',
+          dependsOn: const ['remote-config'],
+          run: (context, progress) async {
+            received = context.requireValue<String>('endpoint');
+            progress.report(1);
+          },
+        ),
+      ],
+      context: context,
+      loadingController: loading,
+    );
+
+    expect(received, 'https://cdn.example/game');
+    expect(context.hasValue('endpoint'), isTrue);
+    expect(() => context.requireValue<int>('endpoint'), throwsStateError);
+    expect(() => context.requireValue<String>('missing'), throwsStateError);
+    context.network.dispose();
+    loading.dispose();
+  });
+
   test('rejects a dependency cycle before running any step', () async {
     final loading = LoadingController(enabled: false);
     final context = _context();

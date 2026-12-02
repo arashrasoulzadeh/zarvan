@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Loading steps can pass typed, temporary results to dependent steps through
+  their shared context.
+
 - Add reusable rounded image-card composition, responsive world projection,
   bounded smooth viewport scrolling, fractional tab transitions, and unique
   independent carousel assignment for scene-owned interfaces.

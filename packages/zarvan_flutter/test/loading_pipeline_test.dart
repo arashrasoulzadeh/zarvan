@@ -111,6 +111,73 @@ void main() {
     },
   );
 
+  test('retry policy repeats an idempotent step until it succeeds', () async {
+    final loading = LoadingController(enabled: false);
+    final context = _context();
+    var attempts = 0;
+
+    await GameLoadingPipeline(maxParallelSteps: 1).run(
+      steps: [
+        GameLoadStep(
+          id: 'fetch-manifest',
+          label: 'Fetch manifest',
+          retryPolicy: GameLoadRetryPolicy(
+            maxAttempts: 3,
+            delay: Duration.zero,
+          ),
+          run: (context, progress) async {
+            attempts++;
+            if (attempts < 3) throw StateError('temporary failure');
+            progress.report(1);
+          },
+        ),
+      ],
+      context: context,
+      loadingController: loading,
+    );
+
+    expect(attempts, 3);
+    expect(context.stepFailures, isEmpty);
+    expect(loading.activeCount, 0);
+    context.network.dispose();
+    loading.dispose();
+  });
+
+  test('cancellation interrupts retry backoff', () async {
+    final loading = LoadingController(enabled: false);
+    final context = _context();
+    final firstFailure = Completer<void>();
+    var attempts = 0;
+
+    final run = GameLoadingPipeline(maxParallelSteps: 1).run(
+      steps: [
+        GameLoadStep(
+          id: 'fetch-manifest',
+          label: 'Fetch manifest',
+          retryPolicy: GameLoadRetryPolicy(
+            maxAttempts: 3,
+            delay: const Duration(milliseconds: 100),
+          ),
+          run: (context, progress) async {
+            attempts++;
+            firstFailure.complete();
+            throw StateError('temporary failure');
+          },
+        ),
+      ],
+      context: context,
+      loadingController: loading,
+    );
+    await firstFailure.future;
+    context.cancellation.cancel();
+
+    await expectLater(run, throwsA(isA<GameLoadingCancelledException>()));
+    expect(attempts, 1);
+    expect(loading.activeCount, 0);
+    context.network.dispose();
+    loading.dispose();
+  });
+
   test('continue policy records failure and runs dependents', () async {
     final loading = LoadingController(enabled: false);
     final context = _context();

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Idempotent loading steps can opt into bounded retries with cancellable backoff.
+
 - Loading steps can be conditional on values produced by their dependencies;
   skipped step IDs remain available to later steps.
 

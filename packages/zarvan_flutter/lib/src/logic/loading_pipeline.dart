@@ -22,6 +22,28 @@ enum GameLoadFailurePolicy {
   continuePipeline,
 }
 
+/// Opt-in retry behavior for idempotent loading work.
+class GameLoadRetryPolicy {
+  GameLoadRetryPolicy({required this.maxAttempts, this.delay = Duration.zero}) {
+    if (maxAttempts < 2) {
+      throw ArgumentError.value(
+        maxAttempts,
+        'maxAttempts',
+        'Must be at least 2.',
+      );
+    }
+    if (delay.isNegative) {
+      throw ArgumentError.value(delay, 'delay', 'Must not be negative.');
+    }
+  }
+
+  /// Total attempts, including the initial run.
+  final int maxAttempts;
+
+  /// Fixed wait before each retry. Defaults to no wait.
+  final Duration delay;
+}
+
 /// One game- or scene-owned preparation task.
 ///
 /// Steps with satisfied dependencies run concurrently, up to the runner's
@@ -35,6 +57,7 @@ class GameLoadStep {
     this.weight = 1,
     this.failurePolicy = GameLoadFailurePolicy.abort,
     this.shouldRun,
+    this.retryPolicy,
   });
 
   final String id;
@@ -50,6 +73,9 @@ class GameLoadStep {
   /// Optional condition evaluated after [dependsOn] complete.
   /// False marks this step skipped and counts it as completed for scheduling.
   final bool Function(GameLoadingContext context)? shouldRun;
+
+  /// Optional retries for idempotent work. Without a policy the step runs once.
+  final GameLoadRetryPolicy? retryPolicy;
 
   final GameLoadStepAction run;
 }
@@ -277,15 +303,40 @@ class GameLoadingPipeline {
         task.report(label: step.label, progress: fraction);
       });
       try {
-        await step.run(context, reporter);
-        context.cancellation.throwIfCancelled();
-        progressById[step.id] = 1;
-        final aggregate = aggregateProgress();
-        onProgress?.call(aggregate, step.label);
-        task.report(label: step.label, progress: 1);
-        return _StepResult(step.id);
-      } catch (error, stackTrace) {
-        return _StepResult(step.id, error: error, stackTrace: stackTrace);
+        var attempt = 0;
+        while (true) {
+          attempt++;
+          try {
+            context.cancellation.throwIfCancelled();
+            await step.run(context, reporter);
+            context.cancellation.throwIfCancelled();
+            progressById[step.id] = 1;
+            final aggregate = aggregateProgress();
+            onProgress?.call(aggregate, step.label);
+            task.report(label: step.label, progress: 1);
+            return _StepResult(step.id);
+          } catch (error, stackTrace) {
+            final retryPolicy = step.retryPolicy;
+            if (retryPolicy == null ||
+                attempt >= retryPolicy.maxAttempts ||
+                error is GameLoadingCancelledException) {
+              return _StepResult(step.id, error: error, stackTrace: stackTrace);
+            }
+
+            progressById[step.id] = 0;
+            final retryLabel =
+                'Retrying ${step.label} ($attempt/${retryPolicy.maxAttempts - 1})';
+            final aggregate = aggregateProgress();
+            onProgress?.call(aggregate, retryLabel);
+            task.report(label: retryLabel, progress: 0);
+            if (retryPolicy.delay > Duration.zero) {
+              await Future.any<void>([
+                Future<void>.delayed(retryPolicy.delay),
+                context.cancellation.whenCancelled,
+              ]);
+            }
+          }
+        }
       } finally {
         active = false;
         removeCancellationListener();

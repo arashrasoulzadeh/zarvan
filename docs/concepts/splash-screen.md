@@ -74,6 +74,8 @@ scene from entering by default and identify the failed step. Set a step's
 `failurePolicy` to `GameLoadFailurePolicy.continuePipeline` for best-effort work
 such as prefetching a likely next room; the failure is recorded on the context
 and dependent steps can inspect it with `failureForStep`.
+For idempotent work that may fail transiently, set `retryPolicy` to retry a
+bounded number of times; steps run once unless a policy is supplied.
 
 ```dart
 @override
@@ -118,6 +120,10 @@ GameLoadStep(
   id: 'prefetch-next-room',
   label: 'Preparing next room',
   failurePolicy: GameLoadFailurePolicy.continuePipeline,
+  retryPolicy: GameLoadRetryPolicy(
+    maxAttempts: 3,
+    delay: const Duration(milliseconds: 250),
+  ),
   run: (context, progress) async {
     await downloadNextRoom();
     progress.report(1);

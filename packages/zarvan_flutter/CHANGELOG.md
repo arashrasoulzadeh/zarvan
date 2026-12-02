@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Game exposes its runner-managed loading controller through `game.loadingController`.
+
 - Loading overlay shows progress for multiple concurrent tasks.
 
 - LoadingController exposes immutable snapshots of all active operations.

@@ -50,6 +50,10 @@ abstract class Game {
   /// `network.withLoading` when a wait should show the loading overlay.
   GameNetwork get network => _network ??= GameNetwork();
 
+  /// Shared delayed overlay controller once this game is attached to a runner.
+  /// Custom loading screens and SDKs can inspect or track active operations.
+  LoadingController? get loadingController => _network?.loadingController;
+
   /// Preparation tasks to run whenever [scene] loads, after its asset bundle
   /// is available and before [Scene.populate]. Dependencies allow the runner
   /// to parallelize independent work and order tasks that rely on each other.

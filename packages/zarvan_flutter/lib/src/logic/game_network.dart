@@ -19,6 +19,10 @@ class GameNetwork {
   LoadingController? _loadingController;
   bool _disposed = false;
 
+  /// Runner-managed controller shared by game and scene loading work.
+  /// Null until a [GameRunner] attaches this network to a game.
+  LoadingController? get loadingController => _loadingController;
+
   /// Returns a standard HTTP client view over this game's shared transport.
   ///
   /// Requests are background work by default. Pass [loadingLabel] for an

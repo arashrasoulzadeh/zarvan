@@ -61,8 +61,9 @@ Game-owned asynchronous work outside those engine paths is opt-in. In a
 operation ends. That lets the engine combine concurrent work into one overlay.
 The controller and overlay are managed by `GameRunner`; a game does not need
 to add a widget or worker thread itself.
-Custom scene UIs can inspect `scene.loadingController?.tasks` for immutable
-snapshots of every active operation, including each label and reported progress.
+Custom loading screens can inspect `game.loadingController?.tasks`; scenes can
+use `scene.loadingController?.tasks`. Both expose immutable snapshots of every
+active operation, including its label and reported progress.
 The built-in overlay lists up to three concurrent tasks with their progress and
 shows a count when more are active.
 

@@ -133,10 +133,11 @@ void main() {
     final gate = Completer<void>();
     final first = _LoadingScene();
     final second = _LoadingScene(gate: gate);
-    await tester.pumpWidget(
-      MaterialApp(home: GameRunner(game: _LoadingGame(first))),
-    );
+    final game = _LoadingGame(first);
+    await tester.pumpWidget(MaterialApp(home: GameRunner(game: game)));
     await _settleGame(tester);
+    expect(game.loadingController, isNotNull);
+    expect(game.loadingController, same(game.network.loadingController));
 
     first.scenes.loadScene(second);
     await tester.pump();

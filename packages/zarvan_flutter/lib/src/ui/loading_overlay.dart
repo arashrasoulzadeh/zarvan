@@ -22,27 +22,69 @@ class LoadingOverlay extends StatelessWidget {
               animation: controller,
               builder: (context, _) {
                 final progress = controller.progress;
+                final tasks = controller.tasks;
+                final textStyle = Theme.of(
+                  context,
+                ).textTheme.titleMedium?.copyWith(color: Colors.white);
                 return Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    if (progress == null)
-                      const SizedBox.square(
-                        dimension: 30,
-                        child: CircularProgressIndicator(strokeWidth: 3),
-                      )
-                    else
-                      SizedBox(
-                        width: 180,
-                        child: LinearProgressIndicator(value: progress),
+                    if (tasks.length <= 1) ...[
+                      if (progress == null)
+                        const SizedBox.square(
+                          dimension: 30,
+                          child: CircularProgressIndicator(strokeWidth: 3),
+                        )
+                      else
+                        SizedBox(
+                          width: 180,
+                          child: LinearProgressIndicator(value: progress),
+                        ),
+                      const SizedBox(height: 14),
+                      Text(
+                        controller.label ?? 'Loading...',
+                        textAlign: TextAlign.center,
+                        style: textStyle,
                       ),
-                    const SizedBox(height: 14),
-                    Text(
-                      controller.label ?? 'Loading...',
-                      textAlign: TextAlign.center,
-                      style: Theme.of(
-                        context,
-                      ).textTheme.titleMedium?.copyWith(color: Colors.white),
-                    ),
+                    ] else ...[
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 300),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Text(
+                              'Loading ${tasks.length} tasks',
+                              textAlign: TextAlign.center,
+                              style: textStyle,
+                            ),
+                            const SizedBox(height: 14),
+                            for (final task in tasks.take(3)) ...[
+                              Text(
+                                task.label,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: Theme.of(context).textTheme.bodyMedium
+                                    ?.copyWith(color: Colors.white),
+                              ),
+                              const SizedBox(height: 5),
+                              LinearProgressIndicator(
+                                value: task.progress,
+                                minHeight: 4,
+                              ),
+                              const SizedBox(height: 10),
+                            ],
+                            if (tasks.length > 3)
+                              Text(
+                                '+ ${tasks.length - 3} more',
+                                textAlign: TextAlign.center,
+                                style: Theme.of(context).textTheme.bodySmall
+                                    ?.copyWith(color: Colors.white70),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ],
                 );
               },

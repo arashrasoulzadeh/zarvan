@@ -63,6 +63,8 @@ The controller and overlay are managed by `GameRunner`; a game does not need
 to add a widget or worker thread itself.
 Custom scene UIs can inspect `scene.loadingController?.tasks` for immutable
 snapshots of every active operation, including each label and reported progress.
+The built-in overlay lists up to three concurrent tasks with their progress and
+shows a count when more are active.
 
 Native asset archive verification and decompression run through the platform
 worker in a Dart isolate. The worker boundary is platform-neutral; Web currently

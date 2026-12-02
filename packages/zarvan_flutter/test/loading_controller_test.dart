@@ -97,6 +97,31 @@ void main() {
     loading.dispose();
   });
 
+  testWidgets('overlay shows progress for concurrent tasks', (tester) async {
+    final loading = LoadingController();
+    final download = loading.begin('Downloading map');
+    download.report(progress: 0.25);
+    final decode = loading.begin('Preparing sprites');
+    decode.report(progress: 0.8);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(body: LoadingOverlay(controller: loading)),
+      ),
+    );
+
+    expect(find.text('Loading 2 tasks'), findsOneWidget);
+    expect(find.text('Downloading map'), findsOneWidget);
+    expect(find.text('Preparing sprites'), findsOneWidget);
+    expect(find.byType(LinearProgressIndicator), findsNWidgets(2));
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+
+    download.finish();
+    decode.finish();
+    await tester.pumpWidget(const SizedBox.shrink());
+    loading.dispose();
+  });
+
   test('platform worker runs an asset operation', () async {
     final worker = createPlatformZarvanAssetWorker();
     expect(await worker.run(21, _double), 42);

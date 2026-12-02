@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:args/command_runner.dart';
 import 'package:path/path.dart' as p;
 import 'package:yaml/yaml.dart';
+import 'package:zarvan_build/zarvan_build.dart';
 
 import 'release_plan.dart';
 
@@ -112,92 +113,186 @@ class BuildReleaseCommand extends Command<int> {
   @override
   Future<int> run() async {
     final args = argResults!;
-    final projectDir = Directory(args['project-dir'] as String);
+    final projectDir = Directory(p.absolute(args['project-dir'] as String));
     final buildAndroid = args['android'] as bool;
     final buildIOS = args['ios'] as bool;
     final flavor = args['flavor'] as String?;
     final target = args['target'] as String;
-    final buildName = args['build-name'] as String?;
-    final buildNumber = args['build-number'] as String?;
     final verbose = args['verbose'] as bool;
     final dryRun = args['dry-run'] as bool;
 
-    if (!projectDir.existsSync()) {
-      stderr.writeln(
-        'Error: Project directory ${projectDir.path} does not exist.',
+    final steps = <PipelineStepConfig>[
+      PipelineStepConfig(id: 'preflight', uses: 'release.preflight'),
+      PipelineStepConfig(
+        id: 'assets',
+        uses: 'release.assets',
+        needs: const ['preflight'],
+      ),
+    ];
+    if (buildAndroid) {
+      steps.add(
+        PipelineStepConfig(
+          id: 'android',
+          uses: 'release.android',
+          needs: const ['assets'],
+        ),
       );
-      return 1;
+    }
+    if (buildIOS) {
+      steps.add(
+        PipelineStepConfig(
+          id: 'ios',
+          uses: 'release.ios',
+          needs: [buildAndroid ? 'android' : 'assets'],
+        ),
+      );
     }
 
-    // Read pubspec.yaml for version info
+    final handlers = <PipelineStepHandler>[
+      _ReleaseStepHandler('release.preflight', _preflight),
+      _ReleaseStepHandler('release.assets', (context) async {
+        final code = await packConfiguredAtlas(
+          projectDir.path,
+          dryRun: dryRun,
+          log: context.log,
+        );
+        _throwOnFailure('asset packing', code ?? 0);
+        return StepResult(outputs: _upstreamOutputs(context));
+      }),
+      if (buildAndroid)
+        _ReleaseStepHandler('release.android', (context) async {
+          final release = _releaseValues(context);
+          final code = await _buildAndroid(
+            projectDir: projectDir,
+            flavor: flavor,
+            target: target,
+            buildName: release.buildName,
+            buildNumber: release.buildNumber,
+            engineCommit: release.engineCommit,
+            keystorePath: args['keystore-path'] as String?,
+            keystorePassword:
+                args['keystore-password'] as String? ??
+                Platform.environment['ZARVAN_KEYSTORE_PASSWORD'],
+            keyAlias: args['key-alias'] as String?,
+            keyPassword:
+                args['key-password'] as String? ??
+                Platform.environment['ZARVAN_KEY_PASSWORD'],
+            splitPerAbi: args['split-per-abi'] as bool,
+            verbose: verbose,
+            dryRun: dryRun,
+            context: context,
+          );
+          _throwOnFailure('Android build', code);
+          return StepResult(outputs: _upstreamOutputs(context));
+        }),
+      if (buildIOS)
+        _ReleaseStepHandler('release.ios', (context) async {
+          if (!Platform.isMacOS) {
+            _stepLog(context, 'Error: iOS builds require macOS.', error: true);
+            throw StateError('iOS builds require macOS.');
+          }
+          final release = _releaseValues(context);
+          final code = await _buildIOS(
+            projectDir: projectDir,
+            flavor: flavor,
+            target: target,
+            buildName: release.buildName,
+            buildNumber: release.buildNumber,
+            engineCommit: release.engineCommit,
+            teamId: args['team-id'] as String?,
+            provisioningProfile: args['provisioning-profile'] as String?,
+            codesignIdentity: args['codesign-identity'] as String?,
+            exportOptionsPlist: args['export-options-plist'] as String?,
+            noCodesign: args['no-codesign'] as bool,
+            verbose: verbose,
+            dryRun: dryRun,
+            context: context,
+          );
+          _throwOnFailure('iOS build', code);
+          return StepResult(outputs: _upstreamOutputs(context));
+        }),
+    ];
+    final result =
+        await PipelineRunner(
+          projectDirectory: projectDir.path,
+          handlers: handlers,
+        ).run(
+          PipelineConfig(
+            steps: steps,
+            maxParallel: 1,
+            onFailure: FailurePolicy.stop,
+          ),
+          onEvent: _writePipelineEvent,
+        );
+    if (result.succeeded) return 0;
+    for (final step in result.steps.values) {
+      if (step.state == PipelineStepState.failed) return step.exitCode ?? 1;
+    }
+    return 1;
+  }
+
+  Future<StepResult> _preflight(PipelineStepContext context) async {
+    final projectDir = Directory(context.projectDirectory);
+    if (!projectDir.existsSync()) {
+      throw StateError('Project directory ${projectDir.path} does not exist.');
+    }
     final pubspecFile = File(p.join(projectDir.path, 'pubspec.yaml'));
     if (!pubspecFile.existsSync()) {
-      stderr.writeln('Error: pubspec.yaml not found in ${projectDir.path}');
-      return 1;
+      throw StateError('pubspec.yaml not found in ${projectDir.path}');
     }
-    final pubspecContent = pubspecFile.readAsStringSync();
-    final pubspec = loadYaml(pubspecContent) as Map<dynamic, dynamic>;
+    final pubspec = loadYaml(pubspecFile.readAsStringSync()) as Map;
     final pubspecVersion = pubspec['version'] as String? ?? '1.0.0+1';
     final versionParts = pubspecVersion.split('+');
-    final pubspecBuildName = versionParts.isNotEmpty
-        ? versionParts[0]
-        : '1.0.0';
-    final pubspecBuildNumber = versionParts.length > 1 ? versionParts[1] : '1';
+    return StepResult(
+      outputs: {
+        'buildName': versionParts.isNotEmpty ? versionParts.first : '1.0.0',
+        'buildNumber': versionParts.length > 1 ? versionParts[1] : '1',
+        'engineCommit': resolveEngineCommit(projectDir.path),
+      },
+    );
+  }
 
-    final engineCommit = resolveEngineCommit(projectDir.path);
-    final resolvedBuildName = buildName ?? pubspecBuildName;
-    final resolvedBuildNumber = buildNumber ?? pubspecBuildNumber;
+  _ReleaseValues _releaseValues(PipelineStepContext context) {
+    final values = _upstreamOutputs(context);
+    return _ReleaseValues(
+      buildName:
+          argResults!['build-name'] as String? ?? values['buildName'] as String,
+      buildNumber:
+          argResults!['build-number'] as String? ??
+          values['buildNumber'] as String,
+      engineCommit: values['engineCommit'] as String?,
+    );
+  }
 
-    final packed = await packConfiguredAtlas(projectDir.path, dryRun: dryRun);
-    if (packed != null && packed != 0) return packed;
-
-    if (buildAndroid) {
-      final result = await _buildAndroid(
-        projectDir: projectDir,
-        flavor: flavor,
-        target: target,
-        buildName: resolvedBuildName,
-        buildNumber: resolvedBuildNumber,
-        engineCommit: engineCommit,
-        keystorePath: args['keystore-path'] as String?,
-        keystorePassword:
-            args['keystore-password'] as String? ??
-            Platform.environment['ZARVAN_KEYSTORE_PASSWORD'],
-        keyAlias: args['key-alias'] as String?,
-        keyPassword:
-            args['key-password'] as String? ??
-            Platform.environment['ZARVAN_KEY_PASSWORD'],
-        splitPerAbi: args['split-per-abi'] as bool,
-        verbose: verbose,
-        dryRun: dryRun,
-      );
-      if (result != 0) return result;
+  void _writePipelineEvent(PipelineEvent event) {
+    final step = event.stepId == null ? '' : '[${event.stepId}] ';
+    switch (event.kind) {
+      case PipelineEventKind.pipelineStarted:
+      case PipelineEventKind.pipelineSucceeded:
+      case PipelineEventKind.pipelineFailed:
+        break;
+      case PipelineEventKind.stepStarted:
+        stdout.writeln('${step}started');
+      case PipelineEventKind.stepProgress:
+        stdout.writeln(
+          '$step${((event.progress ?? 0) * 100).round()}% ${event.message ?? ''}',
+        );
+      case PipelineEventKind.stepLog:
+        final sink = event.stream == PipelineLogStream.stderr ? stderr : stdout;
+        sink.writeln('$step${event.message ?? ''}');
+      case PipelineEventKind.stepSucceeded:
+        stdout.writeln('${step}succeeded');
+      case PipelineEventKind.stepCacheHit:
+        stdout.writeln('${step}cache hit');
+      case PipelineEventKind.artifactPublished:
+        stdout.writeln(
+          '${step}artifact ${event.artifactPath} (${event.artifactSize} bytes, sha256 ${event.artifactSha256})',
+        );
+      case PipelineEventKind.stepFailed:
+        stderr.writeln('${step}failed: ${event.message}');
+      case PipelineEventKind.stepBlocked:
+        stderr.writeln('${step}blocked: ${event.message}');
     }
-
-    if (buildIOS) {
-      if (!Platform.isMacOS) {
-        stderr.writeln('Error: iOS builds require macOS.');
-        return 1;
-      }
-      final result = await _buildIOS(
-        projectDir: projectDir,
-        flavor: flavor,
-        target: target,
-        buildName: resolvedBuildName,
-        buildNumber: resolvedBuildNumber,
-        engineCommit: engineCommit,
-        teamId: args['team-id'] as String?,
-        provisioningProfile: args['provisioning-profile'] as String?,
-        codesignIdentity: args['codesign-identity'] as String?,
-        exportOptionsPlist: args['export-options-plist'] as String?,
-        noCodesign: args['no-codesign'] as bool,
-        verbose: verbose,
-        dryRun: dryRun,
-      );
-      if (result != 0) return result;
-    }
-
-    return 0;
   }
 
   Future<int> _buildAndroid({
@@ -214,6 +309,7 @@ class BuildReleaseCommand extends Command<int> {
     required bool splitPerAbi,
     required bool verbose,
     required bool dryRun,
+    required PipelineStepContext context,
   }) async {
     String? gradle;
     for (final name in ['build.gradle.kts', 'build.gradle']) {
@@ -238,7 +334,7 @@ class BuildReleaseCommand extends Command<int> {
       keystoreExists: keystorePath == null || File(keystorePath).existsSync(),
       gradleText: gradle,
     );
-    return _execute(projectDir, plan, dryRun);
+    return _execute(projectDir, plan, dryRun, context);
   }
 
   Future<int> _buildIOS({
@@ -255,10 +351,13 @@ class BuildReleaseCommand extends Command<int> {
     required bool noCodesign,
     required bool verbose,
     required bool dryRun,
+    required PipelineStepContext context,
   }) async {
     if (exportOptionsPlist != null && !File(exportOptionsPlist).existsSync()) {
-      stderr.writeln(
+      _stepLog(
+        context,
         'Error: ExportOptions.plist not found at $exportOptionsPlist',
+        error: true,
       );
       return 1;
     }
@@ -275,7 +374,7 @@ class BuildReleaseCommand extends Command<int> {
       noCodesign: noCodesign,
       verbose: verbose,
     );
-    return _execute(projectDir, plan, dryRun);
+    return _execute(projectDir, plan, dryRun, context);
   }
 
   /// Prints the plan's warnings and errors, writes its temporary files (removed again afterwards,
@@ -284,13 +383,14 @@ class BuildReleaseCommand extends Command<int> {
     Directory projectDir,
     ReleasePlan plan,
     bool dryRun,
+    PipelineStepContext context,
   ) async {
     for (final w in plan.warnings) {
-      stdout.writeln('Warning: $w');
+      _stepLog(context, 'Warning: $w');
     }
     if (!plan.ok) {
       for (final e in plan.errors) {
-        stderr.writeln('Error: $e');
+        _stepLog(context, 'Error: $e', error: true);
       }
       return 1;
     }
@@ -305,10 +405,10 @@ class BuildReleaseCommand extends Command<int> {
         }
       } else {
         for (final path in plan.writes.keys) {
-          stdout.writeln('[dry-run] Would write $path');
+          _stepLog(context, '[dry-run] Would write $path');
         }
       }
-      return await _runCommand(projectDir.path, plan.command, dryRun);
+      return await _runCommand(projectDir.path, plan.command, dryRun, context);
     } finally {
       for (final f in written) {
         if (f.existsSync()) f.deleteSync();
@@ -320,11 +420,12 @@ class BuildReleaseCommand extends Command<int> {
     String workingDir,
     List<String> args,
     bool dryRun,
+    PipelineStepContext context,
   ) async {
     final cmd = args.join(' ');
-    stdout.writeln('Running: $cmd');
+    _stepLog(context, 'Running: $cmd');
     if (dryRun) {
-      stdout.writeln('[dry-run] Would execute in $workingDir');
+      _stepLog(context, '[dry-run] Would execute in $workingDir');
       return 0;
     }
 
@@ -335,22 +436,87 @@ class BuildReleaseCommand extends Command<int> {
       runInShell: true,
     );
 
-    final stdoutStream = process.stdout
-        .transform(utf8.decoder)
-        .listen((line) => stdout.writeln(line));
-    final stderrStream = process.stderr
-        .transform(utf8.decoder)
-        .listen((line) => stderr.writeln(line));
-
+    final stdoutStream = _forwardCommandOutput(
+      process.stdout,
+      context,
+      error: false,
+    );
+    final stderrStream = _forwardCommandOutput(
+      process.stderr,
+      context,
+      error: true,
+    );
     final exitCode = await process.exitCode;
-    await stdoutStream.cancel();
-    await stderrStream.cancel();
+    await Future.wait([stdoutStream, stderrStream]);
 
     if (exitCode != 0) {
-      stderr.writeln('Command failed with exit code $exitCode');
+      _stepLog(context, 'Command failed with exit code $exitCode', error: true);
     } else {
-      stdout.writeln('Command completed successfully.');
+      _stepLog(context, 'Command completed successfully.');
     }
     return exitCode;
   }
+
+  Future<void> _forwardCommandOutput(
+    Stream<List<int>> stream,
+    PipelineStepContext context, {
+    required bool error,
+  }) async {
+    await for (final line
+        in stream.transform(utf8.decoder).transform(const LineSplitter())) {
+      _stepLog(context, line, error: error);
+    }
+  }
+
+  void _stepLog(
+    PipelineStepContext context,
+    String message, {
+    bool error = false,
+  }) {
+    context.emit(
+      PipelineEvent(
+        kind: PipelineEventKind.stepLog,
+        stepId: context.step.id,
+        timestamp: DateTime.now().toUtc(),
+        message: message,
+        stream: error ? PipelineLogStream.stderr : PipelineLogStream.stdout,
+      ),
+    );
+  }
+}
+
+typedef _ReleaseStepAction =
+    Future<StepResult> Function(PipelineStepContext context);
+
+class _ReleaseStepHandler implements PipelineStepHandler {
+  const _ReleaseStepHandler(this.type, this.action);
+
+  @override
+  final String type;
+  final _ReleaseStepAction action;
+
+  @override
+  Future<StepResult> run(PipelineStepContext context) => action(context);
+}
+
+class _ReleaseValues {
+  const _ReleaseValues({
+    required this.buildName,
+    required this.buildNumber,
+    required this.engineCommit,
+  });
+
+  final String buildName;
+  final String buildNumber;
+  final String? engineCommit;
+}
+
+Map<String, Object?> _upstreamOutputs(PipelineStepContext context) {
+  if (context.dependencyOutputs.isEmpty) return const {};
+  return context.dependencyOutputs.values.first;
+}
+
+void _throwOnFailure(String label, int exitCode) {
+  if (exitCode == 0) return;
+  throw ProcessException(label, const [], '$label failed.', exitCode);
 }

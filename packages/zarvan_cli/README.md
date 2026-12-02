@@ -20,6 +20,18 @@ Choose a starter with `--template default_game` (platformer, the default) or `--
 
 Options: `--template`, `--org com.yourcompany`, `--output-dir path/to/parent`, `--ref <branch-or-tag>` to pin `zarvan_core` to something other than `main`.
 
+## Run a configured build pipeline
+
+`zarvan build` reads `zarvan.build.yaml` from the game project root. The first
+runner supports dependency-aware command steps; Flutter build and asset-packing
+handlers will be migrated into it in later phases. See the [pipeline reference](https://meetarash.ir/zarvan/reference/cli/#build)
+for the versioned YAML schema and examples.
+
+Interactive terminals show overall progress and the active step. Pass `--json`
+to stream structured JSONL events for an agent or build panel. Declared step
+inputs and outputs enable local caching; run events are also kept in
+`.zarvan/build/runs.jsonl`.
+
 ## Update an existing game's engine version
 
 Run from inside a project created by `zarvan create`:

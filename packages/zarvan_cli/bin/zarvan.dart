@@ -11,6 +11,7 @@ import 'package:zarvan_cli/src/pack_assets_command.dart';
 import 'package:zarvan_cli/src/pack_configured_assets_command.dart';
 import 'package:zarvan_cli/src/upgrade_command.dart';
 import 'package:zarvan_cli/src/build_release_command.dart';
+import 'package:zarvan_cli/src/build_command.dart';
 import 'package:zarvan_cli/src/studio_command.dart';
 
 Future<void> main(List<String> arguments) async {
@@ -25,6 +26,7 @@ Future<void> main(List<String> arguments) async {
         ..addCommand(PackAssetsCommand())
         ..addCommand(PackConfiguredAssetsCommand())
         ..addCommand(BuildReleaseCommand())
+        ..addCommand(BuildCommand())
         ..addCommand(IdleCommand())
         ..addCommand(StudioCommand());
   runner.addCommand(DatabaseCommand());

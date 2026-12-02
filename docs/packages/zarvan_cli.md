@@ -20,6 +20,7 @@ dart pub global activate --source git https://github.com/arashrasoulzadeh/zarvan
 | `zarvan lint <file>` | Validates a level against the content DSL. `--render` rasterizes the tile map; `--playable` flood-fills from spawn to find unreachable entities. |
 | `zarvan pack-assets` | Packs images into a sprite sheet and region manifest (MaxRects), with `--scales` resolution tiers. |
 | `zarvan build-release` | Release build and manifest. |
+| `zarvan build` | Runs the versioned project pipeline in `zarvan.build.yaml`; the initial implementation supports registered command steps. |
 | `zarvan studio …` | Level, asset, diff and edit commands. |
 | `zarvan idle validate` / `simulate` | Idle definition checks and balance simulation. |
 | `zarvan quiz …` | Quiz bank validation, generation and simulation. |

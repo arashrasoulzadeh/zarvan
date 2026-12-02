@@ -11,6 +11,8 @@ flowchart LR
     flutter --> strategy[zarvan_strategy]
     flutter --> idle[zarvan_idle]
     core --> cli[zarvan_cli]
+    build[zarvan_build]
+    build --> cli
     core --> api[zarvan_api]
     flutter --> quiz[zarvan_quiz]
     ads[zarvan_ads]
@@ -35,6 +37,7 @@ flowchart LR
 | [`zarvan_quiz`](packages/zarvan_quiz.md) | Developers, game makers | Quiz / fill-in-the-blank games: session, progress, race clock and engine-drawn scenes. Rules live in `zarvan_core`. | Flutter |
 | [`zarvan_ads`](packages/zarvan_ads.md) | Game makers | Banner, interstitial and rewarded ads behind one `AdService`, with consent and pacing. | Flutter |
 | [`zarvan_cli`](packages/zarvan_cli.md) | Game makers, agents | The `zarvan` command: `create`, `upgrade`, `lint`, and every operation as a command. | Pure Dart |
+| [`zarvan_build`](packages/zarvan_build.md) | Tool builders | Configurable build-pipeline graphs, bounded parallel execution, command steps, content caching, artifact hashes, and JSONL run events. | Pure Dart |
 | [`zarvan_studio`](packages/zarvan_studio.md) | Game makers | The visual Studio for editing levels and content. | Flutter |
 | [`zarvan_db_editor`](packages/zarvan_db_editor.md) | Game-data authors | Standalone desktop app for browsing and editing JSON database snapshots. | Flutter desktop app |
 
@@ -53,6 +56,7 @@ Every package has its own page: click its name in the table.
 | A quiz game | `zarvan_quiz` |
 | Ads or analytics in a shipped game | `zarvan_ads`, `zarvan_eye` |
 | A tool or agent that drives worlds | `zarvan_api` or the `zarvan` CLI |
+| A build service or custom pipeline host | `zarvan_build` |
 
 Not published to pub.dev yet (pre-1.0): generated projects depend on the
 packages through a self-referencing git dependency. See

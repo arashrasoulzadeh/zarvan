@@ -32,7 +32,8 @@ made explicitly (see the "Remove root sample app" commit).
 | `packages/zarvan_quiz` | Quiz / fill-in-the-blank layer: `QuizSession` (round, progress, race clock, saving) and engine-drawn quiz scenes. The Flutter-free rules (bank, question factory, rounds and modes, scoring, progress, validation, simulation) live in `zarvan_core` (`zarvan_core_quiz.dart`) so the CLI/MCP can use them (`quiz.*` operations). | `zarvan_core`, `zarvan_flutter` |
 | `packages/zarvan_ads` | Ads: `AdService` over AdMob (banner, interstitial, rewarded), `InterstitialPacing`, `NoAdsService`/`FakeAdService`. Leaf package, depends on no engine package; the game wires rewards (e.g. `IdleSession.doubleOffline`) itself. | `google_mobile_ads` |
 | `packages/zarvan_api` | MCP server + HTTP/JSON-RPC API over the operation registry in `zarvan_core` (spec: `engine_mcp.md`; adding an operation: see the checklist in `TODO.md`'s agent-API section and regenerate `docs/reference/operations.md`). Every operation also exists as a `zarvan` command (1:1 rule). | `zarvan_core`, `zarvan_schema` |
-| `packages/zarvan_cli` | `zarvan` CLI: `create`/`upgrade`/`lint`. | `zarvan_core`, `zarvan_schema` |
+| `packages/zarvan_cli` | `zarvan` CLI: `create`/`upgrade`/`lint` plus local pipeline execution. | `zarvan_core`, `zarvan_schema`, `zarvan_build` |
+| `packages/zarvan_build` | Pure-Dart configurable build graph, scheduler, process step, content cache, artifact metadata, and structured run events. | `crypto`, `yaml`, `path` |
 | `packages/zarvan_studio` | Desktop editor for levels, graphs and assets. | `zarvan_core`, `zarvan_schema`, `zarvan_flutter`, `zarvan_platformer` |
 | `packages/zarvan_eye` | Flutter-free Dart client for Eye analytics: sessions, identity, batching and retries. | none |
 

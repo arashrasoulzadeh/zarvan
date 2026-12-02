@@ -1,0 +1,191 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:args/command_runner.dart';
+import 'package:path/path.dart' as p;
+import 'package:zarvan_build/zarvan_build.dart';
+
+/// Runs a project's versioned pipeline configuration.
+class BuildCommand extends Command<int> {
+  bool _jsonOutput = false;
+  bool _statusLineVisible = false;
+
+  @override
+  final String name = 'build';
+
+  @override
+  final String description =
+      'Run the game project build pipeline from zarvan.build.yaml.';
+
+  /// Creates the `zarvan build` command.
+  BuildCommand() {
+    argParser
+      ..addOption(
+        'project-dir',
+        abbr: 'd',
+        defaultsTo: '.',
+        help: 'Game project root.',
+      )
+      ..addOption(
+        'config',
+        abbr: 'c',
+        defaultsTo: 'zarvan.build.yaml',
+        help: 'Pipeline YAML path, relative to the project root.',
+      )
+      ..addFlag(
+        'json',
+        help: 'Write structured pipeline events as JSON Lines to stdout.',
+        defaultsTo: false,
+      );
+  }
+
+  @override
+  Future<int> run() async {
+    final projectDirectory = p.absolute(argResults!['project-dir'] as String);
+    _jsonOutput = argResults!['json'] as bool;
+    final configPath = argResults!['config'] as String;
+    final configFile = File(
+      p.isAbsolute(configPath)
+          ? configPath
+          : p.join(projectDirectory, configPath),
+    );
+    if (!Directory(projectDirectory).existsSync()) {
+      _writeError('Project directory $projectDirectory does not exist.');
+      return 1;
+    }
+    if (!configFile.existsSync()) {
+      _writeError('Pipeline config ${configFile.path} does not exist.');
+      return 1;
+    }
+
+    final PipelineConfig config;
+    try {
+      config = PipelineConfig.fromYaml(configFile.readAsStringSync());
+    } on Object catch (error) {
+      _writeError('Error reading pipeline config: $error');
+      return 1;
+    }
+
+    final PipelineResult result;
+    try {
+      result = await PipelineRunner(
+        projectDirectory: projectDirectory,
+        handlers: const [CommandStepHandler()],
+        cache: FilePipelineCache(projectDirectory: projectDirectory),
+        eventLogFile: '.zarvan/build/runs.jsonl',
+      ).run(config, onEvent: _writeEvent);
+    } on Object catch (error) {
+      _finishStatusLine();
+      _writeError('Pipeline could not run: $error');
+      return 1;
+    }
+    _finishStatusLine();
+    return result.succeeded ? 0 : 1;
+  }
+
+  void _writeEvent(PipelineEvent event) {
+    if (_jsonOutput) {
+      stdout.writeln(jsonEncode(event.toJson()));
+      return;
+    }
+    final step = event.stepId == null ? '' : '[${event.stepId}] ';
+    final percent = '${((event.overallProgress ?? 0) * 100).round()}%';
+    if (stdout.hasTerminal) {
+      switch (event.kind) {
+        case PipelineEventKind.pipelineStarted:
+          _drawStatus(event, 'starting');
+        case PipelineEventKind.pipelineSucceeded:
+          _drawStatus(event, 'complete');
+        case PipelineEventKind.pipelineFailed:
+          _drawStatus(event, 'failed');
+        case PipelineEventKind.stepStarted:
+          _drawStatus(event, 'running');
+        case PipelineEventKind.stepProgress:
+          _drawStatus(event, event.message ?? 'running');
+        case PipelineEventKind.stepLog:
+          _writeTerminalLog(
+            event.stream == PipelineLogStream.stderr ? stderr : stdout,
+            '$step${event.message ?? ''}',
+            event,
+          );
+        case PipelineEventKind.stepSucceeded:
+          _drawStatus(event, 'succeeded');
+        case PipelineEventKind.stepCacheHit:
+          _drawStatus(event, 'cache hit');
+        case PipelineEventKind.artifactPublished:
+          _writeTerminalLog(
+            stdout,
+            '${step}artifact ${event.artifactPath} (${event.artifactSize} bytes)',
+            event,
+          );
+        case PipelineEventKind.stepFailed:
+          _writeTerminalLog(stderr, '${step}failed: ${event.message}', event);
+        case PipelineEventKind.stepBlocked:
+          _writeTerminalLog(stderr, '${step}blocked: ${event.message}', event);
+      }
+      return;
+    }
+    switch (event.kind) {
+      case PipelineEventKind.pipelineStarted:
+        stdout.writeln('[$percent] Pipeline ${event.runId} started.');
+      case PipelineEventKind.pipelineSucceeded:
+        stdout.writeln('[$percent] Pipeline ${event.runId} succeeded.');
+      case PipelineEventKind.pipelineFailed:
+        stderr.writeln('[$percent] Pipeline ${event.runId} failed.');
+      case PipelineEventKind.stepStarted:
+        stdout.writeln('[$percent] ${step}started');
+      case PipelineEventKind.stepProgress:
+        stdout.writeln(
+          '[$percent] $step${((event.progress ?? 0) * 100).round()}% ${event.message ?? ''}',
+        );
+      case PipelineEventKind.stepLog:
+        final sink = event.stream == PipelineLogStream.stderr ? stderr : stdout;
+        sink.writeln('[$percent] $step${event.message ?? ''}');
+      case PipelineEventKind.stepSucceeded:
+        stdout.writeln('[$percent] ${step}succeeded');
+      case PipelineEventKind.stepCacheHit:
+        stdout.writeln('[$percent] ${step}cache hit');
+      case PipelineEventKind.artifactPublished:
+        stdout.writeln(
+          '[$percent] ${step}artifact ${event.artifactPath} (${event.artifactSize} bytes, sha256 ${event.artifactSha256})',
+        );
+      case PipelineEventKind.stepFailed:
+        stderr.writeln(
+          '[$percent] ${step}failed${event.exitCode == null ? '' : ' (exit ${event.exitCode})'}: ${event.message}',
+        );
+      case PipelineEventKind.stepBlocked:
+        stderr.writeln('[$percent] ${step}blocked: ${event.message}');
+    }
+  }
+
+  void _drawStatus(PipelineEvent event, String state) {
+    final progress = ((event.overallProgress ?? 0) * 100).round();
+    final step = event.stepId == null ? 'pipeline' : event.stepId!;
+    final inlineState = state.replaceAll(RegExp(r'[\r\n]+'), ' ');
+    stdout.write('\r\x1B[2K[$progress%] $step: $inlineState');
+    _statusLineVisible = true;
+  }
+
+  void _writeTerminalLog(IOSink sink, String message, PipelineEvent event) {
+    if (_statusLineVisible) {
+      stdout.write('\r\x1B[2K');
+      _statusLineVisible = false;
+    }
+    sink.writeln(message);
+    _drawStatus(event, 'running');
+  }
+
+  void _finishStatusLine() {
+    if (!_statusLineVisible) return;
+    stdout.writeln();
+    _statusLineVisible = false;
+  }
+
+  void _writeError(String message) {
+    if (_jsonOutput) {
+      stdout.writeln(jsonEncode({'type': 'error', 'message': message}));
+    } else {
+      stderr.writeln('Error: $message');
+    }
+  }
+}

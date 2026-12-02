@@ -29,6 +29,7 @@ cannot read or overwrite that key.
 | [`upgrade`](#upgrade) | Re-pin engine packages to a new git ref |
 | [`lint`](#lint) | Validate a level JSON file |
 | [`pack-assets`](#pack-assets) | Pack images into one atlas |
+| [`build`](#build) | Run a configured build pipeline |
 | [`build-release`](#build-release) | Signed Android AAB / iOS IPA |
 | [`studio`](#studio) | Edit and validate level data from the command line |
 
@@ -48,6 +49,49 @@ zarvan create my_game [--template strategy_game] [--org com.acme]
 
 Project names must be `lower_snake_case`. The command refuses to overwrite an
 existing directory.
+
+## build
+
+`zarvan build` reads `zarvan.build.yaml` from the project root and executes its
+dependency graph. The `command` step accepts an executable and argument array,
+so it does not parse shell operators. `build-release` uses the same runner for
+preflight, configured atlas preparation, and the selected platform builds.
+
+```bash
+zarvan build --project-dir path/to/game
+```
+
+Use `--json` to stream one JSON event per line to stdout for an agent or build
+panel. Interactive terminals show the overall pipeline percentage and active
+step on a single updating status line; redirected output stays plain text.
+
+```yaml
+version: 1
+pipeline:
+  maxParallel: 3
+  onFailure: stop
+  steps:
+    check_dart:
+      uses: command
+      with:
+        command: dart
+        args: [--version]
+    report:
+      uses: command
+      needs: [check_dart]
+      with:
+        command: dart
+        args: [--version]
+      onFailure: continue
+```
+
+`needs` names prerequisite step IDs. The runner schedules independent steps up
+to `maxParallel`. `onFailure` is `stop` or `continue`; failed dependencies are
+blocked, while independent work can continue under the latter policy.
+Steps that declare both `inputs` and `outputs` use the local content cache at
+`.zarvan/cache/build`. Run and step events are appended as JSON Lines to
+`.zarvan/build/runs.jsonl`; declared outputs are reported with size and SHA-256
+metadata.
 
 ## upgrade
 
@@ -105,6 +149,10 @@ including WebP quality, are cached; unchanged groups reuse their generated
 sheets and manifests.
 
 ## build-release
+
+The release command runs project preflight, configured atlas preparation, and
+the selected platform builds as tracked pipeline steps. Existing flags and
+release plans remain available.
 
 ```bash
 zarvan build-release --android --keystore-path release.jks --keystore-password "$KS_PASS" \

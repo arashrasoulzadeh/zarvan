@@ -6,6 +6,7 @@ on:
     branches: [main]
     paths:
       - 'packages/zarvan_cli/**'
+      - 'packages/zarvan_build/**'
       - 'packages/zarvan_strategy/**'
       - 'packages/zarvan_core/**'
       - 'packages/zarvan_flutter/**'
@@ -16,6 +17,7 @@ on:
   pull_request:
     paths:
       - 'packages/zarvan_cli/**'
+      - 'packages/zarvan_build/**'
       - 'packages/zarvan_strategy/**'
       - 'packages/zarvan_core/**'
       - 'packages/zarvan_flutter/**'
@@ -25,6 +27,18 @@ on:
       - '.github/workflows/zarvan_cli.yml'
 
 jobs:
+  build-package:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: packages/zarvan_build
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dart-lang/setup-dart@v1
+      - run: dart pub get
+      - run: dart analyze --fatal-infos
+      - run: dart test
+
   test:
     runs-on: ubuntu-latest
     defaults:

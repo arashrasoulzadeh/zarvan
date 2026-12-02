@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Added the pure-Dart `zarvan_build` pipeline package and `zarvan build` command,
+  including bounded parallel scheduling, command steps, input/output caching,
+  artifact hashes, JSONL run events, TTY progress, and a `--json` event stream.
+- Routed `zarvan build-release` through the pipeline runner while retaining its
+  existing flags and release plans; added behavior coverage for the runner,
+  command execution, caching, and release-step ordering.
 - `project.create`, `project.upgrade`, and `release.build` are available through MCP,
   REST, and JSON-RPC by delegating to the configured `zarvan` CLI. They return a
   command preview until `apply:true`; executed process effects are outside the

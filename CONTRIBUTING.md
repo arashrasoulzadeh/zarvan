@@ -13,7 +13,7 @@ From the repository root:
 
 ```bash
 # Pure Dart packages
-for pkg in zarvan_schema zarvan_core zarvan_eye zarvan_api zarvan_cli; do
+for pkg in zarvan_schema zarvan_core zarvan_eye zarvan_api zarvan_cli zarvan_build; do
   (cd packages/$pkg && dart pub get) || exit 1
 done
 # Flutter packages
@@ -36,7 +36,7 @@ including downstream packages when a shared API changes:
 
 ```bash
 # Run only affected packages and their downstream dependents, or all:
-for pkg in zarvan_schema zarvan_core zarvan_eye zarvan_api zarvan_cli; do
+for pkg in zarvan_schema zarvan_core zarvan_eye zarvan_api zarvan_build zarvan_cli; do
   (cd packages/$pkg && dart analyze --fatal-infos && dart test) || exit 1
 done
 for pkg in zarvan_flutter zarvan_platformer zarvan_strategy zarvan_idle zarvan_quiz zarvan_ads zarvan_studio; do

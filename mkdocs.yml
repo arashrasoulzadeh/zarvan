@@ -114,6 +114,7 @@ nav:
       - zarvan_eye: packages/zarvan_eye.md
       - zarvan_api: packages/zarvan_api.md
       - zarvan_cli: packages/zarvan_cli.md
+      - zarvan_build: packages/zarvan_build.md
       - zarvan_studio: packages/zarvan_studio.md
       - zarvan_db_editor: packages/zarvan_db_editor.md
   - فارسی:

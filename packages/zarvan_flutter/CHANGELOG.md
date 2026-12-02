@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- LoadingController exposes immutable snapshots of all active operations.
+
 - Game loading monitor now stays active through asset loading, scene population,
   and warm-up.
 

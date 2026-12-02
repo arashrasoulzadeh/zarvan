@@ -40,6 +40,17 @@ class LoadingController extends ChangeNotifier {
   double? get progress =>
       _tasks.values.isEmpty ? null : _tasks.values.last.progress;
 
+  /// Active work in insertion order, for custom loading screens and SDKs.
+  List<LoadingTaskSnapshot> get tasks => List.unmodifiable(
+    _tasks.entries.map(
+      (entry) => LoadingTaskSnapshot(
+        id: entry.key,
+        label: entry.value.label,
+        progress: entry.value.progress,
+      ),
+    ),
+  );
+
   /// Starts a task and returns a handle for progress updates and completion.
   LoadingTask begin(String label) {
     if (_disposed) throw StateError('LoadingController is disposed.');
@@ -97,6 +108,22 @@ class LoadingController extends ChangeNotifier {
     _tasks.clear();
     super.dispose();
   }
+}
+
+/// Read-only view of one active operation tracked by [LoadingController].
+class LoadingTaskSnapshot {
+  const LoadingTaskSnapshot({
+    required this.id,
+    required this.label,
+    required this.progress,
+  });
+
+  /// Unique only for the lifetime of this [LoadingController].
+  final int id;
+  final String label;
+
+  /// Null until the operation reports determinate progress.
+  final double? progress;
 }
 
 /// A single loading operation managed by [LoadingController].

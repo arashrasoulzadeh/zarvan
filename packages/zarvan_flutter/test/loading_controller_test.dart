@@ -45,6 +45,27 @@ void main() {
     },
   );
 
+  test('publishes immutable snapshots for all active tasks', () {
+    final loading = LoadingController();
+    final download = loading.begin('Download assets');
+    final decode = loading.begin('Decode atlas');
+    decode.report(progress: 0.4);
+    final decodeId = loading.tasks.last.id;
+
+    expect(loading.tasks.map((task) => (task.label, task.progress)), [
+      ('Download assets', null),
+      ('Decode atlas', 0.4),
+    ]);
+    expect(() => loading.tasks.clear(), throwsUnsupportedError);
+
+    download.finish();
+    expect(loading.tasks, hasLength(1));
+    expect(loading.tasks.single.id, decodeId);
+    decode.finish();
+    expect(loading.tasks, isEmpty);
+    loading.dispose();
+  });
+
   test('failed work releases its loading task', () async {
     final loading = LoadingController();
 

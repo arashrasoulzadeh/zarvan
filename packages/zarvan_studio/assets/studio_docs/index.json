@@ -1,0 +1,836 @@
+[
+  {
+    "path": "ARCHITECTURE.md",
+    "title": "Architecture",
+    "group": "Project",
+    "asset": "assets/studio_docs/ARCHITECTURE.md"
+  },
+  {
+    "path": "CHANGELOG.md",
+    "title": "Changelog",
+    "group": "Project",
+    "asset": "assets/studio_docs/CHANGELOG.md"
+  },
+  {
+    "path": "CONTRIBUTING.md",
+    "title": "Contributing",
+    "group": "Project",
+    "asset": "assets/studio_docs/CONTRIBUTING.md"
+  },
+  {
+    "path": "README.md",
+    "title": "ZARVAN — Where Worlds Begin",
+    "group": "Project",
+    "asset": "assets/studio_docs/README.md"
+  },
+  {
+    "path": "docs/README.md",
+    "title": "A game engine for worlds that stay understandable.",
+    "group": "Documentation",
+    "asset": "assets/studio_docs/docs/README.md"
+  },
+  {
+    "path": "docs/adr/0001-hand-written-component-schemas.md",
+    "title": "ADR 0001: Hand-written component schemas (not generated or reflected)",
+    "group": "Adr",
+    "asset": "assets/studio_docs/docs/adr/0001-hand-written-component-schemas.md"
+  },
+  {
+    "path": "docs/adr/0002-command-model-in-engine-core.md",
+    "title": "ADR 0002: The command model lives in zarvan_core",
+    "group": "Adr",
+    "asset": "assets/studio_docs/docs/adr/0002-command-model-in-engine-core.md"
+  },
+  {
+    "path": "docs/adr/0003-play-test-as-separate-process.md",
+    "title": "ADR 0003: Play-test runs as a separate process",
+    "group": "Adr",
+    "asset": "assets/studio_docs/docs/adr/0003-play-test-as-separate-process.md"
+  },
+  {
+    "path": "docs/adr/0004-schemas-in-engine-schema.md",
+    "title": "ADR 0004: Component schemas live in a pure-Dart package, zarvan_schema",
+    "group": "Adr",
+    "asset": "assets/studio_docs/docs/adr/0004-schemas-in-engine-schema.md"
+  },
+  {
+    "path": "docs/adr/0005-embedded-preview.md",
+    "title": "ADR 0005: Play runs an embedded preview in the studio",
+    "group": "Adr",
+    "asset": "assets/studio_docs/docs/adr/0005-embedded-preview.md"
+  },
+  {
+    "path": "docs/agents.md",
+    "title": "Agent hub",
+    "group": "Documentation",
+    "asset": "assets/studio_docs/docs/agents.md"
+  },
+  {
+    "path": "docs/api-reference.md",
+    "title": "API reference",
+    "group": "Documentation",
+    "asset": "assets/studio_docs/docs/api-reference.md"
+  },
+  {
+    "path": "docs/benchmarks.md",
+    "title": "Performance and benchmarks",
+    "group": "Documentation",
+    "asset": "assets/studio_docs/docs/benchmarks.md"
+  },
+  {
+    "path": "docs/concepts/ads.md",
+    "title": "Ads",
+    "group": "Concepts",
+    "asset": "assets/studio_docs/docs/concepts/ads.md"
+  },
+  {
+    "path": "docs/concepts/agent-api.md",
+    "title": "The agent-facing API: `Behavior` + `WorldView` + `AISystem`",
+    "group": "Concepts",
+    "asset": "assets/studio_docs/docs/concepts/agent-api.md"
+  },
+  {
+    "path": "docs/concepts/ai.md",
+    "title": "AI: behavior trees and state machines",
+    "group": "Concepts",
+    "asset": "assets/studio_docs/docs/concepts/ai.md"
+  },
+  {
+    "path": "docs/concepts/analytics-and-errors.md",
+    "title": "Analytics and error reporting",
+    "group": "Concepts",
+    "asset": "assets/studio_docs/docs/concepts/analytics-and-errors.md"
+  },
+  {
+    "path": "docs/concepts/architecture.md",
+    "title": "Architecture",
+    "group": "Concepts",
+    "asset": "assets/studio_docs/docs/concepts/architecture.md"
+  },
+  {
+    "path": "docs/concepts/audio.md",
+    "title": "Audio",
+    "group": "Concepts",
+    "asset": "assets/studio_docs/docs/concepts/audio.md"
+  },
+  {
+    "path": "docs/concepts/authoring.md",
+    "title": "Writing games with less code",
+    "group": "Concepts",
+    "asset": "assets/studio_docs/docs/concepts/authoring.md"
+  },
+  {
+    "path": "docs/concepts/build-time-assets.md",
+    "title": "Build-time asset optimisation",
+    "group": "Concepts",
+    "asset": "assets/studio_docs/docs/concepts/build-time-assets.md"
+  },
+  {
+    "path": "docs/concepts/cinematics.md",
+    "title": "Cinematics and scene transitions",
+    "group": "Concepts",
+    "asset": "assets/studio_docs/docs/concepts/cinematics.md"
+  },
+  {
+    "path": "docs/concepts/concept.md",
+    "title": "The concept behind ZARVAN",
+    "group": "Concepts",
+    "asset": "assets/studio_docs/docs/concepts/concept.md"
+  },
+  {
+    "path": "docs/concepts/content-as-data.md",
+    "title": "Content as data",
+    "group": "Concepts",
+    "asset": "assets/studio_docs/docs/concepts/content-as-data.md"
+  },
+  {
+    "path": "docs/concepts/dialogue.md",
+    "title": "Dialogue",
+    "group": "Concepts",
+    "asset": "assets/studio_docs/docs/concepts/dialogue.md"
+  },
+  {
+    "path": "docs/concepts/ecs.md",
+    "title": "The ECS: World, Entity, Component, System",
+    "group": "Concepts",
+    "asset": "assets/studio_docs/docs/concepts/ecs.md"
+  },
+  {
+    "path": "docs/concepts/effects.md",
+    "title": "Tweens and particles",
+    "group": "Concepts",
+    "asset": "assets/studio_docs/docs/concepts/effects.md"
+  },
+  {
+    "path": "docs/concepts/idle-games.md",
+    "title": "Idle games",
+    "group": "Concepts",
+    "asset": "assets/studio_docs/docs/concepts/idle-games.md"
+  },
+  {
+    "path": "docs/concepts/lighting.md",
+    "title": "Lighting",
+    "group": "Concepts",
+    "asset": "assets/studio_docs/docs/concepts/lighting.md"
+  },
+  {
+    "path": "docs/concepts/localization.md",
+    "title": "Localization",
+    "group": "Concepts",
+    "asset": "assets/studio_docs/docs/concepts/localization.md"
+  },
+  {
+    "path": "docs/concepts/networking.md",
+    "title": "Networking",
+    "group": "Concepts",
+    "asset": "assets/studio_docs/docs/concepts/networking.md"
+  },
+  {
+    "path": "docs/concepts/performance.md",
+    "title": "Performance",
+    "group": "Concepts",
+    "asset": "assets/studio_docs/docs/concepts/performance.md"
+  },
+  {
+    "path": "docs/concepts/platformer.md",
+    "title": "Platformer gameplay (`zarvan_platformer`)",
+    "group": "Concepts",
+    "asset": "assets/studio_docs/docs/concepts/platformer.md"
+  },
+  {
+    "path": "docs/concepts/post-processing.md",
+    "title": "Post-processing and screen effects",
+    "group": "Concepts",
+    "asset": "assets/studio_docs/docs/concepts/post-processing.md"
+  },
+  {
+    "path": "docs/concepts/procedural-generation.md",
+    "title": "Procedural generation",
+    "group": "Concepts",
+    "asset": "assets/studio_docs/docs/concepts/procedural-generation.md"
+  },
+  {
+    "path": "docs/concepts/quiz-games.md",
+    "title": "Quiz games",
+    "group": "Concepts",
+    "asset": "assets/studio_docs/docs/concepts/quiz-games.md"
+  },
+  {
+    "path": "docs/concepts/realtime-strategy.md",
+    "title": "Real-time strategy",
+    "group": "Concepts",
+    "asset": "assets/studio_docs/docs/concepts/realtime-strategy.md"
+  },
+  {
+    "path": "docs/concepts/rendering.md",
+    "title": "Rendering (`zarvan_flutter`)",
+    "group": "Concepts",
+    "asset": "assets/studio_docs/docs/concepts/rendering.md"
+  },
+  {
+    "path": "docs/concepts/settings.md",
+    "title": "Settings and accessibility options",
+    "group": "Concepts",
+    "asset": "assets/studio_docs/docs/concepts/settings.md"
+  },
+  {
+    "path": "docs/concepts/splash-screen.md",
+    "title": "Splash screen and loading progress",
+    "group": "Concepts",
+    "asset": "assets/studio_docs/docs/concepts/splash-screen.md"
+  },
+  {
+    "path": "docs/concepts/transitions.md",
+    "title": "Transitions",
+    "group": "Concepts",
+    "asset": "assets/studio_docs/docs/concepts/transitions.md"
+  },
+  {
+    "path": "docs/concepts/turn-based-strategy.md",
+    "title": "Turn-based strategy",
+    "group": "Concepts",
+    "asset": "assets/studio_docs/docs/concepts/turn-based-strategy.md"
+  },
+  {
+    "path": "docs/concepts/zarvan-assets.md",
+    "title": "ZARVAN asset packs",
+    "group": "Concepts",
+    "asset": "assets/studio_docs/docs/concepts/zarvan-assets.md"
+  },
+  {
+    "path": "docs/contributing-docs.md",
+    "title": "Working on the docs",
+    "group": "Documentation",
+    "asset": "assets/studio_docs/docs/contributing-docs.md"
+  },
+  {
+    "path": "docs/desktop-apps.md",
+    "title": "Desktop apps",
+    "group": "Documentation",
+    "asset": "assets/studio_docs/docs/desktop-apps.md"
+  },
+  {
+    "path": "docs/engine-releasing.md",
+    "title": "Releasing the engine",
+    "group": "Documentation",
+    "asset": "assets/studio_docs/docs/engine-releasing.md"
+  },
+  {
+    "path": "docs/examples/README.md",
+    "title": "Examples",
+    "group": "Examples",
+    "asset": "assets/studio_docs/docs/examples/README.md"
+  },
+  {
+    "path": "docs/examples/animation-events.md",
+    "title": "Recipe: animation frame events (SFX, hitbox, shake, particles)",
+    "group": "Examples",
+    "asset": "assets/studio_docs/docs/examples/animation-events.md"
+  },
+  {
+    "path": "docs/examples/custom-behavior.md",
+    "title": "Recipe: define a custom `Behavior`",
+    "group": "Examples",
+    "asset": "assets/studio_docs/docs/examples/custom-behavior.md"
+  },
+  {
+    "path": "docs/examples/custom-component-system.md",
+    "title": "Recipe: a custom component and system",
+    "group": "Examples",
+    "asset": "assets/studio_docs/docs/examples/custom-component-system.md"
+  },
+  {
+    "path": "docs/examples/custom-turn-ai.md",
+    "title": "Recipe: write your own turn-based AI",
+    "group": "Examples",
+    "asset": "assets/studio_docs/docs/examples/custom-turn-ai.md"
+  },
+  {
+    "path": "docs/examples/debug-deterministic-replay.md",
+    "title": "Recipe: diagnose a divergent replay",
+    "group": "Examples",
+    "asset": "assets/studio_docs/docs/examples/debug-deterministic-replay.md"
+  },
+  {
+    "path": "docs/examples/fog-of-war.md",
+    "title": "Recipe: fog of war with walls",
+    "group": "Examples",
+    "asset": "assets/studio_docs/docs/examples/fog-of-war.md"
+  },
+  {
+    "path": "docs/examples/health-bar.md",
+    "title": "Recipe: add a health bar",
+    "group": "Examples",
+    "asset": "assets/studio_docs/docs/examples/health-bar.md"
+  },
+  {
+    "path": "docs/examples/move-range-overlay.md",
+    "title": "Recipe: show where a unit can move",
+    "group": "Examples",
+    "asset": "assets/studio_docs/docs/examples/move-range-overlay.md"
+  },
+  {
+    "path": "docs/examples/pickups-doors-waves.md",
+    "title": "Pickups, doors, patrols and waves",
+    "group": "Examples",
+    "asset": "assets/studio_docs/docs/examples/pickups-doors-waves.md"
+  },
+  {
+    "path": "docs/examples/save-load.md",
+    "title": "Recipe: save/load game state",
+    "group": "Examples",
+    "asset": "assets/studio_docs/docs/examples/save-load.md"
+  },
+  {
+    "path": "docs/examples/save-restore-turn-game.md",
+    "title": "Recipe: save and restore a turn-based game",
+    "group": "Examples",
+    "asset": "assets/studio_docs/docs/examples/save-restore-turn-game.md"
+  },
+  {
+    "path": "docs/examples/spawn-enemy-with-patrol-ai.md",
+    "title": "Recipe: spawn an enemy with patrol AI",
+    "group": "Examples",
+    "asset": "assets/studio_docs/docs/examples/spawn-enemy-with-patrol-ai.md"
+  },
+  {
+    "path": "docs/examples/talk-to-npc.md",
+    "title": "Talk to an NPC",
+    "group": "Examples",
+    "asset": "assets/studio_docs/docs/examples/talk-to-npc.md"
+  },
+  {
+    "path": "docs/fa/agent-api.md",
+    "title": "API عامل: `Behavior` و `WorldView`",
+    "group": "فارسی",
+    "asset": "assets/studio_docs/docs/fa/agent-api.md"
+  },
+  {
+    "path": "docs/fa/architecture.md",
+    "title": "معماری",
+    "group": "فارسی",
+    "asset": "assets/studio_docs/docs/fa/architecture.md"
+  },
+  {
+    "path": "docs/fa/concept.md",
+    "title": "مفهوم ZARVAN",
+    "group": "فارسی",
+    "asset": "assets/studio_docs/docs/fa/concept.md"
+  },
+  {
+    "path": "docs/fa/getting-started.md",
+    "title": "شروع سریع",
+    "group": "فارسی",
+    "asset": "assets/studio_docs/docs/fa/getting-started.md"
+  },
+  {
+    "path": "docs/fa/glossary.md",
+    "title": "واژه‌نامه",
+    "group": "فارسی",
+    "asset": "assets/studio_docs/docs/fa/glossary.md"
+  },
+  {
+    "path": "docs/fa/index.md",
+    "title": "ZARVAN — جایی که جهان‌ها آغاز می‌شوند",
+    "group": "فارسی",
+    "asset": "assets/studio_docs/docs/fa/index.md"
+  },
+  {
+    "path": "docs/fa/packages.md",
+    "title": "بسته‌ها",
+    "group": "فارسی",
+    "asset": "assets/studio_docs/docs/fa/packages.md"
+  },
+  {
+    "path": "docs/faq.md",
+    "title": "FAQ and troubleshooting",
+    "group": "Documentation",
+    "asset": "assets/studio_docs/docs/faq.md"
+  },
+  {
+    "path": "docs/getting-started.md",
+    "title": "Getting started",
+    "group": "Documentation",
+    "asset": "assets/studio_docs/docs/getting-started.md"
+  },
+  {
+    "path": "docs/guides/extending-operations.md",
+    "title": "Extend the operation registry",
+    "group": "Guides",
+    "asset": "assets/studio_docs/docs/guides/extending-operations.md"
+  },
+  {
+    "path": "docs/guides/for-ai-agents.md",
+    "title": "For AI agents",
+    "group": "Guides",
+    "asset": "assets/studio_docs/docs/guides/for-ai-agents.md"
+  },
+  {
+    "path": "docs/guides/for-developers.md",
+    "title": "For developers",
+    "group": "Guides",
+    "asset": "assets/studio_docs/docs/guides/for-developers.md"
+  },
+  {
+    "path": "docs/guides/for-users.md",
+    "title": "For game makers",
+    "group": "Guides",
+    "asset": "assets/studio_docs/docs/guides/for-users.md"
+  },
+  {
+    "path": "docs/guides/zarvan-assets-migration-prompt.md",
+    "title": "Prompt: migrate a game to ZARVAN asset packs",
+    "group": "Guides",
+    "asset": "assets/studio_docs/docs/guides/zarvan-assets-migration-prompt.md"
+  },
+  {
+    "path": "docs/migrating-from-storeof.md",
+    "title": "Migrating from `World.storeOf`",
+    "group": "Documentation",
+    "asset": "assets/studio_docs/docs/migrating-from-storeof.md"
+  },
+  {
+    "path": "docs/packages/zarvan_achievements.md",
+    "title": "zarvan_achievements",
+    "group": "Packages",
+    "asset": "assets/studio_docs/docs/packages/zarvan_achievements.md"
+  },
+  {
+    "path": "docs/packages/zarvan_ads.md",
+    "title": "zarvan_ads",
+    "group": "Packages",
+    "asset": "assets/studio_docs/docs/packages/zarvan_ads.md"
+  },
+  {
+    "path": "docs/packages/zarvan_api.md",
+    "title": "zarvan_api",
+    "group": "Packages",
+    "asset": "assets/studio_docs/docs/packages/zarvan_api.md"
+  },
+  {
+    "path": "docs/packages/zarvan_asset_viewer.md",
+    "title": "Asset Viewer",
+    "group": "Packages",
+    "asset": "assets/studio_docs/docs/packages/zarvan_asset_viewer.md"
+  },
+  {
+    "path": "docs/packages/zarvan_assets.md",
+    "title": "zarvan_assets",
+    "group": "Packages",
+    "asset": "assets/studio_docs/docs/packages/zarvan_assets.md"
+  },
+  {
+    "path": "docs/packages/zarvan_build.md",
+    "title": "zarvan_build",
+    "group": "Packages",
+    "asset": "assets/studio_docs/docs/packages/zarvan_build.md"
+  },
+  {
+    "path": "docs/packages/zarvan_cli.md",
+    "title": "zarvan_cli",
+    "group": "Packages",
+    "asset": "assets/studio_docs/docs/packages/zarvan_cli.md"
+  },
+  {
+    "path": "docs/packages/zarvan_core.md",
+    "title": "zarvan_core",
+    "group": "Packages",
+    "asset": "assets/studio_docs/docs/packages/zarvan_core.md"
+  },
+  {
+    "path": "docs/packages/zarvan_database.md",
+    "title": "zarvan_database",
+    "group": "Packages",
+    "asset": "assets/studio_docs/docs/packages/zarvan_database.md"
+  },
+  {
+    "path": "docs/packages/zarvan_db_editor.md",
+    "title": "Database Editor",
+    "group": "Packages",
+    "asset": "assets/studio_docs/docs/packages/zarvan_db_editor.md"
+  },
+  {
+    "path": "docs/packages/zarvan_eye.md",
+    "title": "zarvan_eye",
+    "group": "Packages",
+    "asset": "assets/studio_docs/docs/packages/zarvan_eye.md"
+  },
+  {
+    "path": "docs/packages/zarvan_flutter.md",
+    "title": "zarvan_flutter",
+    "group": "Packages",
+    "asset": "assets/studio_docs/docs/packages/zarvan_flutter.md"
+  },
+  {
+    "path": "docs/packages/zarvan_idle.md",
+    "title": "zarvan_idle",
+    "group": "Packages",
+    "asset": "assets/studio_docs/docs/packages/zarvan_idle.md"
+  },
+  {
+    "path": "docs/packages/zarvan_platformer.md",
+    "title": "zarvan_platformer",
+    "group": "Packages",
+    "asset": "assets/studio_docs/docs/packages/zarvan_platformer.md"
+  },
+  {
+    "path": "docs/packages/zarvan_quiz.md",
+    "title": "zarvan_quiz",
+    "group": "Packages",
+    "asset": "assets/studio_docs/docs/packages/zarvan_quiz.md"
+  },
+  {
+    "path": "docs/packages/zarvan_schema.md",
+    "title": "zarvan_schema",
+    "group": "Packages",
+    "asset": "assets/studio_docs/docs/packages/zarvan_schema.md"
+  },
+  {
+    "path": "docs/packages/zarvan_strategy.md",
+    "title": "zarvan_strategy",
+    "group": "Packages",
+    "asset": "assets/studio_docs/docs/packages/zarvan_strategy.md"
+  },
+  {
+    "path": "docs/packages/zarvan_studio.md",
+    "title": "zarvan_studio",
+    "group": "Packages",
+    "asset": "assets/studio_docs/docs/packages/zarvan_studio.md"
+  },
+  {
+    "path": "docs/packages/zarvan_ui.md",
+    "title": "zarvan_ui",
+    "group": "Packages",
+    "asset": "assets/studio_docs/docs/packages/zarvan_ui.md"
+  },
+  {
+    "path": "docs/packages.md",
+    "title": "Packages",
+    "group": "Documentation",
+    "asset": "assets/studio_docs/docs/packages.md"
+  },
+  {
+    "path": "docs/proposals/animation-events-and-ide.md",
+    "title": "Proposal: per-frame animation events + a visual animation IDE",
+    "group": "Proposals",
+    "asset": "assets/studio_docs/docs/proposals/animation-events-and-ide.md"
+  },
+  {
+    "path": "docs/reference/cheatsheet.md",
+    "title": "Cheat sheet",
+    "group": "Reference",
+    "asset": "assets/studio_docs/docs/reference/cheatsheet.md"
+  },
+  {
+    "path": "docs/reference/cli.md",
+    "title": "CLI reference: `zarvan`",
+    "group": "Reference",
+    "asset": "assets/studio_docs/docs/reference/cli.md"
+  },
+  {
+    "path": "docs/reference/components.md",
+    "title": "Component reference",
+    "group": "Reference",
+    "asset": "assets/studio_docs/docs/reference/components.md"
+  },
+  {
+    "path": "docs/reference/events.md",
+    "title": "Events reference",
+    "group": "Reference",
+    "asset": "assets/studio_docs/docs/reference/events.md"
+  },
+  {
+    "path": "docs/reference/glossary.md",
+    "title": "Glossary",
+    "group": "Reference",
+    "asset": "assets/studio_docs/docs/reference/glossary.md"
+  },
+  {
+    "path": "docs/reference/operations.md",
+    "title": "Operations",
+    "group": "Reference",
+    "asset": "assets/studio_docs/docs/reference/operations.md"
+  },
+  {
+    "path": "docs/reference/transports.md",
+    "title": "Calling operations (CLI · MCP · REST · JSON-RPC)",
+    "group": "Reference",
+    "asset": "assets/studio_docs/docs/reference/transports.md"
+  },
+  {
+    "path": "docs/releasing.md",
+    "title": "Releasing to the stores",
+    "group": "Documentation",
+    "asset": "assets/studio_docs/docs/releasing.md"
+  },
+  {
+    "path": "docs/showcase.md",
+    "title": "Showcase",
+    "group": "Documentation",
+    "asset": "assets/studio_docs/docs/showcase.md"
+  },
+  {
+    "path": "docs/studio/database-editor.md",
+    "title": "ZARVAN Database Editor",
+    "group": "Studio",
+    "asset": "assets/studio_docs/docs/studio/database-editor.md"
+  },
+  {
+    "path": "docs/studio/design.md",
+    "title": "Studio — PRD and technical design",
+    "group": "Studio",
+    "asset": "assets/studio_docs/docs/studio/design.md"
+  },
+  {
+    "path": "docs/studio/first-level.md",
+    "title": "Build your first level",
+    "group": "Studio",
+    "asset": "assets/studio_docs/docs/studio/first-level.md"
+  },
+  {
+    "path": "docs/studio/qa-level-editor.md",
+    "title": "Manual QA checklist — level editor (docs/studio/design.md 3.15)",
+    "group": "Studio",
+    "asset": "assets/studio_docs/docs/studio/qa-level-editor.md"
+  },
+  {
+    "path": "docs/studio/rework.md",
+    "title": "Studio UX rework",
+    "group": "Studio",
+    "asset": "assets/studio_docs/docs/studio/rework.md"
+  },
+  {
+    "path": "docs/studio/studio.md",
+    "title": "Studio status and open work",
+    "group": "Studio",
+    "asset": "assets/studio_docs/docs/studio/studio.md"
+  },
+  {
+    "path": "docs/studio/user-guide.md",
+    "title": "Studio user guide",
+    "group": "Studio",
+    "asset": "assets/studio_docs/docs/studio/user-guide.md"
+  },
+  {
+    "path": "docs/tutorials/01-hello-world.md",
+    "title": "Tutorial: a tiny platformer",
+    "group": "Tutorials",
+    "asset": "assets/studio_docs/docs/tutorials/01-hello-world.md"
+  },
+  {
+    "path": "docs/tutorials/02-turn-based-strategy.md",
+    "title": "Tutorial 2: a turn-based strategy skirmish",
+    "group": "Tutorials",
+    "asset": "assets/studio_docs/docs/tutorials/02-turn-based-strategy.md"
+  },
+  {
+    "path": "docs/tutorials/03-agent-driven-game.md",
+    "title": "Tutorial 3: an agent-driven game",
+    "group": "Tutorials",
+    "asset": "assets/studio_docs/docs/tutorials/03-agent-driven-game.md"
+  },
+  {
+    "path": "docs/tutorials/04-multiplayer.md",
+    "title": "Tutorial 4: a two-player game over the network",
+    "group": "Tutorials",
+    "asset": "assets/studio_docs/docs/tutorials/04-multiplayer.md"
+  },
+  {
+    "path": "docs/tutorials/05-idle-game.md",
+    "title": "5 · An idle game in an afternoon",
+    "group": "Tutorials",
+    "asset": "assets/studio_docs/docs/tutorials/05-idle-game.md"
+  },
+  {
+    "path": "docs/tutorials/06-agent-api.md",
+    "title": "6 · Drive the engine from an AI agent (MCP, REST, CLI)",
+    "group": "Tutorials",
+    "asset": "assets/studio_docs/docs/tutorials/06-agent-api.md"
+  },
+  {
+    "path": "docs/tutorials/07-top-down-game.md",
+    "title": "7 · A top-down collection game",
+    "group": "Tutorials",
+    "asset": "assets/studio_docs/docs/tutorials/07-top-down-game.md"
+  },
+  {
+    "path": "docs/tutorials/08-quiz-game.md",
+    "title": "8 · Build and test a quiz bank",
+    "group": "Tutorials",
+    "asset": "assets/studio_docs/docs/tutorials/08-quiz-game.md"
+  },
+  {
+    "path": "docs/tutorials/09-flutter-quiz-app.md",
+    "title": "9 · Build a Flutter quiz app",
+    "group": "Tutorials",
+    "asset": "assets/studio_docs/docs/tutorials/09-flutter-quiz-app.md"
+  },
+  {
+    "path": "docs/tutorials/README.md",
+    "title": "Tutorials",
+    "group": "Tutorials",
+    "asset": "assets/studio_docs/docs/tutorials/README.md"
+  },
+  {
+    "path": "packages/zarvan_achievements/README.md",
+    "title": "zarvan_achievements",
+    "group": "Packages",
+    "asset": "assets/studio_docs/packages/zarvan_achievements/README.md"
+  },
+  {
+    "path": "packages/zarvan_ads/README.md",
+    "title": "zarvan_ads",
+    "group": "Packages",
+    "asset": "assets/studio_docs/packages/zarvan_ads/README.md"
+  },
+  {
+    "path": "packages/zarvan_api/README.md",
+    "title": "zarvan_api",
+    "group": "Packages",
+    "asset": "assets/studio_docs/packages/zarvan_api/README.md"
+  },
+  {
+    "path": "packages/zarvan_assets/README.md",
+    "title": "zarvan_assets",
+    "group": "Packages",
+    "asset": "assets/studio_docs/packages/zarvan_assets/README.md"
+  },
+  {
+    "path": "packages/zarvan_build/README.md",
+    "title": "zarvan_build",
+    "group": "Packages",
+    "asset": "assets/studio_docs/packages/zarvan_build/README.md"
+  },
+  {
+    "path": "packages/zarvan_cli/README.md",
+    "title": "zarvan_cli",
+    "group": "Packages",
+    "asset": "assets/studio_docs/packages/zarvan_cli/README.md"
+  },
+  {
+    "path": "packages/zarvan_core/README.md",
+    "title": "zarvan_core",
+    "group": "Packages",
+    "asset": "assets/studio_docs/packages/zarvan_core/README.md"
+  },
+  {
+    "path": "packages/zarvan_database/README.md",
+    "title": "zarvan_database",
+    "group": "Packages",
+    "asset": "assets/studio_docs/packages/zarvan_database/README.md"
+  },
+  {
+    "path": "packages/zarvan_eye/README.md",
+    "title": "zarvan_eye",
+    "group": "Packages",
+    "asset": "assets/studio_docs/packages/zarvan_eye/README.md"
+  },
+  {
+    "path": "packages/zarvan_flutter/README.md",
+    "title": "zarvan_flutter",
+    "group": "Packages",
+    "asset": "assets/studio_docs/packages/zarvan_flutter/README.md"
+  },
+  {
+    "path": "packages/zarvan_idle/README.md",
+    "title": "zarvan_idle",
+    "group": "Packages",
+    "asset": "assets/studio_docs/packages/zarvan_idle/README.md"
+  },
+  {
+    "path": "packages/zarvan_platformer/README.md",
+    "title": "zarvan_platformer",
+    "group": "Packages",
+    "asset": "assets/studio_docs/packages/zarvan_platformer/README.md"
+  },
+  {
+    "path": "packages/zarvan_quiz/README.md",
+    "title": "zarvan_quiz",
+    "group": "Packages",
+    "asset": "assets/studio_docs/packages/zarvan_quiz/README.md"
+  },
+  {
+    "path": "packages/zarvan_schema/README.md",
+    "title": "zarvan_schema",
+    "group": "Packages",
+    "asset": "assets/studio_docs/packages/zarvan_schema/README.md"
+  },
+  {
+    "path": "packages/zarvan_strategy/README.md",
+    "title": "zarvan_strategy",
+    "group": "Packages",
+    "asset": "assets/studio_docs/packages/zarvan_strategy/README.md"
+  },
+  {
+    "path": "packages/zarvan_studio/README.md",
+    "title": "ZARVAN Studio",
+    "group": "Packages",
+    "asset": "assets/studio_docs/packages/zarvan_studio/README.md"
+  },
+  {
+    "path": "packages/zarvan_ui/README.md",
+    "title": "zarvan_ui",
+    "group": "Packages",
+    "asset": "assets/studio_docs/packages/zarvan_ui/README.md"
+  }
+]

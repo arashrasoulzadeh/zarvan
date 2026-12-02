@@ -1,0 +1,63 @@
+# ZARVAN Database Editor
+
+ZARVAN DB Editor is a desktop GUI for the JSON document snapshots used by
+[`zarvan_database`](../packages/zarvan_database.md), including the quiz content
+JSON format (`schemaVersion`, `categories`, and `questions`). It is a tool available from the ZARVAN Studio workspace.
+
+## Features
+
+- Open a database snapshot with the native file picker, or create a new one.
+- Browse collections and inspect document counts.
+- Filter documents by matching text in their JSON.
+- Create, edit, and delete documents in the JSON editor.
+- Create collections and save the updated snapshot to disk.
+
+The editor edits the generic ZARVAN snapshot format and the unencrypted quiz
+content JSON format. It is not an SQLite or SQL editor. Encrypted quiz assets
+must be decrypted before opening them. Keep a backup when editing important
+data. Changes are applied to the open snapshot in memory and written to disk
+when Save is pressed, in the source file's format.
+
+## Requirements
+
+- Flutter SDK with macOS desktop support enabled.
+- macOS 12 or later to run the macOS build.
+- Windows or Linux desktop support may be built on its respective platform.
+
+## Run from source
+
+From the repository root:
+
+```sh
+cd packages/zarvan_studio
+flutter pub get
+flutter run -d macos
+```
+
+On Linux or Windows, replace `macos` with the corresponding Flutter desktop
+device ID (`linux` or `windows`).
+
+## Build a binary
+
+Build a release macOS app bundle:
+
+```sh
+cd packages/zarvan_studio
+flutter pub get
+flutter build macos --release
+```
+
+The Studio app bundle is created at
+`build/macos/Build/Products/Release/zarvan_studio.app`; open Database Editor from its home screen. For a development
+build, use `flutter build macos --debug`; the output is under `build/macos/Build/Products/Debug/`.
+
+To build a Windows executable or Linux bundle, run the matching build on that
+operating system:
+
+```sh
+flutter build windows --release
+flutter build linux --release
+```
+
+Flutter does not cross-compile desktop binaries: run each command on its target
+platform after enabling desktop support for that platform.

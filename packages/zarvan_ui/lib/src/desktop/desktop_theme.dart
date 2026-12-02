@@ -1,0 +1,220 @@
+import 'package:flutter/material.dart';
+
+/// Color roles used by the default ZARVAN desktop renderer.
+@immutable
+class ZarvanDesktopPalette extends ThemeExtension<ZarvanDesktopPalette> {
+  /// Creates a palette with explicit semantic desktop colors.
+  const ZarvanDesktopPalette({
+    required this.canvas,
+    required this.panel,
+    required this.elevated,
+    required this.border,
+    required this.accent,
+    required this.accentHover,
+    required this.info,
+    required this.success,
+    required this.warning,
+    required this.danger,
+  });
+
+  /// The main window background.
+  final Color canvas;
+
+  /// A normal panel background.
+  final Color panel;
+
+  /// A raised surface background.
+  final Color elevated;
+
+  /// A separator or control border.
+  final Color border;
+
+  /// The primary ZARVAN accent.
+  final Color accent;
+
+  /// The accent used while a pointer hovers over a primary action.
+  final Color accentHover;
+
+  /// The informational status color.
+  final Color info;
+
+  /// The successful status color.
+  final Color success;
+
+  /// The warning status color.
+  final Color warning;
+
+  /// The destructive or failed status color.
+  final Color danger;
+
+  /// Resolves the palette attached to the closest Material theme.
+  static ZarvanDesktopPalette of(BuildContext context) =>
+      Theme.of(context).extension<ZarvanDesktopPalette>()!;
+
+  @override
+  ZarvanDesktopPalette copyWith({
+    Color? canvas,
+    Color? panel,
+    Color? elevated,
+    Color? border,
+    Color? accent,
+    Color? accentHover,
+    Color? info,
+    Color? success,
+    Color? warning,
+    Color? danger,
+  }) => ZarvanDesktopPalette(
+    canvas: canvas ?? this.canvas,
+    panel: panel ?? this.panel,
+    elevated: elevated ?? this.elevated,
+    border: border ?? this.border,
+    accent: accent ?? this.accent,
+    accentHover: accentHover ?? this.accentHover,
+    info: info ?? this.info,
+    success: success ?? this.success,
+    warning: warning ?? this.warning,
+    danger: danger ?? this.danger,
+  );
+
+  @override
+  ZarvanDesktopPalette lerp(covariant ZarvanDesktopPalette? other, double t) {
+    if (other == null) return this;
+    return ZarvanDesktopPalette(
+      canvas: Color.lerp(canvas, other.canvas, t)!,
+      panel: Color.lerp(panel, other.panel, t)!,
+      elevated: Color.lerp(elevated, other.elevated, t)!,
+      border: Color.lerp(border, other.border, t)!,
+      accent: Color.lerp(accent, other.accent, t)!,
+      accentHover: Color.lerp(accentHover, other.accentHover, t)!,
+      info: Color.lerp(info, other.info, t)!,
+      success: Color.lerp(success, other.success, t)!,
+      warning: Color.lerp(warning, other.warning, t)!,
+      danger: Color.lerp(danger, other.danger, t)!,
+    );
+  }
+}
+
+/// Complete theme configuration for a ZARVAN desktop app.
+@immutable
+class ZarvanDesktopThemeData {
+  /// Creates a desktop theme from a brightness and its semantic palette.
+  const ZarvanDesktopThemeData({
+    required this.brightness,
+    required this.palette,
+  });
+
+  /// The ZARVAN dark desktop theme used when no theme is specified.
+  static const dark = ZarvanDesktopThemeData(
+    brightness: Brightness.dark,
+    palette: ZarvanDesktopPalette(
+      canvas: Color(0xff080d1f),
+      panel: Color(0xff0e1830),
+      elevated: Color(0xff15233d),
+      border: Color(0xff2a3a55),
+      accent: Color(0xffd6a84c),
+      accentHover: Color(0xffe5bc6a),
+      info: Color(0xff5c8ed6),
+      success: Color(0xff4caf7a),
+      warning: Color(0xffe0a93e),
+      danger: Color(0xffe06b6b),
+    ),
+  );
+
+  /// A light companion palette for applications that follow system appearance.
+  static const light = ZarvanDesktopThemeData(
+    brightness: Brightness.light,
+    palette: ZarvanDesktopPalette(
+      canvas: Color(0xfff4f6fa),
+      panel: Color(0xffffffff),
+      elevated: Color(0xffe9eef6),
+      border: Color(0xffcbd5e3),
+      accent: Color(0xff9a6a0c),
+      accentHover: Color(0xff7f5508),
+      info: Color(0xff2768b2),
+      success: Color(0xff28764e),
+      warning: Color(0xff976400),
+      danger: Color(0xffb3333d),
+    ),
+  );
+
+  /// The Material brightness used to derive readable foreground colors.
+  final Brightness brightness;
+
+  /// Semantic ZARVAN colors used by desktop components.
+  final ZarvanDesktopPalette palette;
+
+  /// Builds the Flutter theme consumed by the desktop component renderer.
+  ThemeData toThemeData() {
+    final isDark = brightness == Brightness.dark;
+    final scheme = ColorScheme.fromSeed(
+      seedColor: palette.accent,
+      brightness: brightness,
+      surface: palette.panel,
+      primary: palette.accent,
+      secondary: palette.info,
+      error: palette.danger,
+    );
+    return ThemeData(
+      useMaterial3: true,
+      brightness: brightness,
+      colorScheme: scheme,
+      scaffoldBackgroundColor: palette.canvas,
+      dividerColor: palette.border,
+      extensions: [palette],
+      appBarTheme: AppBarTheme(
+        backgroundColor: palette.panel,
+        foregroundColor: scheme.onSurface,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        centerTitle: false,
+      ),
+      cardTheme: CardThemeData(
+        color: palette.panel,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(8),
+          side: BorderSide(color: palette.border),
+        ),
+      ),
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: isDark ? palette.canvas : palette.elevated,
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 12,
+          vertical: 10,
+        ),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(6),
+          borderSide: BorderSide(color: palette.border),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(6),
+          borderSide: BorderSide(color: palette.border),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(6),
+          borderSide: BorderSide(color: palette.accent, width: 1.5),
+        ),
+      ),
+      listTileTheme: ListTileThemeData(
+        iconColor: scheme.onSurfaceVariant,
+        selectedColor: scheme.onSurface,
+        selectedTileColor: palette.accent.withValues(alpha: .14),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+      ),
+      tooltipTheme: TooltipThemeData(
+        decoration: BoxDecoration(
+          color: palette.elevated,
+          borderRadius: BorderRadius.circular(5),
+          border: Border.all(color: palette.border),
+        ),
+      ),
+      textSelectionTheme: TextSelectionThemeData(
+        cursorColor: palette.accent,
+        selectionColor: palette.accent.withValues(alpha: .3),
+        selectionHandleColor: palette.accent,
+      ),
+    );
+  }
+}

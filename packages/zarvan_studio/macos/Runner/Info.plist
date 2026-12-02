@@ -24,6 +24,37 @@
 	<string>$(MACOSX_DEPLOYMENT_TARGET)</string>
 	<key>NSHumanReadableCopyright</key>
 	<string>$(PRODUCT_COPYRIGHT)</string>
+	<key>CFBundleDocumentTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeName</key>
+			<string>ZARVAN Asset Archive</string>
+			<key>CFBundleTypeRole</key>
+			<string>Viewer</string>
+			<key>LSHandlerRank</key>
+			<string>Owner</string>
+			<key>LSItemContentTypes</key>
+			<array><string>dev.zarvan.asset-archive</string></array>
+			<key>CFBundleTypeExtensions</key>
+			<array><string>zarvanasset</string></array>
+		</dict>
+	</array>
+	<key>UTExportedTypeDeclarations</key>
+	<array>
+		<dict>
+			<key>UTTypeIdentifier</key>
+			<string>dev.zarvan.asset-archive</string>
+			<key>UTTypeDescription</key>
+			<string>ZARVAN Asset Archive</string>
+			<key>UTTypeConformsTo</key>
+			<array><string>public.archive</string><string>public.data</string></array>
+			<key>UTTypeTagSpecification</key>
+			<dict>
+				<key>public.filename-extension</key><array><string>zarvanasset</string></array>
+				<key>public.mime-type</key><string>application/vnd.zarvan.asset-archive</string>
+			</dict>
+		</dict>
+	</array>
 	<key>NSMainNibFile</key>
 	<string>MainMenu</string>
 	<key>NSPrincipalClass</key>

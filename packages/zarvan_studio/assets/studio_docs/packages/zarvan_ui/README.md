@@ -1,0 +1,69 @@
+# zarvan_ui
+
+`zarvan_ui` provides theme-neutral component contracts and the first concrete
+renderer for ZARVAN desktop apps. Game rules and engine simulation do not depend
+on this Flutter package.
+
+## Layers
+
+- `zarvan_ui_base.dart` exports semantic component types, the renderer contract,
+  and `ZarvanUiScope`. It does not choose colors or a visual theme.
+- `zarvan_ui_desktop.dart` exports the desktop renderer, ZARVAN's light and dark
+  palettes, and `ZarvanDesktopApp`.
+- `zarvan_ui.dart` exports both layers for apps that want the default desktop
+  implementation.
+
+The renderer contract covers actions, icon actions, text inputs, selectors,
+toggles, segmented controls, status badges, surfaces, navigation rows, metadata,
+preview cards, empty states, section headers, breadcrumbs, progress indicators,
+and dividers. Apps can provide another `ZarvanUiComponents` implementation to
+keep the same component API while changing platform or visual treatment.
+
+## Desktop app
+
+```dart
+import 'package:flutter/material.dart';
+import 'package:zarvan_ui/zarvan_ui.dart';
+
+void main() => runApp(
+  const ZarvanDesktopApp(
+    title: 'My ZARVAN Tool',
+    home: MyHomePage(),
+    themeMode: ThemeMode.system,
+  ),
+);
+```
+
+`ThemeMode.system` is the default, with the ZARVAN dark theme used when the OS
+is dark and the companion light palette when it is light. Set `themeMode` to
+`ThemeMode.dark` or `ThemeMode.light` to pin an appearance, or provide different
+`theme` and `lightTheme` values using `ZarvanDesktopThemeData`.
+
+## Use components
+
+`ZarvanDesktopApp` installs the desktop renderer in a `ZarvanUiScope`.
+Descendants can build actions and controls through the color-free contract:
+
+```dart
+context.zarvanUi.button(
+  variant: ZarvanActionVariant.primary,
+  icon: Icons.folder_open,
+  onPressed: openFile,
+  child: const Text('Open'),
+);
+```
+
+For apps that supply their own root, install a renderer that implements the
+base contract. Keep `ZarvanDesktopApp` when using the desktop renderer so its
+theme and components are installed together:
+
+```dart
+ZarvanUiScope(
+  components: const MyUiComponents(),
+  child: const MyHomePage(),
+);
+```
+
+Desktop widgets use semantic palette roles from `ZarvanDesktopPalette`, not
+app-specific color literals. Add a `ZarvanDesktopThemeData` to the app to tune
+those roles consistently.

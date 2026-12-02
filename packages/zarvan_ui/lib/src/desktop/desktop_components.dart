@@ -1,0 +1,537 @@
+import 'package:flutter/material.dart';
+
+import '../base/component_factory.dart';
+import '../base/components.dart';
+import 'desktop_theme.dart';
+
+/// Renders the theme-neutral ZARVAN component contract with desktop patterns.
+class ZarvanDesktopComponents implements ZarvanUiComponents {
+  /// Creates the default desktop component renderer.
+  const ZarvanDesktopComponents();
+
+  @override
+  Widget button({
+    required Widget child,
+    required ZarvanActionVariant variant,
+    required VoidCallback? onPressed,
+    IconData? icon,
+    ZarvanActionSize size = ZarvanActionSize.regular,
+  }) => Builder(
+    builder: (context) {
+      final palette = ZarvanDesktopPalette.of(context);
+      final padding = switch (size) {
+        ZarvanActionSize.compact => const EdgeInsets.symmetric(
+          horizontal: 9,
+          vertical: 6,
+        ),
+        ZarvanActionSize.regular => const EdgeInsets.symmetric(
+          horizontal: 13,
+          vertical: 9,
+        ),
+        ZarvanActionSize.large => const EdgeInsets.symmetric(
+          horizontal: 18,
+          vertical: 13,
+        ),
+      };
+      final label = icon == null
+          ? child
+          : Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [Icon(icon, size: 17), const SizedBox(width: 8), child],
+            );
+      switch (variant) {
+        case ZarvanActionVariant.primary:
+          return FilledButton(
+            onPressed: onPressed,
+            style: FilledButton.styleFrom(
+              backgroundColor: palette.accent,
+              foregroundColor: Theme.of(context).colorScheme.onPrimary,
+              overlayColor: palette.accentHover.withValues(alpha: .24),
+              padding: padding,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(6),
+              ),
+            ),
+            child: label,
+          );
+        case ZarvanActionVariant.secondary:
+          return OutlinedButton(
+            onPressed: onPressed,
+            style: OutlinedButton.styleFrom(
+              padding: padding,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(6),
+              ),
+            ),
+            child: label,
+          );
+        case ZarvanActionVariant.quiet:
+          return TextButton(
+            onPressed: onPressed,
+            style: TextButton.styleFrom(
+              padding: padding,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(6),
+              ),
+            ),
+            child: label,
+          );
+        case ZarvanActionVariant.destructive:
+          return FilledButton(
+            onPressed: onPressed,
+            style: FilledButton.styleFrom(
+              backgroundColor: palette.danger,
+              foregroundColor: Colors.white,
+              overlayColor: palette.danger.withValues(alpha: .24),
+              padding: padding,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(6),
+              ),
+            ),
+            child: label,
+          );
+      }
+    },
+  );
+
+  @override
+  Widget iconButton({
+    required IconData icon,
+    required String tooltip,
+    required VoidCallback? onPressed,
+    ZarvanActionVariant variant = ZarvanActionVariant.quiet,
+  }) => Builder(
+    builder: (context) {
+      final palette = ZarvanDesktopPalette.of(context);
+      return Tooltip(
+        message: tooltip,
+        child: IconButton(
+          onPressed: onPressed,
+          icon: Icon(icon),
+          style: IconButton.styleFrom(
+            foregroundColor: variant == ZarvanActionVariant.destructive
+                ? palette.danger
+                : null,
+            backgroundColor: variant == ZarvanActionVariant.secondary
+                ? palette.elevated
+                : null,
+          ),
+        ),
+      );
+    },
+  );
+
+  @override
+  Widget textField({
+    TextEditingController? controller,
+    required String hintText,
+    IconData? prefixIcon,
+    ValueChanged<String>? onChanged,
+    ValueChanged<String>? onSubmitted,
+    bool autofocus = false,
+  }) => TextField(
+    controller: controller,
+    autofocus: autofocus,
+    onChanged: onChanged,
+    onSubmitted: onSubmitted,
+    decoration: InputDecoration(
+      isDense: true,
+      hintText: hintText,
+      prefixIcon: prefixIcon == null ? null : Icon(prefixIcon, size: 19),
+    ),
+  );
+
+  @override
+  Widget select<T>({
+    required T value,
+    required List<ZarvanOption<T>> options,
+    required ValueChanged<T?> onChanged,
+    String? label,
+  }) => DropdownButtonFormField<T>(
+    initialValue: value,
+    isExpanded: true,
+    decoration: InputDecoration(labelText: label, isDense: true),
+    items: [
+      for (final option in options)
+        DropdownMenuItem<T>(
+          value: option.value,
+          child: Row(
+            children: [
+              if (option.icon != null) ...[
+                Icon(option.icon, size: 17),
+                const SizedBox(width: 8),
+              ],
+              Expanded(
+                child: Text(option.label, overflow: TextOverflow.ellipsis),
+              ),
+            ],
+          ),
+        ),
+    ],
+    onChanged: onChanged,
+  );
+
+  @override
+  Widget toggle({
+    required String label,
+    required bool value,
+    required ValueChanged<bool> onChanged,
+  }) => CheckboxListTile(
+    value: value,
+    dense: true,
+    contentPadding: EdgeInsets.zero,
+    controlAffinity: ListTileControlAffinity.leading,
+    title: Text(label),
+    onChanged: (next) => onChanged(next ?? false),
+  );
+
+  @override
+  Widget segmented<T>({
+    required List<ZarvanOption<T>> options,
+    required T value,
+    required ValueChanged<T> onChanged,
+  }) => SegmentedButton<T>(
+    showSelectedIcon: false,
+    segments: [
+      for (final option in options)
+        ButtonSegment<T>(
+          value: option.value,
+          label: Text(option.label),
+          icon: option.icon == null ? null : Icon(option.icon, size: 16),
+        ),
+    ],
+    selected: {value},
+    onSelectionChanged: (selected) {
+      if (selected.isNotEmpty) onChanged(selected.first);
+    },
+  );
+
+  @override
+  Widget badge({
+    required String label,
+    ZarvanStatusTone tone = ZarvanStatusTone.neutral,
+    IconData? icon,
+  }) => Builder(
+    builder: (context) {
+      final palette = ZarvanDesktopPalette.of(context);
+      final color = switch (tone) {
+        ZarvanStatusTone.neutral => Theme.of(
+          context,
+        ).colorScheme.onSurfaceVariant,
+        ZarvanStatusTone.success => palette.success,
+        ZarvanStatusTone.warning => palette.warning,
+        ZarvanStatusTone.danger => palette.danger,
+        ZarvanStatusTone.info => palette.info,
+      };
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: .14),
+          borderRadius: BorderRadius.circular(5),
+          border: Border.all(color: color.withValues(alpha: .36)),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (icon != null) ...[
+              Icon(icon, size: 14, color: color),
+              const SizedBox(width: 5),
+            ],
+            Text(
+              label,
+              style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                color: color,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+        ),
+      );
+    },
+  );
+
+  @override
+  Widget surface({required Widget child, EdgeInsetsGeometry? padding}) =>
+      Builder(
+        builder: (context) {
+          final palette = ZarvanDesktopPalette.of(context);
+          return Container(
+            padding: padding,
+            decoration: BoxDecoration(
+              color: palette.panel,
+              borderRadius: BorderRadius.circular(7),
+              border: Border.all(color: palette.border),
+            ),
+            child: child,
+          );
+        },
+      );
+
+  @override
+  Widget navigationItem(ZarvanNavigationItem item) => Builder(
+    builder: (context) {
+      final palette = ZarvanDesktopPalette.of(context);
+      final colorScheme = Theme.of(context).colorScheme;
+      return Material(
+        color: item.selected
+            ? palette.accent.withValues(alpha: .13)
+            : Colors.transparent,
+        child: InkWell(
+          onTap: item.onPressed,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 11),
+            decoration: BoxDecoration(
+              border: Border(
+                left: BorderSide(
+                  color: item.selected ? palette.accent : Colors.transparent,
+                  width: 3,
+                ),
+              ),
+            ),
+            child: Row(
+              children: [
+                Icon(
+                  item.icon,
+                  size: 19,
+                  color: item.selected
+                      ? palette.accent
+                      : colorScheme.onSurfaceVariant,
+                ),
+                const SizedBox(width: 11),
+                Expanded(
+                  child: Text(
+                    item.label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: item.selected
+                          ? colorScheme.onSurface
+                          : colorScheme.onSurfaceVariant,
+                      fontWeight: item.selected
+                          ? FontWeight.w600
+                          : FontWeight.normal,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    },
+  );
+
+  @override
+  Widget metadataRow(ZarvanMetadataItem item) => Builder(
+    builder: (context) {
+      final textTheme = Theme.of(context).textTheme;
+      final secondary = Theme.of(context).colorScheme.onSurfaceVariant;
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              item.label,
+              style: textTheme.labelMedium?.copyWith(color: secondary),
+            ),
+            const SizedBox(height: 3),
+            if (item.selectable)
+              SelectableText(item.value, style: textTheme.bodyMedium)
+            else
+              Text(item.value, style: textTheme.bodyMedium),
+          ],
+        ),
+      );
+    },
+  );
+
+  @override
+  Widget listRow({
+    required Widget leading,
+    required String title,
+    String? subtitle,
+    Widget? trailing,
+    bool selected = false,
+    VoidCallback? onPressed,
+  }) => Builder(
+    builder: (context) {
+      final palette = ZarvanDesktopPalette.of(context);
+      final scheme = Theme.of(context).colorScheme;
+      return Material(
+        color: selected
+            ? palette.accent.withValues(alpha: .13)
+            : Colors.transparent,
+        child: InkWell(
+          onTap: onPressed,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            decoration: BoxDecoration(
+              border: Border(
+                left: BorderSide(
+                  color: selected ? palette.accent : Colors.transparent,
+                  width: 2,
+                ),
+                bottom: BorderSide(color: palette.border.withValues(alpha: .5)),
+              ),
+            ),
+            child: Row(
+              children: [
+                leading,
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(title, maxLines: 2, overflow: TextOverflow.ellipsis),
+                      if (subtitle != null)
+                        Text(
+                          subtitle,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.labelSmall
+                              ?.copyWith(color: scheme.onSurfaceVariant),
+                        ),
+                    ],
+                  ),
+                ),
+                if (trailing != null) ...[const SizedBox(width: 8), trailing],
+              ],
+            ),
+          ),
+        ),
+      );
+    },
+  );
+
+  @override
+  Widget previewCard({
+    required Widget preview,
+    required String title,
+    String? subtitle,
+    bool selected = false,
+    VoidCallback? onPressed,
+  }) => Builder(
+    builder: (context) {
+      final palette = ZarvanDesktopPalette.of(context);
+      return Material(
+        color: selected ? palette.accent.withValues(alpha: .12) : palette.panel,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(7),
+          side: BorderSide(
+            color: selected ? palette.accent : palette.border,
+            width: selected ? 1.5 : 1,
+          ),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onPressed,
+          child: Padding(
+            padding: const EdgeInsets.all(7),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(child: preview),
+                const SizedBox(height: 7),
+                Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
+                if (subtitle != null)
+                  Text(
+                    subtitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      );
+    },
+  );
+
+  @override
+  Widget emptyState({
+    required IconData icon,
+    required String title,
+    required String description,
+    String? actionLabel,
+    VoidCallback? onAction,
+  }) => Builder(
+    builder: (context) => Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 440),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              icon,
+              size: 56,
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
+            const SizedBox(height: 16),
+            Text(title, style: Theme.of(context).textTheme.titleLarge),
+            const SizedBox(height: 8),
+            Text(
+              description,
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ),
+            if (actionLabel != null && onAction != null) ...[
+              const SizedBox(height: 18),
+              FilledButton(onPressed: onAction, child: Text(actionLabel)),
+            ],
+          ],
+        ),
+      ),
+    ),
+  );
+
+  @override
+  Widget sectionHeader({required String title, Widget? trailing}) => Row(
+    children: [
+      Expanded(
+        child: Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
+      ),
+      if (trailing != null) trailing,
+    ],
+  );
+
+  @override
+  Widget breadcrumbs(List<ZarvanBreadcrumbItem> items) => Builder(
+    builder: (context) => Wrap(
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 6,
+      children: [
+        for (var index = 0; index < items.length; index++) ...[
+          if (index > 0)
+            Icon(
+              Icons.chevron_right,
+              size: 16,
+              color: ZarvanDesktopPalette.of(context).border,
+            ),
+          TextButton(
+            onPressed: items[index].onPressed,
+            style: TextButton.styleFrom(
+              minimumSize: Size.zero,
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+            child: Text(items[index].label),
+          ),
+        ],
+      ],
+    ),
+  );
+
+  @override
+  Widget progressIndicator({double? value}) =>
+      LinearProgressIndicator(value: value, minHeight: 2);
+
+  @override
+  Widget divider({bool vertical = false}) =>
+      vertical ? const VerticalDivider(width: 1) : const Divider(height: 1);
+}

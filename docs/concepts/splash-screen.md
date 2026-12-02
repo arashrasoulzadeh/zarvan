@@ -70,7 +70,10 @@ network requests and SDK operations that need the same loading behavior.
 Games and scenes can also register preparation work with the loading pipeline.
 Steps declare dependencies and relative weights; independent steps run in
 parallel, while dependent steps wait for their prerequisites. Failures stop the
-scene from entering and identify the failed step.
+scene from entering by default and identify the failed step. Set a step's
+`failurePolicy` to `GameLoadFailurePolicy.continuePipeline` for best-effort work
+such as prefetching a likely next room; the failure is recorded on the context
+and dependent steps can inspect it with `failureForStep`.
 
 ```dart
 @override
@@ -98,6 +101,18 @@ List<GameLoadStep> loadingSteps(Scene scene) => [
 ];
 ```
 
+```dart
+GameLoadStep(
+  id: 'prefetch-next-room',
+  label: 'Preparing next room',
+  failurePolicy: GameLoadFailurePolicy.continuePipeline,
+  run: (context, progress) async {
+    await downloadNextRoom();
+    progress.report(1);
+  },
+)
+```
+
 Override `Scene.loadingSteps` for scene-specific work. Both hooks run after the
 scene asset bundle is available and before `populate`; step IDs must be unique
 across the two lists. `Game.maxParallelLoadingSteps` controls concurrency and
@@ -105,8 +120,10 @@ defaults to four. Use `GameLoadingContext.assetBundle`, `world`, `gameState`,
 `scene`, and `network` to work with the scene being prepared. Steps can pass
 temporary typed results to dependent steps with `context.setValue` and
 `context.requireValue`; these values live for one scene load and are not
-persisted. Tasks registered by a game run on each scene load, so memoize any
-one-time initialization in the game or SDK itself. Replacing a scene signals cancellation to its pending
+persisted. Steps using the continue policy appear in
+`context.stepFailures`; dependents can check one with `failureForStep(id)`.
+Tasks registered by a game run on each scene load, so memoize any one-time
+initialization in the game or SDK itself. Replacing a scene signals cancellation to its pending
 preparation steps; custom work can check `context.cancellation.isCancelled` or
 call `throwIfCancelled()` between chunks. Network and platform APIs only stop
 immediately when their own call supports cancellation.

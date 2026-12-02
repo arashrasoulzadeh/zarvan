@@ -143,10 +143,7 @@ class ZarvanRemoteAssetBundle extends CachingAssetBundle {
       await loadPacks();
     } else {
       final task = tracker.begin('Loading scene assets');
-      remoteLoadingState.begin(
-        task,
-        ['shared', if (packId != null) packId],
-      );
+      remoteLoadingState.begin(task, ['shared', if (packId != null) packId]);
       try {
         await loadPacks();
       } finally {
@@ -186,6 +183,7 @@ class ZarvanRemoteAssetBundle extends CachingAssetBundle {
       label: label,
       dependsOn: dependsOn,
       weight: weight,
+      failurePolicy: GameLoadFailurePolicy.continuePipeline,
       run: (context, progress) async {
         context.cancellation.throwIfCancelled();
         if (ids.isEmpty) {
@@ -255,10 +253,12 @@ class _RemoteLoadingState {
   void report(String packId, int complete, int total) {
     if (total <= 0 || !_expectedPacks.contains(packId)) return;
     _progress[packId] = (complete / total).clamp(0, 1).toDouble();
-    final progress = _expectedPacks.fold<double>(
-      0,
-      (sum, id) => sum + (_progress[id] ?? 0),
-    ) / _expectedPacks.length;
+    final progress =
+        _expectedPacks.fold<double>(
+          0,
+          (sum, id) => sum + (_progress[id] ?? 0),
+        ) /
+        _expectedPacks.length;
     activeTask?.report(label: 'Downloading assets', progress: progress);
   }
 
@@ -269,5 +269,7 @@ class _RemoteLoadingState {
   }
 }
 
-Uint8List _decodeRemoteAssetEntry(Uint8List stored, ZarvanAssetEntry metadata) =>
-    ZarvanAssetArchive.decodeEntry(metadata, stored);
+Uint8List _decodeRemoteAssetEntry(
+  Uint8List stored,
+  ZarvanAssetEntry metadata,
+) => ZarvanAssetArchive.decodeEntry(metadata, stored);

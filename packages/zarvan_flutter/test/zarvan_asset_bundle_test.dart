@@ -230,6 +230,15 @@ void main() {
 
       await remote.forScene('next');
       expect(rangeRequests, requestsAfterPreload);
+
+      final optionalPrefetch = remote.preloadStep(
+        id: 'optional-prefetch-missing',
+        packIds: const ['scene:missing'],
+      );
+      expect(
+        optionalPrefetch.failurePolicy,
+        GameLoadFailurePolicy.continuePipeline,
+      );
       network.dispose();
 
       final sceneBundle = await remote.forScene('room');

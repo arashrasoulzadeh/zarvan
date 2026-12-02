@@ -13,6 +13,15 @@ typedef GameLoadStepAction =
       GameLoadingStepProgress progress,
     );
 
+/// Behavior when a loading step throws an error.
+enum GameLoadFailurePolicy {
+  /// Fail the scene load immediately. This is the default.
+  abort,
+
+  /// Record the error and allow dependent and independent steps to continue.
+  continuePipeline,
+}
+
 /// One game- or scene-owned preparation task.
 ///
 /// Steps with satisfied dependencies run concurrently, up to the runner's
@@ -24,6 +33,7 @@ class GameLoadStep {
     required this.run,
     this.dependsOn = const [],
     this.weight = 1,
+    this.failurePolicy = GameLoadFailurePolicy.abort,
   });
 
   final String id;
@@ -32,6 +42,9 @@ class GameLoadStep {
 
   /// Relative contribution to pipeline progress. Must be finite and positive.
   final double weight;
+
+  /// Whether an error aborts the pipeline or is recorded while it continues.
+  final GameLoadFailurePolicy failurePolicy;
   final GameLoadStepAction run;
 }
 
@@ -53,7 +66,14 @@ class GameLoadingContext {
   final GameNetwork network;
   final GameLoadingCancellation cancellation;
   final Map<String, Object?> _values = {};
+  final Map<String, GameLoadingStepException> _stepFailures = {};
   bool _restoredFromSave = false;
+
+  /// Failed steps configured with [GameLoadFailurePolicy.continuePipeline].
+  Map<String, GameLoadingStepException> get stepFailures =>
+      Map.unmodifiable(_stepFailures);
+
+  GameLoadingStepException? failureForStep(String id) => _stepFailures[id];
 
   /// Stores temporary output for another dependent step in this scene load.
   /// Values live only as long as this context and are not saved with the game.
@@ -288,17 +308,22 @@ class GameLoadingPipeline {
         if (result.error is GameLoadingCancelledException) {
           throw const GameLoadingCancelledException();
         }
-        // Don't start downstream work after failure. Signal running siblings
-        // and release their overlay handles; cooperative steps can stop too.
-        context.cancellation.cancel();
-        Error.throwWithStackTrace(
-          GameLoadingStepException(
-            stepId: result.id,
-            label: steps.firstWhere((step) => step.id == result.id).label,
-            cause: result.error!,
-          ),
-          result.stackTrace ?? StackTrace.current,
+        final failedStep = steps.firstWhere((step) => step.id == result.id);
+        final failure = GameLoadingStepException(
+          stepId: result.id,
+          label: failedStep.label,
+          cause: result.error!,
         );
+        if (failedStep.failurePolicy == GameLoadFailurePolicy.abort) {
+          // Don't start downstream work after fatal failure. Signal running
+          // siblings so cooperative steps can stop too.
+          context.cancellation.cancel();
+          Error.throwWithStackTrace(
+            failure,
+            result.stackTrace ?? StackTrace.current,
+          );
+        }
+        context._stepFailures[result.id] = failure;
       }
       completed.add(result.id);
       progressById[result.id] = 1;

@@ -111,6 +111,42 @@ void main() {
     },
   );
 
+  test('continue policy records failure and runs dependents', () async {
+    final loading = LoadingController(enabled: false);
+    final context = _context();
+    var dependentObservedFailure = false;
+
+    await GameLoadingPipeline(maxParallelSteps: 2).run(
+      steps: [
+        GameLoadStep(
+          id: 'optional-prefetch',
+          label: 'Optional prefetch',
+          failurePolicy: GameLoadFailurePolicy.continuePipeline,
+          run: (context, progress) async => throw StateError('offline'),
+        ),
+        GameLoadStep(
+          id: 'load-current-level',
+          label: 'Current level',
+          dependsOn: const ['optional-prefetch'],
+          run: (context, progress) async {
+            dependentObservedFailure =
+                context.failureForStep('optional-prefetch')?.cause
+                    is StateError;
+            progress.report(1);
+          },
+        ),
+      ],
+      context: context,
+      loadingController: loading,
+    );
+
+    expect(dependentObservedFailure, isTrue);
+    expect(context.stepFailures.keys, ['optional-prefetch']);
+    expect(loading.activeCount, 0);
+    context.network.dispose();
+    loading.dispose();
+  });
+
   test('dependent steps can read typed values from earlier steps', () async {
     final loading = LoadingController(enabled: false);
     final context = _context();

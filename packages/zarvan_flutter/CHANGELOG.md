@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Loading steps can choose to record a failure and continue the pipeline;
+  required steps still abort by default.
+
 - Loading steps can pass typed, temporary results to dependent steps through
   their shared context.
 

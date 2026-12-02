@@ -115,7 +115,7 @@ void main() {
     final loading = LoadingController(enabled: false);
     final context = _context();
     var attempts = 0;
-    final states = <GameLoadStepState>[];
+    final snapshots = <GameLoadingStepSnapshot>[];
 
     await GameLoadingPipeline(maxParallelSteps: 1).run(
       steps: [
@@ -128,6 +128,7 @@ void main() {
           ),
           run: (context, progress) async {
             attempts++;
+            await Future<void>.delayed(const Duration(milliseconds: 2));
             if (attempts < 3) throw StateError('temporary failure');
             progress.report(1);
           },
@@ -135,12 +136,16 @@ void main() {
       ],
       context: context,
       loadingController: loading,
-      onStepUpdate: (snapshot) => states.add(snapshot.state),
+      onStepUpdate: snapshots.add,
     );
 
     expect(attempts, 3);
-    expect(states, contains(GameLoadStepState.retrying));
-    expect(states.last, GameLoadStepState.succeeded);
+    final retry = snapshots.firstWhere(
+      (snapshot) => snapshot.state == GameLoadStepState.retrying,
+    );
+    expect(retry.elapsed, greaterThan(Duration.zero));
+    expect(snapshots.last.state, GameLoadStepState.succeeded);
+    expect(snapshots.last.elapsed, greaterThanOrEqualTo(retry.elapsed));
     expect(context.stepFailures, isEmpty);
     expect(loading.activeCount, 0);
     context.network.dispose();

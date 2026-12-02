@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Loading monitor snapshots now include elapsed time per step, including retry backoff.
+
 - Game exposes a live loading monitor with per-step state, progress, attempts,
   and errors for custom loading screens.
 

@@ -100,6 +100,7 @@ class GameLoadingStepSnapshot {
     required this.state,
     this.progress = 0,
     this.attempt = 0,
+    this.elapsed = Duration.zero,
     this.error,
   });
 
@@ -108,6 +109,7 @@ class GameLoadingStepSnapshot {
   final GameLoadStepState state;
   final double progress;
   final int attempt;
+  final Duration elapsed;
   final Object? error;
 }
 
@@ -324,6 +326,7 @@ class GameLoadingPipeline {
     final progressById = <String, double>{};
     final running = <String, Future<_StepResult>>{};
     final snapshots = <String, GameLoadingStepSnapshot>{};
+    final watches = <String, Stopwatch>{};
 
     void updateStep(
       GameLoadStep step,
@@ -338,6 +341,7 @@ class GameLoadingPipeline {
         state: state,
         progress: progress,
         attempt: attempt,
+        elapsed: watches[step.id]?.elapsed ?? Duration.zero,
         error: error,
       );
       snapshots[step.id] = snapshot;
@@ -355,6 +359,7 @@ class GameLoadingPipeline {
         if (current.state == GameLoadStepState.pending ||
             current.state == GameLoadStepState.running ||
             current.state == GameLoadStepState.retrying) {
+          watches[step.id]?.stop();
           updateStep(
             step,
             GameLoadStepState.cancelled,
@@ -381,6 +386,7 @@ class GameLoadingPipeline {
       } catch (error, stackTrace) {
         return _StepResult(step.id, error: error, stackTrace: stackTrace);
       }
+      watches[step.id] = Stopwatch()..start();
       final task = loadingController.begin(step.label);
       final removeCancellationListener = context.cancellation.addCancelListener(
         task.finish,
@@ -402,13 +408,14 @@ class GameLoadingPipeline {
       try {
         var attempt = 0;
         while (true) {
-          attempt++;
-          updateStep(step, GameLoadStepState.running, attempt: attempt);
           try {
             context.cancellation.throwIfCancelled();
+            attempt++;
+            updateStep(step, GameLoadStepState.running, attempt: attempt);
             await step.run(context, reporter);
             context.cancellation.throwIfCancelled();
             progressById[step.id] = 1;
+            watches[step.id]?.stop();
             updateStep(
               step,
               GameLoadStepState.succeeded,
@@ -424,6 +431,7 @@ class GameLoadingPipeline {
             if (retryPolicy == null ||
                 attempt >= retryPolicy.maxAttempts ||
                 error is GameLoadingCancelledException) {
+              watches[step.id]?.stop();
               return _StepResult(
                 step.id,
                 error: error,

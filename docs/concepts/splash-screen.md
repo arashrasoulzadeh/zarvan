@@ -157,8 +157,8 @@ progress and `activeStepCount` counts running/retrying steps. A custom
 `buildLoadingScreen` can listen to it to show parallel work and skipped,
 retried, or failed steps alongside the overall `Game.loadingProgress` bar.
 The monitor's `state` is `running`, `succeeded`, `failed`, or `cancelled` for
-the full pipeline run; optional step failures can be present even when the
-pipeline itself succeeds.
+the full scene load, including asset loading, population, and warm-up. Optional
+step failures can be present even when the scene load succeeds.
 
 ## Warm-up
 

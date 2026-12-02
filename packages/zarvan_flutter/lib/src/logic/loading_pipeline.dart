@@ -129,6 +129,7 @@ class GameLoadingMonitor extends ChangeNotifier {
   Map<String, GameLoadingStepSnapshot> get steps => Map.unmodifiable(_steps);
   GameLoadingRunState get state => _state;
   Object? get error => _error;
+  int _runId = 0;
 
   /// Weighted progress across steps in the current scene load, from 0 to 1.
   double get weightedProgress {
@@ -160,36 +161,46 @@ class GameLoadingMonitor extends ChangeNotifier {
       return;
     }
     _steps.clear();
+    _runId++;
     _state = GameLoadingRunState.idle;
     _error = null;
     notifyListeners();
   }
 
-  void begin() {
+  int begin() {
+    final runId = ++_runId;
     _steps.clear();
     _state = GameLoadingRunState.running;
     _error = null;
     notifyListeners();
+    return runId;
   }
 
-  void complete() => _setRunState(GameLoadingRunState.succeeded);
+  void complete({int? runId}) =>
+      _setRunState(GameLoadingRunState.succeeded, runId: runId);
 
-  void fail(Object error) {
+  void fail(Object error, {int? runId}) {
+    if (!_isCurrentRun(runId)) return;
     _error = error;
-    _setRunState(GameLoadingRunState.failed);
+    _setRunState(GameLoadingRunState.failed, runId: runId);
   }
 
-  void cancel([Object? error]) {
+  void cancel({Object? error, int? runId}) {
+    if (!_isCurrentRun(runId)) return;
     _error = error;
-    _setRunState(GameLoadingRunState.cancelled);
+    _setRunState(GameLoadingRunState.cancelled, runId: runId);
   }
 
-  void _setRunState(GameLoadingRunState value) {
+  bool _isCurrentRun(int? runId) => runId == null || runId == _runId;
+
+  void _setRunState(GameLoadingRunState value, {int? runId}) {
+    if (!_isCurrentRun(runId)) return;
     _state = value;
     notifyListeners();
   }
 
-  void update(GameLoadingStepSnapshot snapshot) {
+  void update(GameLoadingStepSnapshot snapshot, {int? runId}) {
+    if (!_isCurrentRun(runId)) return;
     _steps[snapshot.id] = snapshot;
     notifyListeners();
   }
@@ -330,7 +341,7 @@ class GameLoadingPipeline {
     void Function(GameLoadingStepSnapshot snapshot)? onStepUpdate,
     GameLoadingMonitor? monitor,
   }) async {
-    monitor?.begin();
+    final runId = monitor?.begin();
     try {
       await _run(
         steps: steps,
@@ -338,16 +349,16 @@ class GameLoadingPipeline {
         loadingController: loadingController,
         onProgress: onProgress,
         onStepUpdate: (snapshot) {
-          monitor?.update(snapshot);
+          monitor?.update(snapshot, runId: runId);
           onStepUpdate?.call(snapshot);
         },
       );
-      monitor?.complete();
+      monitor?.complete(runId: runId);
     } on GameLoadingCancelledException catch (error) {
-      monitor?.cancel(error);
+      monitor?.cancel(error: error, runId: runId);
       rethrow;
     } catch (error) {
-      monitor?.fail(error);
+      monitor?.fail(error, runId: runId);
       rethrow;
     }
   }

@@ -665,8 +665,22 @@ class _GameRunnerState extends State<GameRunner> with WidgetsBindingObserver {
     Scene scene,
     GameLoadingCancellation cancellation,
   ) async {
+    final monitor = widget.game.loadingMonitor;
+    final runId = monitor.begin();
     try {
-      return await _prepareScene(scene, cancellation);
+      final loaded = await _prepareScene(
+        scene,
+        cancellation,
+        monitorRunId: runId,
+      );
+      monitor.complete(runId: runId);
+      return loaded;
+    } on GameLoadingCancelledException catch (error) {
+      monitor.cancel(error: error, runId: runId);
+      rethrow;
+    } catch (error) {
+      monitor.fail(error, runId: runId);
+      rethrow;
     } finally {
       _loadingCancellations.remove(cancellation);
     }
@@ -674,10 +688,10 @@ class _GameRunnerState extends State<GameRunner> with WidgetsBindingObserver {
 
   Future<_LoadedGame> _prepareScene(
     Scene scene,
-    GameLoadingCancellation cancellation,
-  ) async {
+    GameLoadingCancellation cancellation, {
+    required int monitorRunId,
+  }) async {
     final progress = widget.game.loadingProgress;
-    widget.game.loadingMonitor.reset();
     cancellation.throwIfCancelled();
     scene.bindLoadingController(_loadingController);
     scene.bindNetwork(widget.game.network);
@@ -739,7 +753,8 @@ class _GameRunnerState extends State<GameRunner> with WidgetsBindingObserver {
         loadingController: _loadingController,
         onProgress: (fraction, label) =>
             progress.report(0.24 + 0.12 * fraction, 'Preparing: $label'),
-        monitor: widget.game.loadingMonitor,
+        onStepUpdate: (snapshot) =>
+            widget.game.loadingMonitor.update(snapshot, runId: monitorRunId),
       );
       scene.bindRestoringFromSave(context.restoredFromSave);
     }

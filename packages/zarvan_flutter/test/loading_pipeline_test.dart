@@ -7,6 +7,30 @@ import 'package:zarvan_core/zarvan_core.dart';
 import 'package:zarvan_flutter/zarvan_flutter.dart';
 
 void main() {
+  test('stale loads cannot overwrite the latest monitor run', () {
+    final monitor = GameLoadingMonitor();
+    final oldRun = monitor.begin();
+    final currentRun = monitor.begin();
+
+    monitor.cancel(error: GameLoadingCancelledException(), runId: oldRun);
+    monitor.update(
+      const GameLoadingStepSnapshot(
+        id: 'stale',
+        label: 'Stale step',
+        state: GameLoadStepState.failed,
+      ),
+      runId: oldRun,
+    );
+    monitor.complete(runId: oldRun);
+
+    expect(monitor.state, GameLoadingRunState.running);
+    expect(monitor.steps, isEmpty);
+    monitor.complete(runId: currentRun);
+    expect(monitor.state, GameLoadingRunState.succeeded);
+    expect(monitor.error, isNull);
+    monitor.dispose();
+  });
+
   test(
     'runs independent steps concurrently and dependencies in order',
     () async {
@@ -425,6 +449,26 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
     game.loadingMonitor.dispose();
   });
+
+  testWidgets('monitor stays running through scene population', (tester) async {
+    final started = Completer<void>();
+    final continuePopulate = Completer<void>();
+    final scene = _GatedPipelineScene([], started, continuePopulate);
+    final game = _PipelineGame(scene, []);
+
+    await tester.pumpWidget(MaterialApp(home: GameRunner(game: game)));
+    await started.future;
+    expect(game.loadingMonitor.state, GameLoadingRunState.running);
+
+    continuePopulate.complete();
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    expect(game.loadingMonitor.state, GameLoadingRunState.succeeded);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    game.loadingMonitor.dispose();
+  });
 }
 
 GameLoadingContext _context() {
@@ -488,5 +532,23 @@ class _PipelineScene extends Scene {
     GameState state,
   ) async {
     order.add('populate');
+  }
+}
+
+class _GatedPipelineScene extends _PipelineScene {
+  _GatedPipelineScene(List<String> order, this.started, this.continuePopulate)
+    : super(order);
+
+  final Completer<void> started;
+  final Completer<void> continuePopulate;
+
+  @override
+  Future<void> populate(
+    World world,
+    SceneController scenes,
+    GameState state,
+  ) async {
+    started.complete();
+    await continuePopulate.future;
   }
 }

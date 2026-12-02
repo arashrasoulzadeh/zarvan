@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Game loading monitor now stays active through asset loading, scene population,
+  and warm-up.
+
 - Loading monitor distinguishes whole-pipeline success, failure, and cancellation.
 
 - Loading monitor snapshots expose dependencies and weights; the monitor now

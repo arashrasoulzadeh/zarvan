@@ -71,6 +71,8 @@ information architecture; use that work to refine the follow-up items below.
    the denser four-column tray, scene rows stay compact, and Inspector exposes
    entity visibility and lock state at the top of the selected object. It groups
    coordinate/size pairs and shows the selected object's scene layer.
+   The Console/Events/Preview dock now stays under the canvas between full-height
+   Scene/Assets and Inspector rails, matching the reference's three-column frame.
 2. [ ] Make the project-creation wizard work reliably in desktop installs by
    bundling or locating the ZARVAN CLI, then add guided setup. The wizard now
    offers all four starter templates and opens the generated project; opening

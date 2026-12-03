@@ -1293,7 +1293,9 @@ class _LevelScreenState extends State<LevelScreen> {
                                 paletteWidth -
                                 inspectorWidth -
                                 2 * gutterWidth,
-                            constraints.maxHeight,
+                            (constraints.maxHeight - _dockHeight - 2)
+                                .clamp(0.0, constraints.maxHeight)
+                                .toDouble(),
                           );
                           final minimumCanvasZoom = _minimumCanvasZoom(
                             editor,
@@ -1322,73 +1324,132 @@ class _LevelScreenState extends State<LevelScreen> {
                                 },
                               ),
                               Expanded(
-                                child: _workspaceFrame(
-                                  child: ClipRect(
-                                    key: _canvasViewportKey,
-                                    child: Stack(
-                                      children: [
-                                        InteractiveViewer(
-                                          key: const Key('level-canvas-viewer'),
-                                          transformationController: _canvasView,
-                                          alignment: Alignment.topLeft,
-                                          panEnabled: _panMode,
-                                          scaleEnabled: _panMode,
-                                          constrained: false,
-                                          boundaryMargin: const EdgeInsets.all(
-                                            2000,
-                                          ),
-                                          minScale: minimumCanvasZoom,
-                                          maxScale: _maxCanvasZoom,
-                                          child: SizedBox.fromSize(
-                                            size: _canvasSize(editor),
-                                            child: IgnorePointer(
-                                              ignoring: _panMode,
-                                              child: Semantics(
-                                                label: _panMode
-                                                    ? 'Level canvas: drag to pan, pinch or use zoom controls to change scale'
-                                                    : 'Level canvas: tap or drag to use the selected tool; enable Pan to move the view',
-                                                child: GestureDetector(
-                                                  key: const Key(
-                                                    'level-canvas',
-                                                  ),
-                                                  behavior:
-                                                      HitTestBehavior.opaque,
-                                                  onTapUp: (details) => _edit(
-                                                    (e) => e.tap(
-                                                      details.localPosition,
-                                                    ),
-                                                  ),
-                                                  onPanStart: (details) =>
-                                                      _edit(
-                                                        (e) => e.dragStart(
-                                                          details.localPosition,
+                                child: Column(
+                                  children: [
+                                    Expanded(
+                                      child: _workspaceFrame(
+                                        child: ClipRect(
+                                          key: _canvasViewportKey,
+                                          child: Stack(
+                                            children: [
+                                              InteractiveViewer(
+                                                key: const Key(
+                                                  'level-canvas-viewer',
+                                                ),
+                                                transformationController:
+                                                    _canvasView,
+                                                alignment: Alignment.topLeft,
+                                                panEnabled: _panMode,
+                                                scaleEnabled: _panMode,
+                                                constrained: false,
+                                                boundaryMargin:
+                                                    const EdgeInsets.all(2000),
+                                                minScale: minimumCanvasZoom,
+                                                maxScale: _maxCanvasZoom,
+                                                child: SizedBox.fromSize(
+                                                  size: _canvasSize(editor),
+                                                  child: IgnorePointer(
+                                                    ignoring: _panMode,
+                                                    child: Semantics(
+                                                      label: _panMode
+                                                          ? 'Level canvas: drag to pan, pinch or use zoom controls to change scale'
+                                                          : 'Level canvas: tap or drag to use the selected tool; enable Pan to move the view',
+                                                      child: GestureDetector(
+                                                        key: const Key(
+                                                          'level-canvas',
+                                                        ),
+                                                        behavior:
+                                                            HitTestBehavior
+                                                                .opaque,
+                                                        onTapUp: (details) =>
+                                                            _edit(
+                                                              (e) => e.tap(
+                                                                details
+                                                                    .localPosition,
+                                                              ),
+                                                            ),
+                                                        onPanStart: (details) =>
+                                                            _edit(
+                                                              (
+                                                                e,
+                                                              ) => e.dragStart(
+                                                                details
+                                                                    .localPosition,
+                                                              ),
+                                                            ),
+                                                        onPanUpdate:
+                                                            (details) => _edit(
+                                                              (
+                                                                e,
+                                                              ) => e.dragUpdate(
+                                                                details
+                                                                    .localPosition,
+                                                              ),
+                                                            ),
+                                                        onPanEnd: (_) => _edit(
+                                                          (e) => e.dragEnd(
+                                                            _lastPoint(e),
+                                                          ),
+                                                        ),
+                                                        child: CustomPaint(
+                                                          size: _canvasSize(
+                                                            editor,
+                                                          ),
+                                                          painter:
+                                                              LevelCanvasPainter(
+                                                                editor: editor,
+                                                              ),
                                                         ),
                                                       ),
-                                                  onPanUpdate: (details) =>
-                                                      _edit(
-                                                        (e) => e.dragUpdate(
-                                                          details.localPosition,
-                                                        ),
-                                                      ),
-                                                  onPanEnd: (_) => _edit(
-                                                    (e) => e.dragEnd(
-                                                      _lastPoint(e),
-                                                    ),
-                                                  ),
-                                                  child: CustomPaint(
-                                                    size: _canvasSize(editor),
-                                                    painter: LevelCanvasPainter(
-                                                      editor: editor,
                                                     ),
                                                   ),
                                                 ),
                                               ),
-                                            ),
+                                            ],
                                           ),
                                         ),
-                                      ],
+                                      ),
                                     ),
-                                  ),
+                                    _EditorDock(
+                                      editor: editor,
+                                      tab: _activeDock,
+                                      running: _running,
+                                      height: _dockHeight,
+                                      onResize: (delta) {
+                                        final screenHeight = MediaQuery.sizeOf(
+                                          context,
+                                        ).height;
+                                        final maximum = (screenHeight * .42)
+                                            .clamp(190.0, 360.0)
+                                            .toDouble();
+                                        setState(() {
+                                          _dockHeight = (_dockHeight - delta)
+                                              .clamp(126.0, maximum)
+                                              .toDouble();
+                                        });
+                                      },
+                                      projectRoot: widget.projectRoot,
+                                      transcript: _playTestTranscript,
+                                      saveError: _saveError,
+                                      statusText: _statusText(editor),
+                                      onStartPreview: _playTest,
+                                      onTogglePreview: (running) =>
+                                          setState(() {
+                                            _running = running;
+                                            if (running) {
+                                              _activeDock = _DockTab.preview;
+                                            }
+                                          }),
+                                      onTabChanged: (tab) => setState(() {
+                                        _activeDock = tab;
+                                        if (tab == _DockTab.preview) {
+                                          _running = true;
+                                        }
+                                      }),
+                                      onValidationChanged: () =>
+                                          setState(() {}),
+                                    ),
+                                  ],
                                 ),
                               ),
                               if (!inspectorInDrawer) ...[
@@ -1417,39 +1478,6 @@ class _LevelScreenState extends State<LevelScreen> {
                           );
                         },
                       ),
-                    ),
-                    _EditorDock(
-                      editor: editor,
-                      tab: _activeDock,
-                      running: _running,
-                      height: _dockHeight,
-                      onResize: (delta) {
-                        final screenHeight = MediaQuery.sizeOf(context).height;
-                        final maximum = (screenHeight * .42)
-                            .clamp(190.0, 360.0)
-                            .toDouble();
-                        setState(() {
-                          _dockHeight = (_dockHeight - delta)
-                              .clamp(126.0, maximum)
-                              .toDouble();
-                        });
-                      },
-                      projectRoot: widget.projectRoot,
-                      transcript: _playTestTranscript,
-                      saveError: _saveError,
-                      statusText: _statusText(editor),
-                      onStartPreview: _playTest,
-                      onTogglePreview: (running) => setState(() {
-                        _running = running;
-                        if (running) _activeDock = _DockTab.preview;
-                      }),
-                      onTabChanged: (tab) => setState(() {
-                        _activeDock = tab;
-                        if (tab == _DockTab.preview) {
-                          _running = true;
-                        }
-                      }),
-                      onValidationChanged: () => setState(() {}),
                     ),
                   ],
                 ),
@@ -1760,125 +1788,130 @@ class _EditorDock extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final radius = BorderRadius.circular(7);
     return Container(
       key: const Key('level-editor-dock'),
       height: height,
       decoration: BoxDecoration(
         color: colors.surfaceContainerLow,
-        border: Border(top: BorderSide(color: Theme.of(context).dividerColor)),
+        border: Border.all(color: Theme.of(context).dividerColor),
+        borderRadius: radius,
       ),
-      child: Column(
-        children: [
-          MouseRegion(
-            cursor: SystemMouseCursors.resizeRow,
-            child: GestureDetector(
-              key: const Key('level-editor-dock-resize-handle'),
-              behavior: HitTestBehavior.opaque,
-              onVerticalDragUpdate: (details) => onResize(details.delta.dy),
-              child: SizedBox(
-                height: 5,
-                child: Center(
-                  child: Container(
-                    width: 34,
-                    height: 2,
-                    decoration: BoxDecoration(
-                      color: colors.outlineVariant,
-                      borderRadius: BorderRadius.circular(2),
+      child: ClipRRect(
+        borderRadius: radius,
+        child: Column(
+          children: [
+            MouseRegion(
+              cursor: SystemMouseCursors.resizeRow,
+              child: GestureDetector(
+                key: const Key('level-editor-dock-resize-handle'),
+                behavior: HitTestBehavior.opaque,
+                onVerticalDragUpdate: (details) => onResize(details.delta.dy),
+                child: SizedBox(
+                  height: 5,
+                  child: Center(
+                    child: Container(
+                      width: 34,
+                      height: 2,
+                      decoration: BoxDecoration(
+                        color: colors.outlineVariant,
+                        borderRadius: BorderRadius.circular(2),
+                      ),
                     ),
                   ),
                 ),
               ),
             ),
-          ),
-          SizedBox(
-            height: 34,
-            child: Row(
-              children: [
-                for (final item in _DockTab.values)
-                  Padding(
-                    padding: const EdgeInsets.only(left: 6),
-                    child: KeyedSubtree(
-                      key: Key('dock-tab-${item.name}'),
-                      child: context.zarvanUi.button(
-                        variant: tab == item
-                            ? ZarvanActionVariant.primary
-                            : ZarvanActionVariant.quiet,
-                        size: ZarvanActionSize.compact,
-                        onPressed: () => onTabChanged(item),
-                        icon: switch (item) {
-                          _DockTab.console => Icons.terminal,
-                          _DockTab.events => Icons.bolt_outlined,
-                          _DockTab.preview => Icons.desktop_windows_outlined,
-                        },
-                        child: Text(switch (item) {
-                          _DockTab.console => 'Console',
-                          _DockTab.events => 'Events',
-                          _DockTab.preview => 'Preview',
-                        }),
+            SizedBox(
+              height: 34,
+              child: Row(
+                children: [
+                  for (final item in _DockTab.values)
+                    Padding(
+                      padding: const EdgeInsets.only(left: 6),
+                      child: KeyedSubtree(
+                        key: Key('dock-tab-${item.name}'),
+                        child: context.zarvanUi.button(
+                          variant: tab == item
+                              ? ZarvanActionVariant.primary
+                              : ZarvanActionVariant.quiet,
+                          size: ZarvanActionSize.compact,
+                          onPressed: () => onTabChanged(item),
+                          icon: switch (item) {
+                            _DockTab.console => Icons.terminal,
+                            _DockTab.events => Icons.bolt_outlined,
+                            _DockTab.preview => Icons.desktop_windows_outlined,
+                          },
+                          child: Text(switch (item) {
+                            _DockTab.console => 'Console',
+                            _DockTab.events => 'Events',
+                            _DockTab.preview => 'Preview',
+                          }),
+                        ),
+                      ),
+                    ),
+                  const Spacer(),
+                  Flexible(
+                    child: Text(
+                      saveError ?? statusText,
+                      key: const Key('selection-status'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: saveError == null
+                            ? colors.onSurfaceVariant
+                            : colors.error,
+                        fontSize: 11,
                       ),
                     ),
                   ),
-                const Spacer(),
-                Flexible(
-                  child: Text(
-                    saveError ?? statusText,
-                    key: const Key('selection-status'),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: saveError == null
-                          ? colors.onSurfaceVariant
-                          : colors.error,
-                      fontSize: 11,
+                  if (running || tab == _DockTab.preview)
+                    KeyedSubtree(
+                      key: const Key('dock-preview-toggle'),
+                      child: context.zarvanUi.iconButton(
+                        tooltip: running ? 'Pause preview' : 'Resume preview',
+                        onPressed: () => onTogglePreview(!running),
+                        icon: running
+                            ? Icons.pause_circle_outline
+                            : Icons.play_circle_outline,
+                      ),
                     ),
-                  ),
-                ),
-                if (running || tab == _DockTab.preview)
-                  KeyedSubtree(
-                    key: const Key('dock-preview-toggle'),
-                    child: context.zarvanUi.iconButton(
-                      tooltip: running ? 'Pause preview' : 'Resume preview',
-                      onPressed: () => onTogglePreview(!running),
-                      icon: running
-                          ? Icons.pause_circle_outline
-                          : Icons.play_circle_outline,
-                    ),
-                  ),
-                const SizedBox(width: 10),
-              ],
+                  const SizedBox(width: 10),
+                ],
+              ),
             ),
-          ),
-          const Divider(height: 1),
-          Expanded(
-            child: tab == _DockTab.preview
-                ? PreviewView(
-                    document: editor.document,
-                    running: running,
-                    projectRoot: projectRoot,
-                  )
-                : LayoutBuilder(
-                    builder: (context, constraints) {
-                      final previewWidth = (constraints.maxWidth * .28)
-                          .clamp(190.0, 300.0)
-                          .toDouble();
-                      return Row(
-                        children: [
-                          Expanded(
-                            child: tab == _DockTab.console
-                                ? _consoleView(context)
-                                : _eventsView(context),
-                          ),
-                          const VerticalDivider(width: 1),
-                          SizedBox(
-                            width: previewWidth,
-                            child: _previewTile(context),
-                          ),
-                        ],
-                      );
-                    },
-                  ),
-          ),
-        ],
+            const Divider(height: 1),
+            Expanded(
+              child: tab == _DockTab.preview
+                  ? PreviewView(
+                      document: editor.document,
+                      running: running,
+                      projectRoot: projectRoot,
+                    )
+                  : LayoutBuilder(
+                      builder: (context, constraints) {
+                        final previewWidth = (constraints.maxWidth * .28)
+                            .clamp(190.0, 300.0)
+                            .toDouble();
+                        return Row(
+                          children: [
+                            Expanded(
+                              child: tab == _DockTab.console
+                                  ? _consoleView(context)
+                                  : _eventsView(context),
+                            ),
+                            const VerticalDivider(width: 1),
+                            SizedBox(
+                              width: previewWidth,
+                              child: _previewTile(context),
+                            ),
+                          ],
+                        );
+                      },
+                    ),
+            ),
+          ],
+        ),
       ),
     );
   }

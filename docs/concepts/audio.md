@@ -25,6 +25,19 @@ await cues.crossfadeMusic('cave');
 await cues.fadeMusicOut();
 ```
 
+`AudioManager` accepts an optional Flutter `AssetBundle` for audio entries
+stored in ZARVAN packs. Bind the bundle supplied to a loaded scene before
+preloading or playing its cues:
+
+```dart
+audio.bindAssetBundle(scene.assetBundle);
+await audio.preloadSounds(const ['sfx/jump.wav']);
+```
+
+With no bundle, the manager keeps using loose Flutter assets. Packed audio
+payloads are cached as bytes after the first request and played with the same
+player pool as loose sounds.
+
 ## Prepare scene audio during loading
 
 Use `GameAudio.preloadStep` from a game or scene's loading steps to warm only

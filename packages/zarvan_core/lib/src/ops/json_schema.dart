@@ -91,8 +91,55 @@ Map<String, Object?> fieldJsonSchema(FieldSchema f) {
       out['maxItems'] = 2;
     case FieldType.list:
       out['type'] = 'array';
+      if (f.items != null) out['items'] = fieldJsonSchema(f.items!);
+      if (f.minItems != null) out['minItems'] = f.minItems;
+      if (f.maxItems != null) out['maxItems'] = f.maxItems;
     case FieldType.object:
       out['type'] = 'object';
+      final properties = f.properties ?? const <FieldSchema>[];
+      if (properties.isNotEmpty) {
+        out['properties'] = {
+          for (final property in properties)
+            property.name: fieldJsonSchema(property),
+        };
+        final required = [
+          for (final property in properties)
+            if (property.required) property.name,
+        ];
+        if (required.isNotEmpty) out['required'] = required;
+      }
+      if (f.values != null) {
+        out['additionalProperties'] = fieldJsonSchema(f.values!);
+      } else {
+        out['additionalProperties'] = true;
+      }
+      if (f.variants.isNotEmpty && f.discriminator != null) {
+        final variants = [
+          for (final entry in f.variants.entries)
+            <String, Object?>{
+              'type': 'object',
+              'properties': {
+                f.discriminator!: {'const': entry.key},
+                for (final property in entry.value)
+                  property.name: fieldJsonSchema(property),
+              },
+              'required': [
+                f.discriminator,
+                for (final property in entry.value)
+                  if (property.required) property.name,
+              ],
+              'additionalProperties': true,
+            },
+        ];
+        if (f.optional) {
+          out['anyOf'] = [
+            {'type': 'null'},
+            {'oneOf': variants},
+          ];
+        } else {
+          out['oneOf'] = variants;
+        }
+      }
   }
   if (f.min != null) out['minimum'] = f.min;
   if (f.max != null) out['maximum'] = f.max;

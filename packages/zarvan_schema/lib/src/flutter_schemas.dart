@@ -3,6 +3,12 @@ import 'field_schema.dart';
 // Schemas for components registered by zarvan_flutter. See core_schemas.dart
 // for the contract each must meet.
 
+const _stringItem = FieldSchema('item', FieldType.string);
+const _doubleItem = FieldSchema('item', FieldType.double);
+const _intMapValue = FieldSchema('value', FieldType.int);
+const _doubleMapValue = FieldSchema('value', FieldType.double);
+const _stringMapValue = FieldSchema('value', FieldType.string);
+
 const spriteSchema = ComponentSchema('sprite', [
   FieldSchema('atlasId', FieldType.string, required: true),
   FieldSchema('region', FieldType.string, required: true),
@@ -17,13 +23,123 @@ const spriteSchema = ComponentSchema('sprite', [
   FieldSchema('tintArgb', FieldType.int, optional: true),
 ]);
 
+const _animationEventFields = [
+  FieldSchema('type', FieldType.string, required: true),
+  FieldSchema('data', FieldType.object, optional: true),
+];
+
+const _spriteClipFields = [
+  FieldSchema('atlasId', FieldType.string, required: true),
+  FieldSchema('frames', FieldType.int, required: true),
+  FieldSchema('loop', FieldType.bool, defaultValue: false),
+  FieldSchema('frameSeconds', FieldType.double, defaultValue: 0.1),
+  FieldSchema(
+    'frameEvents',
+    FieldType.list,
+    optional: true,
+    items: FieldSchema(
+      'frame',
+      FieldType.list,
+      items: FieldSchema(
+        'event',
+        FieldType.object,
+        properties: _animationEventFields,
+      ),
+    ),
+  ),
+];
+
+const _sceneTransitionConfigFields = [
+  FieldSchema(
+    'type',
+    FieldType.enumeration,
+    options: [
+      'fade',
+      'iris',
+      'slideLeft',
+      'slideRight',
+      'slideUp',
+      'slideDown',
+      'crossfade',
+      'pixelDissolve',
+      'portal',
+      'pageTurn',
+      'lanterns',
+      'ripple',
+    ],
+    defaultValue: 'fade',
+  ),
+  FieldSchema('duration', FieldType.double, min: 0, defaultValue: 0.5),
+  FieldSchema(
+    'easing',
+    FieldType.enumeration,
+    options: ['linear', 'easeInQuad', 'easeOutQuad', 'easeInOutQuad'],
+    defaultValue: 'easeInOutQuad',
+  ),
+  FieldSchema('fadeColorArgb', FieldType.int, defaultValue: 0xFF000000),
+  FieldSchema('portalX', FieldType.double, defaultValue: 0),
+  FieldSchema('portalY', FieldType.double, defaultValue: 0),
+  FieldSchema('portalColorArgb', FieldType.int, defaultValue: 0xFFFFFFFF),
+  FieldSchema('portalReverse', FieldType.bool, defaultValue: false),
+  FieldSchema('originX', FieldType.double, defaultValue: 0.5),
+  FieldSchema('originY', FieldType.double, defaultValue: 0.5),
+  FieldSchema('inputGraceSeconds', FieldType.double, min: 0, defaultValue: 0.1),
+];
+
+/// The typed JSON fields shared by `AnimationClip` values embedded in components.
+const animationClipFields = [
+  FieldSchema('name', FieldType.string, required: true),
+  FieldSchema(
+    'frameRegions',
+    FieldType.list,
+    required: true,
+    items: FieldSchema('region', FieldType.string),
+  ),
+  FieldSchema('frameDurationSeconds', FieldType.double, defaultValue: 0.1),
+  FieldSchema('loop', FieldType.bool, defaultValue: true),
+  FieldSchema(
+    'frameOffsetsX',
+    FieldType.list,
+    optional: true,
+    sameLengthAs: 'frameRegions',
+    items: FieldSchema('offset', FieldType.double),
+  ),
+  FieldSchema(
+    'frameOffsetsY',
+    FieldType.list,
+    optional: true,
+    sameLengthAs: 'frameRegions',
+    items: FieldSchema('offset', FieldType.double),
+  ),
+  FieldSchema(
+    'frameEvents',
+    FieldType.list,
+    optional: true,
+    sameLengthAs: 'frameRegions',
+    items: FieldSchema(
+      'frame',
+      FieldType.list,
+      items: FieldSchema(
+        'event',
+        FieldType.object,
+        properties: _animationEventFields,
+      ),
+    ),
+  ),
+];
+
 const hitFlashSchema = ComponentSchema('hitFlash', [
   FieldSchema('remaining', FieldType.double, min: 0, defaultValue: 0),
   FieldSchema('tintArgb', FieldType.int, defaultValue: 0xFFFF3333),
 ]);
 
 const animationStateSchema = ComponentSchema('animationState', [
-  FieldSchema('clip', FieldType.object, required: true),
+  FieldSchema(
+    'clip',
+    FieldType.object,
+    required: true,
+    properties: animationClipFields,
+  ),
   FieldSchema('frameIndex', FieldType.int, min: 0, defaultValue: 0),
   FieldSchema('elapsed', FieldType.double, min: 0, defaultValue: 0),
   FieldSchema('playing', FieldType.bool, defaultValue: true),
@@ -31,17 +147,26 @@ const animationStateSchema = ComponentSchema('animationState', [
 ]);
 
 const spriteStatesSchema = ComponentSchema('spriteStates', [
-  FieldSchema('clips', FieldType.object, required: true),
+  FieldSchema(
+    'clips',
+    FieldType.object,
+    required: true,
+    values: FieldSchema(
+      'clip',
+      FieldType.object,
+      properties: _spriteClipFields,
+    ),
+  ),
   FieldSchema('current', FieldType.string, defaultValue: 'idle'),
   FieldSchema('restState', FieldType.string, defaultValue: 'idle'),
-  FieldSchema('holdStates', FieldType.list),
+  FieldSchema('holdStates', FieldType.list, items: _stringItem),
 ]);
 
 const oneShotFxSchema = ComponentSchema('oneShotFx', []);
 
 const inputStateSchema = ComponentSchema('inputState', [
-  FieldSchema('pressed', FieldType.list),
-  FieldSchema('axes', FieldType.object),
+  FieldSchema('pressed', FieldType.list, items: _stringItem),
+  FieldSchema('axes', FieldType.object, values: _doubleMapValue),
 ]);
 
 const parallaxLayerSchema = ComponentSchema('parallaxLayer', [
@@ -174,7 +299,7 @@ const shaderEffectSchema = ComponentSchema('shaderEffect', [
   FieldSchema('height', FieldType.double, min: 0, required: true),
   FieldSchema('zIndex', FieldType.int, defaultValue: 0),
   FieldSchema('speed', FieldType.double, min: 0, defaultValue: 1),
-  FieldSchema('images', FieldType.list),
+  FieldSchema('images', FieldType.list, items: _stringItem),
   FieldSchema('blur', FieldType.double, min: 0, defaultValue: 0.03),
   FieldSchema('detail', FieldType.double, min: 1, defaultValue: 30),
   FieldSchema('rimGlow', FieldType.double, min: 0, defaultValue: 1),
@@ -185,7 +310,7 @@ const shaderEffectSchema = ComponentSchema('shaderEffect', [
   FieldSchema('rimArgb', FieldType.int, defaultValue: 0xFFB5400C),
   FieldSchema('armArgb', FieldType.int, defaultValue: 0xFFFFC53D),
   FieldSchema('coreArgb', FieldType.int, defaultValue: 0xFFFFF1B8),
-  FieldSchema('params', FieldType.list),
+  FieldSchema('params', FieldType.list, items: _doubleItem),
 ]);
 
 const screenTintSchema = ComponentSchema('screenTint', [
@@ -211,9 +336,9 @@ const playerOptionsSchema = ComponentSchema('playerOptions', [
   FieldSchema('musicVolume', FieldType.double, min: 0, max: 1),
   FieldSchema('sfxVolume', FieldType.double, min: 0, max: 1),
   FieldSchema('controlScheme', FieldType.string),
-  FieldSchema('keyboardBindings', FieldType.object),
-  FieldSchema('gamepadBindings', FieldType.object),
-  FieldSchema('touchBindings', FieldType.object),
+  FieldSchema('keyboardBindings', FieldType.object, values: _intMapValue),
+  FieldSchema('gamepadBindings', FieldType.object, values: _intMapValue),
+  FieldSchema('touchBindings', FieldType.object, values: _stringMapValue),
   FieldSchema('textScale', FieldType.double, min: 0),
   FieldSchema('highContrast', FieldType.bool),
   FieldSchema('colorblindMode', FieldType.string),
@@ -226,7 +351,12 @@ const playerOptionsSchema = ComponentSchema('playerOptions', [
 ]);
 
 const sceneTransitionSchema = ComponentSchema('sceneTransition', [
-  FieldSchema('config', FieldType.object, required: true),
+  FieldSchema(
+    'config',
+    FieldType.object,
+    required: true,
+    properties: _sceneTransitionConfigFields,
+  ),
   FieldSchema('covering', FieldType.bool),
   FieldSchema('progress', FieldType.double, min: 0, max: 1),
   FieldSchema('isRunning', FieldType.bool),

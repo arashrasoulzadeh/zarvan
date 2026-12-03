@@ -17,14 +17,14 @@ for pkg in zarvan_schema zarvan_core zarvan_eye zarvan_api zarvan_cli zarvan_bui
   (cd packages/$pkg && dart pub get) || exit 1
 done
 # Flutter packages
-for pkg in zarvan_flutter zarvan_platformer zarvan_strategy zarvan_idle zarvan_quiz zarvan_ads zarvan_studio; do
+for pkg in zarvan_flutter zarvan_platformer zarvan_strategy zarvan_idle zarvan_quiz zarvan_ads zarvan_studio_api zarvan_ads_studio zarvan_studio; do
   (cd packages/$pkg && flutter pub get) || exit 1
 done
 ```
 
-The checked-in `pubspec_overrides.yaml` files make the shell, platformer,
-and CLI use sibling packages during local development. Preserve the Git
-dependencies in `pubspec.yaml`: consumers need consistent repository refs.
+The checked-in `pubspec_overrides.yaml` files make the shell, platformer, CLI,
+and Ads Studio companion use sibling packages during local development.
+Preserve the Git dependencies in `pubspec.yaml`: consumers need consistent repository refs.
 Local overrides do not validate external Git dependency resolution.
 
 Inspect each manifest before testing a generated game against a particular ref. Internal Git dependencies and the generated project's engine ref must agree.
@@ -39,8 +39,12 @@ including downstream packages when a shared API changes:
 for pkg in zarvan_schema zarvan_core zarvan_eye zarvan_api zarvan_build zarvan_cli; do
   (cd packages/$pkg && dart analyze --fatal-infos && dart test) || exit 1
 done
-for pkg in zarvan_flutter zarvan_platformer zarvan_strategy zarvan_idle zarvan_quiz zarvan_ads zarvan_studio; do
+for pkg in zarvan_flutter zarvan_platformer zarvan_strategy zarvan_idle zarvan_quiz zarvan_ads zarvan_studio_api zarvan_ads_studio zarvan_studio; do
   (cd packages/$pkg && flutter analyze --fatal-infos && flutter test) || exit 1
+done
+# The optional package-owned Studio page is checked separately until it has tests.
+for pkg in zarvan_ads_studio; do
+  (cd packages/$pkg && flutter analyze --fatal-infos) || exit 1
 done
 # Documentation
 python -m pip install -r docs/requirements.txt

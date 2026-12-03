@@ -26,8 +26,10 @@ It does not by itself imply an integrated hosted AI model or service.
 | [zarvan_idle](packages/zarvan_idle/README.md) | Idle game widgets and session | `zarvan_core`, `zarvan_flutter` |
 | [zarvan_quiz](packages/zarvan_quiz/README.md) | Quiz scenes and session | `zarvan_core`, `zarvan_flutter` |
 | [zarvan_ads](packages/zarvan_ads/README.md) | Optional mobile ads integration | None |
+| [zarvan_ads_studio](packages/zarvan_ads_studio/README.md) | Package-owned Ads settings page for Studio hosts | `zarvan_ads`, `zarvan_studio_api` |
+| [zarvan_studio_api](packages/zarvan_studio_api/README.md) | Public extension API shared by Studio and companion pages | `zarvan_core`, `zarvan_flutter`, `zarvan_schema` |
 | [zarvan_api](packages/zarvan_api/README.md) | MCP, REST and JSON-RPC over the registry | `zarvan_core`, `zarvan_schema` |
-| [zarvan_studio](docs/packages/zarvan_studio.md) | Desktop workspace with game project editor, database editor, and `.zarvanasset` viewer | `zarvan_core`, `zarvan_schema`, `zarvan_flutter`, `zarvan_platformer`, `zarvan_assets`, `zarvan_ui` |
+| [zarvan_studio](docs/packages/zarvan_studio.md) | Desktop workspace with game project editor, database editor, `.zarvanasset` viewer, and built-in Ads companion page | `zarvan_core`, `zarvan_schema`, `zarvan_flutter`, `zarvan_platformer`, `zarvan_assets`, `zarvan_ui`, `zarvan_studio_api`, `zarvan_ads_studio` |
 | [zarvan_eye](packages/zarvan_eye/README.md) | Dart client for the Eye analytics collector | None |
 
 Core has no Flutter dependency. The shell must not depend on platformer

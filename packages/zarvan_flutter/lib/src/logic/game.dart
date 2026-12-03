@@ -1066,6 +1066,8 @@ class _GameRunnerState extends State<GameRunner> with WidgetsBindingObserver {
                 : null,
             // Call scene's update method after each world step for per-frame logic
             onPostTick: (dt, world) => loaded.scene.update(dt, world),
+            shouldContinueTicking: () => loaded.scene.needsContinuousUpdates,
+            frameRequests: loaded.scene.frameRequests,
           ),
         );
 

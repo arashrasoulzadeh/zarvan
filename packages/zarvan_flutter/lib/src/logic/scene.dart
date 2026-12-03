@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 import 'dart:ui' show Offset;
 
+import 'package:flutter/foundation.dart' show ValueListenable, ValueNotifier;
 import 'package:zarvan_core/zarvan_core.dart';
 import 'package:flutter/services.dart' show AssetBundle, rootBundle;
 
@@ -24,6 +25,15 @@ import 'loading_pipeline.dart';
 /// `scenes.loadScene(NextRoomScene())` from inside `populate` (typically
 /// from a collision handler or `Behavior` registered there) to switch.
 abstract class Scene {
+  final ValueNotifier<int> _frameRequests = ValueNotifier(0);
+
+  /// Signal consumed by the active render view to wake after [requestFrame].
+  ValueListenable<int> get frameRequests => _frameRequests;
+
+  /// Requests a render tick for delayed work, such as a timer-driven carousel.
+  /// Static scenes otherwise sleep until the next pointer event.
+  void requestFrame() => _frameRequests.value++;
+
   AssetBundle? _assetBundle;
   LoadingController? _loadingController;
   GameNetwork? _network;
@@ -163,6 +173,11 @@ abstract class Scene {
   /// — the base scene is frozen then, so its controls would do nothing
   /// either.
   bool get showOnScreenControls => true;
+
+  /// Whether this scene still has work that needs another engine tick after
+  /// the current one. Static scenes may return `false`; the render loop then
+  /// sleeps until input wakes it, while moving scenes keep their normal rate.
+  bool get needsContinuousUpdates => true;
 
   /// Overrides `GameConfig.ambientBrightness` (see `EngineView`'s doc
   /// comment on it) for just this scene — `null` (default) means "use

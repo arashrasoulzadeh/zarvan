@@ -37,6 +37,77 @@ void main() {
     expect(world.tick, greaterThan(0));
   });
 
+  testWidgets('an idle view sleeps and pointer input wakes it', (tester) async {
+    final world = World(width: 400, height: 300);
+    registerCoreComponents(world);
+    registerFlutterComponents(world);
+    var keepTicking = false;
+    var taps = 0;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: EngineView(
+          world: world,
+          atlasRegistry: AtlasRegistry(),
+          camera: Camera(),
+          maxFps: 60,
+          shouldContinueTicking: () => keepTicking,
+          onWorldTap: (_) {
+            taps++;
+            keepTicking = true;
+          },
+        ),
+      ),
+    );
+
+    await tester.pump(const Duration(milliseconds: 16));
+    await tester.pump(const Duration(milliseconds: 17));
+    await tester.pump();
+    final idleTick = world.tick;
+    await tester.pump(const Duration(seconds: 1));
+    expect(world.tick, idleTick, reason: 'an idle scene must not poll');
+    expect(tester.binding.hasScheduledFrame, isFalse);
+
+    await tester.tapAt(tester.getCenter(find.byType(EngineView)));
+    expect(taps, 1);
+    await tester.pump(const Duration(milliseconds: 17));
+    await tester.pump(const Duration(milliseconds: 17));
+    expect(world.tick, greaterThan(idleTick));
+  });
+
+  testWidgets('a scene frame request wakes an idle view', (tester) async {
+    final world = World(width: 400, height: 300);
+    registerCoreComponents(world);
+    registerFlutterComponents(world);
+    final frameRequests = ValueNotifier(0);
+    var keepTicking = false;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: EngineView(
+          world: world,
+          atlasRegistry: AtlasRegistry(),
+          camera: Camera(),
+          maxFps: 60,
+          shouldContinueTicking: () => keepTicking,
+          frameRequests: frameRequests,
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 16));
+    await tester.pump(const Duration(milliseconds: 17));
+    await tester.pump();
+    final idleTick = world.tick;
+
+    keepTicking = true;
+    frameRequests.value++;
+    await tester.pump(const Duration(milliseconds: 17));
+    await tester.pump(const Duration(milliseconds: 17));
+    expect(world.tick, greaterThan(idleTick));
+    await tester.pumpWidget(const SizedBox.shrink());
+    frameRequests.dispose();
+  });
+
   testWidgets(
     'showFpsOverlay renders an fps readout and recomputes over many ticks',
     (tester) async {

@@ -101,6 +101,7 @@ class MainScene extends Scene {
 | `populate(world, scenes, state)` | (required) | Adding systems, spawning entities |
 | `loadAssets()` | empty `AtlasRegistry` | Loading sprite atlases before the first frame |
 | `createCamera(world)` | centered on the world | Starting camera position/zoom for this scene |
+| `needsContinuousUpdates` | `true` | A static page can sleep between input and animation |
 
 A game with rooms/doors implements one `Scene` per room and calls
 `scenes.loadScene(NextRoomScene())` from inside `populate` (typically
@@ -112,6 +113,12 @@ anything that must survive the switch.
 `GameRunner` (what `runGame` wraps in a `MaterialApp`/`Scaffold`) also
 handles app-lifecycle pause/resume automatically (`config.pauseOnBackground`)
 and applies `config.orientation` on startup.
+
+A static scene may override `needsContinuousUpdates` to return `false` after
+its transitions and motion finish. `EngineView` then stops requesting frames;
+pointer input wakes it before the scene handles the tap or drag. Animated scenes
+keep the default `true`, so their frame pacing is unchanged. Timer-driven work
+can call `requestFrame()` to wake a sleeping scene without polling in between.
 
 ## `GameConfig`
 
@@ -148,7 +155,9 @@ API there, so that line is simply omitted).
 `orientation` is one of `"portrait"`, `"landscape"`, `"auto"` —
 **note: this only has any effect on Android/iOS**; browsers ignore
 `SystemChrome.setPreferredOrientations` entirely, so on web the
-viewport shape is just whatever the browser window is.
+viewport shape is just whatever the browser window is. `"auto"` clears
+the app's orientation lock and returns to the platform default; it does
+not change the device-wide auto-rotate setting.
 
 `onScreenControls` is one of `"auto"` (shown on Android/iOS, hidden
 elsewhere), `"on"`, `"off"` — see [Mobile touch controls](#mobile-touch-controls).

@@ -4,6 +4,62 @@ import 'field_schema.dart';
 // the studio and CLI read; each must match its component's toJson keys (see
 // the drift tests in zarvan_core).
 
+const _stringItem = FieldSchema('item', FieldType.string);
+const _intItem = FieldSchema('item', FieldType.int);
+const _intMapValue = FieldSchema('value', FieldType.int);
+const _doubleMapValue = FieldSchema('value', FieldType.double);
+const _stringMapValue = FieldSchema('value', FieldType.string);
+const _intListMapValue = FieldSchema('value', FieldType.list, items: _intItem);
+const _objectMapValue = FieldSchema('value', FieldType.object);
+
+const _statusEffectFields = [
+  FieldSchema('id', FieldType.string, required: true),
+  FieldSchema('turns', FieldType.int, defaultValue: 1),
+  FieldSchema('attack', FieldType.int, defaultValue: 0),
+  FieldSchema('defense', FieldType.int, defaultValue: 0),
+];
+
+const _dialogueChoiceFields = [
+  FieldSchema('textKey', FieldType.string, required: true),
+  FieldSchema('conditionEventFlag', FieldType.string, optional: true),
+  FieldSchema('conditionInventory', FieldType.string, optional: true),
+  FieldSchema('conditionExpression', FieldType.string, optional: true),
+  FieldSchema('nextNodeId', FieldType.string, optional: true),
+  FieldSchema('onSelectAudioKey', FieldType.string, optional: true),
+  FieldSchema('portrait', FieldType.string, optional: true),
+];
+
+const _dialogueNodeFields = [
+  FieldSchema('id', FieldType.string, required: true),
+  FieldSchema('textKey', FieldType.string, required: true),
+  FieldSchema('speaker', FieldType.string, optional: true),
+  FieldSchema('portrait', FieldType.string, optional: true),
+  FieldSchema('portraitAtlasId', FieldType.string, optional: true),
+  FieldSchema('portraitRegion', FieldType.string, optional: true),
+  FieldSchema('audioKey', FieldType.string, optional: true),
+  FieldSchema(
+    'localizedAudioKeys',
+    FieldType.object,
+    optional: true,
+    values: _stringMapValue,
+  ),
+  FieldSchema('typewriterDuration', FieldType.double),
+  FieldSchema('typewriterSpeed', FieldType.double, defaultValue: 1),
+  FieldSchema('skippable', FieldType.bool, defaultValue: true),
+  FieldSchema('autoAdvance', FieldType.bool, defaultValue: false),
+  FieldSchema('autoAdvanceDelay', FieldType.double, defaultValue: 1),
+  FieldSchema(
+    'choices',
+    FieldType.list,
+    required: true,
+    items: FieldSchema(
+      'choice',
+      FieldType.object,
+      properties: _dialogueChoiceFields,
+    ),
+  ),
+];
+
 const positionSchema = ComponentSchema('position', [
   FieldSchema('x', FieldType.double, required: true, defaultValue: 0),
   FieldSchema('y', FieldType.double, required: true, defaultValue: 0),
@@ -46,22 +102,54 @@ const tileMapSchema = ComponentSchema('tileMap', [
   FieldSchema('rows', FieldType.int, required: true, min: 1),
   FieldSchema('tileWidth', FieldType.double, required: true, min: 0),
   FieldSchema('tileHeight', FieldType.double, required: true, min: 0),
-  FieldSchema('tiles', FieldType.list, required: true),
-  FieldSchema('solidTileIds', FieldType.list),
-  FieldSchema('oneWayTileIds', FieldType.list),
-  FieldSchema('slopeUpRightTileIds', FieldType.list),
-  FieldSchema('slopeUpLeftTileIds', FieldType.list),
-  FieldSchema('ladderTileIds', FieldType.list),
-  FieldSchema('conveyorSpeedByTileId', FieldType.object),
-  FieldSchema('frictionByTileId', FieldType.object),
+  FieldSchema(
+    'tiles',
+    FieldType.list,
+    required: true,
+    items: _intItem,
+    lengthEqualsProductOf: ['cols', 'rows'],
+  ),
+  FieldSchema('solidTileIds', FieldType.list, items: _intItem),
+  FieldSchema('oneWayTileIds', FieldType.list, items: _intItem),
+  FieldSchema('slopeUpRightTileIds', FieldType.list, items: _intItem),
+  FieldSchema('slopeUpLeftTileIds', FieldType.list, items: _intItem),
+  FieldSchema('ladderTileIds', FieldType.list, items: _intItem),
+  FieldSchema(
+    'conveyorSpeedByTileId',
+    FieldType.object,
+    values: _doubleMapValue,
+  ),
+  FieldSchema('frictionByTileId', FieldType.object, values: _doubleMapValue),
   FieldSchema('atlasId', FieldType.string, optional: true),
-  FieldSchema('regionByTileId', FieldType.object),
+  FieldSchema('regionByTileId', FieldType.object, values: _stringMapValue),
   FieldSchema('zIndex', FieldType.int, defaultValue: 0),
-  FieldSchema('backgroundTiles', FieldType.list, optional: true),
-  FieldSchema('foregroundTiles', FieldType.list, optional: true),
-  FieldSchema('tileAnimations', FieldType.object, optional: true),
+  FieldSchema(
+    'backgroundTiles',
+    FieldType.list,
+    optional: true,
+    items: _intItem,
+    lengthEqualsProductOf: ['cols', 'rows'],
+  ),
+  FieldSchema(
+    'foregroundTiles',
+    FieldType.list,
+    optional: true,
+    items: _intItem,
+    lengthEqualsProductOf: ['cols', 'rows'],
+  ),
+  FieldSchema(
+    'tileAnimations',
+    FieldType.object,
+    optional: true,
+    values: _intListMapValue,
+  ),
   FieldSchema('tileAnimationFps', FieldType.double, min: 0, defaultValue: 6),
-  FieldSchema('collisionGroups', FieldType.object, optional: true),
+  FieldSchema(
+    'collisionGroups',
+    FieldType.object,
+    optional: true,
+    values: _intMapValue,
+  ),
 ]);
 
 const particleSchema = ComponentSchema('particle', [
@@ -135,7 +223,16 @@ const pushableSchema = ComponentSchema('pushable', [
 ]);
 
 const dialogueGraphSchema = ComponentSchema('dialogueGraph', [
-  FieldSchema('nodes', FieldType.object, required: true),
+  FieldSchema(
+    'nodes',
+    FieldType.object,
+    required: true,
+    values: FieldSchema(
+      'node',
+      FieldType.object,
+      properties: _dialogueNodeFields,
+    ),
+  ),
   FieldSchema('startNodeId', FieldType.string, required: true),
   FieldSchema('metadata', FieldType.object, optional: true),
 ]);
@@ -146,7 +243,7 @@ const gameStateSchema = ComponentSchema('gameState', [
 ]);
 
 const inventorySchema = ComponentSchema('inventory', [
-  FieldSchema('items', FieldType.object),
+  FieldSchema('items', FieldType.object, values: _intMapValue),
 ]);
 
 const particleForcesSchema = ComponentSchema('particleForces', [
@@ -179,10 +276,10 @@ const actionPointsSchema = ComponentSchema('actionPoints', [
 ]);
 
 const turnStateSchema = ComponentSchema('turnState', [
-  FieldSchema('order', FieldType.list, required: true),
+  FieldSchema('order', FieldType.list, required: true, items: _stringItem),
   FieldSchema('activeIndex', FieldType.int, min: 0),
   FieldSchema('round', FieldType.int, min: 1),
-  FieldSchema('eliminated', FieldType.list),
+  FieldSchema('eliminated', FieldType.list, items: _stringItem),
   FieldSchema('winner', FieldType.string, optional: true),
 ]);
 
@@ -196,7 +293,35 @@ const gridFootprintSchema = ComponentSchema('gridFootprint', [
 ]);
 
 const orderQueueSchema = ComponentSchema('orderQueue', [
-  FieldSchema('orders', FieldType.list),
+  FieldSchema(
+    'orders',
+    FieldType.list,
+    items: FieldSchema(
+      'order',
+      FieldType.object,
+      discriminator: 'type',
+      properties: [
+        FieldSchema(
+          'type',
+          FieldType.enumeration,
+          required: true,
+          defaultValue: 'move',
+          options: ['move', 'attack', 'defend', 'overwatch'],
+        ),
+      ],
+      variants: {
+        'move': [
+          FieldSchema('col', FieldType.int, required: true),
+          FieldSchema('row', FieldType.int, required: true),
+        ],
+        'attack': [
+          FieldSchema('target', FieldType.int, required: true, min: 0),
+        ],
+        'defend': [],
+        'overwatch': [],
+      },
+    ),
+  ),
 ]);
 
 const selectedSchema = ComponentSchema('selected', []);
@@ -208,7 +333,7 @@ const countdownTimerSchema = ComponentSchema('countdownTimer', [
 ]);
 
 const tagsSchema = ComponentSchema('tags', [
-  FieldSchema('tags', FieldType.list, required: true),
+  FieldSchema('tags', FieldType.list, required: true, items: _stringItem),
 ]);
 
 const prefabRefSchema = ComponentSchema('prefabRef', [
@@ -237,8 +362,8 @@ const visionSchema = ComponentSchema('vision', [
 const fogOfWarSchema = ComponentSchema('fogOfWar', [
   FieldSchema('cols', FieldType.int, min: 1, required: true),
   FieldSchema('rows', FieldType.int, min: 1, required: true),
-  FieldSchema('visible', FieldType.object),
-  FieldSchema('explored', FieldType.object),
+  FieldSchema('visible', FieldType.object, values: _intListMapValue),
+  FieldSchema('explored', FieldType.object, values: _intListMapValue),
 ]);
 
 const attackProfileSchema = ComponentSchema('attackProfile', [
@@ -247,7 +372,15 @@ const attackProfileSchema = ComponentSchema('attackProfile', [
 ]);
 
 const statusEffectsSchema = ComponentSchema('statusEffects', [
-  FieldSchema('effects', FieldType.list),
+  FieldSchema(
+    'effects',
+    FieldType.list,
+    items: FieldSchema(
+      'effect',
+      FieldType.object,
+      properties: _statusEffectFields,
+    ),
+  ),
 ]);
 
 const objectiveSchema = ComponentSchema('objective', [
@@ -259,7 +392,7 @@ const objectiveSchema = ComponentSchema('objective', [
 
 const objectiveRulesSchema = ComponentSchema('objectiveRules', [
   FieldSchema('holdTurnsToWin', FieldType.int, min: 1, required: true),
-  FieldSchema('holds', FieldType.object),
+  FieldSchema('holds', FieldType.object, values: _intMapValue),
 ]);
 
 const realtimeStatsSchema = ComponentSchema('realtimeStats', [
@@ -289,24 +422,24 @@ const deliveryZoneSchema = ComponentSchema('deliveryZone', [
 
 const flagRulesSchema = ComponentSchema('flagRules', [
   FieldSchema('capturesToWin', FieldType.int, min: 1, required: true),
-  FieldSchema('captures', FieldType.object),
+  FieldSchema('captures', FieldType.object, values: _intMapValue),
 ]);
 
 const treasurySchema = ComponentSchema('treasury', [
   FieldSchema('team', FieldType.string, required: true),
-  FieldSchema('amounts', FieldType.object),
-  FieldSchema('incomePerSecond', FieldType.object),
-  FieldSchema('carry', FieldType.object),
+  FieldSchema('amounts', FieldType.object, values: _intMapValue),
+  FieldSchema('incomePerSecond', FieldType.object, values: _doubleMapValue),
+  FieldSchema('carry', FieldType.object, values: _doubleMapValue),
 ]);
 
 const producerSchema = ComponentSchema('producer', [
-  FieldSchema('cost', FieldType.object),
+  FieldSchema('cost', FieldType.object, values: _intMapValue),
   FieldSchema('seconds', FieldType.double, min: 0, required: true),
-  FieldSchema('template', FieldType.object),
+  FieldSchema('template', FieldType.object, values: _objectMapValue),
   FieldSchema('queued', FieldType.int, min: 0),
   FieldSchema('progress', FieldType.double, min: 0),
   FieldSchema('paid', FieldType.bool),
-  FieldSchema('requires', FieldType.list),
+  FieldSchema('requires', FieldType.list, items: _stringItem),
 ]);
 
 const resourceNodeSchema = ComponentSchema('resourceNode', [
@@ -315,7 +448,7 @@ const resourceNodeSchema = ComponentSchema('resourceNode', [
 ]);
 
 const depotSchema = ComponentSchema('depot', [
-  FieldSchema('accepts', FieldType.list),
+  FieldSchema('accepts', FieldType.list, items: _stringItem),
 ]);
 
 const gathererSchema = ComponentSchema('gatherer', [
@@ -343,16 +476,16 @@ const builderSchema = ComponentSchema('builder', [
 
 const techStateSchema = ComponentSchema('techState', [
   FieldSchema('team', FieldType.string, required: true),
-  FieldSchema('researched', FieldType.list),
+  FieldSchema('researched', FieldType.list, items: _stringItem),
 ]);
 
 const providesSchema = ComponentSchema('provides', [
-  FieldSchema('tech', FieldType.list),
+  FieldSchema('tech', FieldType.list, items: _stringItem),
 ]);
 
 const bigTreasurySchema = ComponentSchema('bigTreasury', [
-  FieldSchema('amounts', FieldType.object),
-  FieldSchema('incomePerSecond', FieldType.object),
+  FieldSchema('amounts', FieldType.object, values: _stringMapValue),
+  FieldSchema('incomePerSecond', FieldType.object, values: _stringMapValue),
 ]);
 
 const spawnerSchema = ComponentSchema('spawner', [
@@ -364,7 +497,18 @@ const spawnerSchema = ComponentSchema('spawner', [
   FieldSchema('delay', FieldType.double, min: 0, defaultValue: 0),
   FieldSchema('radius', FieldType.double, min: 0, defaultValue: 0),
   FieldSchema('active', FieldType.bool, defaultValue: true),
-  FieldSchema('waves', FieldType.list),
+  FieldSchema(
+    'waves',
+    FieldType.list,
+    items: FieldSchema(
+      'wave',
+      FieldType.object,
+      properties: [
+        FieldSchema('at', FieldType.double, required: true),
+        FieldSchema('count', FieldType.int),
+      ],
+    ),
+  ),
   FieldSchema('elapsed', FieldType.double, min: 0, defaultValue: 0),
   FieldSchema('spawned', FieldType.int, min: 0, defaultValue: 0),
   FieldSchema('cycles', FieldType.int, min: 0, defaultValue: 0),

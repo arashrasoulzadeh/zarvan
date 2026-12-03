@@ -3,11 +3,11 @@ import 'core_schemas.dart';
 import 'flutter_schemas.dart';
 import 'platformer_schemas.dart';
 import 'idle_schemas.dart';
+import 'idle_game_schemas.dart';
 
-/// Every component schema the three engine packages register, keyed by the
-/// component's registered name. The CLI and the studio validate against this
-/// map, because they cannot register the components themselves: a pure-Dart
-/// tool cannot import the Flutter-based packages that define them.
+/// Every built-in component schema, keyed by the component's registered name.
+/// The CLI and studio validate against this map because they cannot register
+/// components in the game's runtime world while inspecting project files.
 const allComponentSchemas = <String, ComponentSchema>{
   'position': positionSchema,
   'velocity': velocitySchema,
@@ -115,4 +115,12 @@ const allComponentSchemas = <String, ComponentSchema>{
   'weapon': weaponSchema,
   'enemyCombat': enemyCombatSchema,
   'parry': parrySchema,
+  'combatRole': combatRoleSchema,
+  'enemyPowers': enemyPowersSchema,
+  'combatStats': combatStatsSchema,
+  'conditions': conditionsSchema,
+  'hitRecoil': hitRecoilSchema,
+  'screenFlash': screenFlashSchema,
+  'windupTint': windupTintSchema,
+  'damageNumber': damageNumberSchema,
 };

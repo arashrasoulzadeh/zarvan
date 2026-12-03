@@ -167,8 +167,11 @@ the scene lifecycle.
 The reader loads the container index first and decompresses/verifies only the
 requested entry. Flutter's `AssetBundle` API supplies the whole packed file as
 bytes, so the archive is cached in memory after first access; individual
-payloads remain compressed until read. Keep audio APIs that use plugin-owned
-asset sources loose until those integrations expose an `AssetBundle` hook.
+payloads remain compressed until read. `AudioManager` accepts an
+`AssetBundle` through `bindAssetBundle` and reads packed audio entries as bytes
+for its existing player pool. It caches each requested audio payload after the
+first read. Keep bootstrap audio loose only when it must play before a scene
+has supplied its bundle.
 
 ## Remote delivery and updates
 

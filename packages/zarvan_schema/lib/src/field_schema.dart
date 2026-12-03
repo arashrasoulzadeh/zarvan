@@ -9,8 +9,8 @@ import 'did_you_mean.dart';
 /// validator still rejects `1.5` for an `int`).
 enum FieldType { int, double, bool, string, enumeration, vector2, list, object }
 
-/// One field of a component: its JSON key, its [FieldType], an optional
-/// numeric range, and the default a new entity starts with.
+/// One field of a component or nested JSON value, including recursive
+/// collection rules when the field is a list or object.
 ///
 /// Schemas are explicit lists written next to each component, not
 /// reflection over its fields — see docs/studio/design.md decision D1. That
@@ -23,6 +23,33 @@ class FieldSchema {
   final num? max;
   final List<String> options;
   final Object? defaultValue;
+
+  /// Schema applied to every list member when [type] is [FieldType.list].
+  final FieldSchema? items;
+
+  /// Inclusive bounds for the number of list members.
+  final int? minItems;
+  final int? maxItems;
+
+  /// Declared members of an object. Unlisted members remain allowed.
+  final List<FieldSchema>? properties;
+
+  /// Selects an object property set by a string-valued discriminator.
+  final String? discriminator;
+
+  /// Variant-specific object properties, keyed by [discriminator] value.
+  final Map<String, List<FieldSchema>> variants;
+
+  /// Schema applied to values in a dynamic-key object map.
+  final FieldSchema? values;
+
+  /// For list fields, the sibling list field that must have the same length.
+  /// The relation is checked when both lists are present.
+  final String? sameLengthAs;
+
+  /// For list fields, the sibling integer fields whose product is its length.
+  /// The relation is checked when both integers are present.
+  final List<String>? lengthEqualsProductOf;
 
   /// True when the component's `fromJson` cannot load without this key: it
   /// casts the value with no fallback. A missing required key is an error. A
@@ -42,49 +69,163 @@ class FieldSchema {
     this.max,
     this.options = const [],
     this.defaultValue,
+    this.items,
+    this.minItems,
+    this.maxItems,
+    this.properties,
+    this.discriminator,
+    this.variants = const {},
+    this.values,
+    this.sameLengthAs,
+    this.lengthEqualsProductOf,
     this.required = false,
     this.optional = false,
   });
+
+  /// Base properties and the fields selected by the object's discriminator.
+  List<FieldSchema> propertiesFor(Object? value) => [
+    ...?properties,
+    ...variantPropertiesFor(value),
+  ];
+
+  /// Variant-only properties selected by the object's discriminator.
+  List<FieldSchema> variantPropertiesFor(Object? value) {
+    final discriminatorName = discriminator;
+    if (discriminatorName == null || value is! Map) return const [];
+    return variants[value[discriminatorName]] ?? const [];
+  }
 
   /// Returns null when [value] is valid for this field, otherwise a
   /// message naming the field and why it was rejected. The message is
   /// shown verbatim in the studio's validation panel, so it names the
   /// field rather than just saying "invalid".
   String? validate(Object? value) {
+    return _validate(value, name);
+  }
+
+  String? _validate(Object? value, String path) {
     if (value == null && optional) return null;
     switch (type) {
       case FieldType.int:
-        if (value is! int) return '$name must be an integer';
-        return _checkRange(value);
+        if (value is! int) return '$path must be an integer';
+        return _checkRange(value, path);
       case FieldType.double:
-        if (value is! num) return '$name must be a number';
-        return _checkRange(value);
+        if (value is! num) return '$path must be a number';
+        return _checkRange(value, path);
       case FieldType.bool:
-        return value is bool ? null : '$name must be true or false';
+        return value is bool ? null : '$path must be true or false';
       case FieldType.string:
-        return value is String ? null : '$name must be a string';
+        return value is String ? null : '$path must be a string';
       case FieldType.enumeration:
         if (value is! String || !options.contains(value)) {
           final hint = value is String ? didYouMean(value, options) : '';
-          return '$name must be one of ${options.join(', ')}$hint';
+          return '$path must be one of ${options.join(', ')}$hint';
         }
         return null;
       case FieldType.list:
-        return value is List ? null : '$name must be a list';
+        if (value is! List) return '$path must be a list';
+        if (minItems != null && value.length < minItems!) {
+          return '$path must contain at least $minItems items';
+        }
+        if (maxItems != null && value.length > maxItems!) {
+          return '$path must contain at most $maxItems items';
+        }
+        final itemSchema = items;
+        if (itemSchema == null) return null;
+        for (var index = 0; index < value.length; index++) {
+          final error = itemSchema._validate(value[index], '$path[$index]');
+          if (error != null) return error;
+        }
+        return null;
       case FieldType.object:
-        return value is Map ? null : '$name must be an object';
+        if (value is! Map) return '$path must be an object';
+        if (variants.isNotEmpty) {
+          final discriminatorName = discriminator;
+          if (discriminatorName == null) {
+            return '$path has variants but no discriminator';
+          }
+          final selected = value[discriminatorName];
+          if (selected is! String || !variants.containsKey(selected)) {
+            return '$path.$discriminatorName must be one of '
+                '${variants.keys.join(', ')}';
+          }
+        }
+        final fields = propertiesFor(value);
+        for (final field in fields) {
+          final fieldPath = '$path.${field.name}';
+          if (!value.containsKey(field.name)) {
+            if (field.required) {
+              final example = jsonEncode(ComponentSchema._templateValue(field));
+              return '$fieldPath is missing (add "${field.name}": $example)';
+            }
+            continue;
+          }
+          final error = field._validate(value[field.name], fieldPath);
+          if (error != null) return error;
+        }
+        final valueSchema = values;
+        if (valueSchema != null) {
+          for (final entry in value.entries) {
+            if (fields.any((field) => field.name == entry.key)) {
+              continue;
+            }
+            final error = valueSchema._validate(
+              entry.value,
+              '$path.${entry.key}',
+            );
+            if (error != null) return error;
+          }
+        }
+        final lengthError = _validateCollectionRelations(fields, value, path);
+        if (lengthError != null) return lengthError;
+        return null;
       case FieldType.vector2:
         final ok =
             value is List &&
             value.length == 2 &&
             value.every((component) => component is num);
-        return ok ? null : '$name must be a [x, y] pair of numbers';
+        return ok ? null : '$path must be a [x, y] pair of numbers';
     }
   }
 
-  String? _checkRange(num value) {
-    if (min != null && value < min!) return '$name must be at least $min';
-    if (max != null && value > max!) return '$name must be at most $max';
+  String? _checkRange(num value, String path) {
+    if (min != null && value < min!) return '$path must be at least $min';
+    if (max != null && value > max!) return '$path must be at most $max';
+    return null;
+  }
+
+  static String? _validateCollectionRelations(
+    List<FieldSchema>? fields,
+    Map values,
+    String path,
+  ) {
+    if (fields == null) return null;
+    final prefix = path.isEmpty ? '' : '$path.';
+    for (final field in fields) {
+      final otherName = field.sameLengthAs;
+      final current = values[field.name];
+      if (otherName != null) {
+        final other = values[otherName];
+        if (current is List &&
+            other is List &&
+            current.length != other.length) {
+          return '${prefix}${field.name} must have the same number of items as '
+              '$prefix$otherName';
+        }
+      }
+      final productFields = field.lengthEqualsProductOf;
+      if (productFields != null && productFields.length == 2) {
+        final left = values[productFields[0]];
+        final right = values[productFields[1]];
+        if (current is List && left is int && right is int) {
+          final expected = left * right;
+          if (current.length != expected) {
+            return '${prefix}${field.name} must contain $expected items '
+                '(${productFields[0]} × ${productFields[1]})';
+          }
+        }
+      }
+    }
     return null;
   }
 }
@@ -122,9 +263,26 @@ class ComponentSchema {
       case FieldType.vector2:
         return [0.0, 0.0];
       case FieldType.list:
-        return <Object?>[];
+        final itemSchema = field.items;
+        if (itemSchema == null || field.minItems == null) {
+          return <Object?>[];
+        }
+        return [
+          for (var index = 0; index < field.minItems!; index++)
+            _templateValue(itemSchema),
+        ];
       case FieldType.object:
-        return <String, Object?>{};
+        final object = <String, Object?>{
+          for (final property in field.properties ?? const <FieldSchema>[])
+            if (property.required || property.defaultValue != null)
+              property.name: _templateValue(property),
+        };
+        for (final property in field.variantPropertiesFor(object)) {
+          if (property.required || property.defaultValue != null) {
+            object[property.name] = _templateValue(property);
+          }
+        }
+        return object;
     }
   }
 
@@ -134,6 +292,25 @@ class ComponentSchema {
       if (field.name == name) return field;
     }
     return null;
+  }
+
+  /// Validates a single edited field and any collection relations it owns.
+  /// This lets an inspector report errors against the value being changed
+  /// without blocking unrelated edits on a component that has other issues.
+  String? validateField(
+    String fieldName,
+    Object? value, {
+    Map<String, Object?> siblings = const {},
+  }) {
+    final field = fieldNamed(fieldName);
+    if (field == null) return '$name has no field "$fieldName".';
+    final error = field.validate(value);
+    if (error != null) return error;
+    if (field.type != FieldType.list) return null;
+    return FieldSchema._validateCollectionRelations(fields, {
+      ...siblings,
+      fieldName: value,
+    }, '');
   }
 
   /// The JSON keys this schema declares, in declaration order. Used to
@@ -166,6 +343,12 @@ class ComponentSchema {
       final error = field.validate(json[field.name]);
       if (error != null) errors.add(error);
     }
+    final lengthError = FieldSchema._validateCollectionRelations(
+      fields,
+      json,
+      '',
+    );
+    if (lengthError != null) errors.add(lengthError);
     return errors;
   }
 }

@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:audioplayers/audioplayers.dart';
+import 'package:flutter/services.dart' show AssetBundle;
 import 'package:flutter/widgets.dart'
     show AppLifecycleState, WidgetsBinding, WidgetsBindingObserver;
 
@@ -338,7 +340,9 @@ class AudioManager
         AudioWarmupOutput,
         AudioStateOutput {
   /// [maxPoolSize] is how many idle one-shot players are kept ready.
-  AudioManager({this.maxPoolSize = 8}) : assert(maxPoolSize > 0) {
+  AudioManager({this.maxPoolSize = 8, AssetBundle? assetBundle})
+    : assetBundle = assetBundle,
+      assert(maxPoolSize > 0) {
     _attachMusicStateListener();
     final binding = WidgetsBinding.instance;
     _appFocused =
@@ -391,6 +395,22 @@ class AudioManager
   /// so every voice it needs stays preloaded instead of being created -- and
   /// paying the platform-channel setup cost -- mid-play.
   final int maxPoolSize;
+
+  /// Optional bundle used for sounds stored in a ZARVAN asset pack.
+  /// Paths use the same `audio/foo.wav` form as [AssetSource]; bundle lookup
+  /// uses Flutter's `assets/audio/foo.wav` key. Without a bundle, legacy loose
+  /// Flutter assets keep working.
+  AssetBundle? assetBundle;
+  final Map<String, Future<Uint8List>> _packedAudioCache = {};
+
+  /// Uses [bundle] to resolve Zarvan packed assets for future audio loads.
+  /// Existing cached bytes are cleared so a changed bundle cannot reuse stale
+  /// audio data.
+  void bindAssetBundle(AssetBundle? bundle) {
+    if (identical(assetBundle, bundle)) return;
+    assetBundle = bundle;
+    _packedAudioCache.clear();
+  }
 
   /// Idle players currently waiting in the pool, for tests and diagnostics.
   int get idlePlayers => _pool.length;
@@ -483,6 +503,17 @@ class AudioManager
   @override
   Future<void> preloadSounds(Iterable<String> assetPaths) async {
     if (_disposed) return;
+    final bundle = assetBundle;
+    if (bundle != null) {
+      await Future.wait([
+        for (final path in assetPaths)
+          _loadPackedAudio(
+            bundle,
+            path,
+          ).then<void>((_) {}, onError: (_, __) {}),
+      ]);
+      return;
+    }
     await Future.wait([
       for (final path in assetPaths)
         AudioCache.instance
@@ -507,7 +538,7 @@ class AudioManager
         await player.setReleaseMode(ReleaseMode.release);
         await player.setAudioContext(_sfxContext);
         await player.setVolume(0);
-        await player.play(AssetSource(paths[i % paths.length]));
+        await player.play(await _sourceFor(paths[i % paths.length]));
         await player.stop();
         _pool.add(player);
       } catch (_) {
@@ -715,7 +746,7 @@ class AudioManager
         (requestedVolume * (busVolumes[bus] ?? 1.0)).clamp(0.0, 1.0),
       );
       await player.setBalance(balance.clamp(-1.0, 1.0));
-      await player.play(AssetSource(assetPath));
+      await player.play(await _sourceFor(assetPath));
       return player;
     } catch (_) {
       if (!returned) {
@@ -749,7 +780,7 @@ class AudioManager
     await _music.setReleaseMode(loop ? ReleaseMode.loop : ReleaseMode.release);
     await _music.setAudioContext(_musicContext);
     await _music.setVolume(volume.clamp(0.0, 1.0));
-    await _music.play(AssetSource(assetPath));
+    await _music.play(await _sourceFor(assetPath));
     _currentMusicVolume = volume.clamp(0.0, 1.0);
   }
 
@@ -781,7 +812,7 @@ class AudioManager
     );
     await nextPlayer.setAudioContext(_musicContext);
     await nextPlayer.setVolume(0);
-    await nextPlayer.play(AssetSource(assetPath));
+    await nextPlayer.play(await _sourceFor(assetPath));
     if (request != _musicRequest) return;
 
     if (duration <= Duration.zero) {
@@ -853,6 +884,32 @@ class AudioManager
     final done = _musicTransitionCompleter;
     _musicTransitionCompleter = null;
     if (done != null && !done.isCompleted) done.complete();
+  }
+
+  Future<Source> _sourceFor(String assetPath) async {
+    final bundle = assetBundle;
+    if (bundle == null) return AssetSource(assetPath);
+    final bytes = await _loadPackedAudio(bundle, assetPath);
+    return BytesSource(bytes, mimeType: _audioMimeType(assetPath));
+  }
+
+  Future<Uint8List> _loadPackedAudio(AssetBundle bundle, String assetPath) =>
+      _packedAudioCache.putIfAbsent(assetPath, () async {
+        final data = await bundle.load('assets/$assetPath');
+        return Uint8List.sublistView(
+          data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes),
+        );
+      });
+
+  String? _audioMimeType(String path) {
+    final extension = path.split('.').last.toLowerCase();
+    return switch (extension) {
+      'wav' => 'audio/wav',
+      'mp3' => 'audio/mpeg',
+      'ogg' => 'audio/ogg',
+      'm4a' => 'audio/mp4',
+      _ => null,
+    };
   }
 
   @override

@@ -1,7 +1,10 @@
 import 'field_schema.dart';
+import 'flutter_schemas.dart' show animationClipFields;
 
 // Schemas for components registered by zarvan_platformer. `inventory` is
 // shared with zarvan_core (see core_schemas.dart).
+
+const _doubleItem = FieldSchema('item', FieldType.double);
 
 const gravitySchema = ComponentSchema('gravity', [
   FieldSchema('scale', FieldType.double, min: 0, defaultValue: 1),
@@ -53,19 +56,64 @@ const platformerControllerSchema = ComponentSchema('platformerController', [
 ]);
 
 const movementAnimationSetSchema = ComponentSchema('movementAnimationSet', [
-  FieldSchema('idle', FieldType.object, required: true),
-  FieldSchema('walk', FieldType.object, required: true),
-  FieldSchema('jump', FieldType.object, optional: true),
+  FieldSchema(
+    'idle',
+    FieldType.object,
+    required: true,
+    properties: animationClipFields,
+  ),
+  FieldSchema(
+    'walk',
+    FieldType.object,
+    required: true,
+    properties: animationClipFields,
+  ),
+  FieldSchema(
+    'jump',
+    FieldType.object,
+    optional: true,
+    properties: animationClipFields,
+  ),
   FieldSchema('moveThreshold', FieldType.double, min: 0),
 ]);
 
 const jumpAnimationSetSchema = ComponentSchema('jumpAnimationSet', [
-  FieldSchema('start', FieldType.object, required: true),
-  FieldSchema('rising', FieldType.object, required: true),
-  FieldSchema('peak', FieldType.object, required: true),
-  FieldSchema('falling', FieldType.object, required: true),
-  FieldSchema('landing', FieldType.object, required: true),
-  FieldSchema('completed', FieldType.object, required: true),
+  FieldSchema(
+    'start',
+    FieldType.object,
+    required: true,
+    properties: animationClipFields,
+  ),
+  FieldSchema(
+    'rising',
+    FieldType.object,
+    required: true,
+    properties: animationClipFields,
+  ),
+  FieldSchema(
+    'peak',
+    FieldType.object,
+    required: true,
+    properties: animationClipFields,
+  ),
+  FieldSchema(
+    'falling',
+    FieldType.object,
+    required: true,
+    properties: animationClipFields,
+  ),
+  FieldSchema(
+    'landing',
+    FieldType.object,
+    required: true,
+    properties: animationClipFields,
+  ),
+  FieldSchema(
+    'completed',
+    FieldType.object,
+    required: true,
+    properties: animationClipFields,
+  ),
   FieldSchema('peakVelocityThreshold', FieldType.double, min: 0),
   FieldSchema('startHoldSeconds', FieldType.double, min: 0),
   FieldSchema('landingHoldSeconds', FieldType.double, min: 0),
@@ -146,11 +194,36 @@ const weaponSchema = ComponentSchema('weapon', [
   FieldSchema('comboWindowSeconds', FieldType.double, min: 0),
   FieldSchema('comboTimer', FieldType.double, min: 0),
   FieldSchema('currentComboStep', FieldType.int, min: 0),
-  FieldSchema('comboDamageMultipliers', FieldType.list, optional: true),
-  FieldSchema('comboCooldowns', FieldType.list, optional: true),
-  FieldSchema('comboMeleeRanges', FieldType.list, optional: true),
-  FieldSchema('comboMeleeRadii', FieldType.list, optional: true),
-  FieldSchema('comboMeleeDurations', FieldType.list, optional: true),
+  FieldSchema(
+    'comboDamageMultipliers',
+    FieldType.list,
+    optional: true,
+    items: _doubleItem,
+  ),
+  FieldSchema(
+    'comboCooldowns',
+    FieldType.list,
+    optional: true,
+    items: _doubleItem,
+  ),
+  FieldSchema(
+    'comboMeleeRanges',
+    FieldType.list,
+    optional: true,
+    items: _doubleItem,
+  ),
+  FieldSchema(
+    'comboMeleeRadii',
+    FieldType.list,
+    optional: true,
+    items: _doubleItem,
+  ),
+  FieldSchema(
+    'comboMeleeDurations',
+    FieldType.list,
+    optional: true,
+    items: _doubleItem,
+  ),
   FieldSchema('atlasId', FieldType.string, optional: true),
   FieldSchema('spriteRegion', FieldType.string, optional: true),
 ]);

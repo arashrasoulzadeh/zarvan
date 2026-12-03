@@ -8,7 +8,7 @@ import 'package:zarvan_core/zarvan_core.dart';
 // velocity) would otherwise collide with zarvan_core's component of
 // the same name; every use of the physics one below is unambiguous.
 import 'package:flutter/widgets.dart' hide Velocity;
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart' show ValueListenable, kIsWeb;
 import 'package:flutter/scheduler.dart';
 
 import 'backdrop_blur.dart';
@@ -248,6 +248,14 @@ class EngineView extends StatefulWidget {
   /// dialogue typewriter effects.
   final void Function(double dt, World world)? onPostTick;
 
+  /// Returns whether another tick is needed after the current frame. When it
+  /// returns `false`, the view stops requesting frames until pointer input or
+  /// an unpause wakes it. Omit it for the usual continuously animated view.
+  final bool Function()? shouldContinueTicking;
+
+  /// Optional scene-owned signal for waking a view that has gone idle.
+  final ValueListenable<int>? frameRequests;
+
   /// `false` (default) hides the auto-tile bitmask debug overlay. `true`
   /// shows the computed 4-direction bitmask (1=N, 2=E, 4=S, 8=W) for
   /// each solid tile cell, drawn as text on top of the tile. Only works
@@ -289,6 +297,8 @@ class EngineView extends StatefulWidget {
     this.showAutoTileBitmask = false,
     this.colorblindMode = 'none',
     this.onPostTick,
+    this.shouldContinueTicking,
+    this.frameRequests,
     this.viewportConfig,
   });
 
@@ -382,6 +392,7 @@ class _EngineViewState extends State<EngineView>
   void initState() {
     super.initState();
     _frameStats = widget.frameStats ?? FrameStats();
+    widget.frameRequests?.addListener(_wakeTicker);
     // A paused view steps and paints nothing, so there is no reason to wake
     // the CPU every vsync just to return early: a muted ticker schedules no
     // frames at all.
@@ -397,7 +408,20 @@ class _EngineViewState extends State<EngineView>
   @override
   void didUpdateWidget(EngineView oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.paused != oldWidget.paused) _ticker.muted = widget.paused;
+    if (widget.frameRequests != oldWidget.frameRequests) {
+      oldWidget.frameRequests?.removeListener(_wakeTicker);
+      widget.frameRequests?.addListener(_wakeTicker);
+    }
+    if (widget.paused != oldWidget.paused) {
+      if (widget.paused) {
+        _wakeTimer?.cancel();
+        _wakeTimer = null;
+        _ticker.muted = true;
+      } else {
+        _ticker.muted = false;
+        if (!_ticker.isActive) _wakeTicker();
+      }
+    }
     if (widget.frameStats != oldWidget.frameStats) {
       _frameStats = widget.frameStats ?? FrameStats();
     }
@@ -574,7 +598,27 @@ class _EngineViewState extends State<EngineView>
     }
 
     setState(() {});
+    if (widget.shouldContinueTicking?.call() == false) {
+      _wakeTimer?.cancel();
+      _wakeTimer = null;
+      _wakeFrame = false;
+      _nextTickDue = null;
+      _lastTick = Duration.zero;
+      _ticker.stop();
+      return;
+    }
     _sleepUntilNextFrame(elapsed);
+  }
+
+  void _wakeTicker() {
+    if (!mounted || widget.paused || _ticker.isActive) return;
+    _wakeTimer?.cancel();
+    _wakeTimer = null;
+    _lastTick = Duration.zero;
+    _nextTickDue = null;
+    _wakeFrame = true;
+    _ticker.start();
+    setState(() {});
   }
 
   /// Under a `maxFps` cap that leaves room between frames, stops the ticker
@@ -585,6 +629,12 @@ class _EngineViewState extends State<EngineView>
   void _sleepUntilNextFrame(Duration now) {
     final due = _nextTickDue;
     if (due == null) return;
+    final maxFps = widget.maxFps;
+    final views = SchedulerBinding.instance.platformDispatcher.views;
+    if (maxFps != null && views.isNotEmpty) {
+      final refreshRate = views.first.display.refreshRate;
+      if (refreshRate > 0 && maxFps >= refreshRate) return;
+    }
     final delay = due - now - _wakeLead;
     if (delay < _minSleep) return;
     _ticker.stop();
@@ -615,6 +665,7 @@ class _EngineViewState extends State<EngineView>
   @override
   void dispose() {
     _wakeTimer?.cancel();
+    widget.frameRequests?.removeListener(_wakeTicker);
     _ticker.dispose();
     _focusNode.dispose();
     _effectShaders.dispose();
@@ -803,8 +854,10 @@ class _EngineViewState extends State<EngineView>
       if (onWorldPointerDown != null) {
         child = Listener(
           behavior: HitTestBehavior.translucent,
-          onPointerDown: (event) =>
-              onWorldPointerDown(toWorld(event.localPosition)),
+          onPointerDown: (event) {
+            _wakeTicker();
+            onWorldPointerDown(toWorld(event.localPosition));
+          },
           child: child,
         );
       }
@@ -813,13 +866,20 @@ class _EngineViewState extends State<EngineView>
         behavior: HitTestBehavior.translucent,
         onTapUp: onWorldTap == null
             ? null
-            : (details) => onWorldTap(toWorld(details.localPosition)),
+            : (details) {
+                _wakeTicker();
+                onWorldTap(toWorld(details.localPosition));
+              },
         onPanStart: onWorldDrag == null
             ? null
-            : (details) => _dragStart = _dragEnd = details.localPosition,
+            : (details) {
+                _wakeTicker();
+                _dragStart = _dragEnd = details.localPosition;
+              },
         onPanUpdate: onWorldDrag == null
             ? null
             : (details) {
+                _wakeTicker();
                 final start = _dragStart;
                 if (start == null) return;
                 _dragEnd = details.localPosition;
@@ -829,6 +889,7 @@ class _EngineViewState extends State<EngineView>
         onPanEnd: onWorldDrag == null
             ? null
             : (_) {
+                _wakeTicker();
                 final start = _dragStart, end = _dragEnd;
                 _dragStart = _dragEnd = null;
                 if (start == null || end == null) return;

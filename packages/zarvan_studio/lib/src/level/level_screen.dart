@@ -1651,10 +1651,10 @@ class _AssetTrayState extends State<_AssetTray> {
                 )
               : LayoutBuilder(
                   builder: (context, constraints) {
-                    final columns = (constraints.maxWidth / 82).floor().clamp(
-                      2,
-                      4,
-                    ).toInt();
+                    final columns = (constraints.maxWidth / 82)
+                        .floor()
+                        .clamp(2, 4)
+                        .toInt();
                     return GridView.builder(
                       padding: const EdgeInsets.fromLTRB(8, 2, 8, 8),
                       itemCount: assets.length > 12 ? 12 : assets.length,

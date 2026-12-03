@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:zarvan_core/zarvan_core.dart' show LevelEntity;
 import 'package:zarvan_schema/zarvan_schema.dart';
 import 'package:flutter/material.dart';
 import 'package:zarvan_ui/zarvan_ui.dart';
@@ -162,6 +163,19 @@ class _InspectorPanelState extends State<InspectorPanel> {
                         ),
                       ],
                     ),
+                    context.zarvanUi.select<String>(
+                      value: _layerFor(selected),
+                      label: 'Layer',
+                      options: [
+                        ZarvanOption(
+                          value: _layerFor(selected),
+                          label: _layerFor(selected),
+                          enabled: false,
+                        ),
+                      ],
+                      onChanged: (_) {},
+                      enabled: false,
+                    ),
                     const Divider(height: 16),
                     for (final component in components)
                       KeyedSubtree(
@@ -176,6 +190,22 @@ class _InspectorPanelState extends State<InspectorPanel> {
               ),
             ),
     );
+  }
+
+  String _layerFor(LevelEntity entity) {
+    final components = entity.components;
+    if (components.containsKey('camera')) return 'Camera';
+    if (components.containsKey('tileMap')) return 'Terrain';
+    if (components.containsKey('platformBody')) return 'Platforms';
+    if (components.containsKey('enemyCombat') ||
+        entity.name?.toLowerCase().contains('enemy') == true) {
+      return 'Enemies';
+    }
+    if (components.containsKey('platformerController') ||
+        entity.name?.toLowerCase() == 'player') {
+      return 'Player';
+    }
+    return 'Objects';
   }
 
   Future<void> _pickSprite(InspectedComponent component) async {
@@ -238,17 +268,60 @@ class _InspectorPanelState extends State<InspectorPanel> {
                     onPressed: () => _pickSprite(component),
                   ),
                 ),
-              for (final field in schema.fields)
-                KeyedSubtree(
-                  key: _fieldKeys.putIfAbsent(
-                    '${component.name}.${field.name}',
-                    GlobalKey.new,
-                  ),
-                  child: _fieldRow(component, field),
-                ),
+              ..._componentFieldRows(component),
             ],
     );
   }
+
+  List<Widget> _componentFieldRows(InspectedComponent component) {
+    final fields = component.schema!.fields;
+    final rows = <Widget>[];
+    var index = 0;
+    while (index < fields.length) {
+      final field = fields[index];
+      final pairNames = field.name == 'x'
+          ? const ('x', 'y')
+          : field.name == 'width'
+          ? const ('width', 'height')
+          : null;
+      final canPair =
+          widget.width >= 300 &&
+          pairNames != null &&
+          index + 1 < fields.length &&
+          fields[index + 1].name == pairNames.$2 &&
+          field.type != FieldType.object &&
+          field.type != FieldType.list &&
+          field.type != FieldType.bool &&
+          fields[index + 1].type != FieldType.object &&
+          fields[index + 1].type != FieldType.list &&
+          fields[index + 1].type != FieldType.bool;
+      if (canPair) {
+        rows.add(
+          Row(
+            children: [
+              Expanded(child: _keyedFieldRow(component, field)),
+              const SizedBox(width: 8),
+              Expanded(child: _keyedFieldRow(component, fields[index + 1])),
+            ],
+          ),
+        );
+        index += 2;
+      } else {
+        rows.add(_keyedFieldRow(component, field));
+        index++;
+      }
+    }
+    return rows;
+  }
+
+  Widget _keyedFieldRow(InspectedComponent component, FieldSchema field) =>
+      KeyedSubtree(
+        key: _fieldKeys.putIfAbsent(
+          '${component.name}.${field.name}',
+          GlobalKey.new,
+        ),
+        child: _fieldRow(component, field),
+      );
 
   Widget _fieldRow(InspectedComponent component, FieldSchema field) {
     final key = '${component.name}.${field.name}';

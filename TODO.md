@@ -57,6 +57,9 @@ information architecture; use that work to refine the follow-up items below.
    use the same shared component renderer.
    Project-opening and verified-download actions now share it as well; the
    download decision control keeps its empty-selection behavior.
+   Inspector enumeration selectors, structured-value actions, and the nested
+   list/object editor's add, reorder, remove, and apply controls now use shared
+   UI components.
    Code outline, quick-fix, and hover panels plus its rename/settings dialogs now
    use shared buttons, fields, and toggles. The code editor's text surface stays
    specialized for syntax highlighting and navigation.

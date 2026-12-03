@@ -261,11 +261,14 @@ class _InspectorPanelState extends State<InspectorPanel> {
                   widget.projectRoot != null)
                 Align(
                   alignment: Alignment.centerLeft,
-                  child: TextButton.icon(
+                  child: KeyedSubtree(
                     key: const Key('pick-sprite'),
-                    icon: const Icon(Icons.image_search, size: 18),
-                    label: Text(StudioStrings.t('inspector.pickSprite')),
-                    onPressed: () => _pickSprite(component),
+                    child: context.zarvanUi.button(
+                      variant: ZarvanActionVariant.secondary,
+                      icon: Icons.image_search,
+                      onPressed: () => _pickSprite(component),
+                      child: Text(StudioStrings.t('inspector.pickSprite')),
+                    ),
                   ),
                 ),
               ..._componentFieldRows(component),
@@ -344,29 +347,36 @@ class _InspectorPanelState extends State<InspectorPanel> {
               value: current == true,
               onChanged: (v) => _set(component.name, field.name, v),
             ),
-            FieldType.enumeration => DropdownButton<String>(
+            FieldType.enumeration => KeyedSubtree(
               key: Key('field-$key'),
-              isExpanded: true,
-              value: field.options.contains(current) ? current as String : null,
-              items: [
-                for (final option in field.options)
-                  DropdownMenuItem(value: option, child: Text(option)),
-              ],
-              onChanged: (v) {
-                if (v != null) _set(component.name, field.name, v);
-              },
+              child: context.zarvanUi.select<String?>(
+                value: field.options.contains(current)
+                    ? current as String
+                    : null,
+                options: [
+                  for (final option in field.options)
+                    ZarvanOption<String?>(value: option, label: option),
+                ],
+                onChanged: (value) {
+                  if (value != null) _set(component.name, field.name, value);
+                },
+              ),
             ),
-            FieldType.list || FieldType.object => OutlinedButton.icon(
+            FieldType.list || FieldType.object => KeyedSubtree(
               key: Key('field-$key'),
-              onPressed: () => _editStructuredField(component, field, current),
-              icon: const Icon(Icons.data_object, size: 18),
-              label: Text(
-                'Edit ${current is List
-                    ? '${current.length} items'
-                    : current is Map
-                    ? '${current.length} keys'
-                    : 'JSON'}',
-                overflow: TextOverflow.ellipsis,
+              child: context.zarvanUi.button(
+                variant: ZarvanActionVariant.secondary,
+                onPressed: () =>
+                    _editStructuredField(component, field, current),
+                icon: Icons.data_object,
+                child: Text(
+                  'Edit ${current is List
+                      ? '${current.length} items'
+                      : current is Map
+                      ? '${current.length} keys'
+                      : 'JSON'}',
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
             ),
             _ => _TextFieldRow(
@@ -716,11 +726,14 @@ class _StructuredFieldDialogState extends State<_StructuredFieldDialog> {
             Expanded(child: _isObject ? _objectList() : _arrayList()),
             Align(
               alignment: Alignment.centerLeft,
-              child: TextButton.icon(
+              child: KeyedSubtree(
                 key: Key('structured-add-$id'),
-                onPressed: _isObject ? _addEntry : _addItem,
-                icon: const Icon(Icons.add, size: 18),
-                label: Text(_isObject ? 'Add property' : 'Add item'),
+                child: context.zarvanUi.button(
+                  variant: ZarvanActionVariant.secondary,
+                  onPressed: _isObject ? _addEntry : _addItem,
+                  icon: Icons.add,
+                  child: Text(_isObject ? 'Add property' : 'Add item'),
+                ),
               ),
             ),
             if (_error != null) ...[
@@ -735,14 +748,18 @@ class _StructuredFieldDialogState extends State<_StructuredFieldDialog> {
         ),
       ),
       actions: [
-        TextButton(
+        context.zarvanUi.button(
+          variant: ZarvanActionVariant.quiet,
           onPressed: () => Navigator.of(context).pop(),
           child: const Text('Cancel'),
         ),
-        FilledButton(
+        KeyedSubtree(
           key: Key('apply-structured-$id'),
-          onPressed: _apply,
-          child: const Text('Apply'),
+          child: context.zarvanUi.button(
+            variant: ZarvanActionVariant.primary,
+            onPressed: _apply,
+            child: const Text('Apply'),
+          ),
         ),
       ],
     );
@@ -760,19 +777,17 @@ class _StructuredFieldDialogState extends State<_StructuredFieldDialog> {
               Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  IconButton(
+                  context.zarvanUi.iconButton(
+                    icon: Icons.keyboard_arrow_up,
                     tooltip: 'Move item up',
-                    visualDensity: VisualDensity.compact,
                     onPressed: index == 0 ? null : () => _moveItem(index, -1),
-                    icon: const Icon(Icons.keyboard_arrow_up, size: 18),
                   ),
-                  IconButton(
+                  context.zarvanUi.iconButton(
+                    icon: Icons.keyboard_arrow_down,
                     tooltip: 'Move item down',
-                    visualDensity: VisualDensity.compact,
                     onPressed: index == _items.length - 1
                         ? null
                         : () => _moveItem(index, 1),
-                    icon: const Icon(Icons.keyboard_arrow_down, size: 18),
                   ),
                 ],
               ),
@@ -788,10 +803,10 @@ class _StructuredFieldDialogState extends State<_StructuredFieldDialog> {
                   schema: widget.field.items,
                 ),
               ),
-              IconButton(
+              context.zarvanUi.iconButton(
+                icon: Icons.delete_outline,
                 tooltip: 'Remove item ${index + 1}',
                 onPressed: () => _removeItem(index),
-                icon: const Icon(Icons.delete_outline),
               ),
             ],
           ),
@@ -816,14 +831,11 @@ class _StructuredFieldDialogState extends State<_StructuredFieldDialog> {
                           alignment: Alignment.centerLeft,
                           child: Text(entry.name.text),
                         )
-                      : TextField(
+                      : context.zarvanUi.textField(
                           key: Key('structured-key-$index'),
                           controller: entry.name,
-                          decoration: const InputDecoration(
-                            isDense: true,
-                            border: OutlineInputBorder(),
-                            labelText: 'Property',
-                          ),
+                          hintText: '',
+                          labelText: 'Property',
                           onChanged: (_) => setState(() => _error = null),
                         ),
                 ),
@@ -840,10 +852,10 @@ class _StructuredFieldDialogState extends State<_StructuredFieldDialog> {
                     schema: schema,
                   ),
                 ),
-                IconButton(
+                context.zarvanUi.iconButton(
+                  icon: Icons.delete_outline,
                   tooltip: 'Remove property ${entry.name.text}',
                   onPressed: () => _removeEntry(index),
-                  icon: const Icon(Icons.delete_outline),
                 ),
               ],
             );
@@ -852,13 +864,12 @@ class _StructuredFieldDialogState extends State<_StructuredFieldDialog> {
 
   Widget _kindPicker(_StructuredJsonValue value, String key) => SizedBox(
     width: 112,
-    child: DropdownButton<_StructuredJsonKind>(
+    child: context.zarvanUi.select<_StructuredJsonKind>(
       key: Key(key),
       value: value.kind,
-      isExpanded: true,
-      items: [
+      options: [
         for (final kind in _StructuredJsonKind.values)
-          DropdownMenuItem(value: kind, child: Text(kind.label)),
+          ZarvanOption(value: kind, label: kind.label),
       ],
       onChanged: (kind) {
         if (kind == null) return;
@@ -878,7 +889,8 @@ class _StructuredFieldDialogState extends State<_StructuredFieldDialog> {
   }) {
     if (schema != null) {
       if (value.kind == _StructuredJsonKind.nullValue) {
-        return TextButton(
+        return context.zarvanUi.button(
+          variant: ZarvanActionVariant.quiet,
           onPressed: () => setState(() {
             value.setValue(_newValueForSchema(schema), schema: schema);
             _error = null;
@@ -895,15 +907,14 @@ class _StructuredFieldDialogState extends State<_StructuredFieldDialog> {
             _error = null;
           }),
         ),
-        FieldType.enumeration => DropdownButton<String>(
+        FieldType.enumeration => context.zarvanUi.select<String?>(
           key: key,
           value: schema.options.contains(value.controller.text)
               ? value.controller.text
               : null,
-          isExpanded: true,
-          items: [
+          options: [
             for (final option in schema.options)
-              DropdownMenuItem(value: option, child: Text(option)),
+              ZarvanOption<String?>(value: option, label: option),
           ],
           onChanged: (option) {
             if (option == null) return;
@@ -916,11 +927,14 @@ class _StructuredFieldDialogState extends State<_StructuredFieldDialog> {
             });
           },
         ),
-        FieldType.list || FieldType.object => OutlinedButton.icon(
+        FieldType.list || FieldType.object => KeyedSubtree(
           key: key,
-          onPressed: () => _editNestedValue(value, schema, label),
-          icon: const Icon(Icons.account_tree_outlined, size: 17),
-          label: Text(_structuredSummary(value, schema)),
+          child: context.zarvanUi.button(
+            variant: ZarvanActionVariant.secondary,
+            onPressed: () => _editNestedValue(value, schema, label),
+            icon: Icons.account_tree_outlined,
+            child: Text(_structuredSummary(value, schema)),
+          ),
         ),
         _ => TextField(
           key: key,
@@ -1202,13 +1216,10 @@ class _TextFieldRowState extends State<_TextFieldRow> {
   Widget build(BuildContext context) {
     return SizedBox(
       width: 140,
-      child: TextField(
+      child: context.zarvanUi.textField(
         key: widget.fieldKey,
         controller: _controller,
-        decoration: const InputDecoration(
-          isDense: true,
-          border: OutlineInputBorder(),
-        ),
+        hintText: '',
         onSubmitted: widget.onSubmit,
       ),
     );

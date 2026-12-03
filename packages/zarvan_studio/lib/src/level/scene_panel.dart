@@ -155,9 +155,6 @@ class _ScenePanelState extends State<ScenePanel> {
     final selected = identical(widget.editor.selected, entity);
     final visible = widget.editor.isEntityVisible(entity);
     final locked = widget.editor.isEntityLocked(entity);
-    final components = entity.components.keys
-        .where((component) => component != 'position')
-        .join(' · ');
     final name = entity.name?.trim().isNotEmpty == true
         ? entity.name!.trim()
         : 'Entity ${index + 1}';
@@ -166,7 +163,6 @@ class _ScenePanelState extends State<ScenePanel> {
       child: context.zarvanUi.listRow(
         leading: Icon(_iconFor(entity), size: 17),
         title: name,
-        subtitle: components.isEmpty ? null : components,
         selected: selected,
         trailing: Row(
           mainAxisSize: MainAxisSize.min,

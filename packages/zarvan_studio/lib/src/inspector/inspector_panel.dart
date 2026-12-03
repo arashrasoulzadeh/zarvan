@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:zarvan_schema/zarvan_schema.dart';
 import 'package:flutter/material.dart';
+import 'package:zarvan_ui/zarvan_ui.dart';
 
 import '../assets/asset_index.dart';
 import '../assets/atlas_view.dart';
@@ -126,9 +127,42 @@ class _InspectorPanelState extends State<InspectorPanel> {
                   children: [
                     Text(
                       selected.name ?? 'Unnamed entity',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: Theme.of(context).textTheme.titleMedium,
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 6),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: KeyedSubtree(
+                            key: const Key('inspector-entity-visible'),
+                            child: context.zarvanUi.toggle(
+                              label: 'Visible',
+                              value: widget.editor.isEntityVisible(selected),
+                              onChanged: (value) {
+                                widget.editor.setEntityVisible(selected, value);
+                                widget.onChanged();
+                              },
+                            ),
+                          ),
+                        ),
+                        Expanded(
+                          child: KeyedSubtree(
+                            key: const Key('inspector-entity-locked'),
+                            child: context.zarvanUi.toggle(
+                              label: 'Locked',
+                              value: widget.editor.isEntityLocked(selected),
+                              onChanged: (value) {
+                                widget.editor.setEntityLocked(selected, value);
+                                widget.onChanged();
+                              },
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const Divider(height: 16),
                     for (final component in components)
                       KeyedSubtree(
                         key: _componentKeys.putIfAbsent(

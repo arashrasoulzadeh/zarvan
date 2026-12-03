@@ -426,17 +426,17 @@ class _StudioSettingsScreenState extends State<StudioSettingsScreen> {
                 ZarvanOption(
                   value: ThemeMode.system,
                   label: 'System',
-                  icon: Icon(Icons.computer),
+                  icon: Icons.computer,
                 ),
                 ZarvanOption(
                   value: ThemeMode.dark,
                   label: 'Dark',
-                  icon: Icon(Icons.dark_mode_outlined),
+                  icon: Icons.dark_mode_outlined,
                 ),
                 ZarvanOption(
                   value: ThemeMode.light,
                   label: 'Light',
-                  icon: Icon(Icons.light_mode_outlined),
+                  icon: Icons.light_mode_outlined,
                 ),
               ],
               value: _themeMode,

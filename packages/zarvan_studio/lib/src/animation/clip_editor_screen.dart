@@ -540,15 +540,21 @@ class _ClipEditorScreenState extends State<ClipEditorScreen> {
               key: const Key('clip-recovery-banner'),
               content: const Text('A recoverable draft is available.'),
               actions: [
-                TextButton(
+                KeyedSubtree(
                   key: const Key('clip-recovery-restore'),
-                  onPressed: _restoreRecoveryDraft,
-                  child: const Text('Restore'),
+                  child: context.zarvanUi.button(
+                    variant: ZarvanActionVariant.secondary,
+                    onPressed: _restoreRecoveryDraft,
+                    child: const Text('Restore'),
+                  ),
                 ),
-                TextButton(
+                KeyedSubtree(
                   key: const Key('clip-recovery-discard'),
-                  onPressed: _discardRecoveryDraft,
-                  child: const Text('Discard'),
+                  child: context.zarvanUi.button(
+                    variant: ZarvanActionVariant.quiet,
+                    onPressed: _discardRecoveryDraft,
+                    child: const Text('Discard'),
+                  ),
                 ),
               ],
             ),

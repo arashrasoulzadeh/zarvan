@@ -72,8 +72,9 @@ class PreviewWorld {
     final inputController = runtime.inputController;
     final inputEntity = runtime.inputEntity ?? player;
     if (inputEntity != null && inputController != null) {
-      input = inputController.state;
-      world.components.storeOf<InputState>().set(inputEntity, input);
+      final state = inputController.state;
+      input = state;
+      world.components.storeOf<InputState>().set(inputEntity, state);
     }
     return PreviewWorld._(world, named, input, runtime);
   }

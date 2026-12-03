@@ -366,15 +366,16 @@ class _EngineWorkspaceScreenState extends State<EngineWorkspaceScreen> {
                   ),
                   if (snapshot.connectionState != ConnectionState.waiting &&
                       snapshot.hasData)
-                    TextButton.icon(
+                    context.zarvanUi.button(
+                      variant: ZarvanActionVariant.quiet,
+                      icon: Icons.list_alt_outlined,
                       onPressed: widget.onOpenProblems,
-                      icon: const Icon(Icons.list_alt_outlined, size: 17),
-                      label: const Text('View all'),
+                      child: const Text('View all'),
                     ),
-                  IconButton(
+                  context.zarvanUi.iconButton(
+                    icon: Icons.refresh,
                     tooltip: 'Refresh content checks',
                     onPressed: _refreshProjectProblems,
-                    icon: const Icon(Icons.refresh, size: 19),
                   ),
                 ],
               ),
@@ -756,7 +757,10 @@ class _EngineWorkspaceScreenState extends State<EngineWorkspaceScreen> {
                         Expanded(child: copy),
                         actions,
                         const SizedBox(width: 4),
-                        IconButton(
+                        context.zarvanUi.iconButton(
+                          icon: hasBuildConfig
+                              ? Icons.description_outlined
+                              : Icons.menu_book_outlined,
                           tooltip: hasBuildConfig
                               ? 'Open zarvan.build.yaml'
                               : 'Build pipeline guide',
@@ -766,11 +770,6 @@ class _EngineWorkspaceScreenState extends State<EngineWorkspaceScreen> {
                                   context,
                                   'docs/packages/zarvan_build.md',
                                 ),
-                          icon: Icon(
-                            hasBuildConfig
-                                ? Icons.description_outlined
-                                : Icons.menu_book_outlined,
-                          ),
                         ),
                       ],
                     );
@@ -995,7 +994,8 @@ class _EngineWorkspaceScreenState extends State<EngineWorkspaceScreen> {
           ),
           const SizedBox(height: 10),
           Text('No engine packages match this search.'),
-          TextButton(
+          context.zarvanUi.button(
+            variant: ZarvanActionVariant.quiet,
             onPressed: () {
               _search.clear();
               setState(() => _selectedGroup = 'All');

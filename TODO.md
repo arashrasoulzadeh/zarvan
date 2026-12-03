@@ -53,6 +53,8 @@ information architecture; use that work to refine the follow-up items below.
    fields and selected-state controls. Graph recovery/import actions and the
    Code editor's find/replace bar and confirmation dialogs now use shared
    controls too.
+   Documentation navigation and Engine workspace problem/build-guide actions now
+   use the same shared component renderer.
    Code outline, quick-fix, and hover panels plus its rename/settings dialogs now
    use shared buttons, fields, and toggles. The code editor's text surface stays
    specialized for syntax highlighting and navigation.

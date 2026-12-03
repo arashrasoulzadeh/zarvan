@@ -237,10 +237,10 @@ class _DocumentationScreenState extends State<DocumentationScreen> {
     final palette = ZarvanDesktopPalette.of(context);
     return Scaffold(
       appBar: AppBar(
-        leading: IconButton(
+        leading: context.zarvanUi.iconButton(
+          icon: Icons.arrow_back,
           tooltip: 'Back to Studio',
           onPressed: () => Navigator.of(context).maybePop(),
-          icon: const Icon(Icons.arrow_back),
         ),
         title: const Text(
           'ZARVAN Documentation',

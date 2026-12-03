@@ -60,6 +60,8 @@ information architecture; use that work to refine the follow-up items below.
    Inspector enumeration selectors, structured-value actions, and the nested
    list/object editor's add, reorder, remove, and apply controls now use shared
    UI components.
+   The component palette's search and the full project asset browser's close
+   action now use the same renderer too.
    Code outline, quick-fix, and hover panels plus its rename/settings dialogs now
    use shared buttons, fields, and toggles. The code editor's text surface stays
    specialized for syntax highlighting and navigation.

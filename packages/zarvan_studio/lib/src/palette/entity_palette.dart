@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:zarvan_ui/zarvan_ui.dart';
 
 import '../level/level_editor.dart';
 import '../prefs/strings.dart';
@@ -57,13 +58,9 @@ class _EntityPaletteState extends State<EntityPalette> {
         children: [
           Padding(
             padding: const EdgeInsets.all(8),
-            child: TextField(
+            child: context.zarvanUi.textField(
               key: const Key('palette-search'),
-              decoration: InputDecoration(
-                hintText: StudioStrings.t('palette.search'),
-                isDense: true,
-                border: OutlineInputBorder(),
-              ),
+              hintText: StudioStrings.t('palette.search'),
               onChanged: (text) => setState(() => _filter = text.trim()),
             ),
           ),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:zarvan_ui/zarvan_ui.dart';
 
 import 'asset_index.dart';
 import '../prefs/strings.dart';
@@ -55,12 +56,13 @@ class AssetBrowserPanel extends StatelessWidget {
             total == 0 ? 'No assets yet' : 'Assets ($total)',
             key: const Key('asset-summary'),
           ),
-          trailing: IconButton(
+          trailing: KeyedSubtree(
             key: const Key('asset-browser-close'),
-            tooltip: StudioStrings.t('project.close'),
-            iconSize: 16,
-            onPressed: onClose,
-            icon: const Icon(Icons.close),
+            child: context.zarvanUi.iconButton(
+              icon: Icons.close,
+              tooltip: StudioStrings.t('project.close'),
+              onPressed: onClose,
+            ),
           ),
         ),
         Expanded(

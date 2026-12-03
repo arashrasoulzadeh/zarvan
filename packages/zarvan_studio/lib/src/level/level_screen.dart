@@ -1960,11 +1960,14 @@ class _EditorDock extends StatelessWidget {
         ColoredBox(
           color: Theme.of(context).colorScheme.surface.withValues(alpha: .72),
           child: Center(
-            child: FilledButton.tonalIcon(
+            child: KeyedSubtree(
               key: const Key('dock-run-preview'),
-              onPressed: onStartPreview,
-              icon: const Icon(Icons.play_arrow),
-              label: const Text('Run preview'),
+              child: context.zarvanUi.button(
+                variant: ZarvanActionVariant.primary,
+                icon: Icons.play_arrow,
+                onPressed: onStartPreview,
+                child: const Text('Run preview'),
+              ),
             ),
           ),
         ),

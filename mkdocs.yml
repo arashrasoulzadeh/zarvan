@@ -113,12 +113,14 @@ nav:
       - zarvan_achievements: packages/zarvan_achievements.md
       - zarvan_quiz: packages/zarvan_quiz.md
       - zarvan_ads: packages/zarvan_ads.md
+      - zarvan_ads_studio: packages/zarvan_ads_studio.md
       - zarvan_eye: packages/zarvan_eye.md
       - zarvan_api: packages/zarvan_api.md
       - zarvan_cli: packages/zarvan_cli.md
       - zarvan_build: packages/zarvan_build.md
       - zarvan_assets: packages/zarvan_assets.md
       - zarvan_studio: packages/zarvan_studio.md
+      - zarvan_studio_api: packages/zarvan_studio_api.md
   - فارسی:
       - صفحه‌ی اصلی: fa/index.md
       - مفهوم ZARVAN: fa/concept.md

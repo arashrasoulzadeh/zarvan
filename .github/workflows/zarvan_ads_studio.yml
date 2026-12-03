@@ -1,0 +1,39 @@
+name: zarvan_ads_studio
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'packages/zarvan_ads_studio/**'
+      - 'packages/zarvan_ads/**'
+      - 'packages/zarvan_studio_api/**'
+      - 'packages/zarvan_studio/lib/main.dart'
+      - 'packages/zarvan_studio/pubspec.yaml'
+      - 'packages/zarvan_studio/lib/studio_extensions.dart'
+      - 'packages/zarvan_studio/lib/src/plugins/studio_plugins.dart'
+      - '.github/workflows/zarvan_ads_studio.yml'
+  pull_request:
+    paths:
+      - 'packages/zarvan_ads_studio/**'
+      - 'packages/zarvan_ads/**'
+      - 'packages/zarvan_studio_api/**'
+      - 'packages/zarvan_studio/lib/main.dart'
+      - 'packages/zarvan_studio/pubspec.yaml'
+      - 'packages/zarvan_studio/lib/studio_extensions.dart'
+      - 'packages/zarvan_studio/lib/src/plugins/studio_plugins.dart'
+      - '.github/workflows/zarvan_ads_studio.yml'
+
+jobs:
+  analyze:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: packages/zarvan_ads_studio
+    steps:
+      - uses: actions/checkout@v7
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.38.9
+      - run: flutter pub get
+      - run: flutter analyze --fatal-infos

@@ -1,0 +1,297 @@
+import 'package:zarvan_core/zarvan_core.dart';
+import 'package:flutter/foundation.dart' show ValueListenable;
+import 'package:flutter/widgets.dart';
+import 'package:zarvan_schema/zarvan_schema.dart' show allComponentSchemas;
+import 'package:zarvan_flutter/zarvan_flutter.dart'
+    show Camera, CameraRig, InputController, ShaderPostFx, ViewportConfig;
+
+/// What a field editor is given: which field of which component it edits, its current value, and the
+/// function that writes a new value (through the studio's normal, undoable, schema-checked edit path).
+class FieldEditorContext {
+  const FieldEditorContext({
+    required this.component,
+    required this.field,
+    required this.value,
+    required this.set,
+  });
+
+  final String component;
+  final FieldSchema field;
+  final Object? value;
+
+  /// Applies [value] to the field. A value the schema rejects is refused and shown as the field's error.
+  final void Function(Object? value) set;
+}
+
+/// Builds a custom control for one component field in the inspector (a colour picker for an ARGB int, a
+/// curve editor for a list of points, ...).
+typedef FieldEditorBuilder =
+    Widget Function(BuildContext context, FieldEditorContext editing);
+
+/// Values a package page needs while it is open inside a Studio project.
+class StudioProjectPageContext {
+  const StudioProjectPageContext({
+    required this.packageName,
+    required this.projectRoot,
+    required this.openDocument,
+    required this.openTerminalCommand,
+    required this.openProblems,
+  });
+
+  final String packageName;
+  final String projectRoot;
+  final ValueChanged<String> openDocument;
+  final ValueChanged<String> openTerminalCommand;
+  final VoidCallback openProblems;
+}
+
+/// Builds a package-owned page in the open-project workspace.
+typedef StudioProjectPageBuilder =
+    Widget Function(BuildContext context, StudioProjectPageContext project);
+
+/// An optional page contributed by a package to the open-project workspace.
+class StudioProjectPage {
+  const StudioProjectPage({
+    required this.id,
+    required this.title,
+    required this.icon,
+    required this.builder,
+    this.description,
+    this.isAvailable,
+  });
+
+  /// Stable page identifier, unique within the contributing plugin.
+  final String id;
+  final String title;
+  final String? description;
+  final IconData icon;
+  final StudioProjectPageBuilder builder;
+
+  /// Return false when this package page does not apply to [projectRoot].
+  final bool Function(String projectRoot)? isAvailable;
+}
+
+/// One page paired with its owning plugin name.
+typedef RegisteredStudioProjectPage = ({
+  String pluginName,
+  StudioProjectPage page,
+});
+
+/// When a plugin's preview setup callback runs relative to level loading and
+/// the built-in platformer system pack.
+enum PreviewSetupStage {
+  /// Register custom component types before level JSON is loaded.
+  beforeLevelLoad,
+
+  /// Add game systems that must run before the built-in platformer systems.
+  beforePlatformerSystems,
+
+  /// Add game systems that must run after the built-in platformer systems.
+  afterPlatformerSystems,
+}
+
+/// The engine objects available to a plugin while building the in-Studio preview.
+class PreviewSetupContext {
+  const PreviewSetupContext({
+    required this.world,
+    required this.stage,
+    required this.namedEntities,
+    this.runtime,
+  });
+
+  final World world;
+  final PreviewSetupStage stage;
+
+  /// Empty before the level loads; afterward maps level entity names to ids.
+  final Map<String, EntityId> namedEntities;
+
+  /// Runtime view hooks the host can configure after the level has loaded.
+  /// Null only for a context constructed manually outside the Studio preview.
+  final PreviewRuntimeSettings? runtime;
+}
+
+/// Game-specific behavior used by the Studio's runtime preview.
+///
+/// A host can use the `afterPlatformerSystems` stage to provide the same scene
+/// camera, follow target, viewport, day/night lighting, and pointer handlers,
+/// attach its per-tick scene hook, and pass the same input bindings and camera
+/// shake intensity as its game.
+class PreviewRuntimeSettings {
+  /// Optional game key bindings and action state for the preview. Its state is
+  /// attached to [inputEntity], or to the default `player` entity when null.
+  InputController? inputController;
+
+  /// Entity that receives [inputController]'s action state; defaults to `player`.
+  EntityId? inputEntity;
+
+  Camera? camera;
+  EntityId? cameraFollowEntity;
+  CameraRig? cameraRig;
+  ViewportConfig? viewportConfig;
+
+  /// Multiplier for camera shakes; `0` disables them and `1` keeps full strength.
+  double? screenShakeIntensity;
+  ValueListenable<ShaderPostFx>? postFx;
+  Color? backgroundColor;
+  double? ambientBrightness;
+  DayNightCycle? dayNightCycle;
+  bool showAutoTileBitmask = false;
+  bool? autoGpuShadows;
+  String? colorblindMode;
+  void Function(double dt, World world)? onPostTick;
+  void Function(Offset worldPosition)? onWorldTap;
+  void Function(Offset worldPosition)? onWorldPointerDown;
+  void Function(Offset worldStart, Offset worldDelta, bool ended)? onWorldDrag;
+}
+
+/// Configures one stage of the in-Studio preview. Register components before
+/// loading the level and add ordered systems before or after the platformer pack.
+typedef PreviewSetup = void Function(PreviewSetupContext context);
+
+/// An extension registered by a Studio host for game-specific editor behavior.
+///
+/// Component schemas are shared by the level palette, inspector and validators.
+/// Node kinds added here appear in the graph editor's "add node" menu and are checked
+/// by the graph validator. They are for **editing and validating**: compiling a graph
+/// to engine JSON only knows the built-in kinds, so the host game must also understand
+/// any custom node it saves.
+class StudioPlugin {
+  const StudioPlugin({
+    required this.name,
+    this.componentSchemas = const {},
+    this.fieldSchemas = const {},
+    this.nodeKinds = const {},
+    this.fieldEditors = const {},
+    this.projectPages = const [],
+    this.previewSetup,
+  });
+
+  final String name;
+
+  /// Schemas for custom components, used by the palette, inspector and validators.
+  final Map<String, ComponentSchema> componentSchemas;
+
+  /// Overrides individual built-in or plugin fields, keyed by
+  /// `'<component>.<field>'` (for example `'triggerZone.data'`). This lets a
+  /// game package describe its payload without copying the full component schema.
+  final Map<String, FieldSchema> fieldSchemas;
+
+  /// New node kinds per graph type.
+  final Map<GraphType, Map<String, NodeKind>> nodeKinds;
+
+  /// Custom controls keyed by `'<component>.<field>'` (for example `'sprite.tint'`).
+  final Map<String, FieldEditorBuilder> fieldEditors;
+
+  /// Optional project-specific pages owned and built by this package.
+  final List<StudioProjectPage> projectPages;
+
+  /// Optional setup for custom component registration and systems in Studio Preview.
+  final PreviewSetup? previewSetup;
+}
+
+/// The registered [StudioPlugin]s. Register at startup, before the first screen is built; a later plugin
+/// wins when two provide the same kind or field.
+class StudioPlugins {
+  StudioPlugins._();
+
+  static final List<StudioPlugin> _plugins = [];
+
+  /// The registered plugins, oldest first.
+  static List<StudioPlugin> get all => List.unmodifiable(_plugins);
+
+  /// Package pages in registration order, paired with their plugin names.
+  static List<RegisteredStudioProjectPage> get projectPages => [
+    for (final plugin in _plugins)
+      for (final page in plugin.projectPages)
+        (pluginName: plugin.name, page: page),
+  ];
+
+  /// Adds [plugin]. Registering a second plugin with the same name replaces the first.
+  static void register(StudioPlugin plugin) {
+    _plugins.removeWhere((p) => p.name == plugin.name);
+    _plugins.add(plugin);
+  }
+
+  /// Removes the plugin called [name], if present.
+  static void unregister(String name) =>
+      _plugins.removeWhere((p) => p.name == name);
+
+  /// Removes every plugin (for tests).
+  static void clear() => _plugins.clear();
+
+  /// The node kinds plugins add to graphs of [type].
+  static Map<String, NodeKind> nodeKindsFor(GraphType type) => {
+    for (final p in _plugins) ...?p.nodeKinds[type],
+  };
+
+  /// Built-in schemas merged with plugin schemas; later plugins can replace a
+  /// component or override one of its fields by name.
+  static Map<String, ComponentSchema> get schemas {
+    final schemas = <String, ComponentSchema>{...allComponentSchemas};
+    for (final plugin in _plugins) {
+      schemas.addAll(plugin.componentSchemas);
+      for (final entry in plugin.fieldSchemas.entries) {
+        _overrideFieldSchema(schemas, entry.key, entry.value);
+      }
+    }
+    return schemas;
+  }
+
+  static void _overrideFieldSchema(
+    Map<String, ComponentSchema> schemas,
+    String path,
+    FieldSchema replacement,
+  ) {
+    final parts = path.split('.');
+    if (parts.length != 2 || parts.any((part) => part.isEmpty)) {
+      throw ArgumentError.value(
+        path,
+        'fieldSchemas key',
+        'Expected a component and field separated by one dot.',
+      );
+    }
+    final component = schemas[parts[0]];
+    if (component == null) {
+      throw ArgumentError.value(
+        parts[0],
+        'component',
+        'Register its component schema before overriding a field.',
+      );
+    }
+    if (replacement.name != parts[1]) {
+      throw ArgumentError.value(
+        replacement.name,
+        'replacement.name',
+        'Must match the field name in "$path".',
+      );
+    }
+    if (component.fieldNamed(parts[1]) == null) {
+      throw ArgumentError.value(
+        path,
+        'fieldSchemas key',
+        'The component schema has no field with this name.',
+      );
+    }
+    final fields = [
+      for (final field in component.fields)
+        if (field.name == parts[1]) replacement else field,
+    ];
+    schemas[parts[0]] = ComponentSchema(component.name, fields);
+  }
+
+  /// Gives each plugin a chance to configure the preview at [context.stage].
+  static void configurePreview(PreviewSetupContext context) {
+    for (final plugin in _plugins) {
+      plugin.previewSetup?.call(context);
+    }
+  }
+
+  /// The custom control for `'<component>.<field>'`, or null for the default one.
+  static FieldEditorBuilder? fieldEditorFor(String component, String field) {
+    FieldEditorBuilder? found;
+    for (final p in _plugins) {
+      found = p.fieldEditors['$component.$field'] ?? found;
+    }
+    return found;
+  }
+}

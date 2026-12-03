@@ -1,0 +1,8 @@
+# Local monorepo development only.
+dependency_overrides:
+  zarvan_core:
+    path: ../zarvan_core
+  zarvan_flutter:
+    path: ../zarvan_flutter
+  zarvan_schema:
+    path: ../zarvan_schema

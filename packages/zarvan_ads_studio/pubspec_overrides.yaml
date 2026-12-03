@@ -1,0 +1,8 @@
+# Local monorepo development only.
+dependency_overrides:
+  zarvan_ui:
+    path: ../zarvan_ui
+  zarvan_ads:
+    path: ../zarvan_ads
+  zarvan_studio_api:
+    path: ../zarvan_studio_api

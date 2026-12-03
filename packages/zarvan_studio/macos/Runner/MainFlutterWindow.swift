@@ -1,5 +1,6 @@
 import Cocoa
 import FlutterMacOS
+import desktop_multi_window
 
 class MainFlutterWindow: NSWindow {
   override func awakeFromNib() {
@@ -20,12 +21,30 @@ class MainFlutterWindow: NSWindow {
     )
 
     RegisterGeneratedPlugins(registry: flutterViewController)
+    FlutterMultiWindowPlugin.setOnWindowCreatedCallback { controller in
+      if let window = controller.view.window,
+         let screen = window.screen ?? NSScreen.main {
+        let visible = screen.visibleFrame
+        let width = visible.width * 2 / 3
+        let height = visible.height * 2 / 3
+        window.setFrame(
+          NSRect(
+            x: visible.midX - width / 2,
+            y: visible.midY - height / 2,
+            width: width,
+            height: height
+          ),
+          display: true
+        )
+      }
+      RegisterGeneratedPlugins(registry: controller)
+    }
 
     super.awakeFromNib()
 
     if let visibleFrame = self.screen?.visibleFrame ?? NSScreen.main?.visibleFrame {
-      let width = min(visibleFrame.width * 2 / 3, 1440)
-      let height = min(visibleFrame.height * 2 / 3, 960)
+      let width = visibleFrame.width * 2 / 3
+      let height = visibleFrame.height * 2 / 3
       let frame = NSRect(
         x: visibleFrame.midX - width / 2,
         y: visibleFrame.midY - height / 2,

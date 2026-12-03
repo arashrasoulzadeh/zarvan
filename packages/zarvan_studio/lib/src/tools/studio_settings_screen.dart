@@ -41,7 +41,10 @@ class _StudioSettingsScreenState extends State<StudioSettingsScreen> {
     ('Updates', Icons.system_update_alt),
   ];
 
+  late Map<String, dynamic> _savedPreferences;
   late final TextEditingController _directory;
+  late final TextEditingController _zarvanCliPath;
+  late final TextEditingController _flutterSdkPath;
   late final Map<StudioAction, TextEditingController> _shortcutFields;
   late ThemeMode _themeMode;
   late String _locale;
@@ -52,28 +55,88 @@ class _StudioSettingsScreenState extends State<StudioSettingsScreen> {
   void initState() {
     super.initState();
     final prefs = StudioPreferences.read(widget.prefsFile);
+    _savedPreferences = Map<String, dynamic>.unmodifiable(prefs);
+    final savedShortcuts = ShortcutMap.fromJson(prefs);
     _directory = TextEditingController(
       text: prefs['defaultProjectDirectory'] is String
           ? prefs['defaultProjectDirectory'] as String
+          : '',
+    );
+    _zarvanCliPath = TextEditingController(
+      text: prefs['zarvanCliPath'] is String
+          ? prefs['zarvanCliPath'] as String
+          : '',
+    );
+    _flutterSdkPath = TextEditingController(
+      text: prefs['flutterSdkPath'] is String
+          ? prefs['flutterSdkPath'] as String
           : '',
     );
     _themeMode = widget.initialThemeMode;
     _locale = widget.initialLocale;
     _shortcutFields = {
       for (final action in StudioAction.values)
-        action: TextEditingController(
-          text: ShortcutMap.current.bindingFor(action),
-        ),
+        action: TextEditingController(text: savedShortcuts.bindingFor(action)),
     };
   }
 
   @override
   void dispose() {
     _directory.dispose();
+    _zarvanCliPath.dispose();
+    _flutterSdkPath.dispose();
     for (final controller in _shortcutFields.values) {
       controller.dispose();
     }
     super.dispose();
+  }
+
+  ShortcutMap get _draftShortcuts => ShortcutMap({
+    for (final entry in _shortcutFields.entries)
+      entry.key: entry.value.text.trim(),
+  });
+
+  Map<StudioAction, String> get _shortcutErrors {
+    final errors = <StudioAction, String>{};
+    for (final action in StudioAction.values) {
+      if (parseBinding(_shortcutFields[action]!.text.trim()).isEmpty) {
+        errors[action] = 'Use a supported shortcut, such as mod+s.';
+      }
+    }
+    for (final (first, second) in _draftShortcuts.conflicts()) {
+      errors[first] = 'Conflicts with ${second.label.toLowerCase()}.';
+      errors[second] = 'Conflicts with ${first.label.toLowerCase()}.';
+    }
+    return errors;
+  }
+
+  bool get _hasInvalidChangedShortcuts {
+    final originalShortcuts = ShortcutMap.fromJson(_savedPreferences);
+    final errors = _shortcutErrors;
+    return errors.keys.any(
+      (action) =>
+          _shortcutFields[action]!.text.trim() !=
+          originalShortcuts.bindingFor(action),
+    );
+  }
+
+  bool get _hasChanges {
+    final originalShortcuts = ShortcutMap.fromJson(_savedPreferences);
+    return _directory.text.trim() !=
+            (_savedPreferences['defaultProjectDirectory'] as String? ?? '') ||
+        _locale != (_savedPreferences['locale'] as String? ?? 'en') ||
+        _zarvanCliPath.text.trim() !=
+            (_savedPreferences['zarvanCliPath'] as String? ?? '') ||
+        _flutterSdkPath.text.trim() !=
+            (_savedPreferences['flutterSdkPath'] as String? ?? '') ||
+        _themeMode.name !=
+            (_savedPreferences['themeMode'] as String? ??
+                ThemeMode.system.name) ||
+        StudioAction.values.any(
+          (action) =>
+              _shortcutFields[action]!.text.trim() !=
+              originalShortcuts.bindingFor(action),
+        );
   }
 
   Future<void> _chooseProjectFolder() async {
@@ -86,16 +149,52 @@ class _StudioSettingsScreenState extends State<StudioSettingsScreen> {
     }
   }
 
+  Future<void> _chooseZarvanCli() async {
+    final file = await openFile(confirmButtonText: 'Select ZARVAN CLI');
+    if (file != null && mounted) {
+      setState(() {
+        _zarvanCliPath.text = file.path;
+        _saved = false;
+      });
+    }
+  }
+
+  Future<void> _chooseFlutterSdk() async {
+    final directory = await getDirectoryPath(
+      initialDirectory: _flutterSdkPath.text.trim().isEmpty
+          ? null
+          : _flutterSdkPath.text.trim(),
+      confirmButtonText: 'Select Flutter SDK',
+    );
+    if (directory != null && mounted) {
+      setState(() {
+        _flutterSdkPath.text = directory;
+        _saved = false;
+      });
+    }
+  }
+
   void _save() {
+    if (!_hasChanges || _hasInvalidChangedShortcuts) return;
     final preferences = StudioPreferences.read(widget.prefsFile)
       ..['defaultProjectDirectory'] = _directory.text.trim()
+      ..['zarvanCliPath'] = _zarvanCliPath.text.trim()
+      ..['flutterSdkPath'] = _flutterSdkPath.text.trim()
       ..['locale'] = _locale
       ..['themeMode'] = _themeMode.name
       ..['shortcuts'] = {
         for (final entry in _shortcutFields.entries)
           entry.key.name: entry.value.text.trim(),
       };
-    StudioPreferences.write(widget.prefsFile, preferences);
+    try {
+      StudioPreferences.write(widget.prefsFile, preferences);
+    } on Object catch (error) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not save settings: $error')),
+      );
+      return;
+    }
+    _savedPreferences = Map<String, dynamic>.unmodifiable(preferences);
     ShortcutMap.current = ShortcutMap.fromJson(preferences);
     StudioPreferences.themeMode.value = _themeMode;
     widget.onThemeChanged(_themeMode);
@@ -108,10 +207,10 @@ class _StudioSettingsScreenState extends State<StudioSettingsScreen> {
     final palette = ZarvanDesktopPalette.of(context);
     return Scaffold(
       appBar: AppBar(
-        leading: IconButton(
+        leading: context.zarvanUi.iconButton(
           tooltip: 'Back to Studio',
           onPressed: () => Navigator.of(context).maybePop(),
-          icon: const Icon(Icons.arrow_back),
+          icon: Icons.arrow_back,
         ),
         title: const Text('Settings'),
         actions: [
@@ -130,7 +229,7 @@ class _StudioSettingsScreenState extends State<StudioSettingsScreen> {
       body: Row(
         children: [
           SizedBox(
-            width: 224,
+            width: MediaQuery.sizeOf(context).width < 1100 ? 184 : 224,
             child: DecoratedBox(
               decoration: BoxDecoration(
                 color: palette.panel,
@@ -152,7 +251,6 @@ class _StudioSettingsScreenState extends State<StudioSettingsScreen> {
                           selected: _section == section.$1,
                           onPressed: () => setState(() {
                             _section = section.$1;
-                            _saved = false;
                           }),
                         ),
                       ),
@@ -179,7 +277,12 @@ class _StudioSettingsScreenState extends State<StudioSettingsScreen> {
               children: [
                 Expanded(
                   child: SingleChildScrollView(
-                    padding: const EdgeInsets.fromLTRB(32, 28, 32, 24),
+                    padding: EdgeInsets.fromLTRB(
+                      MediaQuery.sizeOf(context).width < 1100 ? 20 : 32,
+                      24,
+                      MediaQuery.sizeOf(context).width < 1100 ? 20 : 32,
+                      24,
+                    ),
                     child: Center(
                       child: ConstrainedBox(
                         constraints: const BoxConstraints(maxWidth: 920),
@@ -190,10 +293,15 @@ class _StudioSettingsScreenState extends State<StudioSettingsScreen> {
                 ),
                 Divider(height: 1, color: palette.border),
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(32, 12, 32, 14),
+                  padding: EdgeInsets.fromLTRB(
+                    MediaQuery.sizeOf(context).width < 1100 ? 20 : 32,
+                    12,
+                    MediaQuery.sizeOf(context).width < 1100 ? 20 : 32,
+                    14,
+                  ),
                   child: Row(
                     children: [
-                      if (!_saved)
+                      if (_hasChanges)
                         Text(
                           'Unsaved changes',
                           style: Theme.of(context).textTheme.labelMedium
@@ -207,7 +315,9 @@ class _StudioSettingsScreenState extends State<StudioSettingsScreen> {
                       context.zarvanUi.button(
                         variant: ZarvanActionVariant.primary,
                         icon: Icons.check,
-                        onPressed: _save,
+                        onPressed: _hasChanges && !_hasInvalidChangedShortcuts
+                            ? _save
+                            : null,
                         child: const Text('Save settings'),
                       ),
                     ],
@@ -227,16 +337,12 @@ class _StudioSettingsScreenState extends State<StudioSettingsScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          _section,
-          style: theme.textTheme.headlineMedium?.copyWith(
-            fontWeight: FontWeight.w800,
-          ),
-        ),
+        context.zarvanUi.sectionHeader(title: _section),
         const SizedBox(height: 6),
         Text(
           switch (_section) {
-            'General' => 'Set the language and default project location.',
+            'General' =>
+              'Set the language, project location, and command-line tools.',
             'Appearance' => 'Choose how Studio looks on this device.',
             'Shortcuts' =>
               'Customize the keyboard commands used in the editor.',
@@ -252,18 +358,14 @@ class _StudioSettingsScreenState extends State<StudioSettingsScreen> {
             context,
             title: 'Language',
             description: 'Choose the interface language.',
-            child: DropdownButtonFormField<String>(
+            child: context.zarvanUi.select<String>(
               value: _locale,
-              decoration: const InputDecoration(
-                labelText: 'Interface language',
-              ),
-              items: [
+              label: 'Interface language',
+              options: [
                 for (final locale in widget.availableLocales)
-                  DropdownMenuItem(
+                  ZarvanOption(
                     value: locale,
-                    child: Text(
-                      locale == 'fa' ? 'فارسی' : locale.toUpperCase(),
-                    ),
+                    label: locale == 'fa' ? 'فارسی' : locale.toUpperCase(),
                   ),
               ],
               onChanged: (value) => setState(() {
@@ -278,26 +380,40 @@ class _StudioSettingsScreenState extends State<StudioSettingsScreen> {
             title: 'Default project folder',
             description:
                 'New projects start here unless you choose another folder.',
-            child: Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: _directory,
-                    onChanged: (_) => setState(() => _saved = false),
-                    decoration: const InputDecoration(
-                      hintText: 'Choose a folder for new projects',
-                      prefixIcon: Icon(Icons.folder_outlined),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                context.zarvanUi.button(
-                  variant: ZarvanActionVariant.secondary,
-                  icon: Icons.folder_open_outlined,
-                  onPressed: _chooseProjectFolder,
-                  child: const Text('Browse'),
-                ),
-              ],
+            child: _pathSettingField(
+              controller: _directory,
+              hintText: 'Choose a folder for new projects',
+              prefixIcon: Icons.folder_outlined,
+              onChanged: (_) => setState(() => _saved = false),
+              onBrowse: _chooseProjectFolder,
+            ),
+          ),
+          const SizedBox(height: 14),
+          _settingsCard(
+            context,
+            title: 'ZARVAN CLI executable',
+            description:
+                'Optional full path for Create Project when Studio cannot inherit your terminal PATH.',
+            child: _pathSettingField(
+              controller: _zarvanCliPath,
+              hintText: 'Path to zarvan, or leave blank to search PATH',
+              prefixIcon: Icons.terminal,
+              onChanged: (_) => setState(() => _saved = false),
+              onBrowse: _chooseZarvanCli,
+            ),
+          ),
+          const SizedBox(height: 14),
+          _settingsCard(
+            context,
+            title: 'Flutter SDK',
+            description:
+                'Leave blank to auto-detect, or pin the SDK folder used for project creation, Get Packages, and terminal commands.',
+            child: _pathSettingField(
+              controller: _flutterSdkPath,
+              hintText: 'Path to the Flutter SDK folder',
+              prefixIcon: Icons.flutter_dash,
+              onChanged: (_) => setState(() => _saved = false),
+              onBrowse: _chooseFlutterSdk,
             ),
           ),
         ] else if (_section == 'Appearance') ...[
@@ -305,27 +421,27 @@ class _StudioSettingsScreenState extends State<StudioSettingsScreen> {
             context,
             title: 'Theme',
             description: 'Use the dark or light palette, or follow macOS.',
-            child: SegmentedButton<ThemeMode>(
-              segments: const [
-                ButtonSegment(
+            child: context.zarvanUi.segmented<ThemeMode>(
+              options: const [
+                ZarvanOption(
                   value: ThemeMode.system,
-                  label: Text('System'),
+                  label: 'System',
                   icon: Icon(Icons.computer),
                 ),
-                ButtonSegment(
+                ZarvanOption(
                   value: ThemeMode.dark,
-                  label: Text('Dark'),
+                  label: 'Dark',
                   icon: Icon(Icons.dark_mode_outlined),
                 ),
-                ButtonSegment(
+                ZarvanOption(
                   value: ThemeMode.light,
-                  label: Text('Light'),
+                  label: 'Light',
                   icon: Icon(Icons.light_mode_outlined),
                 ),
               ],
-              selected: {_themeMode},
-              onSelectionChanged: (selection) => setState(() {
-                _themeMode = selection.first;
+              value: _themeMode,
+              onChanged: (mode) => setState(() {
+                _themeMode = mode;
                 _saved = false;
               }),
             ),
@@ -372,13 +488,11 @@ class _StudioSettingsScreenState extends State<StudioSettingsScreen> {
                         Expanded(child: Text(action.label)),
                         SizedBox(
                           width: 180,
-                          child: TextField(
+                          child: context.zarvanUi.textField(
                             controller: _shortcutFields[action],
+                            hintText: action.defaultBinding,
+                            errorText: _shortcutErrors[action],
                             onChanged: (_) => setState(() => _saved = false),
-                            decoration: const InputDecoration(
-                              hintText: 'mod+s',
-                              isDense: true,
-                            ),
                           ),
                         ),
                       ],
@@ -461,5 +575,45 @@ class _StudioSettingsScreenState extends State<StudioSettingsScreen> {
         child,
       ],
     ),
+  );
+
+  Widget _pathSettingField({
+    required TextEditingController controller,
+    required String hintText,
+    required IconData prefixIcon,
+    required ValueChanged<String> onChanged,
+    required VoidCallback onBrowse,
+  }) => LayoutBuilder(
+    builder: (context, constraints) {
+      final field = context.zarvanUi.textField(
+        controller: controller,
+        hintText: hintText,
+        prefixIcon: prefixIcon,
+        onChanged: onChanged,
+      );
+      final browse = context.zarvanUi.button(
+        variant: ZarvanActionVariant.secondary,
+        icon: Icons.folder_open_outlined,
+        onPressed: onBrowse,
+        child: const Text('Browse'),
+      );
+      if (constraints.maxWidth < 620) {
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            field,
+            const SizedBox(height: 10),
+            Align(alignment: Alignment.centerRight, child: browse),
+          ],
+        );
+      }
+      return Row(
+        children: [
+          Expanded(child: field),
+          const SizedBox(width: 10),
+          browse,
+        ],
+      );
+    },
   );
 }

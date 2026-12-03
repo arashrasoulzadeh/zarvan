@@ -29,30 +29,41 @@ the design brief for the ordered Studio work in [TODO.md](../../TODO.md).
 
 ```text
 ┌────────────────────────────────────────────────────────────────────────────┐
-│ Project / document breadcrumb     Save state     Preview   Run game   Menu │
-├──────┬──────────────────┬────────────────────────────┬─────────────────────┤
-│ Work │ Project explorer │ Open document tabs         │ Context inspector   │
-│ areas│ tree and filter  │ Level / graph / clip / code │ Selection details   │
-│      │                  │                            │                     │
-├──────┴──────────────────┴────────────────────────────┴─────────────────────┤
+│ Home  ◇ ZARVAN   Project / document breadcrumb   Saved   Preview  Run  Menu │
+├───────────────────────┬──────────────────────────────┬─────────────────────┤
+│ Project Explorer      │ Open document tabs           │ Context inspector   │
+│ Files and levels      │ Level / graph / clip / code  │ Selection details   │
+│ Package-owned pages   │                              │                     │
+├───────────────────────┴──────────────────────────────┴─────────────────────┤
 │ Problems / Output / Terminal                                      Status   │
 └────────────────────────────────────────────────────────────────────────────┘
 ```
 
-The workspace has four predictable regions:
+The open-project workspace has no Studio-wide Home, Projects, Engine,
+Documentation, or Settings sidebar. Each project opens centered in its own
+native window at about two-thirds of the available screen; the Home window
+remains open behind it. Its compact Home action brings that existing window
+forward without closing or replacing the project workspace. The workspace has
+four predictable regions:
 
-1. **Project header:** project and document breadcrumbs, dirty/saved state, and
-   a small set of named primary actions. Preview and Run game have distinct
-   labels and descriptions.
-2. **Work areas and explorer:** a narrow, labeled switcher for Explorer, Assets,
-   Problems, Search, and Source Control. The explorer remains available when a
-   work area opens; auxiliary areas use their own pane or the bottom panel.
+1. **Project header:** a small Home action, ZARVAN branding, project and
+   document breadcrumbs, dirty/saved state, and a small set of named primary
+   actions. Preview and Run game have distinct labels and descriptions.
+2. **Project Explorer:** project files and levels stay reachable beside most
+   open documents. In the level editor, its Scene/Assets panel takes the left
+   side; the project file tree opens on demand from the level header. Files and
+   package-owned tools have separate views, so package pages do not crowd the
+   project file tree. Host packages can register their own project pages and
+   provide the page UI their feature needs. Assets,
+   Problems, Search, and Source Control use the lower panel or project tools
+   without restoring a global Studio navigation sidebar.
 3. **Document area:** tabs keep open levels, graphs, clips, and code in context.
    Each editor owns its task-specific tools while sharing save state, navigation,
    diagnostics, and shortcuts.
 4. **Context inspector and bottom panel:** the inspector follows the current
    selection. Problems, build/play-test output, and terminal output can be
-   opened without replacing the document or project tree.
+   opened without replacing the document or project tree. In the level editor,
+   the Console, Events, and Preview dock can be resized vertically.
 
 Panels should be collapsible and resizable, with sensible minimum widths. On a
 small window, the inspector can move to a drawer and the work-area labels can
@@ -80,6 +91,15 @@ collapse to icons while retaining tooltips and accessible names.
 
 - Engine schemas define component fields and defaults; Studio provides controls
   for those schemas rather than maintaining a parallel component model.
+- Applications can import `package:zarvan_studio/zarvan_studio.dart`, register
+  `StudioPlugin`s, and launch `ZarvanStudioApp`. The barrel exports the plugin API
+  for custom component schemas and field overrides, inspector fields, graph node kinds, and staged Preview
+  setup. Preview callbacks register runtime component types before loading a level,
+  then add systems before or after the built-in platformer pack.
+  The shared runtime settings let the host provide the scene camera, follow
+  target/rig, viewport, day/night and rendering options, the game's input
+  controller and shake intensity, live post-processing, per-tick scene hook,
+  and world-space pointer handlers.
 - Mutations use the engine's undoable command model. Saved files remain native
   engine JSON and can be read or edited by CLI and agent operations.
 - Validation uses the same engine validator as CLI and headless workflows.
@@ -106,24 +126,90 @@ collapse to icons while retaining tooltips and accessible names.
 
 ## Implementation progress
 
-The first workspace pass keeps the project explorer visible while Assets,
-Problems, Search, or Source Control are open in a lower panel. Project documents
-open in tabs and retain their mounted editor state while switching. The project
-header now uses labeled primary actions and a Tools menu. The project entry
-screen now explains the existing `zarvan create` starter workflow, scrolls on
-short windows, identifies missing recent-project folders, and lets users remove
-stale entries without changing project files. Its Create Project wizard offers
+The workspace keeps the project explorer visible while Assets, Problems,
+Search, or Source Control are open in a lower panel. Project documents open in
+tabs and retain their mounted editor state while switching. The project header
+uses a compact Home action, ZARVAN logo, labeled primary actions, and a Tools
+menu. The project entry
+screen keeps New/Open actions in one compact header and recent projects in a
+responsive grid of short entries instead of large preview cards. It identifies
+missing recent-project folders and lets users remove stale entries without
+changing project files. Its Create Project wizard offers
 the four CLI starter templates and opens the generated project; the installed
 CLI remains responsible for generation and package setup. Making the CLI
-available to desktop installs and adding guided setup remain open work. The level editor has a
-separate labeled action bar for preview, game launch, save/history, and canvas
-visibility controls, with explicit Pan mode and zoom/fit controls over the
-canvas. In-Studio project creation, guided setup, and remaining editor workflow
+available to desktop installs and adding guided setup remain open work. The
+level editor has a compact action bar for save state, Undo/Redo, Run game,
+Preview, grid visibility and size, save, pan, zoom, and fit. Home actions,
+Settings selectors, the level action bar, and the Explorer Files/Packages
+selector use the shared `zarvan_ui` component renderer, so desktop styling and
+host overrides follow one component contract. The editing tools use compact
+icon buttons with tooltips. Its left panel groups the scene by component role above a searchable
+image and atlas thumbnail tray; the full asset browser remains available in the
+Assets tab.
+The Console and configured trigger-event list sit beside a live Preview thumbnail
+in the lower dock; drag its top handle to resize it, and Preview can expand to fill
+that dock. Less common view and
+diagnostic actions are grouped in a menu. Canvas zoom controls preserve the
+viewport center, and Fit centers the full canvas after scaling it into view.
+Graph, Code, and Clip primary actions use the same shared button and status
+components as the level editor. Clip frame, pivot, and event forms use shared
+fields, with Preview actions using the same selected-state icon buttons.
+In-Studio project creation, guided setup, and remaining editor workflow
 improvements still need the larger changes described above. The level editor's
 palette and inspector now resize from draggable dividers, can collapse to narrow rails,
 and preserve their width when reopened. Inspector content scrolls as a single
 panel so every component stays reachable in compact layouts; saved brushes can
-be scrolled into view when the panel is short.
+be scrolled into view when the panel is short. On windows narrower than 900
+logical pixels the inspector moves into a right-side drawer, and field-focused
+diagnostics open it automatically. The level header now shows a
+project/Levels/file breadcrumb, and
+the Scene hierarchy and Console/Events/Preview tabs use the shared component
+renderer alongside the action toolbar.
+The Scene/Assets selector and its asset-tray search now use the same shared
+component renderer. Panel collapse/expand, Inspector drawer and Asset Browser
+actions use the shared icon controls.
+
+The Project Explorer tree can be resized or collapsed to a narrow rail, preserving
+document space on smaller windows. The **Engine workspace** in the project Tools
+menu presents packages as compact rows with bundled docs and shared search and
+layer filters. Dependency status, content checks, and staged run/build actions
+sit under one collapsed Project tools section. The Create Project wizard
+searches common Dart CLI locations and offers guided install instructions when
+the generator is missing. The terminal command is staged for review and is never
+executed by opening the Engine page.
+
+Project document tabs now hold image atlases and `.zarvanasset` archives as well
+as levels, graphs, clips and code. Editable screens report their dirty state to
+the tabs, and closing a dirty tab or leaving the project asks before discarding
+changes.
+
+The open-project workspace no longer reserves space for Studio-wide navigation.
+The standalone desktop runner opens each project in a native window while
+keeping the Home window alive. Its compact Home action brings that existing
+window forward and preserves the project workspace. Files and package tools now
+have separate Explorer views. Duplicate project-action and Create Level menus
+were removed from the Explorer header; the workspace toolbar is their single
+entry point. Its Explorer status reflects dirty open documents instead of always
+claiming the project is saved. Host plugins can register project pages that
+appear under **Packages** and render their own UI in the workspace; the extension
+API passes project context and shared document, terminal, and problems actions.
+The project landing page keeps levels in a compact responsive grid and collapses
+folder shortcuts under **Project files**, so the left file tree remains the main
+navigation surface.
+The Packages selector opens a package's page immediately when exactly one page
+is available; with multiple pages, the content area prompts for a choice. Package
+destinations use the shared `zarvan_ui` row component.
+When a level document is active by itself, the workspace hides its duplicate
+project header, tab strip, and file tree so the Scene/Assets panel leads the
+editing view. A folder action in the level breadcrumb opens the project tree on
+demand; opening more than one document restores the tab strip.
+The document strip appears when multiple documents are open. A single document
+uses its own editor header, and the project breadcrumb returns to Explorer.
+The standalone Studio registers the Ads companion, which adds its own settings
+page to every project and guides setup when `zarvan_ads` is missing. The Engine workspace documents the
+Studio extension API and Ads page alongside runtime packages. Game packages can
+also give a built-in component field a project-specific schema without replacing
+the rest of the component definition.
 
 ## Acceptance checks
 

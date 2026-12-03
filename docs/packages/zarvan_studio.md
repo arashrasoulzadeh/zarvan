@@ -1,11 +1,19 @@
 # zarvan_studio
 
-**Runtime:** Flutter desktop · **Audience:** game makers · **Depends on:** engine packages
+**Runtime:** Flutter desktop · **Audience:** game makers · **Depends on:** engine packages, `zarvan_studio_api`, `zarvan_ads_studio`
 
 The ZARVAN Studio desktop workspace for editing levels and content. Its home
 screen opens the game project editor, Database Editor, and `.zarvanasset`
-Asset Viewer. It is an application, not a library: it is not added as a
-dependency. The tools share `zarvan_ui`; archive reading uses `zarvan_assets`.
+Asset Viewer. In the standalone desktop runner the Home screen stays in the main
+window while every project opens in its own native window; the project Home
+action focuses the still-open main window. The standalone app registers the
+`zarvan_ads_studio` companion in each window, so every project gets an Ads
+settings page with setup guidance when `zarvan_ads` is not installed. Hosts can
+also add the package as a Flutter dependency and launch the public
+`ZarvanStudioApp`; Studio's desktop
+executable uses that same root widget. Multi-window support uses
+`desktop_multi_window`. The tools share `zarvan_ui`; archive reading uses
+`zarvan_assets`.
 
 ## What's inside (`lib/src/`)
 
@@ -22,6 +30,147 @@ dependency. The tools share `zarvan_ui`; archive reading uses `zarvan_assets`.
 Studio edits through the same undoable command model as the API
 ([ADR 0002](../adr/0002-command-model-in-engine-core.md)), so what you do by
 hand and what an agent does produce identical diffs.
+
+## Extension points
+
+Applications that assemble Studio can import `ZarvanStudioApp` and the supported
+extension API from `package:zarvan_studio/zarvan_studio.dart`. The extension
+contract lives in `zarvan_studio_api`, so companion packages can depend on it
+without depending on the full Studio application. Register a `StudioPlugin` before opening editor screens
+to add component schemas, graph node kinds, inspector
+controls, package-owned project pages, or Preview setup. A plugin can override
+one field schema using `'<component>.<field>'` without copying the component's
+full schema; later plugins win. Package pages appear in
+the open project's workspace only when their optional `isAvailable` callback
+accepts that project. Their builder receives the package name, project root, and
+callbacks to open a project document, stage a terminal command, or show project
+problems. The page owns its layout and can provide its own navigation and
+settings; Studio hosts it in the document workspace. Opening a document from a
+package page switches the workspace to that document; the package page remains
+available from the **Packages** view.
+
+### Package-owned project pages
+
+For example, a game package can give a trigger payload a concrete shape while
+leaving the rest of the engine's `triggerZone` schema intact:
+
+```dart
+import 'package:zarvan_schema/zarvan_schema.dart';
+import 'package:zarvan_studio/zarvan_studio.dart';
+
+StudioPlugins.register(
+  StudioPlugin(
+    name: 'my_game',
+    fieldSchemas: {
+      'triggerZone.data': FieldSchema(
+        'data',
+        FieldType.object,
+        properties: [
+          FieldSchema('checkpointId', FieldType.string, required: true),
+          FieldSchema('spawnPoint', FieldType.string),
+        ],
+      ),
+    },
+  ),
+);
+```
+
+The override flows into the regular inspector, entity palette templates, and
+Studio's project-level validation. Its key must name an existing top-level
+component field, and the replacement schema's name must match that field.
+
+A preview callback can register runtime components before loading a level and
+add systems before or after the standard platformer system pack. Schemas
+describe editor fields; the callback must still register the actual runtime
+component types and systems. At the post-system stage, callbacks can also
+configure `PreviewSetupContext.runtime`: the scene camera, follow target/rig,
+viewport, background, ambient lighting, a `DayNightCycle` for time/weather
+lighting, debug rendering, per-tick updates, and world-space tap/pointer/drag
+handlers. It can also take the game's `InputController` and camera-shake
+intensity; its action state is attached to the selected input entity (the
+`player` by default), so systems read the same action names and bindings.
+Set `runtime.postFx = game.postFx` to pass the game's live `ShaderPostFx`
+settings through the same `ShaderPostProcessed` renderer.
+Assign the same `DayNightCycle` state
+the game supplies from its active `Scene` to match runtime ambient brightness
+and tint.
+The preview automatically reads render pacing and world bounds from
+`assets/game_config.json`. **Run game** remains the project's runtime path and
+includes its own scene setup and code.
+
+```dart
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
+import 'package:zarvan_core/zarvan_core.dart' show DayNightCycle;
+import 'package:zarvan_flutter/zarvan_flutter.dart'
+    show Camera, InputController;
+import 'package:zarvan_studio/zarvan_studio.dart';
+
+final gameEditorPlugin = StudioPlugin(
+  name: 'my_game',
+  previewSetup: (setup) {
+    switch (setup.stage) {
+      case PreviewSetupStage.beforeLevelLoad:
+        registerGameComponents(setup.world); // game-owned registration
+      case PreviewSetupStage.beforePlatformerSystems:
+        setup.world.addSystem(GameInputSystem());
+      case PreviewSetupStage.afterPlatformerSystems:
+        setup.world.addSystem(GameEncounterSystem());
+        final runtime = setup.runtime;
+        if (runtime != null) {
+          runtime.camera = Camera(
+            x: setup.world.width / 2,
+            y: setup.world.height / 2,
+          );
+          runtime.cameraFollowEntity = setup.namedEntities['hero'];
+          runtime.dayNightCycle = DayNightCycle();
+          final input = InputController();
+          input.bind(LogicalKeyboardKey.keyE, 'interact');
+          runtime.inputController = input;
+          runtime.inputEntity = setup.namedEntities['hero'];
+          runtime.screenShakeIntensity = 0.6;
+          runtime.onWorldTap = (position) =>
+              handlePreviewTap(setup.world, position);
+          runtime.onPostTick = updateSceneState;
+        }
+    }
+  },
+);
+StudioPlugins.register(gameEditorPlugin);
+```
+
+`registerGameComponents`, `GameInputSystem`, `GameEncounterSystem`,
+`updateSceneState`, and `handlePreviewTap` are supplied by the host game.
+Register the plugin before launching Studio. The preview calls the setup once
+at each stage for each new preview world. Keep these settings aligned with the
+active game's `Scene.createCamera`, `dayNightCycle`, `handleTap`, and tick logic.
+
+```dart
+import 'package:flutter/material.dart';
+import 'package:zarvan_ads_studio/zarvan_ads_studio.dart';
+import 'package:zarvan_studio/zarvan_studio.dart';
+
+void main() {
+  registerZarvanAdsStudio();
+  runApp(const ZarvanStudioApp());
+}
+```
+
+The `zarvan_ads_studio` companion package owns the Ads page and edits the Ads
+package's `.env` settings. The standalone Studio registers it by default; other
+hosts opt in by registering it before the first editor is built. Its page is
+available in every project and guides developers through adding `zarvan_ads`
+when it is missing. This keeps feature UI beside its feature package without
+adding an Ads dependency to the engine. Other packages can use the same pattern:
+publish their Studio page as a companion package that depends on
+`zarvan_studio_api`, then have a Studio host register it.
+
+Inside its page, a package can open project files through
+`project.openDocument`, and can use `project.openTerminalCommand` and
+`project.openProblems` for shared Studio actions. Plugins are trusted in-process
+code, not a sandbox.
+
+See the [`zarvan_ads_studio` package guide](zarvan_ads_studio.md) for its
+package-owned configuration page and dependency setup.
 
 See the [Studio user guide](../studio/user-guide.md) and
 [Build your first level](../studio/first-level.md).

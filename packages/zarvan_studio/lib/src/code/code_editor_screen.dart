@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
+import 'package:zarvan_ui/zarvan_ui.dart';
 
 import 'dart:async';
 
@@ -21,6 +22,7 @@ import 'marks.dart';
 import 'project_symbols.dart';
 import '../prefs/strings.dart';
 import 'folding.dart';
+import '../project/document_recovery.dart';
 
 /// A text editor for one project file. Dart files are coloured as they are typed
 /// and offer completions from the project's own names (classes, atlas ids, entity
@@ -42,6 +44,16 @@ class CodeEditorScreen extends StatefulWidget {
   /// Whether to start the Dart language server for completions. Tests turn it off.
   final bool useLanguageServer;
 
+  /// Reports whether this document has unsaved text changes to its workspace tab.
+  final ValueChanged<bool>? onDirtyChanged;
+
+  /// Prevents overwriting a file changed outside Studio until the workspace
+  /// conflict banner has been resolved.
+  final bool externalConflict;
+
+  /// Rechecks the project file baseline immediately before committing a save.
+  final bool Function(bool hasLocalEdits)? canSave;
+
   /// Where the cursor starts, for opening a file at a result such as a reference.
   final int initialLine;
   final int initialCharacter;
@@ -55,6 +67,9 @@ class CodeEditorScreen extends StatefulWidget {
     this.projectRoot,
     this.analyzer,
     this.useLanguageServer = true,
+    this.onDirtyChanged,
+    this.externalConflict = false,
+    this.canSave,
     this.initialLine = 0,
     this.initialCharacter = 0,
     this.staticFoldingRanges = const [],
@@ -101,6 +116,7 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
   List<CompletionItem>? _serverItems;
   int _serverRequest = 0;
   bool _analyzing = false;
+  bool? _lastReportedDirty;
   bool _findOpen = false;
   bool _replaceOpen = false;
   int _matchIndex = 0;
@@ -115,6 +131,9 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
 
   EditorSettings _settings = const EditorSettings();
   EditorSettingsStore? _settingsStore;
+  ProjectDocumentRecovery? _recovery;
+  String? _recoveryDraft;
+  Timer? _recoveryTimer;
 
   double get _fontSize => _settings.fontSize;
   double get _lineHeight => _fontSize * _editorLineHeightMultiplier;
@@ -126,6 +145,15 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
   void initState() {
     super.initState();
     _saved = File(widget.filePath).readAsStringSync();
+    if (widget.projectRoot != null) {
+      _recovery = ProjectDocumentRecovery(
+        projectRoot: widget.projectRoot!,
+        filePath: widget.filePath,
+      );
+      final draft = _recovery!.read();
+      if (draft != null && draft != _saved) _recoveryDraft = draft;
+      if (draft == _saved) _recovery!.clear();
+    }
     _previousText = _saved;
     _text = _isDart
         ? DartHighlightController(text: _saved)
@@ -178,6 +206,7 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
   }
 
   void _onTextChanged() {
+    _scheduleRecovery();
     _syncFolds();
     _session?.change(widget.filePath, _text.text);
     _scheduleFoldRefresh();
@@ -190,6 +219,50 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
     _updateSearchHighlights();
     _updateBracketHighlight();
     _maybeAutoClose();
+  }
+
+  void _scheduleRecovery() {
+    final recovery = _recovery;
+    if (recovery == null) return;
+    if (!_dirty) {
+      _recoveryTimer?.cancel();
+      _recoveryTimer = null;
+      recovery.clear();
+      return;
+    }
+    if (_recoveryTimer?.isActive ?? false) return;
+    _recoveryTimer = Timer(const Duration(seconds: 2), () {
+      _recoveryTimer = null;
+      if (mounted && _dirty) {
+        final saved = recovery.write(_text.text);
+        if (!saved) {
+          setState(
+            () => _error =
+                'Could not save a recovery draft. Check project folder permissions and free space.',
+          );
+        } else if (_error?.startsWith('Could not save a recovery draft.') ??
+            false) {
+          setState(() => _error = null);
+        }
+      }
+    });
+  }
+
+  void _restoreRecoveryDraft() {
+    final draft = _recoveryDraft;
+    if (draft == null) return;
+    setState(() {
+      _recoveryDraft = null;
+      _text.value = TextEditingValue(
+        text: draft,
+        selection: TextSelection.collapsed(offset: draft.length),
+      );
+    });
+  }
+
+  void _discardRecoveryDraft() {
+    _recovery?.clear();
+    setState(() => _recoveryDraft = null);
   }
 
   /// Keeps the folds honest: an edit invalidates every fold (their line numbers describe the old text), and a
@@ -351,6 +424,8 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
 
   @override
   void dispose() {
+    _recoveryTimer?.cancel();
+    if (_dirty) _recovery?.write(_text.text);
     _liveSub?.cancel();
     _session?.close();
     _foldRefresh?.cancel();
@@ -376,6 +451,18 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
   }
 
   bool get _dirty => _text.text != _saved;
+
+  void _reportDirty() {
+    final callback = widget.onDirtyChanged;
+    final current = _dirty;
+    if (callback == null || _lastReportedDirty == current) return;
+    _lastReportedDirty = current;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _lastReportedDirty == current) {
+        widget.onDirtyChanged?.call(current);
+      }
+    });
+  }
 
   /// The identifier being typed right before the cursor, or '' when there is none.
   String get _wordBeforeCursor {
@@ -591,14 +678,18 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
               ),
             ),
             actions: [
-              TextButton(
+              context.zarvanUi.button(
+                variant: ZarvanActionVariant.quiet,
                 onPressed: () => Navigator.of(context).pop(false),
                 child: Text(StudioStrings.t('common.cancel')),
               ),
-              FilledButton(
+              KeyedSubtree(
                 key: const Key('rename-apply'),
-                onPressed: () => Navigator.of(context).pop(true),
-                child: Text(StudioStrings.t('code.apply')),
+                child: context.zarvanUi.button(
+                  variant: ZarvanActionVariant.primary,
+                  onPressed: () => Navigator.of(context).pop(true),
+                  child: Text(StudioStrings.t('code.apply')),
+                ),
               ),
             ],
           ),
@@ -966,11 +1057,17 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
   }
 
   Future<void> _save() async {
+    if (widget.externalConflict) return;
     if (!_dirty) {
       return;
     }
     if (_settings.formatOnSave) {
       await _format();
+    }
+    if (!mounted ||
+        widget.externalConflict ||
+        !(widget.canSave?.call(_dirty) ?? true)) {
+      return;
     }
     try {
       final target = File(widget.filePath);
@@ -980,7 +1077,9 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
       setState(() {
         _saved = _text.text;
         _error = null;
+        _recoveryDraft = null;
       });
+      _recovery?.clear();
     } on FileSystemException catch (e) {
       setState(() => _error = 'Could not save: ${e.message}');
     }
@@ -1115,12 +1214,13 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
                   ),
                 ),
               ),
-              IconButton(
+              KeyedSubtree(
                 key: const Key('references-close'),
-                tooltip: StudioStrings.t('common.close'),
-                iconSize: 16,
-                onPressed: () => setState(() => _references = null),
-                icon: const Icon(Icons.close),
+                child: context.zarvanUi.iconButton(
+                  icon: Icons.close,
+                  tooltip: StudioStrings.t('common.close'),
+                  onPressed: () => setState(() => _references = null),
+                ),
               ),
             ],
           ),
@@ -1371,15 +1471,12 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
               Expanded(
                 child: Focus(
                   onKeyEvent: _onFindKey,
-                  child: TextField(
+                  child: context.zarvanUi.textField(
                     key: const Key('find-input'),
                     controller: _findController,
                     focusNode: _findFocus,
                     autofocus: true,
-                    decoration: InputDecoration(
-                      isDense: true,
-                      hintText: StudioStrings.t('code.find'),
-                    ),
+                    hintText: StudioStrings.t('code.find'),
                     onSubmitted: (_) => _nextMatch(),
                     onChanged: (_) {
                       setState(() => _matchIndex = 0);
@@ -1392,26 +1489,29 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
                 padding: const EdgeInsets.symmetric(horizontal: 8),
                 child: Text(count, key: const Key('find-count')),
               ),
-              IconButton(
+              KeyedSubtree(
                 key: const Key('find-prev'),
-                tooltip: StudioStrings.t('code.prevMatch'),
-                iconSize: 16,
-                onPressed: _previousMatch,
-                icon: const Icon(Icons.keyboard_arrow_up),
+                child: context.zarvanUi.iconButton(
+                  icon: Icons.keyboard_arrow_up,
+                  tooltip: StudioStrings.t('code.prevMatch'),
+                  onPressed: _previousMatch,
+                ),
               ),
-              IconButton(
+              KeyedSubtree(
                 key: const Key('find-next'),
-                tooltip: StudioStrings.t('code.nextMatch'),
-                iconSize: 16,
-                onPressed: _nextMatch,
-                icon: const Icon(Icons.keyboard_arrow_down),
+                child: context.zarvanUi.iconButton(
+                  icon: Icons.keyboard_arrow_down,
+                  tooltip: StudioStrings.t('code.nextMatch'),
+                  onPressed: _nextMatch,
+                ),
               ),
-              IconButton(
+              KeyedSubtree(
                 key: const Key('find-close'),
-                tooltip: StudioStrings.t('code.closeFind'),
-                iconSize: 16,
-                onPressed: _closeFind,
-                icon: const Icon(Icons.close),
+                child: context.zarvanUi.iconButton(
+                  icon: Icons.close,
+                  tooltip: StudioStrings.t('code.closeFind'),
+                  onPressed: _closeFind,
+                ),
               ),
             ],
           ),
@@ -1419,24 +1519,27 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
             Row(
               children: [
                 Expanded(
-                  child: TextField(
+                  child: context.zarvanUi.textField(
                     key: const Key('replace-input'),
                     controller: _replaceController,
-                    decoration: InputDecoration(
-                      isDense: true,
-                      hintText: StudioStrings.t('code.replace'),
-                    ),
+                    hintText: StudioStrings.t('code.replace'),
                   ),
                 ),
-                TextButton(
+                KeyedSubtree(
                   key: const Key('replace-one'),
-                  onPressed: _replaceCurrent,
-                  child: Text(StudioStrings.t('code.replace')),
+                  child: context.zarvanUi.button(
+                    variant: ZarvanActionVariant.quiet,
+                    onPressed: _replaceCurrent,
+                    child: Text(StudioStrings.t('code.replace')),
+                  ),
                 ),
-                TextButton(
+                KeyedSubtree(
                   key: const Key('replace-all'),
-                  onPressed: _replaceAll,
-                  child: Text(StudioStrings.t('code.replaceAll')),
+                  child: context.zarvanUi.button(
+                    variant: ZarvanActionVariant.quiet,
+                    onPressed: _replaceAll,
+                    child: Text(StudioStrings.t('code.replaceAll')),
+                  ),
                 ),
               ],
             ),
@@ -1525,14 +1628,18 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
               '${p.basename(widget.filePath)} has unsaved changes.',
             ),
             actions: [
-              TextButton(
+              context.zarvanUi.button(
+                variant: ZarvanActionVariant.quiet,
                 onPressed: () => Navigator.of(context).pop(false),
                 child: Text(StudioStrings.t('common.cancel')),
               ),
-              FilledButton(
+              KeyedSubtree(
                 key: const Key('discard-changes'),
-                onPressed: () => Navigator.of(context).pop(true),
-                child: Text(StudioStrings.t('code.discard')),
+                child: context.zarvanUi.button(
+                  variant: ZarvanActionVariant.destructive,
+                  onPressed: () => Navigator.of(context).pop(true),
+                  child: Text(StudioStrings.t('code.discard')),
+                ),
               ),
             ],
           ),
@@ -1543,6 +1650,7 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
 
   @override
   Widget build(BuildContext context) {
+    _reportDirty();
     final name = p.basename(widget.filePath);
     final suggestions = _completionItems();
     return PopScope(
@@ -1568,37 +1676,52 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
             ),
             actions: [
               if (_session != null)
-                IconButton(
+                KeyedSubtree(
                   key: const Key('code-outline'),
-                  tooltip: StudioStrings.t('code.outline'),
-                  onPressed: _toggleOutline,
-                  icon: const Icon(Icons.list_alt_outlined),
+                  child: context.zarvanUi.iconButton(
+                    tooltip: StudioStrings.t('code.outline'),
+                    onPressed: _toggleOutline,
+                    icon: Icons.list_alt_outlined,
+                  ),
                 ),
               if (widget.projectRoot != null)
-                IconButton(
+                KeyedSubtree(
                   key: const Key('code-analyze'),
-                  tooltip: StudioStrings.t('code.analyze'),
-                  onPressed: _analyzing ? null : _analyze,
-                  icon: _analyzing
-                      ? const SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Icon(Icons.fact_check_outlined),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (_analyzing)
+                        const Padding(
+                          padding: EdgeInsets.symmetric(horizontal: 8),
+                          child: SizedBox.square(
+                            dimension: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          ),
+                        ),
+                      context.zarvanUi.iconButton(
+                        tooltip: StudioStrings.t('code.analyze'),
+                        onPressed: _analyzing ? null : _analyze,
+                        icon: Icons.fact_check_outlined,
+                      ),
+                    ],
+                  ),
                 ),
-              IconButton(
+              KeyedSubtree(
                 key: const Key('code-save'),
-                tooltip: StudioStrings.t('level.save'),
-                onPressed: _dirty ? _save : null,
-                icon: const Icon(Icons.save_outlined),
+                child: context.zarvanUi.iconButton(
+                  tooltip: StudioStrings.t('level.save'),
+                  onPressed: _dirty && !widget.externalConflict ? _save : null,
+                  icon: Icons.save_outlined,
+                ),
               ),
               if (widget.projectRoot != null)
-                IconButton(
+                KeyedSubtree(
                   key: const Key('code-settings'),
-                  tooltip: StudioStrings.t('code.settings'),
-                  onPressed: _showSettings,
-                  icon: const Icon(Icons.settings_outlined),
+                  child: context.zarvanUi.iconButton(
+                    tooltip: StudioStrings.t('code.settings'),
+                    onPressed: _showSettings,
+                    icon: Icons.settings_outlined,
+                  ),
                 ),
             ],
           ),
@@ -1614,6 +1737,23 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
                       color: Theme.of(context).colorScheme.error,
                     ),
                   ),
+                ),
+              if (_recoveryDraft != null)
+                MaterialBanner(
+                  key: const Key('code-recovery-banner'),
+                  content: const Text('A recoverable draft is available.'),
+                  actions: [
+                    TextButton(
+                      key: const Key('code-recovery-restore'),
+                      onPressed: _restoreRecoveryDraft,
+                      child: const Text('Restore'),
+                    ),
+                    TextButton(
+                      key: const Key('code-recovery-discard'),
+                      onPressed: _discardRecoveryDraft,
+                      child: const Text('Discard'),
+                    ),
+                  ],
                 ),
               if (suggestions.isNotEmpty) _completionList(suggestions),
               if (_findOpen) _findBar(context),

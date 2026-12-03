@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 
 import '../prefs/strings.dart';
+import 'studio_diagnostics.dart';
 
 /// How a studio terminal starts a process. Same injectability shape as
 /// pub-get's starter so widget tests never need a real shell.
@@ -23,11 +24,8 @@ class TerminalSession {
     TerminalProcessStarter? start,
   }) : _start =
            start ??
-           ((exe, args, {required workingDirectory}) => Process.start(
-             exe,
-             args,
-             workingDirectory: workingDirectory,
-           ));
+           ((exe, args, {required workingDirectory}) =>
+               Process.start(exe, args, workingDirectory: workingDirectory));
 
   final String command;
   final String workingDirectory;
@@ -43,26 +41,24 @@ class TerminalSession {
   String get transcript => _output.toString();
   bool get isRunning => _running;
 
-  /// Runs [command] via `/bin/sh -c` in [workingDirectory].
+  /// Runs [command] in the host shell in [workingDirectory].
   Future<void> run() async {
     if (_running) return;
     _running = true;
     exitCode = null;
     _append('\$ $command\n');
     try {
-      final process = await _start('/bin/sh', [
-        '-c',
-        command,
-      ], workingDirectory: workingDirectory);
+      final windows = Platform.isWindows;
+      final process = await _start(
+        windows ? (Platform.environment['COMSPEC'] ?? 'cmd.exe') : '/bin/sh',
+        windows ? ['/d', '/c', command] : ['-c', command],
+        workingDirectory: workingDirectory,
+      );
       _process = process;
-      final subs = <StreamSubscription<List<int>>>[
-        process.stdout.listen(_onBytes),
-        process.stderr.listen(_onBytes),
-      ];
+      final stdoutDone = process.stdout.listen(_onBytes).asFuture<void>();
+      final stderrDone = process.stderr.listen(_onBytes).asFuture<void>();
       final code = await process.exitCode;
-      for (final s in subs) {
-        await s.cancel();
-      }
+      await Future.wait([stdoutDone, stderrDone]);
       exitCode = code;
       _append('\n[exit $code]\n');
     } on Object catch (e) {
@@ -101,12 +97,16 @@ class StudioTerminalPanel extends StatefulWidget {
   final String projectRoot;
   final VoidCallback onClose;
   final TerminalProcessStarter? processStarter;
+  final String? initialCommand;
+  final void Function(String file, int line, int column)? onOpenLocation;
 
   const StudioTerminalPanel({
     super.key,
     required this.projectRoot,
     required this.onClose,
     this.processStarter,
+    this.initialCommand,
+    this.onOpenLocation,
   });
 
   @override
@@ -120,6 +120,22 @@ class _StudioTerminalPanelState extends State<StudioTerminalPanel> {
   StreamSubscription<String>? _sub;
   String _transcript = '';
   bool _running = false;
+
+  List<StudioDiagnostic> get _diagnostics =>
+      parseStudioDiagnostics(_transcript, projectRoot: widget.projectRoot);
+
+  Future<void> _showDiagnostics() => showStudioDiagnostics(
+    context,
+    _diagnostics,
+    title: 'command diagnostic(s)',
+    onOpenLocation: widget.onOpenLocation,
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    _input.text = widget.initialCommand ?? '';
+  }
 
   @override
   void dispose() {
@@ -164,6 +180,7 @@ class _StudioTerminalPanelState extends State<StudioTerminalPanel> {
 
   @override
   Widget build(BuildContext context) {
+    final diagnostics = _diagnostics;
     return Material(
       elevation: 4,
       child: SizedBox(
@@ -184,6 +201,16 @@ class _StudioTerminalPanelState extends State<StudioTerminalPanel> {
               trailing: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
+                  if (diagnostics.isNotEmpty)
+                    IconButton(
+                      key: const Key('terminal-diagnostics'),
+                      tooltip: '${diagnostics.length} command diagnostic(s)',
+                      onPressed: _showDiagnostics,
+                      icon: Badge(
+                        label: Text('${diagnostics.length}'),
+                        child: const Icon(Icons.bug_report_outlined),
+                      ),
+                    ),
                   if (_running)
                     IconButton(
                       key: const Key('terminal-kill'),

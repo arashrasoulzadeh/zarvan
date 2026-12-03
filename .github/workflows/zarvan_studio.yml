@@ -9,6 +9,8 @@ on:
       - 'packages/zarvan_flutter/**'
       - 'packages/zarvan_platformer/**'
       - 'packages/zarvan_schema/**'
+      - 'packages/zarvan_studio_api/**'
+      - 'packages/zarvan_ads_studio/**'
       - '.github/workflows/zarvan_studio.yml'
   pull_request:
     paths:
@@ -17,6 +19,8 @@ on:
       - 'packages/zarvan_flutter/**'
       - 'packages/zarvan_platformer/**'
       - 'packages/zarvan_schema/**'
+      - 'packages/zarvan_studio_api/**'
+      - 'packages/zarvan_ads_studio/**'
       - '.github/workflows/zarvan_studio.yml'
 
 jobs:

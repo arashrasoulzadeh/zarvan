@@ -178,6 +178,25 @@ ComponentSchema(
   (so an agent can see what it can set), and default values for new
   entities.
 
+Structured fields can describe their nested JSON shape too: list fields declare
+an `items` schema, fixed object members declare `properties`, and dynamic-key
+objects can declare a `values` schema. Lists can declare a sibling list whose
+length must match (animation offsets and cues match frame regions), or require
+the product of two integer fields (tile data matches columns × rows). Validation
+reports nested paths, and the Studio inspector opens the same typed controls
+recursively. Undeclared object members remain allowed; genuinely dynamic data
+can keep using the JSON editor.
+Core collection descriptors include tilemap ids and animation frames, inventory
+counts, turn team ids, fog-of-war cell sets, status effects, objective and flag
+scores, and treasury values. Idle schemas also describe string-encoded big-number
+maps and structured milestones, rewards, and season-pass tiers. Flutter schemas
+cover input bindings, Sprite clips, scene-transition settings, and shader arrays;
+Platformer combo curves use numeric item schemas. Dialogue nodes and choices,
+spawner waves, and entity tags also use typed nested descriptors. Arbitrary game
+payloads and polymorphic structures stay open until their data contract can be
+expressed without rejecting valid content. The same descriptor drives both
+typed editing and path-specific validation.
+
 **Open decision D1:** hand-written schemas (explicit, more code) vs.
 code generation from annotations (less code, adds a build step). Default
 recommendation: hand-written in phase 1, revisit generation once there
@@ -466,8 +485,14 @@ Goal: a designer builds, saves, and play-tests a level.
 - [x] **3.6** Grid snap and layer visibility toggles.
 - [x] **3.7** (undo, redo, save, delete, grid, and tool keys) Undo/redo keybindings and toolbar buttons bound to
   `CommandHistory`.
-- [x] **3.8** (list and object fields are read-only JSON for now; editing them as JSON is deferred) Property inspector generated from component schemas
-  (phase 0.1). Widget per `FieldType`.
+- [x] **3.8** Property inspector generated from component schemas (phase 0.1),
+  with a widget per `FieldType`. List fields edit typed scalar values and reorder
+  rows; object fields edit typed scalar values by property with rename/add/remove.
+  Recursive list/object fields use declared item, property, map-value, and
+  discriminator-variant schemas. Edits validate nested paths before entering
+  normal undo history; polymorphic strategy orders select their fields by `type`.
+  Game plugins can override one built-in field schema (for example a game-owned
+  `triggerZone.data` payload) without copying its component's full schema.
 - [x] **3.9** Entity palette: list of component templates with defaults
   from schemas.
 - [x] **3.10** Validation panel: live `LevelValidator` results, click to

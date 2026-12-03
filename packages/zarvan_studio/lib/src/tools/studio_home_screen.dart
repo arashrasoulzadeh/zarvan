@@ -97,7 +97,11 @@ class _StudioHomeScreenState extends State<StudioHomeScreen> {
 
   @override
   Widget build(BuildContext context) => ProjectOpenScreen(
-    onOpened: ProjectOpenScreen.openProject,
+    onOpened: (context, project) => ProjectOpenScreen.openProject(
+      context,
+      project,
+      onOpenTools: _showTools,
+    ),
     onOpenTools: _showTools,
   );
 }

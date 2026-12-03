@@ -2,6 +2,8 @@ import 'package:zarvan_core/zarvan_core.dart';
 import 'package:zarvan_flutter/zarvan_flutter.dart';
 import 'package:zarvan_platformer/zarvan_platformer.dart';
 
+import '../plugins/studio_plugins.dart';
+
 /// A live engine `World` built from an in-memory level, with the platformer
 /// systems installed, so the preview runs the same simulation a game would.
 ///
@@ -16,12 +18,13 @@ class PreviewWorld {
   /// The player's input, which the keyboard and the on-screen buttons drive. Null
   /// when the level has no player.
   final InputState? input;
+  final PreviewRuntimeSettings runtime;
 
-  PreviewWorld._(this.world, this.named, this.input);
+  PreviewWorld._(this.world, this.named, this.input, this.runtime);
 
-  /// Loads [document]. Throws [LevelLoadException] when the level is structurally
-  /// invalid; component-level problems are the validator's job, and the engine
-  /// skips components it cannot read rather than failing the preview.
+  /// Loads [document], running registered plugin setup at the documented stages.
+  /// Throws [LevelLoadException] when the level is structurally invalid; plugin
+  /// component types must be registered in the `beforeLevelLoad` stage.
   factory PreviewWorld.of(
     LevelDocument document, {
     required double width,
@@ -29,18 +32,50 @@ class PreviewWorld {
   }) {
     final world = World(width: width, height: height)
       ..profiler = WorldProfiler();
+    final runtime = PreviewRuntimeSettings();
     registerCoreComponents(world);
     registerFlutterComponents(world);
     registerPlatformerComponents(world);
+    StudioPlugins.configurePreview(
+      PreviewSetupContext(
+        world: world,
+        stage: PreviewSetupStage.beforeLevelLoad,
+        namedEntities: const {},
+        runtime: runtime,
+      ),
+    );
     final named = Level.loadInto(world, document.toJson());
     final player = named['player'];
+    runtime.cameraFollowEntity = player;
     InputState? input;
     if (player != null) {
       input = InputState();
       world.components.storeOf<InputState>().set(player, input);
     }
+    StudioPlugins.configurePreview(
+      PreviewSetupContext(
+        world: world,
+        stage: PreviewSetupStage.beforePlatformerSystems,
+        namedEntities: Map.unmodifiable(named),
+        runtime: runtime,
+      ),
+    );
     installPlatformerSystems(world, player: player, includeAnimation: true);
-    return PreviewWorld._(world, named, input);
+    StudioPlugins.configurePreview(
+      PreviewSetupContext(
+        world: world,
+        stage: PreviewSetupStage.afterPlatformerSystems,
+        namedEntities: Map.unmodifiable(named),
+        runtime: runtime,
+      ),
+    );
+    final inputController = runtime.inputController;
+    final inputEntity = runtime.inputEntity ?? player;
+    if (inputEntity != null && inputController != null) {
+      input = inputController.state;
+      world.components.storeOf<InputState>().set(inputEntity, input);
+    }
+    return PreviewWorld._(world, named, input, runtime);
   }
 
   /// Advances the simulation by [dt] seconds.

@@ -148,7 +148,9 @@ API there, so that line is simply omitted).
 `orientation` is one of `"portrait"`, `"landscape"`, `"auto"` —
 **note: this only has any effect on Android/iOS**; browsers ignore
 `SystemChrome.setPreferredOrientations` entirely, so on web the
-viewport shape is just whatever the browser window is.
+viewport shape is just whatever the browser window is. `"auto"` clears
+the app's orientation lock and returns to the platform default; it does
+not change the device-wide auto-rotate setting.
 
 `onScreenControls` is one of `"auto"` (shown on Android/iOS, hidden
 elsewhere), `"on"`, `"off"` — see [Mobile touch controls](#mobile-touch-controls).

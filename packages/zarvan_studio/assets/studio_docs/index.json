@@ -462,6 +462,18 @@
     "asset": "assets/studio_docs/docs/packages/zarvan_ads.md"
   },
   {
+    "path": "docs/packages/zarvan_ads_studio.md",
+    "title": "zarvan_ads_studio",
+    "group": "Packages",
+    "asset": "assets/studio_docs/docs/packages/zarvan_ads_studio.md"
+  },
+  {
+    "path": "docs/packages/zarvan_studio_api.md",
+    "title": "zarvan_studio_api",
+    "group": "Packages",
+    "asset": "assets/studio_docs/docs/packages/zarvan_studio_api.md"
+  },
+  {
     "path": "docs/packages/zarvan_api.md",
     "title": "zarvan_api",
     "group": "Packages",
@@ -744,6 +756,12 @@
     "asset": "assets/studio_docs/packages/zarvan_ads/README.md"
   },
   {
+    "path": "packages/zarvan_ads_studio/README.md",
+    "title": "zarvan_ads_studio",
+    "group": "Packages",
+    "asset": "assets/studio_docs/packages/zarvan_ads_studio/README.md"
+  },
+  {
     "path": "packages/zarvan_api/README.md",
     "title": "zarvan_api",
     "group": "Packages",
@@ -826,6 +844,12 @@
     "title": "ZARVAN Studio",
     "group": "Packages",
     "asset": "assets/studio_docs/packages/zarvan_studio/README.md"
+  },
+  {
+    "path": "packages/zarvan_studio_api/README.md",
+    "title": "zarvan_studio_api",
+    "group": "Packages",
+    "asset": "assets/studio_docs/packages/zarvan_studio_api/README.md"
   },
   {
     "path": "packages/zarvan_ui/README.md",

@@ -27,6 +27,8 @@ those don't catch everything.
   at a time, including a multi-cell paint drag as a single undo step.
 - [ ] The grid toggle and snap-to-grid toggle visibly change canvas
   behavior.
+- [ ] Pan moves the view without editing the level; zoom buttons keep the
+  viewport center stable; **Fit** centers the complete canvas.
 - [ ] The entity palette lists components with schemas and placing one
   gives it the schema's default field values.
 - [ ] The inspector shows every component on the selected entity, and

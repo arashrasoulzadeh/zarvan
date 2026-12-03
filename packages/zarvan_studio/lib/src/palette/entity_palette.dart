@@ -1,11 +1,10 @@
-import 'package:zarvan_schema/zarvan_schema.dart';
 import 'package:flutter/material.dart';
 
 import '../level/level_editor.dart';
 import '../prefs/strings.dart';
+import '../plugins/studio_plugins.dart';
 
-/// The palette of components a designer can place. Every entry comes from the
-/// engine's schemas, so a new component appears here without any studio change.
+/// The palette of components a designer can place from engine and plugin schemas.
 ///
 /// Picking an entry arms the place tool with that component. The next tap places
 /// an entity carrying the component's schema template, which is valid by
@@ -31,7 +30,7 @@ class _EntityPaletteState extends State<EntityPalette> {
 
   /// Component names the palette offers, sorted and filtered by the search box.
   List<String> get _names {
-    final all = allComponentSchemas.keys.toList()..sort();
+    final all = StudioPlugins.schemas.keys.toList()..sort();
     if (_filter.isEmpty) return all;
     final query = _filter.toLowerCase();
     return all.where((name) => name.toLowerCase().contains(query)).toList();

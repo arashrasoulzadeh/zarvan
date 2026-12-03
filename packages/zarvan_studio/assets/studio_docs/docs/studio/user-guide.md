@@ -1,6 +1,6 @@
 # Studio user guide
 
-Engine Studio is the desktop editor for projects made with `zarvan create`. It
+ZARVAN Studio is the desktop editor for projects made with `zarvan create`. It
 edits the same JSON files the engine loads and the CLI and agents edit, so anything you
 do here can also be done (and checked) from the command line.
 
@@ -13,16 +13,94 @@ do here can also be done (and checked) from the command line.
 
 Start the studio and choose a project folder. A project is a folder with a
 `pubspec.yaml` and an `assets/levels` folder, which `zarvan create` makes. The
-project window then shows:
+project opens in **Project Explorer**. It lists the project's levels and files;
+choose a level to enter its focused editor. The level's Scene and Assets panel
+takes the left side while editing; use the folder control in the level header to
+show the project tree when you need another file, or select the project name in
+the level breadcrumb to return to Explorer. Other documents keep the
+Project Explorer available at the left:
 
-- a **file tree** on the left (files git sees as changed carry a mark - M, A, D, R, ? or ! - and so do the folders that contain them; the toolbar button refreshes it) (generated and hidden folders are left out), with a filter
-  for levels, graphs, code, images and so on;
-- the **open file** on the right: a level opens in the level editor, a graph in the graph
-  editor, Dart and JSON in the code editor, images in an image view.
+- levels appear in a responsive grid with compact previews and tile-map dimensions;
+  open one from its grid entry and use the details pane to duplicate it;
+- expand **Project files** when you need its folder shortcuts; the project tree stays
+  available on the left;
+- files git sees as changed carry a mark - M, A, D, R, ? or ! - and so do the folders
+  that contain them; generated and hidden folders are left out;
+- drag the divider beside Project Explorer to resize it, or collapse it to a narrow
+  rail to give the open document more room;
+- a level opens in the level editor, a graph in the graph editor, Dart and JSON in
+  the code editor, and images in an image view.
+- When more than one document is open, tabs let you switch among levels, graphs,
+  clips, code, images, atlases and `.zarvanasset` archives without losing editor
+  state. A single document uses its editor header; the project name returns to
+  Explorer. A dot marks unsaved documents; closing a dirty tab or leaving the
+  project asks before discarding edits.
 
-The icons in the top bar open, in order: the **asset browser**, a menu for **new graphs**,
-the **problems** list (every level and graph problem in the project) and **project
-search** (`Cmd/Ctrl+Shift+F`).
+The Home screen keeps **New project** and **Open project** beside its heading and
+shows recent projects in a compact responsive grid. Each entry shows the folder
+name and path; a missing folder is marked so it can be removed from recents.
+
+Studio opens in a centered window sized to about two-thirds of the usable display
+area on macOS, Windows, and Linux; it does not start maximized or fullscreen.
+An open project uses a centered desktop window at about two-thirds of the
+available screen, without Studio's global navigation rail. The Home button in
+the project header brings the Home screen forward while keeping the project
+open. The project explorer has separate **Files** and **Packages** views so
+package tools do not get mixed into the file tree. Packages can contribute their
+own focused project pages; each page is built by its package and can provide
+its own navigation and settings, and can hide itself for projects where it does
+not apply. Selecting Packages opens its only available page directly; if several
+pages apply, choose one from the package list. The open project has no Studio-wide Home, Projects, Engine,
+Documentation, or Settings sidebar.
+
+The **Documentation** page on Home bundles the manuals for offline reading. Use its
+search field to find pages or terms; Markdown links move between bundled pages and
+jump to in-page headings, while web links open in your browser.
+
+### Engine workspace
+
+Choose **Engine workspace** from the project **Tools** menu to see the engine
+package catalogue, search or filter packages, and open their bundled
+documentation. Project setup, content checks, and run/build actions are grouped
+under **Project tools** to keep the package list in view. The project panel shows
+ZARVAN dependencies declared in `pubspec.yaml` and whether
+those packages appear in `.dart_tool/package_config.json`. **Get packages** runs
+`flutter pub get` and refreshes that view.
+
+**Project content checks** validates the project's levels and graphs with the same
+checks used by the Problems panel. Refresh it after changing files outside Studio;
+open a finding to jump to its file, or choose **View all** for the full list.
+
+**Run & build** prepares `flutter run` or `zarvan build --json` in the project
+terminal. The command is not run until you review it and press Run. Build is
+available when the project has a `zarvan.build.yaml` pipeline; the adjacent link
+opens that file or the build guide.
+
+After a command reports compiler locations or structured build-step failures, the
+terminal shows a diagnostics button. Choose a file diagnostic to open that file at
+its reported line and column. Dart, Kotlin Android, Java, and MSVC/clang-cl
+compiler locations are linked when the tool reports a source position.
+
+### Creating a project when the CLI is missing
+
+The Create Project wizard searches `PATH`, the Dart Pub Cache bin folder, and
+`ZARVAN_CLI_PATH` for the `zarvan` executable. If it cannot find the CLI, use
+**Copy install command** in the error panel to install it in a terminal. Set the
+executable path in **Settings → General**, then retry. The same section can point
+to the Flutter SDK folder; Studio uses it for project creation, Get Packages, and
+terminal commands when a desktop launch does not inherit your shell's `PATH`. If
+no SDK folder is set, Studio checks a project's `.fvm/flutter_sdk`, `FLUTTER_ROOT`,
+common Flutter installation folders, and `PATH` entries ending in `bin`. The
+**CLI guide** link in the dialog has the install instructions.
+
+The project toolbar has project search, an **Assets** toggle, a **New graph**
+menu, a **Problems** panel, and a **Tools** menu for the Engine workspace, Git
+changes, package retrieval, and the terminal. Assets, Problems,
+Search, and Git use the lower panel while the project explorer remains visible.
+Project search is also available with `Cmd/Ctrl+Shift+F`. In the standalone
+desktop app, each project opens in its own native window. The Home window stays
+open; use the compact Home button in the project toolbar to bring it forward
+without closing the project.
 
 ## Edit a level
 
@@ -31,8 +109,19 @@ search** (`Cmd/Ctrl+Shift+F`).
 *(Entity names on the canvas show as plain bars in this picture because it is rendered by the test harness, which has no text font for custom painting.)*
 
 
-Open a `*.level.json` file. The canvas shows the tile map and the entities; the toolbar
-above it picks what a click or drag does:
+Open a level JSON file. The editor keeps the scene hierarchy and asset tray on the
+left, the canvas in the center, and the selected object's inspector on the right.
+The header breadcrumb shows the project, level folders, and current level.
+The lower dock shows Console or configured trigger events beside a live Preview
+thumbnail; choose Preview to expand the game view. Pause or resume it from the dock
+header. The compact icon toolbar above
+the canvas picks what a click or drag does; hover an icon to see its name and shortcut:
+
+The Scene tree groups entities into folders such as Camera, Terrain, Platforms,
+Player, Enemies, and Objects based on their components. These folders are an editor
+view over the level's existing entity list; they do not rewrite the saved JSON.
+Drag the short handle at the top edge of the lower dock to give Console, Events,
+or Preview more or less vertical space.
 
 | Tool | What it does |
 |---|---|
@@ -42,12 +131,36 @@ above it picks what a click or drag does:
 | Erase | Same, writing the empty tile. |
 | Fill | Fill the connected region under the click with the current tile id. |
 | Place | Add a new entity at the click, with the component chosen in the palette. |
+| Stamp | Choose a tile pattern or prefab in the palette, then click the canvas to place it. |
 
-The top bar has **Save** (`Cmd/Ctrl+S`), **Undo** and **Redo** (every edit is undoable,
-and the tooltip names what will be undone), grid and snap toggles, **Show tiles** and
-**Show entities** toggles (hiding only changes the drawing, not the data) and
-**Delete selected**. The title shows when the level has unsaved changes; going back to the
-saved state clears it.
+The top action bar keeps **Preview**, **Run game**, **Undo**, **Redo**, grid, save,
+and canvas navigation within reach. Use **Pan** to drag the view instead of editing
+level data. The zoom percentage and **Fit** control are beside the pan and zoom
+buttons. The more menu holds less common actions such as snap, visibility, changes,
+diagnostics, and delete. The title shows when the level has unsaved changes; going
+back to the saved state clears it.
+
+Dirty levels are backed up under `.studio/autosave/`; nested level folders are mirrored there so
+same-named levels do not overwrite each other's drafts. When a saved level is opened and a different
+recovery draft exists, Studio offers **Compare**, **Restore draft**, or **Discard draft**. Restoring
+keeps the on-disk level as the saved baseline, so the recovered version remains marked unsaved until
+you save it. An older basename-only draft is restored only when Studio can identify its level
+unambiguously.
+
+Code, graph, and animation-clip editors also keep delayed recovery snapshots under
+`.studio/autosave/documents/`. Snapshots checkpoint every two seconds during continued editing;
+if Studio cannot write one, the editor shows the recovery error. If an editor closes with unsaved
+changes, reopening that file offers **Restore** or **Discard**. A restored buffer remains unsaved
+against the on-disk version. Saving the document removes its recovery snapshot. Clip snapshots also
+retain the current form inputs and selection, including values that have not yet been applied to the
+clip model.
+
+The dock status line describes the active tool and shows the selected entity. Hidden
+entities cannot be selected until they are shown again in the Scene hierarchy. The
+Scene panel's **Add** button opens the component palette; the brush button beside the
+tool picker opens tile patterns and prefab brushes. Search the image tray to find
+project images and atlas sheets; use the **Assets** tab for audio, data files, and prefabs.
+Stamp is available when a tile pattern or prefab is selected.
 
 ### The inspector
 
@@ -55,6 +168,13 @@ Select an entity and the right-hand panel lists its components. Each field is ed
 a control that matches its type (switch, dropdown, number, text), and a bad value is
 refused with a message instead of being written. The fields come from the same schemas the
 validator and `docs/reference/components.md` use, so they cannot drift.
+
+List and object fields have an **Edit** action. Lists show one value per item and support adding,
+removing, and reordering items. Objects show one property per row, so keys can be renamed and
+properties added or removed without rewriting the whole object. Choose each value's JSON type;
+booleans use a switch, numbers and strings use direct inputs, and nested lists or objects use JSON.
+Apply checks value syntax and the field's schema before changing the entity; the edit is undoable
+like other inspector edits.
 
 On a `sprite` component, **Pick sprite** opens a grid of the project's sprite sheets;
 clicking a sprite sets `atlasId` and `region` together.
@@ -64,7 +184,9 @@ clicking a sprite sets `atlasId` and `region` together.
 The validation list shows every problem in the level as you edit, using the same checks
 as `zarvan studio validate`: unknown components, wrong field types, and — when the
 project declares its sprite sheets — sprites and atlases that do not exist. Clicking a
-problem selects the entity it is about.
+problem selects the entity it is about. In the project-wide Problems panel, choosing an
+issue opens its level or graph and selects its entity or node when the diagnostic has one. Schema
+findings also scroll the inspector to the affected component and field.
 
 ### Sharing a project folder
 
@@ -74,8 +196,10 @@ the time). If someone else holds it you get a banner, saving is switched off so 
 the other's work, and you can **Take over** (when their editor crashed). A lock older than two
 hours counts as abandoned. `zarvan studio lock` / `unlock` do the same from the command line.
 
-If someone saves the level while you have it open, the studio notices within a couple of seconds: with no unsaved edits it
-reloads and tells you; with unsaved edits it asks whether to reload (dropping yours) or keep them.
+If a level is saved while you have it open, Studio notices within a couple of seconds: with no
+unsaved edits it reloads and tells you; with unsaved edits, saving is disabled until you reload
+the disk version or explicitly keep your edits. Other open project files, graphs, and clips follow
+the same conflict rule; a warning appears on their tab, and a clean document reloads automatically.
 
 The lock is advisory (nothing stops a tool that ignores it) and meant for shared folders. With
 git, use `studio merge` as a merge driver instead (see the [CLI reference](../reference/cli.md)),
@@ -96,8 +220,8 @@ Sprite sheets are *declared* in `assets/studio_atlases.json`:
 Undeclared sheets are still listed, but they are not offered in the sprite picker and
 levels are not checked against them.
 
-**Brushes** (the panel under the entity palette) are reusable across levels and are saved in
-`assets/studio_brushes.json`:
+**Brushes** (opened from the layer icon beside the tool picker) are reusable across
+levels and are saved in `assets/studio_brushes.json`:
 
 - **New tile brush** asks for a name and a pattern: one row per line, ids separated by spaces
   or commas, `_` to leave a cell alone, `0` to erase. Clicking a brush switches to the stamp
@@ -119,8 +243,14 @@ problems.
 
 ## Play-test
 
-The play button in the level editor switches to a **Preview** that runs the level in the engine,
-inside the studio, using the platformer systems. Arrow keys or A/D move, Space or W jumps, and
+Choose **Preview** in the level action bar or lower dock to run the level in the engine,
+inside the studio, using the platformer systems and the same `EngineView` renderer as a game.
+It reads `assets/game_config.json` for the world size, background, frame cap, fixed step, lighting,
+and debug overlays, and pauses with the app when `pauseOnBackground` is enabled.
+Studio hosts can register a Preview extension to supply game-specific camera, viewport, and
+per-tick scene behavior. When the preview widget is reused for a different project, it
+reloads that project's configuration and sprite atlases before rendering the new level.
+Arrow keys or A/D move, Space or W jumps, and
 on-screen buttons do the same. **Fit width** scales the whole level into view, **Textures** draws
 declared sprite sheets, and **Profiler** shows live simulation timings: the step cost, the entity
 count, a sparkline of recent step times and the slowest systems. Pressing play always rebuilds
@@ -133,11 +263,20 @@ project's own game as a separate process on the level you are editing, saved or 
 writes the level to `assets/levels/playtest.level.json` (never listed as one of your levels) and
 runs `flutter run -d macos` with `--dart-define=PLAYTEST_LEVEL=...` and
 `--dart-define=ASSET_DIR=<project>/assets`. The game's output goes to `.studio/playtest.log`.
+The toolbar and level tab show when launch is starting, running, stopping, stopped, exited,
+or has failed.
+**Stop game** asks Flutter to quit the app first, then force-stops Flutter if it does not exit
+promptly.
 
 The generated game template reads the level from disk in this mode and **restarts its scene when
 the level file is saved**, so you can leave the game running while you edit. A game not built from
 the template needs to do the same (`AssetHotReloader` and `CallbackAssetHandler` in
 `zarvan_flutter`). The device is `macos` for now, and `flutter` must be on the PATH of the app.
+The level toolbar exposes **Play-test output** and **Play-test diagnostics** as output arrives.
+Compiler locations and Dart runtime stack frames from the project package can be opened at their
+source line. The diagnostics list also shows recognized unhandled exception and compiler error
+summaries when a message has no file location; the complete stdout and stderr transcript remains in
+`.studio/playtest.log`.
 
 ## Code editor
 
@@ -164,9 +303,19 @@ Per-user settings live outside any project, in `~/.zarvan/`:
     Actions are `save`, `find`, `replace` and `searchProject`. `mod` means Command on macOS
     and Control elsewhere; `cmd`, `ctrl`, `alt` and `shift` can be combined with a letter or
     digit. A binding that cannot be read just turns that shortcut off.
+- **Default project folder** — choose a directory used to prefill the Create Project wizard.
+- **ZARVAN CLI executable** — optionally set the full path used by Create Project.
+- **Flutter SDK** — optionally pin the SDK folder used by Create Project, Get Packages, and
+  terminal commands. Without a pinned path Studio searches the project FVM SDK, common install
+  folders, `FLUTTER_ROOT`, and Flutter's `bin` on `PATH`; it adds the selected `bin` folder to
+  child command `PATH`.
+- **Appearance** — choose System, Dark, or Light theme. Changes apply after saving.
 - **Language** — `locale` above, plus `locales/<code>.json` containing `{"key": "text"}`.
   Keys are the ones in `StudioStrings` (`packages/zarvan_studio/lib/src/prefs/strings.dart`);
   anything not translated stays English. Only the project window is translatable so far.
+- **Shortcut validation** — unsupported bindings and conflicts are shown beside their fields.
+  A changed invalid shortcut must be corrected before saving; existing invalid bindings do not
+  prevent unrelated settings from being saved.
 
 ## Updates and downloads
 

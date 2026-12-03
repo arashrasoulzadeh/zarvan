@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 /// What `flutter pub get` printed and how it ended.
@@ -34,28 +35,62 @@ Future<PubGetResult> runPubGet(
       start ??
       (exe, args, {required workingDirectory}) =>
           Process.start(exe, args, workingDirectory: workingDirectory);
+  final windowsCommand =
+      Platform.isWindows &&
+      !flutter.toLowerCase().endsWith('.exe') &&
+      !flutter.toLowerCase().endsWith('.com');
+  final executable = windowsCommand ? 'cmd.exe' : flutter;
+  final arguments = windowsCommand
+      ? ['/d', '/c', flutter, 'pub', 'get']
+      : ['pub', 'get'];
   final Process process;
   try {
-    process = await starter(flutter, [
-      'pub',
-      'get',
-    ], workingDirectory: projectRoot);
+    process = await starter(
+      executable,
+      arguments,
+      workingDirectory: projectRoot,
+    );
   } on Object catch (e) {
     return PubGetResult(-1, 'Could not run "$flutter pub get": $e');
   }
   final out = StringBuffer();
   final subs = [
-    process.stdout.listen((d) => out.write(String.fromCharCodes(d))),
-    process.stderr.listen((d) => out.write(String.fromCharCodes(d))),
+    process.stdout
+        .transform(const Utf8Decoder(allowMalformed: true))
+        .listen(out.write),
+    process.stderr
+        .transform(const Utf8Decoder(allowMalformed: true))
+        .listen(out.write),
   ];
+  Future<void> drainStreams() async {
+    try {
+      await Future.wait([
+        for (final subscription in subs)
+          subscription.asFuture<void>().catchError((_) {}),
+      ]).timeout(const Duration(seconds: 2));
+    } on TimeoutException {
+      await Future.wait([
+        for (final subscription in subs)
+          subscription.cancel().catchError((_) {}),
+      ]);
+    }
+  }
+
   try {
     final code = await process.exitCode.timeout(timeout);
-    await Future.wait([
-      for (final s in subs) s.asFuture<void>().catchError((_) {}),
-    ]);
+    await drainStreams();
     return PubGetResult(code, out.toString());
   } on TimeoutException {
     process.kill();
+    try {
+      await process.exitCode.timeout(const Duration(seconds: 2));
+      await drainStreams();
+    } on TimeoutException {
+      await Future.wait([
+        for (final subscription in subs)
+          subscription.cancel().catchError((_) {}),
+      ]);
+    }
     return PubGetResult(
       -1,
       '$out\nTimed out after ${timeout.inMinutes} minutes.',

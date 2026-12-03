@@ -1,9 +1,9 @@
 import 'dart:ui';
 
 import 'package:zarvan_core/zarvan_core.dart';
-import 'package:zarvan_schema/zarvan_schema.dart';
 
 import '../assets/asset_references.dart';
+import '../plugins/studio_plugins.dart';
 import 'level_geometry.dart';
 
 /// What a pointer gesture does on the canvas. Each tool turns input into
@@ -48,6 +48,32 @@ class LevelEditor {
   bool showTiles = true;
   bool showEntities = true;
 
+  /// Entity visibility and locks are editor-only scene state; they never alter
+  /// the saved level JSON. Hidden entities cannot be picked on the canvas.
+  final Set<LevelEntity> _hiddenEntities = {};
+  final Set<LevelEntity> _lockedEntities = {};
+
+  bool isEntityVisible(LevelEntity entity) => !_hiddenEntities.contains(entity);
+
+  bool isEntityLocked(LevelEntity entity) => _lockedEntities.contains(entity);
+
+  void setEntityVisible(LevelEntity entity, bool visible) {
+    if (visible) {
+      _hiddenEntities.remove(entity);
+    } else {
+      _hiddenEntities.add(entity);
+      if (identical(selected, entity)) selected = null;
+    }
+  }
+
+  void setEntityLocked(LevelEntity entity, bool locked) {
+    if (locked) {
+      _lockedEntities.add(entity);
+    } else {
+      _lockedEntities.remove(entity);
+    }
+  }
+
   /// [point] moved to the nearest grid intersection when snapping is on, otherwise
   /// unchanged. Used for placing and for where a move lands.
   Offset snapped(Offset point) {
@@ -82,9 +108,9 @@ class LevelEditor {
   /// comparison. Undoing back to this state is therefore clean again.
   String _savedText;
 
-  LevelEditor(this.document)
+  LevelEditor(this.document, {LevelDocument? savedDocument})
     : history = CommandHistory(document),
-      _savedText = encodeLevelJson(document.toJson());
+      _savedText = encodeLevelJson((savedDocument ?? document).toJson());
 
   /// Whether the level differs from its last saved state.
   bool get isDirty => encodeLevelJson(document.toJson()) != _savedText;
@@ -184,8 +210,22 @@ class LevelEditor {
   // --- tools --------------------------------------------------------------
 
   LevelEntity? _entityAt(Offset point) {
-    final index = geometry.entityAt(point);
-    return index == null ? null : document.entities[index];
+    if (!showEntities) return null;
+    final positions = geometry.entityPositions;
+    int? nearestIndex;
+    var nearestDistance = double.infinity;
+    for (final entry in positions.entries) {
+      final entity = document.entities[entry.key];
+      if (_hiddenEntities.contains(entity) || _lockedEntities.contains(entity)) {
+        continue;
+      }
+      final distance = (entry.value - point).distance;
+      if (distance <= 12 && distance < nearestDistance) {
+        nearestIndex = entry.key;
+        nearestDistance = distance;
+      }
+    }
+    return nearestIndex == null ? null : document.entities[nearestIndex];
   }
 
   void _placeAt(Offset at) {
@@ -195,7 +235,7 @@ class LevelEditor {
     };
     final pending = pendingComponent;
     if (pending != null && pending != 'position') {
-      final schema = allComponentSchemas[pending];
+      final schema = StudioPlugins.schemas[pending];
       if (schema != null) components[pending] = Map.of(schema.template);
     }
     final entity = LevelEntity(components: components);
@@ -299,7 +339,7 @@ class LevelEditor {
   /// Every problem in the level as it is right now, from the same validator the
   /// CLI runs, so the panel and `zarvan studio validate` agree.
   List<LevelIssue> get issues => [
-    ...LevelValidator.forSchemas(allComponentSchemas).validate(document),
+    ...LevelValidator.forSchemas(StudioPlugins.schemas).validate(document),
     ...checkAssetReferences(document, atlasRegions),
   ];
 

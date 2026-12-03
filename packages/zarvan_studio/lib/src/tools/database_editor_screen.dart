@@ -227,8 +227,9 @@ class _DatabaseEditorScreenState extends State<DatabaseEditorScreen> {
   void commitDocument() {
     try {
       final decoded = jsonDecode(json.text);
-      if (decoded is! Map)
+      if (decoded is! Map) {
         throw const FormatException('A document must be a JSON object.');
+      }
       final value = Map<String, dynamic>.from(decoded);
       if (quizContentFormat) {
         final id = value['_id'] ?? value['id'] ?? selectedId;
@@ -241,19 +242,21 @@ class _DatabaseEditorScreenState extends State<DatabaseEditorScreen> {
         value['id'] = id;
         value['_id'] = id;
       }
-      if (value['_id'] is! String || (value['_id'] as String).trim().isEmpty)
+      if (value['_id'] is! String || (value['_id'] as String).trim().isEmpty) {
         throw const FormatException(
           'Document must have a non-empty string _id.',
         );
+      }
       final rows = snapshot!['collections'][collection] as List;
       final index = rows.indexWhere((e) => e is Map && e['_id'] == selectedId);
       final duplicate = rows.any(
         (e) => e is Map && e['_id'] == value['_id'] && e['_id'] != selectedId,
       );
-      if (duplicate)
+      if (duplicate) {
         throw const FormatException(
           'That _id already exists in this collection.',
         );
+      }
       if (index < 0) {
         rows.add(Map<String, dynamic>.from(value));
       } else {
@@ -310,8 +313,9 @@ class _DatabaseEditorScreenState extends State<DatabaseEditorScreen> {
     nameController.dispose();
     if (name == null ||
         name.isEmpty ||
-        snapshot!['collections'].containsKey(name))
+        snapshot!['collections'].containsKey(name)) {
       return;
+    }
     setState(() {
       snapshot!['collections'][name] = [];
       collection = name;
@@ -861,9 +865,11 @@ class _DatabaseEditorScreenState extends State<DatabaseEditorScreen> {
     } on FormatException {
       return const Center(child: Text('Fix the JSON before viewing fields.'));
     }
-    if (doc == null || doc!.isEmpty)
+    final document = doc;
+    if (document == null || document.isEmpty) {
       return const Center(child: Text('No fields yet.'));
-    final fields = doc!.entries.toList()
+    }
+    final fields = document.entries.toList()
       ..sort((a, b) => a.key.compareTo(b.key));
     return DecoratedBox(
       decoration: BoxDecoration(

@@ -2,14 +2,14 @@ import 'dart:io';
 
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
 import 'package:zarvan_ui/zarvan_ui.dart';
 
 import '../bootstrap/bootstrap_screen.dart';
 import '../bootstrap/update_config.dart';
 import '../prefs/recent_projects.dart';
-import '../prefs/shortcuts.dart'
-    show loadLocale, studioLocalesDir, studioPrefsFile;
+import '../prefs/shortcuts.dart' show loadLocale, studioPrefsFile;
 import '../prefs/studio_preferences.dart';
 import '../prefs/strings.dart';
 import '../tools/documentation_screen.dart';
@@ -18,10 +18,10 @@ import 'git_status.dart';
 import 'create_project.dart';
 import 'project_screen.dart';
 import 'studio_project.dart';
+import 'studio_desktop_windows.dart';
+import 'studio_tool_paths.dart';
 
-/// Asks for a game project folder and opens it. Takes a typed path for now: a
-/// native folder picker needs a plugin, which is added once package access is
-/// available.
+/// Opens a game project from a typed path, native folder picker, or recent list.
 class ProjectOpenScreen extends StatefulWidget {
   /// Called with the project once it opens. The app passes [openProject];
   /// tests pass their own.
@@ -56,10 +56,35 @@ class ProjectOpenScreen extends StatefulWidget {
 
   /// Opens the project's level list. Shared by the app and tests that don't
   /// need to override it.
-  static void openProject(BuildContext context, StudioProject project) {
+  static Future<void> openProject(
+    BuildContext context,
+    StudioProject project, {
+    VoidCallback? onOpenTools,
+    File? prefsFile,
+  }) async {
+    if (await StudioDesktopWindows.openProject(project)) return;
+    if (!context.mounted) return;
     Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => ProjectScreen(project: project, gitRunner: runGit),
+        builder: (_) => ProjectScreen(
+          project: project,
+          prefsFile: prefsFile,
+          gitRunner: runGit,
+          onFocusHome: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => ProjectOpenScreen(
+                prefsFile: prefsFile,
+                onOpened: (homeContext, nextProject) => openProject(
+                  homeContext,
+                  nextProject,
+                  onOpenTools: onOpenTools,
+                  prefsFile: prefsFile,
+                ),
+                onOpenTools: onOpenTools,
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -96,7 +121,8 @@ class _ProjectOpenScreenState extends State<ProjectOpenScreen> {
 
   Future<void> _openFolderPicker() async {
     final folder = await getDirectoryPath();
-    if (folder != null) _open(folder);
+    if (!mounted || folder == null) return;
+    _open(folder);
   }
 
   /// Opens the updates window, or says why it cannot: with no server and key configured the
@@ -157,10 +183,22 @@ class _ProjectOpenScreenState extends State<ProjectOpenScreen> {
   }
 
   Future<void> _showCreateProject() async {
+    final toolPaths = StudioToolPaths.fromPreferences(_prefs);
+    Future<CreateProjectResult> createConfiguredProject({
+      required String name,
+      required String template,
+      required String outputDirectory,
+    }) => runCreateProject(
+      name: name,
+      template: template,
+      outputDirectory: outputDirectory,
+      executable: toolPaths.zarvanCli ?? 'zarvan',
+      environment: toolPaths.processEnvironment,
+    );
     final createdPath = await showDialog<String>(
       context: context,
       builder: (context) => _CreateProjectDialog(
-        createProject: widget.createProject ?? runCreateProject,
+        createProject: widget.createProject ?? createConfiguredProject,
         initialDirectory: _defaultProjectDirectory,
       ),
     );
@@ -335,20 +373,17 @@ class _ProjectOpenScreenState extends State<ProjectOpenScreen> {
       ),
       child: Row(
         children: [
-          SizedBox(
-            width: 390,
-            child: TextField(
+          Expanded(
+            child: ui.textField(
               key: const Key('project-path'),
               controller: _path,
+              hintText: 'Search recent projects or enter a folder path…',
+              prefixIcon: Icons.search,
               onChanged: (value) =>
                   setState(() => _query = value.trim().toLowerCase()),
               onSubmitted: (value) {
                 if (value.trim().isNotEmpty) _open(value.trim());
               },
-              decoration: const InputDecoration(
-                hintText: 'Search projects and templates…',
-                prefixIcon: Icon(Icons.search),
-              ),
             ),
           ),
           const SizedBox(width: 8),
@@ -411,56 +446,68 @@ class _ProjectOpenScreenState extends State<ProjectOpenScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          'GOOD TO SEE YOU HERE',
-          style: Theme.of(context).textTheme.labelLarge?.copyWith(
-            color: palette.accent,
-            letterSpacing: 1.1,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        const SizedBox(height: 8),
-        Text(
-          title,
-          style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-            fontWeight: FontWeight.w800,
-            letterSpacing: -0.8,
-          ),
-        ),
-        const SizedBox(height: 14),
         LayoutBuilder(
           builder: (context, constraints) {
-            final compact = constraints.maxWidth < 620;
-            final create = _actionCard(
-              context,
-              title: 'New project',
-              icon: Icons.add,
-              onPressed: _showCreateProject,
-              preview: const _WorldPreview(variant: 0),
-              highlight: true,
-              key: const Key('create-project'),
-            );
-            final open = _actionCard(
-              context,
-              title: 'Open project',
-              icon: Icons.folder_open_outlined,
-              onPressed: () =>
-                  _path.text.trim().isEmpty ? _openFolderPicker() : _open(),
-              preview: const _FolderPreview(),
-              key: const Key('open-project'),
-            );
-            if (compact) {
-              return Column(
-                children: [create, const SizedBox(height: 14), open],
-              );
-            }
-            return Row(
+            final heading = Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Expanded(child: create),
-                const SizedBox(width: 16),
-                Expanded(child: open),
+                Text(
+                  'GOOD TO SEE YOU HERE',
+                  style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                    color: palette.accent,
+                    letterSpacing: 1,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 5),
+                Text(
+                  title,
+                  style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.5,
+                  ),
+                ),
               ],
             );
+            final actions = Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                KeyedSubtree(
+                  key: const Key('create-project'),
+                  child: ui.button(
+                    variant: ZarvanActionVariant.primary,
+                    icon: Icons.add,
+                    onPressed: _showCreateProject,
+                    child: const Text('New project'),
+                  ),
+                ),
+                KeyedSubtree(
+                  key: const Key('open-project'),
+                  child: ui.button(
+                    variant: ZarvanActionVariant.secondary,
+                    icon: Icons.folder_open_outlined,
+                    onPressed: () => _path.text.trim().isEmpty
+                        ? _openFolderPicker()
+                        : _open(),
+                    child: const Text('Open project'),
+                  ),
+                ),
+              ],
+            );
+            return constraints.maxWidth < 760
+                ? Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [heading, const SizedBox(height: 12), actions],
+                  )
+                : Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      Expanded(child: heading),
+                      const SizedBox(width: 20),
+                      actions,
+                    ],
+                  );
           },
         ),
         if (_error != null) ...[
@@ -495,22 +542,19 @@ class _ProjectOpenScreenState extends State<ProjectOpenScreen> {
                   child: const Text('View all'),
                 ),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 8),
         if (recent.isEmpty)
           SizedBox(
             key: const Key('project-entry-empty'),
-            height: 148,
-            child: ui.surface(
-              padding: const EdgeInsets.all(18),
-              child: _emptyProjects(context),
-            ),
+            height: 96,
+            child: _emptyProjects(context),
           )
         else
           LayoutBuilder(
             builder: (context, constraints) {
               final displayRecent = _activeSection == 'Projects'
                   ? recent
-                  : recent.take(3).toList();
+                  : recent.take(6).toList();
               final columns = constraints.maxWidth >= 900
                   ? 3
                   : constraints.maxWidth >= 590
@@ -525,171 +569,94 @@ class _ProjectOpenScreenState extends State<ProjectOpenScreen> {
                   crossAxisCount: columns,
                   crossAxisSpacing: 12,
                   mainAxisSpacing: 12,
-                  mainAxisExtent: 166,
+                  mainAxisExtent: 92,
                 ),
                 itemBuilder: (context, index) =>
                     _recentCard(context, displayRecent[index], index),
               );
             },
           ),
-        const SizedBox(height: 18),
-        _quickStartStrip(context),
         const SizedBox(height: 12),
       ],
-    );
-  }
-
-  Widget _actionCard(
-    BuildContext context, {
-    required String title,
-    required IconData icon,
-    required VoidCallback onPressed,
-    required Widget preview,
-    bool highlight = false,
-    Key? key,
-  }) {
-    final ui = context.zarvanUi;
-    final palette = ZarvanDesktopPalette.of(context);
-    return ui.surface(
-      padding: EdgeInsets.zero,
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          key: key,
-          onTap: onPressed,
-          borderRadius: BorderRadius.circular(9),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              SizedBox(
-                height: 108,
-                child: ClipRRect(
-                  borderRadius: const BorderRadius.vertical(
-                    top: Radius.circular(9),
-                  ),
-                  child: preview,
-                ),
-              ),
-              Container(
-                height: 48,
-                padding: const EdgeInsets.symmetric(horizontal: 14),
-                decoration: BoxDecoration(
-                  color: palette.elevated.withValues(alpha: .55),
-                  border: Border(
-                    top: BorderSide(
-                      color: highlight ? palette.success : palette.border,
-                      width: highlight ? 1.5 : 1,
-                    ),
-                  ),
-                ),
-                child: Row(
-                  children: [
-                    Icon(
-                      icon,
-                      color: highlight ? palette.success : palette.accent,
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Text(
-                        title,
-                        style: Theme.of(context).textTheme.titleMedium
-                            ?.copyWith(fontWeight: FontWeight.w700),
-                      ),
-                    ),
-                    Icon(
-                      Icons.arrow_forward,
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
     );
   }
 
   Widget _recentCard(BuildContext context, String path, int index) {
     final ui = context.zarvanUi;
     final exists = Directory(path).existsSync();
-    return Stack(
-      children: [
-        Positioned.fill(
-          child: GestureDetector(
-            key: Key('recent-$index'),
-            onTap: () => _open(path),
-            child: ui.surface(
-              padding: EdgeInsets.zero,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Expanded(
-                    child: ClipRRect(
-                      borderRadius: const BorderRadius.vertical(
-                        top: Radius.circular(8),
+    final theme = Theme.of(context);
+    final palette = ZarvanDesktopPalette.of(context);
+    return Tooltip(
+      message: path,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          key: Key('recent-$index'),
+          borderRadius: BorderRadius.circular(10),
+          onTap: () => _open(path),
+          child: ui.surface(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            child: Row(
+              children: [
+                Container(
+                  width: 38,
+                  height: 38,
+                  decoration: BoxDecoration(
+                    color: (exists ? palette.accent : theme.colorScheme.error)
+                        .withValues(alpha: .14),
+                    borderRadius: BorderRadius.circular(9),
+                  ),
+                  child: Icon(
+                    exists ? Icons.folder_outlined : Icons.folder_off_outlined,
+                    size: 19,
+                    color: exists ? palette.accent : theme.colorScheme.error,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        p.basename(path),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
-                      child: _WorldPreview(variant: index + 1),
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                p.basename(path),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: Theme.of(context).textTheme.titleSmall
-                                    ?.copyWith(fontWeight: FontWeight.w700),
+                      const SizedBox(height: 3),
+                      Text(
+                        exists
+                            ? path
+                            : StudioStrings.t(
+                                'project_open_screen.missing_folder',
                               ),
-                              const SizedBox(height: 4),
-                              Text(
-                                exists
-                                    ? path
-                                    : '${StudioStrings.t('project_open_screen.missing_folder')} · $path',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: Theme.of(context).textTheme.bodySmall
-                                    ?.copyWith(
-                                      color: Theme.of(
-                                        context,
-                                      ).colorScheme.onSurfaceVariant,
-                                    ),
-                              ),
-                            ],
-                          ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
                         ),
-                        const SizedBox(width: 8),
-                        Icon(
-                          Icons.schedule,
-                          size: 14,
-                          color: Theme.of(context).colorScheme.onSurfaceVariant,
-                        ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
-                ],
-              ),
+                ),
+                KeyedSubtree(
+                  key: Key('remove-recent-$index'),
+                  child: context.zarvanUi.iconButton(
+                    tooltip: StudioStrings.t(
+                      'project_open_screen.remove_recent',
+                    ),
+                    onPressed: () => _forget(path),
+                    icon: Icons.close,
+                  ),
+                ),
+              ],
             ),
           ),
         ),
-        Positioned(
-          right: 6,
-          bottom: 8,
-          child: IconButton(
-            key: Key('remove-recent-$index'),
-            tooltip: StudioStrings.t('project_open_screen.remove_recent'),
-            onPressed: () => _forget(path),
-            icon: const Icon(Icons.more_horiz, size: 19),
-            visualDensity: VisualDensity.compact,
-          ),
-        ),
-      ],
+      ),
     );
   }
 
@@ -724,62 +691,6 @@ class _ProjectOpenScreenState extends State<ProjectOpenScreen> {
       ),
     ],
   );
-
-  Widget _quickStartStrip(BuildContext context) {
-    return context.zarvanUi.surface(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final steps = const [
-            _QuickStartCompactStep(number: '1', title: 'Create a project'),
-            _QuickStartCompactStep(number: '2', title: 'Add game content'),
-            _QuickStartCompactStep(number: '3', title: 'Play and iterate'),
-          ];
-          if (constraints.maxWidth < 720) {
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    const Expanded(
-                      child: Text(
-                        'Quick start',
-                        style: TextStyle(fontWeight: FontWeight.w700),
-                      ),
-                    ),
-                    TextButton.icon(
-                      onPressed: _showCreateProject,
-                      icon: const Icon(Icons.layers_outlined, size: 17),
-                      label: const Text('Templates'),
-                    ),
-                  ],
-                ),
-                Wrap(spacing: 16, runSpacing: 8, children: steps),
-              ],
-            );
-          }
-          return Row(
-            children: [
-              const Text(
-                'QUICK START',
-                style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800),
-              ),
-              const SizedBox(width: 18),
-              for (final step in steps) ...[
-                Expanded(child: step),
-                const SizedBox(width: 12),
-              ],
-              TextButton.icon(
-                onPressed: _showCreateProject,
-                icon: const Icon(Icons.layers_outlined, size: 17),
-                label: const Text('Templates'),
-              ),
-            ],
-          );
-        },
-      ),
-    );
-  }
 }
 
 class _StudioBrand extends StatelessWidget {
@@ -788,216 +699,30 @@ class _StudioBrand extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Row(
     children: [
-      Container(
-        width: 36,
-        height: 36,
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(8),
-          gradient: const LinearGradient(
-            colors: [Color(0xffa292ff), Color(0xff81f0c4)],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-          ),
-        ),
-        child: const Icon(
-          Icons.change_history,
-          color: Color(0xff11131a),
-          size: 26,
+      Image.asset(
+        'assets/branding/zarvan_logo.png',
+        package: 'zarvan_flutter',
+        width: 38,
+        height: 38,
+        filterQuality: FilterQuality.high,
+        errorBuilder: (_, _, _) => Icon(
+          Icons.diamond_outlined,
+          color: Theme.of(context).colorScheme.primary,
+          size: 30,
         ),
       ),
       const SizedBox(width: 10),
       const Text(
-        'ZARVAN\nSTUDIO',
+        'ZARVAN',
         style: TextStyle(
-          fontSize: 15,
-          height: 1.05,
+          fontSize: 16,
+          height: 1,
           fontWeight: FontWeight.w800,
-          letterSpacing: .7,
+          letterSpacing: 1,
         ),
       ),
     ],
   );
-}
-
-class _QuickStartCompactStep extends StatelessWidget {
-  const _QuickStartCompactStep({required this.number, required this.title});
-
-  final String number;
-  final String title;
-
-  @override
-  Widget build(BuildContext context) => Row(
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      Container(
-        width: 22,
-        height: 22,
-        decoration: BoxDecoration(
-          color: ZarvanDesktopPalette.of(context).success,
-          shape: BoxShape.circle,
-        ),
-        alignment: Alignment.center,
-        child: Text(
-          number,
-          style: const TextStyle(
-            color: Color(0xff11131a),
-            fontSize: 11,
-            fontWeight: FontWeight.w800,
-          ),
-        ),
-      ),
-      const SizedBox(width: 8),
-      Text(title, style: Theme.of(context).textTheme.labelMedium),
-    ],
-  );
-}
-
-class _FolderPreview extends StatelessWidget {
-  const _FolderPreview();
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = ZarvanDesktopPalette.of(context);
-    return ColoredBox(
-      color: palette.canvas,
-      child: Center(
-        child: Icon(
-          Icons.folder_copy_outlined,
-          size: 88,
-          color: palette.accent.withValues(alpha: .85),
-        ),
-      ),
-    );
-  }
-}
-
-class _WorldPreview extends StatelessWidget {
-  const _WorldPreview({required this.variant});
-  final int variant;
-
-  @override
-  Widget build(BuildContext context) => CustomPaint(
-    painter: _WorldPainter(variant),
-    child: const SizedBox.expand(),
-  );
-}
-
-class _WorldPainter extends CustomPainter {
-  _WorldPainter(this.variant);
-  final int variant;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final palettes = [
-      [
-        const Color(0xff162f60),
-        const Color(0xff9a7bda),
-        const Color(0xff83ebbf),
-      ],
-      [
-        const Color(0xff20244f),
-        const Color(0xff9b78de),
-        const Color(0xffffc870),
-      ],
-      [
-        const Color(0xff25563c),
-        const Color(0xff7fbf66),
-        const Color(0xffe5bf61),
-      ],
-      [
-        const Color(0xff111e42),
-        const Color(0xffec4bd9),
-        const Color(0xff81f0c4),
-      ],
-    ];
-    final colors = palettes[variant % palettes.length];
-    final rect = Offset.zero & size;
-    canvas.drawRect(
-      rect,
-      Paint()
-        ..shader = LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [colors[0], Color.lerp(colors[0], colors[1], .55)!],
-        ).createShader(rect),
-    );
-    final stars = Paint()..color = Colors.white.withValues(alpha: .72);
-    for (var i = 0; i < 28; i++) {
-      final x = (i * 67 % 997) / 997 * size.width;
-      final y = (i * 43 % 541) / 541 * size.height * .62;
-      canvas.drawCircle(Offset(x, y), i % 5 == 0 ? 1.8 : 1, stars);
-    }
-    canvas.drawCircle(
-      Offset(size.width * .77, size.height * .28),
-      size.height * .17,
-      Paint()..color = const Color(0xffffe2bc).withValues(alpha: .9),
-    );
-    final far = Path()
-      ..moveTo(0, size.height * .68)
-      ..lineTo(size.width * .2, size.height * .48)
-      ..lineTo(size.width * .35, size.height * .62)
-      ..lineTo(size.width * .58, size.height * .43)
-      ..lineTo(size.width * .74, size.height * .61)
-      ..lineTo(size.width, size.height * .44)
-      ..lineTo(size.width, size.height)
-      ..lineTo(0, size.height)
-      ..close();
-    canvas.drawPath(
-      far,
-      Paint()..color = Color.lerp(colors[0], colors[1], .4)!,
-    );
-    final ground = Path()
-      ..moveTo(0, size.height * .77)
-      ..lineTo(size.width * .16, size.height * .71)
-      ..lineTo(size.width * .56, size.height * .76)
-      ..lineTo(size.width * .72, size.height * .69)
-      ..lineTo(size.width, size.height * .74)
-      ..lineTo(size.width, size.height)
-      ..lineTo(0, size.height)
-      ..close();
-    canvas.drawPath(
-      ground,
-      Paint()..color = Color.lerp(colors[2], const Color(0xff1e2842), .2)!,
-    );
-    final grass = Paint()..color = colors[2];
-    for (var i = 0; i < 22; i++) {
-      final x = i / 21 * size.width;
-      final y = size.height * (.73 + (i % 3) * .012);
-      canvas.drawRect(
-        Rect.fromLTWH(x, y, size.width * .018, size.height * .06),
-        grass,
-      );
-    }
-    final player = Rect.fromLTWH(
-      size.width * .26,
-      size.height * .52,
-      size.width * .036,
-      size.height * .2,
-    );
-    canvas.drawRect(player, Paint()..color = const Color(0xff182038));
-    canvas.drawRect(
-      Rect.fromLTWH(
-        player.left + 2,
-        player.top + 2,
-        player.width - 4,
-        player.height * .48,
-      ),
-      Paint()..color = const Color(0xffffc1a8),
-    );
-    canvas.drawRect(
-      Rect.fromLTWH(
-        player.left,
-        player.top + player.height * .53,
-        player.width,
-        player.height * .47,
-      ),
-      Paint()..color = colors[1],
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant _WorldPainter oldDelegate) =>
-      oldDelegate.variant != variant;
 }
 
 class _CreateProjectDialog extends StatefulWidget {
@@ -1027,6 +752,8 @@ class _CreateProjectDialogState extends State<_CreateProjectDialog> {
   String _template = 'default_game';
   String? _error;
   bool _creating = false;
+  bool _cliMissing = false;
+  bool _installCommandCopied = false;
 
   @override
   void dispose() {
@@ -1037,7 +764,8 @@ class _CreateProjectDialogState extends State<_CreateProjectDialog> {
 
   Future<void> _browse() async {
     final directory = await getDirectoryPath();
-    if (directory != null) setState(() => _directory.text = directory);
+    if (!mounted || directory == null) return;
+    setState(() => _directory.text = directory);
   }
 
   Future<void> _create() async {
@@ -1059,12 +787,24 @@ class _CreateProjectDialogState extends State<_CreateProjectDialog> {
     setState(() {
       _creating = true;
       _error = null;
+      _cliMissing = false;
+      _installCommandCopied = false;
     });
-    final result = await widget.createProject(
-      name: name,
-      template: _template,
-      outputDirectory: outputDirectory,
-    );
+    late final CreateProjectResult result;
+    try {
+      result = await widget.createProject(
+        name: name,
+        template: _template,
+        outputDirectory: outputDirectory,
+      );
+    } on Object catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _creating = false;
+        _error = 'Project creation failed: $error';
+      });
+      return;
+    }
     if (!mounted) return;
     if (result.succeeded) {
       Navigator.of(context).pop(p.join(outputDirectory, name));
@@ -1072,6 +812,7 @@ class _CreateProjectDialogState extends State<_CreateProjectDialog> {
     }
     setState(() {
       _creating = false;
+      _cliMissing = result.cliNotFound;
       _error = result.output.isEmpty
           ? StudioStrings.t('project_open_screen.create_failed')
           : result.output;
@@ -1079,94 +820,154 @@ class _CreateProjectDialogState extends State<_CreateProjectDialog> {
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
-    key: const Key('create-project-dialog'),
-    title: Text(StudioStrings.t('project_open_screen.create_project')),
-    content: SizedBox(
-      width: 480,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          TextField(
-            key: const Key('new-project-name'),
-            controller: _name,
-            enabled: !_creating,
-            decoration: InputDecoration(
-              labelText: StudioStrings.t('project_open_screen.project_name'),
+  Widget build(BuildContext context) {
+    final ui = context.zarvanUi;
+    return AlertDialog(
+      key: const Key('create-project-dialog'),
+      title: Text(StudioStrings.t('project_open_screen.create_project')),
+      content: SizedBox(
+        width: 480,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            ui.textField(
+              key: const Key('new-project-name'),
+              controller: _name,
               hintText: 'my_game',
+              labelText: StudioStrings.t('project_open_screen.project_name'),
+              enabled: !_creating,
             ),
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            key: const Key('new-project-directory'),
-            controller: _directory,
-            enabled: !_creating,
-            decoration: InputDecoration(
-              labelText: StudioStrings.t('project_open_screen.parent_folder'),
-              suffixIcon: IconButton(
-                tooltip: StudioStrings.t('project_open_screen.browse'),
-                onPressed: _creating ? null : _browse,
-                icon: const Icon(Icons.folder_open),
-              ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: ui.textField(
+                    key: const Key('new-project-directory'),
+                    controller: _directory,
+                    hintText: '',
+                    labelText: StudioStrings.t(
+                      'project_open_screen.parent_folder',
+                    ),
+                    enabled: !_creating,
+                  ),
+                ),
+                ui.iconButton(
+                  tooltip: StudioStrings.t('project_open_screen.browse'),
+                  onPressed: _creating ? null : _browse,
+                  icon: Icons.folder_open,
+                ),
+              ],
             ),
-          ),
-          const SizedBox(height: 12),
-          DropdownButtonFormField<String>(
-            key: const Key('new-project-template'),
-            initialValue: _template,
-            decoration: InputDecoration(
-              labelText: StudioStrings.t('project_open_screen.starter'),
+            const SizedBox(height: 12),
+            ui.select<String>(
+              key: const Key('new-project-template'),
+              value: _template,
+              label: StudioStrings.t('project_open_screen.starter'),
+              enabled: !_creating,
+              options: const [
+                ZarvanOption<String>(
+                  value: 'default_game',
+                  label: 'Platformer',
+                ),
+                ZarvanOption<String>(value: 'topdown_game', label: 'Top-down'),
+                ZarvanOption<String>(value: 'strategy_game', label: 'Strategy'),
+                ZarvanOption<String>(value: 'idle_game', label: 'Idle game'),
+              ],
+              onChanged: (value) {
+                if (value != null) setState(() => _template = value);
+              },
             ),
-            items: const [
-              DropdownMenuItem(
-                value: 'default_game',
-                child: Text('Platformer'),
-              ),
-              DropdownMenuItem(value: 'topdown_game', child: Text('Top-down')),
-              DropdownMenuItem(value: 'strategy_game', child: Text('Strategy')),
-              DropdownMenuItem(value: 'idle_game', child: Text('Idle game')),
+            if (_creating) ...[
+              const SizedBox(height: 12),
+              Text(StudioStrings.t('project_open_screen.creating')),
             ],
-            onChanged: _creating
-                ? null
-                : (value) => setState(() => _template = value ?? _template),
-          ),
-          if (_creating) ...[
-            const SizedBox(height: 12),
-            Text(StudioStrings.t('project_open_screen.creating')),
-          ],
-          if (_error != null) ...[
-            const SizedBox(height: 12),
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxHeight: 120),
-              child: SingleChildScrollView(
-                child: Text(
-                  _error!,
-                  key: const Key('create-project-error'),
-                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+            if (_error != null) ...[
+              const SizedBox(height: 12),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxHeight: 120),
+                child: SingleChildScrollView(
+                  child: Text(
+                    _error!,
+                    key: const Key('create-project-error'),
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                  ),
                 ),
               ),
-            ),
+              if (_cliMissing) ...[
+                const SizedBox(height: 8),
+                const Text(
+                  'Install the CLI once, then select Create again. If it is installed in a custom Pub cache, set its executable path in Settings > General.',
+                ),
+                Wrap(
+                  spacing: 8,
+                  children: [
+                    ui.button(
+                      variant: ZarvanActionVariant.secondary,
+                      icon: _installCommandCopied ? Icons.check : Icons.copy,
+                      onPressed: () async {
+                        await Clipboard.setData(
+                          const ClipboardData(text: zarvanCliInstallCommand),
+                        );
+                        if (mounted) {
+                          setState(() => _installCommandCopied = true);
+                        }
+                      },
+                      child: Text(
+                        _installCommandCopied
+                            ? 'Install command copied'
+                            : 'Copy install command',
+                      ),
+                    ),
+                    ui.button(
+                      variant: ZarvanActionVariant.secondary,
+                      onPressed: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const DocumentationScreen(
+                            initialPage: 'docs/packages/zarvan_cli.md',
+                          ),
+                        ),
+                      ),
+                      icon: Icons.menu_book_outlined,
+                      child: const Text('CLI guide'),
+                    ),
+                  ],
+                ),
+              ],
+            ],
           ],
-        ],
+        ),
       ),
-    ),
-    actions: [
-      TextButton(
-        onPressed: _creating ? null : () => Navigator.of(context).pop(),
-        child: Text(StudioStrings.t('common.cancel')),
-      ),
-      FilledButton.icon(
-        key: const Key('confirm-create-project'),
-        onPressed: _creating ? null : _create,
-        icon: _creating
-            ? const SizedBox.square(
-                dimension: 16,
-                child: CircularProgressIndicator(strokeWidth: 2),
-              )
-            : const Icon(Icons.add),
-        label: Text(StudioStrings.t('project_open_screen.create')),
-      ),
-    ],
-  );
+      actions: [
+        ui.button(
+          variant: ZarvanActionVariant.quiet,
+          onPressed: _creating ? null : () => Navigator.of(context).pop(),
+          child: Text(StudioStrings.t('common.cancel')),
+        ),
+        KeyedSubtree(
+          key: const Key('confirm-create-project'),
+          child: ui.button(
+            variant: ZarvanActionVariant.primary,
+            onPressed: _creating ? null : _create,
+            icon: _creating ? null : Icons.add,
+            child: _creating
+                ? Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const SizedBox.square(
+                        dimension: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      ),
+                      const SizedBox(width: 8),
+                      Text(StudioStrings.t('project_open_screen.creating')),
+                    ],
+                  )
+                : Text(StudioStrings.t('project_open_screen.create')),
+          ),
+        ),
+      ],
+    );
+  }
 }

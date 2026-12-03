@@ -8,9 +8,12 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:path/path.dart' as p;
+import 'package:zarvan_ui/zarvan_ui.dart';
 
 import '../diff/level_diff_view.dart';
 import '../inspector/inspector_panel.dart';
+import '../assets/asset_browser.dart';
 import '../assets/asset_index.dart';
 import '../assets/brush_panel.dart';
 import '../assets/project_stores.dart';
@@ -18,12 +21,15 @@ import '../palette/entity_palette.dart';
 import '../validation/validation_panel.dart';
 import '../playtest/play_test.dart';
 import '../project/studio_project.dart';
+import '../project/studio_diagnostics.dart';
 import '../preview/preview_view.dart';
 import 'editor_shortcuts.dart';
 import 'level_canvas.dart';
 import 'level_saver.dart';
 import 'level_editor.dart';
+import 'scene_panel.dart';
 import '../prefs/strings.dart';
+import '../studio_component_scope.dart';
 
 /// Edits one level file in memory. A toolbar picks the tool; gestures on the
 /// canvas go to the [LevelEditor], which turns them into undoable commands. Saving
@@ -47,6 +53,40 @@ class LevelScreen extends StatefulWidget {
   /// silently; one with unsaved edits asks.
   final Duration? watchInterval;
 
+  /// Reports this level's save state to its workspace document tab.
+  final ValueChanged<bool>? onDirtyChanged;
+
+  /// Reports external game launch state to its workspace tab, which remains visible
+  /// while another document is selected.
+  final ValueChanged<PlayTestPhase>? onPlayTestPhaseChanged;
+
+  /// Selects an entity when a project diagnostic opens this level.
+  final int? focusEntityIndex;
+
+  /// Scrolls the inspector to the component reported by a level diagnostic.
+  final String? focusComponent;
+  final String? focusField;
+
+  /// Opens a project source location selected from play-test output.
+  final StudioDiagnosticLocationOpener? onOpenLocation;
+
+  /// Opens an atlas or project asset selected from the level's Assets tab.
+  final ValueChanged<AtlasInfo>? onOpenAtlas;
+  final ValueChanged<String>? onOpenAsset;
+
+  /// Brings the existing Studio Home window forward without closing this one.
+  final VoidCallback? onFocusHome;
+
+  /// Returns to the project landing page without closing the level document.
+  final VoidCallback? onReturnToExplorer;
+
+  /// Shows or hides the project file tree alongside the level workspace.
+  final VoidCallback? onToggleProjectTree;
+  final bool projectTreeShown;
+
+  /// Increments for each focus request, including repeated requests for the same entity.
+  final int focusRequest;
+
   /// Who is editing, for the advisory file lock (see [FileLock]). Null uses `user@host`.
   final String? lockedAs;
 
@@ -58,6 +98,19 @@ class LevelScreen extends StatefulWidget {
     this.playTest,
     this.lockedAs,
     this.watchInterval,
+    this.onDirtyChanged,
+    this.onPlayTestPhaseChanged,
+    this.focusEntityIndex,
+    this.focusComponent,
+    this.focusField,
+    this.onOpenLocation,
+    this.onOpenAtlas,
+    this.onOpenAsset,
+    this.onFocusHome,
+    this.onReturnToExplorer,
+    this.onToggleProjectTree,
+    this.projectTreeShown = false,
+    this.focusRequest = 0,
   });
 
   @override
@@ -65,22 +118,27 @@ class LevelScreen extends StatefulWidget {
 }
 
 class _LevelScreenState extends State<LevelScreen> {
+  static const _maxPlayTestOutputChars = 500000;
+  static const _inspectorDrawerBreakpoint = 900.0;
+  final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   LevelEditor? _editor;
   AssetIndex? _assets;
   String? _loadError;
   Timer? _autosave;
-  bool _previewing = false;
   bool _running = false;
+  _DockTab _activeDock = _DockTab.console;
+  double _dockHeight = 190;
   final TransformationController _canvasView = TransformationController();
   bool _panMode = false;
   final GlobalKey _canvasViewportKey = GlobalKey();
-  double _paletteWidth = 200;
-  double _inspectorWidth = 300;
+  double _paletteWidth = 240;
+  double _inspectorWidth = 240;
   bool _paletteCollapsed = false;
   bool _inspectorCollapsed = false;
   static const double _minCanvasZoom = 0.25;
   static const double _maxCanvasZoom = 2.5;
   String? _saveError;
+  LevelDocument? _recoveryDocument;
   late final FileLock _lock = FileLock(widget.levelPath);
   late final String _me = widget.lockedAs ?? lockOwner();
 
@@ -95,12 +153,62 @@ class _LevelScreenState extends State<LevelScreen> {
 
   /// True while the file changed on disk and the editor has unsaved edits (so it did not reload).
   bool _diskChanged = false;
+  bool? _lastReportedDirty;
+  StreamSubscription<PlayTestOutput>? _playTestOutputSubscription;
+  String _playTestTranscript = '';
+  int _playTestRunId = 0;
+  PlayTestPhase _playTestPhase = PlayTestPhase.idle;
+
+  List<StudioDiagnostic> get _playTestDiagnostics {
+    final root = widget.projectRoot;
+    if (root == null) return const [];
+    return parseStudioDiagnostics(_playTestTranscript, projectRoot: root);
+  }
+
+  void _reportDirty(bool dirty) {
+    if (widget.onDirtyChanged == null || _lastReportedDirty == dirty) return;
+    _lastReportedDirty = dirty;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _lastReportedDirty == dirty) {
+        widget.onDirtyChanged?.call(dirty);
+      }
+    });
+  }
 
   @override
   void initState() {
     super.initState();
+    _playTestOutputSubscription = _gameLauncher.output.listen((event) {
+      if (event.runId < _playTestRunId) return;
+      if (event.reset) {
+        _playTestRunId = event.runId;
+        _playTestTranscript = '';
+      }
+      if (event.runId == _playTestRunId) {
+        if (event.phase != null) {
+          _playTestPhase = event.phase!;
+          if (event.phase == PlayTestPhase.starting) {
+            _activeDock = _DockTab.console;
+          }
+          widget.onPlayTestPhaseChanged?.call(event.phase!);
+        }
+        _playTestTranscript += event.text;
+        if (_playTestTranscript.length > _maxPlayTestOutputChars) {
+          _playTestTranscript = _playTestTranscript.substring(
+            _playTestTranscript.length - _maxPlayTestOutputChars,
+          );
+        }
+      }
+      if (mounted) setState(() {});
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) widget.onPlayTestPhaseChanged?.call(_playTestPhase);
+    });
     try {
       _editor = _readEditor();
+      _loadRecoveryDraft();
+      final focusEntityIndex = widget.focusEntityIndex;
+      if (focusEntityIndex != null) _editor!.selectIndex(focusEntityIndex);
       _diskStamp = _stampOf();
     } on Object catch (e) {
       _loadError = 'Could not open ${widget.levelPath}: $e';
@@ -120,12 +228,40 @@ class _LevelScreenState extends State<LevelScreen> {
     }
   }
 
+  @override
+  void didUpdateWidget(covariant LevelScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final index = widget.focusEntityIndex;
+    if (widget.focusRequest == oldWidget.focusRequest || index == null) return;
+    final editor = _editor;
+    if (editor == null) return;
+    setState(() {
+      if (widget.focusComponent != null) _inspectorCollapsed = false;
+      editor.selectIndex(index);
+    });
+    if (widget.focusComponent != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted &&
+            MediaQuery.sizeOf(context).width < _inspectorDrawerBreakpoint) {
+          _scaffoldKey.currentState?.openEndDrawer();
+        }
+      });
+    }
+  }
+
   /// A new editor on the file as it is now, with the project help (known sprites, prefabs) attached.
   LevelEditor _readEditor() {
     final json =
         jsonDecode(File(widget.levelPath).readAsStringSync())
             as Map<String, dynamic>;
-    final editor = LevelEditor(LevelDocument.fromJson(json));
+    return _editorFor(LevelDocument.fromJson(json));
+  }
+
+  LevelEditor _editorFor(
+    LevelDocument document, {
+    LevelDocument? savedDocument,
+  }) {
+    final editor = LevelEditor(document, savedDocument: savedDocument);
     final root = widget.projectRoot;
     if (root != null) {
       _assets = AssetIndex.scan(root);
@@ -134,6 +270,108 @@ class _LevelScreenState extends State<LevelScreen> {
         ..prefabLoader = PrefabStore(root).load;
     }
     return editor;
+  }
+
+  void _loadRecoveryDraft() {
+    final root = widget.projectRoot;
+    if (root == null || _editor == null) return;
+    final path = LevelSaver.autosavePath(
+      projectRoot: root,
+      levelPath: widget.levelPath,
+    );
+    var backup = File(path);
+    if (!backup.existsSync()) {
+      final legacy = LevelSaver.legacyAutosavePathIfUnambiguous(
+        projectRoot: root,
+        levelPath: widget.levelPath,
+      );
+      if (legacy == null) {
+        if (LevelSaver.hasAmbiguousLegacyAutosave(
+          projectRoot: root,
+          levelPath: widget.levelPath,
+        )) {
+          _saveError =
+              'An older autosave shares its filename with another level. '
+              'It was kept in .studio/autosave and was not restored automatically.';
+        }
+        return;
+      }
+      backup = File(legacy);
+    }
+    if (!backup.existsSync()) return;
+    try {
+      final json =
+          jsonDecode(backup.readAsStringSync()) as Map<String, dynamic>;
+      final draft = LevelDocument.fromJson(json);
+      if (encodeLevelJson(draft.toJson()) ==
+          encodeLevelJson(_editor!.document.toJson())) {
+        backup.deleteSync();
+        return;
+      }
+      _recoveryDocument = draft;
+    } on Object catch (error) {
+      _saveError = 'Could not read autosave recovery: $error';
+    }
+  }
+
+  Future<void> _showRecoveryChanges() async {
+    final draft = _recoveryDocument;
+    final editor = _editor;
+    if (draft == null || editor == null) return;
+    await showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        key: const Key('recovery-diff-dialog'),
+        title: const Text('Autosaved draft changes'),
+        content: SizedBox(
+          width: 520,
+          height: 320,
+          child: LevelDiffView(diff: diffLevels(editor.document, draft)),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Close'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _restoreRecoveryDraft() {
+    final draft = _recoveryDocument;
+    final current = _editor;
+    if (draft == null || current == null || _diskChanged) return;
+    final selectedName = current.selected?.name;
+    final restored = _editorFor(draft, savedDocument: current.document);
+    if (selectedName != null) {
+      for (final entity in restored.document.entities) {
+        if (entity.name == selectedName) restored.selected = entity;
+      }
+    }
+    setState(() {
+      _editor = restored;
+      _recoveryDocument = null;
+    });
+  }
+
+  void _discardRecoveryDraft() {
+    final root = widget.projectRoot;
+    if (root != null) {
+      try {
+        LevelSaver.clearAutosave(
+          projectRoot: root,
+          levelPath: widget.levelPath,
+        );
+      } on Object catch (error) {
+        setState(() => _saveError = 'Could not discard recovery draft: $error');
+        return;
+      }
+    }
+    setState(() {
+      _recoveryDocument = null;
+      _saveError = null;
+    });
   }
 
   String? _stampOf() {
@@ -193,6 +431,7 @@ class _LevelScreenState extends State<LevelScreen> {
   void dispose() {
     _autosave?.cancel();
     _watch?.cancel();
+    _playTestOutputSubscription?.cancel();
     _gameLauncher.stop();
     if (_holdsLock) _lock.release(_me);
     _canvasView.dispose();
@@ -200,6 +439,72 @@ class _LevelScreenState extends State<LevelScreen> {
   }
 
   double get _canvasZoom => _canvasView.value.getMaxScaleOnAxis();
+
+  Future<void> _showAddPanel({bool brushes = false}) async {
+    final editor = _editor;
+    if (editor == null) return;
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => DefaultTabController(
+        length: 2,
+        initialIndex: brushes ? 1 : 0,
+        child: AlertDialog(
+          titlePadding: const EdgeInsets.fromLTRB(20, 16, 8, 0),
+          contentPadding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+          title: Row(
+            children: [
+              const Expanded(child: Text('Add to level')),
+              IconButton(
+                tooltip: 'Close',
+                onPressed: () => Navigator.of(dialogContext).pop(),
+                icon: const Icon(Icons.close),
+              ),
+            ],
+          ),
+          content: SizedBox(
+            width: 360,
+            height: 480,
+            child: Column(
+              children: [
+                const TabBar(
+                  tabs: [
+                    Tab(text: 'Objects'),
+                    Tab(text: 'Brushes'),
+                  ],
+                ),
+                Expanded(
+                  child: TabBarView(
+                    children: [
+                      EntityPalette(
+                        editor: editor,
+                        onChanged: () {
+                          setState(() {});
+                          Navigator.of(dialogContext).pop();
+                        },
+                      ),
+                      if (widget.projectRoot case final root?)
+                        BrushPanel(
+                          editor: editor,
+                          projectRoot: root,
+                          onChanged: () {
+                            setState(() {});
+                            Navigator.of(dialogContext).pop();
+                          },
+                        )
+                      else
+                        const Center(
+                          child: Text('Open a project to use brushes.'),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 
   Widget _palettePane(double width) {
     final title = StudioStrings.t('level.palette');
@@ -214,36 +519,149 @@ class _LevelScreenState extends State<LevelScreen> {
     return SizedBox(
       key: const Key('palette-pane'),
       width: width,
-      child: Column(
-        children: [
-          _paneHeader(
-            title: title,
-            keyName: 'palette-collapse',
-            onCollapse: () => setState(() => _paletteCollapsed = true),
-          ),
-          Expanded(
-            child: Column(
-              children: [
-                Expanded(
-                  flex: 7,
-                  child: EntityPalette(
-                    editor: _editor!,
-                    onChanged: () => setState(() {}),
-                  ),
-                ),
-                if (widget.projectRoot != null)
+      child: DefaultTabController(
+        length: 2,
+        child: Column(
+          children: [
+            SizedBox(
+              height: 40,
+              child: Row(
+                children: [
                   Expanded(
-                    flex: 3,
-                    child: BrushPanel(
-                      editor: _editor!,
-                      projectRoot: widget.projectRoot!,
-                      onChanged: () => setState(() {}),
+                    child: Builder(
+                      builder: (context) {
+                        final tabs = DefaultTabController.of(context);
+                        return context.zarvanUi.segmented<int>(
+                          options: const [
+                            ZarvanOption<int>(
+                              value: 0,
+                              label: 'Scene',
+                              icon: Icons.layers_outlined,
+                            ),
+                            ZarvanOption<int>(
+                              value: 1,
+                              label: 'Assets',
+                              icon: Icons.image_outlined,
+                            ),
+                          ],
+                          value: tabs.index,
+                          onChanged: (index) => tabs.animateTo(index),
+                        );
+                      },
                     ),
                   ),
-              ],
+                  KeyedSubtree(
+                    key: const Key('palette-collapse'),
+                    child: context.zarvanUi.iconButton(
+                      tooltip: StudioStrings.t('level.collapsePanel'),
+                      onPressed: () => setState(() => _paletteCollapsed = true),
+                      icon: Icons.keyboard_double_arrow_left,
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ),
-        ],
+            Expanded(
+              child: TabBarView(
+                children: [
+                  Column(
+                    children: [
+                      Expanded(
+                        flex: 6,
+                        child: ScenePanel(
+                          editor: _editor!,
+                          levelName: p.basename(widget.levelPath),
+                          onChanged: () => setState(() {}),
+                          onAddEntity: () => _showAddPanel(),
+                        ),
+                      ),
+                      const Divider(height: 1),
+                      Expanded(
+                        flex: 4,
+                        child: _assets == null
+                            ? const Center(child: Text('No assets loaded.'))
+                            : _AssetTray(
+                                index: _assets!,
+                                projectRoot: widget.projectRoot!,
+                                onOpenAtlas: (atlas) =>
+                                    widget.onOpenAtlas?.call(atlas),
+                                onOpenFile: (path) =>
+                                    widget.onOpenAsset?.call(path),
+                              ),
+                      ),
+                    ],
+                  ),
+                  if (_assets case final assets?)
+                    AssetBrowserPanel(
+                      index: assets,
+                      onClose: () {},
+                      onOpenAtlas: (atlas) => widget.onOpenAtlas?.call(atlas),
+                      onOpenFile: (path) => widget.onOpenAsset?.call(path),
+                    )
+                  else
+                    const Center(
+                      child: Text('Open a project to browse assets.'),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _inspectorDrawer(BuildContext context) {
+    final width = (MediaQuery.sizeOf(context).width * .88)
+        .clamp(0.0, 520.0)
+        .toDouble();
+    return Drawer(
+      key: const Key('inspector-drawer'),
+      width: width,
+      child: SafeArea(
+        child: Column(
+          children: [
+            SizedBox(
+              height: 48,
+              child: Padding(
+                padding: const EdgeInsets.only(left: 14, right: 6),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        StudioStrings.t('level.inspector'),
+                        style: Theme.of(context).textTheme.titleSmall,
+                      ),
+                    ),
+                    KeyedSubtree(
+                      key: const Key('inspector-close-drawer'),
+                      child: context.zarvanUi.iconButton(
+                        tooltip: MaterialLocalizations.of(
+                          context,
+                        ).closeButtonTooltip,
+                        onPressed: () =>
+                            _scaffoldKey.currentState?.closeEndDrawer(),
+                        icon: Icons.close,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            Expanded(
+              child: InspectorPanel(
+                editor: _editor!,
+                onChanged: () => setState(() {}),
+                projectRoot: widget.projectRoot,
+                assets: _assets,
+                focusComponent: widget.focusComponent,
+                focusField: widget.focusField,
+                focusRequest: widget.focusRequest,
+                width: width,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -274,6 +692,9 @@ class _LevelScreenState extends State<LevelScreen> {
               onChanged: () => setState(() {}),
               projectRoot: widget.projectRoot,
               assets: _assets,
+              focusComponent: widget.focusComponent,
+              focusField: widget.focusField,
+              focusRequest: widget.focusRequest,
               width: width,
             ),
           ),
@@ -297,12 +718,13 @@ class _LevelScreenState extends State<LevelScreen> {
         Expanded(
           child: Text(title, style: Theme.of(context).textTheme.titleSmall),
         ),
-        IconButton(
+        KeyedSubtree(
           key: Key(keyName),
-          tooltip: StudioStrings.t('level.collapsePanel'),
-          visualDensity: VisualDensity.compact,
-          onPressed: onCollapse,
-          icon: const Icon(Icons.keyboard_double_arrow_left),
+          child: context.zarvanUi.iconButton(
+            tooltip: StudioStrings.t('level.collapsePanel'),
+            onPressed: onCollapse,
+            icon: Icons.keyboard_double_arrow_left,
+          ),
         ),
       ],
     ),
@@ -318,11 +740,13 @@ class _LevelScreenState extends State<LevelScreen> {
     width: width,
     child: Column(
       children: [
-        IconButton(
+        KeyedSubtree(
           key: Key(keyName),
-          tooltip: StudioStrings.t('level.expandPanel'),
-          onPressed: onExpand,
-          icon: const Icon(Icons.keyboard_double_arrow_right),
+          child: context.zarvanUi.iconButton(
+            tooltip: StudioStrings.t('level.expandPanel'),
+            onPressed: onExpand,
+            icon: Icons.keyboard_double_arrow_right,
+          ),
         ),
         const SizedBox(height: 8),
         RotatedBox(
@@ -356,13 +780,22 @@ class _LevelScreenState extends State<LevelScreen> {
   );
 
   void _zoomCanvas(double factor) {
-    final target = (_canvasZoom * factor).clamp(_minCanvasZoom, _maxCanvasZoom);
+    final editor = _editor;
+    final viewport =
+        _canvasViewportKey.currentContext?.findRenderObject() as RenderBox?;
+    final minimumZoom = editor != null && viewport?.hasSize == true
+        ? _minimumCanvasZoom(editor, viewport!.size)
+        : _minCanvasZoom;
+    final target = (_canvasZoom * factor).clamp(minimumZoom, _maxCanvasZoom);
     final applied = target / _canvasZoom;
-    setState(
-      () =>
-          _canvasView.value = _canvasView.value.clone()
-            ..scaleByDouble(applied, applied, applied, 1),
-    );
+    final old = _canvasView.value;
+    final center = viewport?.hasSize == true
+        ? Offset(viewport!.size.width / 2, viewport.size.height / 2)
+        : Offset.zero;
+    final next = old.clone()..scaleByDouble(applied, applied, applied, 1);
+    next[12] = center.dx - (center.dx - old[12]) * applied;
+    next[13] = center.dy - (center.dy - old[13]) * applied;
+    setState(() => _canvasView.value = next);
   }
 
   void _fitCanvas() {
@@ -372,19 +805,33 @@ class _LevelScreenState extends State<LevelScreen> {
     if (editor == null || viewport == null || !viewport.hasSize) return;
     final viewportSize = viewport.size;
     final canvas = _canvasSize(editor);
+    final minimumZoom = _minimumCanvasZoom(editor, viewportSize);
     final scale =
         (viewportSize.width / canvas.width < viewportSize.height / canvas.height
                 ? viewportSize.width / canvas.width
                 : viewportSize.height / canvas.height)
-            .clamp(_minCanvasZoom, 1.0);
-    setState(
-      () =>
-          _canvasView.value = Matrix4.identity()
-            ..scaleByDouble(scale, scale, scale, 1),
-    );
+            .clamp(minimumZoom, 1.0);
+    final offsetX = (viewportSize.width - canvas.width * scale) / 2;
+    final offsetY = (viewportSize.height - canvas.height * scale) / 2;
+    final transform = Matrix4.identity()..scaleByDouble(scale, scale, scale, 1);
+    transform[12] = offsetX;
+    transform[13] = offsetY;
+    setState(() => _canvasView.value = transform);
   }
 
   late final PlayTest _gameLauncher = widget.playTest ?? PlayTest();
+
+  double _minimumCanvasZoom(LevelEditor editor, Size viewportSize) {
+    if (viewportSize.width <= 0 || viewportSize.height <= 0) {
+      return _minCanvasZoom;
+    }
+    final canvas = _canvasSize(editor);
+    final fitScale =
+        viewportSize.width / canvas.width < viewportSize.height / canvas.height
+        ? viewportSize.width / canvas.width
+        : viewportSize.height / canvas.height;
+    return fitScale < _minCanvasZoom ? fitScale : _minCanvasZoom;
+  }
 
   /// Asks Flutter which devices exist (not at startup: it can take seconds), then lets the designer pick
   /// the one the game runs on.
@@ -421,8 +868,8 @@ class _LevelScreenState extends State<LevelScreen> {
       return;
     }
     setState(() {
-      _previewing = true;
       _running = true;
+      _activeDock = _DockTab.preview;
     });
   }
 
@@ -439,11 +886,12 @@ class _LevelScreenState extends State<LevelScreen> {
         StudioProject.open(root),
         editor.document,
       );
-      if (mounted) setState(() {});
-      // The game can also end by itself (a crash, the player closing it): the button follows.
-      process.exitCode.then((_) {
-        if (mounted) setState(() {});
-      });
+      if (!mounted ||
+          !_gameLauncher.owns(process) ||
+          _gameLauncher.phase != PlayTestPhase.running) {
+        return;
+      }
+      setState(() {});
       messenger.showSnackBar(
         SnackBar(
           key: const Key('run-game-started'),
@@ -451,6 +899,7 @@ class _LevelScreenState extends State<LevelScreen> {
         ),
       );
     } on Object catch (e) {
+      if (!mounted || _gameLauncher.phase != PlayTestPhase.failed) return;
       messenger.showSnackBar(
         SnackBar(
           key: const Key('run-game-failed'),
@@ -459,6 +908,26 @@ class _LevelScreenState extends State<LevelScreen> {
       );
     }
   }
+
+  Future<void> _showPlayTestOutput() => showDialog<void>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      title: const Text('Play-test output'),
+      content: SizedBox(
+        width: 720,
+        height: 440,
+        child: SingleChildScrollView(
+          child: SelectableText(_playTestTranscript),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(dialogContext).pop(),
+          child: const Text('Close'),
+        ),
+      ],
+    ),
+  );
 
   /// Takes the lock from whoever has it, for when their editor crashed or they walked away.
   void _takeOver() {
@@ -491,13 +960,27 @@ class _LevelScreenState extends State<LevelScreen> {
   /// the level stays dirty so nothing is marked saved that was not.
   void _save() {
     final editor = _editor;
-    if (editor == null || _lockedBy != null) return;
+    if (editor == null || _lockedBy != null || _diskChanged) return;
     try {
       LevelSaver.save(widget.levelPath, editor.document);
+      final root = widget.projectRoot;
+      if (root != null) {
+        try {
+          LevelSaver.clearAutosave(
+            projectRoot: root,
+            levelPath: widget.levelPath,
+          );
+        } on Object {
+          // A stale backup is detected and removed when it matches the saved file.
+        }
+      }
       editor.markSaved();
       _diskStamp = _stampOf();
       _diskChanged = false;
-      setState(() => _saveError = null);
+      setState(() {
+        _saveError = null;
+        _recoveryDocument = null;
+      });
     } on FileSystemException catch (e) {
       setState(() => _saveError = 'Could not save: ${e.message}');
     }
@@ -506,7 +989,12 @@ class _LevelScreenState extends State<LevelScreen> {
   void _backUpIfDirty() {
     final editor = _editor;
     final root = widget.projectRoot;
-    if (editor == null || root == null || !editor.isDirty) return;
+    if (editor == null ||
+        root == null ||
+        _lockedBy != null ||
+        !editor.isDirty) {
+      return;
+    }
     try {
       LevelSaver.autosave(
         projectRoot: root,
@@ -527,6 +1015,7 @@ class _LevelScreenState extends State<LevelScreen> {
   @override
   Widget build(BuildContext context) {
     final editor = _editor;
+    _reportDirty(editor?.isDirty ?? false);
     if (editor == null) {
       return Scaffold(
         appBar: AppBar(title: Text(StudioStrings.t('level.title'))),
@@ -534,290 +1023,393 @@ class _LevelScreenState extends State<LevelScreen> {
       );
     }
 
-    final title = widget.levelPath.split(Platform.pathSeparator).last;
-    return Focus(
-      autofocus: true,
-      onKeyEvent: _onKey,
-      child: Scaffold(
-        appBar: AppBar(
-          title: Row(
-            children: [
-              Flexible(child: Text(title, overflow: TextOverflow.ellipsis)),
-              if (editor.isDirty)
-                Padding(
-                  padding: const EdgeInsets.only(left: 8),
-                  child: Text(
-                    '•',
-                    key: const Key('dirty-marker'),
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.primary,
+    final title = p.basenameWithoutExtension(widget.levelPath);
+    final levelSegments = p
+        .split(p.withoutExtension(widget.levelPath))
+        .where((segment) => segment.isNotEmpty && segment != '.')
+        .toList();
+    var levelsIndex = -1;
+    for (var index = 0; index < levelSegments.length; index++) {
+      if (levelSegments[index].toLowerCase() == 'levels') levelsIndex = index;
+    }
+    final levelFolders =
+        levelsIndex >= 0 && levelsIndex + 1 < levelSegments.length - 1
+        ? levelSegments.sublist(levelsIndex + 1, levelSegments.length - 1)
+        : const <String>[];
+    final breadcrumbs = <ZarvanBreadcrumbItem>[
+      ZarvanBreadcrumbItem(
+        label: p.basename(widget.projectRoot ?? 'Project'),
+        onPressed: widget.onReturnToExplorer,
+      ),
+      const ZarvanBreadcrumbItem(label: 'Levels'),
+      for (final folder in levelFolders) ZarvanBreadcrumbItem(label: folder),
+      ZarvanBreadcrumbItem(label: title),
+    ];
+    return StudioComponentScope(
+      child: Focus(
+        autofocus: true,
+        onKeyEvent: _onKey,
+        child: Scaffold(
+          key: _scaffoldKey,
+          endDrawer:
+              MediaQuery.sizeOf(context).width < _inspectorDrawerBreakpoint
+              ? _inspectorDrawer(context)
+              : null,
+          appBar: AppBar(
+            title: Row(
+              children: [
+                if (widget.onFocusHome case final onFocusHome?) ...[
+                  KeyedSubtree(
+                    key: const Key('level-focus-home'),
+                    child: studioUiComponents(context).iconButton(
+                      tooltip: 'Show Home window (project stays open)',
+                      onPressed: onFocusHome,
+                      icon: Icons.arrow_back,
                     ),
+                  ),
+                  const SizedBox(width: 6),
+                ],
+                Icon(
+                  Icons.folder_outlined,
+                  size: 19,
+                  color: Theme.of(context).colorScheme.primary,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: context.zarvanUi.breadcrumbs(breadcrumbs),
+                  ),
+                ),
+                if (editor.isDirty)
+                  Padding(
+                    padding: const EdgeInsets.only(left: 8),
+                    child: Text(
+                      '•',
+                      key: const Key('dirty-marker'),
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.primary,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+            actions: [
+              if (widget.onToggleProjectTree case final onToggleProjectTree?)
+                KeyedSubtree(
+                  key: const Key('level-project-tree-toggle'),
+                  child: studioUiComponents(context).iconButton(
+                    tooltip: widget.projectTreeShown
+                        ? 'Hide project files'
+                        : 'Show project files',
+                    onPressed: onToggleProjectTree,
+                    icon: Icons.folder_open_outlined,
+                    selected: widget.projectTreeShown,
+                  ),
+                ),
+              if (MediaQuery.sizeOf(context).width < _inspectorDrawerBreakpoint)
+                KeyedSubtree(
+                  key: const Key('inspector-open-drawer'),
+                  child: studioUiComponents(context).iconButton(
+                    tooltip: StudioStrings.t('level.inspector'),
+                    onPressed: () => _scaffoldKey.currentState?.openEndDrawer(),
+                    icon: Icons.tune,
                   ),
                 ),
             ],
-          ),
-          bottom: PreferredSize(
-            preferredSize: const Size.fromHeight(72),
-            child: _LevelActionBar(
-              editor: editor,
-              projectRoot: widget.projectRoot,
-              gameRunning: _gameLauncher.isRunning,
-              device: _gameLauncher.device,
-              locked: _lockedBy != null,
-              playTest: _playTest,
-              runGame: _runGame,
-              stopGame: () => setState(_gameLauncher.stop),
-              chooseDevice: _chooseDevice,
-              showChanges: _showChanges,
-              save: _save,
-              edit: _edit,
+            bottom: PreferredSize(
+              preferredSize: const Size.fromHeight(48),
+              child: _LevelActionBar(
+                editor: editor,
+                projectRoot: widget.projectRoot,
+                gamePhase: _playTestPhase,
+                device: _gameLauncher.device,
+                locked: _lockedBy != null,
+                diskChanged: _diskChanged,
+                playTest: _playTest,
+                runGame: _runGame,
+                playTestDiagnostics: _playTestDiagnostics,
+                playTestTranscript: _playTestTranscript,
+                onOpenLocation: widget.onOpenLocation,
+                showPlayTestOutput: _showPlayTestOutput,
+                stopGame: () => setState(_gameLauncher.stop),
+                chooseDevice: _chooseDevice,
+                showChanges: _showChanges,
+                save: _save,
+                edit: _edit,
+                panMode: _panMode,
+                zoom: _canvasZoom,
+                togglePan: () => setState(() => _panMode = !_panMode),
+                zoomOut: () => _zoomCanvas(1 / 1.25),
+                zoomIn: () => _zoomCanvas(1.25),
+                fitCanvas: _fitCanvas,
+              ),
             ),
           ),
-        ),
-        body: Column(
-          children: [
-            if (_diskChanged)
-              MaterialBanner(
-                key: const Key('level-changed-on-disk'),
-                content: Text(StudioStrings.t('level.changedOnDisk')),
-                actions: [
-                  TextButton(
-                    key: const Key('disk-reload'),
-                    onPressed: _reloadFromDisk,
-                    child: Text(StudioStrings.t('level.reloadMine')),
-                  ),
-                  TextButton(
-                    key: const Key('disk-keep'),
-                    onPressed: () => setState(() {
-                      _diskStamp = _stampOf();
-                      _diskChanged = false;
-                    }),
-                    child: Text(StudioStrings.t('level.keepMine')),
-                  ),
-                ],
-              ),
-            if (_lockedBy != null)
-              MaterialBanner(
-                key: const Key('level-locked'),
-                content: Text(
-                  '${_lockedBy!.owner} is editing this level (since ${_lockedBy!.acquiredAt.toLocal().toString().substring(0, 16)}). '
-                  'Saving is off so you do not overwrite their work.',
+          body: Column(
+            children: [
+              if (_diskChanged)
+                MaterialBanner(
+                  key: const Key('level-changed-on-disk'),
+                  content: Text(StudioStrings.t('level.changedOnDisk')),
+                  actions: [
+                    TextButton(
+                      key: const Key('disk-reload'),
+                      onPressed: _reloadFromDisk,
+                      child: Text(StudioStrings.t('level.reloadMine')),
+                    ),
+                    TextButton(
+                      key: const Key('disk-keep'),
+                      onPressed: () => setState(() {
+                        _diskStamp = _stampOf();
+                        _diskChanged = false;
+                      }),
+                      child: Text(StudioStrings.t('level.keepMine')),
+                    ),
+                  ],
                 ),
-                actions: [
-                  TextButton(
-                    key: const Key('lock-take-over'),
-                    onPressed: _takeOver,
-                    child: Text(StudioStrings.t('level.takeOver')),
+              if (_recoveryDocument != null)
+                MaterialBanner(
+                  key: const Key('level-recovery-available'),
+                  content: const Text(
+                    'An autosaved draft differs from this level on disk.',
                   ),
-                ],
-              ),
-            _ModeSwitch(
-              previewing: _previewing,
-              onChanged: (previewing) => setState(() {
-                _previewing = previewing;
-                _running = previewing;
-              }),
-            ),
-            Expanded(
-              child: _previewing
-                  ? PreviewView(
-                      document: editor.document,
-                      running: _running,
-                      projectRoot: widget.projectRoot,
-                    )
-                  : Column(
-                      children: [
-                        _Toolbar(
-                          tool: editor.tool,
-                          onChanged: (tool) => _edit((e) => e.tool = tool),
-                        ),
-                        Expanded(
-                          child: LayoutBuilder(
-                            builder: (context, constraints) {
-                              const gutterWidth = 8.0;
-                              const minimumCanvasWidth = 220.0;
-                              double paneWidth(
-                                double desired,
-                                double minimum,
-                                double maximum,
-                              ) => maximum <= minimum
-                                  ? maximum
-                                  : desired.clamp(minimum, maximum).toDouble();
-                              final inspectorWidth = _inspectorCollapsed
-                                  ? 44.0
-                                  : paneWidth(
-                                      _inspectorWidth,
-                                      200,
+                  actions: [
+                    TextButton(
+                      key: const Key('recovery-compare'),
+                      onPressed: _showRecoveryChanges,
+                      child: const Text('Compare'),
+                    ),
+                    TextButton(
+                      key: const Key('recovery-discard'),
+                      onPressed: _discardRecoveryDraft,
+                      child: const Text('Discard draft'),
+                    ),
+                    FilledButton.tonal(
+                      key: const Key('recovery-restore'),
+                      onPressed: _diskChanged ? null : _restoreRecoveryDraft,
+                      child: const Text('Restore draft'),
+                    ),
+                  ],
+                ),
+              if (_lockedBy != null)
+                MaterialBanner(
+                  key: const Key('level-locked'),
+                  content: Text(
+                    '${_lockedBy!.owner} is editing this level (since ${_lockedBy!.acquiredAt.toLocal().toString().substring(0, 16)}). '
+                    'Saving is off so you do not overwrite their work.',
+                  ),
+                  actions: [
+                    TextButton(
+                      key: const Key('lock-take-over'),
+                      onPressed: _takeOver,
+                      child: Text(StudioStrings.t('level.takeOver')),
+                    ),
+                  ],
+                ),
+              Expanded(
+                child: Column(
+                  children: [
+                    _Toolbar(
+                      tool: editor.tool,
+                      hasBrush: editor.activeBrush != null,
+                      onChanged: (tool) => _edit((e) => e.tool = tool),
+                      onAddBrush: () => _showAddPanel(brushes: true),
+                    ),
+                    Expanded(
+                      child: LayoutBuilder(
+                        builder: (context, constraints) {
+                          const gutterWidth = 8.0;
+                          const minimumCanvasWidth = 220.0;
+                          final inspectorInDrawer =
+                              MediaQuery.sizeOf(context).width <
+                              _inspectorDrawerBreakpoint;
+                          double paneWidth(
+                            double desired,
+                            double minimum,
+                            double maximum,
+                          ) => maximum <= minimum
+                              ? maximum
+                              : desired.clamp(minimum, maximum).toDouble();
+                          final inspectorWidth = inspectorInDrawer
+                              ? 0.0
+                              : _inspectorCollapsed
+                              ? 44.0
+                              : paneWidth(
+                                  _inspectorWidth,
+                                  200,
+                                  constraints.maxWidth -
+                                      (_paletteCollapsed ? 44 : 160) -
+                                      minimumCanvasWidth -
+                                      2 * gutterWidth,
+                                );
+                          final paletteWidth = _paletteCollapsed
+                              ? 44.0
+                              : paneWidth(
+                                  _paletteWidth,
+                                  160,
+                                  constraints.maxWidth -
+                                      inspectorWidth -
+                                      minimumCanvasWidth -
+                                      2 * gutterWidth,
+                                );
+                          final canvasViewportSize = Size(
+                            constraints.maxWidth -
+                                paletteWidth -
+                                inspectorWidth -
+                                2 * gutterWidth,
+                            constraints.maxHeight,
+                          );
+                          final minimumCanvasZoom = _minimumCanvasZoom(
+                            editor,
+                            canvasViewportSize,
+                          );
+                          return Row(
+                            children: [
+                              _palettePane(paletteWidth),
+                              _resizeHandle(
+                                keyName: 'palette-resize-handle',
+                                onDelta: (delta) {
+                                  final max =
                                       constraints.maxWidth -
-                                          (_paletteCollapsed ? 44 : 160) -
-                                          minimumCanvasWidth -
-                                          2 * gutterWidth,
-                                    );
-                              final paletteWidth = _paletteCollapsed
-                                  ? 44.0
-                                  : paneWidth(
-                                      _paletteWidth,
+                                      inspectorWidth -
+                                      minimumCanvasWidth -
+                                      2 * gutterWidth;
+                                  setState(() {
+                                    _paletteWidth = paneWidth(
+                                      _paletteWidth + delta,
                                       160,
-                                      constraints.maxWidth -
-                                          inspectorWidth -
-                                          minimumCanvasWidth -
-                                          2 * gutterWidth,
+                                      max,
                                     );
-                              return Row(
-                                children: [
-                                  _palettePane(paletteWidth),
-                                  _resizeHandle(
-                                    keyName: 'palette-resize-handle',
-                                    onDelta: (delta) {
-                                      final max =
-                                          constraints.maxWidth -
-                                          inspectorWidth -
-                                          minimumCanvasWidth -
-                                          2 * gutterWidth;
-                                      setState(() {
-                                        _paletteWidth = paneWidth(
-                                          _paletteWidth + delta,
-                                          160,
-                                          max,
-                                        );
-                                      });
-                                    },
-                                  ),
-                                  Expanded(
-                                    child: ClipRect(
-                                      key: _canvasViewportKey,
-                                      child: Stack(
-                                        children: [
-                                          InteractiveViewer(
-                                            key: const Key(
-                                              'level-canvas-viewer',
-                                            ),
-                                            transformationController:
-                                                _canvasView,
-                                            alignment: Alignment.topLeft,
-                                            panEnabled: _panMode,
-                                            scaleEnabled: _panMode,
-                                            constrained: false,
-                                            boundaryMargin:
-                                                const EdgeInsets.all(2000),
-                                            minScale: _minCanvasZoom,
-                                            maxScale: _maxCanvasZoom,
-                                            child: SizedBox.fromSize(
-                                              size: _canvasSize(editor),
-                                              child: IgnorePointer(
-                                                ignoring: _panMode,
-                                                child: Semantics(
-                                                  label: _panMode
-                                                      ? 'Level canvas: drag to pan, pinch or use zoom controls to change scale'
-                                                      : 'Level canvas: tap or drag to use the selected tool; enable Pan to move the view',
-                                                  child: GestureDetector(
-                                                    key: const Key(
-                                                      'level-canvas',
-                                                    ),
-                                                    behavior:
-                                                        HitTestBehavior.opaque,
-                                                    onTapUp: (details) => _edit(
-                                                      (e) => e.tap(
-                                                        details.localPosition,
-                                                      ),
-                                                    ),
-                                                    onPanStart: (details) =>
-                                                        _edit(
-                                                          (e) => e.dragStart(
-                                                            details
-                                                                .localPosition,
-                                                          ),
-                                                        ),
-                                                    onPanUpdate: (details) =>
-                                                        _edit(
-                                                          (e) => e.dragUpdate(
-                                                            details
-                                                                .localPosition,
-                                                          ),
-                                                        ),
-                                                    onPanEnd: (_) => _edit(
-                                                      (e) => e.dragEnd(
-                                                        _lastPoint(e),
-                                                      ),
-                                                    ),
-                                                    child: CustomPaint(
-                                                      size: _canvasSize(editor),
-                                                      painter:
-                                                          LevelCanvasPainter(
-                                                            editor: editor,
-                                                          ),
-                                                    ),
+                                  });
+                                },
+                              ),
+                              Expanded(
+                                child: ClipRect(
+                                  key: _canvasViewportKey,
+                                  child: Stack(
+                                    children: [
+                                      InteractiveViewer(
+                                        key: const Key('level-canvas-viewer'),
+                                        transformationController: _canvasView,
+                                        alignment: Alignment.topLeft,
+                                        panEnabled: _panMode,
+                                        scaleEnabled: _panMode,
+                                        constrained: false,
+                                        boundaryMargin: const EdgeInsets.all(
+                                          2000,
+                                        ),
+                                        minScale: minimumCanvasZoom,
+                                        maxScale: _maxCanvasZoom,
+                                        child: SizedBox.fromSize(
+                                          size: _canvasSize(editor),
+                                          child: IgnorePointer(
+                                            ignoring: _panMode,
+                                            child: Semantics(
+                                              label: _panMode
+                                                  ? 'Level canvas: drag to pan, pinch or use zoom controls to change scale'
+                                                  : 'Level canvas: tap or drag to use the selected tool; enable Pan to move the view',
+                                              child: GestureDetector(
+                                                key: const Key('level-canvas'),
+                                                behavior:
+                                                    HitTestBehavior.opaque,
+                                                onTapUp: (details) => _edit(
+                                                  (e) => e.tap(
+                                                    details.localPosition,
+                                                  ),
+                                                ),
+                                                onPanStart: (details) => _edit(
+                                                  (e) => e.dragStart(
+                                                    details.localPosition,
+                                                  ),
+                                                ),
+                                                onPanUpdate: (details) => _edit(
+                                                  (e) => e.dragUpdate(
+                                                    details.localPosition,
+                                                  ),
+                                                ),
+                                                onPanEnd: (_) => _edit(
+                                                  (e) =>
+                                                      e.dragEnd(_lastPoint(e)),
+                                                ),
+                                                child: CustomPaint(
+                                                  size: _canvasSize(editor),
+                                                  painter: LevelCanvasPainter(
+                                                    editor: editor,
                                                   ),
                                                 ),
                                               ),
                                             ),
                                           ),
-                                          Positioned(
-                                            bottom: 8,
-                                            right: 8,
-                                            child: _CanvasNavigationControls(
-                                              panMode: _panMode,
-                                              zoom: _canvasZoom,
-                                              onTogglePan: () => setState(
-                                                () => _panMode = !_panMode,
-                                              ),
-                                              onZoomOut: () =>
-                                                  _zoomCanvas(1 / 1.25),
-                                              onZoomIn: () => _zoomCanvas(1.25),
-                                              onFit: _fitCanvas,
-                                            ),
-                                          ),
-                                        ],
+                                        ),
                                       ),
-                                    ),
+                                    ],
                                   ),
-                                  _resizeHandle(
-                                    keyName: 'inspector-resize-handle',
-                                    onDelta: (delta) {
-                                      final max =
-                                          constraints.maxWidth -
-                                          paletteWidth -
-                                          minimumCanvasWidth -
-                                          2 * gutterWidth;
-                                      setState(() {
-                                        _inspectorWidth = paneWidth(
-                                          _inspectorWidth - delta,
-                                          200,
-                                          max,
-                                        );
-                                      });
-                                    },
-                                  ),
-                                  _inspectorPane(inspectorWidth),
-                                ],
-                              );
-                            },
-                          ),
-                        ),
-                        ValidationPanel(
-                          editor: editor,
-                          onSelect: () => setState(() {}),
-                        ),
-                        Container(
-                          width: double.infinity,
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 6,
-                          ),
-                          child: Text(
-                            _saveError ?? _statusText(editor),
-                            key: const Key('selection-status'),
-                            style: _saveError == null
-                                ? null
-                                : TextStyle(
-                                    color: Theme.of(context).colorScheme.error,
-                                  ),
-                          ),
-                        ),
-                      ],
+                                ),
+                              ),
+                              if (!inspectorInDrawer) ...[
+                                _resizeHandle(
+                                  keyName: 'inspector-resize-handle',
+                                  onDelta: (delta) {
+                                    final max =
+                                        constraints.maxWidth -
+                                        paletteWidth -
+                                        minimumCanvasWidth -
+                                        2 * gutterWidth;
+                                    setState(() {
+                                      _inspectorWidth = paneWidth(
+                                        _inspectorWidth - delta,
+                                        200,
+                                        max,
+                                      );
+                                    });
+                                  },
+                                ),
+                                _inspectorPane(inspectorWidth),
+                              ],
+                            ],
+                          );
+                        },
+                      ),
                     ),
-            ),
-          ],
+                    _EditorDock(
+                      editor: editor,
+                      tab: _activeDock,
+                      running: _running,
+                      height: _dockHeight,
+                      onResize: (delta) {
+                        final screenHeight = MediaQuery.sizeOf(context).height;
+                        final maximum = (screenHeight * .42)
+                            .clamp(190.0, 360.0)
+                            .toDouble();
+                        setState(() {
+                          _dockHeight = (_dockHeight - delta)
+                              .clamp(126.0, maximum)
+                              .toDouble();
+                        });
+                      },
+                      projectRoot: widget.projectRoot,
+                      transcript: _playTestTranscript,
+                      saveError: _saveError,
+                      statusText: _statusText(editor),
+                      onStartPreview: _playTest,
+                      onTogglePreview: (running) => setState(() {
+                        _running = running;
+                        if (running) _activeDock = _DockTab.preview;
+                      }),
+                      onTabChanged: (tab) => setState(() {
+                        _activeDock = tab;
+                        if (tab == _DockTab.preview) {
+                          _running = true;
+                        }
+                      }),
+                      onValidationChanged: () => setState(() {}),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -866,9 +1458,25 @@ class _LevelScreenState extends State<LevelScreen> {
 
   String _statusText(LevelEditor editor) {
     final selected = editor.selected;
-    if (selected == null) return 'Tap an entity to select it.';
-    final index = editor.document.entities.indexOf(selected);
-    return 'Selected: ${selected.name ?? 'entity ${index + 1}'}';
+    final selection = selected == null
+        ? null
+        : 'Selected: ${selected.name ?? 'entity ${editor.document.entities.indexOf(selected) + 1}'}';
+    final hint = switch (editor.tool) {
+      EditorTool.select => 'Select · click an entity to inspect it.',
+      EditorTool.move =>
+        'Move · drag an entity; Snap controls its landing position.',
+      EditorTool.paintTile =>
+        'Paint · click or drag tiles; each stroke is one undo step.',
+      EditorTool.eraseTile => 'Erase · click or drag tiles to clear them.',
+      EditorTool.fill => 'Fill · click a connected tile region to fill it.',
+      EditorTool.placeEntity =>
+        'Place · click the canvas to add the selected palette entity.',
+      EditorTool.stamp =>
+        editor.activeBrush == null
+            ? 'Choose a tile pattern or prefab in the palette first.'
+            : 'Stamp · click the canvas to place ${editor.activeBrush!.name}.',
+    };
+    return selection == null ? hint : '$hint  $selection';
   }
 
   /// Canvas extent in world units: at least the tile map, and always large
@@ -887,12 +1495,457 @@ class _LevelScreenState extends State<LevelScreen> {
   }
 }
 
-/// The tool picker: one button per [EditorTool], with the active one selected.
+class _AssetTray extends StatefulWidget {
+  const _AssetTray({
+    required this.index,
+    required this.projectRoot,
+    required this.onOpenAtlas,
+    required this.onOpenFile,
+  });
+
+  final AssetIndex index;
+  final String projectRoot;
+  final ValueChanged<AtlasInfo> onOpenAtlas;
+  final ValueChanged<String> onOpenFile;
+
+  @override
+  State<_AssetTray> createState() => _AssetTrayState();
+}
+
+class _AssetTrayState extends State<_AssetTray> {
+  final TextEditingController _search = TextEditingController();
+  String _query = '';
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final allAssets = <({String path, String label, AtlasInfo? atlas})>[
+      for (final atlas in widget.index.atlases)
+        (path: atlas.image, label: atlas.id, atlas: atlas),
+      for (final image in widget.index.images)
+        (path: image, label: p.basename(image), atlas: null),
+    ];
+    final query = _query.toLowerCase();
+    final assets = allAssets
+        .where(
+          (asset) =>
+              query.isEmpty ||
+              asset.label.toLowerCase().contains(query) ||
+              asset.path.toLowerCase().contains(query),
+        )
+        .toList();
+    final tabs = DefaultTabController.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SizedBox(
+          height: 34,
+          child: Padding(
+            padding: const EdgeInsets.only(left: 12, right: 4),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'Assets',
+                    style: Theme.of(context).textTheme.labelLarge,
+                  ),
+                ),
+                Text(
+                  '${assets.length}',
+                  style: Theme.of(context).textTheme.labelSmall,
+                ),
+                context.zarvanUi.iconButton(
+                  tooltip: 'Browse all project assets',
+                  onPressed: () => tabs.animateTo(1),
+                  icon: Icons.open_in_full,
+                ),
+              ],
+            ),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(8, 0, 8, 4),
+          child: Row(
+            children: [
+              Expanded(
+                child: context.zarvanUi.textField(
+                  key: const Key('asset-tray-search'),
+                  controller: _search,
+                  hintText: 'Search assets…',
+                  prefixIcon: Icons.search,
+                  onChanged: (value) => setState(() => _query = value.trim()),
+                ),
+              ),
+              if (_query.isNotEmpty)
+                context.zarvanUi.iconButton(
+                  tooltip: 'Clear search',
+                  onPressed: () => setState(() {
+                    _search.clear();
+                    _query = '';
+                  }),
+                  icon: Icons.close,
+                ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: assets.isEmpty
+              ? Center(
+                  child: Text(
+                    allAssets.isEmpty
+                        ? 'No image assets'
+                        : 'No matching assets',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                )
+              : GridView.builder(
+                  padding: const EdgeInsets.fromLTRB(8, 2, 8, 8),
+                  itemCount: assets.length > 12 ? 12 : assets.length,
+                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: 3,
+                    crossAxisSpacing: 6,
+                    mainAxisSpacing: 6,
+                    childAspectRatio: .86,
+                  ),
+                  itemBuilder: (context, itemIndex) {
+                    final asset = assets[itemIndex];
+                    return Tooltip(
+                      message: asset.path,
+                      child: InkWell(
+                        key: Key('asset-tray-${asset.path}'),
+                        borderRadius: BorderRadius.circular(6),
+                        onTap: () => asset.atlas == null
+                            ? widget.onOpenFile(asset.path)
+                            : widget.onOpenAtlas(asset.atlas!),
+                        child: Column(
+                          children: [
+                            Expanded(
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(6),
+                                child: SizedBox.expand(
+                                  child: Image.file(
+                                    File(
+                                      p.join(widget.projectRoot, asset.path),
+                                    ),
+                                    fit: BoxFit.contain,
+                                    errorBuilder: (context, error, stack) =>
+                                        ColoredBox(
+                                          color: Theme.of(
+                                            context,
+                                          ).colorScheme.surfaceContainerHighest,
+                                          child: const Center(
+                                            child: Icon(Icons.image_outlined),
+                                          ),
+                                        ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 3),
+                            Text(
+                              asset.label,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: Theme.of(context).textTheme.labelSmall,
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                ),
+        ),
+      ],
+    );
+  }
+}
+
+enum _DockTab { console, events, preview }
+
+class _EditorDock extends StatelessWidget {
+  const _EditorDock({
+    required this.editor,
+    required this.tab,
+    required this.running,
+    required this.height,
+    required this.onResize,
+    required this.projectRoot,
+    required this.transcript,
+    required this.saveError,
+    required this.statusText,
+    required this.onStartPreview,
+    required this.onTogglePreview,
+    required this.onTabChanged,
+    required this.onValidationChanged,
+  });
+
+  final LevelEditor editor;
+  final _DockTab tab;
+  final bool running;
+  final double height;
+  final ValueChanged<double> onResize;
+  final String? projectRoot;
+  final String transcript;
+  final String? saveError;
+  final String statusText;
+  final VoidCallback onStartPreview;
+  final ValueChanged<bool> onTogglePreview;
+  final ValueChanged<_DockTab> onTabChanged;
+  final VoidCallback onValidationChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Container(
+      key: const Key('level-editor-dock'),
+      height: height,
+      decoration: BoxDecoration(
+        color: colors.surfaceContainerLow,
+        border: Border(top: BorderSide(color: Theme.of(context).dividerColor)),
+      ),
+      child: Column(
+        children: [
+          MouseRegion(
+            cursor: SystemMouseCursors.resizeRow,
+            child: GestureDetector(
+              key: const Key('level-editor-dock-resize-handle'),
+              behavior: HitTestBehavior.opaque,
+              onVerticalDragUpdate: (details) => onResize(details.delta.dy),
+              child: SizedBox(
+                height: 5,
+                child: Center(
+                  child: Container(
+                    width: 34,
+                    height: 2,
+                    decoration: BoxDecoration(
+                      color: colors.outlineVariant,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          SizedBox(
+            height: 34,
+            child: Row(
+              children: [
+                for (final item in _DockTab.values)
+                  Padding(
+                    padding: const EdgeInsets.only(left: 6),
+                    child: KeyedSubtree(
+                      key: Key('dock-tab-${item.name}'),
+                      child: context.zarvanUi.button(
+                        variant: tab == item
+                            ? ZarvanActionVariant.primary
+                            : ZarvanActionVariant.quiet,
+                        size: ZarvanActionSize.compact,
+                        onPressed: () => onTabChanged(item),
+                        icon: switch (item) {
+                          _DockTab.console => Icons.terminal,
+                          _DockTab.events => Icons.bolt_outlined,
+                          _DockTab.preview => Icons.desktop_windows_outlined,
+                        },
+                        child: Text(switch (item) {
+                          _DockTab.console => 'Console',
+                          _DockTab.events => 'Events',
+                          _DockTab.preview => 'Preview',
+                        }),
+                      ),
+                    ),
+                  ),
+                const Spacer(),
+                Flexible(
+                  child: Text(
+                    saveError ?? statusText,
+                    key: const Key('selection-status'),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: saveError == null
+                          ? colors.onSurfaceVariant
+                          : colors.error,
+                      fontSize: 11,
+                    ),
+                  ),
+                ),
+                if (running || tab == _DockTab.preview)
+                  KeyedSubtree(
+                    key: const Key('dock-preview-toggle'),
+                    child: context.zarvanUi.iconButton(
+                      tooltip: running ? 'Pause preview' : 'Resume preview',
+                      onPressed: () => onTogglePreview(!running),
+                      icon: running
+                          ? Icons.pause_circle_outline
+                          : Icons.play_circle_outline,
+                    ),
+                  ),
+                const SizedBox(width: 10),
+              ],
+            ),
+          ),
+          const Divider(height: 1),
+          Expanded(
+            child: tab == _DockTab.preview
+                ? PreviewView(
+                    document: editor.document,
+                    running: running,
+                    projectRoot: projectRoot,
+                  )
+                : Row(
+                    children: [
+                      Expanded(
+                        flex: 3,
+                        child: tab == _DockTab.console
+                            ? _consoleView(context)
+                            : _eventsView(context),
+                      ),
+                      const VerticalDivider(width: 1),
+                      SizedBox(width: 290, child: _previewTile(context)),
+                    ],
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _consoleView(BuildContext context) => Row(
+    children: [
+      Expanded(
+        flex: 3,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 5, 12, 5),
+          child: SingleChildScrollView(
+            reverse: true,
+            child: SelectableText(
+              transcript.isEmpty
+                  ? 'Ready. Select an object or run a preview.'
+                  : transcript,
+              style: Theme.of(
+                context,
+              ).textTheme.bodySmall?.copyWith(fontFamily: 'monospace'),
+            ),
+          ),
+        ),
+      ),
+      const VerticalDivider(width: 1),
+      SizedBox(
+        width: 250,
+        child: SingleChildScrollView(
+          child: ValidationPanel(editor: editor, onSelect: onValidationChanged),
+        ),
+      ),
+    ],
+  );
+
+  Widget _previewTile(BuildContext context) => Stack(
+    fit: StackFit.expand,
+    children: [
+      PreviewView(
+        document: editor.document,
+        running: running,
+        autofocus: false,
+        projectRoot: projectRoot,
+      ),
+      if (!running)
+        ColoredBox(
+          color: Theme.of(context).colorScheme.surface.withValues(alpha: .72),
+          child: Center(
+            child: FilledButton.tonalIcon(
+              key: const Key('dock-run-preview'),
+              onPressed: onStartPreview,
+              icon: const Icon(Icons.play_arrow),
+              label: const Text('Run preview'),
+            ),
+          ),
+        ),
+    ],
+  );
+
+  Widget _eventsView(BuildContext context) {
+    final entries = <({int index, String entity, String id, String payload})>[
+      for (var i = 0; i < editor.document.entities.length; i++)
+        if (editor.document.entities[i].components['triggerZone']
+            case final trigger?)
+          (
+            index: i,
+            entity: editor.document.entities[i].name ?? 'Entity ${i + 1}',
+            id: trigger['triggerId']?.toString() ?? 'Unnamed trigger',
+            payload: trigger['data'] is Map
+                ? jsonEncode(trigger['data'])
+                : 'No payload',
+          ),
+    ];
+    return Column(
+      children: [
+        ListTile(
+          dense: true,
+          leading: const Icon(Icons.bolt_outlined, size: 18),
+          title: const Text('Configured trigger events'),
+          subtitle: Text('${entries.length} trigger zones'),
+        ),
+        const Divider(height: 1),
+        Expanded(
+          child: entries.isEmpty
+              ? Center(
+                  child: Text(
+                    'Add a triggerZone component to route a level event.',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                )
+              : ListView.builder(
+                  itemCount: entries.length,
+                  itemBuilder: (context, index) {
+                    final entry = entries[index];
+                    return ListTile(
+                      dense: true,
+                      selected: identical(
+                        editor.selected,
+                        editor.document.entities[entry.index],
+                      ),
+                      leading: const Icon(Icons.bolt_outlined, size: 17),
+                      title: Text(
+                        entry.id,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      subtitle: Text(
+                        '${entry.entity} · ${entry.payload}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      onTap: () {
+                        editor.selectIndex(entry.index);
+                        onValidationChanged();
+                      },
+                    );
+                  },
+                ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Compact tool picker with the full labels available as tooltips.
 class _Toolbar extends StatelessWidget {
   final EditorTool tool;
+  final bool hasBrush;
   final ValueChanged<EditorTool> onChanged;
+  final VoidCallback onAddBrush;
 
-  const _Toolbar({required this.tool, required this.onChanged});
+  const _Toolbar({
+    required this.tool,
+    required this.hasBrush,
+    required this.onChanged,
+    required this.onAddBrush,
+  });
 
   static const _labels = {
     EditorTool.select: ('Select', Icons.near_me_outlined),
@@ -901,25 +1954,58 @@ class _Toolbar extends StatelessWidget {
     EditorTool.eraseTile: ('Erase', Icons.auto_fix_off_outlined),
     EditorTool.fill: ('Fill', Icons.format_color_fill),
     EditorTool.placeEntity: ('Place', Icons.add_location_alt_outlined),
+    EditorTool.stamp: ('Stamp', Icons.layers_outlined),
+  };
+  static const _shortcuts = {
+    EditorTool.select: 'V',
+    EditorTool.move: 'M',
+    EditorTool.paintTile: 'B',
+    EditorTool.eraseTile: 'E',
+    EditorTool.fill: 'F',
+    EditorTool.placeEntity: 'P',
   };
 
   @override
   Widget build(BuildContext context) {
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      padding: const EdgeInsets.all(8),
-      child: SegmentedButton<EditorTool>(
-        key: const Key('tool-bar'),
-        segments: [
-          for (final entry in _labels.entries)
-            ButtonSegment(
-              value: entry.key,
-              label: Text(entry.value.$1),
-              icon: Icon(entry.value.$2),
+    return SizedBox(
+      height: 44,
+      child: Row(
+        children: [
+          Expanded(
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              child: KeyedSubtree(
+                key: const Key('tool-bar'),
+                child: context.zarvanUi.segmented<EditorTool>(
+                  options: [
+                    for (final entry in _labels.entries)
+                      ZarvanOption(
+                        value: entry.key,
+                        label: '',
+                        icon: entry.value.$2,
+                        tooltip: _shortcuts[entry.key] == null
+                            ? entry.value.$1
+                            : '${entry.value.$1} (${_shortcuts[entry.key]})',
+                        enabled: entry.key != EditorTool.stamp || hasBrush,
+                      ),
+                  ],
+                  value: tool,
+                  onChanged: onChanged,
+                ),
+              ),
             ),
+          ),
+          KeyedSubtree(
+            key: const Key('brushes-open'),
+            child: context.zarvanUi.iconButton(
+              tooltip: 'Open tile and prefab brushes',
+              onPressed: onAddBrush,
+              icon: Icons.layers_outlined,
+            ),
+          ),
+          const SizedBox(width: 6),
         ],
-        selected: {tool},
-        onSelectionChanged: (set) => onChanged(set.first),
       ),
     );
   }
@@ -942,228 +2028,348 @@ class _ToggleIcon extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
-    return IconButton(
-      key: Key(keyName),
+  Widget build(BuildContext context) => KeyedSubtree(
+    key: Key(keyName),
+    child: context.zarvanUi.iconButton(
+      icon: icon,
       tooltip: tooltip,
-      isSelected: on,
       onPressed: onPressed,
-      icon: Icon(icon),
-      selectedIcon: Icon(icon, color: Theme.of(context).colorScheme.primary),
-    );
-  }
-}
-
-/// Switches the level screen between editing and the running preview.
-class _ModeSwitch extends StatelessWidget {
-  final bool previewing;
-  final ValueChanged<bool> onChanged;
-
-  const _ModeSwitch({required this.previewing, required this.onChanged});
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.all(8),
-      child: SegmentedButton<bool>(
-        key: const Key('mode-switch'),
-        segments: [
-          ButtonSegment(
-            value: false,
-            label: Text(StudioStrings.t('level.modeEdit')),
-            icon: Icon(Icons.edit_outlined),
-          ),
-          ButtonSegment(
-            value: true,
-            label: Text(StudioStrings.t('level.modePreview')),
-            icon: Icon(Icons.play_circle_outline),
-          ),
-        ],
-        selected: {previewing},
-        onSelectionChanged: (set) => onChanged(set.first),
-      ),
-    );
-  }
+      selected: on,
+    ),
+  );
 }
 
 class _LevelActionBar extends StatelessWidget {
   final LevelEditor editor;
   final String? projectRoot;
-  final bool gameRunning;
+  final PlayTestPhase gamePhase;
   final String device;
   final bool locked;
+  final bool diskChanged;
   final VoidCallback playTest;
   final VoidCallback runGame;
+  final List<StudioDiagnostic> playTestDiagnostics;
+  final String playTestTranscript;
+  final StudioDiagnosticLocationOpener? onOpenLocation;
+  final VoidCallback showPlayTestOutput;
   final VoidCallback stopGame;
   final VoidCallback chooseDevice;
   final VoidCallback showChanges;
   final VoidCallback save;
   final void Function(void Function(LevelEditor)) edit;
+  final bool panMode;
+  final double zoom;
+  final VoidCallback togglePan;
+  final VoidCallback zoomOut;
+  final VoidCallback zoomIn;
+  final VoidCallback fitCanvas;
 
   const _LevelActionBar({
     required this.editor,
     required this.projectRoot,
-    required this.gameRunning,
+    required this.gamePhase,
     required this.device,
     required this.locked,
+    required this.diskChanged,
     required this.playTest,
     required this.runGame,
+    required this.playTestDiagnostics,
+    required this.playTestTranscript,
+    required this.onOpenLocation,
+    required this.showPlayTestOutput,
     required this.stopGame,
     required this.chooseDevice,
     required this.showChanges,
     required this.save,
     required this.edit,
+    required this.panMode,
+    required this.zoom,
+    required this.togglePan,
+    required this.zoomOut,
+    required this.zoomIn,
+    required this.fitCanvas,
   });
 
   @override
   Widget build(BuildContext context) {
-    final actions = <Widget>[
-      _ActionItem(
-        label: 'Preview',
-        child: IconButton(
-          key: const Key('playtest'),
-          tooltip: StudioStrings.t('level.runPreview'),
-          onPressed: playTest,
-          icon: const Icon(Icons.play_arrow),
-        ),
-      ),
-      if (projectRoot != null)
-        _ActionItem(
-          label: gameRunning ? 'Stop game' : 'Run game',
-          child: IconButton(
-            key: Key(gameRunning ? 'stop-game' : 'run-game'),
-            tooltip: StudioStrings.t(
-              gameRunning ? 'level.stopGame' : 'level.runGame',
-            ),
-            onPressed: gameRunning ? stopGame : runGame,
-            icon: Icon(
-              gameRunning
-                  ? Icons.stop_circle_outlined
-                  : Icons.rocket_launch_outlined,
-            ),
-          ),
-        ),
-      if (projectRoot != null)
-        _ActionItem(
-          label: device,
-          child: IconButton(
-            key: const Key('game-device'),
-            tooltip: '${StudioStrings.t('level.device')}: $device',
-            icon: const Icon(Icons.devices_outlined),
-            onPressed: chooseDevice,
-          ),
-        ),
-      _ActionItem(
-        label: 'Changes',
-        child: IconButton(
-          key: const Key('show-changes'),
-          tooltip: StudioStrings.t('level.changes'),
-          onPressed: editor.isDirty ? showChanges : null,
-          icon: const Icon(Icons.difference_outlined),
-        ),
-      ),
-      _ActionItem(
-        label: 'Save',
-        child: IconButton(
-          key: const Key('save'),
-          tooltip: StudioStrings.t('level.save'),
-          onPressed: editor.isDirty && !locked ? save : null,
-          icon: const Icon(Icons.save_outlined),
-        ),
-      ),
-      _ActionItem(
-        label: 'Undo',
-        child: IconButton(
-          key: const Key('undo'),
-          tooltip: editor.history.undoLabel == null
-              ? 'Nothing to undo'
-              : 'Undo ${editor.history.undoLabel}',
-          onPressed: editor.history.canUndo
-              ? () => edit((e) => e.undo())
-              : null,
-          icon: const Icon(Icons.undo),
-        ),
-      ),
-      _ActionItem(
-        label: 'Redo',
-        child: IconButton(
-          key: const Key('redo'),
-          tooltip: editor.history.redoLabel == null
-              ? 'Nothing to redo'
-              : 'Redo ${editor.history.redoLabel}',
-          onPressed: editor.history.canRedo
-              ? () => edit((e) => e.redo())
-              : null,
-          icon: const Icon(Icons.redo),
-        ),
-      ),
-      _ActionItem(
-        label: 'Grid',
-        child: _ToggleIcon(
-          keyName: 'toggle-grid',
-          tooltip: StudioStrings.t('level.showGrid'),
-          icon: Icons.grid_on,
-          on: editor.gridVisible,
-          onPressed: () => edit((e) => e.gridVisible = !e.gridVisible),
-        ),
-      ),
-      _ActionItem(
-        label: 'Snap',
-        child: _ToggleIcon(
-          keyName: 'toggle-snap',
-          tooltip: StudioStrings.t('level.snapGrid'),
-          icon: Icons.align_horizontal_left,
-          on: editor.snapToGrid,
-          onPressed: () => edit((e) => e.snapToGrid = !e.snapToGrid),
-        ),
-      ),
-      _ActionItem(
-        label: 'Tiles',
-        child: _ToggleIcon(
-          keyName: 'toggle-tiles',
-          tooltip: StudioStrings.t('level.showTiles'),
-          icon: Icons.view_module_outlined,
-          on: editor.showTiles,
-          onPressed: () => edit((e) => e.showTiles = !e.showTiles),
-        ),
-      ),
-      _ActionItem(
-        label: 'Entities',
-        child: _ToggleIcon(
-          keyName: 'toggle-entities',
-          tooltip: StudioStrings.t('level.showEntities'),
-          icon: Icons.place_outlined,
-          on: editor.showEntities,
-          onPressed: () => edit((e) => e.showEntities = !e.showEntities),
-        ),
-      ),
-      _ActionItem(
-        label: 'Delete',
-        child: IconButton(
-          key: const Key('delete-selected'),
-          tooltip: StudioStrings.t('level.deleteSelected'),
-          onPressed: editor.selected == null
-              ? null
-              : () => edit((e) => e.deleteSelected()),
-          icon: const Icon(Icons.delete_outline),
-        ),
-      ),
-    ];
-
+    final starting = gamePhase == PlayTestPhase.starting;
+    final stopping = gamePhase == PlayTestPhase.stopping;
+    final active = starting || gamePhase == PlayTestPhase.running || stopping;
+    final gameLabel = switch (gamePhase) {
+      PlayTestPhase.starting => 'Starting…',
+      PlayTestPhase.running => 'Stop game',
+      PlayTestPhase.stopping => 'Stopping…',
+      PlayTestPhase.failed => 'Retry game',
+      _ => 'Run game',
+    };
     return Material(
       color: Theme.of(context).colorScheme.surfaceContainerLow,
       child: SizedBox(
-        height: 72,
-        child: Scrollbar(
-          child: ListView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 8),
-            children: actions,
-          ),
+        height: 48,
+        child: Row(
+          children: [
+            const SizedBox(width: 8),
+            context.zarvanUi.badge(
+              label: locked
+                  ? 'Read only'
+                  : diskChanged
+                  ? 'Changed on disk'
+                  : editor.isDirty
+                  ? 'Unsaved'
+                  : 'Saved',
+              tone: locked || diskChanged
+                  ? ZarvanStatusTone.warning
+                  : editor.isDirty
+                  ? ZarvanStatusTone.warning
+                  : ZarvanStatusTone.success,
+              icon: locked || diskChanged
+                  ? Icons.info_outline
+                  : editor.isDirty
+                  ? Icons.edit_outlined
+                  : Icons.check_circle_outline,
+            ),
+            const SizedBox(width: 8),
+            _actionIcon(
+              context,
+              keyName: 'undo',
+              icon: Icons.undo,
+              tooltip:
+                  'Undo${editor.history.undoLabel == null ? '' : ' ${editor.history.undoLabel}'}',
+              onPressed: editor.history.canUndo
+                  ? () => edit((e) => e.undo())
+                  : null,
+            ),
+            _actionIcon(
+              context,
+              keyName: 'redo',
+              icon: Icons.redo,
+              tooltip:
+                  'Redo${editor.history.redoLabel == null ? '' : ' ${editor.history.redoLabel}'}',
+              onPressed: editor.history.canRedo
+                  ? () => edit((e) => e.redo())
+                  : null,
+            ),
+            const VerticalDivider(width: 18, indent: 8, endIndent: 8),
+            const Spacer(),
+            if (projectRoot != null) ...[
+              _actionButton(
+                context,
+                keyName: starting
+                    ? 'cancel-game-launch'
+                    : active
+                    ? 'stop-game'
+                    : 'run-game',
+                variant: active
+                    ? ZarvanActionVariant.destructive
+                    : ZarvanActionVariant.primary,
+                icon: starting || stopping
+                    ? null
+                    : active
+                    ? Icons.stop
+                    : Icons.rocket_launch_outlined,
+                onPressed: stopping
+                    ? null
+                    : active
+                    ? stopGame
+                    : runGame,
+                label: gameLabel,
+                leading: starting || stopping
+                    ? const SizedBox.square(
+                        dimension: 14,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : null,
+              ),
+            ],
+            const Spacer(),
+            _actionIcon(
+              context,
+              keyName: 'playtest',
+              icon: Icons.play_arrow,
+              tooltip: 'Run preview',
+              onPressed: playTest,
+            ),
+            _CanvasNavigationControls(
+              panMode: panMode,
+              zoom: zoom,
+              onTogglePan: togglePan,
+              onZoomOut: zoomOut,
+              onZoomIn: zoomIn,
+              onFit: fitCanvas,
+            ),
+            const VerticalDivider(width: 18, indent: 8, endIndent: 8),
+            _ToggleIcon(
+              keyName: 'toggle-grid',
+              tooltip: StudioStrings.t('level.showGrid'),
+              icon: Icons.grid_on,
+              on: editor.gridVisible,
+              onPressed: () => edit((e) => e.gridVisible = !e.gridVisible),
+            ),
+            PopupMenuButton<double>(
+              key: const Key('grid-size'),
+              tooltip: 'Grid size',
+              initialValue: editor.gridSize,
+              onSelected: (size) => edit((e) => e.gridSize = size),
+              itemBuilder: (context) => [
+                for (final size in [8.0, 16.0, 24.0, 32.0, 64.0])
+                  PopupMenuItem(
+                    value: size,
+                    child: Row(
+                      children: [
+                        SizedBox(width: 44, child: Text('${size.toInt()} px')),
+                        if (editor.gridSize == size)
+                          const Icon(Icons.check, size: 16),
+                      ],
+                    ),
+                  ),
+              ],
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 6),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text('Grid', style: Theme.of(context).textTheme.labelSmall),
+                    const SizedBox(width: 5),
+                    Text(
+                      '${editor.gridSize.toInt()} px',
+                      style: Theme.of(context).textTheme.labelMedium,
+                    ),
+                    const Icon(Icons.arrow_drop_down, size: 17),
+                  ],
+                ),
+              ),
+            ),
+            _actionIcon(
+              context,
+              keyName: 'save',
+              icon: Icons.save_outlined,
+              tooltip: StudioStrings.t('level.save'),
+              onPressed: editor.isDirty && !locked && !diskChanged
+                  ? save
+                  : null,
+            ),
+            PopupMenuButton<String>(
+              tooltip: 'More level actions',
+              onSelected: (action) {
+                switch (action) {
+                  case 'output':
+                    showPlayTestOutput();
+                  case 'diagnostics':
+                    showStudioDiagnostics(
+                      context,
+                      playTestDiagnostics,
+                      title: 'play-test diagnostic(s)',
+                      onOpenLocation: onOpenLocation,
+                    );
+                  case 'device':
+                    chooseDevice();
+                  case 'changes':
+                    showChanges();
+                  case 'snap':
+                    edit((e) => e.snapToGrid = !e.snapToGrid);
+                  case 'tiles':
+                    edit((e) => e.showTiles = !e.showTiles);
+                  case 'entities':
+                    edit((e) {
+                      e.showEntities = !e.showEntities;
+                      if (!e.showEntities) e.selected = null;
+                    });
+                  case 'delete':
+                    edit((e) => e.deleteSelected());
+                }
+              },
+              itemBuilder: (context) => [
+                if (projectRoot != null)
+                  PopupMenuItem(
+                    value: 'output',
+                    enabled: playTestTranscript.isNotEmpty,
+                    child: const Text('Play-test output'),
+                  ),
+                if (projectRoot != null)
+                  PopupMenuItem(
+                    value: 'diagnostics',
+                    enabled: playTestDiagnostics.isNotEmpty,
+                    child: Text('Diagnostics (${playTestDiagnostics.length})'),
+                  ),
+                if (projectRoot != null)
+                  PopupMenuItem(
+                    value: 'device',
+                    child: Text('Device: $device'),
+                  ),
+                PopupMenuItem(
+                  value: 'changes',
+                  enabled: editor.isDirty,
+                  child: const Text('Show changes'),
+                ),
+                PopupMenuItem(
+                  value: 'snap',
+                  child: Text(
+                    editor.snapToGrid ? 'Disable snap' : 'Enable snap',
+                  ),
+                ),
+                PopupMenuItem(
+                  value: 'tiles',
+                  child: Text(editor.showTiles ? 'Hide tiles' : 'Show tiles'),
+                ),
+                PopupMenuItem(
+                  value: 'entities',
+                  child: Text(
+                    editor.showEntities ? 'Hide entities' : 'Show entities',
+                  ),
+                ),
+                PopupMenuItem(
+                  value: 'delete',
+                  enabled: editor.selected != null,
+                  child: const Text('Delete selected'),
+                ),
+              ],
+              icon: const Icon(Icons.more_horiz),
+            ),
+            const SizedBox(width: 8),
+          ],
         ),
       ),
     );
   }
+
+  Widget _actionButton(
+    BuildContext context, {
+    required String keyName,
+    required ZarvanActionVariant variant,
+    required VoidCallback? onPressed,
+    required String label,
+    IconData? icon,
+    Widget? leading,
+  }) => KeyedSubtree(
+    key: Key(keyName),
+    child: context.zarvanUi.button(
+      variant: variant,
+      size: ZarvanActionSize.compact,
+      icon: icon,
+      onPressed: onPressed,
+      child: leading == null
+          ? Text(label)
+          : Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [leading, const SizedBox(width: 8), Text(label)],
+            ),
+    ),
+  );
+
+  Widget _actionIcon(
+    BuildContext context, {
+    required String keyName,
+    required IconData icon,
+    required String tooltip,
+    required VoidCallback? onPressed,
+  }) => KeyedSubtree(
+    key: Key(keyName),
+    child: context.zarvanUi.iconButton(
+      icon: icon,
+      tooltip: tooltip,
+      onPressed: onPressed,
+    ),
+  );
 }
 
 class _CanvasNavigationControls extends StatelessWidget {
@@ -1185,74 +2391,52 @@ class _CanvasNavigationControls extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Material(
-    elevation: 3,
-    color: Theme.of(context).colorScheme.surface,
-    borderRadius: BorderRadius.circular(8),
-    child: Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 4),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Tooltip(
-            message: StudioStrings.t('level.canvasPan'),
-            child: FilterChip(
-              key: const Key('level-pan-mode'),
-              selected: panMode,
-              onSelected: (_) => onTogglePan(),
-              avatar: Icon(
-                panMode ? Icons.pan_tool : Icons.pan_tool_outlined,
-                size: 18,
-              ),
-              label: Text(StudioStrings.t('level.pan')),
-              visualDensity: VisualDensity.compact,
-            ),
-          ),
-          IconButton(
-            key: const Key('level-zoom-out'),
-            tooltip: StudioStrings.t('level.zoomOut'),
-            onPressed: onZoomOut,
-            icon: const Icon(Icons.zoom_out),
-          ),
-          SizedBox(
-            width: 44,
-            child: Text(
-              '${(zoom * 100).round()}%',
-              key: const Key('level-zoom-value'),
-              textAlign: TextAlign.center,
-            ),
-          ),
-          IconButton(
-            key: const Key('level-zoom-in'),
-            tooltip: StudioStrings.t('level.zoomIn'),
-            onPressed: onZoomIn,
-            icon: const Icon(Icons.zoom_in),
-          ),
-          IconButton(
-            key: const Key('level-zoom-fit'),
-            tooltip: StudioStrings.t('level.fitCanvas'),
-            onPressed: onFit,
-            icon: const Icon(Icons.fit_screen_outlined),
-          ),
-        ],
-      ),
-    ),
-  );
-}
-
-class _ActionItem extends StatelessWidget {
-  final String label;
-  final Widget child;
-
-  const _ActionItem({required this.label, required this.child});
-
-  @override
-  Widget build(BuildContext context) => SizedBox(
-    width: 64,
-    child: Column(
-      mainAxisAlignment: MainAxisAlignment.center,
+    color: Colors.transparent,
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
       children: [
-        SizedBox(height: 40, child: child),
-        Text(label, style: Theme.of(context).textTheme.labelSmall),
+        KeyedSubtree(
+          key: const Key('level-pan-mode'),
+          child: context.zarvanUi.iconButton(
+            tooltip: StudioStrings.t('level.canvasPan'),
+            icon: panMode ? Icons.pan_tool : Icons.pan_tool_outlined,
+            onPressed: onTogglePan,
+            selected: panMode,
+          ),
+        ),
+        KeyedSubtree(
+          key: const Key('level-zoom-out'),
+          child: context.zarvanUi.iconButton(
+            tooltip: StudioStrings.t('level.zoomOut'),
+            icon: Icons.remove,
+            onPressed: onZoomOut,
+          ),
+        ),
+        SizedBox(
+          width: 44,
+          child: Text(
+            '${(zoom * 100).round()}%',
+            key: const Key('level-zoom-value'),
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.labelMedium,
+          ),
+        ),
+        KeyedSubtree(
+          key: const Key('level-zoom-in'),
+          child: context.zarvanUi.iconButton(
+            tooltip: StudioStrings.t('level.zoomIn'),
+            icon: Icons.add,
+            onPressed: onZoomIn,
+          ),
+        ),
+        KeyedSubtree(
+          key: const Key('level-zoom-fit'),
+          child: context.zarvanUi.iconButton(
+            tooltip: StudioStrings.t('level.fitCanvas'),
+            icon: Icons.fit_screen_outlined,
+            onPressed: onFit,
+          ),
+        ),
       ],
     ),
   );

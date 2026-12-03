@@ -1,7 +1,18 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:zarvan_core/zarvan_core.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/scheduler.dart';
-import 'package:zarvan_flutter/zarvan_flutter.dart' show Sprite, SpriteAtlas;
+import 'package:zarvan_flutter/zarvan_flutter.dart'
+    show
+        AtlasRegistry,
+        Camera,
+        EngineView,
+        FrameStats,
+        GameConfig,
+        ShaderPostFx,
+        ShaderPostProcessed,
+        SpriteAtlas;
 import 'package:flutter/services.dart';
 
 import '../level/level_geometry.dart';
@@ -24,12 +35,14 @@ final _jumpKeys = {
 /// rebuilds the world from the document each time it starts, so every play shows
 /// the level as it is now.
 ///
-/// Controls: arrow keys or A/D to move, Space or W to jump, and on-screen Left,
-/// Jump, and Right buttons for the same actions. Fit width scales the whole level
-/// to the window's width, so a wide level can be seen at once.
+/// Uses the engine's runtime [EngineView] for rendering and stepping. Controls:
+/// arrow keys or A/D to move, Space or W to jump, and on-screen Left, Jump, and
+/// Right buttons for the same actions. Fit width scales the whole level to the
+/// window's width, so a wide level can be seen at once.
 class PreviewView extends StatefulWidget {
   final LevelDocument document;
   final bool running;
+  final bool autofocus;
 
   /// The project whose atlas catalog supplies the art. Null draws plain shapes only.
   final String? projectRoot;
@@ -38,6 +51,7 @@ class PreviewView extends StatefulWidget {
     super.key,
     required this.document,
     required this.running,
+    this.autofocus = true,
     this.projectRoot,
   });
 
@@ -45,77 +59,172 @@ class PreviewView extends StatefulWidget {
   State<PreviewView> createState() => _PreviewViewState();
 }
 
-class _PreviewViewState extends State<PreviewView>
-    with SingleTickerProviderStateMixin {
-  late final Ticker _ticker = createTicker(_onTick);
+class _PreviewViewState extends State<PreviewView> with WidgetsBindingObserver {
   final FocusNode _focus = FocusNode();
   final Set<String> _held = {};
   PreviewWorld? _preview;
-  Duration _last = Duration.zero;
   String? _error;
   bool _fitWidth = true;
   bool _textures = true;
   bool _profiler = false;
-  final PaintTimer _paintTimer = PaintTimer();
   Map<String, SpriteAtlas> _atlases = const {};
+  final AtlasRegistry _atlasRegistry = AtlasRegistry();
+  final AtlasRegistry _emptyAtlasRegistry = AtlasRegistry();
+  int _atlasLoadGeneration = 0;
+  final Camera _camera = Camera();
+  final FrameStats _frameStats = FrameStats();
+  late GameConfig _gameConfig;
+  String? _configError;
+  bool _appResumed = true;
 
   @override
   void initState() {
     super.initState();
+    _gameConfig = _readGameConfig();
+    _appResumed =
+        WidgetsBinding.instance.lifecycleState == null ||
+        WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
+    WidgetsBinding.instance.addObserver(this);
+    _focus.addListener(_clearHeldActionsWhenUnfocused);
     if (widget.running) {
       _start();
     }
     _loadAtlases();
   }
 
-  Future<void> _loadAtlases() async {
+  GameConfig _readGameConfig() {
     final root = widget.projectRoot;
-    if (root == null) return;
+    if (root != null) {
+      final file = File(
+        '$root${Platform.pathSeparator}assets${Platform.pathSeparator}game_config.json',
+      );
+      if (file.existsSync()) {
+        try {
+          final decoded = jsonDecode(file.readAsStringSync());
+          if (decoded is! Map<String, dynamic>) {
+            throw const FormatException('Expected a JSON object.');
+          }
+          return GameConfig.fromJson(decoded);
+        } on Object catch (error) {
+          _configError = 'Could not read assets/game_config.json: $error';
+        }
+      }
+    }
+    return GameConfig(worldWidth: 4000, worldHeight: 4000);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    final resumed = state == AppLifecycleState.resumed;
+    if (_appResumed == resumed) return;
+    setState(() => _appResumed = resumed);
+    if (!resumed && _gameConfig.pauseOnBackground) {
+      _held.clear();
+      _preview?.pressActions(const {});
+    }
+  }
+
+  Future<void> _loadAtlases() async {
+    final generation = ++_atlasLoadGeneration;
+    final root = widget.projectRoot;
+    if (root == null) {
+      _releaseAtlases();
+      _atlases = const {};
+      return;
+    }
     final loaded = await AtlasCatalog.read(root).load(root);
-    if (mounted) setState(() => _atlases = loaded);
+    if (!mounted ||
+        generation != _atlasLoadGeneration ||
+        root != widget.projectRoot) {
+      for (final atlas in loaded.values) {
+        atlas.image.dispose();
+      }
+      return;
+    }
+    _releaseAtlases();
+    for (final entry in loaded.entries) {
+      _atlasRegistry.register(entry.key, entry.value);
+    }
+    setState(() => _atlases = loaded);
+  }
+
+  void _releaseAtlases() {
+    for (final id in _atlases.keys) {
+      _atlasRegistry.unregister(id);
+    }
+  }
+
+  void _clearHeldActionsWhenUnfocused() {
+    if (_focus.hasFocus) return;
+    final input = _preview?.input;
+    if (_held.isEmpty && (input?.pressedActions.isEmpty ?? true)) return;
+    _held.clear();
+    _preview?.pressActions(const {});
   }
 
   @override
   void didUpdateWidget(PreviewView old) {
     super.didUpdateWidget(old);
-    if (widget.running && !old.running) {
-      _start();
-    } else if (!widget.running && old.running) {
-      _ticker.stop();
+    if (widget.projectRoot != old.projectRoot) {
+      _configError = null;
+      _gameConfig = _readGameConfig();
+      _releaseAtlases();
+      _atlases = const {};
+      _preview = null;
+      _error = null;
+      if (widget.running) _start(rebuild: true);
+      _loadAtlases();
+    } else if (widget.running && !old.running) {
+      _start(rebuild: true);
+    } else if (widget.running && widget.document != old.document) {
+      _start(rebuild: true);
     }
   }
 
   @override
   void dispose() {
-    _ticker.dispose();
+    _atlasLoadGeneration++;
+    _releaseAtlases();
+    _focus.removeListener(_clearHeldActionsWhenUnfocused);
+    WidgetsBinding.instance.removeObserver(this);
     _focus.dispose();
     super.dispose();
   }
 
-  void _start() {
+  void _start({bool rebuild = false}) {
+    if (_configError != null) {
+      _error = _configError;
+      return;
+    }
     try {
-      _preview = PreviewWorld.of(widget.document, width: 4000, height: 4000);
+      _preview = PreviewWorld.of(
+        widget.document,
+        width: _gameConfig.worldWidth,
+        height: _gameConfig.worldHeight,
+      );
+      if (_preview!.runtime.viewportConfig != null ||
+          _preview!.runtime.camera != null) {
+        _fitWidth = false;
+      }
       _error = null;
     } on Object catch (e) {
       _error = 'The level could not be run: $e';
       return;
     }
     _held.clear();
-    _last = Duration.zero;
-    _ticker.start();
-    _focus.requestFocus();
-  }
-
-  void _onTick(Duration elapsed) {
-    final preview = _preview;
-    if (preview == null) {
-      return;
+    _camera
+      ..x = 0
+      ..y = 0
+      ..zoom = 1;
+    final runtime = _preview!.runtime;
+    final shakeIntensity = runtime.screenShakeIntensity;
+    if (runtime.camera == null) {
+      _camera.shakeIntensity = shakeIntensity ?? 1.0;
+    } else if (shakeIntensity != null) {
+      runtime.camera!.shakeIntensity = shakeIntensity;
     }
-    final dt =
-        (elapsed - _last).inMicroseconds / Duration.microsecondsPerSecond;
-    _last = elapsed;
-    preview.step(dt.clamp(0.0, 1 / 30).toDouble());
-    setState(() {});
+    _focus.requestFocus();
+    if (rebuild && mounted) setState(() {});
   }
 
   /// The game action a key stands for, or null when it is not a control.
@@ -134,10 +243,19 @@ class _PreviewViewState extends State<PreviewView>
         _held.remove(action);
       }
     });
-    _preview?.pressActions(Set.of(_held));
+    final inputController = _preview?.runtime.inputController;
+    if (inputController != null) {
+      inputController.setAction(action, down);
+    } else {
+      _preview?.pressActions(Set.of(_held));
+    }
   }
 
   KeyEventResult _onKey(FocusNode node, KeyEvent event) {
+    final inputController = _preview?.runtime.inputController;
+    if (inputController != null) {
+      return inputController.handleKeyEvent(event);
+    }
     final action = _actionFor(event.logicalKey);
     if (action == null) return KeyEventResult.ignored;
     if (event is KeyDownEvent) _hold(action, true);
@@ -161,18 +279,17 @@ class _PreviewViewState extends State<PreviewView>
     }
 
     final geometry = LevelGeometry.of(widget.document);
-    final drawables = [
-      for (final (pos, sprite) in preview.drawables)
-        _Drawable(Offset(pos.x, pos.y), sprite),
-    ];
     return Focus(
       focusNode: _focus,
-      autofocus: true,
+      autofocus: widget.autofocus,
       onKeyEvent: _onKey,
       child: Column(
         children: [
           _Controls(
             fitWidth: _fitWidth,
+            fitWidthEnabled:
+                preview.runtime.viewportConfig == null &&
+                preview.runtime.camera == null,
             onFitChanged: (value) => setState(() => _fitWidth = value),
             textures: _textures,
             hasTextures: _atlases.isNotEmpty,
@@ -185,21 +302,76 @@ class _PreviewViewState extends State<PreviewView>
             child: LayoutBuilder(
               builder: (context, constraints) {
                 final levelWidth = _levelWidth(geometry);
+                final runtime = preview.runtime;
                 final scale = _fitWidth && levelWidth > 0
                     ? constraints.maxWidth / levelWidth
                     : 1.0;
+                final camera = runtime.camera;
+                if (camera == null) {
+                  _camera
+                    ..zoom = scale
+                    ..x = scale == 0 ? 0 : constraints.maxWidth / (2 * scale)
+                    ..y = scale == 0 ? 0 : constraints.maxHeight / (2 * scale);
+                }
+                final scene = EngineView(
+                  key: ValueKey(preview),
+                  world: preview.world,
+                  atlasRegistry: _textures
+                      ? _atlasRegistry
+                      : _emptyAtlasRegistry,
+                  camera: camera ?? _camera,
+                  cameraFollowEntity: !_fitWidth || levelWidth == 0
+                      ? runtime.cameraFollowEntity
+                      : null,
+                  cameraRig: runtime.cameraRig,
+                  viewportConfig: runtime.viewportConfig,
+                  backgroundColor:
+                      runtime.backgroundColor ?? _gameConfig.backgroundColor,
+                  ambientBrightness:
+                      runtime.ambientBrightness ??
+                      _gameConfig.ambientBrightness,
+                  dayNightCycle: runtime.dayNightCycle,
+                  autoGpuShadows: runtime.autoGpuShadows ?? true,
+                  colorblindMode: runtime.colorblindMode ?? 'none',
+                  onWorldTap: runtime.onWorldTap,
+                  onWorldPointerDown: runtime.onWorldPointerDown,
+                  onWorldDrag: runtime.onWorldDrag,
+                  showFpsOverlay: _gameConfig.showFpsOverlay,
+                  showColliderDebug: _gameConfig.showColliderDebug,
+                  showPerformanceOverlay: _gameConfig.showPerformanceOverlay,
+                  showAutoTileBitmask:
+                      _gameConfig.showAutoTileBitmask ||
+                      runtime.showAutoTileBitmask,
+                  maxFps: _gameConfig.maxFps,
+                  fixedTimestepSeconds: _gameConfig.fixedTimestepSeconds,
+                  singlePassLighting: _gameConfig.singlePassLighting,
+                  frameStats: _frameStats,
+                  paused:
+                      !widget.running ||
+                      (_gameConfig.pauseOnBackground && !_appResumed),
+                  onPostTick: runtime.onPostTick == null && !_profiler
+                      ? null
+                      : (dt, world) {
+                          runtime.onPostTick?.call(dt, world);
+                          if (_profiler && mounted) setState(() {});
+                        },
+                );
+                final postFx = runtime.postFx;
+                final canvas = postFx == null
+                    ? scene
+                    : ValueListenableBuilder<ShaderPostFx>(
+                        valueListenable: postFx,
+                        builder: (context, fx, child) =>
+                            ShaderPostProcessed(fx: fx, child: child!),
+                        child: scene,
+                      );
                 return ClipRect(
                   child: Stack(
                     children: [
-                      CustomPaint(
-                        key: const Key('preview-canvas'),
-                        size: Size.infinite,
-                        painter: _PreviewPainter(
-                          geometry: geometry,
-                          drawables: drawables,
-                          scale: scale,
-                          atlases: _textures ? _atlases : const {},
-                          timer: _paintTimer,
+                      Positioned.fill(
+                        child: KeyedSubtree(
+                          key: const Key('preview-canvas'),
+                          child: canvas,
                         ),
                       ),
                       if (_profiler && preview.world.profiler != null)
@@ -208,7 +380,7 @@ class _PreviewViewState extends State<PreviewView>
                           right: 8,
                           child: ProfilerPanel(
                             profiler: preview.world.profiler!,
-                            paintTimer: _paintTimer,
+                            frameStats: _frameStats,
                           ),
                         ),
                     ],
@@ -230,10 +402,11 @@ class _PreviewViewState extends State<PreviewView>
   }
 }
 
-/// The toolbar above the preview: the on-screen movement buttons and the Fit width
-/// toggle.
+/// The toolbar above the preview: on-screen movement buttons, texture and camera
+/// controls, and the engine profiler.
 class _Controls extends StatelessWidget {
   final bool fitWidth;
+  final bool fitWidthEnabled;
   final ValueChanged<bool> onFitChanged;
   final bool textures;
   final bool hasTextures;
@@ -244,6 +417,7 @@ class _Controls extends StatelessWidget {
 
   const _Controls({
     required this.fitWidth,
+    required this.fitWidthEnabled,
     required this.onFitChanged,
     required this.textures,
     required this.hasTextures,
@@ -286,7 +460,7 @@ class _Controls extends StatelessWidget {
             Switch(
               key: const Key('fit-width'),
               value: fitWidth,
-              onChanged: onFitChanged,
+              onChanged: fitWidthEnabled ? onFitChanged : null,
             ),
             const SizedBox(width: 8),
             Text(hasTextures ? 'Textures' : 'Textures (none declared)'),
@@ -331,119 +505,4 @@ class _HoldButton extends StatelessWidget {
       child: FilledButton.tonal(onPressed: () {}, child: Text(label)),
     );
   }
-}
-
-/// One entity to draw: where it is, and its sprite if it has one.
-class _Drawable {
-  final Offset at;
-  final Sprite? sprite;
-
-  const _Drawable(this.at, this.sprite);
-}
-
-class _PreviewPainter extends CustomPainter {
-  final LevelGeometry geometry;
-  final List<_Drawable> drawables;
-  final double scale;
-  final Map<String, SpriteAtlas> atlases;
-  final PaintTimer timer;
-
-  _PreviewPainter({
-    required this.geometry,
-    required this.drawables,
-    required this.scale,
-    required this.atlases,
-    required this.timer,
-  });
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final stopwatch = Stopwatch()..start();
-    _paint(canvas, size);
-    timer.record(stopwatch.elapsedMicroseconds / 1000);
-  }
-
-  void _paint(Canvas canvas, Size size) {
-    canvas.drawRect(
-      Offset.zero & size,
-      Paint()..color = const Color(0xFF1E1E22),
-    );
-    canvas.save();
-    canvas.scale(scale);
-    final map = geometry.tileMap;
-    if (map != null) {
-      final solid = Paint()..color = const Color(0xFF8A8A94);
-      for (var row = 0; row < map.rows; row++) {
-        for (var col = 0; col < map.cols; col++) {
-          if (!map.isSolid(col, row)) continue;
-          final dst = Rect.fromLTWH(
-            geometry.tileOrigin.dx + col * map.tileWidth,
-            geometry.tileOrigin.dy + row * map.tileHeight,
-            map.tileWidth,
-            map.tileHeight,
-          );
-          if (_drawTexture(canvas, map, map.tileAt(col, row), dst)) continue;
-          canvas.drawRect(
-            Rect.fromLTWH(
-              geometry.tileOrigin.dx + col * map.tileWidth,
-              geometry.tileOrigin.dy + row * map.tileHeight,
-              map.tileWidth,
-              map.tileHeight,
-            ),
-            solid,
-          );
-        }
-      }
-    }
-    final marker = Paint()..color = const Color(0xFFE0474C);
-    for (final drawable in drawables) {
-      if (_drawSprite(canvas, drawable)) {
-        continue;
-      }
-      canvas.drawCircle(drawable.at, 5, marker);
-    }
-    canvas.restore();
-  }
-
-  /// Draws the tile's region from its atlas. Returns false when there is no atlas
-  /// or region for it, so the caller falls back to the plain shape.
-  bool _drawTexture(Canvas canvas, TileMap map, int tileId, Rect dst) {
-    final atlasId = map.atlasId;
-    final regionName = map.regionByTileId[tileId];
-    if (atlasId == null || regionName == null) return false;
-    final atlas = atlases[atlasId];
-    if (atlas == null || !atlas.regions.containsKey(regionName)) return false;
-    canvas.drawImageRect(
-      atlas.image,
-      atlas.regionFor(regionName),
-      dst,
-      Paint(),
-    );
-    return true;
-  }
-
-  /// Draws an entity's sprite region, centred on its position and scaled as the
-  /// sprite says. Returns false when the entity has no sprite or its atlas is not
-  /// loaded, so the caller draws a marker.
-  bool _drawSprite(Canvas canvas, _Drawable drawable) {
-    final sprite = drawable.sprite;
-    if (sprite == null) return false;
-    final atlas = atlases[sprite.atlasId];
-    if (atlas == null || !atlas.regions.containsKey(sprite.region)) {
-      return false;
-    }
-    final src = atlas.regionFor(sprite.region);
-    final w = src.width * sprite.scaleX;
-    final h = src.height * sprite.scaleY;
-    final dst = Rect.fromCenter(
-      center: drawable.at + Offset(sprite.offsetX, sprite.offsetY),
-      width: w,
-      height: h,
-    );
-    canvas.drawImageRect(atlas.image, src, dst, Paint());
-    return true;
-  }
-
-  @override
-  bool shouldRepaint(_PreviewPainter old) => true;
 }

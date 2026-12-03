@@ -2,6 +2,42 @@
 
 ## Unreleased
 
+- The standalone Studio now exposes the package-owned Ads settings page in every
+  project; it provides dependency and `.env` setup guidance when Ads is not
+  configured. Package settings use the shared `zarvan_ui` components.
+- The Engine workspace now uses a compact, searchable package list and keeps
+  dependency, validation, and build controls under one expandable section.
+- The level editor now shows a project and level breadcrumb, and shares UI
+  components across the Scene hierarchy and Console/Events/Preview dock tabs.
+- Graph, Code, and Clip primary actions now use the same `zarvan_ui` controls as
+  the level editor, including consistent disabled and dirty states.
+- `zarvan_ui` text fields now support schema-driven initial values so package
+  inspectors can use the shared field renderer without owning controllers;
+  numeric keyboard types are shared too. Clip editing now uses common fields,
+  list rows, and selected-state actions for frame and preview controls.
+- Project Explorer level cards now use a compact grid, while secondary folder
+  shortcuts stay collapsed until needed; the level action uses `zarvan_ui`.
+- The Packages section opens its sole available package page directly and uses
+  shared navigation rows for package-owned destinations.
+- Project Explorer keeps Create level in one toolbar location; the level heading
+  and empty state no longer repeat the same action. Opening a selected level is
+  available on its grid entry, while its details keep the separate Duplicate
+  action. Folder shortcuts now use shared `zarvan_ui` surfaces and rows.
+- Project Assets and Problems toolbar buttons use shared icon actions and show
+  their selected state while the lower panel is open.
+- A single open level uses the focused level-editor workspace: its project file
+  tree, outer project toolbar, and one-tab strip are hidden while Scene/Assets
+  take the left side. The level header can show the project tree on demand and
+  returns to Project Explorer from its project breadcrumb; Home brings the
+  existing Home window forward without closing the project.
+- Document tabs now appear only when multiple documents are open; a single
+  document uses its own editor title, while the project name returns to Explorer.
+- The level editor's Scene/Assets selector and asset-tray search now use the
+  shared `zarvan_ui` segmented and field components. Panel collapse/expand,
+  Inspector drawer, and Asset Browser actions use shared icon controls too.
+- The Create Project form now uses shared fields, selector and actions. Its
+  starter selector locks while generation runs; `zarvan_ui.select` now supports
+  enabled state, disabled options and stable keys.
 - Added a delayed, blurred loading overlay for slow scene and asset work, plus a
   platform worker abstraction that moves native pack verification and asset
   decompression into Dart isolates.
@@ -44,6 +80,49 @@
   regions from manifest dimensions.
 - Atlas tier selection keeps the catalog's original tier key, so Web retains
   keys such as `1.0` instead of reconstructing them as `1` and failing lookup.
+- `zarvan_schema` now describes all eight serialized `zarvan_idle` wave-combat
+  components with typed fields, nested status effects, defaults, and ranges; the
+  generated component reference is refreshed in both the repository docs and
+  Studio's bundled manual.
+- Recursive component schemas now support discriminator-based object variants;
+  `orderQueue` exposes structured `move`, `attack`, `defend`, and `overwatch`
+  editors and validates each order's own fields. Idle generator cost curves now
+  expose their geometric, linear, and table forms as typed editor variants, with
+  non-empty table prices enforced by inspectors and JSON Schema. Strategy
+  producer templates are validated as maps of component objects.
+- Studio plugins can override an individual component field schema to describe
+  game-specific payloads without copying the entire built-in component schema.
+- Studio command diagnostics now recognize Kotlin Android and Java compiler
+  locations, MSVC/clang-cl C and C++ source locations, and GCC/Clang/Swift
+  fatal-error and note locations, opening their files from the diagnostics
+  panel.
+- Studio's level toolbar and project tabs now keep explicit stopped, exited,
+  and failed play-test states visible after a game process ends.
+- Added `zarvan_ads_studio`, a package-owned Ads project page that edits the
+  game's `.env` settings while keeping the Ads UI out of the engine package.
+- The level inspector moves into a right-side drawer on compact windows, and
+  field-focused diagnostics open it automatically.
+- Studio animation-clip saves now flush to a temporary file before replacing
+  the source, matching the atomic-save path used by the other project editors.
+- Studio level autosaves now mirror nested level folders so same-named levels
+  cannot overwrite each other's recovery drafts; unique legacy drafts remain
+  recoverable.
+- Studio's package guide now shows a staged Preview integration example for
+  host-owned components, systems, camera setup, and per-tick behavior.
+- Studio Settings now tracks actual unsaved changes, validates changed keyboard
+  shortcuts for supported bindings and conflicts, and reports preference-write errors.
+- Studio locates Flutter SDKs from a project FVM install, `FLUTTER_ROOT`, common
+  desktop install folders, or Flutter `bin` entries in `PATH` when no SDK is pinned.
+- Create Project resolves the ZARVAN CLI from its configured process environment
+  on each attempt, so installing it from the missing-CLI prompt can be followed
+  by an in-place retry without restarting Studio.
+- The desktop Studio keeps Home in its own native window and opens projects in
+  centered windows at about two-thirds of the usable display; the project Home
+  action focuses Home without closing the project.
+- The bundled Studio Markdown reader now follows same-page and cross-page heading
+  links in offline manuals and keeps article text at a readable width.
+- Studio Home now keeps New/Open actions in a compact header and shows recent
+  projects in a responsive grid of short, text-first entries.
 
 All notable changes to this project are documented in this file, newest
 first. `v0.1.0` is tagged locally (see [TODO.md](TODO.md)) but not yet
@@ -74,10 +153,29 @@ pubspec.yaml.
 - Rebuilt the MkDocs home as a focused ZARVAN landing page with direct paths to the generated docs, agent hub, tutorials, architecture, and Persian documentation. The full navigation and sidebar remain available on inner documentation pages.
 
 ### Changed (Studio)
+- Inspector list and object fields now edit their items/properties in separate rows with add, remove, reorder or rename actions, while validating before committing the undoable field edit.
+- Structured Inspector editors now provide type-aware scalar controls for list items and object properties; nested collections remain editable as JSON.
+- Reusing the runtime Preview for another project now reloads its `GameConfig` and sprite atlases, and releases atlas images from the previous project.
+- Project Explorer can now be resized from its divider or collapsed to a narrow rail to free space for open documents.
+- Studio now has a public `zarvan_studio.dart` entry point that exports its root app and editor extension API for host applications.
+- Level canvas zoom controls now keep the viewport center stable, and Fit centers the full canvas in the editor view.
+- Code, graph, and clip saves now recheck the on-disk baseline immediately before writing, preventing stale buffers from overwriting changes detected during save.
+- Project recovery snapshots now reject out-of-project paths with platform-correct separators, including Windows paths and different-volume paths.
+- Run game now reports its starting/running/stopping/failure state in the level toolbar and document tab, and requests a graceful Flutter shutdown before force-stopping a process that does not exit.
+- Studio Preview now reads project `GameConfig` for world bounds, background, frame pacing, lighting, and debug overlays, and respects `pauseOnBackground` when the app is inactive.
+- Preview extensions can now configure a scene camera and follow target/rig,
+  viewport, day/night cycle, game input bindings, camera shake, rendering
+  options, live post-processing, world-space pointer callbacks, and per-tick
+  scene behavior through staged setup.
+- Selecting a schema validation problem now opens its level, selects the affected entity, and scrolls the inspector to the failing field.
+- Code, graph, and animation-clip editors now keep delayed recovery snapshots in the ignored `.studio` project data and offer restore/discard when reopening a document with a differing draft.
+- Studio's `flutter pub get` runner now decodes UTF-8 output and reaps the process and its streams after a timeout.
+- Code, graph, and clip recovery snapshots now checkpoint during sustained editing and report file-system failures inside their editor.
 - Began the Studio workspace rework: the project explorer stays visible while Assets, Problems, Search, and Git open in a lower panel; project documents now open in persistent, switchable tabs.
 - Replaced the crowded project toolbar icons with labeled primary actions and a Tools menu. The level editor now has a separate, horizontally scrollable action bar with visible labels for preview, game launch, save/history, and canvas visibility, plus explicit pan mode, zoom/fit controls, resizable/collapsible palette and inspector panes, and scrollable brush/inspector content; refreshed its screenshot.
 - Improved project entry: first-run guidance points to `zarvan create`, the screen scrolls on short windows, and missing recent folders are labeled and removable without deleting project data.
 - Added a Create Project wizard for all four existing starter templates. It delegates generation and package setup to `zarvan create`, then opens the result; desktop CLI discovery remains to be completed.
+- Studio Settings can now configure the ZARVAN CLI executable and Flutter SDK folder; project creation, Get Packages, and the project terminal use those paths for desktop launches.
 
 ### Added (engine)
 - Added `zarvan_achievements`, a standalone data-driven package with bounded catalog validation, safe progress restoration, and one-time unlock events.

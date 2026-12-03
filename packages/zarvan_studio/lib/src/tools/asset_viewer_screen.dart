@@ -10,8 +10,11 @@ import 'package:zarvan_assets/zarvan_assets.dart';
 import 'package:zarvan_ui/zarvan_ui.dart';
 
 class AssetViewerScreen extends StatefulWidget {
-  const AssetViewerScreen({super.key, this.initialPath});
+  const AssetViewerScreen({super.key, this.initialPath, this.embedded = false});
   final String? initialPath;
+
+  /// Hides the standalone app bar when this viewer is embedded in a project tab.
+  final bool embedded;
 
   @override
   State<AssetViewerScreen> createState() => _AssetViewerScreenState();
@@ -117,27 +120,29 @@ class _AssetViewerScreenState extends State<AssetViewerScreen> {
   Widget build(BuildContext context) {
     final archive = _archive;
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('ZARVAN Asset Viewer'),
-        actions: [
-          if (_archivePath != null)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 14),
-              child: Text(
-                _archivePath!.split(Platform.pathSeparator).last,
-                style: Theme.of(context).textTheme.labelMedium,
-              ),
+      appBar: widget.embedded
+          ? null
+          : AppBar(
+              title: const Text('ZARVAN Asset Viewer'),
+              actions: [
+                if (_archivePath != null)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    child: Text(
+                      _archivePath!.split(Platform.pathSeparator).last,
+                      style: Theme.of(context).textTheme.labelMedium,
+                    ),
+                  ),
+                const SizedBox(width: 12),
+                context.zarvanUi.button(
+                  onPressed: _busy ? null : pickArchive,
+                  icon: Icons.folder_open,
+                  variant: ZarvanActionVariant.primary,
+                  child: const Text('Open archive'),
+                ),
+                const SizedBox(width: 16),
+              ],
             ),
-          const SizedBox(width: 12),
-          context.zarvanUi.button(
-            onPressed: _busy ? null : pickArchive,
-            icon: Icons.folder_open,
-            variant: ZarvanActionVariant.primary,
-            child: const Text('Open archive'),
-          ),
-          const SizedBox(width: 16),
-        ],
-      ),
       body: _busy
           ? Center(
               child: SizedBox(

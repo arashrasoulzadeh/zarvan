@@ -50,7 +50,9 @@ class _BrushPanelState extends State<BrushPanel> {
   void _remove(Brush brush) {
     _library.remove(brush.name);
     if (widget.editor.activeBrush?.name == brush.name) {
-      widget.editor.activeBrush = null;
+      widget.editor
+        ..activeBrush = null
+        ..tool = EditorTool.select;
     }
     _store.save(_library);
     widget.onChanged();

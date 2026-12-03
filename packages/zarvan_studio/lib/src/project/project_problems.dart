@@ -2,10 +2,12 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:zarvan_core/zarvan_core.dart';
-import 'package:zarvan_schema/zarvan_schema.dart';
 import 'package:path/path.dart' as p;
 
+import '../assets/asset_index.dart';
+import '../assets/asset_references.dart';
 import '../graph/graph_editor.dart';
+import '../plugins/studio_plugins.dart';
 import 'studio_project.dart';
 
 /// One problem found in a project file, from either a level or a graph, so the two
@@ -25,6 +27,12 @@ class ProjectProblem {
   /// For graph problems, the offending node id.
   final String? nodeId;
 
+  /// For level problems, the component containing the invalid value.
+  final String? component;
+
+  /// For schema validation problems, the field named by the issue.
+  final String? field;
+
   const ProjectProblem({
     required this.file,
     required this.message,
@@ -32,6 +40,8 @@ class ProjectProblem {
     required this.source,
     this.entityIndex = -1,
     this.nodeId,
+    this.component,
+    this.field,
   });
 
   @override
@@ -47,7 +57,8 @@ enum ProblemSource { level, graph }
 /// rather than crashing the scan - the point of the list is to find broken files.
 List<ProjectProblem> collectProjectProblems(StudioProject project) {
   final problems = <ProjectProblem>[];
-  final validator = LevelValidator.forSchemas(allComponentSchemas);
+  final validator = LevelValidator.forSchemas(StudioPlugins.schemas);
+  final atlasRegions = AssetIndex.scan(project.root).declaredRegions;
 
   for (final relative in project.levelPaths()) {
     final decoded = _decode(project.root, relative);
@@ -67,9 +78,11 @@ List<ProjectProblem> collectProjectProblems(StudioProject project) {
     // entities" error for every Mobarez-style wave file.
     if (!Level.looksLikeDocument(decoded)) continue;
     try {
-      for (final issue in validator.validate(
-        LevelDocument.fromJson(decoded as Map<String, dynamic>),
-      )) {
+      final document = LevelDocument.fromJson(decoded as Map<String, dynamic>);
+      for (final issue in [
+        ...validator.validate(document),
+        ...checkAssetReferences(document, atlasRegions),
+      ]) {
         problems.add(
           ProjectProblem(
             file: relative,
@@ -77,6 +90,8 @@ List<ProjectProblem> collectProjectProblems(StudioProject project) {
             isError: issue.severity == IssueSeverity.error,
             source: ProblemSource.level,
             entityIndex: issue.entityIndex,
+            component: issue.component,
+            field: _fieldNamedByIssue(issue),
           ),
         );
       }
@@ -132,6 +147,19 @@ List<ProjectProblem> collectProjectProblems(StudioProject project) {
     }
   }
   return problems;
+}
+
+String? _fieldNamedByIssue(LevelIssue issue) {
+  final component = issue.component;
+  if (component == null) return null;
+  final fields = StudioPlugins.schemas[component]?.fields ?? const [];
+  for (final field in fields) {
+    if (issue.message.startsWith('${field.name} ') ||
+        issue.message.contains('"${field.name}"')) {
+      return field.name;
+    }
+  }
+  return null;
 }
 
 /// The decoded JSON of [relative], or an error message string when it can't be

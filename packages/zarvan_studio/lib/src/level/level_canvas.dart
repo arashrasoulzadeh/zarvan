@@ -75,8 +75,10 @@ class LevelCanvasPainter extends CustomPainter {
   }
 
   void _paintEntities(Canvas canvas) {
+    if (!editor.showEntities) return;
     final document = editor.document;
     for (final entity in document.entities) {
+      if (!editor.isEntityVisible(entity)) continue;
       final at = editor.displayPositionOf(entity);
       if (at == null) continue;
       final selected = identical(entity, editor.selected);

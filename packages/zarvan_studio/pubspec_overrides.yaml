@@ -13,3 +13,9 @@ dependency_overrides:
     path: ../zarvan_ui
   zarvan_assets:
     path: ../zarvan_assets
+  zarvan_studio_api:
+    path: ../zarvan_studio_api
+  zarvan_ads:
+    path: ../zarvan_ads
+  zarvan_ads_studio:
+    path: ../zarvan_ads_studio

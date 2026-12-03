@@ -1,7 +1,7 @@
 import 'package:zarvan_core/zarvan_core.dart';
-import 'package:zarvan_schema/zarvan_schema.dart';
 
 import '../level/level_editor.dart';
+import '../plugins/studio_plugins.dart';
 
 /// One component on the selected entity as the inspector shows it: its name,
 /// its schema if the engine has one, and its current JSON.
@@ -24,11 +24,11 @@ class InspectedComponent {
 class EntityInspector {
   final LevelEditor editor;
 
-  /// Schemas to check edits against. Defaults to every engine component.
+  /// Schemas to check edits against. Defaults to built-in and registered plugin schemas.
   final Map<String, ComponentSchema> schemas;
 
   EntityInspector(this.editor, {Map<String, ComponentSchema>? schemas})
-    : schemas = schemas ?? allComponentSchemas;
+    : schemas = schemas ?? StudioPlugins.schemas;
 
   /// The components on the selected entity, in the order the file lists them, or
   /// an empty list when nothing is selected.
@@ -61,9 +61,11 @@ class EntityInspector {
     if (schema == null) {
       return '$component has no schema, so its fields cannot be edited here.';
     }
-    final fieldSchema = schema.fieldNamed(field);
-    if (fieldSchema == null) return '$component has no field "$field".';
-    final error = fieldSchema.validate(value);
+    final error = schema.validateField(
+      field,
+      value,
+      siblings: entity.components[component] ?? const {},
+    );
     if (error != null) return error;
 
     editor.history.execute(

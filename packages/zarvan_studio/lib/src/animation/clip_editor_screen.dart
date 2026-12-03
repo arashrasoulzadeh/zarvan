@@ -1,9 +1,11 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
 import 'package:zarvan_core/zarvan_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:zarvan_ui/zarvan_ui.dart';
 
 import '../assets/asset_index.dart';
 import '../assets/atlas_view.dart';
@@ -11,6 +13,7 @@ import '../prefs/strings.dart';
 import 'clip_event_timeline.dart';
 import 'clip_playtest.dart';
 import 'clip_preview.dart';
+import '../project/document_recovery.dart';
 
 /// Whether [path] holds AnimationClip-shaped JSON the clip editor can open.
 bool looksLikeAnimationClipFile(String path) {
@@ -36,11 +39,22 @@ class ClipEditorScreen extends StatefulWidget {
   /// Project root used to resolve declared atlases for preview / region pick.
   /// Null keeps the JSON-only editor (tests / no project context).
   final String? projectRoot;
+  final ValueChanged<bool>? onDirtyChanged;
+
+  /// Prevents overwriting a file changed outside Studio until the workspace
+  /// conflict banner has been resolved.
+  final bool externalConflict;
+
+  /// Rechecks the project file baseline immediately before committing a save.
+  final bool Function(bool hasLocalEdits)? canSave;
 
   const ClipEditorScreen({
     super.key,
     required this.filePath,
     this.projectRoot,
+    this.onDirtyChanged,
+    this.externalConflict = false,
+    this.canSave,
   });
 
   @override
@@ -54,6 +68,7 @@ class _ClipEditorScreenState extends State<ClipEditorScreen> {
   int _selectedFrame = 0;
   String? _error;
   bool _dirty = false;
+  bool? _lastReportedDirty;
 
   /// Session-only atlas for preview / picker (clips don't store atlasId).
   String? _atlasId;
@@ -61,6 +76,9 @@ class _ClipEditorScreenState extends State<ClipEditorScreen> {
   bool _onionSkin = true;
   bool _enginePlaytest = false;
   int _playtestRevision = 0;
+  ProjectDocumentRecovery? _recovery;
+  String? _recoveryDraft;
+  Timer? _recoveryTimer;
 
   final _durationController = TextEditingController();
   final _regionController = TextEditingController();
@@ -72,11 +90,20 @@ class _ClipEditorScreenState extends State<ClipEditorScreen> {
   @override
   void initState() {
     super.initState();
+    final root = widget.projectRoot;
+    if (root != null) {
+      _recovery = ProjectDocumentRecovery(
+        projectRoot: root,
+        filePath: widget.filePath,
+      );
+    }
     _load();
   }
 
   @override
   void dispose() {
+    _recoveryTimer?.cancel();
+    if (_dirty) _recovery?.write(_recoveryPayload());
     _durationController.dispose();
     _regionController.dispose();
     _offsetXController.dispose();
@@ -103,6 +130,13 @@ class _ClipEditorScreenState extends State<ClipEditorScreen> {
       _dirty = false;
       _playing = false;
       _syncControllers();
+      final draft = _recovery?.read();
+      if (draft != null && draft != _recoveryPayload()) {
+        _recoveryDraft = draft;
+      } else if (draft != null) {
+        _recovery?.clear();
+        _recoveryDraft = null;
+      }
       setState(() {});
     } on Object catch (e) {
       setState(() => _error = '$e');
@@ -130,9 +164,100 @@ class _ClipEditorScreenState extends State<ClipEditorScreen> {
     _offsetYController.text = '$oy';
   }
 
-  void _markDirty() => setState(() => _dirty = true);
+  void _markDirty() {
+    setState(() => _dirty = true);
+    _scheduleRecovery();
+  }
+
+  String _recoveryPayload() => jsonEncode({
+    'form': _form,
+    'library': encodeAnimationClipLibrary(_library, form: _form),
+    'selectedClip': _selectedClip,
+    'selectedFrame': _selectedFrame,
+    'duration': _durationController.text,
+    'region': _regionController.text,
+    'offsetX': _offsetXController.text,
+    'offsetY': _offsetYController.text,
+    'eventType': _eventTypeController.text,
+    'eventData': _eventDataController.text,
+  });
+
+  void _scheduleRecovery() {
+    final recovery = _recovery;
+    if (recovery == null) return;
+    if (!_dirty) return;
+    if (_recoveryTimer?.isActive ?? false) return;
+    _recoveryTimer = Timer(const Duration(seconds: 2), () {
+      _recoveryTimer = null;
+      if (mounted && _dirty) {
+        final saved = recovery.write(_recoveryPayload());
+        if (!saved) {
+          setState(
+            () => _error =
+                'Could not save a recovery draft. Check project folder permissions and free space.',
+          );
+        } else if (_error?.startsWith('Could not save a recovery draft.') ??
+            false) {
+          setState(() => _error = null);
+        }
+      }
+    });
+  }
+
+  void _restoreRecoveryDraft() {
+    final draft = _recoveryDraft;
+    if (draft == null) return;
+    try {
+      final value = jsonDecode(draft) as Map<String, dynamic>;
+      final libraryValue = value['library'];
+      _form = value['form'] as String;
+      _library = parseAnimationClipLibrary(libraryValue);
+      _selectedClip = value['selectedClip'] as String?;
+      if (_selectedClip == null || !_library.containsKey(_selectedClip)) {
+        _selectedClip = _library.keys.isEmpty
+            ? null
+            : (_library.keys.toList()..sort()).first;
+      }
+      final frameCount = (_clip?['frameRegions'] as List?)?.length ?? 0;
+      _selectedFrame = frameCount == 0
+          ? 0
+          : (value['selectedFrame'] as int? ?? 0).clamp(0, frameCount - 1);
+      _syncControllers();
+      _durationController.text = value['duration'] as String? ?? '';
+      _regionController.text = value['region'] as String? ?? '';
+      _offsetXController.text = value['offsetX'] as String? ?? '';
+      _offsetYController.text = value['offsetY'] as String? ?? '';
+      _eventTypeController.text = value['eventType'] as String? ?? 'sfx';
+      _eventDataController.text = value['eventData'] as String? ?? '';
+      setState(() {
+        _dirty = true;
+        _recoveryDraft = null;
+      });
+    } on Object catch (error) {
+      setState(() => _error = 'Could not restore draft: $error');
+    }
+  }
+
+  void _discardRecoveryDraft() {
+    _recovery?.clear();
+    setState(() => _recoveryDraft = null);
+  }
+
+  void _reportDirty() {
+    final current = _dirty;
+    if (widget.onDirtyChanged == null || _lastReportedDirty == current) return;
+    _lastReportedDirty = current;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _lastReportedDirty == current) {
+        widget.onDirtyChanged?.call(current);
+      }
+    });
+  }
 
   void _save() {
+    if (widget.externalConflict || !(widget.canSave?.call(_dirty) ?? true)) {
+      return;
+    }
     final clip = _clip;
     if (clip == null) return;
     final duration = double.tryParse(_durationController.text.trim());
@@ -144,11 +269,16 @@ class _ClipEditorScreenState extends State<ClipEditorScreen> {
     try {
       final encoded = encodeAnimationClipLibrary(_library, form: _form);
       final text = encodeLevelJson(encoded);
-      File(widget.filePath).writeAsStringSync(text);
+      final target = File(widget.filePath);
+      final temp = File('${widget.filePath}.tmp')
+        ..writeAsStringSync(text, flush: true);
+      temp.renameSync(target.path);
       setState(() {
         _dirty = false;
         _error = null;
+        _recoveryDraft = null;
       });
+      _recovery?.clear();
     } on Object catch (e) {
       setState(() => _error = '$e');
     }
@@ -195,11 +325,11 @@ class _ClipEditorScreenState extends State<ClipEditorScreen> {
         (_clip?['frameRegions'] as List?)?.cast<String>() ?? const <String>[];
     final currentRegion = replaceSelected
         ? (regions.isEmpty
-            ? null
-            : regions[_selectedFrame.clamp(0, regions.length - 1)])
+              ? null
+              : regions[_selectedFrame.clamp(0, regions.length - 1)])
         : (_regionController.text.trim().isEmpty
-            ? null
-            : _regionController.text.trim());
+              ? null
+              : _regionController.text.trim());
     final picked = await showSpritePicker(
       context,
       projectRoot: root,
@@ -306,12 +436,7 @@ class _ClipEditorScreenState extends State<ClipEditorScreen> {
         return;
       }
     }
-    setClipFrameEvent(
-      clip,
-      frameIndex: _selectedFrame,
-      type: type,
-      data: data,
-    );
+    setClipFrameEvent(clip, frameIndex: _selectedFrame, type: type, data: data);
     _eventDataController.clear();
     _markDirty();
   }
@@ -332,13 +457,28 @@ class _ClipEditorScreenState extends State<ClipEditorScreen> {
     _markDirty();
   }
 
+  Widget _iconAction(
+    BuildContext context, {
+    required String keyName,
+    required String tooltip,
+    required IconData icon,
+    required VoidCallback? onPressed,
+    bool selected = false,
+  }) => KeyedSubtree(
+    key: Key(keyName),
+    child: context.zarvanUi.iconButton(
+      tooltip: tooltip,
+      icon: icon,
+      onPressed: onPressed,
+      selected: selected,
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
+    _reportDirty();
     if (_error != null && _library.isEmpty) {
-      return Center(
-        key: const Key('clip-error'),
-        child: Text(_error!),
-      );
+      return Center(key: const Key('clip-error'), child: Text(_error!));
     }
     final clip = _clip;
     final names = _library.keys.toList()..sort();
@@ -357,34 +497,34 @@ class _ClipEditorScreenState extends State<ClipEditorScreen> {
         key: const Key('clip-editor'),
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Material(
-            elevation: 1,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              child: Row(
-                children: [
-                  Text(
-                    StudioStrings.t('clip.title'),
-                    style: Theme.of(context).textTheme.titleMedium,
+          context.zarvanUi.surface(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+            child: Row(
+              children: [
+                Expanded(
+                  child: context.zarvanUi.sectionHeader(
+                    title: widget.filePath.split(Platform.pathSeparator).last,
+                    trailing: _dirty
+                        ? KeyedSubtree(
+                            key: const Key('clip-dirty'),
+                            child: context.zarvanUi.badge(
+                              label: StudioStrings.t('clip.unsaved'),
+                              tone: ZarvanStatusTone.warning,
+                              icon: Icons.circle,
+                            ),
+                          )
+                        : null,
                   ),
-                  const SizedBox(width: 12),
-                  if (_dirty)
-                    Text(
-                      StudioStrings.t('clip.unsaved'),
-                      key: const Key('clip-dirty'),
-                      style: TextStyle(
-                        color: Theme.of(context).colorScheme.error,
-                      ),
-                    ),
-                  const Spacer(),
-                  IconButton(
-                    key: const Key('clip-save'),
+                ),
+                KeyedSubtree(
+                  key: const Key('clip-save'),
+                  child: context.zarvanUi.iconButton(
                     tooltip: StudioStrings.t('clip.save'),
-                    onPressed: _save,
-                    icon: const Icon(Icons.save_outlined),
+                    onPressed: widget.externalConflict ? null : _save,
+                    icon: Icons.save_outlined,
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
           if (_error != null)
@@ -394,6 +534,23 @@ class _ClipEditorScreenState extends State<ClipEditorScreen> {
                 padding: const EdgeInsets.all(8),
                 child: Text(_error!, key: const Key('clip-banner-error')),
               ),
+            ),
+          if (_recoveryDraft != null)
+            MaterialBanner(
+              key: const Key('clip-recovery-banner'),
+              content: const Text('A recoverable draft is available.'),
+              actions: [
+                TextButton(
+                  key: const Key('clip-recovery-restore'),
+                  onPressed: _restoreRecoveryDraft,
+                  child: const Text('Restore'),
+                ),
+                TextButton(
+                  key: const Key('clip-recovery-discard'),
+                  onPressed: _discardRecoveryDraft,
+                  child: const Text('Discard'),
+                ),
+              ],
             ),
           Expanded(
             child: Row(
@@ -406,12 +563,14 @@ class _ClipEditorScreenState extends State<ClipEditorScreen> {
                       key: const Key('clip-list'),
                       children: [
                         for (final name in names)
-                          ListTile(
+                          KeyedSubtree(
                             key: Key('clip-pick-$name'),
-                            dense: true,
-                            selected: name == _selectedClip,
-                            title: Text(name),
-                            onTap: () => _selectClip(name),
+                            child: context.zarvanUi.listRow(
+                              leading: const Icon(Icons.animation_outlined),
+                              title: name,
+                              selected: name == _selectedClip,
+                              onPressed: () => _selectClip(name),
+                            ),
                           ),
                       ],
                     ),
@@ -449,27 +608,30 @@ class _ClipEditorScreenState extends State<ClipEditorScreen> {
                 Row(
                   children: [
                     SizedBox(
-                      width: 120,
-                      child: TextField(
+                      width: 140,
+                      child: context.zarvanUi.textField(
                         key: const Key('clip-duration'),
                         controller: _durationController,
-                        decoration: InputDecoration(
-                          labelText: StudioStrings.t('clip.duration'),
-                          isDense: true,
-                        ),
+                        hintText: '',
+                        labelText: StudioStrings.t('clip.duration'),
                         keyboardType: const TextInputType.numberWithOptions(
                           decimal: true,
                         ),
                         onChanged: (_) => _markDirty(),
                       ),
                     ),
-                    const SizedBox(width: 16),
-                    Checkbox(
-                      key: const Key('clip-loop'),
-                      value: clip['loop'] as bool? ?? true,
-                      onChanged: _toggleLoop,
+                    const SizedBox(width: 8),
+                    SizedBox(
+                      width: 150,
+                      child: KeyedSubtree(
+                        key: const Key('clip-loop'),
+                        child: context.zarvanUi.toggle(
+                          label: StudioStrings.t('clip.loop'),
+                          value: clip['loop'] as bool? ?? true,
+                          onChanged: (value) => _toggleLoop(value),
+                        ),
+                      ),
                     ),
-                    Text(StudioStrings.t('clip.loop')),
                   ],
                 ),
                 const SizedBox(height: 12),
@@ -491,41 +653,43 @@ class _ClipEditorScreenState extends State<ClipEditorScreen> {
                 Row(
                   children: [
                     Expanded(
-                      child: TextField(
+                      child: context.zarvanUi.textField(
                         key: const Key('clip-region-input'),
                         controller: _regionController,
-                        decoration: InputDecoration(
-                          labelText: StudioStrings.t('clip.regionName'),
-                          isDense: true,
-                        ),
+                        hintText: '',
+                        labelText: StudioStrings.t('clip.regionName'),
                         onSubmitted: (_) => _addFrame(),
                       ),
                     ),
                     if (root != null)
-                      IconButton(
-                        key: const Key('clip-pick-region'),
+                      _iconAction(
+                        context,
+                        keyName: 'clip-pick-region',
                         tooltip: StudioStrings.t('clip.pickRegion'),
                         onPressed: () => _pickRegion(),
-                        icon: const Icon(Icons.grid_on_outlined),
+                        icon: Icons.grid_on_outlined,
                       ),
-                    IconButton(
-                      key: const Key('clip-add-frame'),
+                    _iconAction(
+                      context,
+                      keyName: 'clip-add-frame',
                       tooltip: StudioStrings.t('clip.addFrame'),
                       onPressed: _addFrame,
-                      icon: const Icon(Icons.add),
+                      icon: Icons.add,
                     ),
                     if (root != null)
-                      IconButton(
-                        key: const Key('clip-replace-region'),
+                      _iconAction(
+                        context,
+                        keyName: 'clip-replace-region',
                         tooltip: StudioStrings.t('clip.replaceRegion'),
                         onPressed: () => _pickRegion(replaceSelected: true),
-                        icon: const Icon(Icons.image_search_outlined),
+                        icon: Icons.image_search_outlined,
                       ),
-                    IconButton(
-                      key: const Key('clip-remove-frame'),
+                    _iconAction(
+                      context,
+                      keyName: 'clip-remove-frame',
                       tooltip: StudioStrings.t('clip.removeFrame'),
                       onPressed: regions.isEmpty ? null : _removeFrame,
-                      icon: const Icon(Icons.remove),
+                      icon: Icons.remove,
                     ),
                   ],
                 ),
@@ -539,13 +703,11 @@ class _ClipEditorScreenState extends State<ClipEditorScreen> {
                     children: [
                       SizedBox(
                         width: 100,
-                        child: TextField(
+                        child: context.zarvanUi.textField(
                           key: const Key('clip-offset-x'),
                           controller: _offsetXController,
-                          decoration: const InputDecoration(
-                            labelText: 'X',
-                            isDense: true,
-                          ),
+                          hintText: '',
+                          labelText: 'X',
                           keyboardType: const TextInputType.numberWithOptions(
                             decimal: true,
                             signed: true,
@@ -555,23 +717,24 @@ class _ClipEditorScreenState extends State<ClipEditorScreen> {
                       const SizedBox(width: 8),
                       SizedBox(
                         width: 100,
-                        child: TextField(
+                        child: context.zarvanUi.textField(
                           key: const Key('clip-offset-y'),
                           controller: _offsetYController,
-                          decoration: const InputDecoration(
-                            labelText: 'Y',
-                            isDense: true,
-                          ),
+                          hintText: '',
+                          labelText: 'Y',
                           keyboardType: const TextInputType.numberWithOptions(
                             decimal: true,
                             signed: true,
                           ),
                         ),
                       ),
-                      TextButton(
+                      KeyedSubtree(
                         key: const Key('clip-apply-pivot'),
-                        onPressed: _applyPivot,
-                        child: Text(StudioStrings.t('clip.applyPivot')),
+                        child: context.zarvanUi.button(
+                          variant: ZarvanActionVariant.secondary,
+                          onPressed: _applyPivot,
+                          child: Text(StudioStrings.t('clip.applyPivot')),
+                        ),
                       ),
                     ],
                   ),
@@ -587,15 +750,19 @@ class _ClipEditorScreenState extends State<ClipEditorScreen> {
                       itemBuilder: (context, i) {
                         final e = events[i];
                         final data = e['data'];
-                        return ListTile(
+                        return KeyedSubtree(
                           key: Key('clip-event-$i'),
-                          dense: true,
-                          title: Text('${e['type']}'),
-                          subtitle: data == null ? null : Text('$data'),
-                          trailing: IconButton(
-                            key: Key('clip-event-remove-$i'),
-                            icon: const Icon(Icons.close),
-                            onPressed: () => _removeEvent(i),
+                          child: context.zarvanUi.listRow(
+                            leading: const Icon(Icons.bolt_outlined, size: 18),
+                            title: '${e['type']}',
+                            subtitle: data == null ? null : '$data',
+                            trailing: _iconAction(
+                              context,
+                              keyName: 'clip-event-remove-$i',
+                              tooltip: 'Remove event',
+                              icon: Icons.close,
+                              onPressed: () => _removeEvent(i),
+                            ),
                           ),
                         );
                       },
@@ -605,32 +772,28 @@ class _ClipEditorScreenState extends State<ClipEditorScreen> {
                     children: [
                       SizedBox(
                         width: 100,
-                        child: TextField(
+                        child: context.zarvanUi.textField(
                           key: const Key('clip-event-type'),
                           controller: _eventTypeController,
-                          decoration: InputDecoration(
-                            labelText: StudioStrings.t('clip.eventType'),
-                            isDense: true,
-                          ),
+                          hintText: '',
+                          labelText: StudioStrings.t('clip.eventType'),
                         ),
                       ),
                       const SizedBox(width: 8),
                       Expanded(
-                        child: TextField(
+                        child: context.zarvanUi.textField(
                           key: const Key('clip-event-data'),
                           controller: _eventDataController,
-                          decoration: InputDecoration(
-                            labelText: StudioStrings.t('clip.eventData'),
-                            isDense: true,
-                            hintText: '{"id":"swing"}',
-                          ),
+                          labelText: StudioStrings.t('clip.eventData'),
+                          hintText: '{"id":"swing"}',
                         ),
                       ),
-                      IconButton(
-                        key: const Key('clip-add-event'),
+                      _iconAction(
+                        context,
+                        keyName: 'clip-add-event',
                         tooltip: StudioStrings.t('clip.addEvent'),
                         onPressed: _addEvent,
-                        icon: const Icon(Icons.add),
+                        icon: Icons.add,
                       ),
                     ],
                   ),
@@ -645,86 +808,78 @@ class _ClipEditorScreenState extends State<ClipEditorScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Row(
-                    children: [
-                      Text(
-                        StudioStrings.t('clip.preview'),
-                        style: Theme.of(context).textTheme.titleSmall,
-                      ),
-                      const Spacer(),
-                      IconButton(
-                        key: const Key('clip-pick-atlas'),
-                        tooltip: StudioStrings.t('clip.pickAtlas'),
-                        onPressed: () => _pickRegion(),
-                        icon: const Icon(Icons.collections_outlined),
-                      ),
-                      IconButton(
-                        key: const Key('clip-engine-playtest'),
-                        tooltip: StudioStrings.t('clip.enginePlaytest'),
-                        onPressed: _atlasId == null || regions.isEmpty
-                            ? null
-                            : () => setState(() {
+                  context.zarvanUi.sectionHeader(
+                    title: StudioStrings.t('clip.preview'),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        _iconAction(
+                          context,
+                          keyName: 'clip-pick-atlas',
+                          tooltip: StudioStrings.t('clip.pickAtlas'),
+                          onPressed: () => _pickRegion(),
+                          icon: Icons.collections_outlined,
+                        ),
+                        _iconAction(
+                          context,
+                          keyName: 'clip-engine-playtest',
+                          tooltip: StudioStrings.t('clip.enginePlaytest'),
+                          onPressed: _atlasId == null || regions.isEmpty
+                              ? null
+                              : () => setState(() {
                                   _enginePlaytest = !_enginePlaytest;
                                   if (_enginePlaytest) {
                                     _playing = false;
                                     _playtestRevision++;
                                   }
                                 }),
-                        icon: Icon(
-                          _enginePlaytest
+                          icon: _enginePlaytest
                               ? Icons.videogame_asset
                               : Icons.videogame_asset_outlined,
+                          selected: _enginePlaytest,
                         ),
-                        color: _enginePlaytest
-                            ? Theme.of(context).colorScheme.primary
-                            : null,
-                      ),
-                      if (_enginePlaytest)
-                        IconButton(
-                          key: const Key('clip-playtest-restart'),
-                          tooltip: StudioStrings.t('clip.playtestRestart'),
-                          onPressed: () =>
-                              setState(() => _playtestRevision++),
-                          icon: const Icon(Icons.refresh),
-                        )
-                      else ...[
-                        IconButton(
-                          key: const Key('clip-onion'),
-                          tooltip: StudioStrings.t('clip.onionSkin'),
-                          onPressed: () =>
-                              setState(() => _onionSkin = !_onionSkin),
-                          icon: Icon(
-                            _onionSkin
+                        if (_enginePlaytest)
+                          _iconAction(
+                            context,
+                            keyName: 'clip-playtest-restart',
+                            tooltip: StudioStrings.t('clip.playtestRestart'),
+                            onPressed: () =>
+                                setState(() => _playtestRevision++),
+                            icon: Icons.refresh,
+                          )
+                        else ...[
+                          _iconAction(
+                            context,
+                            keyName: 'clip-onion',
+                            tooltip: StudioStrings.t('clip.onionSkin'),
+                            onPressed: () =>
+                                setState(() => _onionSkin = !_onionSkin),
+                            icon: _onionSkin
                                 ? Icons.filter_none
                                 : Icons.filter_none_outlined,
+                            selected: _onionSkin,
                           ),
-                          color: _onionSkin
-                              ? Theme.of(context).colorScheme.primary
-                              : null,
-                        ),
-                        IconButton(
-                          key: const Key('clip-play'),
-                          tooltip: _playing
-                              ? StudioStrings.t('clip.pause')
-                              : StudioStrings.t('clip.play'),
-                          onPressed: regions.isEmpty
-                              ? null
-                              : () => setState(() => _playing = !_playing),
-                          icon: Icon(
-                            _playing ? Icons.pause : Icons.play_arrow,
+                          _iconAction(
+                            context,
+                            keyName: 'clip-play',
+                            tooltip: _playing
+                                ? StudioStrings.t('clip.pause')
+                                : StudioStrings.t('clip.play'),
+                            onPressed: regions.isEmpty
+                                ? null
+                                : () => setState(() => _playing = !_playing),
+                            icon: _playing ? Icons.pause : Icons.play_arrow,
+                            selected: _playing,
                           ),
-                        ),
+                        ],
                       ],
-                    ],
+                    ),
                   ),
                   if (_atlasId != null)
                     Padding(
                       padding: const EdgeInsets.only(bottom: 4),
                       child: Text(
-                        StudioStrings.t(
-                          'clip.atlasLabel',
-                          {'id': _atlasId!},
-                        ),
+                        StudioStrings.t('clip.atlasLabel', {'id': _atlasId!}),
                         key: const Key('clip-atlas-label'),
                         style: Theme.of(context).textTheme.bodySmall,
                       ),

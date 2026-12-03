@@ -12,6 +12,7 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  desktop_multi_window: ^0.3.1
   # Self-referencing git dependencies, same pattern as the engine packages (see
   # zarvan_core/pubspec.yaml). Local development uses pubspec_overrides.yaml.
   path: ^1.9.0
@@ -42,11 +43,22 @@ dependencies:
       ref: main
   file_selector: ^1.1.0
   flutter_markdown_plus: ^1.0.12
+  markdown: ^7.3.1
   url_launcher: ^6.3.2
   zarvan_assets:
     git:
       url: https://github.com/arashrasoulzadeh/zarvan.git
       path: packages/zarvan_assets
+      ref: main
+  zarvan_studio_api:
+    git:
+      url: https://github.com/arashrasoulzadeh/zarvan.git
+      path: packages/zarvan_studio_api
+      ref: main
+  zarvan_ads_studio:
+    git:
+      url: https://github.com/arashrasoulzadeh/zarvan.git
+      path: packages/zarvan_ads_studio
       ref: main
 
 dev_dependencies:
@@ -79,6 +91,8 @@ flutter:
     - assets/studio_docs/packages/
     - assets/studio_docs/packages/zarvan_achievements/
     - assets/studio_docs/packages/zarvan_ads/
+    - assets/studio_docs/packages/zarvan_ads_studio/
+    - assets/studio_docs/packages/zarvan_studio_api/
     - assets/studio_docs/packages/zarvan_api/
     - assets/studio_docs/packages/zarvan_assets/
     - assets/studio_docs/packages/zarvan_build/

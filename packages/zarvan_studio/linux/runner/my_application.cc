@@ -5,6 +5,7 @@
 #include <gdk/gdkx.h>
 #endif
 
+#include "desktop_multi_window/desktop_multi_window_plugin.h"
 #include "flutter/generated_plugin_registrant.h"
 
 struct _MyApplication {
@@ -13,6 +14,37 @@ struct _MyApplication {
 };
 
 G_DEFINE_TYPE(MyApplication, my_application, GTK_TYPE_APPLICATION)
+
+static void window_focus_method_call(FlMethodChannel*, FlMethodCall* call,
+                                     gpointer user_data) {
+  if (g_strcmp0(fl_method_call_get_name(call), "focus") == 0) {
+    gtk_window_present(GTK_WINDOW(user_data));
+    g_autoptr(FlMethodResponse) response =
+        FL_METHOD_RESPONSE(fl_method_success_response_new(nullptr));
+    fl_method_call_respond(call, response, nullptr);
+    return;
+  }
+  g_autoptr(FlMethodResponse) response =
+      FL_METHOD_RESPONSE(fl_method_not_implemented_response_new());
+  fl_method_call_respond(call, response, nullptr);
+}
+
+static void register_window_focus_channel(FlPluginRegistry* registry) {
+  GtkWidget* view = GTK_WIDGET(registry);
+  GtkWidget* top_level = gtk_widget_get_toplevel(view);
+  if (!GTK_IS_WINDOW(top_level)) return;
+
+  g_autoptr(FlPluginRegistrar) registrar =
+      fl_plugin_registry_get_registrar_for_plugin(registry,
+                                                  "ZarvanStudioWindowFocus");
+  g_autoptr(FlStandardMethodCodec) codec = fl_standard_method_codec_new();
+  FlMethodChannel* channel = fl_method_channel_new(
+      fl_plugin_registrar_get_messenger(registrar),
+      "com.zarvan.studio/window_focus", FL_METHOD_CODEC(codec));
+  fl_method_channel_set_method_call_handler(channel, window_focus_method_call,
+                                            g_object_ref(top_level),
+                                            g_object_unref);
+}
 
 // Called when first Flutter frame received.
 static void first_frame_cb(MyApplication* self, FlView* view) {
@@ -52,7 +84,21 @@ static void my_application_activate(GApplication* application) {
     gtk_window_set_title(window, "zarvan_studio");
   }
 
-  gtk_window_set_default_size(window, 1280, 720);
+  GdkScreen* window_screen = gtk_window_get_screen(GTK_WINDOW(window));
+  const gint primary_monitor = gdk_screen_get_primary_monitor(window_screen);
+  if (primary_monitor >= 0) {
+    GdkRectangle workarea;
+    gdk_screen_get_monitor_workarea(window_screen, primary_monitor, &workarea);
+    if (workarea.width > 0 && workarea.height > 0) {
+      gtk_window_set_default_size(window, workarea.width * 2 / 3,
+                                  workarea.height * 2 / 3);
+    } else {
+      gtk_window_set_default_size(window, 1280, 720);
+    }
+  } else {
+    gtk_window_set_default_size(window, 1280, 720);
+  }
+  gtk_window_set_position(GTK_WINDOW(window), GTK_WIN_POS_CENTER);
 
   g_autoptr(FlDartProject) project = fl_dart_project_new();
   fl_dart_project_set_dart_entrypoint_arguments(
@@ -74,6 +120,30 @@ static void my_application_activate(GApplication* application) {
   gtk_widget_realize(GTK_WIDGET(view));
 
   fl_register_plugins(FL_PLUGIN_REGISTRY(view));
+  register_window_focus_channel(FL_PLUGIN_REGISTRY(view));
+  desktop_multi_window_plugin_set_window_created_callback(
+      [](FlPluginRegistry* registry) {
+        GtkWidget* view = GTK_WIDGET(registry);
+        GtkWidget* top_level = gtk_widget_get_toplevel(view);
+        if (GTK_IS_WINDOW(top_level)) {
+          GdkScreen* screen = gtk_window_get_screen(GTK_WINDOW(top_level));
+          const gint monitor = gdk_screen_get_primary_monitor(screen);
+          if (monitor >= 0) {
+            GdkRectangle workarea;
+            gdk_screen_get_monitor_workarea(screen, monitor, &workarea);
+            if (workarea.width > 0 && workarea.height > 0) {
+              const gint width = workarea.width * 2 / 3;
+              const gint height = workarea.height * 2 / 3;
+              gtk_window_set_default_size(GTK_WINDOW(top_level), width, height);
+              gtk_window_move(GTK_WINDOW(top_level),
+                              workarea.x + (workarea.width - width) / 2,
+                              workarea.y + (workarea.height - height) / 2);
+            }
+          }
+        }
+        register_window_focus_channel(registry);
+        fl_register_plugins(registry);
+      });
 
   gtk_widget_grab_focus(GTK_WIDGET(view));
 }

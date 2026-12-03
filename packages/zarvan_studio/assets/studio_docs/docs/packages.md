@@ -23,6 +23,10 @@ flowchart LR
     eye[zarvan_eye]
     achievements[zarvan_achievements]
     platformer --> studio[zarvan_studio]
+    studioApi[zarvan_studio_api] --> studio
+    studio --> adsStudio[zarvan_ads_studio]
+    studioApi --> adsStudio
+    ads --> adsStudio
     studio --> dbEditor[Database Editor tool]
     studio --> assetViewer[Asset Viewer tool]
     assets --> studio
@@ -44,10 +48,12 @@ flowchart LR
 | [`zarvan_eye`](packages/zarvan_eye.md) | Game makers | Dart client for Eye analytics: launch sessions, installation identity, offline queues, lifecycle/game helpers, metadata and error reporting. | Pure Dart |
 | [`zarvan_quiz`](packages/zarvan_quiz.md) | Developers, game makers | Quiz / fill-in-the-blank games: session, progress, race clock and engine-drawn scenes. Rules live in `zarvan_core`. | Flutter |
 | [`zarvan_ads`](packages/zarvan_ads.md) | Game makers | Banner, interstitial and rewarded ads behind one `AdService`, with consent and pacing. | Flutter |
+| [`zarvan_ads_studio`](packages/zarvan_ads_studio.md) | Studio hosts | Package-owned Ads settings page for `zarvan_ads` projects. | Flutter desktop tooling |
+| [`zarvan_studio_api`](packages/zarvan_studio_api.md) | Studio hosts and companion packages | Public extension contract for package-owned Studio pages, schemas, graph nodes, and Preview setup. | Flutter |
 | [`zarvan_cli`](packages/zarvan_cli.md) | Game makers, agents | The `zarvan` command: `create`, `upgrade`, `lint`, and every operation as a command. | Pure Dart |
 | [`zarvan_build`](packages/zarvan_build.md) | Tool builders | Configurable build-pipeline graphs, bounded parallel execution, command steps, content caching, artifact hashes, and JSONL run events. | Pure Dart |
 | [`zarvan_assets`](packages/zarvan_assets.md) | Game makers, build tools | Versioned `.zarvanasset` archives, scene/shared manifests, deterministic packs, and integrity-checked remote ranges. | Pure Dart |
-| [`zarvan_studio`](packages/zarvan_studio.md) | Game makers | Desktop workspace for project editing, database snapshots, and `.zarvanasset` packs. | Flutter desktop app, `zarvan_ui`, `zarvan_assets` |
+| [`zarvan_studio`](packages/zarvan_studio.md) | Game makers | Desktop workspace for project editing, database snapshots, and `.zarvanasset` packs. | Flutter desktop app, `desktop_multi_window`, `zarvan_ui`, `zarvan_assets`, `zarvan_studio_api`, `zarvan_ads_studio` |
 
 ## Desktop apps
 

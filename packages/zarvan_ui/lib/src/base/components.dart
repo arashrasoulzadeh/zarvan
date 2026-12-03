@@ -11,8 +11,14 @@ enum ZarvanStatusTone { neutral, success, warning, danger, info }
 
 /// Describes one option in a selectable control.
 class ZarvanOption<T> {
-  /// Creates an option with a stable value and a human-readable label.
-  const ZarvanOption({required this.value, required this.label, this.icon});
+  /// Creates an option with a stable value, label, and optional icon or tooltip.
+  const ZarvanOption({
+    required this.value,
+    required this.label,
+    this.icon,
+    this.tooltip,
+    this.enabled = true,
+  });
 
   /// The value reported when this option is selected.
   final T value;
@@ -22,6 +28,12 @@ class ZarvanOption<T> {
 
   /// An optional symbolic icon for the option.
   final IconData? icon;
+
+  /// Additional guidance shown when the option is disabled or hovered.
+  final String? tooltip;
+
+  /// Whether the option can be selected.
+  final bool enabled;
 }
 
 /// Describes a navigation item independently of any platform styling.

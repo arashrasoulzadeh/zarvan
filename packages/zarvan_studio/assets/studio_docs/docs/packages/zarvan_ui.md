@@ -19,6 +19,12 @@ icon buttons, fields, selectors, toggles, segmented controls, badges, surfaces,
 navigation and list rows, metadata rows, preview cards, empty states, section
 headers, breadcrumbs, progress indicators, and dividers.
 
+Text fields can use a controller for long-lived values or an `initialValue` for
+schema-driven form fields. Labels, helper text, keyboard type, enabled state,
+validation error text, and submit callbacks are shared across both paths.
+Selectors can be disabled during a save, and individual options can be disabled
+when they do not apply. They also accept stable keys for host forms.
+
 ## Desktop theme
 
 `ZarvanDesktopApp` installs the desktop renderer and follows system appearance

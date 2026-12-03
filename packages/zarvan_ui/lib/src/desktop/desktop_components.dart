@@ -100,19 +100,37 @@ class ZarvanDesktopComponents implements ZarvanUiComponents {
     required String tooltip,
     required VoidCallback? onPressed,
     ZarvanActionVariant variant = ZarvanActionVariant.quiet,
+    ZarvanActionSize size = ZarvanActionSize.compact,
+    bool selected = false,
   }) => Builder(
     builder: (context) {
       final palette = ZarvanDesktopPalette.of(context);
+      final dimension = switch (size) {
+        ZarvanActionSize.compact => 40.0,
+        ZarvanActionSize.regular => 48.0,
+        ZarvanActionSize.large => 56.0,
+      };
       return Tooltip(
         message: tooltip,
         child: IconButton(
           onPressed: onPressed,
           icon: Icon(icon),
+          isSelected: selected,
+          visualDensity: VisualDensity.standard,
+          constraints: BoxConstraints.tightFor(
+            width: dimension,
+            height: dimension,
+          ),
+          padding: EdgeInsets.zero,
           style: IconButton.styleFrom(
             foregroundColor: variant == ZarvanActionVariant.destructive
                 ? palette.danger
+                : selected
+                ? palette.accent
                 : null,
-            backgroundColor: variant == ZarvanActionVariant.secondary
+            backgroundColor: selected
+                ? palette.accent.withValues(alpha: .16)
+                : variant == ZarvanActionVariant.secondary
                 ? palette.elevated
                 : null,
           ),
@@ -123,31 +141,65 @@ class ZarvanDesktopComponents implements ZarvanUiComponents {
 
   @override
   Widget textField({
+    Key? key,
     TextEditingController? controller,
+    FocusNode? focusNode,
+    String? initialValue,
     required String hintText,
+    String? labelText,
+    String? helperText,
+    String? errorText,
     IconData? prefixIcon,
+    TextInputType? keyboardType,
     ValueChanged<String>? onChanged,
     ValueChanged<String>? onSubmitted,
     bool autofocus = false,
-  }) => TextField(
-    controller: controller,
-    autofocus: autofocus,
-    onChanged: onChanged,
-    onSubmitted: onSubmitted,
-    decoration: InputDecoration(
+    bool enabled = true,
+  }) {
+    final decoration = InputDecoration(
       isDense: true,
       hintText: hintText,
+      labelText: labelText,
+      helperText: helperText,
+      errorText: errorText,
       prefixIcon: prefixIcon == null ? null : Icon(prefixIcon, size: 19),
-    ),
-  );
+    );
+    if (initialValue != null) {
+      return TextFormField(
+        key: key,
+        initialValue: initialValue,
+        focusNode: focusNode,
+        autofocus: autofocus,
+        enabled: enabled,
+        keyboardType: keyboardType,
+        onChanged: onChanged,
+        onFieldSubmitted: onSubmitted,
+        decoration: decoration,
+      );
+    }
+    return TextField(
+      key: key,
+      controller: controller,
+      focusNode: focusNode,
+      autofocus: autofocus,
+      enabled: enabled,
+      keyboardType: keyboardType,
+      onChanged: onChanged,
+      onSubmitted: onSubmitted,
+      decoration: decoration,
+    );
+  }
 
   @override
   Widget select<T>({
+    Key? key,
     required T value,
     required List<ZarvanOption<T>> options,
     required ValueChanged<T?> onChanged,
     String? label,
+    bool enabled = true,
   }) => DropdownButtonFormField<T>(
+    key: key,
     initialValue: value,
     isExpanded: true,
     decoration: InputDecoration(labelText: label, isDense: true),
@@ -155,6 +207,7 @@ class ZarvanDesktopComponents implements ZarvanUiComponents {
       for (final option in options)
         DropdownMenuItem<T>(
           value: option.value,
+          enabled: option.enabled,
           child: Row(
             children: [
               if (option.icon != null) ...[
@@ -168,7 +221,7 @@ class ZarvanDesktopComponents implements ZarvanUiComponents {
           ),
         ),
     ],
-    onChanged: onChanged,
+    onChanged: enabled ? onChanged : null,
   );
 
   @override
@@ -198,6 +251,8 @@ class ZarvanDesktopComponents implements ZarvanUiComponents {
           value: option.value,
           label: Text(option.label),
           icon: option.icon == null ? null : Icon(option.icon, size: 16),
+          tooltip: option.tooltip,
+          enabled: option.enabled,
         ),
     ],
     selected: {value},
@@ -513,15 +568,28 @@ class ZarvanDesktopComponents implements ZarvanUiComponents {
               size: 16,
               color: ZarvanDesktopPalette.of(context).border,
             ),
-          TextButton(
-            onPressed: items[index].onPressed,
-            style: TextButton.styleFrom(
-              minimumSize: Size.zero,
-              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          if (items[index].onPressed case final onPressed?)
+            TextButton(
+              onPressed: onPressed,
+              style: TextButton.styleFrom(
+                minimumSize: Size.zero,
+                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+              child: Text(items[index].label),
+            )
+          else
+            Text(
+              items[index].label,
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                color: index == items.length - 1
+                    ? Theme.of(context).colorScheme.onSurface
+                    : Theme.of(context).colorScheme.onSurfaceVariant,
+                fontWeight: index == items.length - 1
+                    ? FontWeight.w600
+                    : FontWeight.normal,
+              ),
             ),
-            child: Text(items[index].label),
-          ),
         ],
       ],
     ),

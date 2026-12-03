@@ -16,30 +16,48 @@ abstract interface class ZarvanUiComponents {
     ZarvanActionSize size = ZarvanActionSize.regular,
   });
 
-  /// Renders a compact icon action with an accessible tooltip.
+  /// Renders a sized icon action with an accessible tooltip and selected state.
   Widget iconButton({
     required IconData icon,
     required String tooltip,
     required VoidCallback? onPressed,
     ZarvanActionVariant variant = ZarvanActionVariant.quiet,
+    ZarvanActionSize size = ZarvanActionSize.compact,
+    bool selected = false,
   });
 
   /// Renders a text input with an optional leading icon.
+  ///
+  /// Provide either [controller] for a long-lived value or [initialValue] for
+  /// a form field; do not provide both.
   Widget textField({
+    Key? key,
     TextEditingController? controller,
+    FocusNode? focusNode,
+    String? initialValue,
     required String hintText,
+    String? labelText,
+    String? helperText,
+    String? errorText,
     IconData? prefixIcon,
+    TextInputType? keyboardType,
     ValueChanged<String>? onChanged,
     ValueChanged<String>? onSubmitted,
     bool autofocus = false,
+    bool enabled = true,
   });
 
-  /// Renders a labelled selection control.
+  /// Renders a labelled selection control with optional disabled state.
+  ///
+  /// [key] identifies the underlying control; [enabled] disables the whole
+  /// selector while a containing form is unavailable.
   Widget select<T>({
+    Key? key,
     required T value,
     required List<ZarvanOption<T>> options,
     required ValueChanged<T?> onChanged,
     String? label,
+    bool enabled = true,
   });
 
   /// Renders a labelled boolean control.

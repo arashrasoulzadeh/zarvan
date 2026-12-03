@@ -18,6 +18,19 @@ toggles, segmented controls, status badges, surfaces, navigation rows, metadata,
 preview cards, empty states, section headers, breadcrumbs, progress indicators,
 and dividers. Apps can provide another `ZarvanUiComponents` implementation to
 keep the same component API while changing platform or visual treatment.
+Text and icon actions share `compact`, `regular`, and `large` size semantics so
+toolbars and forms can keep consistent dimensions across renderers. Icon actions
+also expose selected state; segmented options can carry icons, tooltips, and
+availability so editors can describe disabled tools without bypassing the
+shared renderer.
+
+Text fields accept either an existing `TextEditingController` or an
+`initialValue`; the desktop renderer preserves labels, helper text, keyboard
+type, validation error text, enabled state, and submit callbacks for both
+forms.
+Selectors can be disabled as a whole while a form is saving; individual options
+can also be marked unavailable. They accept stable keys for host forms and
+accessibility tooling.
 
 ## Desktop app
 
@@ -50,6 +63,25 @@ context.zarvanUi.button(
   icon: Icons.folder_open,
   onPressed: openFile,
   child: const Text('Open'),
+);
+```
+
+Use a controller for long-lived editable values, or `initialValue` for compact
+schema-driven forms. Inputs can also receive a `FocusNode` for keyboard-driven
+search and navigation bars:
+
+```dart
+context.zarvanUi.textField(
+  initialValue: fieldValue,
+  hintText: '',
+  labelText: 'Display name',
+  onSubmitted: saveField,
+);
+
+context.zarvanUi.textField(
+  controller: queryController,
+  focusNode: queryFocus,
+  hintText: 'Find in project',
 );
 ```
 

@@ -1273,12 +1273,13 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
                   ),
                 ),
               ),
-              IconButton(
+              KeyedSubtree(
                 key: const Key('outline-close'),
-                tooltip: StudioStrings.t('common.close'),
-                iconSize: 16,
-                onPressed: () => setState(() => _outline = null),
-                icon: const Icon(Icons.close),
+                child: context.zarvanUi.iconButton(
+                  icon: Icons.close,
+                  tooltip: StudioStrings.t('common.close'),
+                  onPressed: () => setState(() => _outline = null),
+                ),
               ),
             ],
           ),
@@ -1343,12 +1344,13 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
                   ),
                 ),
               ),
-              IconButton(
+              KeyedSubtree(
                 key: const Key('quick-fixes-close'),
-                tooltip: StudioStrings.t('common.close'),
-                iconSize: 16,
-                onPressed: () => setState(() => _quickFixes = null),
-                icon: const Icon(Icons.close),
+                child: context.zarvanUi.iconButton(
+                  icon: Icons.close,
+                  tooltip: StudioStrings.t('common.close'),
+                  onPressed: () => setState(() => _quickFixes = null),
+                ),
               ),
             ],
           ),
@@ -1571,12 +1573,13 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
               ),
             ),
           ),
-          IconButton(
+          KeyedSubtree(
             key: const Key('hover-close'),
-            tooltip: StudioStrings.t('common.close'),
-            iconSize: 16,
-            onPressed: () => setState(() => _hover = null),
-            icon: const Icon(Icons.close),
+            child: context.zarvanUi.iconButton(
+              icon: Icons.close,
+              tooltip: StudioStrings.t('common.close'),
+              onPressed: () => setState(() => _hover = null),
+            ),
           ),
         ],
       ),
@@ -1743,15 +1746,21 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
                   key: const Key('code-recovery-banner'),
                   content: const Text('A recoverable draft is available.'),
                   actions: [
-                    TextButton(
+                    KeyedSubtree(
                       key: const Key('code-recovery-restore'),
-                      onPressed: _restoreRecoveryDraft,
-                      child: const Text('Restore'),
+                      child: context.zarvanUi.button(
+                        variant: ZarvanActionVariant.secondary,
+                        onPressed: _restoreRecoveryDraft,
+                        child: const Text('Restore'),
+                      ),
                     ),
-                    TextButton(
+                    KeyedSubtree(
                       key: const Key('code-recovery-discard'),
-                      onPressed: _discardRecoveryDraft,
-                      child: const Text('Discard'),
+                      child: context.zarvanUi.button(
+                        variant: ZarvanActionVariant.quiet,
+                        onPressed: _discardRecoveryDraft,
+                        child: const Text('Discard'),
+                      ),
                     ),
                   ],
                 ),
@@ -1833,21 +1842,26 @@ class _RenameDialogState extends State<_RenameDialog> {
   Widget build(BuildContext context) {
     return AlertDialog(
       title: Text(StudioStrings.t('code.renameTitle')),
-      content: TextField(
+      content: context.zarvanUi.textField(
         key: const Key('rename-input'),
         controller: _controller,
         autofocus: true,
+        hintText: StudioStrings.t('code.renameTitle'),
         onSubmitted: (value) => Navigator.of(context).pop(value),
       ),
       actions: [
-        TextButton(
+        context.zarvanUi.button(
+          variant: ZarvanActionVariant.quiet,
           onPressed: () => Navigator.of(context).pop(),
           child: Text(StudioStrings.t('common.cancel')),
         ),
-        FilledButton(
+        KeyedSubtree(
           key: const Key('rename-confirm'),
-          onPressed: () => Navigator.of(context).pop(_controller.text),
-          child: Text(StudioStrings.t('code.rename')),
+          child: context.zarvanUi.button(
+            variant: ZarvanActionVariant.primary,
+            onPressed: () => Navigator.of(context).pop(_controller.text),
+            child: Text(StudioStrings.t('code.rename')),
+          ),
         ),
       ],
     );
@@ -1909,31 +1923,36 @@ class _EditorSettingsDialogState extends State<_EditorSettingsDialog> {
               label: '$_tabWidth',
               onChanged: (v) => setState(() => _tabWidth = v.round()),
             ),
-            SwitchListTile(
+            KeyedSubtree(
               key: const Key('settings-format-on-save'),
-              contentPadding: EdgeInsets.zero,
-              title: Text(StudioStrings.t('code.formatOnSave')),
-              value: _formatOnSave,
-              onChanged: (v) => setState(() => _formatOnSave = v),
+              child: context.zarvanUi.toggle(
+                label: StudioStrings.t('code.formatOnSave'),
+                value: _formatOnSave,
+                onChanged: (value) => setState(() => _formatOnSave = value),
+              ),
             ),
           ],
         ),
       ),
       actions: [
-        TextButton(
+        context.zarvanUi.button(
+          variant: ZarvanActionVariant.quiet,
           onPressed: () => Navigator.of(context).pop(),
           child: Text(StudioStrings.t('common.cancel')),
         ),
-        FilledButton(
+        KeyedSubtree(
           key: const Key('settings-save'),
-          onPressed: () => Navigator.of(context).pop(
-            EditorSettings(
-              fontSize: _fontSize,
-              tabWidth: _tabWidth,
-              formatOnSave: _formatOnSave,
+          child: context.zarvanUi.button(
+            variant: ZarvanActionVariant.primary,
+            onPressed: () => Navigator.of(context).pop(
+              EditorSettings(
+                fontSize: _fontSize,
+                tabWidth: _tabWidth,
+                formatOnSave: _formatOnSave,
+              ),
             ),
+            child: Text(StudioStrings.t('graph.save')),
           ),
-          child: Text(StudioStrings.t('graph.save')),
         ),
       ],
     );

@@ -53,6 +53,9 @@ information architecture; use that work to refine the follow-up items below.
    fields and selected-state controls. Graph recovery/import actions and the
    Code editor's find/replace bar and confirmation dialogs now use shared
    controls too.
+   Code outline, quick-fix, and hover panels plus its rename/settings dialogs now
+   use shared buttons, fields, and toggles. The code editor's text surface stays
+   specialized for syntax highlighting and navigation.
 2. [ ] Make the project-creation wizard work reliably in desktop installs by
    bundling or locating the ZARVAN CLI, then add guided setup. The wizard now
    offers all four starter templates and opens the generated project; opening

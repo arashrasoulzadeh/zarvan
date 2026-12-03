@@ -143,7 +143,8 @@ class _ProjectOpenScreenState extends State<ProjectOpenScreen> {
             'downloaded could be verified, so the studio does not check.',
           ),
           actions: [
-            TextButton(
+            context.zarvanUi.button(
+              variant: ZarvanActionVariant.primary,
               onPressed: () => Navigator.pop(context),
               child: const Text('OK'),
             ),
@@ -537,7 +538,8 @@ class _ProjectOpenScreenState extends State<ProjectOpenScreen> {
               : 'Search results',
           trailing: _activeSection == 'Projects'
               ? null
-              : TextButton(
+              : context.zarvanUi.button(
+                  variant: ZarvanActionVariant.quiet,
                   onPressed: () => _showSection('Projects'),
                   child: const Text('View all'),
                 ),

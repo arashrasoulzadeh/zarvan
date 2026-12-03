@@ -55,6 +55,8 @@ information architecture; use that work to refine the follow-up items below.
    controls too.
    Documentation navigation and Engine workspace problem/build-guide actions now
    use the same shared component renderer.
+   Project-opening and verified-download actions now share it as well; the
+   download decision control keeps its empty-selection behavior.
    Code outline, quick-fix, and hover panels plus its rename/settings dialogs now
    use shared buttons, fields, and toggles. The code editor's text surface stays
    specialized for syntax highlighting and navigation.

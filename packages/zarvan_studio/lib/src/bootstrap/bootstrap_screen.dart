@@ -70,11 +70,13 @@ class _BootstrapScreenState extends State<BootstrapScreen> {
       appBar: AppBar(
         title: Text(StudioStrings.t('bootstrap_screen.updates_and_downloads')),
         actions: [
-          IconButton(
+          KeyedSubtree(
             key: const Key('bootstrap-refresh'),
-            tooltip: StudioStrings.t('bootstrap_screen.check_again'),
-            onPressed: _busy ? null : _refresh,
-            icon: const Icon(Icons.refresh),
+            child: context.zarvanUi.iconButton(
+              icon: Icons.refresh,
+              tooltip: StudioStrings.t('bootstrap_screen.check_again'),
+              onPressed: _busy ? null : _refresh,
+            ),
           ),
         ],
       ),
@@ -90,11 +92,14 @@ class _BootstrapScreenState extends State<BootstrapScreen> {
                       'Existing projects still open, using what is already downloaded.',
                     ),
                     actions: [
-                      TextButton(
+                      KeyedSubtree(
                         key: const Key('bootstrap-retry-check'),
-                        onPressed: _refresh,
-                        child: Text(
-                          StudioStrings.t('bootstrap_screen.try_again'),
+                        child: context.zarvanUi.button(
+                          variant: ZarvanActionVariant.secondary,
+                          onPressed: _refresh,
+                          child: Text(
+                            StudioStrings.t('bootstrap_screen.try_again'),
+                          ),
                         ),
                       ),
                     ],
@@ -126,19 +131,22 @@ class _BootstrapScreenState extends State<BootstrapScreen> {
                   padding: const EdgeInsets.all(8),
                   child: Align(
                     alignment: Alignment.centerRight,
-                    child: FilledButton(
+                    child: KeyedSubtree(
                       key: const Key('bootstrap-install'),
-                      onPressed:
-                          _busy ||
-                              !plan.items.any(
-                                (i) =>
-                                    i.decision == Decision.accept &&
-                                    i.status != InstallStatus.installed,
-                              )
-                          ? null
-                          : _install,
-                      child: Text(
-                        StudioStrings.t('bootstrap_screen.install_accepted'),
+                      child: context.zarvanUi.button(
+                        variant: ZarvanActionVariant.primary,
+                        onPressed:
+                            _busy ||
+                                !plan.items.any(
+                                  (i) =>
+                                      i.decision == Decision.accept &&
+                                      i.status != InstallStatus.installed,
+                                )
+                            ? null
+                            : _install,
+                        child: Text(
+                          StudioStrings.t('bootstrap_screen.install_accepted'),
+                        ),
                       ),
                     ),
                   ),
@@ -180,10 +188,13 @@ class _BootstrapScreenState extends State<BootstrapScreen> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 if (bi.status == InstallStatus.failed)
-                  TextButton(
+                  KeyedSubtree(
                     key: Key('bootstrap-retry-$name'),
-                    onPressed: _busy ? null : _install,
-                    child: Text(StudioStrings.t('bootstrap_screen.retry')),
+                    child: context.zarvanUi.button(
+                      variant: ZarvanActionVariant.quiet,
+                      onPressed: _busy ? null : _install,
+                      child: Text(StudioStrings.t('bootstrap_screen.retry')),
+                    ),
                   ),
                 SegmentedButton<Decision>(
                   key: Key('bootstrap-decision-$name'),

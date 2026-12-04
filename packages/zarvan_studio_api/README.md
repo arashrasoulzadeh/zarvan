@@ -6,7 +6,8 @@ own their Studio pages without depending on the full Studio application.
 
 It exports `StudioPlugin`, package-owned project pages, component schema and
 field-editor hooks, graph node extensions, runtime Preview setup, and
-`PreviewInputControl` for game-specific on-screen actions. Import
+`PreviewInputControl` for game-specific on-screen actions. Project pages can
+report dirty state so Studio can confirm before navigation or project exit. Import
 `package:zarvan_studio/zarvan_studio.dart` for both the app and extension API,
 or import `package:zarvan_studio_api/zarvan_studio_api.dart` when building a
 companion extension.

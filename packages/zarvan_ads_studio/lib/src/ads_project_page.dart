@@ -45,6 +45,7 @@ void registerZarvanAdsStudio() {
           builder: (context, project) => _AdsProjectPage(
             projectRoot: project.projectRoot,
             openDocument: project.openDocument,
+            onDirtyChanged: project.onDirtyChanged,
           ),
         ),
       ],
@@ -56,10 +57,12 @@ class _AdsProjectPage extends StatefulWidget {
   const _AdsProjectPage({
     required this.projectRoot,
     required this.openDocument,
+    required this.onDirtyChanged,
   });
 
   final String projectRoot;
   final ValueChanged<String> openDocument;
+  final ValueChanged<bool> onDirtyChanged;
 
   @override
   State<_AdsProjectPage> createState() => _AdsProjectPageState();
@@ -75,6 +78,8 @@ class _AdsProjectPageState extends State<_AdsProjectPage> {
   bool _adsDependencyDeclared = false;
   bool _envAssetDeclared = false;
   bool _loadingFailed = false;
+  Map<String, String> _initialValues = const {};
+  bool _reportedDirty = false;
 
   File get _envFile => File(p.join(widget.projectRoot, '.env'));
 
@@ -99,12 +104,26 @@ class _AdsProjectPageState extends State<_AdsProjectPage> {
       for (final entry in _controllers.entries) {
         entry.value.text = values[entry.key] ?? '';
       }
+      _initialValues = {
+        for (final entry in _controllers.entries) entry.key: entry.value.text,
+      };
       _adsDependencyDeclared = _pubspecDeclaresAds();
       _envAssetDeclared = _pubspecDeclaresEnvAsset();
     } on Object catch (error) {
       _loadingFailed = true;
       _message = 'Could not read the project Ads settings: $error';
     }
+  }
+
+  bool get _hasChanges => _controllers.entries.any(
+    (entry) => entry.value.text != _initialValues[entry.key],
+  );
+
+  void _reportChanges() {
+    final dirty = _hasChanges;
+    if (_reportedDirty == dirty) return;
+    _reportedDirty = dirty;
+    widget.onDirtyChanged(dirty);
   }
 
   bool _pubspecDeclaresAds() {
@@ -217,9 +236,14 @@ class _AdsProjectPageState extends State<_AdsProjectPage> {
       if (backup.existsSync()) backup.deleteSync();
       setState(() {
         _original = contents;
+        _initialValues = {
+          for (final entry in _controllers.entries) entry.key: entry.value.text,
+        };
+        _reportedDirty = false;
         _saving = false;
         _message = 'Saved .env';
       });
+      widget.onDirtyChanged(false);
     } on Object catch (error) {
       setState(() {
         _saving = false;
@@ -243,6 +267,7 @@ class _AdsProjectPageState extends State<_AdsProjectPage> {
     _controllers['ADMOB_INTERSTITIAL_$suffix']!.text = ids.interstitial;
     _controllers['ADMOB_REWARDED_$suffix']!.text = ids.rewarded;
     setState(() => _message = 'Google test IDs are ready to save.');
+    _reportChanges();
   }
 
   Widget _section(
@@ -269,7 +294,10 @@ class _AdsProjectPageState extends State<_AdsProjectPage> {
             controller: _controllers[field.key],
             hintText: '',
             labelText: field.label,
-            onChanged: (_) => setState(() {}),
+            onChanged: (_) {
+              setState(() {});
+              _reportChanges();
+            },
           ),
           const SizedBox(height: 12),
         ],

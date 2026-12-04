@@ -61,7 +61,8 @@ For the game to load the file with `AdUnitIds.load()` or `TapsellIds.load()`,
 declare `.env` under `flutter: assets:` in the game's `pubspec.yaml`. The page
 checks this and links to the manifest when it is missing. A changed bundled
 asset needs the game to rebuild or restart before its runtime configuration
-updates.
+updates. Editing the form marks the package page unsaved; Studio asks before
+discarding those edits when leaving the Ads page or project.
 
 ## Links
 

@@ -11,7 +11,9 @@ The API supports custom component schemas, field editors, graph node kinds,
 project-specific page builders, and staged Preview configuration. Preview
 extensions can set `inputControls` with the same logical action ids their game
 systems read; this replaces the default Left/Jump/Right buttons, and an empty
-list hides the on-screen controls. `StudioPlugin`
+list hides the on-screen controls. Project pages should call the context's
+`onDirtyChanged` callback when their form has unsaved edits; Studio protects
+page switches and project exit. `StudioPlugin`
 registration is per Flutter engine; a desktop host should register its
 companion packages from the app entry point so each project window receives the
 same registrations.

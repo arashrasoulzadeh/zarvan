@@ -154,6 +154,7 @@ class _ProjectScreenState extends State<ProjectScreen> {
   bool _showExplorer = true;
   bool _showEngine = false;
   bool _showPackagePages = false;
+  bool _packagePageDirty = false;
   RegisteredStudioProjectPage? _activePackagePage;
   bool _treeCollapsed = false;
   bool _showLevelProjectTree = false;
@@ -179,6 +180,7 @@ class _ProjectScreenState extends State<ProjectScreen> {
   bool _gitOpen = false;
   bool _terminalOpen = false;
   bool _confirmingExit = false;
+  bool _confirmingPackagePageExit = false;
   Timer? _openFileWatcher;
   Timer? _searchDebounce;
   int _diagnosticFocusRequest = 0;
@@ -217,6 +219,56 @@ class _ProjectScreenState extends State<ProjectScreen> {
   bool get _hasUnsavedDocuments =>
       _documents.any((document) => document.isDirty.value);
 
+  Future<bool> _confirmDiscardPackagePage(String action) async {
+    if (!_packagePageDirty) return true;
+    if (_confirmingPackagePageExit || !mounted) return false;
+    _confirmingPackagePageExit = true;
+    try {
+      final discard = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Discard unsaved package page edits?'),
+          content: Text(
+            '$action will discard changes that have not been saved.',
+          ),
+          actions: [
+            studioUiComponents(context).button(
+              variant: ZarvanActionVariant.quiet,
+              onPressed: () => Navigator.of(context).pop(false),
+              child: const Text('Keep editing'),
+            ),
+            studioUiComponents(context).button(
+              variant: ZarvanActionVariant.destructive,
+              onPressed: () => Navigator.of(context).pop(true),
+              child: const Text('Discard and continue'),
+            ),
+          ],
+        ),
+      );
+      return mounted && discard == true;
+    } finally {
+      _confirmingPackagePageExit = false;
+    }
+  }
+
+  Future<bool> _confirmLeavePackagePage(String action) async {
+    if (!_packagePageDirty) return true;
+    final discard = await _confirmDiscardPackagePage(action);
+    if (!discard || !mounted) return false;
+    setState(() => _packagePageDirty = false);
+    return true;
+  }
+
+  void _reportPackagePageDirty(RegisteredStudioProjectPage page, bool dirty) {
+    if (!mounted ||
+        _activePackagePage?.pluginName != page.pluginName ||
+        _activePackagePage?.page.id != page.page.id ||
+        _packagePageDirty == dirty) {
+      return;
+    }
+    setState(() => _packagePageDirty = dirty);
+  }
+
   void _refreshProjectTree() {
     try {
       final tree = listProjectTree(widget.project.root);
@@ -240,13 +292,18 @@ class _ProjectScreenState extends State<ProjectScreen> {
     _showLevelProjectTree = false;
   });
 
-  void _returnToProjectExplorer() => setState(() {
-    _showExplorer = true;
-    _showPackagePages = false;
-    _activePackagePage = null;
-    _showEngine = false;
-    _showLevelProjectTree = false;
-  });
+  void _returnToProjectExplorer() async {
+    if (!await _confirmLeavePackagePage('Returning to Project Explorer')) {
+      return;
+    }
+    setState(() {
+      _showExplorer = true;
+      _showPackagePages = false;
+      _activePackagePage = null;
+      _showEngine = false;
+      _showLevelProjectTree = false;
+    });
+  }
 
   void _setDocumentDirty(String path, bool isDirty) {
     if (!mounted) return;
@@ -317,15 +374,21 @@ class _ProjectScreenState extends State<ProjectScreen> {
     _searchOpen = false;
   });
 
-  void _openEngineWorkspace() => setState(() {
-    _activePackagePage = null;
-    _showPackagePages = false;
-    _showEngine = true;
-    _assetsOpen = false;
-    _gitOpen = false;
-    _problemsOpen = false;
-    _searchOpen = false;
-  });
+  void _openEngineWorkspace() async {
+    if (!await _confirmLeavePackagePage('Opening the Engine workspace')) {
+      return;
+    }
+    setState(() {
+      _activePackagePage = null;
+      _packagePageDirty = false;
+      _showPackagePages = false;
+      _showEngine = true;
+      _assetsOpen = false;
+      _gitOpen = false;
+      _problemsOpen = false;
+      _searchOpen = false;
+    });
+  }
 
   void _toggleAssets() => setState(() {
     _assetsOpen = !_assetsOpen;
@@ -356,9 +419,12 @@ class _ProjectScreenState extends State<ProjectScreen> {
     String? focusField,
     String? focusNodeId,
     int? focusRequest,
-  }) {
+  }) async {
+    if (!await _confirmLeavePackagePage('Opening $path')) return;
+    if (!mounted) return;
     setState(() {
       _activePackagePage = null;
+      _packagePageDirty = false;
       _showPackagePages = false;
       _showEngine = false;
       final index = _documents.indexWhere((entry) => entry.path == path);
@@ -409,13 +475,18 @@ class _ProjectScreenState extends State<ProjectScreen> {
     });
   }
 
-  void _selectDocument(String path) => setState(() {
-    _activePackagePage = null;
-    _showPackagePages = false;
-    _open = path;
-    _showExplorer = false;
-    _showEngine = false;
-  });
+  void _selectDocument(String path) async {
+    if (!await _confirmLeavePackagePage('Opening ${p.basename(path)}')) return;
+    if (!mounted) return;
+    setState(() {
+      _activePackagePage = null;
+      _packagePageDirty = false;
+      _showPackagePages = false;
+      _open = path;
+      _showExplorer = false;
+      _showEngine = false;
+    });
+  }
 
   void _openAtlasDocument(AtlasInfo atlas) {
     final documentId = 'atlas:${atlas.id}';
@@ -534,7 +605,7 @@ class _ProjectScreenState extends State<ProjectScreen> {
         builder: (context) => AlertDialog(
           title: const Text('Leave with unsaved changes?'),
           content: const Text(
-            'One or more open documents have unsaved changes. They will be lost if you leave this project.',
+            'An open document or package page has unsaved changes. They will be lost if you leave this project.',
           ),
           actions: [
             studioUiComponents(context).button(
@@ -833,9 +904,16 @@ class _ProjectScreenState extends State<ProjectScreen> {
     return null;
   }
 
-  void _selectPackagePage(RegisteredStudioProjectPage page) {
+  void _selectPackagePage(RegisteredStudioProjectPage page) async {
+    if (_activePackagePage?.pluginName == page.pluginName &&
+        _activePackagePage?.page.id == page.page.id) {
+      return;
+    }
+    if (!await _confirmLeavePackagePage('Opening ${page.page.title}')) return;
+    if (!mounted) return;
     setState(() {
       _activePackagePage = page;
+      _packagePageDirty = false;
       _showPackagePages = true;
       _showEngine = false;
       _showExplorer = true;
@@ -848,13 +926,35 @@ class _ProjectScreenState extends State<ProjectScreen> {
     });
   }
 
-  void _showProjectFiles() => setState(() {
-    _activePackagePage = null;
-    _showPackagePages = false;
-    _showEngine = false;
-    _showExplorer = true;
-    _open = null;
-  });
+  void _showPackagePageList() async {
+    if (_showPackagePages) return;
+    if (!await _confirmLeavePackagePage('Opening package tools')) return;
+    if (!mounted) return;
+    final availablePages = _availablePackagePages;
+    setState(() {
+      _packagePageDirty = false;
+      _showPackagePages = true;
+      _activePackagePage = availablePages.length == 1
+          ? availablePages.single
+          : null;
+      _showExplorer = true;
+      _open = null;
+    });
+  }
+
+  void _showProjectFiles() async {
+    if (!_showPackagePages) return;
+    if (!await _confirmLeavePackagePage('Returning to project files')) return;
+    if (!mounted) return;
+    setState(() {
+      _activePackagePage = null;
+      _packagePageDirty = false;
+      _showPackagePages = false;
+      _showEngine = false;
+      _showExplorer = true;
+      _open = null;
+    });
+  }
 
   Widget _homeFocusButton() {
     final focusHome = widget.onFocusHome;
@@ -950,7 +1050,9 @@ class _ProjectScreenState extends State<ProjectScreen> {
         final hasDocumentConflict = inExplorer
             ? _documents.any((document) => document.externalConflict)
             : activeDocument?.externalConflict ?? false;
-        final hasDocumentEdits = inExplorer
+        final hasDocumentEdits = activePackagePage != null
+            ? _packagePageDirty
+            : inExplorer
             ? _hasUnsavedDocuments
             : activeDocument?.isDirty.value ?? false;
         final workspaceStatus = hasDocumentConflict
@@ -1049,7 +1151,8 @@ class _ProjectScreenState extends State<ProjectScreen> {
                 ),
               ],
               if ((inExplorer && activePackagePage == null) ||
-                  activeDocument != null) ...[
+                  activeDocument != null ||
+                  activePackagePage != null) ...[
                 const SizedBox(width: 12),
                 Icon(
                   workspaceStatusIcon,
@@ -1247,7 +1350,7 @@ class _ProjectScreenState extends State<ProjectScreen> {
           StudioAction.searchProject: _openSearch,
         }),
         child: PopScope(
-          canPop: !_hasUnsavedDocuments,
+          canPop: !_hasUnsavedDocuments && !_packagePageDirty,
           onPopInvokedWithResult: (didPop, _) {
             if (!didPop) _confirmCloseWorkspace();
           },
@@ -1462,15 +1565,7 @@ class _ProjectScreenState extends State<ProjectScreen> {
                 if (section == 'files') {
                   _showProjectFiles();
                 } else {
-                  final availablePages = _availablePackagePages;
-                  setState(() {
-                    _showPackagePages = true;
-                    _activePackagePage = availablePages.length == 1
-                        ? availablePages.single
-                        : null;
-                    _showExplorer = true;
-                    _open = null;
-                  });
+                  _showPackagePageList();
                 }
               },
             ),
@@ -1779,10 +1874,13 @@ class _ProjectScreenState extends State<ProjectScreen> {
           context,
           StudioProjectPageContext(
             packageName: packagePage.pluginName,
+            pageId: packagePage.page.id,
             projectRoot: widget.project.root,
             openDocument: _openDocument,
             openTerminalCommand: _openTerminalWithCommand,
             openProblems: _toggleProblems,
+            onDirtyChanged: (dirty) =>
+                _reportPackagePageDirty(packagePage, dirty),
           ),
         ),
       );

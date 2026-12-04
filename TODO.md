@@ -180,7 +180,9 @@ information architecture; use that work to refine the follow-up items below.
    input, pointer, and tick hooks;
    the `zarvan_ads_studio` companion package now owns its Ads settings page and
    the standalone host registers it. The Engine workspace lists the extension
-   API and Ads companion; broader package integrations remain.
+   API and Ads companion. Package pages report unsaved state to Studio, which
+   confirms before switching pages or leaving the project; broader integrations
+   remain.
 8. [ ] Unify validation, build, and play-test feedback into actionable
    diagnostics that identify the affected file/field and offer a direct route to
    the relevant editor. Project-wide level/graph problems now open the affected

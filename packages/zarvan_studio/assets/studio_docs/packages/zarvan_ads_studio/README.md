@@ -39,7 +39,8 @@ test-ID helpers, and `.env` update behavior live in this package. The page is
 available in every open project. If `zarvan_ads` is missing from the game's
 `pubspec.yaml`, it shows setup guidance and still lets you prepare `.env`.
 The game must list `.env` under `flutter: assets:` to load the configuration
-with `AdUnitIds.load()` or `TapsellIds.load()`.
+with `AdUnitIds.load()` or `TapsellIds.load()`. Unsaved fields are reported to
+Studio, which confirms before the developer leaves the Ads page or project.
 
 ## Links
 

@@ -29,20 +29,31 @@ typedef FieldEditorBuilder =
     Widget Function(BuildContext context, FieldEditorContext editing);
 
 /// Values a package page needs while it is open inside a Studio project.
+void _ignorePageDirtyState(bool _) {}
+
 class StudioProjectPageContext {
   const StudioProjectPageContext({
     required this.packageName,
+    this.pageId = '',
     required this.projectRoot,
     required this.openDocument,
     required this.openTerminalCommand,
     required this.openProblems,
+    this.onDirtyChanged = _ignorePageDirtyState,
   });
 
   final String packageName;
+
+  /// Stable identifier of the package-owned project page.
+  final String pageId;
   final String projectRoot;
   final ValueChanged<String> openDocument;
   final ValueChanged<String> openTerminalCommand;
   final VoidCallback openProblems;
+
+  /// Reports whether the package page has edits that have not been saved.
+  /// Studio uses this state to protect page switches and project exit.
+  final ValueChanged<bool> onDirtyChanged;
 }
 
 /// Builds a package-owned page in the open-project workspace.

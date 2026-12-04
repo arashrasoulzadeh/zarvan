@@ -1616,6 +1616,10 @@ class _ProjectScreenState extends State<ProjectScreen> {
         ),
       );
     }
+    final pagesByPackage = <String, List<RegisteredStudioProjectPage>>{};
+    for (final registered in packagePages) {
+      (pagesByPackage[registered.pluginName] ??= []).add(registered);
+    }
     return ListView(
       key: const Key('package-pages-list'),
       children: [
@@ -1629,33 +1633,63 @@ class _ProjectScreenState extends State<ProjectScreen> {
             ),
           ),
         ),
-        for (final registered in packagePages)
-          KeyedSubtree(
-            key: Key(
-              'package-page-${registered.pluginName}-${registered.page.id}',
-            ),
-            child: Tooltip(
-              message: [
-                if (registered.page.description?.trim().isNotEmpty ?? false)
-                  registered.page.description!.trim(),
-                'Provided by ${registered.pluginName}',
-              ].join('\n'),
-              child: studioUiComponents(context).listRow(
-                leading: Icon(
-                  registered.page.icon,
-                  size: 18,
-                  color: theme.colorScheme.primary,
+        for (final package in pagesByPackage.entries) ...[
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 14, 14, 4),
+            child: Row(
+              children: [
+                Icon(
+                  Icons.extension_outlined,
+                  size: 14,
+                  color: theme.colorScheme.onSurfaceVariant,
                 ),
-                title: registered.page.title,
-                subtitle: registered.pluginName,
-                selected:
-                    _activePackagePage?.pluginName == registered.pluginName &&
-                    _activePackagePage?.page.id == registered.page.id,
-                trailing: const Icon(Icons.chevron_right, size: 18),
-                onPressed: () => _selectPackagePage(registered),
-              ),
+                const SizedBox(width: 7),
+                Expanded(
+                  child: Text(
+                    package.key,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                      letterSpacing: 0.2,
+                    ),
+                  ),
+                ),
+                Text(
+                  '${package.value.length}',
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
             ),
           ),
+          for (final registered in package.value)
+            KeyedSubtree(
+              key: Key(
+                'package-page-${registered.pluginName}-${registered.page.id}',
+              ),
+              child: Tooltip(
+                message: registered.page.description?.trim().isNotEmpty ?? false
+                    ? registered.page.description!.trim()
+                    : '${registered.page.title} page from ${registered.pluginName}',
+                child: studioUiComponents(context).listRow(
+                  leading: Icon(
+                    registered.page.icon,
+                    size: 18,
+                    color: theme.colorScheme.primary,
+                  ),
+                  title: registered.page.title,
+                  subtitle: registered.page.description,
+                  selected:
+                      _activePackagePage?.pluginName == registered.pluginName &&
+                      _activePackagePage?.page.id == registered.page.id,
+                  trailing: const Icon(Icons.chevron_right, size: 18),
+                  onPressed: () => _selectPackagePage(registered),
+                ),
+              ),
+            ),
+        ],
       ],
     );
   }

@@ -120,8 +120,10 @@ information architecture; use that work to refine the follow-up items below.
    The tool bar now uses compact icon controls with tooltips and exposes Stamp
    when a brush is selected; hidden entities cannot be selected, and the status
    line explains the active tool. Pan, zoom and Fit now sit in the top action
-   bar. A Scene hierarchy and image tray occupy the left panel, while the
-   Console, Events and Preview live in a lower dock. Zoom controls now
+   bar. Wide windows place the breadcrumb, save state, edit actions, canvas
+   navigation, and grid controls on that same row. A Scene hierarchy and image
+   tray occupy the left panel, while the Console, Events and Preview live in a
+   lower dock. Zoom controls now
    preserve the viewport center; Fit can zoom below the normal 25% floor when a
    large canvas needs it, and centers the full canvas. On compact desktop windows,
    the inspector moves into a right-side drawer; opening a diagnostic on a field

@@ -35,6 +35,8 @@
   keeps every tool visible on compact project windows.
 - The level editor now shows a project and level breadcrumb, and shares UI
   components across the Scene hierarchy and Console/Events/Preview dock tabs.
+- On wide project windows, the level editor puts its breadcrumb, save state,
+  edit actions, canvas navigation, and grid controls into one toolbar row.
 - The canvas and lower dock now sit in separate framed regions with a clear
   gutter, matching the reference workspace's panel separation.
 - Level validation now collapses above Console output instead of reserving a

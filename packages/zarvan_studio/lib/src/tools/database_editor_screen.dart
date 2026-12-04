@@ -21,11 +21,116 @@ class _DatabaseEditorScreenState extends State<DatabaseEditorScreen> {
   String? selectedId;
   String status = 'Open a database snapshot to begin';
   bool dirty = false;
+  bool _draftDirty = false;
+  bool _saving = false;
+  bool _confirmingExit = false;
+  String? _sourcePath;
+  String? _sourceStamp;
   bool quizContentFormat = false;
   bool showFields = false;
   static const pageSize = 100;
   int page = 0;
   String queryField = '';
+
+  bool get _hasUnsavedChanges => dirty || _draftDirty;
+
+  String _stampOf(String target) {
+    try {
+      final file = File(target);
+      if (!file.existsSync()) return 'missing';
+      final stat = file.statSync();
+      if (stat.type != FileSystemEntityType.file) return 'missing';
+      return '${stat.modified.microsecondsSinceEpoch}:${stat.size}';
+    } on Object {
+      return 'unavailable';
+    }
+  }
+
+  Future<bool> _confirmDiscardUnsaved(String action) async {
+    if (!_hasUnsavedChanges) return true;
+    final discard = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Discard unsaved database edits?'),
+        content: Text('$action will discard changes that have not been saved.'),
+        actions: [
+          context.zarvanUi.button(
+            variant: ZarvanActionVariant.quiet,
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Keep editing'),
+          ),
+          context.zarvanUi.button(
+            variant: ZarvanActionVariant.destructive,
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Discard and continue'),
+          ),
+        ],
+      ),
+    );
+    return mounted && discard == true;
+  }
+
+  Future<bool> _confirmDiscardDraft(String action) async {
+    if (!_draftDirty) return true;
+    final discard = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Discard unapplied document edits?'),
+        content: Text(
+          '$action will discard the current JSON draft. Changes already applied to the database will remain unsaved.',
+        ),
+        actions: [
+          context.zarvanUi.button(
+            variant: ZarvanActionVariant.quiet,
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Keep editing'),
+          ),
+          context.zarvanUi.button(
+            variant: ZarvanActionVariant.destructive,
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Discard draft'),
+          ),
+        ],
+      ),
+    );
+    return mounted && discard == true;
+  }
+
+  Future<bool> _confirmReplaceFile(String target) async {
+    final replace = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Replace existing file?'),
+        content: Text('$target already exists. Replace its contents?'),
+        actions: [
+          context.zarvanUi.button(
+            variant: ZarvanActionVariant.quiet,
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancel'),
+          ),
+          context.zarvanUi.button(
+            variant: ZarvanActionVariant.destructive,
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Replace file'),
+          ),
+        ],
+      ),
+    );
+    return mounted && replace == true;
+  }
+
+  Future<void> _confirmExit() async {
+    if (_confirmingExit || !mounted) return;
+    _confirmingExit = true;
+    try {
+      if (await _confirmDiscardUnsaved('Leaving the Database Editor') &&
+          mounted) {
+        Navigator.of(context).pop();
+      }
+    } finally {
+      _confirmingExit = false;
+    }
+  }
 
   @override
   void dispose() {
@@ -68,22 +173,31 @@ class _DatabaseEditorScreenState extends State<DatabaseEditorScreen> {
       ..sort((a, b) => '${a['_id']}'.compareTo('${b['_id']}'));
   }
 
-  Future<void> openDb() async {
+  Future<void> openDb({bool useTypedPath = false}) async {
+    if (_saving) return;
+    if (!await _confirmDiscardUnsaved('Opening another database') || !mounted) {
+      return;
+    }
     setState(() => status = 'Choose a database file…');
     try {
-      final selected = await openFile(
-        acceptedTypeGroups: [
-          const XTypeGroup(
-            label: 'ZARVAN database',
-            extensions: ['json', 'db'],
-          ),
-        ],
-      );
-      if (selected == null) {
-        if (mounted) setState(() => status = 'Open cancelled');
-        return;
+      var target = useTypedPath ? path.text.trim() : '';
+      if (target.isEmpty) {
+        final selected = await openFile(
+          acceptedTypeGroups: [
+            const XTypeGroup(
+              label: 'ZARVAN database',
+              extensions: ['json', 'db'],
+            ),
+          ],
+        );
+        if (!mounted) return;
+        if (selected == null) {
+          if (mounted) setState(() => status = 'Open cancelled');
+          return;
+        }
+        target = selected.path;
       }
-      final file = File(selected.path);
+      final file = File(target);
       final decoded = jsonDecode(await file.readAsString());
       if (decoded is! Map) {
         throw const FormatException('The database root must be a JSON object.');
@@ -100,16 +214,21 @@ class _DatabaseEditorScreenState extends State<DatabaseEditorScreen> {
           'Unsupported JSON database. Expected a ZARVAN snapshot or a quiz database with schemaVersion, categories, and questions.',
         );
       }
-      quizContentFormat = isQuizContent && !isZarvanSnapshot;
-      if (quizContentFormat) {
+      final loadedQuizContentFormat = isQuizContent && !isZarvanSnapshot;
+      if (loadedQuizContentFormat) {
         parsed['formatVersion'] = 1;
         parsed['collections'] = {
           'categories': _withStableIds(parsed.remove('categories') as List),
           'questions': _withStableIds(parsed.remove('questions') as List),
         };
       }
+      if (!mounted) return;
       setState(() {
+        path.text = file.path;
+        _sourcePath = file.path;
+        _sourceStamp = _stampOf(file.path);
         snapshot = parsed;
+        quizContentFormat = loadedQuizContentFormat;
         collection =
             ((parsed['collections'] as Map).keys.cast<String>().toList()
                   ..sort())
@@ -118,6 +237,7 @@ class _DatabaseEditorScreenState extends State<DatabaseEditorScreen> {
         page = 0;
         json.clear();
         dirty = false;
+        _draftDirty = false;
         status = 'Loaded ${file.path}';
       });
     } catch (e) {
@@ -129,7 +249,12 @@ class _DatabaseEditorScreenState extends State<DatabaseEditorScreen> {
   }
 
   Future<void> saveDb() async {
-    if (snapshot == null) return;
+    if (snapshot == null || _saving) return;
+    if (_draftDirty) {
+      message('Apply the current document edits before saving the database.');
+      return;
+    }
+    setState(() => _saving = true);
     try {
       var target = path.text.trim();
       if (target.isEmpty) {
@@ -140,22 +265,82 @@ class _DatabaseEditorScreenState extends State<DatabaseEditorScreen> {
           ],
         );
         if (location == null) return;
+        if (!mounted) return;
         target = location.path;
         path.text = target;
       }
-      await File(target).writeAsString(
-        '${const JsonEncoder.withIndent('  ').convert(_snapshotForDisk())}\n',
-      );
+      if (target == _sourcePath &&
+          _sourceStamp != null &&
+          _sourceStamp != _stampOf(target)) {
+        const conflictMessage =
+            'This database changed outside Studio. Reopen it before saving to protect the newer file.';
+        setState(() => status = 'Changed on disk · save blocked');
+        message(conflictMessage);
+        return;
+      }
+      final destination = File(target);
+      if (target != _sourcePath && await destination.exists()) {
+        if (!mounted || !await _confirmReplaceFile(target)) return;
+      }
+      final contents =
+          '${const JsonEncoder.withIndent('  ').convert(_snapshotForDisk())}\n';
+      await _writeAtomically(destination, contents);
+      if (!mounted) return;
+      _sourcePath = target;
+      _sourceStamp = _stampOf(target);
       setState(() {
-        dirty = false;
-        status = 'Saved $target';
+        final currentContents =
+            '${const JsonEncoder.withIndent('  ').convert(_snapshotForDisk())}\n';
+        dirty = currentContents != contents;
+        status = dirty ? 'Saved $target · newer edits remain' : 'Saved $target';
       });
     } catch (e) {
-      message('Could not save database: $e');
+      if (mounted) message('Could not save database: $e');
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  Future<void> _writeAtomically(File target, String contents) async {
+    await target.parent.create(recursive: true);
+    final temporary = File(
+      '${target.path}.studio-${DateTime.now().microsecondsSinceEpoch}.tmp',
+    );
+    final backup = File(
+      '${target.path}.studio-${DateTime.now().microsecondsSinceEpoch}.bak',
+    );
+    var hadOriginal = false;
+    var committed = false;
+    try {
+      await temporary.writeAsString(contents, flush: true);
+      hadOriginal = await target.exists();
+      if (hadOriginal) await target.rename(backup.path);
+      try {
+        await temporary.rename(target.path);
+        committed = true;
+      } on Object {
+        if (hadOriginal && await backup.exists() && !await target.exists()) {
+          await backup.rename(target.path);
+        }
+        rethrow;
+      }
+    } finally {
+      if (await temporary.exists()) await temporary.delete();
+      if (committed && await backup.exists()) {
+        try {
+          await backup.delete();
+        } on Object {
+          // A leftover backup does not invalidate a successfully replaced file.
+        }
+      }
     }
   }
 
   Future<void> createDatabase() async {
+    if (_saving) return;
+    if (!await _confirmDiscardUnsaved('Creating a new database') || !mounted) {
+      return;
+    }
     final location = await getSaveLocation(
       suggestedName: 'database.json',
       acceptedTypeGroups: [
@@ -163,7 +348,15 @@ class _DatabaseEditorScreenState extends State<DatabaseEditorScreen> {
       ],
     );
     if (location == null) return;
+    if (!mounted) return;
+    if (await File(location.path).exists() &&
+        !await _confirmReplaceFile(location.path)) {
+      return;
+    }
+    if (!mounted) return;
     path.text = location.path;
+    _sourcePath = location.path;
+    _sourceStamp = _stampOf(location.path);
     setState(() {
       snapshot = {
         'formatVersion': 1,
@@ -174,6 +367,7 @@ class _DatabaseEditorScreenState extends State<DatabaseEditorScreen> {
       collection = null;
       selectedId = null;
       dirty = true;
+      _draftDirty = false;
       status = 'New database';
     });
   }
@@ -209,9 +403,15 @@ class _DatabaseEditorScreenState extends State<DatabaseEditorScreen> {
         })(),
   ];
 
-  void select(Map<String, dynamic> doc) {
+  Future<void> select(Map<String, dynamic> doc) async {
+    if (_draftDirty &&
+        !await _confirmDiscardDraft('Selecting another document')) {
+      return;
+    }
+    if (!mounted) return;
     setState(() {
       selectedId = doc['_id'] as String?;
+      _draftDirty = false;
       json.text = const JsonEncoder.withIndent(
         '  ',
       ).convert(_displayDocument(doc));
@@ -265,6 +465,7 @@ class _DatabaseEditorScreenState extends State<DatabaseEditorScreen> {
       setState(() {
         selectedId = value['_id'] as String;
         dirty = true;
+        _draftDirty = false;
         status = 'Unsaved changes';
       });
       message('Document applied. Save the database to write the file.');
@@ -273,9 +474,16 @@ class _DatabaseEditorScreenState extends State<DatabaseEditorScreen> {
     }
   }
 
-  void newDocument() {
+  Future<void> newDocument() async {
+    if (_draftDirty &&
+        !await _confirmDiscardDraft('Creating another document')) {
+      return;
+    }
+    if (!mounted) return;
     setState(() {
       selectedId = null;
+      _draftDirty = true;
+      status = 'New document edits not applied';
       json.text = const JsonEncoder.withIndent('  ').convert(
         quizContentFormat ? {'id': 'new-document'} : {'_id': 'new-document'},
       );
@@ -287,6 +495,10 @@ class _DatabaseEditorScreenState extends State<DatabaseEditorScreen> {
   }.where((field) => field != '_id').toList()..sort();
 
   Future<void> addCollection() async {
+    if (_draftDirty && !await _confirmDiscardDraft('Creating a collection')) {
+      return;
+    }
+    if (!mounted) return;
     final nameController = TextEditingController();
     final name = await showDialog<String>(
       context: context,
@@ -314,6 +526,7 @@ class _DatabaseEditorScreenState extends State<DatabaseEditorScreen> {
       ),
     );
     nameController.dispose();
+    if (!mounted) return;
     if (name == null ||
         name.isEmpty ||
         snapshot!['collections'].containsKey(name)) {
@@ -323,6 +536,7 @@ class _DatabaseEditorScreenState extends State<DatabaseEditorScreen> {
       snapshot!['collections'][name] = [];
       collection = name;
       selectedId = null;
+      _draftDirty = false;
       json.clear();
       dirty = true;
       status = 'Collection $name created';
@@ -330,6 +544,11 @@ class _DatabaseEditorScreenState extends State<DatabaseEditorScreen> {
   }
 
   Future<void> deleteCollection(String name) async {
+    if (_draftDirty &&
+        !await _confirmDiscardDraft('Deleting this collection')) {
+      return;
+    }
+    if (!mounted) return;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -351,23 +570,29 @@ class _DatabaseEditorScreenState extends State<DatabaseEditorScreen> {
         ],
       ),
     );
-    if (confirmed != true) return;
+    if (!mounted || confirmed != true) return;
     setState(() {
       (snapshot!['collections'] as Map).remove(name);
       collection = collections.firstOrNull;
       selectedId = null;
+      _draftDirty = false;
       json.clear();
       dirty = true;
     });
   }
 
-  void deleteDocument() {
+  Future<void> deleteDocument() async {
     if (selectedId == null) return;
+    if (_draftDirty && !await _confirmDiscardDraft('Deleting this document')) {
+      return;
+    }
+    if (!mounted) return;
     setState(() {
       (snapshot!['collections'][collection] as List).removeWhere(
         (e) => e is Map && e['_id'] == selectedId,
       );
       selectedId = null;
+      _draftDirty = false;
       json.clear();
       dirty = true;
       status = 'Unsaved changes';
@@ -378,118 +603,132 @@ class _DatabaseEditorScreenState extends State<DatabaseEditorScreen> {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    body: Column(
-      children: [
-        Container(
-          padding: const EdgeInsets.fromLTRB(24, 24, 24, 18),
-          color: ZarvanDesktopPalette.of(context).panel,
-          child: Row(
-            children: [
-              context.zarvanUi.iconButton(
-                tooltip: 'Back to Studio',
-                icon: Icons.arrow_back,
-                onPressed: () => Navigator.of(context).maybePop(),
-              ),
-              const SizedBox(width: 8),
-              Icon(
-                Icons.storage_rounded,
-                size: 30,
-                color: ZarvanDesktopPalette.of(context).accent,
-              ),
-              const SizedBox(width: 12),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'ZARVAN DB',
-                    style: TextStyle(
-                      fontSize: 19,
-                      fontWeight: FontWeight.bold,
-                      letterSpacing: 1.4,
-                    ),
-                  ),
-                  Text(
-                    'Document database workspace',
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
-                      fontSize: 12,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(width: 30),
-              Expanded(
-                child: context.zarvanUi.textField(
-                  controller: path,
-                  hintText: '/path/to/database.json',
-                  prefixIcon: Icons.insert_drive_file_outlined,
-                  onSubmitted: (_) => openDb(),
+  Widget build(BuildContext context) => PopScope(
+    canPop: !_hasUnsavedChanges,
+    onPopInvokedWithResult: (didPop, _) {
+      if (!didPop) _confirmExit();
+    },
+    child: Scaffold(
+      body: Column(
+        children: [
+          Container(
+            padding: const EdgeInsets.fromLTRB(24, 24, 24, 18),
+            color: ZarvanDesktopPalette.of(context).panel,
+            child: Row(
+              children: [
+                context.zarvanUi.iconButton(
+                  tooltip: 'Back to Studio',
+                  icon: Icons.arrow_back,
+                  onPressed: () => Navigator.of(context).maybePop(),
                 ),
-              ),
-              const SizedBox(width: 8),
-              context.zarvanUi.button(
-                onPressed: createDatabase,
-                icon: Icons.add,
-                variant: ZarvanActionVariant.secondary,
-                child: const Text('New'),
-              ),
-              const SizedBox(width: 8),
-              context.zarvanUi.button(
-                onPressed: openDb,
-                icon: Icons.folder_open,
-                variant: ZarvanActionVariant.secondary,
-                child: const Text('Open'),
-              ),
-              const SizedBox(width: 8),
-              context.zarvanUi.button(
-                onPressed: snapshot == null ? null : saveDb,
-                icon: Icons.save,
-                variant: ZarvanActionVariant.primary,
-                child: Text(dirty ? 'Save *' : 'Save'),
-              ),
-            ],
-          ),
-        ),
-        Expanded(
-          child: snapshot == null
-              ? _welcome()
-              : Row(
+                const SizedBox(width: 8),
+                Icon(
+                  Icons.storage_rounded,
+                  size: 30,
+                  color: ZarvanDesktopPalette.of(context).accent,
+                ),
+                const SizedBox(width: 12),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    SizedBox(width: 248, child: _collections()),
-                    const VerticalDivider(width: 1),
-                    SizedBox(width: 440, child: _documents()),
-                    const VerticalDivider(width: 1),
-                    Expanded(child: _editor()),
+                    Text(
+                      'ZARVAN DB',
+                      style: TextStyle(
+                        fontSize: 19,
+                        fontWeight: FontWeight.bold,
+                        letterSpacing: 1.4,
+                      ),
+                    ),
+                    Text(
+                      'Document database workspace',
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        fontSize: 12,
+                      ),
+                    ),
                   ],
                 ),
-        ),
-        Container(
-          height: 30,
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          color: ZarvanDesktopPalette.of(context).panel,
-          child: Row(
-            children: [
-              Text(
-                status,
-                style: TextStyle(
-                  fontSize: 11,
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
-              ),
-              const Spacer(),
-              if (snapshot != null)
-                Text(
-                  '${collections.length} collections  ·  ${collection == null ? 0 : (snapshot!['collections'][collection] as List).length} documents',
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                const SizedBox(width: 30),
+                Expanded(
+                  child: context.zarvanUi.textField(
+                    controller: path,
+                    hintText: '/path/to/database.json',
+                    prefixIcon: Icons.insert_drive_file_outlined,
+                    onSubmitted: (_) => openDb(useTypedPath: true),
                   ),
                 ),
-            ],
+                const SizedBox(width: 8),
+                context.zarvanUi.button(
+                  onPressed: _saving ? null : createDatabase,
+                  icon: Icons.add,
+                  variant: ZarvanActionVariant.secondary,
+                  child: const Text('New'),
+                ),
+                const SizedBox(width: 8),
+                context.zarvanUi.button(
+                  onPressed: _saving ? null : openDb,
+                  icon: Icons.folder_open,
+                  variant: ZarvanActionVariant.secondary,
+                  child: const Text('Open'),
+                ),
+                const SizedBox(width: 8),
+                context.zarvanUi.button(
+                  onPressed: snapshot == null || _saving ? null : saveDb,
+                  icon: Icons.save,
+                  variant: ZarvanActionVariant.primary,
+                  child: Text(
+                    _saving
+                        ? 'Saving…'
+                        : _hasUnsavedChanges
+                        ? 'Save *'
+                        : 'Save',
+                  ),
+                ),
+              ],
+            ),
           ),
-        ),
-      ],
+          Expanded(
+            child: snapshot == null
+                ? _welcome()
+                : Row(
+                    children: [
+                      SizedBox(width: 248, child: _collections()),
+                      const VerticalDivider(width: 1),
+                      SizedBox(width: 440, child: _documents()),
+                      const VerticalDivider(width: 1),
+                      Expanded(child: _editor()),
+                    ],
+                  ),
+          ),
+          Container(
+            height: 30,
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            color: ZarvanDesktopPalette.of(context).panel,
+            child: Row(
+              children: [
+                Text(
+                  status,
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: status.startsWith('Changed on disk')
+                        ? Theme.of(context).colorScheme.error
+                        : Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                const Spacer(),
+                if (snapshot != null)
+                  Text(
+                    '${collections.length} collections  ·  ${collection == null ? 0 : (snapshot!['collections'][collection] as List).length} documents',
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
     ),
   );
 
@@ -524,7 +763,7 @@ class _DatabaseEditorScreenState extends State<DatabaseEditorScreen> {
               controller: path,
               labelText: 'Database file path',
               hintText: '/path/to/database.json',
-              onSubmitted: (_) => openDb(),
+              onSubmitted: (_) => openDb(useTypedPath: true),
             ),
           ),
           const SizedBox(height: 12),
@@ -587,13 +826,21 @@ class _DatabaseEditorScreenState extends State<DatabaseEditorScreen> {
                           ),
                         ],
                       ),
-                onPressed: () => setState(() {
-                  collection = name;
-                  queryField = '';
-                  selectedId = null;
-                  page = 0;
-                  json.clear();
-                }),
+                onPressed: () async {
+                  if (_draftDirty &&
+                      !await _confirmDiscardDraft('Switching collections')) {
+                    return;
+                  }
+                  if (!mounted) return;
+                  setState(() {
+                    collection = name;
+                    queryField = '';
+                    selectedId = null;
+                    _draftDirty = false;
+                    page = 0;
+                    json.clear();
+                  });
+                },
               ),
           ],
         ),
@@ -834,7 +1081,10 @@ class _DatabaseEditorScreenState extends State<DatabaseEditorScreen> {
               ? _fieldInspector()
               : TextField(
                   controller: json,
-                  onChanged: (_) => setState(() {}),
+                  onChanged: (_) => setState(() {
+                    _draftDirty = true;
+                    status = 'Document edits not applied';
+                  }),
                   expands: true,
                   minLines: null,
                   maxLines: null,

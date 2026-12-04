@@ -215,6 +215,9 @@ information architecture; use that work to refine the follow-up items below.
    is reaped, while stale process output is drained without truncating the active
    run's log. `flutter pub get` now decodes output as UTF-8 and waits for the
    killed process and streams after timeout; broader lifecycle review remains.
+   The Database Editor now tracks unapplied JSON drafts as unsaved, confirms
+   before replacing an open snapshot or leaving, detects external source changes,
+   and writes through a flushed temporary file with backup restoration.
 10. [ ] Verify the redesign with a new-user usability run: create a project,
     build a level with a tilemap, ten entities, and a trigger, then play-test it
     in under ten minutes (Studio design §1.6). Record findings and update this

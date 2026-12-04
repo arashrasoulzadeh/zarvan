@@ -11,6 +11,10 @@ JSON format (`schemaVersion`, `categories`, and `questions`). It is a tool avail
 - Filter documents by matching text in their JSON.
 - Create, edit, and delete documents in the JSON editor.
 - Create collections and save the updated snapshot to disk.
+- Keep the loaded path visible and accept a typed path when opening a snapshot.
+- Warn before replacing a destination or discarding applied or unapplied edits.
+- Detect a changed source file before saving and replace files through a flushed
+  temporary file with backup restoration if the final rename fails.
 
 The editor edits the generic ZARVAN snapshot format and the unencrypted quiz
 content JSON format. It is not an SQLite or SQL editor. Encrypted quiz assets

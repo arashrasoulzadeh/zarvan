@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Database Editor now retains the opened path, accepts typed paths, protects
+  applied and unapplied edits before replacement or exit, detects external file
+  changes, and writes snapshots through a backup-protected replacement flow.
 - Studio Settings now offers Save and leave, Discard and leave, or Keep editing
   when navigation is requested with unsaved preference or shortcut changes.
 - The standalone Studio now exposes the package-owned Ads settings page in every

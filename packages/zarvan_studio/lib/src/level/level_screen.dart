@@ -138,6 +138,7 @@ class _LevelScreenState extends State<LevelScreen> {
   static const double _minCanvasZoom = 0.25;
   static const double _maxCanvasZoom = 2.5;
   static const double _dockGap = 8;
+  static const double _canvasToolsHeight = 40;
   String? _saveError;
   LevelDocument? _recoveryDocument;
   late final FileLock _lock = FileLock(widget.levelPath);
@@ -1139,10 +1140,6 @@ class _LevelScreenState extends State<LevelScreen> {
               preferredSize: const Size.fromHeight(48),
               child: _LevelActionBar(
                 editor: editor,
-                tool: editor.tool,
-                hasBrush: editor.activeBrush != null,
-                onToolChanged: (tool) => _edit((e) => e.tool = tool),
-                onAddBrush: () => _showAddPanel(brushes: true),
                 projectRoot: widget.projectRoot,
                 gamePhase: _playTestPhase,
                 device: _gameLauncher.device,
@@ -1296,7 +1293,11 @@ class _LevelScreenState extends State<LevelScreen> {
                                 paletteWidth -
                                 inspectorWidth -
                                 2 * gutterWidth,
-                            (constraints.maxHeight - _dockHeight - _dockGap)
+                            (constraints.maxHeight -
+                                    _dockHeight -
+                                    _dockGap -
+                                    _canvasToolsHeight -
+                                    1)
                                 .clamp(0.0, constraints.maxHeight)
                                 .toDouble(),
                           );
@@ -1331,85 +1332,126 @@ class _LevelScreenState extends State<LevelScreen> {
                                   children: [
                                     Expanded(
                                       child: _workspaceFrame(
-                                        child: ClipRect(
-                                          key: _canvasViewportKey,
-                                          child: Stack(
-                                            children: [
-                                              InteractiveViewer(
-                                                key: const Key(
-                                                  'level-canvas-viewer',
+                                        child: Column(
+                                          children: [
+                                            SizedBox(
+                                              height: _canvasToolsHeight,
+                                              child: _Toolbar(
+                                                tool: editor.tool,
+                                                hasBrush:
+                                                    editor.activeBrush != null,
+                                                onChanged: (tool) =>
+                                                    _edit((e) => e.tool = tool),
+                                                onAddBrush: () => _showAddPanel(
+                                                  brushes: true,
                                                 ),
-                                                transformationController:
-                                                    _canvasView,
-                                                alignment: Alignment.topLeft,
-                                                panEnabled: _panMode,
-                                                scaleEnabled: _panMode,
-                                                constrained: false,
-                                                boundaryMargin:
-                                                    const EdgeInsets.all(2000),
-                                                minScale: minimumCanvasZoom,
-                                                maxScale: _maxCanvasZoom,
-                                                child: SizedBox.fromSize(
-                                                  size: _canvasSize(editor),
-                                                  child: IgnorePointer(
-                                                    ignoring: _panMode,
-                                                    child: Semantics(
-                                                      label: _panMode
-                                                          ? 'Level canvas: drag to pan, pinch or use zoom controls to change scale'
-                                                          : 'Level canvas: tap or drag to use the selected tool; enable Pan to move the view',
-                                                      child: GestureDetector(
-                                                        key: const Key(
-                                                          'level-canvas',
-                                                        ),
-                                                        behavior:
-                                                            HitTestBehavior
-                                                                .opaque,
-                                                        onTapUp: (details) =>
-                                                            _edit(
-                                                              (e) => e.tap(
-                                                                details
-                                                                    .localPosition,
-                                                              ),
-                                                            ),
-                                                        onPanStart: (details) =>
-                                                            _edit(
-                                                              (
-                                                                e,
-                                                              ) => e.dragStart(
-                                                                details
-                                                                    .localPosition,
-                                                              ),
-                                                            ),
-                                                        onPanUpdate:
-                                                            (details) => _edit(
-                                                              (
-                                                                e,
-                                                              ) => e.dragUpdate(
-                                                                details
-                                                                    .localPosition,
-                                                              ),
-                                                            ),
-                                                        onPanEnd: (_) => _edit(
-                                                          (e) => e.dragEnd(
-                                                            _lastPoint(e),
+                                              ),
+                                            ),
+                                            const Divider(height: 1),
+                                            Expanded(
+                                              child: ClipRect(
+                                                key: _canvasViewportKey,
+                                                child: Stack(
+                                                  children: [
+                                                    InteractiveViewer(
+                                                      key: const Key(
+                                                        'level-canvas-viewer',
+                                                      ),
+                                                      transformationController:
+                                                          _canvasView,
+                                                      alignment:
+                                                          Alignment.topLeft,
+                                                      panEnabled: _panMode,
+                                                      scaleEnabled: _panMode,
+                                                      constrained: false,
+                                                      boundaryMargin:
+                                                          const EdgeInsets.all(
+                                                            2000,
                                                           ),
+                                                      minScale:
+                                                          minimumCanvasZoom,
+                                                      maxScale: _maxCanvasZoom,
+                                                      child: SizedBox.fromSize(
+                                                        size: _canvasSize(
+                                                          editor,
                                                         ),
-                                                        child: CustomPaint(
-                                                          size: _canvasSize(
-                                                            editor,
-                                                          ),
-                                                          painter:
-                                                              LevelCanvasPainter(
-                                                                editor: editor,
+                                                        child: IgnorePointer(
+                                                          ignoring: _panMode,
+                                                          child: Semantics(
+                                                            label: _panMode
+                                                                ? 'Level canvas: drag to pan, pinch or use zoom controls to change scale'
+                                                                : 'Level canvas: tap or drag to use the selected tool; enable Pan to move the view',
+                                                            child: GestureDetector(
+                                                              key: const Key(
+                                                                'level-canvas',
                                                               ),
+                                                              behavior:
+                                                                  HitTestBehavior
+                                                                      .opaque,
+                                                              onTapUp:
+                                                                  (
+                                                                    details,
+                                                                  ) => _edit(
+                                                                    (
+                                                                      e,
+                                                                    ) => e.tap(
+                                                                      details
+                                                                          .localPosition,
+                                                                    ),
+                                                                  ),
+                                                              onPanStart:
+                                                                  (
+                                                                    details,
+                                                                  ) => _edit(
+                                                                    (
+                                                                      e,
+                                                                    ) => e.dragStart(
+                                                                      details
+                                                                          .localPosition,
+                                                                    ),
+                                                                  ),
+                                                              onPanUpdate:
+                                                                  (
+                                                                    details,
+                                                                  ) => _edit(
+                                                                    (
+                                                                      e,
+                                                                    ) => e.dragUpdate(
+                                                                      details
+                                                                          .localPosition,
+                                                                    ),
+                                                                  ),
+                                                              onPanEnd: (_) =>
+                                                                  _edit(
+                                                                    (
+                                                                      e,
+                                                                    ) => e.dragEnd(
+                                                                      _lastPoint(
+                                                                        e,
+                                                                      ),
+                                                                    ),
+                                                                  ),
+                                                              child: CustomPaint(
+                                                                size:
+                                                                    _canvasSize(
+                                                                      editor,
+                                                                    ),
+                                                                painter:
+                                                                    LevelCanvasPainter(
+                                                                      editor:
+                                                                          editor,
+                                                                    ),
+                                                              ),
+                                                            ),
+                                                          ),
                                                         ),
                                                       ),
                                                     ),
-                                                  ),
+                                                  ],
                                                 ),
                                               ),
-                                            ],
-                                          ),
+                                            ),
+                                          ],
                                         ),
                                       ),
                                     ),
@@ -2076,7 +2118,6 @@ class _Toolbar extends StatelessWidget {
   Widget build(BuildContext context) {
     return SizedBox(
       key: const Key('level-tools'),
-      width: MediaQuery.sizeOf(context).width < 1250 ? 220 : 330,
       height: 40,
       child: Row(
         children: [
@@ -2151,10 +2192,6 @@ class _ToggleIcon extends StatelessWidget {
 
 class _LevelActionBar extends StatelessWidget {
   final LevelEditor editor;
-  final EditorTool tool;
-  final bool hasBrush;
-  final ValueChanged<EditorTool> onToolChanged;
-  final VoidCallback onAddBrush;
   final String? projectRoot;
   final PlayTestPhase gamePhase;
   final String device;
@@ -2180,10 +2217,6 @@ class _LevelActionBar extends StatelessWidget {
 
   const _LevelActionBar({
     required this.editor,
-    required this.tool,
-    required this.hasBrush,
-    required this.onToolChanged,
-    required this.onAddBrush,
     required this.projectRoot,
     required this.gamePhase,
     required this.device,
@@ -2268,13 +2301,6 @@ class _LevelActionBar extends StatelessWidget {
                   : null,
             ),
             const SizedBox(width: 4),
-            const VerticalDivider(width: 18, indent: 8, endIndent: 8),
-            _Toolbar(
-              tool: tool,
-              hasBrush: hasBrush,
-              onChanged: onToolChanged,
-              onAddBrush: onAddBrush,
-            ),
             const VerticalDivider(width: 18, indent: 8, endIndent: 8),
             const Spacer(),
             if (projectRoot != null) ...[

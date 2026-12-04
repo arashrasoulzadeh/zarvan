@@ -1074,12 +1074,15 @@ class _ProjectScreenState extends State<ProjectScreen> {
               if (inExplorer && activePackagePage == null) ...[
                 const SizedBox(width: 2),
                 if (compact)
-                  IconButton.filled(
+                  KeyedSubtree(
                     key: const Key('project-create-level'),
-                    tooltip: 'Create level',
-                    visualDensity: VisualDensity.compact,
-                    onPressed: _createLevel,
-                    icon: const Icon(Icons.add, size: 18),
+                    child: context.zarvanUi.iconButton(
+                      icon: Icons.add,
+                      tooltip: 'Create level',
+                      variant: ZarvanActionVariant.primary,
+                      size: ZarvanActionSize.compact,
+                      onPressed: _createLevel,
+                    ),
                   )
                 else
                   KeyedSubtree(

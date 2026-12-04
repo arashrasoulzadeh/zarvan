@@ -67,6 +67,14 @@ abstract interface class ZarvanUiComponents {
     required ValueChanged<bool> onChanged,
   });
 
+  /// Renders a compact switch with an accessible label supplied by the host.
+  Widget switchControl({
+    Key? key,
+    required String label,
+    required bool value,
+    required ValueChanged<bool>? onChanged,
+  });
+
   /// Renders mutually exclusive options as a segmented control.
   Widget segmented<T>({
     required List<ZarvanOption<T>> options,

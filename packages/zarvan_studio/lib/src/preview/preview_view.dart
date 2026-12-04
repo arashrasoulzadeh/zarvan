@@ -14,6 +14,7 @@ import 'package:zarvan_flutter/zarvan_flutter.dart'
         ShaderPostProcessed,
         SpriteAtlas;
 import 'package:flutter/services.dart';
+import 'package:zarvan_ui/zarvan_ui.dart';
 
 import '../level/level_geometry.dart';
 import '../textures/atlas_catalog.dart';
@@ -457,22 +458,25 @@ class _Controls extends StatelessWidget {
             ),
             const SizedBox(width: 16),
             Text(StudioStrings.t('preview_view.fit_width')),
-            Switch(
+            context.zarvanUi.switchControl(
               key: const Key('fit-width'),
+              label: StudioStrings.t('preview_view.fit_width'),
               value: fitWidth,
               onChanged: fitWidthEnabled ? onFitChanged : null,
             ),
             const SizedBox(width: 8),
             Text(hasTextures ? 'Textures' : 'Textures (none declared)'),
-            Switch(
+            context.zarvanUi.switchControl(
               key: const Key('textures'),
+              label: 'Textures',
               value: textures && hasTextures,
               onChanged: hasTextures ? onTexturesChanged : null,
             ),
             const SizedBox(width: 8),
             Text(StudioStrings.t('preview_view.profiler')),
-            Switch(
+            context.zarvanUi.switchControl(
               key: const Key('profiler-toggle'),
+              label: StudioStrings.t('preview_view.profiler'),
               value: profiler,
               onChanged: onProfilerChanged,
             ),
@@ -502,7 +506,11 @@ class _HoldButton extends StatelessWidget {
       onPointerDown: (_) => onHold(action, true),
       onPointerUp: (_) => onHold(action, false),
       onPointerCancel: (_) => onHold(action, false),
-      child: FilledButton.tonal(onPressed: () {}, child: Text(label)),
+      child: context.zarvanUi.button(
+        variant: ZarvanActionVariant.secondary,
+        onPressed: () {},
+        child: Text(label),
+      ),
     );
   }
 }

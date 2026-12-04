@@ -792,23 +792,21 @@ class _DatabaseEditorScreenState extends State<DatabaseEditorScreen> {
                 ],
               ),
             ),
-            SegmentedButton<bool>(
-              segments: const [
-                ButtonSegment(
+            context.zarvanUi.segmented<bool>(
+              options: const [
+                ZarvanOption(
                   value: false,
-                  icon: Icon(Icons.data_object),
-                  label: Text('JSON'),
+                  label: 'JSON',
+                  icon: Icons.data_object,
                 ),
-                ButtonSegment(
+                ZarvanOption(
                   value: true,
-                  icon: Icon(Icons.view_list_outlined),
-                  label: Text('Fields'),
+                  label: 'Fields',
+                  icon: Icons.view_list_outlined,
                 ),
               ],
-              selected: {showFields},
-              onSelectionChanged: (value) =>
-                  setState(() => showFields = value.first),
-              showSelectedIcon: false,
+              value: showFields,
+              onChanged: (value) => setState(() => showFields = value),
             ),
             const SizedBox(width: 14),
             context.zarvanUi.iconButton(

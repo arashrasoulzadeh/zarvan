@@ -575,20 +575,24 @@ class _EngineWorkspaceScreenState extends State<EngineWorkspaceScreen> {
                   final actions = Wrap(
                     spacing: 6,
                     children: [
-                      TextButton.icon(
+                      context.zarvanUi.button(
+                        variant: ZarvanActionVariant.secondary,
+                        size: ZarvanActionSize.compact,
                         onPressed: manifestFound ? widget.onOpenManifest : null,
-                        icon: const Icon(Icons.description_outlined, size: 17),
-                        label: const Text('Manifest'),
+                        icon: Icons.description_outlined,
+                        child: const Text('Manifest'),
                       ),
-                      FilledButton.tonalIcon(
+                      context.zarvanUi.button(
+                        variant: ZarvanActionVariant.primary,
+                        size: ZarvanActionSize.compact,
                         onPressed:
                             !manifestFound ||
                                 snapshot.connectionState ==
                                     ConnectionState.waiting
                             ? null
                             : _getPackages,
-                        icon: const Icon(Icons.sync, size: 17),
-                        label: const Text('Get packages'),
+                        icon: Icons.sync,
+                        child: const Text('Get packages'),
                       ),
                     ],
                   );
@@ -682,21 +686,25 @@ class _EngineWorkspaceScreenState extends State<EngineWorkspaceScreen> {
                 spacing: 8,
                 runSpacing: 8,
                 children: [
-                  OutlinedButton.icon(
+                  context.zarvanUi.button(
+                    variant: ZarvanActionVariant.secondary,
+                    size: ZarvanActionSize.compact,
                     onPressed: canRun
                         ? () => widget.onOpenTerminalCommand('flutter run')
                         : null,
-                    icon: const Icon(Icons.play_arrow, size: 18),
-                    label: const Text('Prepare run'),
+                    icon: Icons.play_arrow,
+                    child: const Text('Prepare run'),
                   ),
-                  FilledButton.tonalIcon(
+                  context.zarvanUi.button(
+                    variant: ZarvanActionVariant.primary,
+                    size: ZarvanActionSize.compact,
                     onPressed: hasBuildConfig
                         ? () => widget.onOpenTerminalCommand(
                             'zarvan build --json',
                           )
                         : null,
-                    icon: const Icon(Icons.build_outlined, size: 18),
-                    label: const Text('Prepare build'),
+                    icon: Icons.build_outlined,
+                    child: const Text('Prepare build'),
                   ),
                 ],
               );
@@ -731,16 +739,20 @@ class _EngineWorkspaceScreenState extends State<EngineWorkspaceScreen> {
                 ],
               );
               final guide = hasBuildConfig
-                  ? TextButton.icon(
+                  ? context.zarvanUi.button(
+                      variant: ZarvanActionVariant.quiet,
+                      size: ZarvanActionSize.compact,
                       onPressed: widget.onOpenBuildConfig,
-                      icon: const Icon(Icons.description_outlined, size: 17),
-                      label: const Text('Open zarvan.build.yaml'),
+                      icon: Icons.description_outlined,
+                      child: const Text('Open zarvan.build.yaml'),
                     )
-                  : TextButton.icon(
+                  : context.zarvanUi.button(
+                      variant: ZarvanActionVariant.quiet,
+                      size: ZarvanActionSize.compact,
                       onPressed: () =>
                           _openDocs(context, 'docs/packages/zarvan_build.md'),
-                      icon: const Icon(Icons.menu_book_outlined, size: 17),
-                      label: const Text('Build pipeline guide'),
+                      icon: Icons.menu_book_outlined,
+                      child: const Text('Build pipeline guide'),
                     );
               return constraints.maxWidth < 820
                   ? Column(

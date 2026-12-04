@@ -15,7 +15,8 @@ It is a Flutter presentation package and does not contain engine or game rules.
 The base layer describes semantic components without setting color or
 appearance. An implementation of `ZarvanUiComponents` renders these components.
 The desktop implementation is the initial renderer and includes action buttons,
-icon buttons, fields, selectors, toggles, segmented controls, badges, surfaces,
+icon buttons, fields, selectors, checkbox toggles, compact switches, segmented
+controls, badges, surfaces,
 navigation and list rows, metadata rows, preview cards, empty states, section
 headers, breadcrumbs, progress indicators, and dividers.
 

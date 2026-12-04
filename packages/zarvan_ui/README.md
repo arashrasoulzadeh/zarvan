@@ -14,10 +14,11 @@ on this Flutter package.
   implementation.
 
 The renderer contract covers actions, icon actions, text inputs, selectors,
-toggles, segmented controls, status badges, surfaces, navigation rows, metadata,
-preview cards, empty states, section headers, breadcrumbs, progress indicators,
-and dividers. Apps can provide another `ZarvanUiComponents` implementation to
-keep the same component API while changing platform or visual treatment.
+checkbox toggles, compact switches, segmented controls, status badges, surfaces,
+navigation rows, metadata, preview cards, empty states, section headers,
+breadcrumbs, progress indicators, and dividers. Apps can provide another
+`ZarvanUiComponents` implementation to keep the same component API while
+changing platform or visual treatment.
 Text and icon actions share `compact`, `regular`, and `large` size semantics so
 toolbars and forms can keep consistent dimensions across renderers. Icon actions
 also expose selected state; segmented options can carry icons, tooltips, and

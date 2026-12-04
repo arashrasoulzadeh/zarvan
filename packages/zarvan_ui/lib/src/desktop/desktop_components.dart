@@ -239,6 +239,17 @@ class ZarvanDesktopComponents implements ZarvanUiComponents {
   );
 
   @override
+  Widget switchControl({
+    Key? key,
+    required String label,
+    required bool value,
+    required ValueChanged<bool>? onChanged,
+  }) => Semantics(
+    label: label,
+    child: Switch(key: key, value: value, onChanged: onChanged),
+  );
+
+  @override
   Widget segmented<T>({
     required List<ZarvanOption<T>> options,
     required T value,

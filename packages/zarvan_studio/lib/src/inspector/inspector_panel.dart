@@ -107,11 +107,8 @@ class _InspectorPanelState extends State<InspectorPanel> {
     final components = EntityInspector(widget.editor).components();
     final selected = widget.editor.selected;
 
-    return Container(
+    return SizedBox(
       width: widget.width,
-      decoration: BoxDecoration(
-        border: Border(left: BorderSide(color: Theme.of(context).dividerColor)),
-      ),
       child: selected == null
           ? Center(
               child: Padding(
@@ -126,11 +123,22 @@ class _InspectorPanelState extends State<InspectorPanel> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Text(
-                      selected.name ?? 'Unnamed entity',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.titleMedium,
+                    context.zarvanUi.textField(
+                      key: ValueKey(
+                        'inspector-entity-name-${identityHashCode(selected)}-${selected.name ?? ''}',
+                      ),
+                      initialValue: selected.name ?? '',
+                      prefixIcon: Icons.layers_outlined,
+                      labelText: 'Entity name',
+                      hintText: 'Unnamed entity',
+                      onSubmitted: (value) {
+                        final name = value.trim();
+                        widget.editor.renameEntity(
+                          selected,
+                          name.isEmpty ? null : name,
+                        );
+                        widget.onChanged();
+                      },
                     ),
                     const SizedBox(height: 6),
                     Row(
@@ -342,8 +350,9 @@ class _InspectorPanelState extends State<InspectorPanel> {
             ),
           )
         : switch (field.type) {
-            FieldType.bool => Switch(
+            FieldType.bool => context.zarvanUi.switchControl(
               key: Key('field-$key'),
+              label: field.name,
               value: current == true,
               onChanged: (v) => _set(component.name, field.name, v),
             ),
@@ -899,8 +908,9 @@ class _StructuredFieldDialogState extends State<_StructuredFieldDialog> {
         );
       }
       return switch (schema.type) {
-        FieldType.bool => Switch(
+        FieldType.bool => context.zarvanUi.switchControl(
           key: key,
+          label: label,
           value: value.booleanValue,
           onChanged: (enabled) => setState(() {
             value.setValue(enabled, schema: schema);
@@ -962,8 +972,9 @@ class _StructuredFieldDialogState extends State<_StructuredFieldDialog> {
       _StructuredJsonKind.boolean => Row(
         children: [
           Text(value.booleanValue ? 'true' : 'false'),
-          Switch(
+          context.zarvanUi.switchControl(
             key: key,
+            label: label,
             value: value.booleanValue,
             onChanged: (enabled) => setState(() {
               value.booleanValue = enabled;

@@ -74,6 +74,13 @@ class LevelEditor {
     }
   }
 
+  /// Renames [entity] through the undo history. Empty names clear the optional
+  /// runtime lookup name, matching the level JSON format.
+  void renameEntity(LevelEntity entity, String? name) {
+    if (!document.entities.contains(entity) || entity.name == name) return;
+    history.execute(_SetEntityNameCommand(entity, name));
+  }
+
   /// [point] moved to the nearest grid intersection when snapping is on, otherwise
   /// unchanged. Used for placing and for where a move lands.
   Offset snapped(Offset point) {
@@ -216,7 +223,8 @@ class LevelEditor {
     var nearestDistance = double.infinity;
     for (final entry in positions.entries) {
       final entity = document.entities[entry.key];
-      if (_hiddenEntities.contains(entity) || _lockedEntities.contains(entity)) {
+      if (_hiddenEntities.contains(entity) ||
+          _lockedEntities.contains(entity)) {
         continue;
       }
       final distance = (entry.value - point).distance;
@@ -381,4 +389,24 @@ class LevelEditor {
     history.execute(RemoveEntityCommand(entity));
     selected = null;
   }
+}
+
+class _SetEntityNameCommand implements EditCommand {
+  _SetEntityNameCommand(this.entity, this.name);
+
+  final LevelEntity entity;
+  final String? name;
+  String? _previous;
+
+  @override
+  String get label => 'Rename entity';
+
+  @override
+  void apply(LevelDocument document) {
+    _previous = entity.name;
+    entity.name = name;
+  }
+
+  @override
+  void revert(LevelDocument document) => entity.name = _previous;
 }

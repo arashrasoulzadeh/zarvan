@@ -104,7 +104,7 @@ without closing the project.
 
 ## Edit a level
 
-![The studio with a level open: file tree on the left, the tool bar and canvas in the middle, the inspector on the right](../img/studio-level-editor.png)
+![The studio with a level open: scene and assets on the left, framed canvas and inspector across the workspace, with a lower preview dock](../img/studio-level-editor.png)
 
 *(Entity names on the canvas show as plain bars in this picture because it is rendered by the test harness, which has no text font for custom painting.)*
 
@@ -163,6 +163,10 @@ project images and atlas sheets; use the **Assets** tab for audio, data files, a
 Stamp is available when a tile pattern or prefab is selected.
 
 ### The inspector
+
+The selected entity name can be changed at the top of the Inspector. Press Enter
+to update the level; the rename participates in Undo and Redo and is saved in
+the level's ordinary `name` field.
 
 Select an entity and the right-hand panel lists its components. Each field is edited with
 a control that matches its type (switch, dropdown, number, text), and a bad value is

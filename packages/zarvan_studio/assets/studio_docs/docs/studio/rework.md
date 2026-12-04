@@ -136,8 +136,9 @@ responsive grid of short entries instead of large preview cards. It identifies
 missing recent-project folders and lets users remove stale entries without
 changing project files. Its Create Project wizard offers
 the four CLI starter templates and opens the generated project; the installed
-CLI remains responsible for generation and package setup. Making the CLI
-available to desktop installs and adding guided setup remain open work. The
+CLI remains responsible for generation and package setup. Desktop release
+scripts now bundle the self-contained CLI and starter templates; desktop
+installation verification and broader guided setup remain open work. The
 level editor has a compact action bar for save state, Undo/Redo, Run game,
 Preview, grid visibility and size, save, pan, zoom, and fit. Home actions,
 Settings selectors, the level action bar, and the Explorer Files/Packages

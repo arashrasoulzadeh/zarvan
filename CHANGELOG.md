@@ -28,6 +28,8 @@
   package filter is labeled by group rather than layer.
 - The Engine workspace now names any declared ZARVAN dependencies missing from
   package resolution and avoids marking projects with no direct dependencies as unresolved.
+- Desktop release scripts now bundle a self-contained ZARVAN CLI and its
+  starter templates; the standalone app discovers it for project creation and terminal commands.
 - Level edit tools now sit inside the canvas frame, where the workspace width
   keeps every tool visible on compact project windows.
 - The level editor now shows a project and level breadcrumb, and shares UI

@@ -32,3 +32,6 @@ project pages, staged Preview setup, and runtime camera, viewport, and per-tick
 hooks. Feature packages can keep their page UI in a companion package and
 register it from a Studio host. The standalone Studio includes the Ads companion
 by default; see [`zarvan_ads_studio`](../zarvan_ads_studio/README.md).
+
+Desktop release scripts bundle the compiled ZARVAN CLI and its templates so the
+standalone Create Project wizard works without a separate global CLI install.

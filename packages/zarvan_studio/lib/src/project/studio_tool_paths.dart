@@ -26,9 +26,10 @@ class StudioToolPaths {
     }
 
     final rawCli = preferences['zarvanCliPath'];
-    final cli = rawCli is! String || rawCli.trim().isEmpty
+    final configuredCli = rawCli is! String || rawCli.trim().isEmpty
         ? null
         : rawCli.trim();
+    final cli = configuredCli ?? findBundledZarvanCli();
     final configuredFlutterSdk = directoryValue('flutterSdkPath');
     return StudioToolPaths(
       zarvanCli:
@@ -87,6 +88,26 @@ class StudioToolPaths {
     }
     return null;
   }
+}
+
+/// Finds the ZARVAN CLI bundled with a standalone desktop Studio release.
+/// Source builds and embedded Studio hosts return null and use the user's PATH.
+String? findBundledZarvanCli({String? executablePath}) {
+  final executableDirectory = p.dirname(
+    executablePath ?? Platform.resolvedExecutable,
+  );
+  final names = Platform.isWindows ? const ['zarvan.exe'] : const ['zarvan'];
+  final candidates = [
+    for (final name in names)
+      p.join(executableDirectory, 'zarvan', 'bin', name),
+    if (Platform.isMacOS)
+      for (final name in names)
+        p.join(executableDirectory, '..', 'Resources', 'zarvan', 'bin', name),
+  ];
+  for (final candidate in candidates) {
+    if (File(candidate).existsSync()) return p.normalize(p.absolute(candidate));
+  }
+  return null;
 }
 
 /// Locates an installed Flutter SDK without depending on the shell PATH used to

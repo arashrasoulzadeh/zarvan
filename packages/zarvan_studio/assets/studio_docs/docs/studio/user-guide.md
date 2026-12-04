@@ -86,8 +86,10 @@ compiler locations are linked when the tool reports a source position.
 
 ### Creating a project when the CLI is missing
 
-The Create Project wizard searches `PATH`, the Dart Pub Cache bin folder, and
-`ZARVAN_CLI_PATH` for the `zarvan` executable. If it cannot find the CLI, use
+Desktop releases bundle the ZARVAN CLI and its starter templates, so the
+Create Project wizard can work without a separate CLI install. It also searches
+`PATH`, the Dart Pub Cache bin folder, and `ZARVAN_CLI_PATH` for `zarvan`. If it
+cannot find the CLI, use
 **Copy install command** in the error panel to install it in a terminal. Set the
 executable path in **Settings → General**, then retry. The same section can point
 to the Flutter SDK folder; Studio uses it for project creation, Get Packages, and

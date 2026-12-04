@@ -92,8 +92,10 @@ information architecture; use that work to refine the follow-up items below.
    searches a project FVM SDK, `FLUTTER_ROOT`, common install folders, and Flutter
    `bin` entries in `PATH`. Native folder-picker
    callbacks are safe if their screen closes, command output is decoded as UTF-8,
-   and unexpected generator errors return to the dialog. Desktop-install
-   verification remains outstanding.
+   and unexpected generator errors return to the dialog. macOS, Windows, and Linux
+   release scripts now bundle a self-contained ZARVAN CLI with its starter
+   templates; the standalone app discovers it for creation and terminal commands.
+   Desktop-install verification remains outstanding.
 3. [ ] Unify navigation across levels, graphs, animation clips, assets, and code;
    make open documents, selection, unsaved state, and project-wide search easy to
    understand and reach. Project tabs now include atlas and `.zarvanasset` views,

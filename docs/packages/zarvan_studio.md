@@ -13,7 +13,9 @@ also add the package as a Flutter dependency and launch the public
 `ZarvanStudioApp`; Studio's desktop
 executable uses that same root widget. Multi-window support uses
 `desktop_multi_window`. The tools share `zarvan_ui`; archive reading uses
-`zarvan_assets`.
+`zarvan_assets`. The macOS, Windows, and Linux release scripts bundle a
+self-contained ZARVAN CLI and its starter templates. Studio discovers that copy
+for the project wizard and adds it to the project terminal's path.
 
 ## What's inside (`lib/src/`)
 

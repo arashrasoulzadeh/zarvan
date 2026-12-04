@@ -4,6 +4,8 @@ import 'dart:io';
 
 import 'package:path/path.dart' as p;
 
+import 'studio_tool_paths.dart';
+
 /// Command users can run to make the generator available to Studio.
 const zarvanCliInstallCommand =
     'dart pub global activate --source git '
@@ -127,6 +129,9 @@ List<_CliInvocation> _findZarvanCandidates({Map<String, String>? environment}) {
   final names = Platform.isWindows
       ? const ['zarvan.exe', 'zarvan.bat', 'zarvan.cmd']
       : const ['zarvan'];
+  final bundled = findBundledZarvanCli();
+  if (bundled != null) paths.add(bundled);
+
   final pathVariable = _environmentValue('PATH', environment) ?? '';
   for (final directory in pathVariable.split(Platform.isWindows ? ';' : ':')) {
     if (directory.isEmpty) continue;

@@ -29,6 +29,10 @@ else
   appdir="${APP_DIR:?APP_DIR must point at a Release folder when SKIP_FLUTTER_BUILD=1}"
   [ -d "$appdir" ] || { echo "APP_DIR is not a directory: $appdir" >&2; exit 1; }
 fi
+appdir="$(cd "$appdir" && pwd)"
+if [[ "${SKIP_FLUTTER_BUILD:-}" != "1" ]]; then
+  tool/bundle_zarvan_cli.sh "$appdir/zarvan" zarvan.exe
+fi
 
 mkdir -p "$out"
 zipfile="$out/EngineStudio-$version-windows.zip"

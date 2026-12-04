@@ -29,6 +29,10 @@ else
   app="${APP_BUNDLE:?APP_BUNDLE must point at a .app when SKIP_FLUTTER_BUILD=1}"
   [ -d "$app" ] || { echo "APP_BUNDLE is not a directory: $app" >&2; exit 1; }
 fi
+app="$(cd "$(dirname "$app")" && pwd)/$(basename "$app")"
+if [[ "${SKIP_FLUTTER_BUILD:-}" != "1" ]]; then
+  tool/bundle_zarvan_cli.sh "$app/Contents/Resources/zarvan" zarvan
+fi
 
 mkdir -p "$out"
 dmg="$out/EngineStudio-$version.dmg"

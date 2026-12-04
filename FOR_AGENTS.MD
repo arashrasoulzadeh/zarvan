@@ -24,6 +24,7 @@ Use this page to find the authoritative docs, packages, systems, and source area
 
 - [AGENTS.md](AGENTS.md) — mandatory rules and workflow for coding agents.
 - [CLAUDE.md](CLAUDE.md) — engineering conventions and implementation lessons.
+- [GEMINI.md](GEMINI.md) — Gemini CLI and Antigravity entrypoint and Gemini-specific reminders.
 - [CONTRIBUTING.md](CONTRIBUTING.md) — setup, validation, and contribution flow.
 - [ARCHITECTURE.md](ARCHITECTURE.md) — package responsibilities and runtime flow.
 - [TODO.md](TODO.md), [REMAINING.md](REMAINING.md), [CHANGELOG.md](CHANGELOG.md) — plans and completed work.

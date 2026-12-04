@@ -1,0 +1,34 @@
+# GEMINI.md
+
+Entrypoint for Gemini (Gemini CLI and Antigravity) working on the ZARVAN engine repository. Keep this file concise and pointer-first — `AGENTS.md` is already auto-loaded alongside this file in Antigravity, so do not duplicate repository rules here.
+
+## Canonical guidance
+
+Read these before making changes (when prose conflicts with code, current `pubspec.yaml` manifests, public `lib/<package>.dart` exports, and tests take precedence):
+
+- [AGENTS.md](AGENTS.md) — mandatory repository rules, non-negotiable architectural boundaries, and workflow.
+- [FOR_AGENTS.MD](FOR_AGENTS.MD) — authoritative map of all 19 packages, core subsystems, and docs.
+- [CLAUDE.md](CLAUDE.md) — engineering conventions, SOLID/DRY bar, self-referencing Git dependency rules, and ECS extension pitfalls.
+- [CONTRIBUTING.md](CONTRIBUTING.md) — local setup, package validation commands, and contribution expectations.
+- [docs/contributing-docs.md](docs/contributing-docs.md) — MkDocs conventions and generated-reference regeneration commands.
+
+## Gemini-specific notes
+
+- **Git and attribution:** Do not copy the `Co-Authored-By: Claude ...` trailer from `CLAUDE.md`. Do not commit or push without explicit user authorization. Preserve unrelated local edits in the working tree.
+- **Keep docs and generated files in sync** (matching the reminders configured for other agents):
+  - After changing public APIs under `packages/*/lib/*.dart`, check whether that package's `README.md` or `FOR_AGENTS.MD` needs updating.
+  - After changing component schemas or engine operations, regenerate `docs/reference/components.md`, `docs/reference/operations.md`, `docs/reference/transports.md`, and `packages/zarvan_core/lib/src/ops/bundled_docs.g.dart` per [docs/contributing-docs.md](docs/contributing-docs.md).
+  - When updating `docs/` pages or package READMEs that are bundled into Studio, check whether their copies under `packages/zarvan_studio/assets/studio_docs/` need updating too.
+- **Local workspace hygiene:** Keep gitignored sample/consumer game directories (`test_game/`, `examples/`, `zahaak/`, `adad_bazi/`, `circles/`, `dishwasher/`, `mobarez/`, `gravity/`) out of commits. There is no root `pubspec.yaml`; always run Dart/Flutter tools inside each affected package directory.
+
+## Package validation quick reference
+
+Run checks inside each affected package and its downstream dependents (check `pubspec.yaml` for exact edges; some older tables in `CLAUDE.md`/`CONTRIBUTING.md` omit newer packages):
+
+- **Pure Dart** (`dart analyze --fatal-infos && dart test`, Dart `^3.9.0`):
+  `zarvan_schema`, `zarvan_database`, `zarvan_core`, `zarvan_assets`, `zarvan_achievements`, `zarvan_eye`, `zarvan_api`, `zarvan_build`, `zarvan_cli`
+- **Flutter** (`flutter analyze --fatal-infos && flutter test`):
+  - Dart `^3.9.0`: `zarvan_flutter`, `zarvan_ui`, `zarvan_platformer`, `zarvan_strategy`, `zarvan_idle`, `zarvan_quiz`, `zarvan_ads`
+  - Dart `^3.10.8`: `zarvan_studio_api`, `zarvan_studio`, and `zarvan_ads_studio` (`flutter analyze --fatal-infos`; no `test/` directory yet)
+- **Docs** (when touching `docs/`, `mkdocs.yml`, or `hooks/`):
+  `python -m unittest discover -s hooks -p 'test_*.py'` and `mkdocs build --strict`

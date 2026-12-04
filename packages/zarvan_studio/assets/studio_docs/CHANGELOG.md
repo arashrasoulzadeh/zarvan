@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Project-wide search now debounces input and scans files in a background isolate.
 - The open-project header now shows the active document path and save/conflict state.
 - Studio Preview reloads project configuration and sprite atlases each time it
   starts or resumes.

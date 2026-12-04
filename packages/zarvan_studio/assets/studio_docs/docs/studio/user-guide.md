@@ -98,7 +98,8 @@ The project toolbar has project search, an **Assets** toggle, a **New graph**
 menu, a **Problems** panel, and a **Tools** menu for the Engine workspace, Git
 changes, package retrieval, and the terminal. Assets, Problems,
 Search, and Git use the lower panel while the project explorer remains visible.
-Project search is also available with `Cmd/Ctrl+Shift+F`. In the standalone
+Project search is also available with `Cmd/Ctrl+Shift+F`; results update after a
+short pause while the file scan runs in the background. In the standalone
 desktop app, each project opens in its own native window. The Home window stays
 open; use the compact Home button in the project toolbar to bring it forward
 without closing the project.

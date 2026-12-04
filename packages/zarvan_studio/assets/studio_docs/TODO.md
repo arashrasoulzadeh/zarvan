@@ -109,6 +109,8 @@ information architecture; use that work to refine the follow-up items below.
    their screens and navigation. Broader selection and navigation review remains.
    The project header now shows the active document path and its saved, dirty, or
    external-conflict state; Explorer surfaces conflicts from open tabs.
+   Project-wide search now debounces keystrokes and scans project files in a
+   background isolate rather than blocking the workspace on every character.
 4. [ ] Rework the level canvas workflow: make pan/zoom, tool selection, tile and
    entity placement, layers, and selection status discoverable and consistent.
    The tool bar now uses compact icon controls with tooltips and exposes Stamp

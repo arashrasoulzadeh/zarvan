@@ -3,6 +3,7 @@ import '../prefs/strings.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:zarvan_core/zarvan_core.dart' show GraphType, Level;
 import 'package:flutter/material.dart';
@@ -50,6 +51,17 @@ String _projectFileStamp(String path) {
   } on Object {
     return 'missing';
   }
+}
+
+List<(String, int, int, String)> _searchProjectInWorker(
+  (String, String) request,
+) {
+  final (root, query) = request;
+  final matches = searchProject(root, listProjectTree(root), query);
+  return [
+    for (final match in matches)
+      (match.relativePath, match.line, match.character, match.lineText),
+  ];
 }
 
 class _OpenDocument {
@@ -167,15 +179,21 @@ class _ProjectScreenState extends State<ProjectScreen> {
   bool _terminalOpen = false;
   bool _confirmingExit = false;
   Timer? _openFileWatcher;
+  Timer? _searchDebounce;
   int _diagnosticFocusRequest = 0;
+  int _searchGeneration = 0;
   String? _terminalInitialCommand;
   final TextEditingController _searchController = TextEditingController();
   List<ProjectMatch> _searchResults = const [];
+  bool _searching = false;
+  String? _searchError;
 
   @override
   void dispose() {
     _searchController.dispose();
     _openFileWatcher?.cancel();
+    _searchDebounce?.cancel();
+    _searchGeneration++;
     for (final document in _documents) {
       document.dispose();
     }
@@ -539,6 +557,10 @@ class _ProjectScreenState extends State<ProjectScreen> {
   }
 
   void _closeSearch() => setState(() {
+    _searchDebounce?.cancel();
+    _searchGeneration++;
+    _searching = false;
+    _searchError = null;
     _searchOpen = false;
     _searchResults = const [];
   });
@@ -549,14 +571,42 @@ class _ProjectScreenState extends State<ProjectScreen> {
   }
 
   void _runSearch(String query) {
+    _searchDebounce?.cancel();
+    final generation = ++_searchGeneration;
+    if (query.isEmpty) {
+      setState(() {
+        _searchResults = const [];
+        _searching = false;
+        _searchError = null;
+      });
+      return;
+    }
+    final root = widget.project.root;
     setState(() {
-      _searchResults = query.isEmpty
-          ? const []
-          : searchProject(
-              widget.project.root,
-              listProjectTree(widget.project.root),
-              query,
-            );
+      _searchResults = const [];
+      _searching = true;
+      _searchError = null;
+    });
+    _searchDebounce = Timer(const Duration(milliseconds: 220), () async {
+      try {
+        final records = await Isolate.run(
+          () => _searchProjectInWorker((root, query)),
+        );
+        if (!mounted || generation != _searchGeneration) return;
+        setState(() {
+          _searchResults = [
+            for (final match in records)
+              ProjectMatch(match.$1, match.$2, match.$3, match.$4),
+          ];
+          _searching = false;
+        });
+      } on Object catch (error) {
+        if (!mounted || generation != _searchGeneration) return;
+        setState(() {
+          _searchError = 'Search failed: $error';
+          _searching = false;
+        });
+      }
     });
   }
 
@@ -1576,7 +1626,9 @@ class _ProjectScreenState extends State<ProjectScreen> {
             child: Text(
               _searchController.text.isEmpty
                   ? ''
-                  : '${_searchResults.length} match(es)',
+                  : _searching
+                  ? 'Searching…'
+                  : _searchError ?? '${_searchResults.length} match(es)',
               key: const Key('project-search-count'),
             ),
           ),

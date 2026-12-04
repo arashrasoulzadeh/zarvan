@@ -65,7 +65,8 @@ documentation. Project setup, content checks, and run/build actions are grouped
 under **Project tools** to keep the package list in view. The project panel shows
 ZARVAN dependencies declared in `pubspec.yaml` and whether
 those packages appear in `.dart_tool/package_config.json`. **Get packages** runs
-`flutter pub get` and refreshes that view.
+`flutter pub get` and refreshes that view. It reads YAML structure directly, and
+shows a manifest error when `pubspec.yaml` cannot be parsed.
 
 **Project content checks** validates the project's levels and graphs with the same
 checks used by the Problems panel. Refresh it after changing files outside Studio;
@@ -327,6 +328,8 @@ Per-user settings live outside any project, in `~/.zarvan/`:
 - **Shortcut validation** — unsupported bindings and conflicts are shown beside their fields.
   A changed invalid shortcut must be corrected before saving; existing invalid bindings do not
   prevent unrelated settings from being saved.
+- **Leaving with edits** — Settings offers Save and leave, Discard and leave, or Keep editing
+  when preferences or shortcuts have unsaved changes.
 
 ## Updates and downloads
 

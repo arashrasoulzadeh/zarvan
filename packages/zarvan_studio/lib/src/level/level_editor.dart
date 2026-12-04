@@ -94,10 +94,13 @@ class LevelEditor {
           )
           .firstOrNull;
       if (field == null) continue;
-      final current =
-          (entry.value['zIndex'] as num?)?.toInt() ??
-          (field.defaultValue as num?)?.toInt() ??
-          0;
+      final rawZIndex = entry.value['zIndex'];
+      final defaultZIndex = field.defaultValue;
+      final current = rawZIndex is num
+          ? rawZIndex.toInt()
+          : defaultZIndex is num
+          ? defaultZIndex.toInt()
+          : 0;
       if (current != zIndex) {
         commands.add(
           SetLayerCommand(entity: entity, component: entry.key, zIndex: zIndex),

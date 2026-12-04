@@ -198,10 +198,14 @@ class _InspectorPanelState extends State<InspectorPanel> {
           )
           .firstOrNull;
       if (field == null) continue;
+      final rawZIndex = entry.value['zIndex'];
+      final defaultZIndex = field.defaultValue;
       values.add(
-        (entry.value['zIndex'] as num?)?.toInt() ??
-            (field.defaultValue as num?)?.toInt() ??
-            0,
+        rawZIndex is num
+            ? rawZIndex.toInt()
+            : defaultZIndex is num
+            ? defaultZIndex.toInt()
+            : 0,
       );
     }
     final supportsDrawOrder = values.isNotEmpty;

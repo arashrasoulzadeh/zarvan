@@ -50,6 +50,7 @@ class _StudioSettingsScreenState extends State<StudioSettingsScreen> {
   late String _locale;
   String _section = 'General';
   bool _saved = false;
+  bool _confirmingExit = false;
 
   @override
   void initState() {
@@ -202,131 +203,169 @@ class _StudioSettingsScreenState extends State<StudioSettingsScreen> {
     setState(() => _saved = true);
   }
 
+  Future<void> _confirmDiscardChanges() async {
+    if (_confirmingExit || !mounted) return;
+    _confirmingExit = true;
+    try {
+      final discard = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Leave without saving?'),
+          content: const Text('Your Studio settings have unsaved changes.'),
+          actions: [
+            context.zarvanUi.button(
+              variant: ZarvanActionVariant.quiet,
+              onPressed: () => Navigator.of(context).pop(false),
+              child: const Text('Keep editing'),
+            ),
+            KeyedSubtree(
+              key: const Key('settings-discard-changes'),
+              child: context.zarvanUi.button(
+                variant: ZarvanActionVariant.destructive,
+                onPressed: () => Navigator.of(context).pop(true),
+                child: const Text('Discard and leave'),
+              ),
+            ),
+          ],
+        ),
+      );
+      if (discard == true && mounted) Navigator.of(context).pop();
+    } finally {
+      _confirmingExit = false;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final palette = ZarvanDesktopPalette.of(context);
-    return Scaffold(
-      appBar: AppBar(
-        leading: context.zarvanUi.iconButton(
-          tooltip: 'Back to Studio',
-          onPressed: () => Navigator.of(context).maybePop(),
-          icon: Icons.arrow_back,
-        ),
-        title: const Text('Settings'),
-        actions: [
-          if (_saved)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              child: Center(
-                child: Text(
-                  'All changes saved',
-                  style: TextStyle(color: palette.success),
+    return PopScope(
+      canPop: !_hasChanges,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _confirmDiscardChanges();
+      },
+      child: Scaffold(
+        appBar: AppBar(
+          leading: context.zarvanUi.iconButton(
+            tooltip: 'Back to Studio',
+            onPressed: () => Navigator.of(context).maybePop(),
+            icon: Icons.arrow_back,
+          ),
+          title: const Text('Settings'),
+          actions: [
+            if (_saved)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: Center(
+                  child: Text(
+                    'All changes saved',
+                    style: TextStyle(color: palette.success),
+                  ),
                 ),
               ),
-            ),
-        ],
-      ),
-      body: Row(
-        children: [
-          SizedBox(
-            width: MediaQuery.sizeOf(context).width < 1100 ? 184 : 224,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                color: palette.panel,
-                border: Border(right: BorderSide(color: palette.border)),
-              ),
-              child: Column(
-                children: [
-                  const SizedBox(height: 18),
-                  for (final section in _sections)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 3,
+          ],
+        ),
+        body: Row(
+          children: [
+            SizedBox(
+              width: MediaQuery.sizeOf(context).width < 1100 ? 184 : 224,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: palette.panel,
+                  border: Border(right: BorderSide(color: palette.border)),
+                ),
+                child: Column(
+                  children: [
+                    const SizedBox(height: 18),
+                    for (final section in _sections)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 3,
+                        ),
+                        child: context.zarvanUi.navigationItem(
+                          ZarvanNavigationItem(
+                            label: section.$1,
+                            icon: section.$2,
+                            selected: _section == section.$1,
+                            onPressed: () => setState(() {
+                              _section = section.$1;
+                            }),
+                          ),
+                        ),
                       ),
-                      child: context.zarvanUi.navigationItem(
-                        ZarvanNavigationItem(
-                          label: section.$1,
-                          icon: section.$2,
-                          selected: _section == section.$1,
-                          onPressed: () => setState(() {
-                            _section = section.$1;
-                          }),
+                    const Spacer(),
+                    Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Text(
+                        widget.prefsFile.path,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
                         ),
                       ),
                     ),
-                  const Spacer(),
-                  Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Text(
-                      widget.prefsFile.path,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ],
+                ),
+              ),
+            ),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(
+                    child: SingleChildScrollView(
+                      padding: EdgeInsets.fromLTRB(
+                        MediaQuery.sizeOf(context).width < 1100 ? 20 : 32,
+                        24,
+                        MediaQuery.sizeOf(context).width < 1100 ? 20 : 32,
+                        24,
                       ),
+                      child: Center(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 920),
+                          child: _sectionContent(context),
+                        ),
+                      ),
+                    ),
+                  ),
+                  Divider(height: 1, color: palette.border),
+                  Padding(
+                    padding: EdgeInsets.fromLTRB(
+                      MediaQuery.sizeOf(context).width < 1100 ? 20 : 32,
+                      12,
+                      MediaQuery.sizeOf(context).width < 1100 ? 20 : 32,
+                      14,
+                    ),
+                    child: Row(
+                      children: [
+                        if (_hasChanges)
+                          Text(
+                            'Unsaved changes',
+                            style: Theme.of(context).textTheme.labelMedium
+                                ?.copyWith(
+                                  color: Theme.of(
+                                    context,
+                                  ).colorScheme.onSurfaceVariant,
+                                ),
+                          ),
+                        const Spacer(),
+                        context.zarvanUi.button(
+                          variant: ZarvanActionVariant.primary,
+                          icon: Icons.check,
+                          onPressed: _hasChanges && !_hasInvalidChangedShortcuts
+                              ? _save
+                              : null,
+                          child: const Text('Save settings'),
+                        ),
+                      ],
                     ),
                   ),
                 ],
               ),
             ),
-          ),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Expanded(
-                  child: SingleChildScrollView(
-                    padding: EdgeInsets.fromLTRB(
-                      MediaQuery.sizeOf(context).width < 1100 ? 20 : 32,
-                      24,
-                      MediaQuery.sizeOf(context).width < 1100 ? 20 : 32,
-                      24,
-                    ),
-                    child: Center(
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 920),
-                        child: _sectionContent(context),
-                      ),
-                    ),
-                  ),
-                ),
-                Divider(height: 1, color: palette.border),
-                Padding(
-                  padding: EdgeInsets.fromLTRB(
-                    MediaQuery.sizeOf(context).width < 1100 ? 20 : 32,
-                    12,
-                    MediaQuery.sizeOf(context).width < 1100 ? 20 : 32,
-                    14,
-                  ),
-                  child: Row(
-                    children: [
-                      if (_hasChanges)
-                        Text(
-                          'Unsaved changes',
-                          style: Theme.of(context).textTheme.labelMedium
-                              ?.copyWith(
-                                color: Theme.of(
-                                  context,
-                                ).colorScheme.onSurfaceVariant,
-                              ),
-                        ),
-                      const Spacer(),
-                      context.zarvanUi.button(
-                        variant: ZarvanActionVariant.primary,
-                        icon: Icons.check,
-                        onPressed: _hasChanges && !_hasInvalidChangedShortcuts
-                            ? _save
-                            : null,
-                        child: const Text('Save settings'),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

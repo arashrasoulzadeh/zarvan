@@ -928,7 +928,7 @@ class _EngineWorkspaceScreenState extends State<EngineWorkspaceScreen> {
           onChanged: (value) {
             if (value != null) setState(() => _selectedGroup = value);
           },
-          label: 'Layer',
+          label: 'Package group',
         );
         final controls = narrow
             ? Column(

@@ -154,7 +154,7 @@ pubspec.yaml.
 
 ### Changed (Studio)
 - The shared `zarvan_ui` contract now includes accessible compact switches, and Studio's Preview, Inspector, Engine workspace, and compact project actions use the same component renderer.
-- The level Inspector now edits the selected entity name through the normal undo history, and its content sits inside the editor's outer frame without a doubled border.
+- The level Inspector now edits entity names and render draw order through the normal undo history, and its content sits inside the editor's outer frame without a doubled border.
 - Inspector list and object fields now edit their items/properties in separate rows with add, remove, reorder or rename actions, while validating before committing the undoable field edit.
 - Structured Inspector editors now provide type-aware scalar controls for list items and object properties; nested collections remain editable as JSON.
 - Reusing the runtime Preview for another project now reloads its `GameConfig` and sprite atlases, and releases atlas images from the previous project.

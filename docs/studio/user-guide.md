@@ -168,6 +168,12 @@ The selected entity name can be changed at the top of the Inspector. Press Enter
 to update the level; the rename participates in Undo and Redo and is saved in
 the level's ordinary `name` field.
 
+The **Layer** selector controls render order for every selected component that
+declares an integer `zIndex`. Its Background, World, and Foreground presets use
+`-100`, `0`, and `100`; changing the selector is one undoable edit. For a custom
+draw order, edit the component's `zIndex` field directly. Scene tree groups such
+as Terrain and Enemies organize entities by type and do not change render order.
+
 Select an entity and the right-hand panel lists its components. Each field is edited with
 a control that matches its type (switch, dropdown, number, text), and a bad value is
 refused with a message instead of being written. The fields come from the same schemas the

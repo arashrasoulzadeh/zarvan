@@ -81,6 +81,32 @@ class LevelEditor {
     history.execute(_SetEntityNameCommand(entity, name));
   }
 
+  /// Sets the draw order of every renderable component on [entity] as one
+  /// undoable edit. Components without a declared integer `zIndex` are left
+  /// unchanged.
+  void setEntityZIndex(LevelEntity entity, int zIndex) {
+    if (!document.entities.contains(entity)) return;
+    final commands = <EditCommand>[];
+    for (final entry in entity.components.entries) {
+      final field = StudioPlugins.schemas[entry.key]?.fields
+          .where(
+            (field) => field.name == 'zIndex' && field.type == FieldType.int,
+          )
+          .firstOrNull;
+      if (field == null) continue;
+      final current =
+          (entry.value['zIndex'] as num?)?.toInt() ??
+          (field.defaultValue as num?)?.toInt() ??
+          0;
+      if (current != zIndex) {
+        commands.add(
+          SetLayerCommand(entity: entity, component: entry.key, zIndex: zIndex),
+        );
+      }
+    }
+    history.executeGroup('Set draw layer', commands);
+  }
+
   /// [point] moved to the nearest grid intersection when snapping is on, otherwise
   /// unchanged. Used for placing and for where a move lands.
   Offset snapped(Offset point) {

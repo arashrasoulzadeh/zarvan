@@ -72,7 +72,10 @@ information architecture; use that work to refine the follow-up items below.
    lower preview from the available workspace width. Asset thumbnails now use
    the denser four-column tray, scene rows stay compact, and Inspector exposes
    entity visibility and lock state at the top of the selected object. It groups
-   coordinate/size pairs and shows the selected object's scene layer.
+   coordinate/size pairs and changes the selected renderable's draw order from
+   the Inspector as one undoable edit.
+   The selected entity name can also be edited at the top of the Inspector;
+   name changes participate in Undo and Redo.
    The Console/Events/Preview dock now stays under the canvas between full-height
    Scene/Assets and Inspector rails, matching the reference's three-column frame.
 2. [ ] Make the project-creation wizard work reliably in desktop installs by

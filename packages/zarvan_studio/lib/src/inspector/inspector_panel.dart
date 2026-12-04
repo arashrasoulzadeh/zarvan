@@ -171,19 +171,7 @@ class _InspectorPanelState extends State<InspectorPanel> {
                         ),
                       ],
                     ),
-                    context.zarvanUi.select<String>(
-                      value: _layerFor(selected),
-                      label: 'Layer',
-                      options: [
-                        ZarvanOption(
-                          value: _layerFor(selected),
-                          label: _layerFor(selected),
-                          enabled: false,
-                        ),
-                      ],
-                      onChanged: (_) {},
-                      enabled: false,
-                    ),
+                    _layerSelector(context, selected),
                     const Divider(height: 16),
                     for (final component in components)
                       KeyedSubtree(
@@ -200,20 +188,49 @@ class _InspectorPanelState extends State<InspectorPanel> {
     );
   }
 
-  String _layerFor(LevelEntity entity) {
-    final components = entity.components;
-    if (components.containsKey('camera')) return 'Camera';
-    if (components.containsKey('tileMap')) return 'Terrain';
-    if (components.containsKey('platformBody')) return 'Platforms';
-    if (components.containsKey('enemyCombat') ||
-        entity.name?.toLowerCase().contains('enemy') == true) {
-      return 'Enemies';
+  Widget _layerSelector(BuildContext context, LevelEntity entity) {
+    final values = <int>[];
+    for (final entry in entity.components.entries) {
+      final schema = StudioPlugins.schemas[entry.key];
+      final field = schema?.fields
+          .where(
+            (field) => field.name == 'zIndex' && field.type == FieldType.int,
+          )
+          .firstOrNull;
+      if (field == null) continue;
+      values.add(
+        (entry.value['zIndex'] as num?)?.toInt() ??
+            (field.defaultValue as num?)?.toInt() ??
+            0,
+      );
     }
-    if (components.containsKey('platformerController') ||
-        entity.name?.toLowerCase() == 'player') {
-      return 'Player';
-    }
-    return 'Objects';
+    final supportsDrawOrder = values.isNotEmpty;
+    final current =
+        supportsDrawOrder && values.every((value) => value == values.first)
+        ? values.first
+        : null;
+    final options = <ZarvanOption<int?>>[
+      if (supportsDrawOrder && current == null)
+        const ZarvanOption(value: null, label: 'Mixed draw order'),
+      if (current != null && ![-100, 0, 100].contains(current))
+        ZarvanOption(value: current, label: 'Custom · $current'),
+      const ZarvanOption(value: -100, label: 'Background · -100'),
+      const ZarvanOption(value: 0, label: 'World · 0'),
+      const ZarvanOption(value: 100, label: 'Foreground · 100'),
+      if (!supportsDrawOrder)
+        const ZarvanOption(value: null, label: 'No render layer'),
+    ];
+    return context.zarvanUi.select<int?>(
+      value: current,
+      label: 'Layer',
+      options: options,
+      onChanged: (value) {
+        if (value == null) return;
+        widget.editor.setEntityZIndex(entity, value);
+        widget.onChanged();
+      },
+      enabled: supportsDrawOrder,
+    );
   }
 
   Future<void> _pickSprite(InspectedComponent component) async {

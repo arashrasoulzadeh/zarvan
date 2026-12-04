@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
 import 'package:zarvan_ui/zarvan_ui.dart';
+import 'package:yaml/yaml.dart';
 
 import 'documentation_screen.dart';
 import '../project/project_problems.dart';
@@ -459,25 +460,26 @@ class _EngineWorkspaceScreenState extends State<EngineWorkspaceScreen> {
     }
     final dependencies = <String>{};
     var flutterDeclared = false;
+    String? manifestError;
     try {
-      final lines = await manifest.readAsLines();
-      var inDependencies = false;
-      for (final line in lines) {
-        if (!line.startsWith(' ') && !line.startsWith('\t')) {
-          final section = line.trim().split(':').first;
-          inDependencies = section == 'dependencies';
-          continue;
-        }
-        if (!inDependencies) continue;
-        final match = RegExp(r'^ {2}([A-Za-z0-9_]+):').firstMatch(line);
-        final name = match?.group(1);
-        if (name == 'flutter') flutterDeclared = true;
-        if (name != null && name.startsWith('zarvan_')) {
-          dependencies.add(name);
+      final decoded = loadYaml(await manifest.readAsString());
+      if (decoded is! YamlMap) {
+        manifestError = 'The manifest root must be a YAML mapping.';
+      } else {
+        final dependencyMap = decoded['dependencies'];
+        if (dependencyMap != null && dependencyMap is! YamlMap) {
+          manifestError = 'The dependencies section must be a YAML mapping.';
+        } else if (dependencyMap is YamlMap) {
+          flutterDeclared = dependencyMap.containsKey('flutter');
+          for (final name in dependencyMap.keys) {
+            if (name is String && name.startsWith('zarvan_')) {
+              dependencies.add(name);
+            }
+          }
         }
       }
-    } on Object {
-      // Keep the manifest presence visible even when it cannot be read.
+    } on Object catch (error) {
+      manifestError = error.toString();
     }
     final packageConfig = File(
       p.join(widget.projectRoot, '.dart_tool', 'package_config.json'),
@@ -499,6 +501,7 @@ class _EngineWorkspaceScreenState extends State<EngineWorkspaceScreen> {
     }
     return _ProjectDependencies(
       manifestFound: true,
+      manifestError: manifestError,
       declared: dependencies,
       resolved: resolved,
       flutterDeclared: flutterDeclared,
@@ -624,6 +627,13 @@ class _EngineWorkspaceScreenState extends State<EngineWorkspaceScreen> {
                 Text(
                   'Could not find pubspec.yaml in this project.',
                   style: theme.textTheme.bodySmall,
+                )
+              else if (projectDependencies?.manifestError case final error?)
+                Text(
+                  'Could not read pubspec.yaml: $error',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.error,
+                  ),
                 )
               else if (declared.isEmpty)
                 Text(
@@ -1042,6 +1052,7 @@ class _EngineGroup {
 
 class _ProjectDependencies {
   final bool manifestFound;
+  final String? manifestError;
   final Set<String> declared;
   final Set<String>? resolved;
   final bool flutterDeclared;
@@ -1049,6 +1060,7 @@ class _ProjectDependencies {
 
   const _ProjectDependencies({
     required this.manifestFound,
+    this.manifestError,
     this.declared = const {},
     this.resolved,
     this.flutterDeclared = false,

@@ -9,6 +9,8 @@
   configured. Package settings use the shared `zarvan_ui` components.
 - The Engine workspace now uses a compact, searchable package list and keeps
   dependency, validation, and build controls under one expandable section.
+- The Engine workspace parses `pubspec.yaml` as YAML and shows manifest errors
+  instead of misreporting valid dependency layouts as an empty package list.
 - The level editor now shows a project and level breadcrumb, and shares UI
   components across the Scene hierarchy and Console/Events/Preview dock tabs.
 - The canvas and lower dock now sit in separate framed regions with a clear

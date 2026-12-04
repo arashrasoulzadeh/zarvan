@@ -440,10 +440,13 @@ class _StudioSettingsScreenState extends State<StudioSettingsScreen> {
                 ),
               ],
               value: _themeMode,
-              onChanged: (mode) => setState(() {
-                _themeMode = mode;
-                _saved = false;
-              }),
+              onChanged: (mode) {
+                if (mode == null) return;
+                setState(() {
+                  _themeMode = mode;
+                  _saved = false;
+                });
+              },
             ),
           ),
           const SizedBox(height: 14),

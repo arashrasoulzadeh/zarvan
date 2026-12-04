@@ -197,38 +197,34 @@ class _BootstrapScreenState extends State<BootstrapScreen> {
                       child: Text(StudioStrings.t('bootstrap_screen.retry')),
                     ),
                   ),
-                SegmentedButton<Decision>(
+                context.zarvanUi.segmented<Decision>(
                   key: Key('bootstrap-decision-$name'),
-                  showSelectedIcon: false,
                   emptySelectionAllowed: true,
-                  segments: [
-                    ButtonSegment(
+                  enabled: !_busy && bi.status != InstallStatus.installed,
+                  options: [
+                    ZarvanOption(
                       value: Decision.accept,
-                      label: Text(StudioStrings.t('bootstrap_screen.accept')),
+                      label: StudioStrings.t('bootstrap_screen.accept'),
                     ),
-                    ButtonSegment(
+                    ZarvanOption(
                       value: Decision.defer,
-                      label: Text(StudioStrings.t('bootstrap_screen.later')),
+                      label: StudioStrings.t('bootstrap_screen.later'),
                     ),
-                    ButtonSegment(
+                    ZarvanOption(
                       value: Decision.skip,
-                      label: Text(StudioStrings.t('bootstrap_screen.skip')),
+                      label: StudioStrings.t('bootstrap_screen.skip'),
                     ),
                   ],
-                  selected: {if (bi.decision != Decision.pending) bi.decision},
-                  onSelectionChanged:
-                      _busy || bi.status == InstallStatus.installed
-                      ? null
-                      : (s) {
-                          if (s.isEmpty) return;
-                          final choice = s.first;
-                          if (choice == Decision.skip) {
-                            widget.bootstrapper.skip(bi);
-                          } else {
-                            bi.decision = choice;
-                          }
-                          setState(() {});
-                        },
+                  value: bi.decision == Decision.pending ? null : bi.decision,
+                  onChanged: (choice) {
+                    if (choice == null) return;
+                    if (choice == Decision.skip) {
+                      widget.bootstrapper.skip(bi);
+                    } else {
+                      bi.decision = choice;
+                    }
+                    setState(() {});
+                  },
                 ),
               ],
             ),

@@ -251,11 +251,16 @@ class ZarvanDesktopComponents implements ZarvanUiComponents {
 
   @override
   Widget segmented<T>({
+    Key? key,
     required List<ZarvanOption<T>> options,
-    required T value,
-    required ValueChanged<T> onChanged,
+    required T? value,
+    required ValueChanged<T?> onChanged,
+    bool emptySelectionAllowed = false,
+    bool enabled = true,
   }) => SegmentedButton<T>(
+    key: key,
     showSelectedIcon: false,
+    emptySelectionAllowed: emptySelectionAllowed,
     segments: [
       for (final option in options)
         ButtonSegment<T>(
@@ -266,10 +271,10 @@ class ZarvanDesktopComponents implements ZarvanUiComponents {
           enabled: option.enabled,
         ),
     ],
-    selected: {value},
-    onSelectionChanged: (selected) {
-      if (selected.isNotEmpty) onChanged(selected.first);
-    },
+    selected: value == null ? <T>{} : {value},
+    onSelectionChanged: enabled
+        ? (selected) => onChanged(selected.isEmpty ? null : selected.first)
+        : null,
   );
 
   @override

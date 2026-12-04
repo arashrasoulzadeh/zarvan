@@ -25,6 +25,8 @@ schema-driven form fields. Labels, helper text, keyboard type, enabled state,
 validation error text, and submit callbacks are shared across both paths.
 Selectors can be disabled during a save, and individual options can be disabled
 when they do not apply. They also accept stable keys for host forms.
+Segmented controls can be disabled or intentionally start with no selected
+option, as in a set of install decisions that have not been made yet.
 
 ## Desktop theme
 

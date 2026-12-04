@@ -806,7 +806,9 @@ class _DatabaseEditorScreenState extends State<DatabaseEditorScreen> {
                 ),
               ],
               value: showFields,
-              onChanged: (value) => setState(() => showFields = value),
+              onChanged: (value) {
+                if (value != null) setState(() => showFields = value);
+              },
             ),
             const SizedBox(width: 14),
             context.zarvanUi.iconButton(

@@ -76,10 +76,16 @@ abstract interface class ZarvanUiComponents {
   });
 
   /// Renders mutually exclusive options as a segmented control.
+  ///
+  /// [value] may be null only when [emptySelectionAllowed] is true. Set
+  /// [enabled] to false while the containing action is unavailable.
   Widget segmented<T>({
+    Key? key,
     required List<ZarvanOption<T>> options,
-    required T value,
-    required ValueChanged<T> onChanged,
+    required T? value,
+    required ValueChanged<T?> onChanged,
+    bool emptySelectionAllowed = false,
+    bool enabled = true,
   });
 
   /// Renders a semantic status label.

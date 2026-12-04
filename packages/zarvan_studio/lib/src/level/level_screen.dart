@@ -546,7 +546,9 @@ class _LevelScreenState extends State<LevelScreen> {
                             ),
                           ],
                           value: tabs.index,
-                          onChanged: (index) => tabs.animateTo(index),
+                          onChanged: (index) {
+                            if (index != null) tabs.animateTo(index);
+                          },
                         );
                       },
                     ),
@@ -2098,7 +2100,9 @@ class _Toolbar extends StatelessWidget {
                       ),
                   ],
                   value: tool,
-                  onChanged: onChanged,
+                  onChanged: (next) {
+                    if (next != null) onChanged(next);
+                  },
                 ),
               ),
             ),

@@ -1333,6 +1333,7 @@ class _ProjectScreenState extends State<ProjectScreen> {
               ],
               value: _showPackagePages ? 'packages' : 'files',
               onChanged: (section) {
+                if (section == null) return;
                 if (section == 'files') {
                   _showProjectFiles();
                 } else {

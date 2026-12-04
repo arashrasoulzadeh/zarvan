@@ -78,6 +78,9 @@ information architecture; use that work to refine the follow-up items below.
    name changes participate in Undo and Redo.
    The Console/Events/Preview dock now stays under the canvas between full-height
    Scene/Assets and Inspector rails, matching the reference's three-column frame.
+   Preview switches, Inspector booleans, Engine actions, Bootstrap decisions,
+   and compact project actions now use the shared renderer. The Inspector also
+   exposes editable entity names and the entity's engine-backed render order.
 2. [ ] Make the project-creation wizard work reliably in desktop installs by
    bundling or locating the ZARVAN CLI, then add guided setup. The wizard now
    offers all four starter templates and opens the generated project; opening

@@ -76,10 +76,9 @@ information architecture; use that work to refine the follow-up items below.
    the Inspector as one undoable edit.
    The Console/Events/Preview dock now stays under the canvas between full-height
    Scene/Assets and Inspector rails, matching the reference's three-column frame.
-   Preview switches, Inspector booleans, Engine actions, and compact project
-   actions now use the shared renderer too; the switch contract carries an
-   accessible label for compact forms and toolbars. The Inspector now exposes
-   the selected entity's editable name, and renaming is an undoable level edit.
+   Preview switches, Inspector booleans, Engine actions, Bootstrap decisions,
+   and compact project actions now use the shared renderer. The Inspector also
+   exposes editable entity names and the selected renderable's draw order.
 2. [ ] Make the project-creation wizard work reliably in desktop installs by
    bundling or locating the ZARVAN CLI, then add guided setup. The wizard now
    offers all four starter templates and opens the generated project; opening

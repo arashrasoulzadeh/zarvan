@@ -299,6 +299,7 @@ class _PreviewViewState extends State<PreviewView> with WidgetsBindingObserver {
       child: Column(
         children: [
           _Controls(
+            inputControls: runtime.inputControls,
             fitWidth: _fitWidth,
             fitWidthEnabled:
                 preview.runtime.viewportConfig == null &&
@@ -418,6 +419,7 @@ class _PreviewViewState extends State<PreviewView> with WidgetsBindingObserver {
 /// The toolbar above the preview: on-screen movement buttons, texture and camera
 /// controls, and the engine profiler.
 class _Controls extends StatelessWidget {
+  final List<PreviewInputControl>? inputControls;
   final bool fitWidth;
   final bool fitWidthEnabled;
   final ValueChanged<bool> onFitChanged;
@@ -429,6 +431,7 @@ class _Controls extends StatelessWidget {
   final void Function(String action, bool down) onHold;
 
   const _Controls({
+    required this.inputControls,
     required this.fitWidth,
     required this.fitWidthEnabled,
     required this.onFitChanged,
@@ -442,32 +445,29 @@ class _Controls extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final controls =
+        inputControls ??
+        const [
+          PreviewInputControl(action: 'left', label: 'Left'),
+          PreviewInputControl(action: 'jump', label: 'Jump'),
+          PreviewInputControl(action: 'right', label: 'Right'),
+        ];
     return Padding(
       padding: const EdgeInsets.all(8),
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
         child: Row(
           children: [
-            _HoldButton(
-              key: const Key('control-left'),
-              label: 'Left',
-              action: 'left',
-              onHold: onHold,
-            ),
-            const SizedBox(width: 8),
-            _HoldButton(
-              key: const Key('control-jump'),
-              label: 'Jump',
-              action: 'jump',
-              onHold: onHold,
-            ),
-            const SizedBox(width: 8),
-            _HoldButton(
-              key: const Key('control-right'),
-              label: 'Right',
-              action: 'right',
-              onHold: onHold,
-            ),
+            for (var index = 0; index < controls.length; index++) ...[
+              if (index > 0) const SizedBox(width: 8),
+              _HoldButton(
+                key: Key('control-${controls[index].action}'),
+                label: controls[index].label,
+                action: controls[index].action,
+                onHold: onHold,
+                icon: controls[index].icon,
+              ),
+            ],
             const SizedBox(width: 16),
             Text(StudioStrings.t('preview_view.fit_width')),
             context.zarvanUi.switchControl(
@@ -503,6 +503,7 @@ class _Controls extends StatelessWidget {
 class _HoldButton extends StatelessWidget {
   final String label;
   final String action;
+  final IconData? icon;
   final void Function(String action, bool down) onHold;
 
   const _HoldButton({
@@ -510,6 +511,7 @@ class _HoldButton extends StatelessWidget {
     required this.label,
     required this.action,
     required this.onHold,
+    this.icon,
   });
 
   @override
@@ -521,6 +523,7 @@ class _HoldButton extends StatelessWidget {
       child: context.zarvanUi.button(
         variant: ZarvanActionVariant.secondary,
         onPressed: () {},
+        icon: icon,
         child: Text(label),
       ),
     );

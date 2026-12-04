@@ -110,6 +110,20 @@ class PreviewSetupContext {
   final PreviewRuntimeSettings? runtime;
 }
 
+/// A labeled action button shown in the Studio Preview's on-screen controls.
+/// Use the same action id that the game's input controller and systems read.
+class PreviewInputControl {
+  const PreviewInputControl({
+    required this.action,
+    required this.label,
+    this.icon,
+  });
+
+  final String action;
+  final String label;
+  final IconData? icon;
+}
+
 /// Game-specific behavior used by the Studio's runtime preview.
 ///
 /// A host can use the `afterPlatformerSystems` stage to provide the same scene
@@ -120,6 +134,10 @@ class PreviewRuntimeSettings {
   /// Optional game key bindings and action state for the preview. Its state is
   /// attached to [inputEntity], or to the default `player` entity when null.
   InputController? inputController;
+
+  /// Optional touch-style action buttons for the preview. Null keeps the
+  /// built-in Left/Jump/Right controls; an empty list hides them.
+  List<PreviewInputControl>? inputControls;
 
   /// Entity that receives [inputController]'s action state; defaults to `player`.
   EntityId? inputEntity;

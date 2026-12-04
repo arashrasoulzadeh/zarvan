@@ -5,7 +5,8 @@ packages such as `zarvan_ads_studio` share this package so feature packages can
 own their Studio pages without depending on the full Studio application.
 
 It exports `StudioPlugin`, package-owned project pages, component schema and
-field-editor hooks, graph node extensions, and runtime Preview setup. Import
+field-editor hooks, graph node extensions, runtime Preview setup, and
+`PreviewInputControl` for game-specific on-screen actions. Import
 `package:zarvan_studio/zarvan_studio.dart` for both the app and extension API,
 or import `package:zarvan_studio_api/zarvan_studio_api.dart` when building a
 companion extension.

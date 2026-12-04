@@ -126,6 +126,12 @@ final gameEditorPlugin = StudioPlugin(
           final input = InputController();
           input.bind(LogicalKeyboardKey.keyE, 'interact');
           runtime.inputController = input;
+          runtime.inputControls = const [
+            PreviewInputControl(action: 'left', label: 'Left'),
+            PreviewInputControl(action: 'jump', label: 'Jump'),
+            PreviewInputControl(action: 'right', label: 'Right'),
+            PreviewInputControl(action: 'interact', label: 'Interact'),
+          ];
           runtime.inputEntity = setup.namedEntities['hero'];
           runtime.screenShakeIntensity = 0.6;
           runtime.onWorldTap = (position) =>

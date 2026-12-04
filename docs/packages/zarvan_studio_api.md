@@ -8,7 +8,10 @@ lets a companion package depend on the Studio APIs without creating a cycle on
 the full Studio app.
 
 The API supports custom component schemas, field editors, graph node kinds,
-project-specific page builders, and staged Preview configuration. `StudioPlugin`
+project-specific page builders, and staged Preview configuration. Preview
+extensions can set `inputControls` with the same logical action ids their game
+systems read; this replaces the default Left/Jump/Right buttons, and an empty
+list hides the on-screen controls. `StudioPlugin`
 registration is per Flutter engine; a desktop host should register its
 companion packages from the app entry point so each project window receives the
 same registrations.

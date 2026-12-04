@@ -1064,6 +1064,33 @@ class _LevelScreenState extends State<LevelScreen> {
       for (final folder in levelFolders) ZarvanBreadcrumbItem(label: folder),
       ZarvanBreadcrumbItem(label: title),
     ];
+    final inlineToolbar = MediaQuery.sizeOf(context).width >= 1180;
+    final actionBar = _LevelActionBar(
+      editor: editor,
+      projectRoot: widget.projectRoot,
+      gamePhase: _playTestPhase,
+      device: _gameLauncher.device,
+      locked: _lockedBy != null,
+      diskChanged: _diskChanged,
+      playTest: _playTest,
+      runGame: _runGame,
+      playTestDiagnostics: _playTestDiagnostics,
+      playTestTranscript: _playTestTranscript,
+      onOpenLocation: widget.onOpenLocation,
+      showPlayTestOutput: _showPlayTestOutput,
+      stopGame: () => setState(_gameLauncher.stop),
+      chooseDevice: _chooseDevice,
+      showChanges: _showChanges,
+      save: _save,
+      edit: _edit,
+      panMode: _panMode,
+      zoom: _canvasZoom,
+      togglePan: () => setState(() => _panMode = !_panMode),
+      zoomOut: () => _zoomCanvas(1 / 1.25),
+      zoomIn: () => _zoomCanvas(1.25),
+      fitCanvas: _fitCanvas,
+      inline: inlineToolbar,
+    );
     return StudioComponentScope(
       child: Focus(
         autofocus: true,
@@ -1114,6 +1141,7 @@ class _LevelScreenState extends State<LevelScreen> {
               ],
             ),
             actions: [
+              if (inlineToolbar) actionBar,
               if (widget.onToggleProjectTree case final onToggleProjectTree?)
                 KeyedSubtree(
                   key: const Key('level-project-tree-toggle'),
@@ -1136,34 +1164,12 @@ class _LevelScreenState extends State<LevelScreen> {
                   ),
                 ),
             ],
-            bottom: PreferredSize(
-              preferredSize: const Size.fromHeight(48),
-              child: _LevelActionBar(
-                editor: editor,
-                projectRoot: widget.projectRoot,
-                gamePhase: _playTestPhase,
-                device: _gameLauncher.device,
-                locked: _lockedBy != null,
-                diskChanged: _diskChanged,
-                playTest: _playTest,
-                runGame: _runGame,
-                playTestDiagnostics: _playTestDiagnostics,
-                playTestTranscript: _playTestTranscript,
-                onOpenLocation: widget.onOpenLocation,
-                showPlayTestOutput: _showPlayTestOutput,
-                stopGame: () => setState(_gameLauncher.stop),
-                chooseDevice: _chooseDevice,
-                showChanges: _showChanges,
-                save: _save,
-                edit: _edit,
-                panMode: _panMode,
-                zoom: _canvasZoom,
-                togglePan: () => setState(() => _panMode = !_panMode),
-                zoomOut: () => _zoomCanvas(1 / 1.25),
-                zoomIn: () => _zoomCanvas(1.25),
-                fitCanvas: _fitCanvas,
-              ),
-            ),
+            bottom: inlineToolbar
+                ? null
+                : PreferredSize(
+                    preferredSize: const Size.fromHeight(48),
+                    child: actionBar,
+                  ),
           ),
           body: Column(
             children: [
@@ -2214,6 +2220,7 @@ class _LevelActionBar extends StatelessWidget {
   final VoidCallback zoomOut;
   final VoidCallback zoomIn;
   final VoidCallback fitCanvas;
+  final bool inline;
 
   const _LevelActionBar({
     required this.editor,
@@ -2239,6 +2246,7 @@ class _LevelActionBar extends StatelessWidget {
     required this.zoomOut,
     required this.zoomIn,
     required this.fitCanvas,
+    required this.inline,
   });
 
   @override
@@ -2253,234 +2261,227 @@ class _LevelActionBar extends StatelessWidget {
       PlayTestPhase.failed => 'Retry game',
       _ => 'Run game',
     };
-    return Material(
-      color: Theme.of(context).colorScheme.surfaceContainerLow,
-      child: SizedBox(
-        height: 48,
-        child: Row(
-          children: [
-            const SizedBox(width: 8),
-            context.zarvanUi.badge(
-              label: locked
-                  ? 'Read only'
-                  : diskChanged
-                  ? 'Changed on disk'
-                  : editor.isDirty
-                  ? 'Unsaved'
-                  : 'Saved',
-              tone: locked || diskChanged
-                  ? ZarvanStatusTone.warning
-                  : editor.isDirty
-                  ? ZarvanStatusTone.warning
-                  : ZarvanStatusTone.success,
-              icon: locked || diskChanged
-                  ? Icons.info_outline
-                  : editor.isDirty
-                  ? Icons.edit_outlined
-                  : Icons.check_circle_outline,
-            ),
-            const SizedBox(width: 8),
-            _actionIcon(
-              context,
-              keyName: 'undo',
-              icon: Icons.undo,
-              tooltip:
-                  'Undo${editor.history.undoLabel == null ? '' : ' ${editor.history.undoLabel}'}',
-              onPressed: editor.history.canUndo
-                  ? () => edit((e) => e.undo())
-                  : null,
-            ),
-            _actionIcon(
-              context,
-              keyName: 'redo',
-              icon: Icons.redo,
-              tooltip:
-                  'Redo${editor.history.redoLabel == null ? '' : ' ${editor.history.redoLabel}'}',
-              onPressed: editor.history.canRedo
-                  ? () => edit((e) => e.redo())
-                  : null,
-            ),
-            const SizedBox(width: 4),
-            const VerticalDivider(width: 18, indent: 8, endIndent: 8),
-            const Spacer(),
-            if (projectRoot != null) ...[
-              _actionButton(
-                context,
-                keyName: starting
-                    ? 'cancel-game-launch'
-                    : active
-                    ? 'stop-game'
-                    : 'run-game',
-                variant: active
-                    ? ZarvanActionVariant.destructive
-                    : ZarvanActionVariant.primary,
-                icon: starting || stopping
-                    ? null
-                    : active
-                    ? Icons.stop
-                    : Icons.rocket_launch_outlined,
-                onPressed: stopping
-                    ? null
-                    : active
-                    ? stopGame
-                    : runGame,
-                label: gameLabel,
-                leading: starting || stopping
-                    ? const SizedBox.square(
-                        dimension: 14,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : null,
-              ),
-            ],
-            const Spacer(),
-            _actionIcon(
-              context,
-              keyName: 'playtest',
-              icon: Icons.play_arrow,
-              tooltip: 'Run preview',
-              onPressed: playTest,
-            ),
-            _CanvasNavigationControls(
-              panMode: panMode,
-              zoom: zoom,
-              onTogglePan: togglePan,
-              onZoomOut: zoomOut,
-              onZoomIn: zoomIn,
-              onFit: fitCanvas,
-            ),
-            const VerticalDivider(width: 18, indent: 8, endIndent: 8),
-            _ToggleIcon(
-              keyName: 'toggle-grid',
-              tooltip: StudioStrings.t('level.showGrid'),
-              icon: Icons.grid_on,
-              on: editor.gridVisible,
-              onPressed: () => edit((e) => e.gridVisible = !e.gridVisible),
-            ),
-            PopupMenuButton<double>(
-              key: const Key('grid-size'),
-              tooltip: 'Grid size',
-              initialValue: editor.gridSize,
-              onSelected: (size) => edit((e) => e.gridSize = size),
-              itemBuilder: (context) => [
-                for (final size in [8.0, 16.0, 24.0, 32.0, 64.0])
-                  PopupMenuItem(
-                    value: size,
-                    child: Row(
-                      children: [
-                        SizedBox(width: 44, child: Text('${size.toInt()} px')),
-                        if (editor.gridSize == size)
-                          const Icon(Icons.check, size: 16),
-                      ],
-                    ),
-                  ),
-              ],
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 6),
+    final toolbar = Row(
+      mainAxisSize: inline ? MainAxisSize.min : MainAxisSize.max,
+      children: [
+        const SizedBox(width: 8),
+        context.zarvanUi.badge(
+          label: locked
+              ? 'Read only'
+              : diskChanged
+              ? 'Changed on disk'
+              : editor.isDirty
+              ? 'Unsaved'
+              : 'Saved',
+          tone: locked || diskChanged
+              ? ZarvanStatusTone.warning
+              : editor.isDirty
+              ? ZarvanStatusTone.warning
+              : ZarvanStatusTone.success,
+          icon: locked || diskChanged
+              ? Icons.info_outline
+              : editor.isDirty
+              ? Icons.edit_outlined
+              : Icons.check_circle_outline,
+        ),
+        const SizedBox(width: 8),
+        _actionIcon(
+          context,
+          keyName: 'undo',
+          icon: Icons.undo,
+          tooltip:
+              'Undo${editor.history.undoLabel == null ? '' : ' ${editor.history.undoLabel}'}',
+          onPressed: editor.history.canUndo
+              ? () => edit((e) => e.undo())
+              : null,
+        ),
+        _actionIcon(
+          context,
+          keyName: 'redo',
+          icon: Icons.redo,
+          tooltip:
+              'Redo${editor.history.redoLabel == null ? '' : ' ${editor.history.redoLabel}'}',
+          onPressed: editor.history.canRedo
+              ? () => edit((e) => e.redo())
+              : null,
+        ),
+        const SizedBox(width: 4),
+        const VerticalDivider(width: 18, indent: 8, endIndent: 8),
+        if (inline) const SizedBox(width: 8) else const Spacer(),
+        if (projectRoot != null) ...[
+          _actionButton(
+            context,
+            keyName: starting
+                ? 'cancel-game-launch'
+                : active
+                ? 'stop-game'
+                : 'run-game',
+            variant: active
+                ? ZarvanActionVariant.destructive
+                : ZarvanActionVariant.primary,
+            icon: starting || stopping
+                ? null
+                : active
+                ? Icons.stop
+                : Icons.rocket_launch_outlined,
+            onPressed: stopping
+                ? null
+                : active
+                ? stopGame
+                : runGame,
+            label: gameLabel,
+            leading: starting || stopping
+                ? const SizedBox.square(
+                    dimension: 14,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : null,
+          ),
+        ],
+        if (inline) const SizedBox(width: 8) else const Spacer(),
+        _actionIcon(
+          context,
+          keyName: 'playtest',
+          icon: Icons.play_arrow,
+          tooltip: 'Run preview',
+          onPressed: playTest,
+        ),
+        _CanvasNavigationControls(
+          panMode: panMode,
+          zoom: zoom,
+          onTogglePan: togglePan,
+          onZoomOut: zoomOut,
+          onZoomIn: zoomIn,
+          onFit: fitCanvas,
+        ),
+        const VerticalDivider(width: 18, indent: 8, endIndent: 8),
+        _ToggleIcon(
+          keyName: 'toggle-grid',
+          tooltip: StudioStrings.t('level.showGrid'),
+          icon: Icons.grid_on,
+          on: editor.gridVisible,
+          onPressed: () => edit((e) => e.gridVisible = !e.gridVisible),
+        ),
+        PopupMenuButton<double>(
+          key: const Key('grid-size'),
+          tooltip: 'Grid size',
+          initialValue: editor.gridSize,
+          onSelected: (size) => edit((e) => e.gridSize = size),
+          itemBuilder: (context) => [
+            for (final size in [8.0, 16.0, 24.0, 32.0, 64.0])
+              PopupMenuItem(
+                value: size,
                 child: Row(
-                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text('Grid', style: Theme.of(context).textTheme.labelSmall),
-                    const SizedBox(width: 5),
-                    Text(
-                      '${editor.gridSize.toInt()} px',
-                      style: Theme.of(context).textTheme.labelMedium,
-                    ),
-                    const Icon(Icons.arrow_drop_down, size: 17),
+                    SizedBox(width: 44, child: Text('${size.toInt()} px')),
+                    if (editor.gridSize == size)
+                      const Icon(Icons.check, size: 16),
                   ],
                 ),
               ),
-            ),
-            _actionIcon(
-              context,
-              keyName: 'save',
-              icon: Icons.save_outlined,
-              tooltip: StudioStrings.t('level.save'),
-              onPressed: editor.isDirty && !locked && !diskChanged
-                  ? save
-                  : null,
-            ),
-            PopupMenuButton<String>(
-              tooltip: 'More level actions',
-              onSelected: (action) {
-                switch (action) {
-                  case 'output':
-                    showPlayTestOutput();
-                  case 'diagnostics':
-                    showStudioDiagnostics(
-                      context,
-                      playTestDiagnostics,
-                      title: 'play-test diagnostic(s)',
-                      onOpenLocation: onOpenLocation,
-                    );
-                  case 'device':
-                    chooseDevice();
-                  case 'changes':
-                    showChanges();
-                  case 'snap':
-                    edit((e) => e.snapToGrid = !e.snapToGrid);
-                  case 'tiles':
-                    edit((e) => e.showTiles = !e.showTiles);
-                  case 'entities':
-                    edit((e) {
-                      e.showEntities = !e.showEntities;
-                      if (!e.showEntities) e.selected = null;
-                    });
-                  case 'delete':
-                    edit((e) => e.deleteSelected());
-                }
-              },
-              itemBuilder: (context) => [
-                if (projectRoot != null)
-                  PopupMenuItem(
-                    value: 'output',
-                    enabled: playTestTranscript.isNotEmpty,
-                    child: const Text('Play-test output'),
-                  ),
-                if (projectRoot != null)
-                  PopupMenuItem(
-                    value: 'diagnostics',
-                    enabled: playTestDiagnostics.isNotEmpty,
-                    child: Text('Diagnostics (${playTestDiagnostics.length})'),
-                  ),
-                if (projectRoot != null)
-                  PopupMenuItem(
-                    value: 'device',
-                    child: Text('Device: $device'),
-                  ),
-                PopupMenuItem(
-                  value: 'changes',
-                  enabled: editor.isDirty,
-                  child: const Text('Show changes'),
-                ),
-                PopupMenuItem(
-                  value: 'snap',
-                  child: Text(
-                    editor.snapToGrid ? 'Disable snap' : 'Enable snap',
-                  ),
-                ),
-                PopupMenuItem(
-                  value: 'tiles',
-                  child: Text(editor.showTiles ? 'Hide tiles' : 'Show tiles'),
-                ),
-                PopupMenuItem(
-                  value: 'entities',
-                  child: Text(
-                    editor.showEntities ? 'Hide entities' : 'Show entities',
-                  ),
-                ),
-                PopupMenuItem(
-                  value: 'delete',
-                  enabled: editor.selected != null,
-                  child: const Text('Delete selected'),
-                ),
-              ],
-              icon: const Icon(Icons.more_horiz),
-            ),
-            const SizedBox(width: 8),
           ],
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 6),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text('Grid', style: Theme.of(context).textTheme.labelSmall),
+                const SizedBox(width: 5),
+                Text(
+                  '${editor.gridSize.toInt()} px',
+                  style: Theme.of(context).textTheme.labelMedium,
+                ),
+                const Icon(Icons.arrow_drop_down, size: 17),
+              ],
+            ),
+          ),
         ),
-      ),
+        _actionIcon(
+          context,
+          keyName: 'save',
+          icon: Icons.save_outlined,
+          tooltip: StudioStrings.t('level.save'),
+          onPressed: editor.isDirty && !locked && !diskChanged ? save : null,
+        ),
+        PopupMenuButton<String>(
+          tooltip: 'More level actions',
+          onSelected: (action) {
+            switch (action) {
+              case 'output':
+                showPlayTestOutput();
+              case 'diagnostics':
+                showStudioDiagnostics(
+                  context,
+                  playTestDiagnostics,
+                  title: 'play-test diagnostic(s)',
+                  onOpenLocation: onOpenLocation,
+                );
+              case 'device':
+                chooseDevice();
+              case 'changes':
+                showChanges();
+              case 'snap':
+                edit((e) => e.snapToGrid = !e.snapToGrid);
+              case 'tiles':
+                edit((e) => e.showTiles = !e.showTiles);
+              case 'entities':
+                edit((e) {
+                  e.showEntities = !e.showEntities;
+                  if (!e.showEntities) e.selected = null;
+                });
+              case 'delete':
+                edit((e) => e.deleteSelected());
+            }
+          },
+          itemBuilder: (context) => [
+            if (projectRoot != null)
+              PopupMenuItem(
+                value: 'output',
+                enabled: playTestTranscript.isNotEmpty,
+                child: const Text('Play-test output'),
+              ),
+            if (projectRoot != null)
+              PopupMenuItem(
+                value: 'diagnostics',
+                enabled: playTestDiagnostics.isNotEmpty,
+                child: Text('Diagnostics (${playTestDiagnostics.length})'),
+              ),
+            if (projectRoot != null)
+              PopupMenuItem(value: 'device', child: Text('Device: $device')),
+            PopupMenuItem(
+              value: 'changes',
+              enabled: editor.isDirty,
+              child: const Text('Show changes'),
+            ),
+            PopupMenuItem(
+              value: 'snap',
+              child: Text(editor.snapToGrid ? 'Disable snap' : 'Enable snap'),
+            ),
+            PopupMenuItem(
+              value: 'tiles',
+              child: Text(editor.showTiles ? 'Hide tiles' : 'Show tiles'),
+            ),
+            PopupMenuItem(
+              value: 'entities',
+              child: Text(
+                editor.showEntities ? 'Hide entities' : 'Show entities',
+              ),
+            ),
+            PopupMenuItem(
+              value: 'delete',
+              enabled: editor.selected != null,
+              child: const Text('Delete selected'),
+            ),
+          ],
+          icon: const Icon(Icons.more_horiz),
+        ),
+        const SizedBox(width: 8),
+      ],
+    );
+    if (inline) return SizedBox(height: 48, child: toolbar);
+    return Material(
+      color: Theme.of(context).colorScheme.surfaceContainerLow,
+      child: SizedBox(height: 48, child: toolbar),
     );
   }
 

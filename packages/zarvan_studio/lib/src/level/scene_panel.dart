@@ -103,6 +103,12 @@ class _ScenePanelState extends State<ScenePanel> {
     required List<LevelEntity> entities,
   }) {
     final expanded = !_collapsedGroups.contains(name);
+    final members = [for (final index in indices) entities[index]];
+    final visibleCount = members.where(widget.editor.isEntityVisible).length;
+    final lockedCount = members.where(widget.editor.isEntityLocked).length;
+    final allVisible = visibleCount == members.length;
+    final allHidden = visibleCount == 0;
+    final allLocked = lockedCount == members.length;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -121,7 +127,42 @@ class _ScenePanelState extends State<ScenePanel> {
                   '${indices.length}',
                   style: Theme.of(context).textTheme.labelSmall,
                 ),
-                const SizedBox(width: 6),
+                KeyedSubtree(
+                  key: Key('scene-group-visibility-$name'),
+                  child: context.zarvanUi.iconButton(
+                    tooltip: allVisible
+                        ? 'Hide $name'
+                        : allHidden
+                        ? 'Show $name'
+                        : 'Show all $name',
+                    size: ZarvanActionSize.compact,
+                    onPressed: () {
+                      for (final entity in members) {
+                        widget.editor.setEntityVisible(entity, !allVisible);
+                      }
+                      widget.onChanged();
+                    },
+                    icon: allHidden
+                        ? Icons.visibility_off_outlined
+                        : Icons.visibility_outlined,
+                  ),
+                ),
+                KeyedSubtree(
+                  key: Key('scene-group-lock-$name'),
+                  child: context.zarvanUi.iconButton(
+                    tooltip: allLocked ? 'Unlock $name' : 'Lock $name',
+                    size: ZarvanActionSize.compact,
+                    onPressed: () {
+                      for (final entity in members) {
+                        widget.editor.setEntityLocked(entity, !allLocked);
+                      }
+                      widget.onChanged();
+                    },
+                    icon: allLocked
+                        ? Icons.lock_outline
+                        : Icons.lock_open_outlined,
+                  ),
+                ),
                 Icon(
                   expanded ? Icons.expand_more : Icons.chevron_right,
                   size: 18,

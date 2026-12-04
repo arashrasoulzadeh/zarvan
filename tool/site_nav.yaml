@@ -1,0 +1,171 @@
+# Canonical bilingual navigation for the unified ZARVAN website (tool/build_site.py).
+# Every entry listed here MUST exist in both `docs/<path>` (EN) and `docs/fa/<path>` (FA).
+
+site:
+  name: ZARVAN
+  url: https://meetarash.ir/zarvan/
+  repo_url: https://github.com/arashrasoulzadeh/zarvan
+  repo_name: arashrasoulzadeh/zarvan
+  edit_uri: edit/main/docs/
+  description_en: "ZARVAN is an agent-native, simulation-first 2D game engine built with Dart: deterministic ECS, Flutter shell, 115+ MCP/REST/CLI operations, visual Studio, and content as data."
+  description_fa: "زروان (ZARVAN) یک موتور بازی دوبعدی عامل‌محور و شبیه‌سازی‌محور ساخته‌شده با Dart است: ECS قطعی، پوستهٔ Flutter، بیش از ۱۱۵ عملیات MCP/REST/CLI، استودیوی بصری و محتوا به‌عنوان داده."
+
+sections:
+  - id: start
+    en: Start
+    fa: شروع
+    pages:
+      - { path: getting-started.md, en: Getting started, fa: شروع سریع }
+      - { path: showcase.md, en: Live showcase, fa: نمایشگاه زنده }
+      - { path: benchmarks.md, en: Benchmarks, fa: بنچمارک‌ها و کارایی }
+      - { path: releasing.md, en: Releasing to the stores, fa: انتشار در فروشگاه‌ها }
+      - { path: engine-releasing.md, en: Releasing the engine, fa: انتشار موتور }
+      - { path: faq.md, en: "FAQ & troubleshooting", fa: پرسش‌های متداول }
+      - { path: migrating-from-storeof.md, en: Migrating from storeOf, fa: مهاجرت از storeOf }
+
+  - id: guides
+    en: Guides
+    fa: راهنماها
+    pages:
+      - { path: agents.md, en: Agent hub, fa: مرکز عامل‌ها }
+      - { path: guides/for-users.md, en: For game makers, fa: برای بازی‌سازها }
+      - { path: guides/for-developers.md, en: For developers, fa: برای توسعه‌دهندگان }
+      - { path: guides/for-ai-agents.md, en: For AI agents, fa: برای عامل‌های هوش مصنوعی }
+      - { path: guides/extending-operations.md, en: Extend the operation registry, fa: گسترش رجیستری عملیات }
+      - { path: guides/zarvan-assets-migration-prompt.md, en: Migrate to asset packs, fa: پرامپت مهاجرت دارایی‌ها }
+
+  - id: tutorials
+    en: Tutorials
+    fa: آموزش‌ها
+    pages:
+      - { path: tutorials/README.md, en: Overview, fa: نقشهٔ آموزش‌ها }
+      - { path: tutorials/01-hello-world.md, en: "1 · A tiny platformer", fa: "۱ · اولین پلتفرمر کوچک" }
+      - { path: tutorials/02-turn-based-strategy.md, en: "2 · Turn-based strategy", fa: "۲ · استراتژی نوبتی" }
+      - { path: tutorials/03-agent-driven-game.md, en: "3 · An agent-driven game", fa: "۳ · بازی عامل‌محور" }
+      - { path: tutorials/04-multiplayer.md, en: "4 · Multiplayer", fa: "۴ · چندنفره" }
+      - { path: tutorials/05-idle-game.md, en: "5 · An idle game", fa: "۵ · بازی Idle" }
+      - { path: tutorials/06-agent-api.md, en: "6 · Drive the engine from an agent", fa: "۶ · هدایت موتور با عامل" }
+      - { path: tutorials/07-top-down-game.md, en: "7 · A top-down collection game", fa: "۷ · بازی نمای بالا" }
+      - { path: tutorials/08-quiz-game.md, en: "8 · Build and test a quiz bank", fa: "۸ · بانک پرسش و آزمون" }
+      - { path: tutorials/09-flutter-quiz-app.md, en: "9 · Build a Flutter quiz app", fa: "۹ · اپلیکیشن Quiz در Flutter" }
+
+  - id: packages
+    en: Packages
+    fa: بسته‌ها
+    pages:
+      - { path: packages.md, en: Overview (19 packages), fa: نمای کلی ۱۹ بسته }
+      - { path: desktop-apps.md, en: Desktop apps, fa: ابزارهای دسکتاپ }
+      - { path: packages/zarvan_core.md, en: zarvan_core, fa: zarvan_core }
+      - { path: packages/zarvan_schema.md, en: zarvan_schema, fa: zarvan_schema }
+      - { path: packages/zarvan_database.md, en: zarvan_database, fa: zarvan_database }
+      - { path: packages/zarvan_flutter.md, en: zarvan_flutter, fa: zarvan_flutter }
+      - { path: packages/zarvan_ui.md, en: zarvan_ui, fa: zarvan_ui }
+      - { path: packages/zarvan_platformer.md, en: zarvan_platformer, fa: zarvan_platformer }
+      - { path: packages/zarvan_strategy.md, en: zarvan_strategy, fa: zarvan_strategy }
+      - { path: packages/zarvan_idle.md, en: zarvan_idle, fa: zarvan_idle }
+      - { path: packages/zarvan_achievements.md, en: zarvan_achievements, fa: zarvan_achievements }
+      - { path: packages/zarvan_quiz.md, en: zarvan_quiz, fa: zarvan_quiz }
+      - { path: packages/zarvan_ads.md, en: zarvan_ads, fa: zarvan_ads }
+      - { path: packages/zarvan_ads_studio.md, en: zarvan_ads_studio, fa: zarvan_ads_studio }
+      - { path: packages/zarvan_eye.md, en: zarvan_eye, fa: zarvan_eye }
+      - { path: packages/zarvan_api.md, en: zarvan_api, fa: zarvan_api }
+      - { path: packages/zarvan_cli.md, en: zarvan_cli, fa: zarvan_cli }
+      - { path: packages/zarvan_build.md, en: zarvan_build, fa: zarvan_build }
+      - { path: packages/zarvan_assets.md, en: zarvan_assets, fa: zarvan_assets }
+      - { path: packages/zarvan_studio.md, en: zarvan_studio, fa: zarvan_studio }
+      - { path: packages/zarvan_studio_api.md, en: zarvan_studio_api, fa: zarvan_studio_api }
+      - { path: packages/zarvan_asset_viewer.md, en: Asset Viewer, fa: نمایشگر دارایی }
+      - { path: packages/zarvan_db_editor.md, en: Database Editor, fa: ویرایشگر پایگاه‌داده }
+
+  - id: studio
+    en: Studio
+    fa: استودیو
+    pages:
+      - { path: studio/user-guide.md, en: User guide, fa: راهنمای کاربری }
+      - { path: studio/first-level.md, en: Build your first level, fa: ساخت اولین مرحله }
+      - { path: studio/database-editor.md, en: Database Editor, fa: ویرایشگر پایگاه‌داده }
+      - { path: studio/rework.md, en: UX rework, fa: بازطراحی تجربهٔ کاربری }
+      - { path: studio/design.md, en: Design and decisions, fa: طراحی و تصمیم‌ها }
+      - { path: studio/studio.md, en: Open work, fa: وضعیت و کارهای باز }
+
+  - id: concepts
+    en: Concepts
+    fa: مفاهیم
+    pages:
+      - { path: concepts/concept.md, en: The concept, fa: مفهوم زروان }
+      - { path: concepts/architecture.md, en: Architecture, fa: معماری }
+      - { path: concepts/ecs.md, en: The ECS, fa: سیستم ECS }
+      - { path: concepts/splash-screen.md, en: Splash screen and loading, fa: صفحهٔ شروع و بارگذاری }
+      - { path: concepts/build-time-assets.md, en: Build-time asset optimisation, fa: بهینه‌سازی دارایی زمان بیلد }
+      - { path: concepts/zarvan-assets.md, en: ZARVAN asset packs, fa: بسته‌های دارایی زروان }
+      - { path: concepts/authoring.md, en: Writing games with less code, fa: بازی‌سازی با کد کمتر }
+      - { path: concepts/content-as-data.md, en: Content as data, fa: محتوا به‌عنوان داده }
+      - { path: concepts/localization.md, en: Localization, fa: بومی‌سازی }
+      - { path: concepts/audio.md, en: Audio, fa: صدا }
+      - { path: concepts/settings.md, en: Settings and accessibility, fa: تنظیمات و دسترس‌پذیری }
+      - { path: concepts/idle-games.md, en: Idle games, fa: بازی‌های Idle }
+      - { path: concepts/quiz-games.md, en: Quiz games, fa: بازی‌های آزمون }
+      - { path: concepts/ads.md, en: Ads, fa: تبلیغات }
+      - { path: concepts/dialogue.md, en: Dialogue, fa: دیالوگ }
+      - { path: concepts/procedural-generation.md, en: Procedural generation, fa: تولید رویه‌ای }
+      - { path: concepts/ai.md, en: AI trees and state machines, fa: درخت رفتار و ماشین حالت }
+      - { path: concepts/effects.md, en: Tweens and particles, fa: انیمیشن و ذرات }
+      - { path: concepts/cinematics.md, en: Cinematics and transitions, fa: سینماتیک و گذار صحنه }
+      - { path: concepts/transitions.md, en: Transitions gallery, fa: گالری گذارها }
+      - { path: concepts/performance.md, en: Performance, fa: کارایی }
+      - { path: concepts/analytics-and-errors.md, en: Analytics and error reporting, fa: آنالیتیکس و گزارش خطا }
+      - { path: concepts/agent-api.md, en: The agent API, fa: API عامل }
+      - { path: concepts/rendering.md, en: Rendering, fa: رندرینگ }
+      - { path: concepts/post-processing.md, en: Post-processing effects, fa: پس‌پردازش و افکت‌ها }
+      - { path: concepts/lighting.md, en: Lighting, fa: نورپردازی }
+      - { path: concepts/platformer.md, en: Platformer gameplay, fa: گیم‌پلی پلتفرمر }
+      - { path: concepts/turn-based-strategy.md, en: Turn-based strategy, fa: استراتژی نوبتی }
+      - { path: concepts/realtime-strategy.md, en: Real-time strategy, fa: استراتژی بی‌درنگ }
+      - { path: concepts/networking.md, en: Networking, fa: شبکه و چندنفره }
+
+  - id: examples
+    en: Examples
+    fa: مثال‌ها
+    pages:
+      - { path: examples/README.md, en: Overview, fa: نمای کلی مثال‌ها }
+      - { path: examples/custom-turn-ai.md, en: Custom turn-based AI, fa: هوش مصنوعی نوبتی سفارشی }
+      - { path: examples/fog-of-war.md, en: Fog of war, fa: مه‌جنگ }
+      - { path: examples/move-range-overlay.md, en: Move-range overlay, fa: نمایش شعاع حرکت }
+      - { path: examples/save-restore-turn-game.md, en: Save & restore turn game, fa: ذخیره و بازیابی بازی نوبتی }
+      - { path: examples/spawn-enemy-with-patrol-ai.md, en: Enemy with patrol AI, fa: دشمن گشت‌زن }
+      - { path: examples/health-bar.md, en: Health bar, fa: نوار جان }
+      - { path: examples/pickups-doors-waves.md, en: Pickups, doors & waves, fa: آیتم‌ها، درها و موج دشمنان }
+      - { path: examples/custom-behavior.md, en: Custom Behavior, fa: رفتار سفارشی }
+      - { path: examples/custom-component-system.md, en: Custom component & system, fa: مؤلفه و سیستم سفارشی }
+      - { path: examples/debug-deterministic-replay.md, en: Debug deterministic replay, fa: دیباگ بازپخش قطعی }
+      - { path: examples/animation-events.md, en: Animation frame events, fa: رویدادهای فریم انیمیشن }
+      - { path: examples/save-load.md, en: Save / load, fa: ذخیره و بارگذاری }
+      - { path: examples/talk-to-npc.md, en: Talk to an NPC, fa: گفت‌وگو با NPC }
+
+  - id: reference
+    en: Reference
+    fa: مرجع
+    pages:
+      - { path: reference/cheatsheet.md, en: Cheat sheet, fa: برگهٔ تقلب }
+      - { path: reference/components.md, en: Components (114), fa: مؤلفه‌ها (۱۱۴ مؤلفه) }
+      - { path: reference/operations.md, en: Operations (115), fa: عملیات (۱۱۵ عملیات) }
+      - { path: reference/transports.md, en: Transports quick start, fa: راهنمای سریع انتقال‌ها }
+      - { path: reference/events.md, en: Events, fa: رویدادها }
+      - { path: reference/cli.md, en: CLI, fa: خط فرمان (CLI) }
+      - { path: reference/glossary.md, en: Glossary, fa: واژه‌نامه }
+      - { path: api-reference.md, en: API reference, fa: مرجع API }
+      - { path: adr/0001-hand-written-component-schemas.md, en: ADR 0001 · Schemas, fa: ADR 0001 · طرح‌واره‌ها }
+      - { path: adr/0002-command-model-in-engine-core.md, en: ADR 0002 · Command model, fa: ADR 0002 · مدل فرمان }
+      - { path: adr/0003-play-test-as-separate-process.md, en: ADR 0003 · Play-test, fa: ADR 0003 · تست بازی }
+      - { path: adr/0004-schemas-in-engine-schema.md, en: ADR 0004 · zarvan_schema, fa: ADR 0004 · zarvan_schema }
+      - { path: adr/0005-embedded-preview.md, en: ADR 0005 · Embedded preview, fa: ADR 0005 · پیش‌نمایش توکار }
+      - { path: contributing-docs.md, en: Working on the docs, fa: مشارکت در مستندات }
+
+# Legacy Persian short URLs kept as static HTML redirects so old bookmarks never 404.
+legacy_redirects:
+  fa/concept/: fa/concepts/concept/
+  fa/architecture/: fa/concepts/architecture/
+  fa/agent-api/: fa/agents/
+  fa/glossary/: fa/reference/glossary/
+  fa/studio/: fa/desktop-apps/
+  fa/guides/: fa/guides/for-users/

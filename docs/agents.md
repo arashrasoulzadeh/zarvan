@@ -3,9 +3,20 @@ title: Agent hub
 description: Entry points, permission boundaries and verified control loops for agents working with ZARVAN.
 ---
 
+<div class="zv-hero-panel" markdown>
+<p class="zv-kicker">AGENT-NATIVE INFRASTRUCTURE · 115+ OPERATIONS · 17 GROUPS</p>
+
 # Agent hub
 
-Choose the role before choosing an API. A repository coding agent, a game-content operator and a runtime NPC have different permissions and interfaces.
+Choose the role before choosing an API. A repository coding agent, a game-content operator, and a runtime NPC have distinct permissions, discovery endpoints, and control loops.
+</div>
+
+<div class="zv-pillars" markdown>
+<div markdown>**01 / Observe**Compact `WorldView`, JSON snapshots, or project file trees without mutating authority.</div>
+<div markdown>**02 / Validate**Check mutations with `dryRun: true`, `level.validate`, and diff previews before writes.</div>
+<div markdown>**03 / Act**Execute 115+ typed operations identically via MCP, HTTP REST, JSON-RPC, or CLI.</div>
+<div markdown>**04 / Replay**Record commands and seeded RNG to replay deterministically in CI.</div>
+</div>
 
 | Role | Start here | Contract |
 |---|---|---|

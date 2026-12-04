@@ -1,0 +1,63 @@
+#!/usr/bin/env bash
+# ZARVAN pre-push hook: keeps English & Persian docs, unified site style,
+# links, images, and AI discovery outputs (llms.txt / agent-docs/) 100% valid
+# before commits are pushed.
+#
+# Install once per clone via: bash tool/install_hooks.sh
+
+set -euo pipefail
+
+REPO_ROOT="$(git rev-parse --show-toplevel)"
+cd "$REPO_ROOT"
+
+# Collect files changed relative to upstream (or HEAD~1 on brand-new branches).
+UPSTREAM="$(git rev-parse --abbrev-ref --symbolic-full-name '@{u}' 2>/dev/null || true)"
+if [[ -n "$UPSTREAM" ]]; then
+  CHANGED="$(git diff --name-only "$UPSTREAM"..HEAD)"
+else
+  CHANGED="$(git diff-tree --no-commit-id --name-only -r HEAD)"
+fi
+
+if [[ -z "$CHANGED" ]]; then
+  exit 0
+fi
+
+NEEDS_SITE_CHECK=0
+SCHEMA_OR_API_CHANGED=0
+while IFS= read -r f; do
+  case "$f" in
+    docs/*|landing/*|tool/build_site.py|tool/site_nav.yaml|tool/site_assets/*)
+      NEEDS_SITE_CHECK=1
+      ;;
+    packages/zarvan_schema/lib/*|packages/zarvan_api/lib/*)
+      NEEDS_SITE_CHECK=1
+      SCHEMA_OR_API_CHANGED=1
+      ;;
+  esac
+done <<< "$CHANGED"
+
+if [[ "$SCHEMA_OR_API_CHANGED" -eq 1 ]]; then
+  echo "[zarvan pre-push] Schema or API code changed — make sure docs/reference/{components,operations,transports}.md and docs/fa/reference/ mirrors are regenerated."
+fi
+
+if [[ "$NEEDS_SITE_CHECK" -eq 0 ]]; then
+  exit 0
+fi
+
+PYTHON=""
+if [[ -x "$REPO_ROOT/.venv/bin/python" ]]; then
+  PYTHON="$REPO_ROOT/.venv/bin/python"
+elif command -v python3 >/dev/null 2>&1; then
+  PYTHON="$(command -v python3)"
+fi
+
+if [[ -z "$PYTHON" ]] || ! "$PYTHON" -c "import markdown, yaml, pymdownx, pygments" 2>/dev/null; then
+  echo "[zarvan pre-push] Python site-builder deps not installed locally; skipping local site check (CI will enforce)."
+  echo "[zarvan pre-push] To enable local checks: python3 -m venv .venv && .venv/bin/pip install -r tool/site_requirements.txt"
+  exit 0
+fi
+
+echo "[zarvan pre-push] Running unified bilingual website strict check..."
+"$PYTHON" -m unittest discover -s tool -p 'test_build_site.py'
+"$PYTHON" tool/build_site.py --strict --check
+echo "[zarvan pre-push] Website check passed (100% EN/FA parity, links, images & AI docs)."

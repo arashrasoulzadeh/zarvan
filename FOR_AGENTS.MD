@@ -28,9 +28,9 @@ Use this page to find the authoritative docs, packages, systems, and source area
 - [CONTRIBUTING.md](CONTRIBUTING.md) — setup, validation, and contribution flow.
 - [ARCHITECTURE.md](ARCHITECTURE.md) — package responsibilities and runtime flow.
 - [TODO.md](TODO.md), [REMAINING.md](REMAINING.md), [CHANGELOG.md](CHANGELOG.md) — plans and completed work.
-- [mkdocs.yml](mkdocs.yml) — published documentation navigation and hooks.
-- `hooks/` — MkDocs hooks for repository links and generated agent documentation.
-- `tool/` — repository maintenance and validation scripts.
+- [tool/site_nav.yaml](tool/site_nav.yaml) — unified bilingual website navigation manifest (100% EN + FA parity).
+- `tool/` — repository maintenance, validation scripts, and the unified AI-native website builder (`tool/build_site.py`, `tool/site_assets/`, `tool/install_hooks.sh`).
+- `.githooks/` — versioned Git hooks (including `pre-push` bilingual website & style check).
 
 ### Packages and source roots
 
@@ -98,7 +98,7 @@ This list groups common areas; it is not an exhaustive source inventory. Use `rg
 - `docs/README.md` — documentation site's landing page; `landing/index.html` — separate marketing landing page.
 - `packages/*/test/` — package behavior and regression tests; check nearby tests before changing behavior.
 
-MkDocs builds the published site from `docs/` using `mkdocs.yml`. Generated `site/` output, `llms.txt`, `llms-full.txt`, and `agent-docs/` outputs are build products; update source docs and hooks instead of hand-editing generated output. See [docs contributing](docs/contributing-docs.md).
+`tool/build_site.py --strict` builds the unified bilingual website (landing page + all English and Persian pages) from `landing/index.html`, `docs/`, and `tool/site_nav.yaml`. Generated `site/` output, `llms.txt`, `llms-full.txt`, `agent-docs/`, `search-index.json`, and `sitemap.xml` are build products; update source docs and `tool/build_site.py` instead of hand-editing generated output. See [docs contributing](docs/contributing-docs.md).
 
 ## Keep this index current
 

@@ -1,57 +1,127 @@
+---
+title: "zarvan_ui"
+description: "Reusable Flutter UI component contracts and default desktop renderer/themes for ZARVAN desktop tools and Studio."
+---
+
+<div class="zv-hero-panel" markdown>
+<p class="zv-kicker">FLUTTER · UI PACKAGE · NO ENGINE DEPENDENCIES</p>
+
 # zarvan_ui
 
-`zarvan_ui` is the reusable UI package for ZARVAN's current desktop apps. It
-separates component contracts from their desktop rendering and default theme.
-It is a Flutter presentation package and does not contain engine or game rules.
+**Runtime:** Flutter · **Audience:** desktop app & Studio developers · **Depends on:** `flutter` only
 
-## Layers
+Reusable presentation layer for ZARVAN's desktop tools and Studio extensions. It cleanly separates **theme-neutral semantic component contracts** (`zarvan_ui_base.dart`) from their **desktop Material renderer and light/dark palettes** (`zarvan_ui_desktop.dart`). It contains no game simulation or engine rules.
 
-- `zarvan_ui_base.dart`: theme-neutral component contract, semantic variants,
-  component data, and `ZarvanUiScope`.
-- `zarvan_ui_desktop.dart`: desktop component renderer, the default ZARVAN
-  palettes, and `ZarvanDesktopApp`.
-- `zarvan_ui.dart`: convenience export for both layers.
+</div>
 
-The base layer describes semantic components without setting color or
-appearance. An implementation of `ZarvanUiComponents` renders these components.
-The desktop implementation is the initial renderer and includes action buttons,
-icon buttons, fields, selectors, checkbox toggles, compact switches, segmented
-controls, badges, surfaces,
-navigation and list rows, metadata rows, preview cards, empty states, section
-headers, breadcrumbs, progress indicators, and dividers.
+## Entry points and layers
 
-Text fields can use a controller for long-lived values or an `initialValue` for
-schema-driven form fields. Labels, helper text, keyboard type, enabled state,
-validation error text, and submit callbacks are shared across both paths.
-Selectors can be disabled during a save, and individual options can be disabled
-when they do not apply. They also accept stable keys for host forms.
-Segmented controls can be disabled or intentionally start with no selected
-option, as in a set of install decisions that have not been made yet.
+| Library | Exports | Purpose |
+|---|---|---|
+| `package:zarvan_ui/zarvan_ui_base.dart` | `ZarvanUiComponents`, `ZarvanUiScope`, `ZarvanUiBuildContext` (`context.zarvanUi`), semantic enums & data classes | Theme-neutral component contracts without colors or platform assumptions. |
+| `package:zarvan_ui/zarvan_ui_desktop.dart` | `ZarvanDesktopApp`, `ZarvanDesktopComponents`, `ZarvanDesktopThemeData`, `ZarvanDesktopPalette` | Concrete desktop renderer, `ThemeMode.system` support, and dark/light palettes. |
+| `package:zarvan_ui/zarvan_ui.dart` | Both base and desktop libraries | Convenience barrel for apps using ZARVAN's default desktop appearance. |
 
-## Desktop theme
+## What's inside
 
-`ZarvanDesktopApp` installs the desktop renderer and follows system appearance
-by default; both light and dark palettes are provided. Set `themeMode` to pin
-an appearance. Apps can pass separate `ZarvanDesktopThemeData` values to adjust
-semantic color roles in one place.
+| Export | Kind | What it gives you |
+|---|---|---|
+| `ZarvanDesktopApp` | Root widget | Wraps `MaterialApp` with `ZarvanDesktopThemeData.dark` / `.light` (`ThemeMode.system` default) and installs `ZarvanDesktopComponents` in `ZarvanUiScope`. |
+| `ZarvanUiScope` / `context.zarvanUi` | Scope & extension | Provides the nearest `ZarvanUiComponents` renderer to descendant widgets (`ZarvanUiScope.of(context)` or `context.zarvanUi`). |
+| `ZarvanUiComponents` | Renderer contract | Methods for `button`, `iconButton`, `textField`, `select`, `toggle`, `switchControl`, `segmented`, `badge`, `surface`, `navigationItem`, `metadataRow`, `listRow`, `previewCard`, `emptyState`, `sectionHeader`, `breadcrumbs`, `progressIndicator`, and `divider`. |
+| `ZarvanActionVariant`, `ZarvanActionSize`, `ZarvanStatusTone` | Semantic enums | Variants (`primary`, `secondary`, `quiet`, `destructive`), sizes (`compact`, `regular`, `large`), and tones (`neutral`, `success`, `warning`, `danger`, `info`). |
+| `ZarvanOption<T>`, `ZarvanNavigationItem`, `ZarvanMetadataItem`, `ZarvanBreadcrumbItem` | Data classes | Value-carrying option descriptors (with optional `icon`, `tooltip`, `enabled`), navigation destinations, selectable inspector rows, and breadcrumbs. |
+| `ZarvanDesktopPalette`, `ZarvanDesktopThemeData` | Theme extension | Semantic colors (`canvas`, `panel`, `elevated`, `border`, `accent`, `accentHover`, `info`, `success`, `warning`, `danger`) resolved via `ZarvanDesktopPalette.of(context)`. |
+
+## Quick example
 
 ```dart
-const ZarvanDesktopApp(
-  title: 'ZARVAN Tool',
-  home: ToolHome(),
-  themeMode: ThemeMode.system,
-)
-```
+import 'package:flutter/material.dart';
+import 'package:zarvan_ui/zarvan_ui.dart';
 
-Within that app, `BuildContext.zarvanUi` exposes components by semantic role:
-
-```dart
-context.zarvanUi.badge(
-  label: 'Loaded',
-  tone: ZarvanStatusTone.success,
-  icon: Icons.verified,
+void main() => runApp(
+  const ZarvanDesktopApp(
+    title: 'ZARVAN Tool',
+    home: ToolHome(),
+    themeMode: ThemeMode.system,
+  ),
 );
+
+class ToolHome extends StatelessWidget {
+  const ToolHome({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final ui = context.zarvanUi;
+    final palette = ZarvanDesktopPalette.of(context);
+
+    return Scaffold(
+      body: Padding(
+        padding: const EdgeInsets.all(16),
+        child: ui.surface(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ui.sectionHeader(
+                title: 'Project status',
+                trailing: ui.badge(
+                  label: 'Loaded',
+                  tone: ZarvanStatusTone.success,
+                  icon: Icons.verified,
+                ),
+              ),
+              const SizedBox(height: 12),
+              ui.textField(
+                initialValue: 'Main Scene',
+                hintText: 'Scene title',
+                labelText: 'Display name',
+                onSubmitted: (value) {},
+              ),
+              const SizedBox(height: 12),
+              Divider(color: palette.border),
+              ui.button(
+                variant: ZarvanActionVariant.primary,
+                size: ZarvanActionSize.regular,
+                icon: Icons.folder_open,
+                onPressed: () {},
+                child: const Text('Open Project'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
 ```
 
-See the [package README](https://github.com/arashrasoulzadeh/zarvan/blob/main/packages/zarvan_ui/README.md) for setup and
-additional examples.
+## Caveats and best practices
+
+!!! warning "Pass `controller` OR `initialValue` to `textField`, never both"
+    `ZarvanUiComponents.textField` accepts either a `TextEditingController` (for long-lived search bars or editors) or `initialValue` (for compact schema-driven form fields), sharing `labelText`, `helperText`, `errorText`, `keyboardType`, `enabled`, and `onSubmitted`. Supplying both triggers standard Flutter form-field assertions.
+
+!!! tip "Use `ZarvanDesktopPalette.of(context)` instead of hardcoded colors"
+    Desktop components derive all surfaces, borders, and status tones from `ZarvanDesktopPalette` attached as a Material `ThemeExtension`. Pass custom `ZarvanDesktopThemeData` values to `ZarvanDesktopApp(theme: ..., lightTheme: ...)` to rebrand an entire tool in one place.
+
+!!! note "Custom renderers via `ZarvanUiScope`"
+    If you supply your own app root instead of `ZarvanDesktopApp`, wrap your subtree with `ZarvanUiScope(components: ..., child: ...)` implementing `ZarvanUiComponents`. When using `segmented`, pass `emptySelectionAllowed: true` if `value` starts as `null`.
+
+## Install
+
+Not on pub.dev yet (pre-1.0). Depend on it through git:
+
+```yaml
+dependencies:
+  zarvan_ui:
+    git:
+      url: https://github.com/arashrasoulzadeh/zarvan.git
+      path: packages/zarvan_ui
+      ref: main
+```
+
+## Next steps
+
+- See how Studio and its companion tools build on `zarvan_ui` in [Desktop apps & ZARVAN Studio](../desktop-apps.md).
+- Explore [`zarvan_studio`](zarvan_studio.md) and [`zarvan_studio_api`](zarvan_studio_api.md).
+- See [Source and README](../../packages/zarvan_ui/README.md) ([GitHub](https://github.com/arashrasoulzadeh/zarvan/blob/main/packages/zarvan_ui/README.md)) and [All packages](../packages.md).

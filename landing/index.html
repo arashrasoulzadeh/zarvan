@@ -1,366 +1,2375 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" dir="ltr">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>ZARVAN — A 2D game engine for understandable worlds</title>
-  <meta name="description" content="ZARVAN is a simulation-first, agent-native 2D game engine for Dart: deterministic ECS, Flutter shell, content as data.">
-  <meta property="og:title" content="ZARVAN — a 2D game engine for understandable worlds">
-  <meta property="og:description" content="Deterministic, JSON-serializable 2D worlds that developers and AI agents can both inspect, test and change.">
+  <title>ZARVAN — Where Worlds Begin · Agent-Native 2D Game Engine for Dart</title>
+  <meta name="description" content="ZARVAN is an agent-native, simulation-first 2D game engine built with Dart: deterministic ECS, Flutter shell, 115+ MCP/REST/CLI operations, visual Studio, and content as data.">
+  <meta property="og:title" content="ZARVAN — Where Worlds Begin">
+  <meta property="og:description" content="Deterministic, JSON-serializable 2D worlds that developers and AI agents can both inspect, test, and shape.">
   <meta property="og:image" content="https://meetarash.ir/zarvan/assets/header.png">
-  <meta name="theme-color" content="#0d0f13">
+  <meta name="theme-color" content="#090b0f">
   <link rel="icon" href="assets/favicon.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&family=Vazirmatn:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <style>
-    :root{--bg:#0d0f13;--bg2:#12151a;--card:#161a21;--line:rgba(200,166,106,.16);--ink:#ece8df;--muted:#a09d94;--gold:#c8a66a;--gold2:#e1c486;--blue:#6e8bb5;--r:16px}
-:root[data-theme=light]{--bg:#fbf9f4;--bg2:#f1ede3;--card:#fff;--line:rgba(23,25,29,.12);--ink:#17191d;--muted:#5f6268;--gold:#a17b38;--gold2:#7a5d2b}
-    :root[data-theme=light] header{background:rgba(251,249,244,.85)}
-    :root[data-theme=light] .term,:root[data-theme=light] .play{box-shadow:0 24px 50px rgba(52,44,29,.12)}
-    :root[data-theme=light] .term pre{color:#2a2d33}
-    :root[data-theme=light] .c{color:#8b8f97}:root[data-theme=light] .k{color:#b5601f}:root[data-theme=light] .t{color:#7a5d2b}:root[data-theme=light] .s{color:#3f7a2a}
-    :root[data-theme=light] .btn.primary,:root[data-theme=light] .picker button.on,:root[data-theme=light] .pill:hover{color:#fff!important}
-    :root[data-theme=light] .glow{opacity:.5}
-    .theme{background:none;border:1px solid var(--line);color:var(--ink);width:36px;height:36px;border-radius:50%;cursor:pointer;font-size:15px;line-height:1}
-    .theme:hover{border-color:var(--gold)}
-    .install{max-width:100%;flex-wrap:wrap}
-    .install .cmd{white-space:nowrap}
-    *{box-sizing:border-box}
-    html{scroll-behavior:smooth}
-    body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.65 Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
-    a{color:inherit;text-decoration:none}
-    code,pre{font-family:"JetBrains Mono",ui-monospace,Menlo,monospace}
-    .wrap{max-width:1180px;margin:0 auto;padding:0 28px}
-    .glow{position:absolute;inset:0 0 auto 0;height:720px;background:radial-gradient(60% 60% at 75% 0%,rgba(200,166,106,.16),transparent 70%),radial-gradient(45% 50% at 5% 20%,rgba(82,107,145,.18),transparent 70%);pointer-events:none;z-index:-1}
-    header{position:sticky;top:0;z-index:20;background:rgba(13,15,19,.8);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
-    .nav{height:68px;display:flex;align-items:center;justify-content:space-between}
-    .brand{display:flex;align-items:center;gap:11px;font-weight:800;letter-spacing:.16em;font-size:15px}
-    .brand img{width:30px;height:30px;border-radius:8px}
-    .links{display:flex;align-items:center;gap:26px;font-size:14px;color:var(--muted)}
-    .links a:hover{color:var(--ink)}
-    .pill{padding:9px 18px;border-radius:999px;border:1px solid var(--gold);color:var(--gold2)!important;font-weight:600}
-    .pill:hover{background:var(--gold);color:#101216!important}
-    .nav{gap:12px}.burger{display:none;background:none;border:1px solid var(--line);color:var(--ink);border-radius:10px;padding:7px 12px;font:600 13px Inter}
-    .hero{display:grid;grid-template-columns:1.05fr .95fr;gap:56px;align-items:center;padding:96px 0 84px}
-    .eyebrow{display:inline-flex;align-items:center;gap:8px;font-size:12px;font-weight:700;letter-spacing:.2em;text-transform:uppercase;color:var(--gold)}
-    .eyebrow:before{content:"";width:22px;height:1px;background:var(--gold)}
-    h1{font-size:clamp(40px,6vw,68px);line-height:1.02;letter-spacing:-.045em;font-weight:800;margin:18px 0 20px}
-    h1 em{font-style:normal;background:linear-gradient(100deg,var(--gold2),var(--gold) 45%,#d78f5a);-webkit-background-clip:text;background-clip:text;color:transparent}
-    .lead{font-size:19px;color:var(--muted);max-width:34em;margin:0 0 30px}
-    .btns{display:flex;flex-wrap:wrap;gap:12px}
-    .btn{display:inline-flex;align-items:center;gap:8px;padding:13px 24px;border-radius:999px;font-weight:700;font-size:15px;border:1px solid var(--line);transition:transform .15s,box-shadow .15s,background .15s}
-    .btn:hover{transform:translateY(-2px)}
-    .btn.primary{background:var(--gold);border-color:var(--gold);color:#101216}
-    .btn.primary:hover{background:var(--gold2);box-shadow:0 10px 28px rgba(200,166,106,.3)}
-    .btn.ghost:hover{border-color:var(--gold)}
-    .install{margin-top:28px;display:inline-flex;align-items:center;gap:12px;padding:11px 16px;border-radius:12px;background:var(--card);border:1px solid var(--line);font:500 13px "JetBrains Mono",monospace;color:var(--muted)}
-    .install b{color:var(--gold2);font-weight:500}
-    .term{background:var(--card);border:1px solid var(--line);border-radius:var(--r);box-shadow:0 30px 70px rgba(0,0,0,.45);overflow:hidden}
-    .term-bar{display:flex;align-items:center;gap:7px;padding:12px 16px;border-bottom:1px solid var(--line);background:var(--bg2)}
-    .term-bar i{width:10px;height:10px;border-radius:50%;background:#2b303a}
-    .term-bar span{margin-left:auto;font-size:12px;color:var(--muted)}
-    .term pre{margin:0;padding:22px 24px;font-size:12.5px;line-height:1.7;height:320px;overflow:auto;color:#d6d2c8}
-    .c{color:#6b7280}.k{color:#d78f5a}.t{color:var(--gold2)}.s{color:#9ec58a}
-    .tabs{display:flex;gap:6px;padding:12px 16px;border-top:1px solid var(--line);background:var(--bg2);flex-wrap:wrap}
-    .tabs button{border:1px solid transparent;background:none;color:var(--muted);padding:5px 10px;border-radius:999px;font:600 11.5px Inter;cursor:pointer}
-    .tabs button.on{background:rgba(200,166,106,.14);color:var(--gold2);border-color:var(--line)}
-    .proof{display:flex;flex-wrap:wrap;justify-content:space-between;gap:14px 28px;padding:22px 0;border-block:1px solid var(--line);color:var(--muted);font-size:14px}
-    .proof span:before{content:"◆";color:var(--gold);font-size:9px;margin-right:10px;vertical-align:2px}
-    section{padding:104px 0 0}
-    .head{max-width:46em;margin-bottom:44px}
-    h2{font-size:clamp(30px,4vw,46px);line-height:1.08;letter-spacing:-.035em;font-weight:800;margin:14px 0 14px}
-    .head p{color:var(--muted);font-size:17px;margin:0}
-    .play{display:grid;grid-template-columns:1.5fr 1fr;gap:0;background:var(--card);border:1px solid var(--line);border-radius:22px;overflow:hidden;box-shadow:0 30px 70px rgba(0,0,0,.4)}
-    .stage{background:#07080a;padding:22px;display:flex;align-items:center}
-    .stage{position:relative}
-    .stage .box{position:relative;width:100%}
-    .spin{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#101216;color:#a09d94;font:600 13px Inter,system-ui,sans-serif;border-radius:10px;transition:opacity .3s;z-index:2}
-    .spin.off{opacity:0;pointer-events:none}
-    .spin i{width:34px;height:34px;border-radius:50%;border:3px solid rgba(200,166,106,.2);border-top-color:#c8a66a;animation:sp .8s linear infinite}
-    @keyframes sp{to{transform:rotate(360deg)}}
-    .stage iframe{display:block;width:100%;aspect-ratio:5/3;border:0;border-radius:10px;background:#101216}
-    .side{padding:36px 34px;display:flex;flex-direction:column;justify-content:center}
-    .side h2{font-size:34px;margin-top:10px}
-    .side p{color:var(--muted);margin:0 0 20px}
-    .picker{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:18px}
-    .picker button{cursor:pointer;border:1px solid var(--line);background:none;color:var(--muted);border-radius:999px;padding:9px 16px;font:700 13px Inter;transition:all .15s}
-    .picker button:hover{border-color:var(--gold);color:var(--ink)}
-    .picker button.on{background:var(--gold);border-color:var(--gold);color:#101216}
-    .keys{font-size:13px;color:var(--muted);padding:12px 14px;border-radius:12px;background:var(--bg2);border:1px solid var(--line);margin-bottom:22px;min-height:46px}
-    .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
-    .card{padding:30px;background:var(--card);border:1px solid var(--line);border-radius:var(--r);transition:transform .2s,border-color .2s}
-    .card:hover{transform:translateY(-4px);border-color:rgba(200,166,106,.5)}
-    .idx{font-size:12px;font-weight:700;letter-spacing:.16em;color:var(--gold)}
-    .card h3{font-size:20px;letter-spacing:-.02em;margin:12px 0 8px}
-    .card p{color:var(--muted);font-size:15px;margin:0}
-    .steps{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;counter-reset:s}
-    .step{padding:26px 0 0;border-top:2px solid var(--gold)}
-    .step b{font-size:18px}.step p{color:var(--muted);margin:8px 0 0;font-size:15px}
-    .split{display:grid;grid-template-columns:1fr 1fr;gap:56px;align-items:center}
-    .split>div>p{color:var(--muted);font-size:17px}
-    .ex{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:26px 0}
-    .ex div{padding:16px 18px;border-radius:12px;background:var(--card);border:1px solid var(--line)}
-    .ex strong{display:block;color:var(--gold2);font-size:14px;margin-bottom:2px}
-    .ex span{font-size:13.5px;color:var(--muted);line-height:1.5;display:block}
-    .grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
-    .pkg{padding:24px;border-radius:var(--r);background:var(--card);border:1px solid var(--line)}
-    .pkg strong{display:block;font-size:17px}
-    .pkg code{display:block;color:var(--gold);font-size:12px;margin:8px 0}
-    .pkg span{color:var(--muted);font-size:14px}
-    .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
-    .link{display:block;padding:28px;border-radius:var(--r);background:var(--card);border:1px solid var(--line);transition:transform .2s,border-color .2s}
-    .link:hover{transform:translateY(-3px);border-color:var(--gold)}
-    .link strong{font-size:18px;display:block}.link span{color:var(--muted);font-size:15px}
-    .routes{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
-    .cta{margin-top:104px;padding:64px 40px;text-align:center;border-radius:26px;border:1px solid var(--line);background:radial-gradient(70% 140% at 50% 0%,rgba(200,166,106,.16),transparent 70%),var(--card)}
-    .cta h2{margin:0 0 12px}.cta p{color:var(--muted);margin:0 0 28px}
-    .cta .btns{justify-content:center}
-    footer{margin-top:84px;border-top:1px solid var(--line);padding:30px 0 44px;color:var(--muted);font-size:14px}
-    footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
-    footer a:hover{color:var(--ink)}
-    .reveal{opacity:0;transform:translateY(18px);transition:opacity .6s,transform .6s}
-    .reveal.in{opacity:1;transform:none}
-    @media(prefers-reduced-motion:reduce){.reveal{opacity:1;transform:none;transition:none}html{scroll-behavior:auto}}
-    @media(max-width:920px){
-      .hero,.play,.split{grid-template-columns:1fr}.hero{padding:60px 0}
-      .grid3,.steps,.grid4,.routes,.grid2{grid-template-columns:1fr 1fr}
-      .links{display:none}.burger{display:block}
-      .links.open{display:flex;position:absolute;top:68px;left:0;right:0;flex-direction:column;align-items:flex-start;padding:20px 28px;background:var(--bg);border-bottom:1px solid var(--line)}
-      section{padding-top:76px}.side{padding:28px}
+    :root {
+      --bg: #090b0f;
+      --bg-2: #0f1218;
+      --surface: #131720;
+      --surface-2: #181d28;
+      --surface-hover: #1d2331;
+      --ink: #f1ebdd;
+      --muted: #a19e95;
+      --dim: #73736d;
+      --gold: #c8a66a;
+      --gold-2: #e6cb92;
+      --gold-soft: rgba(200, 166, 106, .12);
+      --gold-glow: rgba(200, 166, 106, .28);
+      --blue: #526b91;
+      --blue-2: #84a8dc;
+      --blue-soft: rgba(82, 107, 145, .18);
+      --ok: #7bc996;
+      --line: rgba(200, 166, 106, .15);
+      --line-strong: rgba(200, 166, 106, .36);
+      --code-bg: #0d1016;
+      --code-bar: #12161f;
+      --code-ink: #ddd8cc;
+      --shadow: 0 28px 70px rgba(0, 0, 0, .52);
+      --shadow-sm: 0 12px 32px rgba(0, 0, 0, .32);
+      --r: 18px;
+      --r-sm: 12px;
+      --font-display: "Space Grotesk", Inter, system-ui, sans-serif;
+      --font-body: Inter, system-ui, -apple-system, sans-serif;
+      --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+      --font-fa: "Vazirmatn", system-ui, sans-serif;
     }
-    @media(max-width:600px){.wrap{padding:0 20px}.grid3,.steps,.grid4,.routes,.grid2,.ex{grid-template-columns:1fr}.stage{padding:12px}.cta{padding:44px 22px}}
+
+    :root[data-theme="light"] {
+      --bg: #fbf9f4;
+      --bg-2: #f3efe6;
+      --surface: #ffffff;
+      --surface-2: #f6f2e8;
+      --surface-hover: #efe9dc;
+      --ink: #15181e;
+      --muted: #575b64;
+      --dim: #7d8088;
+      --gold: #9a7432;
+      --gold-2: #75551e;
+      --gold-soft: rgba(154, 116, 50, .1);
+      --gold-glow: rgba(154, 116, 50, .2);
+      --blue: #415b82;
+      --blue-2: #2f496f;
+      --blue-soft: rgba(65, 91, 130, .12);
+      --ok: #2c7a4b;
+      --line: rgba(21, 24, 30, .11);
+      --line-strong: rgba(154, 116, 50, .42);
+      --code-bg: #12161f;
+      --code-bar: #171c27;
+      --code-ink: #e4dfd4;
+      --shadow: 0 24px 56px rgba(34, 28, 18, .12);
+      --shadow-sm: 0 10px 26px rgba(34, 28, 18, .08);
+    }
+
+    :root[lang="fa"] {
+      --font-display: var(--font-fa);
+      --font-body: var(--font-fa);
+    }
+    :root[lang="fa"] h1, :root[lang="fa"] h2, :root[lang="fa"] h3 { letter-spacing: 0; line-height: 1.25; }
+    :root[lang="fa"] .eyebrow { font-family: var(--font-fa); letter-spacing: 0; text-transform: none; font-size: 13px; }
+    :root[lang="fa"] .route-kicker, :root[lang="fa"] .foot-col h4, :root[lang="fa"] .step-kicker, :root[lang="fa"] .idx, :root[lang="fa"] .loop-num {
+      font-family: var(--font-fa);
+      letter-spacing: 0;
+      text-transform: none;
+    }
+    :root[lang="fa"] .astrolabe { right: auto; left: -130px; }
+    :root[lang="fa"] .tele-item { border-left: 0; border-right: 1px solid var(--line); padding: 6px 12px; }
+    :root[lang="fa"] .tele-item:first-child { border-right: 0; padding-right: 0; }
+    :root[lang="fa"] .side { border-left: 0; border-right: 1px solid var(--line); }
+    :root[lang="fa"] .term, :root[lang="fa"] .cli-row, :root[lang="fa"] code, :root[lang="fa"] pre { direction: ltr; text-align: left; }
+    :root[lang="fa"] .tabs { direction: rtl; }
+    :root[lang="fa"] .term-bar, :root[lang="fa"] .window-bar { direction: ltr; }
+    :root[lang="fa"] .pkg-top { direction: ltr; }
+    :root[lang="fa"] .llms-row > div { text-align: right; }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font: 400 16px/1.68 var(--font-body);
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+    a { color: inherit; text-decoration: none; }
+    code, pre, kbd { font-family: var(--font-mono); }
+    img { max-width: 100%; display: block; }
+    button { font-family: inherit; }
+
+    .wrap { max-width: 1220px; margin: 0 auto; padding: 0 28px; position: relative; }
+
+    /* Ambient cosmic backdrop */
+    .cosmos {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: -2;
+      background:
+        radial-gradient(58% 48% at 78% 0%, rgba(200, 166, 106, .13), transparent 70%),
+        radial-gradient(46% 42% at 8% 12%, rgba(82, 107, 145, .17), transparent 68%),
+        radial-gradient(40% 34% at 50% 96%, rgba(200, 166, 106, .06), transparent 70%);
+    }
+    :root[data-theme="light"] .cosmos {
+      background:
+        radial-gradient(58% 48% at 78% 0%, rgba(185, 143, 68, .14), transparent 70%),
+        radial-gradient(46% 42% at 8% 12%, rgba(82, 107, 145, .11), transparent 68%);
+    }
+    .grid-bg {
+      position: absolute;
+      inset: 0 0 auto 0;
+      height: 880px;
+      pointer-events: none;
+      z-index: -1;
+      background-image:
+        linear-gradient(to right, var(--line) 1px, transparent 1px),
+        linear-gradient(to bottom, var(--line) 1px, transparent 1px);
+      background-size: 64px 64px;
+      mask-image: radial-gradient(75% 75% at 50% 18%, #000 0%, transparent 78%);
+      -webkit-mask-image: radial-gradient(75% 75% at 50% 18%, #000 0%, transparent 78%);
+      opacity: .35;
+    }
+
+    /* Header */
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: rgba(9, 11, 15, .78);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border-bottom: 1px solid var(--line);
+    }
+    :root[data-theme="light"] header { background: rgba(251, 249, 244, .84); }
+    .nav {
+      height: 70px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 11px;
+      font-family: "Space Grotesk", Inter, system-ui, sans-serif;
+      font-weight: 700;
+      letter-spacing: .18em;
+      font-size: 15px;
+      white-space: nowrap;
+    }
+    .brand-mark {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      padding: 3px;
+      background: var(--surface);
+      border: 1px solid var(--line-strong);
+      display: grid;
+      place-items: center;
+      box-shadow: 0 0 20px rgba(200, 166, 106, .16);
+    }
+    .brand-mark img { width: 100%; height: 100%; object-fit: contain; border-radius: 6px; }
+    .brand-tag {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      letter-spacing: .04em;
+      color: var(--gold-2);
+      background: var(--gold-soft);
+      border: 1px solid var(--line);
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-weight: 500;
+    }
+    .links {
+      display: flex;
+      align-items: center;
+      gap: 22px;
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--muted);
+    }
+    .links a { transition: color .15s; white-space: nowrap; }
+    .links a:hover { color: var(--ink); }
+    .nav-right { display: flex; align-items: center; gap: 8px; }
+    .lang-toggle {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      direction: ltr;
+    }
+    .lang-toggle button {
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 4px 9px;
+      border-radius: 999px;
+      cursor: pointer;
+      line-height: 1.2;
+      transition: all .15s;
+    }
+    .lang-toggle button[data-lang="fa"] { font-family: var(--font-fa); }
+    .lang-toggle button:hover { color: var(--ink); }
+    .lang-toggle button.on {
+      background: var(--gold);
+      color: #0e1014;
+      font-weight: 700;
+    }
+    :root[data-theme="light"] .lang-toggle button.on { color: #fff; }
+    .pill {
+      padding: 8px 16px;
+      border-radius: 999px;
+      border: 1px solid var(--gold);
+      color: var(--gold-2) !important;
+      font-weight: 600;
+      font-size: 13.5px;
+      background: var(--gold-soft);
+      transition: all .16s;
+      white-space: nowrap;
+    }
+    .pill:hover {
+      background: var(--gold);
+      color: #0e1014 !important;
+      box-shadow: 0 6px 22px var(--gold-glow);
+    }
+    :root[data-theme="light"] .pill:hover { color: #fff !important; }
+    .theme {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      color: var(--ink);
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      font-size: 15px;
+      line-height: 1;
+      transition: border-color .15s, transform .15s;
+    }
+    .theme:hover { border-color: var(--gold); transform: rotate(20deg); }
+    .burger {
+      display: none;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      color: var(--ink);
+      border-radius: 10px;
+      padding: 7px 12px;
+      font: 600 13px var(--font-body);
+      cursor: pointer;
+    }
+
+    /* Typography & shared UI */
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      font-weight: 600;
+      letter-spacing: .16em;
+      text-transform: uppercase;
+      color: var(--gold-2);
+    }
+    .eyebrow::before {
+      content: "";
+      width: 18px;
+      height: 1px;
+      background: linear-gradient(90deg, var(--gold), transparent);
+    }
+    .eyebrow .fa-mark {
+      letter-spacing: 0;
+      font-family: var(--font-fa);
+      text-transform: none;
+      opacity: .78;
+      font-weight: 500;
+    }
+    h1, h2, h3 { font-family: var(--font-display); margin: 0; }
+    h1 {
+      font-size: clamp(40px, 5.4vw, 66px);
+      line-height: 1.03;
+      letter-spacing: -.04em;
+      font-weight: 700;
+      margin: 18px 0 20px;
+    }
+    h1 em {
+      font-style: normal;
+      background: linear-gradient(102deg, var(--gold-2) 0%, var(--gold) 52%, #d88f59 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+    h2 {
+      font-size: clamp(28px, 3.6vw, 44px);
+      line-height: 1.08;
+      letter-spacing: -.035em;
+      font-weight: 700;
+      margin: 12px 0 14px;
+    }
+    .lead {
+      font-size: 18px;
+      line-height: 1.7;
+      color: var(--muted);
+      max-width: 34em;
+      margin: 0 0 28px;
+    }
+    .head { max-width: 48em; margin-bottom: 42px; }
+    .head p { color: var(--muted); font-size: 17px; margin: 0; }
+    .head-row {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 24px;
+      flex-wrap: wrap;
+      margin-bottom: 36px;
+    }
+    .head-row .head { margin-bottom: 0; }
+
+    .btns { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 12px 22px;
+      border-radius: 999px;
+      font-weight: 600;
+      font-size: 14.5px;
+      border: 1px solid var(--line-strong);
+      background: var(--surface);
+      color: var(--ink);
+      cursor: pointer;
+      transition: transform .16s, box-shadow .16s, background .16s, border-color .16s;
+      white-space: nowrap;
+    }
+    .btn:hover { transform: translateY(-2px); border-color: var(--gold); }
+    .btn.primary {
+      background: linear-gradient(135deg, var(--gold-2), var(--gold));
+      border-color: transparent;
+      color: #0e1014;
+      font-weight: 700;
+    }
+    :root[data-theme="light"] .btn.primary {
+      background: linear-gradient(135deg, #ad8237, #8b6523);
+      color: #fff;
+    }
+    .btn.primary:hover { box-shadow: 0 12px 30px var(--gold-glow); }
+    .btn.ghost { background: transparent; border-color: var(--line); }
+    .btn.ghost:hover { background: var(--gold-soft); border-color: var(--gold); }
+    .btn.sm { padding: 8px 15px; font-size: 13px; }
+    .btns.compact { gap: 10px; }
+    .btns.compact .btn { padding: 10px 16px; font-size: 13.5px; }
+
+    section { padding: 108px 0 0; position: relative; }
+
+    /* Hero */
+    .hero-wrap { position: relative; overflow: hidden; }
+    .astrolabe {
+      position: absolute;
+      right: -130px;
+      top: -90px;
+      width: 680px;
+      height: 680px;
+      pointer-events: none;
+      opacity: .24;
+      z-index: -1;
+    }
+    :root[data-theme="light"] .astrolabe { opacity: .2; }
+    .astrolabe .orbit-slow { transform-origin: 340px 340px; animation: spin-cw 140s linear infinite; }
+    .astrolabe .orbit-rev { transform-origin: 340px 340px; animation: spin-ccw 100s linear infinite; }
+    @keyframes spin-cw { to { transform: rotate(360deg); } }
+    @keyframes spin-ccw { to { transform: rotate(-360deg); } }
+
+    .hero {
+      display: grid;
+      grid-template-columns: minmax(0, 1.04fr) minmax(0, .96fr);
+      gap: 48px;
+      align-items: center;
+      padding: 78px 0 68px;
+    }
+
+    /* CLI Quick-Start Widget */
+    .cli-box {
+      margin-top: 26px;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 12px 14px;
+      max-width: 530px;
+      box-shadow: var(--shadow-sm);
+    }
+    .cli-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 10px;
+      flex-wrap: wrap;
+    }
+    .cli-pills { display: flex; gap: 4px; flex-wrap: wrap; }
+    .cli-pills button {
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--muted);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: all .14s;
+    }
+    :root[lang="fa"] .cli-pills button { font-family: var(--font-fa); font-size: 12px; }
+    .cli-pills button:hover { color: var(--ink); }
+    .cli-pills button.on {
+      background: var(--gold-soft);
+      border-color: var(--line-strong);
+      color: var(--gold-2);
+    }
+    .cli-install-link {
+      font-size: 12px;
+      color: var(--gold-2);
+      text-decoration: underline;
+      text-underline-offset: 3px;
+      opacity: .85;
+    }
+    .cli-install-link:hover { opacity: 1; }
+    .cli-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: var(--code-bg);
+      border: 1px solid rgba(255, 255, 255, .07);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      color: var(--code-ink);
+    }
+    .cli-cmd { overflow-x: auto; white-space: nowrap; scrollbar-width: none; }
+    .cli-cmd::-webkit-scrollbar { display: none; }
+    .cli-cmd b { color: var(--gold-2); font-weight: 600; margin-right: 6px; }
+    .copy-btn {
+      flex-shrink: 0;
+      background: rgba(255, 255, 255, .06);
+      border: 1px solid rgba(255, 255, 255, .12);
+      color: #ddd8cc;
+      border-radius: 8px;
+      padding: 4px 10px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      cursor: pointer;
+      transition: all .14s;
+    }
+    :root[lang="fa"] .copy-btn { font-family: var(--font-fa); }
+    .copy-btn:hover { border-color: var(--gold); color: var(--gold-2); }
+    .copy-btn.done { border-color: var(--ok); color: var(--ok); }
+
+    /* Terminal / Code Window */
+    .term {
+      background: var(--code-bg);
+      border: 1px solid var(--line-strong);
+      border-radius: var(--r);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+      position: relative;
+    }
+    .term-bar {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      padding: 12px 16px;
+      border-bottom: 1px solid rgba(200, 166, 106, .14);
+      background: var(--code-bar);
+    }
+    .term-dots { display: flex; gap: 6px; }
+    .term-dots i { width: 10px; height: 10px; border-radius: 50%; background: #2c3340; display: block; }
+    .term-dots i:first-child { background: #6b4b3e; }
+    .term-dots i:nth-child(2) { background: #6c5b37; }
+    .term-dots i:nth-child(3) { background: #3b5848; }
+    .term-title {
+      margin-left: 8px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: #b7b3a8;
+    }
+    :root[lang="fa"] .term-title { font-family: var(--font-fa); }
+    .term-actions { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+    .term-badge {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      color: #e6cb92;
+      background: rgba(200, 166, 106, .12);
+      border: 1px solid rgba(200, 166, 106, .22);
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+    .term-prog {
+      height: 2px;
+      background: rgba(200, 166, 106, .12);
+      overflow: hidden;
+    }
+    .term-prog i {
+      display: block;
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--blue-2), var(--gold-2));
+      transition: width .12s linear;
+    }
+    .term pre {
+      margin: 0;
+      padding: 20px 22px;
+      font-size: 12.6px;
+      line-height: 1.72;
+      height: 312px;
+      overflow: auto;
+      color: var(--code-ink);
+    }
+    .term.compact pre { height: auto; min-height: 268px; max-height: 340px; }
+    .c { color: #717b8c; }
+    .k { color: #e29564; }
+    .t { color: #e6cb92; }
+    .s { color: #96cf9a; }
+    .p { color: #84a8dc; }
+    .tabs {
+      display: flex;
+      gap: 6px;
+      padding: 12px 14px;
+      border-top: 1px solid rgba(200, 166, 106, .14);
+      background: var(--code-bar);
+      flex-wrap: wrap;
+    }
+    .tabs button {
+      border: 1px solid transparent;
+      background: transparent;
+      color: #96989f;
+      padding: 5px 10px;
+      border-radius: 999px;
+      font: 500 11.5px var(--font-body);
+      cursor: pointer;
+      transition: all .14s;
+    }
+    .tabs button:hover { color: #f1ebdd; }
+    .tabs button.on {
+      background: rgba(200, 166, 106, .16);
+      color: #e6cb92;
+      border-color: rgba(200, 166, 106, .35);
+    }
+
+    /* Telemetry proof strip */
+    .telemetry {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 12px;
+      padding: 18px 0;
+      border-block: 1px solid var(--line);
+    }
+    .tele-item {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      padding: 6px 12px;
+      border-left: 1px solid var(--line);
+    }
+    .tele-item:first-child { border-left: 0; padding-left: 0; }
+    .tele-val {
+      font-family: var(--font-display);
+      font-weight: 700;
+      font-size: 16px;
+      color: var(--ink);
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+    .tele-val::before {
+      content: "◆";
+      color: var(--gold);
+      font-size: 8px;
+    }
+    .tele-sub { font-size: 12.5px; color: var(--muted); }
+
+    /* Live Playable Runtime Stage */
+    .play-shell {
+      background: var(--surface);
+      border: 1px solid var(--line-strong);
+      border-radius: 22px;
+      overflow: hidden;
+      box-shadow: var(--shadow);
+    }
+    .play-chrome {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 13px 20px;
+      background: var(--bg-2);
+      border-bottom: 1px solid var(--line);
+      flex-wrap: wrap;
+    }
+    .live-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--ink);
+      letter-spacing: .04em;
+    }
+    :root[lang="fa"] .live-pill { font-family: var(--font-fa); letter-spacing: 0; font-size: 12.5px; }
+    .live-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--ok);
+      box-shadow: 0 0 10px var(--ok);
+    }
+    .play-grid {
+      display: grid;
+      grid-template-columns: 1.55fr 1fr;
+      gap: 0;
+    }
+    .stage {
+      background: #07080b;
+      padding: 20px;
+      display: flex;
+      align-items: center;
+      position: relative;
+    }
+    .stage .box { position: relative; width: 100%; }
+    .spin {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      background: #0d1016;
+      color: #a19e95;
+      font: 600 13px var(--font-body);
+      border-radius: 12px;
+      transition: opacity .3s;
+      z-index: 2;
+    }
+    .spin.off { opacity: 0; pointer-events: none; }
+    .spin i {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      border: 3px solid rgba(200, 166, 106, .2);
+      border-top-color: var(--gold);
+      animation: sp .8s linear infinite;
+    }
+    @keyframes sp { to { transform: rotate(360deg); } }
+    .stage iframe {
+      display: block;
+      width: 100%;
+      aspect-ratio: 5 / 3;
+      border: 1px solid rgba(200, 166, 106, .18);
+      border-radius: 12px;
+      background: #101216;
+    }
+    .side {
+      padding: 34px 32px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      border-left: 1px solid var(--line);
+    }
+    .side h2 { font-size: 32px; margin-top: 10px; }
+    .side p { color: var(--muted); margin: 0 0 20px; font-size: 15px; }
+    .side code {
+      font-size: .88em;
+      color: var(--gold-2);
+      background: var(--gold-soft);
+      padding: 2px 6px;
+      border-radius: 5px;
+    }
+    .picker { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+    .picker button {
+      cursor: pointer;
+      border: 1px solid var(--line);
+      background: var(--bg-2);
+      color: var(--muted);
+      border-radius: 999px;
+      padding: 9px 16px;
+      font: 600 13px var(--font-body);
+      transition: all .15s;
+    }
+    .picker button:hover { border-color: var(--gold); color: var(--ink); }
+    .picker button.on {
+      background: var(--gold);
+      border-color: var(--gold);
+      color: #0e1014;
+      font-weight: 700;
+    }
+    :root[data-theme="light"] .picker button.on { color: #fff; }
+    .keys {
+      font-size: 13px;
+      color: var(--muted);
+      padding: 13px 15px;
+      border-radius: 12px;
+      background: var(--bg-2);
+      border: 1px solid var(--line);
+      margin-bottom: 22px;
+      min-height: 50px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+    .keys kbd {
+      background: var(--surface);
+      border: 1px solid var(--line-strong);
+      border-bottom-width: 2px;
+      border-radius: 6px;
+      padding: 2px 7px;
+      font-size: 11.5px;
+      color: var(--ink);
+      font-weight: 600;
+      direction: ltr;
+    }
+
+    /* Agent-Native Centerpiece */
+    .agent-deck {
+      display: grid;
+      grid-template-columns: minmax(0, .98fr) minmax(0, 1.02fr);
+      gap: 36px;
+      align-items: start;
+    }
+    .loop-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin: 24px 0 26px;
+    }
+    .loop-card {
+      padding: 16px 18px;
+      border-radius: 14px;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      transition: border-color .18s, transform .18s;
+    }
+    .loop-card:hover { border-color: var(--line-strong); transform: translateY(-2px); }
+    .loop-num {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--gold);
+      letter-spacing: .12em;
+    }
+    .loop-card strong {
+      display: block;
+      font-family: var(--font-display);
+      font-size: 16px;
+      margin: 4px 0 3px;
+      color: var(--ink);
+    }
+    .loop-card span { font-size: 13.5px; color: var(--muted); line-height: 1.55; display: block; }
+
+    .mode-switch {
+      display: inline-flex;
+      gap: 4px;
+      padding: 4px;
+      border-radius: 12px;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+    }
+    .mode-switch button {
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      padding: 8px 14px;
+      border-radius: 9px;
+      font: 600 13px var(--font-body);
+      cursor: pointer;
+      transition: all .15s;
+    }
+    .mode-switch button:hover { color: var(--ink); }
+    .mode-switch button.on {
+      background: var(--gold-soft);
+      color: var(--gold-2);
+      box-shadow: inset 0 0 0 1px var(--line-strong);
+    }
+    .agent-panel { display: none; }
+    .agent-panel.on { display: block; }
+
+    .op-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      padding: 14px 18px;
+      border-top: 1px solid rgba(200, 166, 106, .14);
+      background: var(--code-bar);
+      direction: ltr;
+    }
+    .op-chips span {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: #b7b3a8;
+      background: rgba(255, 255, 255, .04);
+      border: 1px solid rgba(255, 255, 255, .08);
+      padding: 3px 8px;
+      border-radius: 6px;
+    }
+    .llms-card {
+      background: var(--surface);
+      border: 1px solid var(--line-strong);
+      border-radius: var(--r);
+      padding: 24px;
+      box-shadow: var(--shadow-sm);
+    }
+    .llms-card h3 { font-size: 19px; margin-bottom: 8px; }
+    .llms-card p { margin: 0 0 18px; color: var(--muted); font-size: 14.5px; }
+    .llms-list { display: grid; gap: 10px; }
+    .llms-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 14px;
+      border-radius: 12px;
+      background: var(--bg-2);
+      border: 1px solid var(--line);
+      flex-wrap: wrap;
+    }
+    .llms-row a { font-family: var(--font-mono); font-size: 13px; color: var(--gold-2); font-weight: 600; direction: ltr; display: inline-block; }
+    .llms-row a:hover { text-decoration: underline; }
+    .llms-row small { display: block; color: var(--muted); font-size: 12.5px; }
+    .llms-row .copy-btn {
+      background: var(--surface);
+      border-color: var(--line-strong);
+      color: var(--ink);
+    }
+    .llms-row .copy-btn:hover { border-color: var(--gold); color: var(--gold-2); }
+    .llms-row .copy-btn.done { border-color: var(--ok); color: var(--ok); }
+
+    /* Engine Bento + Frame Loop */
+    .bento {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+    }
+    .card {
+      padding: 28px;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--r);
+      transition: transform .2s, border-color .2s, box-shadow .2s;
+      position: relative;
+      overflow: hidden;
+    }
+    .card::before {
+      content: "";
+      position: absolute;
+      inset: 0 0 auto 0;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, var(--line-strong), transparent);
+      opacity: 0;
+      transition: opacity .2s;
+    }
+    .card:hover {
+      transform: translateY(-4px);
+      border-color: var(--line-strong);
+      box-shadow: var(--shadow-sm);
+    }
+    .card:hover::before { opacity: 1; }
+    .idx {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      font-weight: 600;
+      letter-spacing: .14em;
+      color: var(--gold);
+    }
+    .card h3 { font-size: 21px; letter-spacing: -.02em; margin: 12px 0 8px; }
+    .card p { color: var(--muted); font-size: 15px; margin: 0; }
+
+    .frame-pipe {
+      margin-top: 18px;
+      padding: 28px;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--r);
+    }
+    .pipe-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 22px;
+      flex-wrap: wrap;
+    }
+    .pipe-head strong { font-family: var(--font-display); font-size: 18px; }
+    .pipe-head span { font-size: 13.5px; color: var(--muted); }
+    .steps {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 18px;
+    }
+    .step {
+      padding: 20px;
+      border-radius: 14px;
+      background: var(--bg-2);
+      border: 1px solid var(--line);
+      position: relative;
+    }
+    .step-kicker {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--gold-2);
+      font-weight: 600;
+      letter-spacing: .1em;
+      text-transform: uppercase;
+    }
+    .step b { display: block; font-family: var(--font-display); font-size: 19px; margin: 6px 0 6px; }
+    .step p { color: var(--muted); margin: 0; font-size: 14.5px; }
+    .step code { color: var(--gold-2); font-size: .9em; }
+
+    /* Studio Spotlight */
+    .studio-grid {
+      display: grid;
+      grid-template-columns: 1.18fr .82fr;
+      gap: 36px;
+      align-items: center;
+    }
+    .window-frame {
+      background: var(--surface);
+      border: 1px solid var(--line-strong);
+      border-radius: 20px;
+      overflow: hidden;
+      box-shadow: var(--shadow);
+    }
+    .window-bar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 11px 16px;
+      background: var(--bg-2);
+      border-bottom: 1px solid var(--line);
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .window-bar .os-tag {
+      margin-left: auto;
+      font-size: 11px;
+      color: var(--gold-2);
+      background: var(--gold-soft);
+      padding: 2px 8px;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+    }
+    .window-frame img { width: 100%; height: auto; display: block; }
+    .studio-list { display: grid; gap: 12px; margin: 22px 0 26px; }
+    .studio-item {
+      padding: 16px 18px;
+      border-radius: 14px;
+      background: var(--surface);
+      border: 1px solid var(--line);
+    }
+    .studio-item strong {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-family: var(--font-display);
+      font-size: 16px;
+      margin-bottom: 4px;
+    }
+    .studio-item strong em {
+      font-style: normal;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--gold-2);
+      direction: ltr;
+    }
+    .studio-item p { margin: 0; font-size: 14px; color: var(--muted); }
+
+    /* 19-Package Explorer */
+    .pkg-filters {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 24px;
+    }
+    .pkg-filters button {
+      cursor: pointer;
+      border: 1px solid var(--line);
+      background: var(--surface);
+      color: var(--muted);
+      border-radius: 999px;
+      padding: 8px 15px;
+      font: 600 13px var(--font-body);
+      transition: all .15s;
+    }
+    .pkg-filters button:hover { border-color: var(--gold); color: var(--ink); }
+    .pkg-filters button.on {
+      background: var(--gold);
+      border-color: var(--gold);
+      color: #0e1014;
+      font-weight: 700;
+    }
+    :root[data-theme="light"] .pkg-filters button.on { color: #fff; }
+    .pkg-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 13px;
+    }
+    .pkg-card {
+      display: flex;
+      flex-direction: column;
+      padding: 18px 20px;
+      border-radius: 15px;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      transition: transform .18s, border-color .18s, background .18s;
+    }
+    .pkg-card:hover {
+      transform: translateY(-3px);
+      border-color: var(--line-strong);
+      background: var(--surface-hover);
+    }
+    .pkg-card.hide { display: none; }
+    .pkg-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .pkg-name {
+      font-family: var(--font-mono);
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--ink);
+    }
+    .rt {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: .04em;
+      padding: 2px 7px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+    .rt.dart {
+      color: var(--blue-2);
+      background: var(--blue-soft);
+      border: 1px solid rgba(132, 168, 220, .25);
+    }
+    .rt.flutter {
+      color: var(--gold-2);
+      background: var(--gold-soft);
+      border: 1px solid var(--line-strong);
+    }
+    .pkg-desc { font-size: 13.5px; color: var(--muted); line-height: 1.55; flex: 1; }
+    .pkg-more {
+      margin-top: 12px;
+      font-size: 12px;
+      font-family: var(--font-mono);
+      color: var(--gold-2);
+      opacity: .8;
+    }
+    :root[lang="fa"] .pkg-more { font-family: var(--font-fa); }
+    .pkg-card:hover .pkg-more { opacity: 1; }
+
+    /* Benchmarks */
+    .bench-grid {
+      display: grid;
+      grid-template-columns: .92fr 1.08fr;
+      gap: 28px;
+      align-items: stretch;
+    }
+    .metrics-col { display: grid; gap: 14px; }
+    .metric {
+      padding: 22px 24px;
+      border-radius: var(--r);
+      background: var(--surface);
+      border: 1px solid var(--line);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 18px;
+    }
+    .metric-val {
+      font-family: var(--font-display);
+      font-size: clamp(24px, 2.6vw, 32px);
+      font-weight: 700;
+      letter-spacing: -.03em;
+      color: var(--gold-2);
+      white-space: nowrap;
+      flex-shrink: 0;
+      direction: ltr;
+    }
+    .metric-label { flex: 1; min-width: 0; }
+    .metric-label strong { display: block; font-size: 15px; color: var(--ink); }
+    .metric-label span { font-size: 13.5px; color: var(--muted); }
+    .bench-visual {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--r);
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 14px;
+    }
+    .bench-visual img {
+      border-radius: 12px;
+      border: 1px solid var(--line);
+      width: 100%;
+    }
+    .bench-cap {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      flex-wrap: wrap;
+      font-size: 13.5px;
+      color: var(--muted);
+    }
+
+    /* Routes & CTA */
+    .routes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+    .route-card {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 26px 24px;
+      border-radius: var(--r);
+      background: var(--surface);
+      border: 1px solid var(--line);
+      transition: transform .2s, border-color .2s, box-shadow .2s;
+    }
+    .route-card:hover {
+      transform: translateY(-4px);
+      border-color: var(--gold);
+      box-shadow: var(--shadow-sm);
+    }
+    .route-kicker {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      letter-spacing: .14em;
+      text-transform: uppercase;
+      color: var(--gold);
+      margin-bottom: 10px;
+    }
+    .route-card strong {
+      font-family: var(--font-display);
+      font-size: 20px;
+      display: block;
+      margin-bottom: 6px;
+    }
+    .route-card span { color: var(--muted); font-size: 14.5px; }
+
+    .cta {
+      margin-top: 92px;
+      padding: 68px 40px;
+      text-align: center;
+      border-radius: 26px;
+      border: 1px solid var(--line-strong);
+      background:
+        radial-gradient(65% 120% at 50% 0%, rgba(200, 166, 106, .18), transparent 70%),
+        radial-gradient(50% 100% at 50% 100%, rgba(82, 107, 145, .14), transparent 70%),
+        var(--surface);
+      position: relative;
+      overflow: hidden;
+    }
+    .cta-logo {
+      width: 54px;
+      height: 54px;
+      margin: 0 auto 18px;
+      border-radius: 14px;
+      padding: 6px;
+      background: var(--bg);
+      border: 1px solid var(--line-strong);
+      box-shadow: 0 0 32px rgba(200, 166, 106, .22);
+    }
+    .cta h2 { margin: 0 0 12px; }
+    .cta p { color: var(--muted); margin: 0 auto 28px; max-width: 34em; font-size: 17px; }
+    .cta .btns { justify-content: center; }
+
+    /* Footer */
+    footer {
+      margin-top: 84px;
+      border-top: 1px solid var(--line);
+      padding: 46px 0 54px;
+      color: var(--muted);
+      font-size: 14px;
+    }
+    .foot-grid {
+      display: grid;
+      grid-template-columns: 1.5fr 1fr 1fr 1fr;
+      gap: 32px;
+      margin-bottom: 36px;
+    }
+    .foot-brand p { margin: 12px 0 0; max-width: 28em; font-size: 14px; color: var(--muted); }
+    .foot-col h4 {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      letter-spacing: .14em;
+      text-transform: uppercase;
+      color: var(--gold-2);
+      margin: 0 0 12px;
+    }
+    .foot-col a { display: block; padding: 4px 0; color: var(--muted); transition: color .14s; }
+    .foot-col a:hover { color: var(--ink); }
+    .foot-bottom {
+      padding-top: 22px;
+      border-top: 1px solid var(--line);
+      display: flex;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+      font-size: 13px;
+    }
+
+    /* Scroll reveal */
+    .reveal { opacity: 0; transform: translateY(18px); transition: opacity .55s ease, transform .55s ease; }
+    .reveal.in { opacity: 1; transform: none; }
+
+    @media (prefers-reduced-motion: reduce) {
+      .reveal { opacity: 1; transform: none; transition: none; }
+      .astrolabe .orbit-slow, .astrolabe .orbit-rev { animation: none; }
+      html { scroll-behavior: auto; }
+    }
+
+    @media (max-width: 1020px) {
+      .hero, .play-grid, .agent-deck, .studio-grid, .bench-grid { grid-template-columns: 1fr; }
+      .side, :root[lang="fa"] .side { border-left: 0; border-right: 0; border-top: 1px solid var(--line); padding: 28px; }
+      .telemetry { grid-template-columns: repeat(3, 1fr); }
+      .tele-item:nth-child(4), :root[lang="fa"] .tele-item:nth-child(4) { border-left: 0; border-right: 0; padding-left: 0; padding-right: 0; }
+      .bento, .steps { grid-template-columns: 1fr 1fr; }
+      .pkg-grid { grid-template-columns: repeat(2, 1fr); }
+      .routes, .foot-grid { grid-template-columns: 1fr 1fr; }
+      .links { display: none; }
+      .burger { display: block; }
+      .links.open {
+        display: flex;
+        position: absolute;
+        top: 70px;
+        left: 0;
+        right: 0;
+        flex-direction: column;
+        align-items: flex-start;
+        padding: 20px 28px 24px;
+        background: var(--bg);
+        border-bottom: 1px solid var(--line);
+        box-shadow: var(--shadow);
+      }
+      .hero { padding: 54px 0 48px; }
+      section { padding-top: 76px; }
+    }
+
+    @media (max-width: 640px) {
+      .wrap { padding: 0 18px; }
+      .telemetry, .bento, .steps, .loop-grid, .pkg-grid, .routes, .foot-grid { grid-template-columns: 1fr; }
+      .tele-item, :root[lang="fa"] .tele-item { border-left: 0; border-right: 0; padding: 8px 0; border-top: 1px solid var(--line); }
+      .tele-item:first-child { border-top: 0; }
+      .stage { padding: 12px; }
+      .cta { padding: 44px 20px; }
+      .metric { flex-wrap: wrap; }
+      .brand-tag { display: none; }
+    }
   </style>
 </head>
 <body>
-  <div class="glow"></div>
+  <div class="cosmos" aria-hidden="true"></div>
+
   <header>
     <div class="wrap nav">
-      <a class="brand" href="#top"><img src="assets/logo.png" alt=""> ZARVAN</a>
+      <a class="brand" href="#top">
+        <span class="brand-mark"><img src="assets/logo.png" alt=""></span>
+        ZARVAN
+        <span class="brand-tag">2D · Dart</span>
+      </a>
       <nav class="links" id="links" aria-label="Primary">
-        <a href="#play">Play</a><a href="#engine">Engine</a><a href="#agents">Agents</a><a href="#packages">Packages</a><a href="showcase/">Showcase</a>
-        <a class="pill" href="getting-started/">Documentation</a>
+        <a href="#play" data-i18n="nav.play">Play</a>
+        <a href="#agents" data-i18n="nav.agents">Agents</a>
+        <a href="#engine" data-i18n="nav.engine">Engine</a>
+        <a href="#studio" data-i18n="nav.studio">Studio</a>
+        <a href="#packages" data-i18n="nav.packages">Packages</a>
+        <a href="showcase/" data-href-en="showcase/" data-href-fa="fa/showcase/" data-i18n="nav.showcase">Showcase</a>
+        <a class="pill" href="getting-started/" data-href-en="getting-started/" data-href-fa="fa/getting-started/" data-i18n="nav.docs">Documentation</a>
       </nav>
-      <button class="theme" id="theme" aria-label="Toggle light and dark theme">◐</button>
-      <button class="burger" id="burger" aria-label="Toggle navigation">Menu</button>
+      <div class="nav-right">
+        <div class="lang-toggle" id="lang-toggle" role="group" aria-label="Language switcher">
+          <button type="button" data-lang="en" class="on">EN</button>
+          <button type="button" data-lang="fa">فا</button>
+        </div>
+        <button class="theme" id="theme" aria-label="Toggle light and dark theme" title="Toggle light and dark theme">◐</button>
+        <button class="burger" id="burger" aria-label="Toggle navigation" data-i18n="nav.menu">Menu</button>
+      </div>
     </div>
   </header>
 
   <main id="top">
-    <div class="wrap hero">
-      <div>
-        <span class="eyebrow">Dart · 2D · Simulation-first</span>
-        <h1>Games that stay <em>understandable.</em></h1>
-        <p class="lead">ZARVAN is a small, deterministic 2D engine. Worlds are plain data that developers and AI agents can inspect, test and change — rendered by Flutter on Android, iOS and the web.</p>
-        <div class="btns">
-          <a class="btn primary" href="getting-started/">Start building →</a>
-          <a class="btn ghost" href="#play">Play the demos</a>
-          <a class="btn ghost" href="https://github.com/arashrasoulzadeh/zarvan">GitHub ↗</a>
+    <div class="hero-wrap">
+      <div class="grid-bg" aria-hidden="true"></div>
+      <svg class="astrolabe" viewBox="0 0 680 680" fill="none" aria-hidden="true">
+        <g class="orbit-slow" stroke="currentColor" stroke-width="1">
+          <circle cx="340" cy="340" r="315" stroke="#c8a66a" stroke-opacity=".45" stroke-dasharray="3 9"/>
+          <circle cx="340" cy="340" r="258" stroke="#526b91" stroke-opacity=".5"/>
+          <circle cx="340" cy="340" r="196" stroke="#c8a66a" stroke-opacity=".6"/>
+          <rect x="202" y="202" width="276" height="276" transform="rotate(45 340 340)" stroke="#c8a66a" stroke-opacity=".35"/>
+          <line x1="340" y1="12" x2="340" y2="668" stroke="#c8a66a" stroke-opacity=".28"/>
+          <line x1="12" y1="340" x2="668" y2="340" stroke="#c8a66a" stroke-opacity=".28"/>
+        </g>
+        <g class="orbit-rev">
+          <circle cx="340" cy="340" r="132" stroke="#e6cb92" stroke-opacity=".55" stroke-dasharray="2 6"/>
+          <circle cx="340" cy="82" r="5" fill="#e6cb92"/>
+          <circle cx="598" cy="340" r="4" fill="#84a8dc"/>
+          <circle cx="340" cy="598" r="5" fill="#e6cb92"/>
+          <circle cx="82" cy="340" r="4" fill="#84a8dc"/>
+          <path d="M340 278 L354 326 L402 340 L354 354 L340 402 L326 354 L278 340 L326 326 Z" fill="#c8a66a" fill-opacity=".22" stroke="#e6cb92" stroke-opacity=".65"/>
+        </g>
+      </svg>
+
+      <div class="wrap hero">
+        <div>
+          <span class="eyebrow" data-i18n-html="hero.eyebrow">Where Worlds Begin · <span class="fa-mark">زروان</span></span>
+          <h1 data-i18n-html="hero.title">The <em>agent-native</em> 2D game engine for Dart.</h1>
+          <p class="lead" data-i18n="hero.lead">Build deterministic 2D worlds as plain JSON data that both developers and AI agents can inspect, test, replay, and author — rendered by Flutter on Android, iOS, Web, and Desktop.</p>
+          <div class="btns">
+            <a class="btn primary" href="getting-started/" data-href-en="getting-started/" data-href-fa="fa/getting-started/" data-i18n="hero.ctaStart">Start building →</a>
+            <a class="btn ghost" href="#play" data-i18n="hero.ctaPlay">Play live engine</a>
+            <a class="btn ghost" href="https://github.com/arashrasoulzadeh/zarvan" data-i18n="hero.ctaGithub">GitHub ↗</a>
+          </div>
+
+          <div class="cli-box">
+            <div class="cli-top">
+              <div class="cli-pills" id="cli-pills" role="tablist" aria-label="Starter templates">
+                <button class="on" data-cmd="zarvan create my_game" data-i18n="cli.platformer">platformer</button>
+                <button data-cmd="zarvan create my_topdown --template topdown_game" data-i18n="cli.topdown">top-down</button>
+                <button data-cmd="zarvan create my_war --template strategy_game" data-i18n="cli.strategy">strategy</button>
+                <button data-cmd="zarvan create my_idle --template idle_game" data-i18n="cli.idle">idle</button>
+              </div>
+              <a class="cli-install-link" href="getting-started/" data-href-en="getting-started/" data-href-fa="fa/getting-started/" data-i18n="cli.install">install CLI →</a>
+            </div>
+            <div class="cli-row">
+              <span class="cli-cmd"><b>$</b><span id="cli-text">zarvan create my_game</span></span>
+              <button class="copy-btn" id="cli-copy" type="button" data-i18n="common.copy">Copy</button>
+            </div>
+          </div>
         </div>
-        <div class="install"><span class="cmd"><b>$</b> zarvan create my_game</span><a href="getting-started/" style="text-decoration:underline;opacity:.75">install the CLI →</a></div>
-      </div>
-      <div class="term" aria-live="polite">
-        <div class="term-bar"><i></i><i></i><i></i><span id="ex-name">Spawn a world</span></div>
-        <pre id="ex-code"></pre>
-        <div class="tabs" id="ex-tabs"></div>
+
+        <div class="term" id="hero-term" aria-live="polite">
+          <div class="term-bar">
+            <div class="term-dots"><i></i><i></i><i></i></div>
+            <span class="term-title" id="ex-name">Hero + health bar</span>
+            <div class="term-actions">
+              <span class="term-badge">Dart</span>
+              <button class="copy-btn" id="ex-copy" type="button" data-i18n="common.copy">Copy</button>
+            </div>
+          </div>
+          <div class="term-prog"><i id="ex-prog"></i></div>
+          <pre id="ex-code"></pre>
+          <div class="tabs" id="ex-tabs"></div>
+        </div>
       </div>
     </div>
 
-    <div class="wrap"><div class="proof"><span>Pure Dart core</span><span>Fixed-timestep worlds</span><span>JSON world state</span><span>Android · iOS · Web</span><span>Agent-ready API</span></div></div>
-
-    <section id="play"><div class="wrap">
-      <div class="play reveal">
-        <div class="stage"><div class="box"><div class="spin" id="spin"><i></i>Loading game…</div><iframe id="game" title="Live ZARVAN demo" src="showcase/app/?demo=pong" loading="lazy" allow="autoplay"></iframe></div></div>
-        <div class="side">
-          <span class="eyebrow">Live runtime</span>
-          <h2>Play the real engine.</h2>
-          <p>Three tiny games with rules, input, collision and a win/lose loop — running on the same <code>zarvan_core</code> + <code>zarvan_flutter</code> you install. Click the game, then use the keyboard.</p>
-          <div class="picker" id="picker"></div>
-          <div class="keys" id="keys"></div>
-          <div class="btns"><a class="btn ghost" id="full" href="showcase/app/?demo=pong">Open full screen ↗</a><a class="btn ghost" href="showcase/">All showcases</a></div>
+    <div class="wrap">
+      <div class="telemetry">
+        <div class="tele-item">
+          <span class="tele-val" data-i18n="tele.1v">Pure Dart core</span>
+          <span class="tele-sub" data-i18n="tele.1s">Zero Flutter in simulation</span>
+        </div>
+        <div class="tele-item">
+          <span class="tele-val" data-i18n="tele.2v">19 packages</span>
+          <span class="tele-sub" data-i18n="tele.2s">Strict one-way dependency DAG</span>
+        </div>
+        <div class="tele-item">
+          <span class="tele-val" data-i18n="tele.3v">115+ operations</span>
+          <span class="tele-sub" data-i18n="tele.3s">1:1 across MCP, REST, RPC &amp; CLI</span>
+        </div>
+        <div class="tele-item">
+          <span class="tele-val" data-i18n="tele.4v">Deterministic ECS</span>
+          <span class="tele-sub" data-i18n="tele.4s">Fixed step, seeded RNG &amp; replays</span>
+        </div>
+        <div class="tele-item">
+          <span class="tele-val" data-i18n="tele.5v">Visual Studio</span>
+          <span class="tele-sub" data-i18n="tele.5s">Level, Graph, DB &amp; Asset tools</span>
         </div>
       </div>
-    </div></section>
+    </div>
 
-    <section id="engine"><div class="wrap">
-      <div class="head reveal"><span class="eyebrow">The engine</span><h2>Everything starts with the world.</h2><p>Simulation, rendering and genre systems are separate layers, so the core stays portable, fast and testable.</p></div>
-      <div class="grid3">
-        <article class="card reveal"><span class="idx">01 / CORE</span><h3>Deterministic simulation</h3><p>Fixed timesteps, seeded randomness, ECS and headless tests. Run the exact same world on a phone, a server or CI.</p></article>
-        <article class="card reveal"><span class="idx">02 / SHELL</span><h3>Flutter at the edge</h3><p>Rendering, input, audio, camera and platform services live in a thin shell. Gameplay never depends on Flutter.</p></article>
-        <article class="card reveal"><span class="idx">03 / DATA</span><h3>Content as data</h3><p>Serialize worlds to JSON, author levels and dialogue as data, and keep each genre in a focused package.</p></article>
-      </div>
-    </div></section>
-
-    <section><div class="wrap">
-      <div class="head reveal"><span class="eyebrow">A frame in three steps</span><h2>Simple enough to reason about.</h2><p>The loop is visible: every tick has a clear boundary between input, simulation and presentation.</p></div>
-      <div class="steps">
-        <div class="step reveal"><b>01 · Observe</b><p>Read input, commands or an agent <code>WorldView</code> — without changing authority.</p></div>
-        <div class="step reveal"><b>02 · Simulate</b><p>Advance ordered systems with a fixed timestep and deterministic rules.</p></div>
-        <div class="step reveal"><b>03 · Present</b><p>Let Flutter render the resulting world and wire up platform services.</p></div>
-      </div>
-    </div></section>
-
-    <section id="agents"><div class="wrap split">
-      <div class="reveal">
-        <span class="eyebrow">Agent-native by design</span>
-        <h2>Let agents play without giving up authority.</h2>
-        <p>Agents observe a read-only view and propose actions. The engine validates and applies them. State can be logged, replayed, evaluated and patched as ordinary JSON — over MCP or HTTP. The shared operation registry also exposes project authoring, upgrades and release builds through MCP, REST and the CLI.</p>
-        <div class="ex">
-          <div><strong>Observe</strong><span>Compact WorldView, no mutation.</span></div>
-          <div><strong>Act</strong><span>Move, attack, build — via the operation registry.</span></div>
-          <div><strong>Evaluate</strong><span>Replay the same JSON in CI or a benchmark.</span></div>
-          <div><strong>Author</strong><span>Patch levels, dialogue and entities as data.</span></div>
+    <!-- Live Playable Runtime -->
+    <section id="play">
+      <div class="wrap">
+        <div class="play-shell reveal">
+          <div class="play-chrome">
+            <span class="live-pill"><span class="live-dot"></span> <span data-i18n="play.bar">LIVE FLUTTER WEB RUNTIME · 60 HZ FIXED STEP</span></span>
+            <div class="btns">
+              <a class="btn ghost sm" id="full" href="showcase/app/?demo=pong" data-i18n="play.fullscreen">Open full screen ↗</a>
+              <a class="btn ghost sm" href="showcase/" data-href-en="showcase/" data-href-fa="fa/showcase/" data-i18n="play.all">All showcases</a>
+            </div>
+          </div>
+          <div class="play-grid">
+            <div class="stage">
+              <div class="box">
+                <div class="spin" id="spin"><i></i><span data-i18n="play.loading">Loading real ZARVAN runtime…</span></div>
+                <iframe id="game" title="Live ZARVAN demo" src="showcase/app/?demo=pong" loading="lazy" allow="autoplay"></iframe>
+              </div>
+            </div>
+            <div class="side">
+              <span class="eyebrow" data-i18n="play.eyebrow">Live runtime</span>
+              <h2 data-i18n="play.title">Play the real engine.</h2>
+              <p data-i18n-html="play.desc">Real playable games compiled with the same <code>zarvan_core</code> + <code>zarvan_flutter</code> packages you install — complete with input, collision, rules, and scene transitions. Click the canvas, then play.</p>
+              <div class="picker" id="picker" role="tablist" aria-label="Choose a live game demo"></div>
+              <div class="keys" id="keys"></div>
+              <p style="font-size:13px;margin:0;color:var(--dim)" data-i18n-html="play.note">Powered by <code>ViewportConfig.fittingWorld(800, 480)</code> and deterministic <code>FixedStepper</code> updates.</p>
+            </div>
+          </div>
         </div>
-        <a class="btn ghost" href="agents/">Explore the agent hub →</a>
-        <a class="btn ghost" href="https://github.com/arashrasoulzadeh/zarvan/blob/main/FOR_AGENTS.MD">Repository map for coding agents ↗</a>
       </div>
-      <div class="term reveal">
-        <div class="term-bar"><i></i><i></i><i></i><span>one tick, one inspectable snapshot</span></div>
+    </section>
+
+    <!-- AI-First Centerpiece -->
+    <section id="agents">
+      <div class="wrap">
+        <div class="agent-deck">
+          <div class="reveal">
+            <span class="eyebrow" data-i18n="agents.eyebrow">Agent-native by design</span>
+            <h2 data-i18n="agents.title">Built for humans and AI agents from tick zero.</h2>
+            <p class="lead" style="font-size:16.5px;margin:14px 0 0" data-i18n="agents.lead">Whether an agent is playing an NPC inside the world or authoring levels, assets, and code over MCP — ZARVAN gives it typed schemas, read-only observations, dry-run diffs, and deterministic replays without giving up engine authority.</p>
+
+            <div class="loop-grid">
+              <div class="loop-card">
+                <span class="loop-num" data-i18n="agents.l1n">01 / OBSERVE</span>
+                <strong data-i18n="agents.l1t">Compact WorldView</strong>
+                <span data-i18n="agents.l1d">Inspect JSON snapshots, fog-filtered state, or project trees without mutating authority.</span>
+              </div>
+              <div class="loop-card">
+                <span class="loop-num" data-i18n="agents.l2n">02 / VALIDATE</span>
+                <strong data-i18n="agents.l2t">Schema &amp; dry-run</strong>
+                <span data-i18n-html="agents.l2d">Check patches with <code>dryRun: true</code>, <code>level.validate</code>, and diff previews before writes.</span>
+              </div>
+              <div class="loop-card">
+                <span class="loop-num" data-i18n="agents.l3n">03 / ACT</span>
+                <strong data-i18n="agents.l3t">115+ typed ops</strong>
+                <span data-i18n="agents.l3d">Drive worlds or author files identically via MCP, HTTP REST, JSON-RPC, or CLI.</span>
+              </div>
+              <div class="loop-card">
+                <span class="loop-num" data-i18n="agents.l4n">04 / REPLAY</span>
+                <strong data-i18n="agents.l4t">Seeded chronicles</strong>
+                <span data-i18n="agents.l4d">Log commands, replay any run headlessly in CI, and compare exact world JSON.</span>
+              </div>
+            </div>
+
+            <div class="btns compact">
+              <a class="btn primary" href="agents/" data-href-en="agents/" data-href-fa="fa/agents/" data-i18n="agents.ctaHub">Explore the Agent Hub →</a>
+              <a class="btn ghost" href="reference/operations/" data-href-en="reference/operations/" data-href-fa="fa/reference/operations/" data-i18n="agents.ctaOps">115+ Operations</a>
+              <a class="btn ghost" href="https://github.com/arashrasoulzadeh/zarvan/blob/main/FOR_AGENTS.MD">FOR_AGENTS.MD ↗</a>
+            </div>
+          </div>
+
+          <div class="reveal">
+            <div class="mode-switch" id="agent-modes" role="tablist" aria-label="Agent integration modes">
+              <button class="on" data-mode="mcp" data-i18n="agents.m1">MCP · REST · CLI</button>
+              <button data-mode="runtime" data-i18n="agents.m2">Runtime WorldView</button>
+              <button data-mode="llms" data-i18n="agents.m3">llms.txt &amp; Manifest</button>
+            </div>
+
+            <div class="agent-panel on" id="panel-mcp">
+              <div class="term compact">
+                <div class="term-bar">
+                  <div class="term-dots"><i></i><i></i><i></i></div>
+                  <span class="term-title" data-i18n="agents.t1">discover → dry-run patch → confirm</span>
+                  <div class="term-actions"><span class="term-badge">17 groups</span></div>
+                </div>
+<pre><span class="c">// 1. Discover schemas from the live registry</span>
+$ zarvan engine capabilities --json
+$ zarvan engine operation world.patch --json
+
+<span class="c">// 2. Validate a world mutation before applying</span>
+{
+  <span class="p">"op"</span>: <span class="s">"world.patch"</span>,
+  <span class="p">"args"</span>: {
+    <span class="p">"dryRun"</span>: <span class="k">true</span>,
+    <span class="p">"strict"</span>: <span class="k">true</span>,
+    <span class="p">"ops"</span>: [
+      { <span class="p">"set"</span>: <span class="s">"hero.Position"</span>, <span class="p">"value"</span>: { <span class="p">"x"</span>: <span class="t">128</span>, <span class="p">"y"</span>: <span class="t">64</span> } }
+    ]
+  }
+}
+<span class="c">// Every file edit returns a diff preview + undo journal entry.</span></pre>
+                <div class="op-chips" aria-label="Operation groups">
+                  <span>world</span><span>level</span><span>graph</span><span>animation</span><span>asset</span><span>db</span><span>i18n</span><span>idle</span><span>quiz</span><span>strategy</span><span>prefab</span><span>project</span><span>save</span><span>schema</span><span>release</span><span>undo</span><span>engine</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="agent-panel" id="panel-runtime">
+              <div class="term compact">
+                <div class="term-bar">
+                  <div class="term-dots"><i></i><i></i><i></i></div>
+                  <span class="term-title" data-i18n="agents.t2">one tick, one inspectable snapshot</span>
+                  <div class="term-actions"><span class="term-badge">zarvan_core</span></div>
+                </div>
 <pre><span class="k">final</span> game = <span class="t">GameBuilder</span>.create(
   width: <span class="t">320</span>, height: <span class="t">240</span>,
+  fixedStep: <span class="t">1</span> / <span class="t">60</span>,
 );
 game.spawn([
   <span class="t">Position</span>(<span class="t">10</span>, <span class="t">10</span>),
   <span class="t">Velocity</span>(<span class="t">60</span>, <span class="t">0</span>),
 ]);
 game.update(<span class="t">1</span> / <span class="t">60</span>);
+
+<span class="c">// Plain JSON world state — including seeded RNG state</span>
 <span class="k">final</span> state = game.world.toJson();</pre>
-      </div>
-    </div></section>
+                <div class="op-chips">
+                  <span>Behavior.decide(view, self)</span><span>TurnAI</span><span>Fog-filtered observations</span><span>Headless CI tests</span>
+                </div>
+              </div>
+            </div>
 
-    <section id="packages"><div class="wrap">
-      <div class="head reveal"><span class="eyebrow">Packages that stay focused</span><h2>Start small. Add only what your game needs.</h2></div>
-      <div class="grid4">
-        <div class="pkg reveal"><strong>Core</strong><code>zarvan_core</code><span>ECS, world state, commands, agent API.</span></div>
-        <div class="pkg reveal"><strong>Flutter</strong><code>zarvan_flutter</code><span>Rendering, input, audio, camera.</span></div>
-        <div class="pkg reveal"><strong>Genres</strong><code>platformer · strategy · idle</code><span>Focused systems on top of the core.</span></div>
-        <div class="pkg reveal"><strong>Tooling</strong><code>cli · schema · api</code><span>Author, validate, inspect, automate.</span></div>
+            <div class="agent-panel" id="panel-llms">
+              <div class="llms-card">
+                <h3 data-i18n="agents.llmsTitle">Machine-readable documentation built into the site</h3>
+                <p data-i18n="agents.llmsDesc">Point your coding agent straight at versioned, raw Markdown references with SHA-256 hashes and per-operation-group pages — no HTML scraping needed.</p>
+                <div class="llms-list">
+                  <div class="llms-row">
+                    <div>
+                      <a href="llms.txt">llms.txt ↗</a>
+                      <small data-i18n="agents.llms1">Curated index of every technical page &amp; operation group</small>
+                    </div>
+                    <button class="copy-btn" data-copy="https://meetarash.ir/zarvan/llms.txt" type="button" data-i18n="common.copyUrl">Copy URL</button>
+                  </div>
+                  <div class="llms-row">
+                    <div>
+                      <a href="agent-docs/manifest.json">agent-docs/manifest.json ↗</a>
+                      <small data-i18n="agents.llms2">Versioned JSON index with source paths, URLs &amp; SHA-256 hashes</small>
+                    </div>
+                    <button class="copy-btn" data-copy="https://meetarash.ir/zarvan/agent-docs/manifest.json" type="button" data-i18n="common.copyUrl">Copy URL</button>
+                  </div>
+                  <div class="llms-row">
+                    <div>
+                      <a href="llms-full.txt">llms-full.txt ↗</a>
+                      <small data-i18n="agents.llms3">Complete technical documentation corpus in one Markdown stream</small>
+                    </div>
+                    <button class="copy-btn" data-copy="https://meetarash.ir/zarvan/llms-full.txt" type="button" data-i18n="common.copyUrl">Copy URL</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
-      <div class="grid2" style="margin-top:1rem">
-        <a class="link reveal" href="studio/database-editor/"><strong>ZARVAN Studio · Database Editor ↗</strong><span>Open JSON database snapshots from Studio. Browse collections, filter records, edit documents, and save changes.</span></a>
-        <a class="link reveal" href="packages/zarvan_database/"><strong>zarvan_database ↗</strong><span>Learn about the versioned JSON document store behind game content and local data.</span></a>
-      </div>
-    </div></section>
+    </section>
 
-    <section><div class="wrap">
-      <div class="head reveal"><span class="eyebrow">Proof over promises</span><h2>Measure the parts that matter.</h2><p>Headless tests and repeatable benchmarks show simulation cost, rendering cost and package behaviour before you ship.</p></div>
-      <div class="grid2">
-        <a class="link reveal" href="benchmarks/"><strong>Benchmarks ↗</strong><span>Measured performance, frame-time charts and post-processing comparisons.</span></a>
-        <a class="link reveal" href="concepts/performance/"><strong>Performance concepts ↗</strong><span>How time control, batching, warm-up, effects and capture fit together.</span></a>
-      </div>
-    </div></section>
+    <!-- Engine Architecture Bento -->
+    <section id="engine">
+      <div class="wrap">
+        <div class="head reveal">
+          <span class="eyebrow" data-i18n="engine.eyebrow">The engine</span>
+          <h2 data-i18n="engine.title">Simulation first. Flutter at the edge.</h2>
+          <p data-i18n="engine.lead">Rules, data, rendering, and genres live in cleanly separated layers on a one-way dependency graph — so your core stays portable, fast, and testable without launching a UI.</p>
+        </div>
 
-    <section><div class="wrap">
-      <div class="head reveal"><span class="eyebrow">Choose your route</span><h2>From first tick to full system.</h2></div>
-      <div class="routes">
-        <a class="link reveal" href="getting-started/"><strong>Getting started ↗</strong><span>Install and run your first world.</span></a>
-        <a class="link reveal" href="tutorials/"><strong>Tutorials ↗</strong><span>Platformer, strategy, agent games.</span></a>
-        <a class="link reveal" href="examples/"><strong>Examples ↗</strong><span>Copy focused patterns.</span></a>
-        <a class="link reveal" href="fa/"><strong>فارسی ↗</strong><span>راهنمای فارسی زروان</span></a>
+        <div class="bento">
+          <article class="card reveal">
+            <span class="idx" data-i18n="engine.c1k">01 / CORE</span>
+            <h3 data-i18n="engine.c1t">Deterministic pure-Dart ECS</h3>
+            <p data-i18n="engine.c1d">Fixed timesteps, seeded random streams, ordered systems, event bus, and golden replay tests. Run the exact same world on a phone, a server, or CI.</p>
+          </article>
+          <article class="card reveal">
+            <span class="idx" data-i18n="engine.c2k">02 / SHELL</span>
+            <h3 data-i18n="engine.c2t">Thin Flutter rendering shell</h3>
+            <p data-i18n="engine.c2d">Sprites, grouped WebP/PNG atlases, lighting, post-processing presets, camera, input, and audio live at the edge. Gameplay never imports Flutter.</p>
+          </article>
+          <article class="card reveal">
+            <span class="idx" data-i18n="engine.c3k">03 / DATA</span>
+            <h3 data-i18n="engine.c3t">Content, saves &amp; packs as data</h3>
+            <p data-i18n-html="engine.c3d">Author levels, dialogue graphs, and catalogs as validated JSON. Store structured game data in encrypted <code>zarvan_database</code> and ship <code>.zarvanasset</code> packs.</p>
+          </article>
+        </div>
+
+        <div class="frame-pipe reveal">
+          <div class="pipe-head">
+            <strong data-i18n="engine.pipeTitle">A frame in three visible steps</strong>
+            <span data-i18n="engine.pipeSub">Clear boundary between input, deterministic rules, and presentation</span>
+          </div>
+          <div class="steps">
+            <div class="step">
+              <span class="step-kicker" data-i18n="engine.s1k">Step 01</span>
+              <b data-i18n="engine.s1t">Observe</b>
+              <p data-i18n-html="engine.s1d">Read player input, queued commands, or an agent <code>WorldView</code> without mutating authority.</p>
+            </div>
+            <div class="step">
+              <span class="step-kicker" data-i18n="engine.s2k">Step 02</span>
+              <b data-i18n="engine.s2t">Simulate</b>
+              <p data-i18n="engine.s2d">Advance ordered ECS systems with a fixed timestep, seeded RNG, and validated actions.</p>
+            </div>
+            <div class="step">
+              <span class="step-kicker" data-i18n="engine.s3k">Step 03</span>
+              <b data-i18n="engine.s3t">Present</b>
+              <p data-i18n="engine.s3d">Interpolate and render tiles, sprites, particles, lighting, and audio through Flutter.</p>
+            </div>
+          </div>
+        </div>
       </div>
-      <div class="cta reveal"><h2>Build something you can fully see.</h2><p>Open source, pure Dart, ready for people and agents.</p><div class="btns"><a class="btn primary" href="getting-started/">Get started →</a><a class="btn ghost" href="https://github.com/arashrasoulzadeh/zarvan">Star on GitHub ↗</a></div></div>
-    </div></section>
+    </section>
+
+    <!-- ZARVAN Studio Spotlight -->
+    <section id="studio">
+      <div class="wrap">
+        <div class="studio-grid">
+          <div class="window-frame reveal">
+            <div class="window-bar">
+              <div class="term-dots"><i></i><i></i><i></i></div>
+              <span>ZARVAN Studio — platformer_demo / level1.json</span>
+              <span class="os-tag">macOS · Windows · Linux</span>
+            </div>
+            <img src="img/studio-level-editor.png" alt="ZARVAN Studio desktop level editor showing entity hierarchy, canvas, palette, and inspector" loading="lazy">
+          </div>
+
+          <div class="reveal">
+            <span class="eyebrow" data-i18n="studio.eyebrow">Desktop workspace</span>
+            <h2 data-i18n="studio.title">Author visually with ZARVAN Studio.</h2>
+            <p class="lead" style="font-size:16px;margin:12px 0 0" data-i18n-html="studio.lead">A native Flutter desktop workspace built with <code>zarvan_ui</code> and a bundled <code>zarvan</code> CLI — bringing visual authoring, data editing, and live preview into one shell.</p>
+
+            <div class="studio-list">
+              <div class="studio-item">
+                <strong><span data-i18n="studio.i1t">Level, Graph &amp; Clip Editors</span> <em>zarvan_studio</em></strong>
+                <p data-i18n="studio.i1d">Paint tiles, place entities with atlas sprite &amp; parallax previews, group &amp; lock layers, edit dialogue graphs and animation clips, and play-test live.</p>
+              </div>
+              <div class="studio-item">
+                <strong><span data-i18n="studio.i2t">Database Editor</span> <em>zarvan_database</em></strong>
+                <p data-i18n="studio.i2d">Open JSON database snapshots, browse collections, filter records, edit fields safely with backup-protected writes, and manage quiz or game catalogs.</p>
+              </div>
+              <div class="studio-item">
+                <strong><span data-i18n="studio.i3t">Asset Viewer &amp; Extensions</span> <em>.zarvanasset · studio_api</em></strong>
+                <p data-i18n-html="studio.i3d">Inspect archive entries, atlas crops, and integrity hashes — or plug package-owned settings pages into Studio via <code>zarvan_studio_api</code>.</p>
+              </div>
+            </div>
+
+            <div class="btns compact">
+              <a class="btn primary" href="desktop-apps/" data-href-en="desktop-apps/" data-href-fa="fa/desktop-apps/" data-i18n="studio.ctaExplore">Explore Studio →</a>
+              <a class="btn ghost" href="studio/user-guide/" data-href-en="studio/user-guide/" data-href-fa="fa/studio/user-guide/" data-i18n="studio.ctaGuide">User guide</a>
+              <a class="btn ghost" href="studio/database-editor/" data-href-en="studio/database-editor/" data-href-fa="fa/studio/database-editor/" data-i18n="studio.ctaDb">Database Editor</a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Interactive 19-Package Ecosystem -->
+    <section id="packages">
+      <div class="wrap">
+        <div class="head-row reveal">
+          <div class="head">
+            <span class="eyebrow" data-i18n="pkgs.eyebrow">19 modular packages</span>
+            <h2 data-i18n="pkgs.title">Start small. Add only what your game needs.</h2>
+            <p data-i18n="pkgs.lead">Every package has a single job and sits on a verified one-way dependency DAG — pure Dart wherever Flutter isn't needed.</p>
+          </div>
+          <a class="btn ghost" href="packages/" data-href-en="packages/" data-href-fa="fa/packages/" data-i18n="pkgs.cta">View dependency graph →</a>
+        </div>
+
+        <div class="pkg-filters reveal" id="pkg-filters" role="tablist" aria-label="Filter packages by category"></div>
+        <div class="pkg-grid reveal" id="pkg-grid"></div>
+      </div>
+    </section>
+
+    <!-- Measured Performance -->
+    <section id="benchmarks">
+      <div class="wrap">
+        <div class="head-row reveal">
+          <div class="head">
+            <span class="eyebrow" data-i18n="bench.eyebrow">Proof over promises</span>
+            <h2 data-i18n="bench.title">Measured before you ship.</h2>
+            <p data-i18n-html="bench.lead">Headless simulation benchmarks and checked-in <code>FrameTiming</code> datasets track rendering and post-processing cost across web and mobile.</p>
+          </div>
+          <div class="btns">
+            <a class="btn ghost" href="benchmarks/" data-href-en="benchmarks/" data-href-fa="fa/benchmarks/" data-i18n="bench.ctaBench">Benchmarks ↗</a>
+            <a class="btn ghost" href="concepts/performance/" data-href-en="concepts/performance/" data-href-fa="fa/concepts/performance/" data-i18n="bench.ctaPerf">Performance concepts ↗</a>
+          </div>
+        </div>
+
+        <div class="bench-grid reveal">
+          <div class="metrics-col">
+            <div class="metric">
+              <div class="metric-label">
+                <strong data-i18n="bench.m1t">Web baseline (400 seeded sprites)</strong>
+                <span data-i18n="bench.m1s">Post-processing off · averaged after warm-up</span>
+              </div>
+              <span class="metric-val">3.14 ms</span>
+            </div>
+            <div class="metric">
+              <div class="metric-label">
+                <strong data-i18n="bench.m2t">Android baseline (400 sprites)</strong>
+                <span data-i18n="bench.m2s">Real device FrameTiming profile</span>
+              </div>
+              <span class="metric-val">4.55 ms</span>
+            </div>
+            <div class="metric">
+              <div class="metric-label">
+                <strong data-i18n="bench.m3t">1.6 MP pixel-capped full Post-FX</strong>
+                <span data-i18n-html="bench.m3s">Web <code>everything</code> preset cut from 36.03 ms → 14.53 ms</span>
+              </div>
+              <span class="metric-val" data-i18n="bench.m3v">2.5× faster</span>
+            </div>
+          </div>
+
+          <div class="bench-visual">
+            <img src="img/postfx-presets.jpg" alt="Eight ZARVAN post-processing presets: off, grade, vignette and scanlines, bloom, chromatic aberration, pixelate, CRT, and everything" loading="lazy">
+            <div class="bench-cap">
+              <span data-i18n="bench.cap">Built-in post-processing stack: color grade, vignette, scanlines, bloom, chromatic aberration, pixelate &amp; CRT.</span>
+              <a href="benchmarks/" data-href-en="benchmarks/" data-href-fa="fa/benchmarks/" style="color:var(--gold-2);font-weight:600" data-i18n="bench.inspect">Inspect dataset →</a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Role-Based Routes & Closing CTA -->
+    <section>
+      <div class="wrap">
+        <div class="head reveal">
+          <span class="eyebrow" data-i18n="routes.eyebrow">Choose your path</span>
+          <h2 data-i18n="routes.title">From first tick to full world.</h2>
+        </div>
+
+        <div class="routes">
+          <a class="route-card reveal" href="guides/for-users/" data-href-en="guides/for-users/" data-href-fa="fa/guides/for-users/">
+            <div>
+              <div class="route-kicker" data-i18n="routes.r1k">Game Makers</div>
+              <strong data-i18n="routes.r1t">Create &amp; author ↗</strong>
+              <span data-i18n="routes.r1d">Scaffold games with the CLI and build visually in ZARVAN Studio.</span>
+            </div>
+          </a>
+          <a class="route-card reveal" href="tutorials/" data-href-en="tutorials/" data-href-fa="fa/tutorials/">
+            <div>
+              <div class="route-kicker" data-i18n="routes.r2k">Dart Developers</div>
+              <strong data-i18n="routes.r2t">Tutorials &amp; ECS ↗</strong>
+              <span data-i18n="routes.r2d">9 step-by-step tutorials covering platformer, strategy, multiplayer, idle &amp; quiz.</span>
+            </div>
+          </a>
+          <a class="route-card reveal" href="agents/" data-href-en="agents/" data-href-fa="fa/agents/">
+            <div>
+              <div class="route-kicker" data-i18n="routes.r3k">AI Agents</div>
+              <strong data-i18n="routes.r3t">MCP &amp; WorldView ↗</strong>
+              <span data-i18n="routes.r3d">Discover 115+ operations, dry-run patches, and machine-readable docs.</span>
+            </div>
+          </a>
+          <a class="route-card reveal" href="fa/" data-href-en="fa/" data-href-fa="fa/concepts/concept/">
+            <div>
+              <div class="route-kicker" data-i18n="routes.r4k">Persian · فارسی</div>
+              <strong data-i18n="routes.r4t">راهنمای فارسی ↗</strong>
+              <span data-i18n="routes.r4d">مفاهیم، معماری، شروع سریع و واژه‌نامه فارسی موتور بازی‌سازی زروان.</span>
+            </div>
+          </a>
+        </div>
+
+        <div class="cta reveal">
+          <div class="cta-logo"><img src="assets/logo.png" alt=""></div>
+          <span class="eyebrow" style="justify-content:center;margin-bottom:10px" data-i18n="cta.eyebrow">Open source · MIT · Built with Dart</span>
+          <h2 data-i18n="cta.title">Build worlds you can fully see.</h2>
+          <p data-i18n="cta.desc">Deterministic simulation, Flutter cross-platform reach, desktop Studio, and first-class agent tooling — ready to clone today.</p>
+          <div class="btns">
+            <a class="btn primary" href="getting-started/" data-href-en="getting-started/" data-href-fa="fa/getting-started/" data-i18n="cta.start">Get started →</a>
+            <a class="btn ghost" href="tutorials/" data-href-en="tutorials/" data-href-fa="fa/tutorials/" data-i18n="cta.tut">Browse 9 tutorials</a>
+            <a class="btn ghost" href="https://github.com/arashrasoulzadeh/zarvan" data-i18n="cta.gh">Star on GitHub ↗</a>
+          </div>
+        </div>
+      </div>
+    </section>
   </main>
 
-  <footer><div class="wrap"><span>© ZARVAN contributors · Open source · Built with Dart</span><span><a href="getting-started/">Docs</a> · <a href="showcase/">Showcase</a> · <a href="agents/">Agents</a> · <a href="https://github.com/arashrasoulzadeh/zarvan">GitHub</a></span></div></footer>
+  <footer>
+    <div class="wrap">
+      <div class="foot-grid">
+        <div class="foot-brand">
+          <a class="brand" href="#top">
+            <span class="brand-mark"><img src="assets/logo.png" alt=""></span>
+            ZARVAN
+          </a>
+          <p data-i18n="foot.desc">An agent-native, simulation-first 2D game engine built with Dart. Where worlds begin.</p>
+        </div>
+        <div class="foot-col">
+          <h4 data-i18n="foot.c1">Learn</h4>
+          <a href="getting-started/" data-href-en="getting-started/" data-href-fa="fa/getting-started/" data-i18n="foot.l1">Getting started</a>
+          <a href="tutorials/" data-href-en="tutorials/" data-href-fa="fa/tutorials/" data-i18n="foot.l2">Tutorials</a>
+          <a href="examples/" data-href-en="examples/" data-href-fa="fa/examples/" data-i18n="foot.l3">Examples</a>
+          <a href="concepts/concept/" data-href-en="concepts/concept/" data-href-fa="fa/concepts/concept/" data-i18n="foot.l4">The ZARVAN concept</a>
+        </div>
+        <div class="foot-col">
+          <h4 data-i18n="foot.c2">Engine &amp; Tools</h4>
+          <a href="packages/" data-href-en="packages/" data-href-fa="fa/packages/" data-i18n="foot.e1">All 19 packages</a>
+          <a href="desktop-apps/" data-href-en="desktop-apps/" data-href-fa="fa/desktop-apps/" data-i18n="foot.e2">ZARVAN Studio</a>
+          <a href="showcase/" data-href-en="showcase/" data-href-fa="fa/showcase/" data-i18n="foot.e3">Live showcase</a>
+          <a href="benchmarks/" data-href-en="benchmarks/" data-href-fa="fa/benchmarks/" data-i18n="foot.e4">Benchmarks</a>
+        </div>
+        <div class="foot-col">
+          <h4 data-i18n="foot.c3">Agents &amp; Links</h4>
+          <a href="agents/" data-href-en="agents/" data-href-fa="fa/agents/" data-i18n="foot.a1">Agent hub</a>
+          <a href="reference/operations/" data-href-en="reference/operations/" data-href-fa="fa/reference/operations/" data-i18n="foot.a2">Operations reference</a>
+          <a href="llms.txt">llms.txt</a>
+          <a href="fa/" data-i18n="foot.a4">فارسی (Persian)</a>
+          <a href="https://github.com/arashrasoulzadeh/zarvan" data-i18n="foot.a5">GitHub ↗</a>
+        </div>
+      </div>
+      <div class="foot-bottom">
+        <span data-i18n="foot.copy">© ZARVAN contributors · MIT License · Pure Dart + Flutter</span>
+        <span>Pre-1.0 · <a href="https://github.com/arashrasoulzadeh/zarvan/blob/main/FOR_AGENTS.MD">FOR_AGENTS.MD</a> · <a href="agent-docs/manifest.json">agent-docs/manifest.json</a></span>
+      </div>
+    </div>
+  </footer>
 
   <script>
-  (function(){
-    var $=function(s){return document.querySelector(s)};
-    var demos=[
-      ['pong','Pong','W/S or ↑/↓ to move · first to 11 · R restarts'],
-      ['snake','Snake','Arrow keys or WASD · collect the gold · R restarts'],
-      ['breakout','Breakout','A/D or ←/→ · clear the wall · 3 lives · R restarts']
-    ];
-    var picker=$('#picker'),frame=$('#game'),keys=$('#keys'),full=$('#full');
-    var spin=$('#spin'),tm;
-    function busy(on){spin.classList.toggle('off',!on);clearTimeout(tm);if(on)tm=setTimeout(function(){busy(false)},30000)}
-    addEventListener('message',function(e){if(e.data==='zarvan-ready'&&e.source===frame.contentWindow)busy(false)});
-    function pick(i){
-      var d=demos[i],src='showcase/app/?demo='+d[0];
-      busy(true);frame.src=src;full.href=src;keys.textContent=d[2];
-      [].forEach.call(picker.children,function(b,j){b.classList.toggle('on',i===j)});
+  (function () {
+    var $ = function (s) { return document.querySelector(s); };
+    var $$ = function (s) { return [].slice.call(document.querySelectorAll(s)); };
+
+    /* 1. Theme toggle synced with MkDocs via localStorage['zv-theme'] */
+    var root = document.documentElement, savedTheme = null;
+    try { savedTheme = localStorage.getItem('zv-theme'); } catch (e) {}
+    function setTheme(t) {
+      root.setAttribute('data-theme', t);
+      var meta = $('meta[name="theme-color"]');
+      if (meta) meta.content = t === 'light' ? '#fbf9f4' : '#090b0f';
+      try { localStorage.setItem('zv-theme', t); } catch (e) {}
     }
-    demos.forEach(function(d,i){var b=document.createElement('button');b.textContent=d[1];b.onclick=function(){pick(i)};picker.appendChild(b)});
+    setTheme(savedTheme || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'));
+    $('#theme').onclick = function () {
+      setTheme(root.getAttribute('data-theme') === 'light' ? 'dark' : 'light');
+    };
+
+    /* 2. Mobile menu */
+    $('#burger').onclick = function () { $('#links').classList.toggle('open'); };
+    $$('#links a').forEach(function (a) {
+      a.addEventListener('click', function () { $('#links').classList.remove('open'); });
+    });
+
+    /* 3. Copy helper */
+    var currentLang = 'en';
+    function copyText(text, btn) {
+      var orig = btn.textContent;
+      function done() {
+        btn.textContent = currentLang === 'fa' ? 'کپی شد ✓' : 'Copied ✓';
+        btn.classList.add('done');
+        setTimeout(function () { btn.textContent = orig; btn.classList.remove('done'); }, 1800);
+      }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done, function () { fallbackCopy(text); done(); });
+      } else { fallbackCopy(text); done(); }
+    }
+    function fallbackCopy(text) {
+      var ta = document.createElement('textarea');
+      ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select();
+      try { document.execCommand('copy'); } catch (e) {}
+      document.body.removeChild(ta);
+    }
+
+    /* 4. Hero CLI template selector */
+    var cliText = $('#cli-text'), cliCopy = $('#cli-copy');
+    $$('#cli-pills button').forEach(function (b) {
+      b.onclick = function () {
+        $$('#cli-pills button').forEach(function (x) { x.classList.toggle('on', x === b); });
+        cliText.textContent = b.dataset.cmd;
+      };
+    });
+    cliCopy.onclick = function () { copyText(cliText.textContent, cliCopy); };
+    $$('[data-copy]').forEach(function (b) {
+      b.onclick = function () { copyText(b.dataset.copy, b); };
+    });
+
+    /* 5. Live playable runtime demo switcher (preserves exact zarvan-ready handshake) */
+    var demos = [
+      {
+        id: 'pong',
+        en: 'Pong', fa: 'پونگ',
+        keysEn: [['W','S'], ['↑','↓'], 'move · first to 11 ·', ['R'], 'restarts'],
+        keysFa: [['W','S'], ['↑','↓'], 'حرکت · اولین امتیاز ۱۱ ·', ['R'], 'شروع مجدد']
+      },
+      {
+        id: 'snake',
+        en: 'Snake', fa: 'مار',
+        keysEn: [['WASD'], ['Arrows'], 'steer · collect the gold ·', ['R'], 'restarts'],
+        keysFa: [['WASD'], ['جهت‌ها'], 'هدایت · جمع‌آوری طلا ·', ['R'], 'شروع مجدد']
+      },
+      {
+        id: 'breakout',
+        en: 'Breakout', fa: 'آجرشکن',
+        keysEn: [['A','D'], ['←','→'], 'paddle · clear the wall · 3 lives ·', ['R'], 'restarts'],
+        keysFa: [['A','D'], ['←','→'], 'راکت · پاک‌سازی دیوار · ۳ جان ·', ['R'], 'شروع مجدد']
+      },
+      {
+        id: 'transitions',
+        en: 'Transitions', fa: 'گذار صحنه‌ها',
+        keysEn: [['Click / Space'], 'cycle built-in scene transitions live'],
+        keysFa: [['Click / Space'], 'نمایش زندهٔ گذارهای داخلی صحنه']
+      }
+    ];
+    var picker = $('#picker'), frame = $('#game'), keys = $('#keys'), full = $('#full');
+    var spin = $('#spin'), tm, activeDemo = 0;
+    function busy(on) {
+      spin.classList.toggle('off', !on);
+      clearTimeout(tm);
+      if (on) tm = setTimeout(function () { busy(false); }, 30000);
+    }
+    addEventListener('message', function (e) {
+      if (e.data === 'zarvan-ready' && e.source === frame.contentWindow) busy(false);
+    });
+    function renderKeys(parts) {
+      keys.innerHTML = '';
+      parts.forEach(function (part) {
+        if (Array.isArray(part)) {
+          part.forEach(function (k, idx) {
+            var kbd = document.createElement('kbd');
+            kbd.textContent = k;
+            keys.appendChild(kbd);
+            if (idx < part.length - 1) keys.appendChild(document.createTextNode('/'));
+          });
+        } else {
+          var sp = document.createElement('span');
+          sp.textContent = part;
+          keys.appendChild(sp);
+        }
+      });
+    }
+    function pick(i, skipLoad) {
+      activeDemo = i;
+      var d = demos[i], src = 'showcase/app/?demo=' + d.id;
+      if (!skipLoad) {
+        busy(true);
+        frame.src = src;
+        full.href = src;
+      }
+      renderKeys(currentLang === 'fa' ? d.keysFa : d.keysEn);
+      [].forEach.call(picker.children, function (b, j) {
+        b.textContent = currentLang === 'fa' ? demos[j].fa : demos[j].en;
+        b.classList.toggle('on', i === j);
+      });
+    }
+    demos.forEach(function (d, i) {
+      var b = document.createElement('button');
+      b.textContent = d.en;
+      b.onclick = function () { pick(i); };
+      picker.appendChild(b);
+    });
     pick(0);
 
-    var EX=[
-     [
-      "Hero + health bar",
-      "// a hero and a HUD health bar\nfinal player = spawnPlayer(world,\n  x: 0, y: 0, input: input, maxHealth: 100);\n\nspawnHealthHudBar(\n  world,\n  source: player,\n  x: 20, y: 20, width: 200, height: 20,\n  fillColorArgb: 0xFFE0304C,\n);"
-     ],
-     [
-      "Patrolling guard",
-      "// a guard who patrols and avoids ledges\nbehaviors.register('guard-patrol',\n  PatrolBehavior(minX: 200, maxX: 400,\n                 speed: 50, avoidLedges: true));\n\nspawnEnemy(world,\n  x: 300, y: 300,\n  behaviorId: 'guard-patrol',\n  affectedByGravity: true,\n  maxHealth: 30);"
-     ],
-     [
-      "Chase the player",
-      "// enemies that hunt you down\nbehaviors.register('chase',\n  FollowBehavior(target: player,\n                 speed: 80, maxDistance: 250));\n\n// gravity, jumping, tiles and AI in one call\ninstallPlatformerSystems(world,\n  behaviors: behaviors);"
-     ],
-     [
-      "Coins & pickups",
-      "// grab every coin you walk over\nvar coins = 0;\nworld.addSystemFn('pickup', (world, dt) {\n  final p = world.getComponent<Position>(player)!;\n  for (final id in world.findNear(p.x, p.y, 8)) {\n    if (world.hasTag(id, 'coin')) {\n      world.commands.destroy(id);\n      coins++;\n    }\n  }\n});"
-     ],
-     [
-      "Keys & doors",
-      "// picking up a key opens every door\nworld.on<KeyPicked>((_) {\n  for (final id in world.withTag('door')\n      .toList()) {\n    world.commands.destroy(id);\n  }\n});\n\nworld.events.emit(KeyPicked());"
-     ],
-     [
-      "Boss that flees",
-      "// a boss that flees when badly hurt\nclass FleeWhenHurt implements Behavior {\n  @override\n  Action decide(WorldView view, EntityId self) {\n    final hp = view.component<Health>(self)!;\n    if (hp.current / hp.max > 0.3) {\n      return const NoOpAction();\n    }\n    return SetVelocityAction(self, 100, 0);\n  }\n}"
-     ],
-     [
-      "Sword swing",
-      "// frame events: sound, shake, hitboxes\nfinal attack = AnimationClip('attack',\n  ['atk_0', 'atk_1', 'atk_2', 'atk_3'],\n  frameDurationSeconds: 0.06, loop: false,\n  frameEvents: [\n    [],\n    [AnimationEvent('sfx', {'id': 'swing'})],\n    [AnimationEvent('hitbox_on'),\n     AnimationEvent('shake', {'magnitude': 3})],\n    [AnimationEvent('hitbox_off')],\n  ]);"
-     ],
-     [
-      "Fog of war",
-      "// units see only what range and sight allow\nfinal fog = installStrategySystems(world,\n  navigator: GridNavigator(cols: 8, rows: 8,\n    terrainCost: (c, r) => 1),\n  cellSize: 48, fog: true)!;\n\nspawnStrategyUnit(world, team: 'red',\n  col: 2, row: 3, cellSize: 48, visionRange: 4);\nstartTurnBasedGame(world, ['red', 'blue']);"
-     ],
-     [
-      "Move range",
-      "// where can a unit walk with 2 AP?\nfinal cells = nav.reachable(\n  GridPosition(3, 3), 2,\n  blocked: (col, row) => col == 4 && row == 3,\n);\n\ncells[(5, 3)];             // 2: around it\ncells.containsKey((4, 3)); // false: occupied"
-     ],
-     [
-      "Save checkpoint",
-      "// save a checkpoint, resume next launch\nawait SaveGame.save(world,\n  slot: 'checkpoint', version: 1);\n\nfinal loaded = await SaveGame.load(world,\n  slot: 'checkpoint', version: 1);\nif (!loaded) {\n  // no save yet: start fresh\n}"
-     ]
+    /* 6. Hero 10 verified Dart examples */
+    var EX = [
+      ["Hero + health bar", "قهرمان و نوار جان",
+        "// a hero and a HUD health bar\nfinal player = spawnPlayer(world,\n  x: 0, y: 0, input: input, maxHealth: 100);\n\nspawnHealthHudBar(\n  world,\n  source: player,\n  x: 20, y: 20, width: 200, height: 20,\n  fillColorArgb: 0xFFE0304C,\n);"],
+      ["Patrolling guard", "نگهبان گشت‌زن",
+        "// a guard who patrols and avoids ledges\nbehaviors.register('guard-patrol',\n  PatrolBehavior(minX: 200, maxX: 400,\n                 speed: 50, avoidLedges: true));\n\nspawnEnemy(world,\n  x: 300, y: 300,\n  behaviorId: 'guard-patrol',\n  affectedByGravity: true,\n  maxHealth: 30);"],
+      ["Chase the player", "تعقیب بازیکن",
+        "// enemies that hunt you down\nbehaviors.register('chase',\n  FollowBehavior(target: player,\n                 speed: 80, maxDistance: 250));\n\n// gravity, jumping, tiles and AI in one call\ninstallPlatformerSystems(world,\n  behaviors: behaviors);"],
+      ["Coins & pickups", "سکه و آیتم‌ها",
+        "// grab every coin you walk over\nvar coins = 0;\nworld.addSystemFn('pickup', (world, dt) {\n  final p = world.getComponent<Position>(player)!;\n  for (final id in world.findNear(p.x, p.y, 8)) {\n    if (world.hasTag(id, 'coin')) {\n      world.commands.destroy(id);\n      coins++;\n    }\n  }\n});"],
+      ["Keys & doors", "کلید و درها",
+        "// picking up a key opens every door\nworld.on<KeyPicked>((_) {\n  for (final id in world.withTag('door')\n      .toList()) {\n    world.commands.destroy(id);\n  }\n});\n\nworld.events.emit(KeyPicked());"],
+      ["Boss that flees", "باسِ فراری",
+        "// a boss that flees when badly hurt\nclass FleeWhenHurt implements Behavior {\n  @override\n  Action decide(WorldView view, EntityId self) {\n    final hp = view.component<Health>(self)!;\n    if (hp.current / hp.max > 0.3) {\n      return const NoOpAction();\n    }\n    return SetVelocityAction(self, 100, 0);\n  }\n}"],
+      ["Sword swing", "ضربهٔ شمشیر",
+        "// frame events: sound, shake, hitboxes\nfinal attack = AnimationClip('attack',\n  ['atk_0', 'atk_1', 'atk_2', 'atk_3'],\n  frameDurationSeconds: 0.06, loop: false,\n  frameEvents: [\n    [],\n    [AnimationEvent('sfx', {'id': 'swing'})],\n    [AnimationEvent('hitbox_on'),\n     AnimationEvent('shake', {'magnitude': 3})],\n    [AnimationEvent('hitbox_off')],\n  ]);"],
+      ["Fog of war", "مهِ جنگ",
+        "// units see only what range and sight allow\nfinal fog = installStrategySystems(world,\n  navigator: GridNavigator(cols: 8, rows: 8,\n    terrainCost: (c, r) => 1),\n  cellSize: 48, fog: true)!;\n\nspawnStrategyUnit(world, team: 'red',\n  col: 2, row: 3, cellSize: 48, visionRange: 4);\nstartTurnBasedGame(world, ['red', 'blue']);"],
+      ["Move range", "شعاع حرکت",
+        "// where can a unit walk with 2 AP?\nfinal cells = nav.reachable(\n  GridPosition(3, 3), 2,\n  blocked: (col, row) => col == 4 && row == 3,\n);\n\ncells[(5, 3)];             // 2: around it\ncells.containsKey((4, 3)); // false: occupied"],
+      ["Save checkpoint", "ذخیرهٔ بازی",
+        "// save a checkpoint, resume next launch\nawait SaveGame.save(world,\n  slot: 'checkpoint', version: 1);\n\nfinal loaded = await SaveGame.load(world,\n  slot: 'checkpoint', version: 1);\nif (!loaded) {\n  // no save yet: start fresh\n}"]
     ];
-    var KW=/\b(final|var|const|class|implements|return|if|for|await|true|false|null|new)\b/g;
-    function hl(src){
-      var esc=src.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'),out=[],i=0;
-      // tokenise so comments and strings are not re-highlighted
-      var re=/(\/\/[^\n]*)|('(?:[^'\\]|\\.)*')|([A-Za-z_]\w*)|(\b\d[\d.]*\b|0x[0-9A-Fa-f]+)|([\s\S])/g,m;
-      while((m=re.exec(esc))){
-        if(m[1])out.push('<span class="c">'+m[1]+'</span>');
-        else if(m[2])out.push('<span class="s">'+m[2]+'</span>');
-        else if(m[3]){KW.lastIndex=0;out.push(/^(final|var|const|class|implements|return|if|for|await|true|false|null|new)$/.test(m[3])?'<span class="k">'+m[3]+'</span>':/^[A-Z]/.test(m[3])?'<span class="t">'+m[3]+'</span>':m[3])}
-        else if(m[4])out.push('<span class="t">'+m[4]+'</span>');
+    function hl(src) {
+      var esc = src.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'), out = [];
+      var re = /(\/\/[^\n]*)|('(?:[^'\\]|\\.)*')|([A-Za-z_]\w*)|(\b\d[\d.]*\b|0x[0-9A-Fa-f]+)|([\s\S])/g, m;
+      while ((m = re.exec(esc))) {
+        if (m[1]) out.push('<span class="c">' + m[1] + '</span>');
+        else if (m[2]) out.push('<span class="s">' + m[2] + '</span>');
+        else if (m[3]) {
+          out.push(/^(final|var|const|class|implements|return|if|for|await|true|false|null|new)$/.test(m[3])
+            ? '<span class="k">' + m[3] + '</span>'
+            : /^[A-Z]/.test(m[3]) ? '<span class="t">' + m[3] + '</span>' : m[3]);
+        } else if (m[4]) out.push('<span class="t">' + m[4] + '</span>');
         else out.push(m[5]);
       }
       return out.join('');
     }
-    var ex=EX.map(function(e){return [e[0],hl(e[1])]});
-    var code=$('#ex-code'),name=$('#ex-name'),tabs=$('#ex-tabs'),cur=0,timer;
-    function show(i){cur=i;code.innerHTML=ex[i][1];name.textContent=ex[i][0];[].forEach.call(tabs.children,function(b,j){b.classList.toggle('on',i===j)})}
-    function auto(){clearInterval(timer);timer=setInterval(function(){show((cur+1)%ex.length)},6000)}
-    ex.forEach(function(e,i){var b=document.createElement('button');b.textContent=e[0];b.onclick=function(){show(i);auto()};tabs.appendChild(b)});
-    show(0);
-    if(!matchMedia('(prefers-reduced-motion:reduce)').matches)auto();
+    var ex = EX.map(function (e) { return { en: e[0], fa: e[1], html: hl(e[2]), raw: e[2] }; });
+    var code = $('#ex-code'), nameEl = $('#ex-name'), tabs = $('#ex-tabs'), prog = $('#ex-prog');
+    var heroTerm = $('#hero-term'), exCopy = $('#ex-copy');
+    var cur = 0, elapsed = 0, paused = false, DURATION = 6000;
+    function showEx(i) {
+      cur = i; elapsed = 0;
+      code.innerHTML = ex[i].html;
+      nameEl.textContent = currentLang === 'fa' ? ex[i].fa : ex[i].en;
+      prog.style.width = '0%';
+      [].forEach.call(tabs.children, function (b, j) {
+        b.textContent = currentLang === 'fa' ? ex[j].fa : ex[j].en;
+        b.classList.toggle('on', i === j);
+      });
+    }
+    ex.forEach(function (e, i) {
+      var b = document.createElement('button');
+      b.textContent = e.en;
+      b.onclick = function () { showEx(i); };
+      tabs.appendChild(b);
+    });
+    exCopy.onclick = function () { copyText(ex[cur].raw, exCopy); };
+    heroTerm.addEventListener('mouseenter', function () { paused = true; });
+    heroTerm.addEventListener('mouseleave', function () { paused = false; });
+    showEx(0);
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      setInterval(function () {
+        if (paused) return;
+        elapsed += 120;
+        if (elapsed >= DURATION) { showEx((cur + 1) % ex.length); }
+        else { prog.style.width = Math.min(100, (elapsed / DURATION) * 100) + '%'; }
+      }, 120);
+    }
 
-    var root=document.documentElement,saved=null;
-    try{saved=localStorage.getItem('zv-theme')}catch(e){}
-    function setTheme(t){root.setAttribute('data-theme',t);document.querySelector('meta[name=theme-color]').content=t==='light'?'#fbf9f4':'#0d0f13';try{localStorage.setItem('zv-theme',t)}catch(e){}}
-    setTheme(saved||(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark'));
-    $('#theme').onclick=function(){setTheme(root.getAttribute('data-theme')==='light'?'dark':'light')};
-    $('#burger').onclick=function(){$('#links').classList.toggle('open')};
-    [].forEach.call(document.querySelectorAll('#links a'),function(a){a.addEventListener('click',function(){$('#links').classList.remove('open')})});
+    /* 7. Agent-native mode switcher */
+    $$('#agent-modes button').forEach(function (b) {
+      b.onclick = function () {
+        var mode = b.dataset.mode;
+        $$('#agent-modes button').forEach(function (x) { x.classList.toggle('on', x === b); });
+        $$('.agent-panel').forEach(function (p) { p.classList.toggle('on', p.id === 'panel-' + mode); });
+      };
+    });
 
-    var els=document.querySelectorAll('.reveal');
-    if('IntersectionObserver' in window){
-      var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}})},{threshold:.12});
-      [].forEach.call(els,function(e){io.observe(e)});
-    }else{[].forEach.call(els,function(e){e.classList.add('in')})}
+    /* 8. Filterable 19-package explorer */
+    var PKGS = [
+      ['zarvan_core', 'dart', 'core',
+        'Pure-Dart ECS, deterministic simulation, physics primitives, turn/idle/quiz rules & operation registry.',
+        'هستهٔ Dart خالص: ECS، شبیه‌سازی قطعی، فیزیک پایه، قوانین نوبتی/idle/آزمون و رجیستری عملیات.'],
+      ['zarvan_schema', 'dart', 'core',
+        'Hand-written component schemas and JSON validation used by the CLI and Studio.',
+        'طرح‌واره‌های دست‌نویس مؤلفه‌ها و اعتبارسنجی JSON مورد استفاده در CLI و Studio.'],
+      ['zarvan_database', 'dart', 'core',
+        'Portable JSON document store with indexes, transactions, migrations & AES-GCM encryption.',
+        'پایگاه‌دادهٔ سندمحور JSON با ایندکس، تراکنش، مهاجرت طرح‌واره و رمزنگاری AES-GCM (بدون SQLite).'],
+      ['zarvan_assets', 'dart', 'core',
+        'Indexed .zarvanasset packs, scene manifests, deterministic builder & remote range cache.',
+        'بسته‌های ایندکس‌شدهٔ ‎.zarvanasset، مانیفست صحنه، سازندهٔ قطعی و کشِ بازه‌ای از راه دور.'],
+      ['zarvan_achievements', 'dart', 'core',
+        'Validated JSON achievement catalogs, progress counters, unlock events & portable saves.',
+        'کاتالوگ‌های معتبر دستاوردهای JSON، شمارنده‌های پیشرفت، رویدادهای بازشدن و ذخیرهٔ قابل‌حمل.'],
+      ['zarvan_flutter', 'flutter', 'shell',
+        'Flutter shell for rendering, grouped atlases, lighting, post-FX, camera, input & audio.',
+        'پوستهٔ Flutter برای رندر، اطلس‌های گروهی، نورپردازی، افکت‌های پس‌پردازش، دوربین، ورودی و صدا.'],
+      ['zarvan_ui', 'flutter', 'shell',
+        'Theme-neutral desktop UI contracts, reusable widgets, and ZARVAN light/dark themes.',
+        'قراردادهای بی‌تم رابط دسکتاپ، ویجت‌های بازاستفاده‌پذیر و تم‌های روشن و تیرهٔ زروان.'],
+      ['zarvan_platformer', 'flutter', 'genres',
+        'Gravity, jumping, tile/platform collision, combat helpers, patrol/follow AI & animation.',
+        'گرانش، پرش، برخورد کاشی و سکو، مبارزه، هوش مصنوعی گشت‌زنی و تعقیب، و انیمیشن حرکت.'],
+      ['zarvan_strategy', 'flutter', 'genres',
+        'Turn-based strategy setup and unit spawning over core turns, fog of war & navigation.',
+        'راه‌اندازی سریع استراتژی نوبتی و ساخت نیروها بر پایهٔ نوبت، مه‌جنگ و مسیریابی هسته.'],
+      ['zarvan_idle', 'flutter', 'genres',
+        'Idle/incremental game widgets, controller, offline earnings & session persistence.',
+        'ویجت‌ها، کنترلر، درآمد آفلاین و ذخیرهٔ نشست برای بازی‌های idle و افزایشی.'],
+      ['zarvan_quiz', 'flutter', 'genres',
+        'Quiz & fill-in-the-blank sessions, race clock, progress tracking & engine-drawn scenes.',
+        'نشست‌های آزمون و جای‌خالی، زمان‌سنج مسابقه‌ای، پیشرفت و صحنه‌های رسم‌شده توسط موتور.'],
+      ['zarvan_api', 'dart', 'tooling',
+        'MCP server, HTTP REST & JSON-RPC transports exposing 115+ validated operations.',
+        'سرور MCP، وب‌سرویس REST و JSON-RPC با بیش از ۱۱۵ عملیات معتبر و یکپارچه.'],
+      ['zarvan_cli', 'dart', 'tooling',
+        'Project scaffolding, upgrades, linting, database commands, asset packing & 1:1 ops.',
+        'ساخت پروژه، ارتقا، بررسی خطا، فرمان‌های پایگاه‌داده، بسته‌بندی دارایی و هم‌ارزی ۱:۱ عملیات.'],
+      ['zarvan_build', 'dart', 'tooling',
+        'Pure-Dart build pipeline graph, bounded parallel scheduler, caching & JSONL run events.',
+        'گراف خط‌لولهٔ بیلد با Dart خالص، زمان‌بند موازی، کش محتوا و رویدادهای ساخت‌یافتهٔ JSONL.'],
+      ['zarvan_studio', 'flutter', 'studio',
+        'Desktop workspace: Level, Graph & Clip editors, Database Editor & .zarvanasset Viewer.',
+        'میزکار دسکتاپ: ویرایشگرهای مرحله، گراف و کلیپ، ویرایشگر پایگاه‌داده و نمایشگر دارایی.'],
+      ['zarvan_studio_api', 'flutter', 'studio',
+        'Public extension contract for package-owned Studio pages, schemas & preview setup.',
+        'قرارداد عمومی افزونه‌ها برای صفحات اختصاصی بسته‌ها، طرح‌واره‌ها و پیش‌نمایش در Studio.'],
+      ['zarvan_ads_studio', 'flutter', 'studio',
+        'Package-owned Ads configuration page integrated into Studio hosts.',
+        'صفحهٔ تنظیمات تبلیغات اختصاصی بستهٔ zarvan_ads برای میزبانی در Studio.'],
+      ['zarvan_eye', 'dart', 'services',
+        'Flutter-free Dart analytics client with sessions, offline queues & error reporting.',
+        'کلاینت تحلیلی Dart بدون نیاز به Flutter با نشست‌ها، صف آفلاین و گزارش خطا.'],
+      ['zarvan_ads', 'flutter', 'services',
+        'Banner, interstitial & rewarded mobile ads behind one AdService with pacing.',
+        'تبلیغات بنری، میان‌صفحه‌ای و جایزه‌دار موبایل پشت یک AdService با کنترل نرخ نمایش.']
+    ];
+    var CATS = [
+      ['all', 'All (19)', 'همه (۱۹)'],
+      ['core', 'Core & Data (5)', 'هسته و داده (۵)'],
+      ['shell', 'Shell & UI (2)', 'پوسته و UI (۲)'],
+      ['genres', 'Genres (4)', 'ژانرها (۴)'],
+      ['tooling', 'Agent & Build (3)', 'عامل و بیلد (۳)'],
+      ['studio', 'Studio (3)', 'استودیو (۳)'],
+      ['services', 'Services (2)', 'سرویس‌ها (۲)']
+    ];
+    var pf = $('#pkg-filters'), pg = $('#pkg-grid'), activeCat = 'all';
+    function renderPkgs() {
+      pg.innerHTML = '';
+      PKGS.forEach(function (p) {
+        var a = document.createElement('a');
+        a.className = 'pkg-card' + (activeCat !== 'all' && p[2] !== activeCat ? ' hide' : '');
+        a.href = (currentLang === 'fa' ? 'fa/packages/' : 'packages/') + p[0] + '/';
+        a.dataset.cat = p[2];
+        var rtLabel = p[1] === 'dart' ? (currentLang === 'fa' ? 'Dart خالص' : 'Pure Dart') : 'Flutter';
+        var moreLabel = currentLang === 'fa' ? 'مشاهده مستندات ←' : 'Read docs →';
+        a.innerHTML =
+          '<div class="pkg-top"><span class="pkg-name">' + p[0] + '</span>' +
+          '<span class="rt ' + p[1] + '">' + rtLabel + '</span></div>' +
+          '<div class="pkg-desc">' + (currentLang === 'fa' ? p[4] : p[3]) + '</div>' +
+          '<div class="pkg-more">' + moreLabel + '</div>';
+        pg.appendChild(a);
+      });
+    }
+    function renderCatButtons() {
+      pf.innerHTML = '';
+      CATS.forEach(function (c) {
+        var b = document.createElement('button');
+        b.textContent = currentLang === 'fa' ? c[2] : c[1];
+        b.dataset.cat = c[0];
+        b.classList.toggle('on', activeCat === c[0]);
+        b.onclick = function () { activeCat = c[0]; filterPkgs(c[0]); };
+        pf.appendChild(b);
+      });
+    }
+    function filterPkgs(cat) {
+      activeCat = cat;
+      $$('#pkg-filters button').forEach(function (b) { b.classList.toggle('on', b.dataset.cat === cat); });
+      $$('#pkg-grid .pkg-card').forEach(function (c) { c.classList.toggle('hide', cat !== 'all' && c.dataset.cat !== cat); });
+    }
+    renderCatButtons();
+    renderPkgs();
+
+    /* 9. Whole-site EN / FA dictionary synced via localStorage['zv-lang'] */
+    var I18N_FA = {
+      'title': 'زروان (ZARVAN) — جایی که جهان‌ها آغاز می‌شوند · موتور بازی دوبعدی عامل‌محور برای Dart',
+      'nav.play': 'اجرای زنده',
+      'nav.agents': 'عامل‌ها',
+      'nav.engine': 'موتور',
+      'nav.studio': 'استودیو',
+      'nav.packages': 'بسته‌ها',
+      'nav.showcase': 'نمایشگاه',
+      'nav.docs': 'مستندات',
+      'nav.menu': 'منو',
+      'common.copy': 'کپی',
+      'common.copyUrl': 'کپی لینک',
+      'hero.eyebrow': 'جایی که جهان‌ها آغاز می‌شوند · <span class="fa-mark">ZARVAN</span>',
+      'hero.title': 'موتور بازی دوبعدی <em>عامل‌محور</em> برای Dart.',
+      'hero.lead': 'جهان‌های دوبعدی قطعی را به‌صورت دادهٔ شفاف JSON بسازید تا هم توسعه‌دهندگان و هم عامل‌های هوش مصنوعی بتوانند آن‌ها را بررسی، آزمون، بازپخش و طراحی کنند — با رندر Flutter روی Android، iOS، وب و دسکتاپ.',
+      'hero.ctaStart': 'شروع ساخت ←',
+      'hero.ctaPlay': 'اجرای زندهٔ موتور',
+      'hero.ctaGithub': 'گیت‌هاب ↗',
+      'cli.platformer': 'پلتفرمر',
+      'cli.topdown': 'نمای بالا',
+      'cli.strategy': 'استراتژی',
+      'cli.idle': 'آیدل',
+      'cli.install': 'نصب CLI ←',
+      'tele.1v': 'هستهٔ Dart خالص',
+      'tele.1s': 'بدون وابستگی به Flutter در شبیه‌سازی',
+      'tele.2v': '۱۹ بستهٔ ماژولار',
+      'tele.2s': 'گراف وابستگی یک‌سویه و شفاف',
+      'tele.3v': 'بیش از ۱۱۵ عملیات',
+      'tele.3s': 'هم‌ارزی ۱:۱ در MCP، REST، RPC و CLI',
+      'tele.4v': 'ECS قطعی',
+      'tele.4s': 'گام ثابت، RNG دانه‌دار و بازپخش',
+      'tele.5v': 'استودیوی بصری',
+      'tele.5s': 'ویرایشگر مرحله، گراف، دیتابیس و دارایی',
+      'play.bar': 'اجرای زندهٔ وب Flutter · گام ثابت ۶۰ هرتز',
+      'play.fullscreen': 'بازکردن تمام‌صفحه ↗',
+      'play.all': 'همهٔ نمایش‌ها',
+      'play.loading': 'در حال بارگذاری موتور واقعی زروان…',
+      'play.eyebrow': 'موتور زنده',
+      'play.title': 'با موتور واقعی بازی کنید.',
+      'play.desc': 'بازی‌های واقعی کامپایل‌شده با همان بسته‌های <code>zarvan_core</code> و <code>zarvan_flutter</code> که نصب می‌کنید — با ورودی، برخورد، قوانین و گذار صحنه‌ها. روی صفحه کلیک کنید و بازی کنید.',
+      'play.note': 'اجرا با <code>ViewportConfig.fittingWorld(800, 480)</code> و گام‌های قطعی <code>FixedStepper</code>.',
+      'agents.eyebrow': 'طراحی‌شده برای عامل‌ها',
+      'agents.title': 'ساخته‌شده برای انسان و هوش مصنوعی از تیک صفر.',
+      'agents.lead': 'چه یک عامل نقش NPC را در جهان بازی ایفا کند و چه از طریق MCP مراحل، دارایی‌ها و کد را ویرایش کند — زروان طرح‌وارهٔ تایپ‌شده، مشاهدهٔ فقط‌خواندنی، پیش‌نمایش diff و بازپخش قطعی را بدون واگذاری اقتدار موتور در اختیارش می‌گذارد.',
+      'agents.l1n': '۰۱ / مشاهده',
+      'agents.l1t': 'نمای فشردهٔ WorldView',
+      'agents.l1d': 'بررسی اسنپ‌شات JSON، حالت فیلترشده با مه‌جنگ یا درخت پروژه بدون تغییر ناخواسته.',
+      'agents.l2n': '۰۲ / اعتبارسنجی',
+      'agents.l2t': 'طرح‌واره و اجرای آزمایشی',
+      'agents.l2d': 'بررسی patchها با <code>dryRun: true</code>، <code>level.validate</code> و پیش‌نمایش تغییرات پیش از نوشتن.',
+      'agents.l3n': '۰۳ / کنش',
+      'agents.l3t': 'بیش از ۱۱۵ عملیات تایپ‌شده',
+      'agents.l3d': 'هدایت جهان‌ها یا ویرایش فایل‌ها به یک شکل یکسان از طریق MCP، REST، JSON-RPC و CLI.',
+      'agents.l4n': '۰۴ / بازپخش',
+      'agents.l4t': 'تاریخچهٔ قطعی (Chronicle)',
+      'agents.l4d': 'ثبت فرمان‌ها، بازپخش بی‌صفحه در CI و مقایسهٔ دقیق خروجی JSON جهان.',
+      'agents.ctaHub': 'ورود به مرکز عامل‌ها ←',
+      'agents.ctaOps': '۱۱۵+ عملیات',
+      'agents.m1': 'MCP · REST · CLI',
+      'agents.m2': 'WorldView زمان اجرا',
+      'agents.m3': 'llms.txt و مانیفست',
+      'agents.t1': 'کشف طرح‌واره ← اجرای آزمایشی ← تایید',
+      'agents.t2': 'یک تیک، یک اسنپ‌شات قابل بررسی',
+      'agents.llmsTitle': 'مستندات خوانا برای ماشین، تعبیه‌شده در خود سایت',
+      'agents.llmsDesc': 'عامل کدنویسی خود را مستقیم به منابع Markdown نسخه‌بندی‌شده با هش SHA-256 و صفحه‌های تفکیک‌شدهٔ هر گروه عملیات متصل کنید — بدون نیاز به اسکرپ HTML.',
+      'agents.llms1': 'فهرست گزیدهٔ تمام صفحه‌های فنی و گروه‌های عملیات',
+      'agents.llms2': 'ایندکس JSON نسخه‌بندی‌شده با مسیر فایل، نشانی و هش SHA-256',
+      'agents.llms3': 'کل مستندات فنی در یک فایل Markdown یکپارچه',
+      'engine.eyebrow': 'معماری موتور',
+      'engine.title': 'اول شبیه‌سازی. Flutter در لبه.',
+      'engine.lead': 'قوانین، داده‌ها، رندر و ژانرها در لایه‌های کاملاً مجزا روی یک گراف وابستگی یک‌سویه قرار دارند تا هستهٔ بازی سبک، قابل‌حمل و بدون نیاز به رابط کاربری قابل‌آزمون بماند.',
+      'engine.c1k': '۰۱ / هسته',
+      'engine.c1t': 'ECS قطعی با Dart خالص',
+      'engine.c1d': 'گام زمانی ثابت، اعداد تصادفی دانه‌دار، سیستم‌های مرتب، گذرگاه رویداد و آزمون‌های بازپخش. اجرای یکسان روی گوشی، سرور یا CI.',
+      'engine.c2k': '۰۲ / پوسته',
+      'engine.c2t': 'پوستهٔ سبک رندر در Flutter',
+      'engine.c2d': 'اسپرایت‌ها، اطلس‌های گروهی WebP/PNG، نورپردازی، افکت‌های پس‌پردازش، دوربین، ورودی و صدا در لایهٔ بیرونی‌اند. منطق بازی هرگز به Flutter وابسته نیست.',
+      'engine.c3k': '۰۳ / داده',
+      'engine.c3t': 'محتوا، ذخیره‌ها و بسته‌ها به‌صورت داده',
+      'engine.c3d': 'طراحی مراحل، گراف‌های دیالوگ و کاتالوگ‌ها در قالب JSON معتبر. ذخیرهٔ داده‌های ساخت‌یافته در <code>zarvan_database</code> رمزنگاری‌شده و بسته‌های <code>.zarvanasset</code>.',
+      'engine.pipeTitle': 'یک فریم در سه گام شفاف',
+      'engine.pipeSub': 'مرز روشن میان ورودی، قوانین قطعی و نمایش گرافیکی',
+      'engine.s1k': 'گام ۰۱',
+      'engine.s1t': 'مشاهده (Observe)',
+      'engine.s1d': 'خواندن ورودی بازیکن، صف فرمان‌ها یا <code>WorldView</code> عامل بدون تغییر اقتدار جهان.',
+      'engine.s2k': 'گام ۰۲',
+      'engine.s2t': 'شبیه‌سازی (Simulate)',
+      'engine.s2d': 'اجرای منظم سیستم‌های ECS با گام زمانی ثابت، RNG دانه‌دار و کنش‌های اعتبارسنجی‌شده.',
+      'engine.s3k': 'گام ۰۳',
+      'engine.s3t': 'نمایش (Present)',
+      'engine.s3d': 'درون‌یابی و رندر کاشی‌ها، اسپرایت‌ها، ذرات، نورپردازی و صدا از طریق Flutter.',
+      'studio.eyebrow': 'میزکار دسکتاپ',
+      'studio.title': 'طراحی بصری با ZARVAN Studio.',
+      'studio.lead': 'یک محیط کار دسکتاپ بومی با Flutter، ساخته‌شده با <code>zarvan_ui</code> و <code>zarvan</code> CLI داخلی — ترکیب طراحی بصری، ویرایش داده و پیش‌نمایش زنده در یک پوسته.',
+      'studio.i1t': 'ویرایشگرهای مرحله، گراف و کلیپ',
+      'studio.i1d': 'نقاشی کاشی‌ها، چیدمان موجودیت‌ها با پیش‌نمایش اطلس و پارالاکس، گروه‌بندی و قفل لایه‌ها، ویرایش گراف دیالوگ و کلیپ انیمیشن، و تست زنده.',
+      'studio.i2t': 'ویرایشگر پایگاه‌داده',
+      'studio.i2d': 'بازکردن اسنپ‌شات‌های JSON، مرور کالکشن‌ها، فیلتر رکوردها، ویرایش ایمن با پشتیبان خودکار و مدیریت کاتالوگ‌های بازی و آزمون.',
+      'studio.i3t': 'نمایشگر دارایی و افزونه‌ها',
+      'studio.i3d': 'بررسی محتویات آرشیو، برش‌های اطلس و هش‌های یکپارچگی — یا افزودن صفحات تنظیمات اختصاصی بسته‌ها از طریق <code>zarvan_studio_api</code>.',
+      'studio.ctaExplore': 'آشنایی با استودیو ←',
+      'studio.ctaGuide': 'راهنمای کاربری',
+      'studio.ctaDb': 'ویرایشگر دیتابیس',
+      'pkgs.eyebrow': '۱۹ بستهٔ ماژولار',
+      'pkgs.title': 'کوچک شروع کنید. فقط آنچه نیاز دارید اضافه کنید.',
+      'pkgs.lead': 'هر بسته یک مسئولیت روشن دارد و روی یک گراف وابستگی یک‌سویهٔ تاییدشده قرار می‌گیرد — Dart خالص هر جا Flutter لازم نباشد.',
+      'pkgs.cta': 'مشاهدهٔ نمودار وابستگی ←',
+      'bench.eyebrow': 'داده به‌جای وعده',
+      'bench.title': 'سنجیده‌شده پیش از انتشار.',
+      'bench.lead': 'بنچمارک‌های شبیه‌سازی بی‌صفحه و داده‌های ثبت‌شدهٔ <code>FrameTiming</code> هزینهٔ رندر و افکت‌های پس‌پردازش را در وب و موبایل ردیابی می‌کنند.',
+      'bench.ctaBench': 'بنچمارک‌ها ↗',
+      'bench.ctaPerf': 'مفاهیم کارایی ↗',
+      'bench.m1t': 'پایهٔ وب (۴۰۰ اسپرایت دانه‌دار)',
+      'bench.m1s': 'بدون پس‌پردازش · میانگین پس از گرم‌شدن',
+      'bench.m2t': 'پایهٔ اندروید (۴۰۰ اسپرایت)',
+      'bench.m2s': 'پروفایل واقعی FrameTiming روی دستگاه',
+      'bench.m3t': 'پس‌پردازش کامل با سقف ۱.۶ مگاپیکسل',
+      'bench.m3s': 'کاهش زمان preset <code>everything</code> وب از ۳۶.۰۳ به ۱۴.۵۳ میلی‌ثانیه',
+      'bench.m3v': '۲.۵× سریع‌تر',
+      'bench.cap': 'پشتهٔ داخلی پس‌پردازش: اصلاح رنگ، وینیت، خطوط اسکن، بلوم، انحراف رنگی، پیکسلی‌سازی و CRT.',
+      'bench.inspect': 'بررسی داده‌ها ←',
+      'routes.eyebrow': 'مسیر خود را انتخاب کنید',
+      'routes.title': 'از اولین تیک تا یک جهان کامل.',
+      'routes.r1k': 'بازی‌سازها',
+      'routes.r1t': 'ساخت و طراحی ↗',
+      'routes.r1d': 'ساخت سریع بازی با CLI و طراحی بصری مراحل و داده‌ها در ZARVAN Studio.',
+      'routes.r2k': 'توسعه‌دهندگان Dart',
+      'routes.r2t': 'آموزش‌ها و ECS ↗',
+      'routes.r2d': '۹ آموزش گام‌به‌گام شامل پلتفرمر، استراتژی، چندنفره، آیدل و آزمون.',
+      'routes.r3k': 'عامل‌های هوش مصنوعی',
+      'routes.r3t': 'MCP و WorldView ↗',
+      'routes.r3d': 'کشف ۱۱۵+ عملیات، patchهای آزمایشی و مستندات خوانا برای ماشین.',
+      'routes.r4k': 'مفهوم زروان',
+      'routes.r4t': 'چرا زروان؟ ↗',
+      'routes.r4d': 'آشنایی با ریشهٔ نام زروان، واژه‌نامهٔ جهان‌سازی و پنج اصل طراحی موتور.',
+      'cta.eyebrow': 'متن‌باز · مجوز MIT · ساخته‌شده با Dart',
+      'cta.title': 'جهان‌هایی بسازید که کاملاً قابل درک باشند.',
+      'cta.desc': 'شبیه‌سازی قطعی، انتشار چندسکویی با Flutter، استودیوی دسکتاپ و ابزارهای درجه‌یک برای عامل‌های هوش مصنوعی — آمادهٔ شروع همین امروز.',
+      'cta.start': 'شروع کنید ←',
+      'cta.tut': 'مشاهدهٔ ۹ آموزش',
+      'cta.gh': 'ستاره در گیت‌هاب ↗',
+      'foot.desc': 'موتور بازی دوبعدی عامل‌محور و شبیه‌سازی‌محور، ساخته‌شده با Dart. جایی که جهان‌ها آغاز می‌شوند.',
+      'foot.c1': 'یادگیری',
+      'foot.l1': 'شروع سریع',
+      'foot.l2': 'آموزش‌ها',
+      'foot.l3': 'مثال‌ها',
+      'foot.l4': 'مفهوم زروان',
+      'foot.c2': 'موتور و ابزارها',
+      'foot.e1': 'همهٔ ۱۹ بسته',
+      'foot.e2': 'استودیوی زروان',
+      'foot.e3': 'نمایشگاه زنده',
+      'foot.e4': 'بنچمارک‌ها',
+      'foot.c3': 'عامل‌ها و پیوندها',
+      'foot.a1': 'مرکز عامل‌ها',
+      'foot.a2': 'مرجع عملیات',
+      'foot.a4': 'مستندات فارسی',
+      'foot.a5': 'گیت‌هاب ↗',
+      'foot.copy': '© مشارکت‌کنندگان ZARVAN · مجوز MIT · Dart خالص + Flutter'
+    };
+
+    var EN_CACHE = { title: document.title };
+    $$('[data-i18n]').forEach(function (el) { EN_CACHE[el.dataset.i18n] = el.textContent; });
+    $$('[data-i18n-html]').forEach(function (el) { EN_CACHE[el.dataset.i18nHtml] = el.innerHTML; });
+
+    function setLang(lang) {
+      currentLang = lang === 'fa' ? 'fa' : 'en';
+      root.setAttribute('lang', currentLang);
+      root.setAttribute('dir', currentLang === 'fa' ? 'rtl' : 'ltr');
+      document.title = currentLang === 'fa' ? I18N_FA.title : EN_CACHE.title;
+      try { localStorage.setItem('zv-lang', currentLang); } catch (e) {}
+
+      $$('#lang-toggle button').forEach(function (b) {
+        b.classList.toggle('on', b.dataset.lang === currentLang);
+      });
+      $$('[data-i18n]').forEach(function (el) {
+        var k = el.dataset.i18n;
+        el.textContent = currentLang === 'fa' && I18N_FA[k] ? I18N_FA[k] : EN_CACHE[k];
+      });
+      $$('[data-i18n-html]').forEach(function (el) {
+        var k = el.dataset.i18nHtml;
+        el.innerHTML = currentLang === 'fa' && I18N_FA[k] ? I18N_FA[k] : EN_CACHE[k];
+      });
+      $$('[data-href-en][data-href-fa]').forEach(function (a) {
+        a.setAttribute('href', currentLang === 'fa' ? a.dataset.hrefFa : a.dataset.hrefEn);
+      });
+
+      pick(activeDemo, true);
+      showEx(cur);
+      renderCatButtons();
+      renderPkgs();
+    }
+
+    $$('#lang-toggle button').forEach(function (b) {
+      b.onclick = function () { setLang(b.dataset.lang); };
+    });
+
+    var urlLang = null;
+    try { urlLang = new URLSearchParams(location.search).get('lang'); } catch (e) {}
+    var savedLang = null;
+    try { savedLang = localStorage.getItem('zv-lang'); } catch (e) {}
+    if (urlLang === 'fa' || urlLang === 'en') setLang(urlLang);
+    else if (savedLang === 'fa') setLang('fa');
+
+    /* 10. Scroll reveal */
+    var els = $$('.reveal');
+    if ('IntersectionObserver' in window) {
+      var io = new IntersectionObserver(function (es) {
+        es.forEach(function (e) {
+          if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); }
+        });
+      }, { threshold: .1 });
+      els.forEach(function (e) { io.observe(e); });
+    } else {
+      els.forEach(function (e) { e.classList.add('in'); });
+    }
   })();
   </script>
 </body>

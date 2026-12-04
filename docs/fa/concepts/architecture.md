@@ -1,0 +1,111 @@
+---
+title: معماری
+description: بسته‌های زروان (ZARVAN) چگونه کنار هم قرار می‌گیرند و در هر فریم شبیه‌سازی و رندر چه اتفاقی می‌افتد.
+---
+
+# معماری
+
+بسته‌ها چگونه کنار هم قرار می‌گیرند و در هر فریم چه می‌گذرد.
+
+## گراف وابستگی بسته‌ها
+
+وابستگی‌ها یک‌طرفه هستند. یک بسته می‌تواند از هر چیزی در سمت چپ خود استفاده کند، هرگز از چیزی در سمت راست خود.
+
+```mermaid
+flowchart LR
+    schema[zarvan_schema] --> core[zarvan_core]
+    core --> flutter[zarvan_flutter]
+    flutter --> platformer[zarvan_platformer]
+    flutter --> strategy[zarvan_strategy]
+    flutter --> idle[zarvan_idle]
+    flutter --> quiz[zarvan_quiz]
+    core --> cli[zarvan_cli]
+    core --> api[zarvan_api]
+    platformer --> studio[zarvan_studio]
+    assets[zarvan_assets] --> studioTools["نمایشگر دارایی در zarvan_studio"]
+    ui[zarvan_ui] --> assetViewer
+    ads[zarvan_ads]
+    eye[zarvan_eye]
+```
+
+این نمودار مسیرهای اصلی وابستگی را نشان می‌دهد، نه تک‌تک یال‌های مستقیم مانیفست را. برای وابستگی‌های دقیق، [نقشهٔ بسته‌ها](../packages.md) و فایل‌های مانیفست را ببینید.
+
+قاعده‌ای که این ساختار را سالم نگه می‌دارد: **داده‌های عمومی ژانر به `zarvan_core` تعلق دارند، حتی اگر امروز فقط یک ژانر از آن‌ها استفاده کند؛ تنها منطق مخصوص ژانر به سمت راست‌تر می‌رود.** `TileMap` مثال هشداردهنده است — در ظاهر مخصوص پلتفرمر به نظر می‌رسد، اما رندرکنندهٔ کاشی Flutter به این نوع نیاز دارد و `zarvan_flutter` نمی‌تواند به `zarvan_platformer` وابسته باشد. همین استدلال ساعت نوبت، دستورها و مه‌جنگ را در `zarvan_core` (`lib/src/turn/`) و تنها سرهم‌بندی نهایی را در `zarvan_strategy` قرار داد.
+
+## یک فریم
+
+```mermaid
+sequenceDiagram
+    participant V as EngineView (تیکر Flutter)
+    participant W as World
+    participant S as Systems (به ترتیب)
+    participant E as EventBus
+    participant R as Renderer
+    V->>W: step(dt) × N  (N = 1، یا چند بار با گام زمانی ثابت)
+    loop هر سیستم، به ترتیب ثبت
+        W->>S: update(world, dt)
+        S-->>E: emit(event)
+    end
+    W->>E: flush()  (پردازشگرها می‌توانند تا ۲۰ دور رخداد جدید بفرستند)
+    V->>R: draw(world, interpolation)
+```
+
+- به‌طور پیش‌فرض، نما در هر فریم رندرشده یک بار `world.step(dt)` را با `dt` همان فریم فراخوانی می‌کند. مقدار `EngineView.fixedTimestepSeconds` (معمولاً `1 / 60`) را تنظیم کنید تا شبیه‌سازی از نرخ نمایش جدا شود: زمان انباشته می‌شود، گام‌های ثابت کامل اجرا می‌شوند (حداکثر ۵ گام در هر فریم) و رندرینگ `Position` را بین دو وضعیت آخر درون‌یابی می‌کند — پس فیزیک روی یک گوشی ۶۰ هرتزی و یک نمایشگر ۱۴۴ هرتزی یکسان است. بازی‌های پلتفرمر باید آن را روشن کنند؛ بازی‌های نوبتی اصلاً به `dt` وابسته نیستند.
+- **رخدادها در صف قرار می‌گیرند و پس از اجرای همهٔ سیستم‌ها، یک بار در هر گام تخلیه (flush) می‌شوند.** پردازشگرها می‌توانند رخدادهای جدیدی بفرستند؛ آن‌ها در همان تخلیه تحویل داده می‌شوند.
+- سیستم‌ها هرگز یکدیگر را مستقیماً صدا نمی‌زنند. آن‌ها از طریق مؤلفه‌ها (Component) و رخدادها ارتباط برقرار می‌کنند و همین موضوع افزودن، حذف یا جایگزینی هر یک را ایمن می‌سازد.
+
+## صحنه‌ها و وضعیت
+
+```mermaid
+flowchart TD
+    Game --> |createInitialScene| Scene
+    Scene --> |populate| World
+    Scene --> |loadAssets| Atlases
+    World --> |"موجودیت‌ها + مؤلفه‌ها"| Systems
+    Game --> GameState
+    GameState -. "در تغییر صحنه‌ها باقی می‌ماند" .-> Scene
+```
+
+یک `Scene` مالک یک `World` کاملاً جدید است. تغییر صحنه جهان قبلی را دور می‌ریزد؛ هر چیزی که باید باقی بماند (امتیاز، اتاق‌های بازشده، یک نقطهٔ ذخیره) در `GameState` زندگی می‌کند.
+
+## چیزها کجا قرار می‌گیرند
+
+| نیاز دارید به… | در اینجا قرار دهید |
+|---|---|
+| نوع جدیدی از داده روی موجودیت‌ها | یک کلاس مؤلفه (Component) + ثبت در `register…Components` بستهٔ مالک |
+| قانونی که در هر گام شبیه‌سازی اجرا شود | یک `System`، اضافه‌شده در جای مناسب در ترتیب اجرا |
+| واکنش به چیزی که رخ داده است | یک پردازشگر `EventBus` (`world.events.on<T>`) |
+| تصمیمی که هوش مصنوعی یا یک LLM می‌گیرد | یک `Behavior` (بی‌درنگ) / `TurnAI` (نوبتی) |
+| محتوایی که یک طراح یا عامل می‌سازد | فایل JSON بارگذاری‌شده توسط `Level.loadInto` |
+
+## چرا لایهٔ نوبتی در هسته قرار دارد
+
+```mermaid
+flowchart TB
+    subgraph core_turn["zarvan_core / turn"]
+      T[TurnState · Team · ActionPoints]
+      O[Order · OrderQueue · OrderSystem]
+      N[GridNavigator]
+      C[UnitStats · installCombat · WinConditionSystem]
+      F[Vision · FogOfWar · VisionSystem]
+      SEL[Selected · selectAtCell · commandSelected]
+      AI[TurnAI · AggressiveAI · AITurnSystem]
+    end
+    subgraph flutter_ui["zarvan_flutter"]
+      TAP[GridTapController]
+      MARK[SelectionMarkerSystem]
+    end
+    subgraph strategy["zarvan_strategy"]
+      INST[installStrategySystems]
+      SPAWN[spawnStrategyUnit]
+    end
+    core_turn --> strategy
+    flutter_ui --> strategy
+```
+
+قوانین خالص در هسته به این معناست که آزمون‌ها، بازپخش‌ها و عامل‌های هوش مصنوعی می‌توانند یک بازی کامل را **بدون رابط گرافیکی (headless)** اجرا کنند — بدون Flutter و بدون صفحه‌نمایش. لایهٔ Flutter فقط پیکسل‌ها را به سلول‌ها نگاشت می‌کند و یک نشانگر رسم می‌نماید.
+
+## مطالعهٔ بیشتر
+
+- [تصمیم‌های معماری (ADRs)](https://github.com/arashrasoulzadeh/zarvan/tree/main/docs/adr) — چرا شماها (schema) به‌صورت دستی نوشته می‌شوند، چرا دستورها در هسته زندگی می‌کنند و چرا پیش‌نمایش توکار جایگزین اجرای آزمایشی در فرایند جداگانه شد.
+- [فایل ریشهٔ ARCHITECTURE.md](https://github.com/arashrasoulzadeh/zarvan/blob/main/ARCHITECTURE.md) — نسخهٔ کوتاه‌تر.

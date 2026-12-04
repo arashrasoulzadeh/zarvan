@@ -30,5 +30,5 @@ Run checks inside each affected package and its downstream dependents (check `pu
 - **Flutter** (`flutter analyze --fatal-infos && flutter test`):
   - Dart `^3.9.0`: `zarvan_flutter`, `zarvan_ui`, `zarvan_platformer`, `zarvan_strategy`, `zarvan_idle`, `zarvan_quiz`, `zarvan_ads`
   - Dart `^3.10.8`: `zarvan_studio_api`, `zarvan_studio`, and `zarvan_ads_studio` (`flutter analyze --fatal-infos`; no `test/` directory yet)
-- **Docs** (when touching `docs/`, `mkdocs.yml`, or `hooks/`):
-  `python -m unittest discover -s hooks -p 'test_*.py'` and `mkdocs build --strict`
+- **Docs & Website** (when touching `docs/`, `landing/`, `tool/build_site.py`, `tool/site_nav.yaml`, or `tool/site_assets/`):
+  Keep English (`docs/`) and Persian (`docs/fa/`) in 100% 1:1 parity with the unified ZARVAN style, and run `python3 -m unittest discover -s tool -p 'test_build_site.py'` and `python3 tool/build_site.py --strict --check` (auto-checked by `.githooks/pre-push`; install via `bash tool/install_hooks.sh`).

@@ -6,7 +6,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "f=$(jq -r '.tool_input.file_path // empty'); case \"$f\" in *packages/*/lib/*.dart) jq -n --arg f \"$f\" '{systemMessage: (\"Source changed: \" + $f + \" — check whether the corresponding package README.md (zarvan_core/README.md, zarvan_flutter/README.md, zarvan_cli/README.md) or the root CLAUDE.md needs updating to match.\")}' ;; esac",
+            "command": "f=$(jq -r '.tool_input.file_path // empty'); case \"$f\" in *packages/*/lib/*.dart) jq -n --arg f \"$f\" '{systemMessage: (\"Source changed: \" + $f + \" — check whether the package README.md, docs/ (both EN and docs/fa/ 1:1 mirror), and FOR_AGENTS.MD need updating. Validate with: python3 tool/build_site.py --strict --check\")}' ;; *docs/*.md|*landing/index.html|*tool/site_nav.yaml) jq -n --arg f \"$f\" '{systemMessage: (\"Website doc changed: \" + $f + \" — keep English docs/ and Persian docs/fa/ in 100% 1:1 parity with the same ZARVAN style and validate with: python3 tool/build_site.py --strict --check\")}' ;; esac",
             "timeout": 10
           }
         ]

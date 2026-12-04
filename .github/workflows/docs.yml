@@ -7,15 +7,19 @@ on:
       - "docs/**"
       - "landing/**"
       - "showcase_web/**"
-      - "mkdocs.yml"
-      - "hooks/**"
-      - "overrides/**"
+      - "tool/build_site.py"
+      - "tool/test_build_site.py"
+      - "tool/site_nav.yaml"
+      - "tool/site_assets/**"
       - "packages/zarvan_core/lib/**"
       - "packages/zarvan_schema/lib/**"
+      - "packages/zarvan_database/lib/**"
       - "packages/zarvan_flutter/lib/**"
+      - "packages/zarvan_ui/lib/**"
       - "packages/zarvan_platformer/lib/**"
       - "packages/zarvan_strategy/lib/**"
       - "packages/zarvan_idle/lib/**"
+      - "packages/zarvan_achievements/lib/**"
       - "packages/zarvan_api/lib/**"
       - "packages/zarvan_quiz/lib/**"
       - "packages/zarvan_ads/lib/**"
@@ -30,9 +34,10 @@ on:
       - "docs/**"
       - "landing/**"
       - "showcase_web/**"
-      - "mkdocs.yml"
-      - "hooks/**"
-      - "overrides/**"
+      - "tool/build_site.py"
+      - "tool/test_build_site.py"
+      - "tool/site_nav.yaml"
+      - "tool/site_assets/**"
       - "packages/**/lib/**"
       - "packages/**/pubspec.yaml"
       - ".github/workflows/docs.yml"
@@ -57,29 +62,30 @@ jobs:
         with:
           python-version: "3.12"
           cache: pip
-          cache-dependency-path: docs/requirements.txt
+          cache-dependency-path: tool/site_requirements.txt
 
-      - run: pip install -r docs/requirements.txt
+      - run: pip install -r tool/site_requirements.txt
 
-      - name: Test agent discovery hook
-        run: python -m unittest discover -s hooks -p 'test_*.py'
+      - name: Test unified site builder
+        run: python -m unittest discover -s tool -p 'test_build_site.py'
 
-      - name: Build site (broken links fail the build)
+      - name: Build unified bilingual site (strict parity, links, images & AI docs)
         run: |
-          mkdocs build --strict
+          python tool/build_site.py --strict --out site
+          test -s site/index.html
+          test -s site/fa/index.html
           test -s site/llms.txt
           test -s site/llms-full.txt
           test -s site/agent-docs/manifest.json
           test -s site/agent-docs/operations/world.md
-
-      - name: Install the standalone landing page
-        run: cp landing/index.html site/index.html
+          test -s site/search-index.json
+          test -s site/sitemap.xml
+          test -s site/robots.txt
 
       # The Flutter SDK bundles Dart, so one setup documents every package; the
       # Flutter-dependent ones need `flutter pub get` rather than `dart pub get`.
       # Pinned: dartdoc 9.0.6 (bundled with Flutter 3.47.x) crashes with a RangeError in
       # DocumentationComment._stripDocImports on zarvan_flutter. 3.38.9 documents it cleanly.
-      # Bump deliberately, after running `dart doc` on zarvan_flutter with the new SDK.
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
@@ -89,12 +95,7 @@ jobs:
         run: |
           cd showcase_web
           flutter pub get
-          # The showcase is embedded in the landing page. Disable Flutter's
-          # service worker so GitHub Pages cannot keep an older game runtime
-          # after a deployment.
           flutter build web --release --pwa-strategy=none --base-href /zarvan/showcase/app/
-          # GitHub Pages serves static files with max-age=432000; without a changing
-          # URL, returning visitors keep running the previous game code for days.
           sed -i "s#main\.dart\.js#main.dart.js?v=${GITHUB_SHA::8}#g" build/web/flutter_bootstrap.js
           sed -i "s#flutter_bootstrap\.js#flutter_bootstrap.js?v=${GITHUB_SHA::8}#" build/web/index.html
           mkdir -p ../site/showcase/app
@@ -102,12 +103,11 @@ jobs:
 
       - name: Generate API docs
         run: |
-          for pkg in zarvan_schema zarvan_core zarvan_assets zarvan_flutter zarvan_platformer zarvan_strategy zarvan_idle zarvan_quiz zarvan_ads zarvan_eye zarvan_api zarvan_cli zarvan_build; do
+          for pkg in zarvan_schema zarvan_database zarvan_core zarvan_assets zarvan_achievements zarvan_flutter zarvan_ui zarvan_platformer zarvan_strategy zarvan_idle zarvan_quiz zarvan_ads zarvan_eye zarvan_api zarvan_cli zarvan_build; do
             if (cd packages/$pkg && flutter pub get && dart doc . ); then
               mkdir -p site/api/$pkg
               cp -r packages/$pkg/doc/api/. site/api/$pkg/
             else
-              # One package's API docs failing must not stop the guides from deploying.
               echo "::warning::API docs for $pkg failed to build; skipping them"
             fi
           done

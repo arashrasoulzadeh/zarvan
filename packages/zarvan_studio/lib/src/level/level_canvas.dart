@@ -1,37 +1,288 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
+import 'package:path/path.dart' as p;
+import 'package:zarvan_core/zarvan_core.dart' show LevelEntity, TileMap;
+import 'package:zarvan_flutter/zarvan_flutter.dart' show SpriteAtlas;
 
+import '../assets/asset_index.dart';
 import 'level_editor.dart';
-import 'level_geometry.dart';
 
-/// Draws a level's tile map and entity markers from its data, without running
-/// any systems. Tiles are coloured by collision kind; each entity gets a marker
-/// and its name. Positions come from the [LevelEditor], so an in-progress drag
-/// shows where the entity is going before the move is committed.
-///
-/// This draws directly rather than through `EngineView`, which needs sprite
-/// atlases that the asset browser provides in phase 5.
-class LevelCanvasPainter extends CustomPainter {
+/// Loads the project's atlases and draws authored sprites in the level canvas.
+/// A level without usable atlas data still opens with clear editor markers.
+class LevelCanvasView extends StatefulWidget {
+  const LevelCanvasView({
+    super.key,
+    required this.size,
+    required this.editor,
+    required this.projectRoot,
+    required this.assets,
+  });
+
+  final Size size;
   final LevelEditor editor;
+  final String? projectRoot;
+  final AssetIndex? assets;
 
-  LevelCanvasPainter({required this.editor});
+  @override
+  State<LevelCanvasView> createState() => _LevelCanvasViewState();
+}
 
-  static const _empty = Color(0xFF1E1E22);
+class _LevelCanvasViewState extends State<LevelCanvasView> {
+  Map<String, SpriteAtlas> _atlases = {};
+  int _loadGeneration = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadAtlases();
+  }
+
+  @override
+  void didUpdateWidget(covariant LevelCanvasView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.projectRoot != widget.projectRoot ||
+        !identical(oldWidget.assets, widget.assets)) {
+      _loadAtlases();
+    }
+  }
+
+  Future<void> _loadAtlases() async {
+    final generation = ++_loadGeneration;
+    final root = widget.projectRoot;
+    final assets = widget.assets;
+    if (root == null || assets == null || assets.atlases.isEmpty) {
+      final previous = _atlases;
+      if (mounted) setState(() => _atlases = {});
+      _disposeAtlases(previous);
+      return;
+    }
+
+    final loaded = <String, SpriteAtlas>{};
+    for (final atlas in assets.atlases) {
+      try {
+        final manifestText = await File(
+          p.join(root, atlas.manifest),
+        ).readAsString();
+        final manifest = jsonDecode(manifestText);
+        if (manifest is! Map<String, dynamic>) continue;
+        final bytes = await File(p.join(root, atlas.image)).readAsBytes();
+        final codec = await ui.instantiateImageCodec(bytes);
+        ui.Image? decodedImage;
+        try {
+          final frame = await codec.getNextFrame();
+          decodedImage = frame.image;
+          loaded[atlas.id] = SpriteAtlas.fromManifest(decodedImage, manifest);
+          decodedImage = null;
+        } finally {
+          codec.dispose();
+          decodedImage?.dispose();
+        }
+      } on Object {
+        // A missing or malformed atlas falls back to editor markers for its sprites.
+      }
+      if (generation != _loadGeneration) {
+        _disposeAtlases(loaded);
+        return;
+      }
+    }
+    if (!mounted || generation != _loadGeneration) {
+      _disposeAtlases(loaded);
+      return;
+    }
+    final previous = _atlases;
+    setState(() => _atlases = loaded);
+    _disposeAtlases(previous);
+  }
+
+  void _disposeAtlases(Map<String, SpriteAtlas> atlases) {
+    for (final atlas in atlases.values) {
+      atlas.image.dispose();
+    }
+  }
+
+  @override
+  void dispose() {
+    _loadGeneration++;
+    _disposeAtlases(_atlases);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => CustomPaint(
+    size: widget.size,
+    painter: LevelCanvasPainter(editor: widget.editor, atlases: _atlases),
+  );
+}
+
+/// Paints atlas-backed sprites, tile-map regions, grid, and selection handles.
+/// Coordinates stay in the level's world units so gestures and rendering share
+/// the same geometry.
+class LevelCanvasPainter extends CustomPainter {
+  LevelCanvasPainter({required this.editor, required this.atlases});
+
+  final LevelEditor editor;
+  final Map<String, SpriteAtlas> atlases;
+
+  static const _background = Color(0xFF171A24);
   static const _solid = Color(0xFF8A8A94);
   static const _oneWay = Color(0xFF6FA8DC);
   static const _marker = Color(0xFFE0474C);
   static const _grid = Color(0x22FFFFFF);
-  static const _selected = Color(0xFFFFD54F);
+  static const _selection = Color(0xFF46E5C4);
 
   @override
   void paint(Canvas canvas, Size size) {
-    canvas.drawRect(Offset.zero & size, Paint()..color = _empty);
-    if (editor.showTiles) _paintTiles(canvas, editor.geometry);
+    canvas.drawRect(Offset.zero & size, Paint()..color = _background);
+    final geometry = editor.geometry;
+    final commands = <_CanvasDrawCommand>[];
+    var parallaxOrder = 0;
+    var entityOrder = 1000;
+    final map = geometry.tileMap;
+    if (editor.showTiles && map != null) {
+      commands.add(
+        _CanvasDrawCommand(
+          map.zIndex,
+          500,
+          (canvas) => _paintTileMap(canvas, map, geometry.tileOrigin),
+        ),
+      );
+    }
+    _SelectionBounds? selection;
+    if (editor.showEntities) {
+      for (var index = 0; index < editor.document.entities.length; index++) {
+        final entity = editor.document.entities[index];
+        if (!editor.isEntityVisible(entity)) continue;
+        final position = geometry.entityPositions[index];
+        if (position == null) continue;
+        final parallax = entity.components['parallaxLayer'];
+        final parallaxAtlasId = parallax?['atlasId'];
+        final parallaxRegionName = parallax?['region'];
+        final parallaxAtlas = parallaxAtlasId is String
+            ? atlases[parallaxAtlasId]
+            : null;
+        final parallaxRegion =
+            parallaxAtlas != null && parallaxRegionName is String
+            ? parallaxAtlas.regions[parallaxRegionName]
+            : null;
+        if (parallaxAtlas != null && parallaxRegion != null) {
+          commands.add(
+            _CanvasDrawCommand(
+              _readInt(parallax?['zIndex']),
+              parallaxOrder++,
+              (canvas) => _paintParallaxLayer(
+                canvas,
+                size,
+                parallaxAtlas,
+                parallaxRegion,
+                position,
+                tileX: parallax?['tileX'] != false,
+                tileY: parallax?['tileY'] == true,
+                fitHeight: parallax?['fitHeight'] == true,
+              ),
+            ),
+          );
+        }
+        final sprite = entity.components['sprite'];
+        final atlasId = sprite?['atlasId'];
+        final regionName = sprite?['region'];
+        final atlas = atlasId is String ? atlases[atlasId] : null;
+        final region = atlas != null && regionName is String
+            ? atlas.regions[regionName]
+            : null;
+        final isSelected = identical(entity, editor.selected);
+        final zIndex = _readInt(sprite?['zIndex']);
+        if (atlas != null && region != null) {
+          final scaleX = _readDouble(sprite?['scaleX'], 1);
+          final scaleY = _readDouble(sprite?['scaleY'], 1);
+          final offset = Offset(
+            _readDouble(sprite?['offsetX'], 0) * scaleX,
+            _readDouble(sprite?['offsetY'], 0) * scaleY,
+          );
+          final rotation = _readDouble(sprite?['rotation'], 0);
+          commands.add(
+            _CanvasDrawCommand(
+              zIndex,
+              entityOrder++,
+              (canvas) => _paintSprite(
+                canvas,
+                atlas,
+                region,
+                position + offset,
+                scaleX,
+                scaleY,
+                rotation,
+                sprite?['tintArgb'],
+              ),
+            ),
+          );
+          if (isSelected) {
+            selection = _SelectionBounds(
+              position: position + offset,
+              size: Size(
+                region.width * scaleX.abs(),
+                region.height * scaleY.abs(),
+              ),
+              rotation: rotation,
+            );
+          }
+        } else {
+          commands.add(
+            _CanvasDrawCommand(zIndex, entityOrder++, (canvas) {
+              if (parallaxRegion == null) {
+                _paintEntityMarker(canvas, position, isSelected);
+              }
+            }),
+          );
+          if (isSelected) {
+            selection = _SelectionBounds(
+              position: position,
+              size: const Size(24, 24),
+              rotation: 0,
+            );
+          }
+        }
+      }
+    }
+    commands.sort((a, b) {
+      final byLayer = a.zIndex.compareTo(b.zIndex);
+      return byLayer != 0 ? byLayer : a.order.compareTo(b.order);
+    });
+    for (final command in commands) {
+      command.paint(canvas);
+    }
     if (editor.gridVisible) _paintGrid(canvas, size);
-    if (editor.showEntities) _paintEntities(canvas);
+
+    if (editor.showTiles && identical(editor.selected, _tileMapEntity())) {
+      final currentMap = geometry.tileMap;
+      if (currentMap != null) {
+        selection = _SelectionBounds(
+          position:
+              geometry.tileOrigin +
+              Offset(
+                currentMap.cols * currentMap.tileWidth / 2,
+                currentMap.rows * currentMap.tileHeight / 2,
+              ),
+          size: Size(
+            currentMap.cols * currentMap.tileWidth,
+            currentMap.rows * currentMap.tileHeight,
+          ),
+          rotation: 0,
+        );
+      }
+    }
+    if (selection != null) _paintSelection(canvas, selection);
   }
 
-  /// Grid lines every [LevelEditor.gridSize] world units, drawn faintly so they
-  /// help placement without competing with tiles and markers.
+  LevelEntity? _tileMapEntity() {
+    for (final entity in editor.document.entities) {
+      if (entity.components.containsKey('tileMap')) return entity;
+    }
+    return null;
+  }
+
   void _paintGrid(Canvas canvas, Size size) {
     final step = editor.gridSize;
     if (step <= 0) return;
@@ -46,64 +297,217 @@ class LevelCanvasPainter extends CustomPainter {
     }
   }
 
-  void _paintTiles(Canvas canvas, LevelGeometry geometry) {
-    final map = geometry.tileMap;
-    if (map == null) return;
-    final origin = geometry.tileOrigin;
-    final solid = Paint()..color = _solid;
-    final oneWay = Paint()..color = _oneWay;
+  void _paintTileMap(Canvas canvas, TileMap map, Offset origin) {
+    final atlas = map.atlasId == null ? null : atlases[map.atlasId];
+    _paintTileLayer(
+      canvas,
+      map,
+      origin,
+      map.backgroundTiles,
+      atlas,
+      useCollisionFallback: false,
+    );
+    _paintTileLayer(
+      canvas,
+      map,
+      origin,
+      map.tiles,
+      atlas,
+      useCollisionFallback: true,
+    );
+    _paintTileLayer(
+      canvas,
+      map,
+      origin,
+      map.foregroundTiles,
+      atlas,
+      useCollisionFallback: false,
+    );
+  }
+
+  void _paintTileLayer(
+    Canvas canvas,
+    TileMap map,
+    Offset origin,
+    List<int>? tiles,
+    SpriteAtlas? atlas, {
+    required bool useCollisionFallback,
+  }) {
+    if (tiles == null) return;
     for (var row = 0; row < map.rows; row++) {
       for (var col = 0; col < map.cols; col++) {
-        final id = map.tileAt(col, row);
-        final Paint? paint = map.solidTileIds.contains(id)
-            ? solid
-            : map.oneWayTileIds.contains(id)
-            ? oneWay
-            : null;
-        if (paint == null) continue;
-        canvas.drawRect(
-          Rect.fromLTWH(
-            origin.dx + col * map.tileWidth,
-            origin.dy + row * map.tileHeight,
-            map.tileWidth,
-            map.tileHeight,
-          ),
+        final rawId = tiles[row * map.cols + col];
+        if (rawId == 0) continue;
+        final id = map.currentTileId(rawId);
+        final regionName = map.regionByTileId[id] ?? map.regionByTileId[rawId];
+        final region = regionName == null ? null : atlas?.regions[regionName];
+        final destination = Rect.fromLTWH(
+          origin.dx + col * map.tileWidth,
+          origin.dy + row * map.tileHeight,
+          map.tileWidth,
+          map.tileHeight,
+        );
+        if (atlas != null && region != null) {
+          canvas.drawImageRect(
+            atlas.image,
+            region,
+            destination,
+            Paint()..filterQuality = FilterQuality.none,
+          );
+        } else if (useCollisionFallback) {
+          final paint = map.solidTileIds.contains(rawId)
+              ? (Paint()..color = _solid)
+              : map.oneWayTileIds.contains(rawId)
+              ? (Paint()..color = _oneWay)
+              : null;
+          if (paint != null) canvas.drawRect(destination, paint);
+        }
+      }
+    }
+  }
+
+  void _paintSprite(
+    Canvas canvas,
+    SpriteAtlas atlas,
+    Rect region,
+    Offset position,
+    double scaleX,
+    double scaleY,
+    double rotation,
+    Object? tint,
+  ) {
+    canvas.save();
+    canvas.translate(position.dx, position.dy);
+    if (rotation != 0) canvas.rotate(rotation);
+    canvas.scale(scaleX, scaleY);
+    final paint = Paint()..filterQuality = FilterQuality.none;
+    if (tint is int) {
+      paint.colorFilter = ColorFilter.mode(Color(tint), BlendMode.modulate);
+    }
+    canvas.drawImageRect(
+      atlas.image,
+      region,
+      Rect.fromCenter(
+        center: Offset.zero,
+        width: region.width,
+        height: region.height,
+      ),
+      paint,
+    );
+    canvas.restore();
+  }
+
+  void _paintParallaxLayer(
+    Canvas canvas,
+    Size size,
+    SpriteAtlas atlas,
+    Rect region,
+    Offset position, {
+    required bool tileX,
+    required bool tileY,
+    required bool fitHeight,
+  }) {
+    final tileWidth = region.width;
+    final tileHeight = fitHeight ? size.height : region.height;
+    if (tileWidth <= 0 || tileHeight <= 0) return;
+    final top = fitHeight ? 0.0 : position.dy;
+    final left = tileX ? position.dx % tileWidth : position.dx;
+    final startX = tileX && left > 0 ? left - tileWidth : left;
+    final startY = tileY && !fitHeight ? position.dy % tileHeight : top;
+    final drawX = <double>[];
+    if (tileX) {
+      for (var x = startX; x < size.width; x += tileWidth) {
+        drawX.add(x);
+      }
+    } else {
+      drawX.add(position.dx);
+    }
+    final drawY = <double>[];
+    if (tileY && !fitHeight) {
+      for (var y = startY; y < size.height; y += tileHeight) {
+        drawY.add(y);
+      }
+    } else {
+      drawY.add(top);
+    }
+    final paint = Paint()..filterQuality = FilterQuality.none;
+    for (final y in drawY) {
+      for (final x in drawX) {
+        canvas.drawImageRect(
+          atlas.image,
+          region,
+          Rect.fromLTWH(x, y, tileWidth, tileHeight),
           paint,
         );
       }
     }
   }
 
-  void _paintEntities(Canvas canvas) {
-    if (!editor.showEntities) return;
-    final document = editor.document;
-    for (final entity in document.entities) {
-      if (!editor.isEntityVisible(entity)) continue;
-      final at = editor.displayPositionOf(entity);
-      if (at == null) continue;
-      final selected = identical(entity, editor.selected);
-      canvas.drawCircle(
-        at,
-        selected ? 7 : 5,
-        Paint()..color = selected ? _selected : _marker,
-      );
-
-      final name = entity.name;
-      if (name == null) continue;
-      final label = TextPainter(
-        text: TextSpan(
-          text: name,
-          style: TextStyle(
-            color: selected ? _selected : Colors.white,
-            fontSize: 11,
-          ),
-        ),
-        textDirection: TextDirection.ltr,
-      )..layout();
-      label.paint(canvas, at + const Offset(8, -6));
-    }
+  void _paintEntityMarker(Canvas canvas, Offset position, bool selected) {
+    canvas.drawCircle(
+      position,
+      selected ? 7 : 5,
+      Paint()..color = selected ? _selection : _marker,
+    );
   }
+
+  void _paintSelection(Canvas canvas, _SelectionBounds selection) {
+    final rect = Rect.fromCenter(
+      center: Offset.zero,
+      width: selection.size.width,
+      height: selection.size.height,
+    );
+    canvas.save();
+    canvas.translate(selection.position.dx, selection.position.dy);
+    if (selection.rotation != 0) canvas.rotate(selection.rotation);
+    canvas.drawRect(
+      rect,
+      Paint()
+        ..color = _selection
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.5,
+    );
+    for (final point in [
+      rect.topLeft,
+      rect.topCenter,
+      rect.topRight,
+      rect.centerLeft,
+      rect.centerRight,
+      rect.bottomLeft,
+      rect.bottomCenter,
+      rect.bottomRight,
+    ]) {
+      final handle = Rect.fromCenter(center: point, width: 7, height: 7);
+      canvas.drawRect(handle.inflate(1), Paint()..color = Colors.white);
+      canvas.drawRect(handle, Paint()..color = _selection);
+    }
+    canvas.restore();
+  }
+
+  static int _readInt(Object? value) => value is num ? value.toInt() : 0;
+  static double _readDouble(Object? value, double fallback) =>
+      value is num ? value.toDouble() : fallback;
 
   @override
   bool shouldRepaint(LevelCanvasPainter old) => true;
+}
+
+class _CanvasDrawCommand {
+  const _CanvasDrawCommand(this.zIndex, this.order, this.paint);
+
+  final int zIndex;
+  final int order;
+  final void Function(Canvas canvas) paint;
+}
+
+class _SelectionBounds {
+  const _SelectionBounds({
+    required this.position,
+    required this.size,
+    required this.rotation,
+  });
+
+  final Offset position;
+  final Size size;
+  final double rotation;
 }

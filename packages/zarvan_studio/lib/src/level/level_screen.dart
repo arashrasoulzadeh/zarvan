@@ -1437,16 +1437,15 @@ class _LevelScreenState extends State<LevelScreen> {
                                                                       ),
                                                                     ),
                                                                   ),
-                                                              child: CustomPaint(
+                                                              child: LevelCanvasView(
                                                                 size:
                                                                     _canvasSize(
                                                                       editor,
                                                                     ),
-                                                                painter:
-                                                                    LevelCanvasPainter(
-                                                                      editor:
-                                                                          editor,
-                                                                    ),
+                                                                editor: editor,
+                                                                projectRoot: widget
+                                                                    .projectRoot,
+                                                                assets: _assets,
                                                               ),
                                                             ),
                                                           ),

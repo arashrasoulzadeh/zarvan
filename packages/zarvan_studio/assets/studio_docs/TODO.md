@@ -111,6 +111,8 @@ information architecture; use that work to refine the follow-up items below.
    external-conflict state; Explorer surfaces conflicts from open tabs.
    Project-wide search now debounces keystrokes and scans project files in a
    background isolate rather than blocking the workspace on every character.
+   Project tree entries are cached across workspace rebuilds, refreshed after
+   Studio creates or saves files, and can be refreshed manually for external edits.
 4. [ ] Rework the level canvas workflow: make pan/zoom, tool selection, tile and
    entity placement, layers, and selection status discoverable and consistent.
    The tool bar now uses compact icon controls with tooltips and exposes Stamp

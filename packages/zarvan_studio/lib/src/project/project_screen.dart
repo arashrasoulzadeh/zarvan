@@ -168,6 +168,7 @@ class _ProjectScreenState extends State<ProjectScreen> {
     'graphs',
     'prefabs',
   };
+  List<ProjectEntry>? _projectTree;
   FileKind _filter = FileKind.all;
   String? _selectedExplorerLevel;
   String _explorerQuery = '';
@@ -189,6 +190,19 @@ class _ProjectScreenState extends State<ProjectScreen> {
   String? _searchError;
 
   @override
+  void didUpdateWidget(covariant ProjectScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.project.root != widget.project.root) {
+      _projectTree = null;
+      _searchDebounce?.cancel();
+      _searchGeneration++;
+      _searchResults = const [];
+      _searching = false;
+      _searchError = null;
+    }
+  }
+
+  @override
   void dispose() {
     _searchController.dispose();
     _openFileWatcher?.cancel();
@@ -202,6 +216,15 @@ class _ProjectScreenState extends State<ProjectScreen> {
 
   bool get _hasUnsavedDocuments =>
       _documents.any((document) => document.isDirty.value);
+
+  void _refreshProjectTree() {
+    try {
+      final tree = listProjectTree(widget.project.root);
+      setState(() => _projectTree = tree);
+    } on Object catch (error) {
+      _showExplorerMessage('Could not refresh project files: $error');
+    }
+  }
 
   void _resizeTree(double delta) {
     setState(() => _treeWidth = (_treeWidth + delta).clamp(180.0, 420.0));
@@ -235,6 +258,7 @@ class _ProjectScreenState extends State<ProjectScreen> {
           );
         }
         if (document.isDirty.value != isDirty) {
+          if (!isDirty) _projectTree = null;
           setState(() => document.isDirty.value = isDirty);
         }
         return;
@@ -434,10 +458,14 @@ class _ProjectScreenState extends State<ProjectScreen> {
       }
       changed.add(document);
     }
-    if (changed.isNotEmpty) setState(() {});
+    if (changed.isNotEmpty) {
+      _projectTree = null;
+      setState(() {});
+    }
   }
 
   void _resolveExternalChange(_OpenDocument document, {required bool reload}) {
+    if (reload) _projectTree = null;
     setState(() {
       document
         ..externalConflict = false
@@ -754,6 +782,7 @@ class _ProjectScreenState extends State<ProjectScreen> {
       file.writeAsStringSync(
         const JsonEncoder.withIndent('  ').convert({'entities': []}),
       );
+      _projectTree = null;
       setState(() => _selectedExplorerLevel = relativePath);
       _openDocument(relativePath);
     } on Object catch (error) {
@@ -774,6 +803,7 @@ class _ProjectScreenState extends State<ProjectScreen> {
         suffix++;
       } while (File(p.join(widget.project.root, duplicatePath)).existsSync());
       source.copySync(p.join(widget.project.root, duplicatePath));
+      _projectTree = null;
       setState(() => _selectedExplorerLevel = duplicatePath);
     } on Object catch (error) {
       _showExplorerMessage('Could not duplicate the level: $error');
@@ -1192,7 +1222,7 @@ class _ProjectScreenState extends State<ProjectScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final all = listProjectTree(widget.project.root);
+    final all = _projectTree ??= listProjectTree(widget.project.root);
     final kindFiltered = _filter == FileKind.all
         ? visibleTree(all, _expanded)
         : filterFiles(all, _filter);
@@ -1386,6 +1416,14 @@ class _ProjectScreenState extends State<ProjectScreen> {
                     style: Theme.of(context).textTheme.titleSmall?.copyWith(
                       fontWeight: FontWeight.w700,
                     ),
+                  ),
+                ),
+                KeyedSubtree(
+                  key: const Key('project-tree-refresh'),
+                  child: studioUiComponents(context).iconButton(
+                    tooltip: 'Refresh project files',
+                    onPressed: _refreshProjectTree,
+                    icon: Icons.refresh,
                   ),
                 ),
                 KeyedSubtree(

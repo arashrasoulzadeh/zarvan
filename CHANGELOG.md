@@ -3,7 +3,8 @@
 ## Unreleased
 
 - Package-owned Studio pages can report unsaved edits; Studio protects page
-  changes and project exit.
+  changes and project exit. The Packages section groups those pages under their
+  owning package and shows each page's description.
 - Project Explorer caches the file tree between UI updates and adds manual refresh.
 - Project-wide search now debounces input and scans files in a background isolate.
 - The open-project header now shows the active document path and save/conflict state.

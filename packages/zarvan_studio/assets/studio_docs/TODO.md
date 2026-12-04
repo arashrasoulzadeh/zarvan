@@ -155,6 +155,9 @@ information architecture; use that work to refine the follow-up items below.
    now reloads its `GameConfig` and atlases, ignores out-of-order async atlas loads,
    releases decoded images when atlases are replaced or the preview is disposed,
    and clears held actions when the preview loses focus.
+   Preview reloads `game_config.json` and the atlas catalog on each start/resume
+   so project configuration and sprite edits take effect without reopening the
+   preview widget.
    The Studio package guide now includes a host plug-in example that registers
    components, places systems on both sides of the standard pack, and supplies
    camera and per-tick behavior. Wiring a specific game host and broader

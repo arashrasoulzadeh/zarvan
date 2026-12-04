@@ -260,8 +260,10 @@ inside the studio, using the platformer systems and the same `EngineView` render
 It reads `assets/game_config.json` for the world size, background, frame cap, fixed step, lighting,
 and debug overlays, and pauses with the app when `pauseOnBackground` is enabled.
 Studio hosts can register a Preview extension to supply game-specific camera, viewport, and
-per-tick scene behavior. When the preview widget is reused for a different project, it
-reloads that project's configuration and sprite atlases before rendering the new level.
+per-tick scene behavior. Each time Preview starts or resumes, it reloads the project's
+configuration and sprite atlases so edits take effect. When the preview widget is reused
+for a different project, it also loads that project's settings and atlases before
+rendering the new level.
 Arrow keys or A/D move, Space or W jumps, and
 on-screen buttons do the same. **Fit width** scales the whole level into view, **Textures** draws
 declared sprite sheets, and **Profiler** shows live simulation timings: the step cost, the entity

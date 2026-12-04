@@ -94,6 +94,7 @@ class _PreviewViewState extends State<PreviewView> with WidgetsBindingObserver {
   }
 
   GameConfig _readGameConfig() {
+    _configError = null;
     final root = widget.projectRoot;
     if (root != null) {
       final file = File(
@@ -173,12 +174,14 @@ class _PreviewViewState extends State<PreviewView> with WidgetsBindingObserver {
       _atlases = const {};
       _preview = null;
       _error = null;
-      if (widget.running) _start(rebuild: true);
+      if (widget.running) {
+        _start(rebuild: true, reloadProjectConfig: false);
+      }
       _loadAtlases();
     } else if (widget.running && !old.running) {
-      _start(rebuild: true);
+      _start(rebuild: true, reloadAtlases: true);
     } else if (widget.running && widget.document != old.document) {
-      _start(rebuild: true);
+      _start(rebuild: true, reloadProjectConfig: false);
     }
   }
 
@@ -192,7 +195,16 @@ class _PreviewViewState extends State<PreviewView> with WidgetsBindingObserver {
     super.dispose();
   }
 
-  void _start({bool rebuild = false}) {
+  void _start({
+    bool rebuild = false,
+    bool reloadProjectConfig = true,
+    bool reloadAtlases = false,
+  }) {
+    // The game configuration can be edited in the same project workspace while
+    // Preview is open. Re-read it for every run so a restart uses the settings
+    // that the game runtime would load now.
+    if (reloadProjectConfig) _gameConfig = _readGameConfig();
+    if (reloadAtlases) _loadAtlases();
     if (_configError != null) {
       _error = _configError;
       return;

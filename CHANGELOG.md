@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Studio Preview reloads project configuration and sprite atlases each time it
+  starts or resumes.
 - Database Editor now retains the opened path, accepts typed paths, protects
   applied and unapplied edits before replacement or exit, detects external file
   changes, and writes snapshots through a backup-protected replacement flow.

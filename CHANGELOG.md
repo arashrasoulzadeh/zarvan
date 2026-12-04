@@ -19,6 +19,8 @@
 - The standalone Studio now exposes the package-owned Ads settings page in every
   project; it provides dependency and `.env` setup guidance when Ads is not
   configured. Package settings use the shared `zarvan_ui` components.
+- Ads settings detect external `.env` changes, offer reload before saving, and
+  replace the file through a temporary file with backup recovery.
 - The Engine workspace now uses a compact, searchable package list and keeps
   dependency, validation, and build controls under one expandable section.
 - The Engine workspace parses `pubspec.yaml` as YAML and shows manifest errors

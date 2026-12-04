@@ -62,7 +62,10 @@ declare `.env` under `flutter: assets:` in the game's `pubspec.yaml`. The page
 checks this and links to the manifest when it is missing. A changed bundled
 asset needs the game to rebuild or restart before its runtime configuration
 updates. Editing the form marks the package page unsaved; Studio asks before
-discarding those edits when leaving the Ads page or project.
+discarding those edits when leaving the Ads page or project. Saving detects if
+`.env` changed outside Studio and asks you to reload it before saving, so another
+tool's updates are not silently overwritten. Writes use a temporary file and a
+recoverable backup.
 
 ## Links
 

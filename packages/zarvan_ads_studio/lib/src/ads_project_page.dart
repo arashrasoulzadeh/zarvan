@@ -80,6 +80,8 @@ class _AdsProjectPageState extends State<_AdsProjectPage> {
   bool _loadingFailed = false;
   Map<String, String> _initialValues = const {};
   bool _reportedDirty = false;
+  bool _sourceConflict = false;
+  String _sourceStamp = 'missing';
 
   File get _envFile => File(p.join(widget.projectRoot, '.env'));
 
@@ -100,6 +102,7 @@ class _AdsProjectPageState extends State<_AdsProjectPage> {
   void _readFiles() {
     try {
       _original = _envFile.existsSync() ? _envFile.readAsStringSync() : '';
+      _sourceStamp = _envFileStamp();
       final values = _parseEnv(_original);
       for (final entry in _controllers.entries) {
         entry.value.text = values[entry.key] ?? '';
@@ -124,6 +127,17 @@ class _AdsProjectPageState extends State<_AdsProjectPage> {
     if (_reportedDirty == dirty) return;
     _reportedDirty = dirty;
     widget.onDirtyChanged(dirty);
+  }
+
+  String _envFileStamp() {
+    try {
+      if (!_envFile.existsSync()) return 'missing';
+      final stat = _envFile.statSync();
+      if (stat.type != FileSystemEntityType.file) return 'missing';
+      return '${stat.modified.microsecondsSinceEpoch}:${stat.size}';
+    } on Object {
+      return 'unavailable';
+    }
   }
 
   bool _pubspecDeclaresAds() {
@@ -206,36 +220,93 @@ class _AdsProjectPageState extends State<_AdsProjectPage> {
     return '${output.join('\n')}\n';
   }
 
+  Future<void> _reloadEnv() async {
+    if (_saving) return;
+    if (_hasChanges) {
+      final discard = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Reload .env and discard edits?'),
+          content: const Text(
+            'Reloading replaces the current form values with the contents on disk.',
+          ),
+          actions: [
+            context.zarvanUi.button(
+              variant: ZarvanActionVariant.quiet,
+              onPressed: () => Navigator.of(context).pop(false),
+              child: const Text('Keep editing'),
+            ),
+            context.zarvanUi.button(
+              variant: ZarvanActionVariant.destructive,
+              onPressed: () => Navigator.of(context).pop(true),
+              child: const Text('Reload and discard'),
+            ),
+          ],
+        ),
+      );
+      if (!mounted || discard != true) return;
+    }
+    try {
+      final before = _envFileStamp();
+      if (before == 'unavailable') throw const _EnvFileChanged();
+      final contents = await _envFile.exists()
+          ? await _envFile.readAsString()
+          : '';
+      final after = _envFileStamp();
+      if (after != before) throw const _EnvFileChanged();
+      final values = _parseEnv(contents);
+      if (!mounted) return;
+      setState(() {
+        _original = contents;
+        _sourceStamp = after;
+        _sourceConflict = false;
+        _initialValues = {
+          for (final entry in _controllers.entries)
+            entry.key: values[entry.key] ?? '',
+        };
+        for (final entry in _controllers.entries) {
+          entry.value.text = values[entry.key] ?? '';
+        }
+        _reportedDirty = false;
+        _message = 'Reloaded .env';
+      });
+      widget.onDirtyChanged(false);
+    } on Object catch (error) {
+      if (mounted) {
+        setState(() {
+          _sourceConflict = error is _EnvFileChanged;
+          _message = error is _EnvFileChanged
+              ? '.env changed while reloading. Try again.'
+              : 'Could not reload .env: $error';
+        });
+      }
+    }
+  }
+
   Future<void> _save() async {
     if (_saving || _loadingFailed) return;
+    if (_sourceConflict ||
+        _sourceStamp == 'unavailable' ||
+        _envFileStamp() != _sourceStamp) {
+      setState(() {
+        _sourceConflict = true;
+        _message = '.env changed outside Studio. Reload it before saving.';
+      });
+      return;
+    }
     setState(() {
       _saving = true;
       _message = null;
     });
     final target = _envFile;
-    final temporary = File('${target.path}.studio-tmp');
     try {
       final contents = _updatedEnv();
-      target.parent.createSync(recursive: true);
-      temporary.writeAsStringSync(contents, flush: true);
-      final backup = File(
-        '${target.path}.studio-${DateTime.now().microsecondsSinceEpoch}.bak',
-      );
-      final hadOriginal = target.existsSync();
-      if (hadOriginal) target.renameSync(backup.path);
-      try {
-        temporary.renameSync(target.path);
-      } on Object {
-        if (hadOriginal && backup.existsSync() && !target.existsSync()) {
-          backup.renameSync(target.path);
-        }
-        rethrow;
-      } finally {
-        if (temporary.existsSync()) temporary.deleteSync();
-      }
-      if (backup.existsSync()) backup.deleteSync();
+      await _writeEnvAtomically(target, contents, expectedStamp: _sourceStamp);
+      if (!mounted) return;
       setState(() {
         _original = contents;
+        _sourceStamp = _envFileStamp();
+        _sourceConflict = false;
         _initialValues = {
           for (final entry in _controllers.entries) entry.key: entry.value.text,
         };
@@ -245,16 +316,55 @@ class _AdsProjectPageState extends State<_AdsProjectPage> {
       });
       widget.onDirtyChanged(false);
     } on Object catch (error) {
+      if (!mounted) return;
       setState(() {
         _saving = false;
-        _message = 'Could not save .env: $error';
+        _sourceConflict = error is _EnvFileChanged;
+        _message = error is _EnvFileChanged
+            ? '.env changed outside Studio. Reload it before saving.'
+            : 'Could not save .env: $error';
       });
+    }
+  }
+
+  Future<void> _writeEnvAtomically(
+    File target,
+    String contents, {
+    required String expectedStamp,
+  }) async {
+    await target.parent.create(recursive: true);
+    final stamp = DateTime.now().microsecondsSinceEpoch;
+    final temporary = File('${target.path}.studio-$stamp.tmp');
+    final backup = File('${target.path}.studio-$stamp.bak');
+    var hadOriginal = false;
+    var committed = false;
+    try {
+      await temporary.writeAsString(contents, flush: true);
+      if (_envFileStamp() != expectedStamp) throw const _EnvFileChanged();
+      hadOriginal = await target.exists();
+      if (hadOriginal) await target.rename(backup.path);
+      try {
+        await temporary.rename(target.path);
+        committed = true;
+      } on Object {
+        if (hadOriginal && await backup.exists() && !await target.exists()) {
+          await backup.rename(target.path);
+        }
+        rethrow;
+      }
     } finally {
-      if (temporary.existsSync()) {
+      if (await temporary.exists()) {
         try {
-          temporary.deleteSync();
+          await temporary.delete();
         } on Object {
-          // The save result remains visible; a later save reuses the temp file.
+          // A leftover uniquely named temp file does not affect the target.
+        }
+      }
+      if (committed && await backup.exists()) {
+        try {
+          await backup.delete();
+        } on Object {
+          // Keep the backup if cleanup fails after a successful replacement.
         }
       }
     }
@@ -310,7 +420,8 @@ class _AdsProjectPageState extends State<_AdsProjectPage> {
     final tapsellConfigured = _controllers['TAPSELL_KEY']!.text
         .trim()
         .isNotEmpty;
-    final hasError = _message?.startsWith('Could not') ?? false;
+    final hasError =
+        _sourceConflict || (_message?.startsWith('Could not') ?? false);
     return Align(
       alignment: Alignment.topCenter,
       child: ConstrainedBox(
@@ -420,15 +531,29 @@ class _AdsProjectPageState extends State<_AdsProjectPage> {
             ],
             if (_message != null) ...[
               const SizedBox(height: 12),
-              KeyedSubtree(
-                key: const Key('ads-settings-status'),
-                child: context.zarvanUi.badge(
-                  label: _message!,
-                  tone: hasError
-                      ? ZarvanStatusTone.danger
-                      : ZarvanStatusTone.success,
-                  icon: hasError ? Icons.error_outline : Icons.check_circle,
-                ),
+              Wrap(
+                spacing: 10,
+                runSpacing: 8,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  KeyedSubtree(
+                    key: const Key('ads-settings-status'),
+                    child: context.zarvanUi.badge(
+                      label: _message!,
+                      tone: hasError
+                          ? ZarvanStatusTone.danger
+                          : ZarvanStatusTone.success,
+                      icon: hasError ? Icons.error_outline : Icons.check_circle,
+                    ),
+                  ),
+                  if (_sourceConflict)
+                    context.zarvanUi.button(
+                      variant: ZarvanActionVariant.primary,
+                      icon: Icons.refresh,
+                      onPressed: _saving ? null : _reloadEnv,
+                      child: const Text('Reload .env'),
+                    ),
+                ],
               ),
             ],
             const SizedBox(height: 14),
@@ -500,4 +625,8 @@ class _EnvFieldDefinition {
 
   final String key;
   final String label;
+}
+
+class _EnvFileChanged implements Exception {
+  const _EnvFileChanged();
 }

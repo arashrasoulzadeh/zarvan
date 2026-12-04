@@ -20,18 +20,18 @@ extension AtlasCatalogLoad on AtlasCatalog {
       ui.Codec? codec;
       ui.Image? decodedImage;
       try {
-        final bytes = File(
+        final bytes = await File(
           p.join(projectRoot, entry.value.image),
-        ).readAsBytesSync();
+        ).readAsBytes();
         codec = await ui.instantiateImageCodec(bytes);
         final frame = await codec.getNextFrame();
         final image = frame.image;
         decodedImage = image;
         final manifest =
             jsonDecode(
-                  File(
+                  await File(
                     p.join(projectRoot, entry.value.manifest),
-                  ).readAsStringSync(),
+                  ).readAsString(),
                 )
                 as Map<String, dynamic>;
         loaded[entry.key] = SpriteAtlas.fromManifest(image, manifest);

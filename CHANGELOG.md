@@ -5,7 +5,7 @@
 - The open-project header now shows the active document path and save/conflict state.
 - Studio Preview reloads project configuration and sprite atlases each time it
   starts or resumes.
-- Preview atlas loading now releases decode resources on success and failure.
+- Preview atlas files load asynchronously, and failed decodes release their resources.
 - Studio extensions can provide the Preview's on-screen action controls.
 - Database Editor now retains the opened path, accepts typed paths, protects
   applied and unapplied edits before replacement or exit, detects external file

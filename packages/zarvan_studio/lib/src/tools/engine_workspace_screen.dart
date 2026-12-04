@@ -808,23 +808,67 @@ class _EngineWorkspaceScreenState extends State<EngineWorkspaceScreen> {
     Set<String>? resolved,
   ) {
     final theme = Theme.of(context);
-    final available = resolved == null
+    final resolvedPackages = resolved;
+    final available = resolvedPackages == null
         ? 0
-        : declared.where(resolved.contains).length;
-    final label = resolved == null
-        ? 'Package resolution has not been generated yet.'
-        : declared.isEmpty
-        ? 'Generated package config is present; this project has no direct ZARVAN dependencies.'
-        : '$available of ${declared.length} declared ZARVAN packages appear in the generated package config.';
-    return Row(
+        : declared.where(resolvedPackages.contains).length;
+    final missing = resolvedPackages == null
+        ? <String>[]
+        : declared.where((name) => !resolvedPackages.contains(name)).toList();
+    missing.sort();
+    final hasMissing = missing.isNotEmpty;
+    final label = declared.isEmpty
+        ? 'No direct ZARVAN package dependencies are declared.'
+        : resolvedPackages == null
+        ? 'Package resolution is unavailable. Run Get packages to refresh it.'
+        : hasMissing
+        ? '$available of ${declared.length} declared ZARVAN packages are resolved.'
+        : 'All ${declared.length} declared ZARVAN packages are resolved.';
+    final statusColor = hasMissing
+        ? theme.colorScheme.error
+        : theme.colorScheme.onSurfaceVariant;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Icon(
-          resolved == null ? Icons.info_outline : Icons.fact_check_outlined,
-          size: 17,
-          color: theme.colorScheme.onSurfaceVariant,
+        Row(
+          children: [
+            Icon(
+              hasMissing
+                  ? Icons.error_outline
+                  : resolvedPackages == null && declared.isNotEmpty
+                  ? Icons.info_outline
+                  : Icons.fact_check_outlined,
+              size: 17,
+              color: statusColor,
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                label,
+                style: theme.textTheme.bodySmall?.copyWith(color: statusColor),
+              ),
+            ),
+          ],
         ),
-        const SizedBox(width: 8),
-        Expanded(child: Text(label, style: theme.textTheme.bodySmall)),
+        if (hasMissing) ...[
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 6,
+            runSpacing: 4,
+            children: [
+              for (final name in missing)
+                Chip(
+                  avatar: Icon(
+                    Icons.warning_amber_outlined,
+                    size: 15,
+                    color: theme.colorScheme.error,
+                  ),
+                  visualDensity: VisualDensity.compact,
+                  label: Text(name),
+                ),
+            ],
+          ),
+        ],
       ],
     );
   }

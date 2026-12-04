@@ -68,7 +68,7 @@ information architecture; use that work to refine the follow-up items below.
    Level disk-conflict and recovery banners, add-item/play-test dialogs, and Clip
    recovery actions now use the same shared components.
    The level editor now gives the scene/assets rail and inspector the mockup's
-   wider proportions, puts editing tools into the action strip, and sizes the
+   wider proportions, puts editing tools in the canvas header, and sizes the
    lower preview from the available workspace width. Asset thumbnails now use
    the denser four-column tray, scene rows stay compact, and Inspector exposes
    entity visibility and lock state at the top of the selected object. It groups

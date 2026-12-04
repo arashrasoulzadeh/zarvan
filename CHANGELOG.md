@@ -26,6 +26,10 @@
 - The Engine workspace parses `pubspec.yaml` as YAML and shows manifest errors
   instead of misreporting valid dependency layouts as an empty package list; the
   package filter is labeled by group rather than layer.
+- The Engine workspace now names any declared ZARVAN dependencies missing from
+  package resolution and avoids marking projects with no direct dependencies as unresolved.
+- Level edit tools now sit inside the canvas frame, where the workspace width
+  keeps every tool visible on compact project windows.
 - The level editor now shows a project and level breadcrumb, and shares UI
   components across the Scene hierarchy and Console/Events/Preview dock tabs.
 - The canvas and lower dock now sit in separate framed regions with a clear

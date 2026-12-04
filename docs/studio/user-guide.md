@@ -65,8 +65,10 @@ documentation. Project setup, content checks, and run/build actions are grouped
 under **Project tools** to keep the package list in view. The project panel shows
 ZARVAN dependencies declared in `pubspec.yaml` and whether
 those packages appear in `.dart_tool/package_config.json`. **Get packages** runs
-`flutter pub get` and refreshes that view. It reads YAML structure directly, and
-shows a manifest error when `pubspec.yaml` cannot be parsed.
+`flutter pub get` and refreshes that view; unresolved package names are shown
+individually. Projects without direct ZARVAN dependencies are identified without
+an unresolved status. It reads YAML structure directly, and shows a manifest
+error when `pubspec.yaml` cannot be parsed.
 
 **Project content checks** validates the project's levels and graphs with the same
 checks used by the Problems panel. Refresh it after changing files outside Studio;

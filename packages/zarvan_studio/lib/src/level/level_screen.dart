@@ -137,6 +137,7 @@ class _LevelScreenState extends State<LevelScreen> {
   bool _inspectorCollapsed = false;
   static const double _minCanvasZoom = 0.25;
   static const double _maxCanvasZoom = 2.5;
+  static const double _dockGap = 8;
   String? _saveError;
   LevelDocument? _recoveryDocument;
   late final FileLock _lock = FileLock(widget.levelPath);
@@ -1295,7 +1296,7 @@ class _LevelScreenState extends State<LevelScreen> {
                                 paletteWidth -
                                 inspectorWidth -
                                 2 * gutterWidth,
-                            (constraints.maxHeight - _dockHeight - 2)
+                            (constraints.maxHeight - _dockHeight - _dockGap)
                                 .clamp(0.0, constraints.maxHeight)
                                 .toDouble(),
                           );
@@ -1412,6 +1413,7 @@ class _LevelScreenState extends State<LevelScreen> {
                                         ),
                                       ),
                                     ),
+                                    const SizedBox(height: _dockGap),
                                     _EditorDock(
                                       editor: editor,
                                       tab: _activeDock,

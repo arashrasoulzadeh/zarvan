@@ -114,7 +114,8 @@ left, the canvas in the center, and the selected object's inspector on the right
 The header breadcrumb shows the project, level folders, and current level.
 The lower dock shows Console or configured trigger events beside a live Preview
 thumbnail; choose Preview to expand the game view. Pause or resume it from the dock
-header. The compact icon toolbar above
+header. The dock has its own frame below the canvas so the two workspace regions
+remain visually distinct. The compact icon toolbar above
 the canvas picks what a click or drag does; hover an icon to see its name and shortcut:
 
 The Scene tree groups entities into folders such as Camera, Terrain, Platforms,

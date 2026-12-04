@@ -9,6 +9,8 @@
   dependency, validation, and build controls under one expandable section.
 - The level editor now shows a project and level breadcrumb, and shares UI
   components across the Scene hierarchy and Console/Events/Preview dock tabs.
+- The canvas and lower dock now sit in separate framed regions with a clear
+  gutter, matching the reference workspace's panel separation.
 - Graph, Code, and Clip primary actions now use the same `zarvan_ui` controls as
   the level editor, including consistent disabled and dirty states.
 - `zarvan_ui` text fields now support schema-driven initial values so package

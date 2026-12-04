@@ -121,7 +121,8 @@ information architecture; use that work to refine the follow-up items below.
    bar. Wide windows place the breadcrumb, save state, edit actions, canvas
    navigation, and grid controls on that same row. A Scene hierarchy and image
    tray occupy the left panel, while the Console, Events and Preview live in a
-   lower dock. Zoom controls now
+   lower dock. Scene group headers now toggle visibility and locking for every
+   entity in the group. Zoom controls now
    preserve the viewport center; Fit can zoom below the normal 25% floor when a
    large canvas needs it, and centers the full canvas. On compact desktop windows,
    the inspector moves into a right-side drawer; opening a diagnostic on a field

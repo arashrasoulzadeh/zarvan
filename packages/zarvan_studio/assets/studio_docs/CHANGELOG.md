@@ -2,8 +2,8 @@
 
 ## Unreleased
 
-- Studio Settings now prompts before leaving with unsaved preference or shortcut
-  changes, so accidental navigation does not discard the current edits.
+- Studio Settings now offers Save and leave, Discard and leave, or Keep editing
+  when navigation is requested with unsaved preference or shortcut changes.
 - The standalone Studio now exposes the package-owned Ads settings page in every
   project; it provides dependency and `.env` setup guidance when Ads is not
   configured. Package settings use the shared `zarvan_ui` components.

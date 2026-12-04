@@ -207,7 +207,7 @@ class _StudioSettingsScreenState extends State<StudioSettingsScreen> {
     if (_confirmingExit || !mounted) return;
     _confirmingExit = true;
     try {
-      final discard = await showDialog<bool>(
+      final action = await showDialog<_SettingsExitAction>(
         context: context,
         builder: (context) => AlertDialog(
           title: const Text('Leave without saving?'),
@@ -215,21 +215,38 @@ class _StudioSettingsScreenState extends State<StudioSettingsScreen> {
           actions: [
             context.zarvanUi.button(
               variant: ZarvanActionVariant.quiet,
-              onPressed: () => Navigator.of(context).pop(false),
+              onPressed: () =>
+                  Navigator.of(context).pop(_SettingsExitAction.stay),
               child: const Text('Keep editing'),
             ),
             KeyedSubtree(
               key: const Key('settings-discard-changes'),
               child: context.zarvanUi.button(
                 variant: ZarvanActionVariant.destructive,
-                onPressed: () => Navigator.of(context).pop(true),
+                onPressed: () =>
+                    Navigator.of(context).pop(_SettingsExitAction.discard),
                 child: const Text('Discard and leave'),
+              ),
+            ),
+            KeyedSubtree(
+              key: const Key('settings-save-and-exit'),
+              child: context.zarvanUi.button(
+                variant: ZarvanActionVariant.primary,
+                onPressed: () =>
+                    Navigator.of(context).pop(_SettingsExitAction.save),
+                child: const Text('Save and leave'),
               ),
             ),
           ],
         ),
       );
-      if (discard == true && mounted) Navigator.of(context).pop();
+      if (!mounted) return;
+      if (action == _SettingsExitAction.discard) {
+        Navigator.of(context).pop();
+      } else if (action == _SettingsExitAction.save) {
+        _save();
+        if (mounted && !_hasChanges) Navigator.of(context).pop();
+      }
     } finally {
       _confirmingExit = false;
     }
@@ -659,3 +676,5 @@ class _StudioSettingsScreenState extends State<StudioSettingsScreen> {
     },
   );
 }
+
+enum _SettingsExitAction { stay, discard, save }

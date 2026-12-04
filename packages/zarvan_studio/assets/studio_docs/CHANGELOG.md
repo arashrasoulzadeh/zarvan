@@ -39,6 +39,8 @@
   edit actions, canvas navigation, and grid controls into one toolbar row.
 - Scene groups can hide/show or lock/unlock all their entities from the
   hierarchy, while individual entity controls remain available.
+- The level editor canvas now previews atlas-backed sprites, parallax layers,
+  and tile-map regions, with selection bounds and handles over the artwork.
 - The canvas and lower dock now sit in separate framed regions with a clear
   gutter, matching the reference workspace's panel separation.
 - Level validation now collapses above Console output instead of reserving a

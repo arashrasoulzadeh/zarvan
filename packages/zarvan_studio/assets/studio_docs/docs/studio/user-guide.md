@@ -127,6 +127,10 @@ view over the level's existing entity list; they do not rewrite the saved JSON.
 Drag the short handle at the top edge of the lower dock to give Console, Events,
 or Preview more or less vertical space.
 
+In Console, the collapsed Problems summary sits above the output log. Expand it
+to review validation issues; it no longer takes a permanent side column from the
+log and preview.
+
 | Tool | What it does |
 |---|---|
 | Select | Click an entity to select it and see its components in the inspector. |

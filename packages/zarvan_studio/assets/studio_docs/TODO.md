@@ -123,7 +123,9 @@ information architecture; use that work to refine the follow-up items below.
    preserve the viewport center; Fit can zoom below the normal 25% floor when a
    large canvas needs it, and centers the full canvas. On compact desktop windows,
    the inspector moves into a right-side drawer; opening a diagnostic on a field
-   opens that drawer automatically. Broader canvas review remains.
+   opens that drawer automatically. Validation issues now collapse above Console
+   output instead of taking a fixed side column from the log and preview; broader
+   canvas review remains.
 5. [ ] Finish the schema-driven inspector experience, including structured,
    undoable editors for list and object fields and field-level validation
    messages. List fields now edit typed scalar items separately and support

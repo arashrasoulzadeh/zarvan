@@ -148,7 +148,8 @@ image and atlas thumbnail tray; the full asset browser remains available in the
 Assets tab.
 The Console and configured trigger-event list sit beside a live Preview thumbnail
 in the lower dock; drag its top handle to resize it, and Preview can expand to fill
-that dock. Less common view and
+that dock. Validation issues collapse into a summary above Console output rather
+than reserving a permanent side column. Less common view and
 diagnostic actions are grouped in a menu. Canvas zoom controls preserve the
 viewport center, and Fit centers the full canvas after scaling it into view.
 Graph, Code, and Clip primary actions use the same shared button and status

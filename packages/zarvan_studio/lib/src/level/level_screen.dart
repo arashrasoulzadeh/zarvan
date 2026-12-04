@@ -1920,10 +1920,16 @@ class _EditorDock extends StatelessWidget {
     );
   }
 
-  Widget _consoleView(BuildContext context) => Row(
+  Widget _consoleView(BuildContext context) => Column(
     children: [
+      ConstrainedBox(
+        constraints: const BoxConstraints(maxHeight: 76),
+        child: SingleChildScrollView(
+          child: ValidationPanel(editor: editor, onSelect: onValidationChanged),
+        ),
+      ),
+      const Divider(height: 1),
       Expanded(
-        flex: 3,
         child: Padding(
           padding: const EdgeInsets.fromLTRB(12, 5, 12, 5),
           child: SingleChildScrollView(
@@ -1937,15 +1943,6 @@ class _EditorDock extends StatelessWidget {
               ).textTheme.bodySmall?.copyWith(fontFamily: 'monospace'),
             ),
           ),
-        ),
-      ),
-      const VerticalDivider(width: 1),
-      SizedBox(
-        width: (MediaQuery.sizeOf(context).width * .15)
-            .clamp(190.0, 250.0)
-            .toDouble(),
-        child: SingleChildScrollView(
-          child: ValidationPanel(editor: editor, onSelect: onValidationChanged),
         ),
       ),
     ],

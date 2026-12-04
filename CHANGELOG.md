@@ -30,6 +30,8 @@
   components across the Scene hierarchy and Console/Events/Preview dock tabs.
 - The canvas and lower dock now sit in separate framed regions with a clear
   gutter, matching the reference workspace's panel separation.
+- Level validation now collapses above Console output instead of reserving a
+  permanent side column, giving logs and the preview more room.
 - Graph, Code, and Clip primary actions now use the same `zarvan_ui` controls as
   the level editor, including consistent disabled and dirty states.
 - `zarvan_ui` text fields now support schema-driven initial values so package

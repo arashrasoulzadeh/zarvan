@@ -864,6 +864,30 @@ class _ProjectScreenState extends State<ProjectScreen> {
       builder: (context, constraints) {
         final compact = constraints.maxWidth < 870;
         final activePackagePage = _visibleActivePackagePage;
+        final activeDocument = _documents
+            .where((document) => document.path == _open)
+            .firstOrNull;
+        final hasDocumentConflict = inExplorer
+            ? _documents.any((document) => document.externalConflict)
+            : activeDocument?.externalConflict ?? false;
+        final hasDocumentEdits = inExplorer
+            ? _hasUnsavedDocuments
+            : activeDocument?.isDirty.value ?? false;
+        final workspaceStatus = hasDocumentConflict
+            ? 'Changed on disk'
+            : hasDocumentEdits
+            ? 'Unsaved changes'
+            : 'Saved';
+        final workspaceStatusIcon = hasDocumentConflict
+            ? Icons.sync_problem_outlined
+            : hasDocumentEdits
+            ? Icons.edit_outlined
+            : Icons.check_circle;
+        final workspaceStatusColor = hasDocumentConflict
+            ? theme.colorScheme.error
+            : hasDocumentEdits
+            ? theme.colorScheme.primary
+            : theme.colorScheme.tertiary;
         return Container(
           height: 58,
           padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -914,7 +938,26 @@ class _ProjectScreenState extends State<ProjectScreen> {
                   ),
                 ),
               ),
-              if (inExplorer || activePackagePage != null) ...[
+              if (activeDocument != null) ...[
+                const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 5),
+                  child: Icon(Icons.chevron_right, size: 17),
+                ),
+                Flexible(
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(maxWidth: compact ? 130 : 260),
+                    child: Tooltip(
+                      message: activeDocument.path,
+                      child: Text(
+                        activeDocument.path,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodySmall,
+                      ),
+                    ),
+                  ),
+                ),
+              ] else if (inExplorer || activePackagePage != null) ...[
                 const Padding(
                   padding: EdgeInsets.symmetric(horizontal: 5),
                   child: Icon(Icons.chevron_right, size: 17),
@@ -925,22 +968,16 @@ class _ProjectScreenState extends State<ProjectScreen> {
                   style: theme.textTheme.bodySmall,
                 ),
               ],
-              if (inExplorer && activePackagePage == null) ...[
+              if ((inExplorer && activePackagePage == null) ||
+                  activeDocument != null) ...[
                 const SizedBox(width: 12),
                 Icon(
-                  _hasUnsavedDocuments
-                      ? Icons.edit_outlined
-                      : Icons.check_circle,
+                  workspaceStatusIcon,
                   size: 15,
-                  color: _hasUnsavedDocuments
-                      ? theme.colorScheme.primary
-                      : theme.colorScheme.tertiary,
+                  color: workspaceStatusColor,
                 ),
                 const SizedBox(width: 6),
-                Text(
-                  _hasUnsavedDocuments ? 'Unsaved changes' : 'Saved',
-                  style: theme.textTheme.labelSmall,
-                ),
+                Text(workspaceStatus, style: theme.textTheme.labelSmall),
               ],
               const Spacer(),
               SizedBox(

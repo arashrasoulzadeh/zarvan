@@ -190,8 +190,10 @@ window forward and preserves the project workspace. Files and package tools now
 have separate Explorer views. Duplicate project-action and Create Level menus
 were removed from the Explorer header; the workspace toolbar is their single
 entry point. Its Explorer status reflects dirty open documents instead of always
-claiming the project is saved. Host plugins can register project pages that
-appear under **Packages** and render their own UI in the workspace; the extension
+claiming the project is saved. An active document adds its relative path to the
+header breadcrumb and reports Saved, Unsaved changes, or Changed on disk; the
+Explorer also surfaces conflicts from any open document. Host plugins can
+register project pages that appear under **Packages** and render their own UI in the workspace; the extension
 API passes project context and shared document, terminal, and problems actions.
 The project landing page keeps levels in a compact responsive grid and collapses
 folder shortcuts under **Project files**, so the left file tree remains the main

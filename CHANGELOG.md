@@ -4,6 +4,7 @@
 
 - Studio Preview reloads project configuration and sprite atlases each time it
   starts or resumes.
+- Preview atlas loading now releases decode resources on success and failure.
 - Studio extensions can provide the Preview's on-screen action controls.
 - Database Editor now retains the opened path, accepts typed paths, protects
   applied and unapplied edits before replacement or exit, detects external file

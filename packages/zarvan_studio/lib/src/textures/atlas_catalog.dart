@@ -17,12 +17,16 @@ extension AtlasCatalogLoad on AtlasCatalog {
   Future<Map<String, SpriteAtlas>> load(String projectRoot) async {
     final loaded = <String, SpriteAtlas>{};
     for (final entry in entries.entries) {
+      ui.Codec? codec;
+      ui.Image? decodedImage;
       try {
         final bytes = File(
           p.join(projectRoot, entry.value.image),
         ).readAsBytesSync();
-        final codec = await ui.instantiateImageCodec(bytes);
+        codec = await ui.instantiateImageCodec(bytes);
         final frame = await codec.getNextFrame();
+        final image = frame.image;
+        decodedImage = image;
         final manifest =
             jsonDecode(
                   File(
@@ -30,9 +34,13 @@ extension AtlasCatalogLoad on AtlasCatalog {
                   ).readAsStringSync(),
                 )
                 as Map<String, dynamic>;
-        loaded[entry.key] = SpriteAtlas.fromManifest(frame.image, manifest);
+        loaded[entry.key] = SpriteAtlas.fromManifest(image, manifest);
+        decodedImage = null;
       } on Object {
+        decodedImage?.dispose();
         continue;
+      } finally {
+        codec?.dispose();
       }
     }
     return loaded;

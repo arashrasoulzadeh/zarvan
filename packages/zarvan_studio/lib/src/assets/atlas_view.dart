@@ -5,6 +5,7 @@ import 'dart:ui' as ui;
 import 'package:zarvan_flutter/zarvan_flutter.dart' show SpriteAtlas;
 import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
+import 'package:zarvan_ui/zarvan_ui.dart';
 
 import 'asset_index.dart';
 import '../prefs/strings.dart';
@@ -246,23 +247,22 @@ class _SpritePickerDialogState extends State<_SpritePickerDialog> {
               )
             : Column(
                 children: [
-                  DropdownButton<AtlasInfo>(
+                  context.zarvanUi.select<AtlasInfo>(
                     key: const Key('picker-atlas'),
                     value: atlas,
-                    isExpanded: true,
-                    items: [
+                    options: [
                       for (final a in widget.atlases)
-                        DropdownMenuItem(
+                        ZarvanOption(
                           value: a,
-                          child: Text(
-                            StudioStrings.t('atlas_view.sprites', {
-                              'id': a.id,
-                              'count': a.regions.length,
-                            }),
-                          ),
+                          label: StudioStrings.t('atlas_view.sprites', {
+                            'id': a.id,
+                            'count': a.regions.length,
+                          }),
                         ),
                     ],
-                    onChanged: (a) => setState(() => _atlas = a),
+                    onChanged: (a) {
+                      if (a != null) setState(() => _atlas = a);
+                    },
                   ),
                   Expanded(
                     child: AtlasView(
@@ -279,10 +279,13 @@ class _SpritePickerDialogState extends State<_SpritePickerDialog> {
               ),
       ),
       actions: [
-        TextButton(
-          key: const Key('picker-cancel'),
+        context.zarvanUi.button(
+          variant: ZarvanActionVariant.quiet,
           onPressed: () => Navigator.pop(context),
-          child: Text(StudioStrings.t('common.cancel')),
+          child: KeyedSubtree(
+            key: const Key('picker-cancel'),
+            child: Text(StudioStrings.t('common.cancel')),
+          ),
         ),
       ],
     );

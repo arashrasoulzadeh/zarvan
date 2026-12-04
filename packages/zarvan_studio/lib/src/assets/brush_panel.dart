@@ -1,5 +1,6 @@
 import 'package:zarvan_core/zarvan_core.dart';
 import 'package:flutter/material.dart';
+import 'package:zarvan_ui/zarvan_ui.dart';
 
 import '../level/level_editor.dart';
 import 'project_stores.dart';
@@ -125,15 +126,23 @@ class _BrushPanelState extends State<BrushPanel> {
           ),
           Wrap(
             children: [
-              TextButton(
+              KeyedSubtree(
                 key: const Key('brush-new-tiles'),
-                onPressed: _newTileBrush,
-                child: Text(StudioStrings.t('brush_panel.new_tile_brush')),
+                child: context.zarvanUi.button(
+                  variant: ZarvanActionVariant.quiet,
+                  size: ZarvanActionSize.compact,
+                  onPressed: _newTileBrush,
+                  child: Text(StudioStrings.t('brush_panel.new_tile_brush')),
+                ),
               ),
-              TextButton(
+              KeyedSubtree(
                 key: const Key('brush-save-prefab'),
-                onPressed: _saveSelectionAsPrefab,
-                child: Text(StudioStrings.t('brush_panel.save_as_prefab')),
+                child: context.zarvanUi.button(
+                  variant: ZarvanActionVariant.quiet,
+                  size: ZarvanActionSize.compact,
+                  onPressed: _saveSelectionAsPrefab,
+                  child: Text(StudioStrings.t('brush_panel.save_as_prefab')),
+                ),
               ),
             ],
           ),
@@ -169,12 +178,15 @@ class _BrushPanelState extends State<BrushPanel> {
                     ? '${brush.width}×${brush.height} tiles'
                     : 'prefab',
               ),
-              trailing: IconButton(
+              trailing: KeyedSubtree(
                 key: Key('brush-delete-${brush.name}'),
-                tooltip: StudioStrings.t('brush_panel.delete_brush'),
-                iconSize: 16,
-                icon: const Icon(Icons.delete_outline),
-                onPressed: () => _remove(brush),
+                child: context.zarvanUi.iconButton(
+                  icon: Icons.delete_outline,
+                  tooltip: StudioStrings.t('brush_panel.delete_brush'),
+                  variant: ZarvanActionVariant.destructive,
+                  size: ZarvanActionSize.compact,
+                  onPressed: () => _remove(brush),
+                ),
               ),
               onTap: () => _pick(brush),
             ),
@@ -213,23 +225,31 @@ class _TextPromptState extends State<_TextPrompt> {
   Widget build(BuildContext context) {
     return AlertDialog(
       title: Text(widget.title),
-      content: TextField(
-        key: const Key('prompt-field'),
-        controller: _controller,
-        autofocus: true,
-        minLines: widget.lines,
-        maxLines: widget.lines,
-        decoration: InputDecoration(hintText: widget.hint),
-      ),
+      content: widget.lines == 1
+          ? context.zarvanUi.textField(
+              key: const Key('prompt-field'),
+              controller: _controller,
+              hintText: widget.hint,
+              autofocus: true,
+            )
+          : TextField(
+              key: const Key('prompt-field'),
+              controller: _controller,
+              autofocus: true,
+              minLines: widget.lines,
+              maxLines: widget.lines,
+              decoration: InputDecoration(hintText: widget.hint),
+            ),
       actions: [
-        TextButton(
+        context.zarvanUi.button(
+          variant: ZarvanActionVariant.quiet,
           onPressed: () => Navigator.pop(context),
           child: Text(StudioStrings.t('common.cancel')),
         ),
-        TextButton(
-          key: const Key('prompt-ok'),
+        context.zarvanUi.button(
+          variant: ZarvanActionVariant.primary,
           onPressed: () => Navigator.pop(context, _controller.text),
-          child: const Text('OK'),
+          child: const Text('OK', key: Key('prompt-ok')),
         ),
       ],
     );

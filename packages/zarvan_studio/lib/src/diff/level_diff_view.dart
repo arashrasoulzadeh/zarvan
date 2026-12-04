@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:zarvan_core/zarvan_core.dart';
 import 'package:flutter/material.dart';
+import 'package:zarvan_ui/zarvan_ui.dart';
 
 /// The differences between two levels as a list a designer can read: entities added (green), removed (red) and
 /// per-field changes to components, with the old and new value side by side. The data comes from the engine's
@@ -97,7 +98,8 @@ Future<void> showLevelChanges(
       child: LevelDiffView(diff: diffLevels(before, after)),
     ),
     actions: [
-      TextButton(
+      context.zarvanUi.button(
+        variant: ZarvanActionVariant.quiet,
         onPressed: () => Navigator.of(context).pop(),
         child: const Text('Close'),
       ),

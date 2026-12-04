@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:zarvan_ui/zarvan_ui.dart';
 
 import '../prefs/strings.dart';
 import 'git_status.dart';
@@ -89,19 +90,23 @@ class _GitPanelState extends State<GitPanel> {
           trailing: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              IconButton(
+              KeyedSubtree(
                 key: const Key('git-panel-refresh'),
-                tooltip: StudioStrings.t('project.gitRefresh'),
-                iconSize: 16,
-                onPressed: widget.onRefresh,
-                icon: const Icon(Icons.refresh),
+                child: context.zarvanUi.iconButton(
+                  icon: Icons.refresh,
+                  tooltip: StudioStrings.t('project.gitRefresh'),
+                  size: ZarvanActionSize.compact,
+                  onPressed: widget.onRefresh,
+                ),
               ),
-              IconButton(
+              KeyedSubtree(
                 key: const Key('git-panel-close'),
-                tooltip: StudioStrings.t('project.close'),
-                iconSize: 16,
-                onPressed: widget.onClose,
-                icon: const Icon(Icons.close),
+                child: context.zarvanUi.iconButton(
+                  icon: Icons.close,
+                  tooltip: StudioStrings.t('project.close'),
+                  size: ZarvanActionSize.compact,
+                  onPressed: widget.onClose,
+                ),
               ),
             ],
           ),
@@ -176,23 +181,22 @@ class _GitPanelState extends State<GitPanel> {
           padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),
           child: Column(
             children: [
-              TextField(
+              context.zarvanUi.textField(
                 key: const Key('git-commit-message'),
                 controller: _message,
+                hintText: StudioStrings.t('git.message'),
                 enabled: !_busy,
-                decoration: InputDecoration(
-                  isDense: true,
-                  hintText: StudioStrings.t('git.message'),
-                  border: const OutlineInputBorder(),
-                ),
               ),
               const SizedBox(height: 4),
               SizedBox(
                 width: double.infinity,
-                child: FilledButton(
-                  key: const Key('git-commit'),
+                child: context.zarvanUi.button(
+                  variant: ZarvanActionVariant.primary,
                   onPressed: _busy ? null : _commit,
-                  child: Text(StudioStrings.t('git.commit')),
+                  child: KeyedSubtree(
+                    key: const Key('git-commit'),
+                    child: Text(StudioStrings.t('git.commit')),
+                  ),
                 ),
               ),
             ],

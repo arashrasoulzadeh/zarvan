@@ -936,7 +936,7 @@ class _StructuredFieldDialogState extends State<_StructuredFieldDialog> {
             child: Text(_structuredSummary(value, schema)),
           ),
         ),
-        _ => TextField(
+        _ => context.zarvanUi.textField(
           key: key,
           controller: value.controller,
           keyboardType:
@@ -948,11 +948,8 @@ class _StructuredFieldDialogState extends State<_StructuredFieldDialog> {
                   signed: true,
                 )
               : TextInputType.text,
-          decoration: InputDecoration(
-            isDense: true,
-            border: const OutlineInputBorder(),
-            labelText: label,
-          ),
+          labelText: label,
+          hintText: '',
           onChanged: (_) => setState(() => _error = null),
         ),
       };
@@ -975,28 +972,22 @@ class _StructuredFieldDialogState extends State<_StructuredFieldDialog> {
           ),
         ],
       ),
-      _StructuredJsonKind.number => TextField(
+      _StructuredJsonKind.number => context.zarvanUi.textField(
         key: key,
         controller: value.controller,
         keyboardType: const TextInputType.numberWithOptions(
           decimal: true,
           signed: true,
         ),
-        decoration: InputDecoration(
-          isDense: true,
-          border: const OutlineInputBorder(),
-          labelText: label,
-        ),
+        labelText: label,
+        hintText: '',
         onChanged: (_) => setState(() => _error = null),
       ),
-      _StructuredJsonKind.string => TextField(
+      _StructuredJsonKind.string => context.zarvanUi.textField(
         key: key,
         controller: value.controller,
-        decoration: InputDecoration(
-          isDense: true,
-          border: const OutlineInputBorder(),
-          labelText: label,
-        ),
+        labelText: label,
+        hintText: '',
         onChanged: (_) => setState(() => _error = null),
       ),
       _StructuredJsonKind.array || _StructuredJsonKind.object => TextField(

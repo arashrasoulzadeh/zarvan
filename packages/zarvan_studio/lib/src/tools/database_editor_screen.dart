@@ -292,18 +292,21 @@ class _DatabaseEditorScreenState extends State<DatabaseEditorScreen> {
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Create collection'),
-        content: TextField(
+        content: context.zarvanUi.textField(
           controller: nameController,
           autofocus: true,
-          decoration: const InputDecoration(labelText: 'Collection name'),
+          labelText: 'Collection name',
+          hintText: 'Collection name',
           onSubmitted: (value) => Navigator.pop(context, value.trim()),
         ),
         actions: [
-          TextButton(
+          context.zarvanUi.button(
+            variant: ZarvanActionVariant.quiet,
             onPressed: () => Navigator.pop(context),
             child: const Text('Cancel'),
           ),
-          FilledButton(
+          context.zarvanUi.button(
+            variant: ZarvanActionVariant.primary,
             onPressed: () => Navigator.pop(context, nameController.text.trim()),
             child: const Text('Create'),
           ),
@@ -335,11 +338,13 @@ class _DatabaseEditorScreenState extends State<DatabaseEditorScreen> {
           'This removes ${(snapshot!['collections'][name] as List).length} documents from the open snapshot.',
         ),
         actions: [
-          TextButton(
+          context.zarvanUi.button(
+            variant: ZarvanActionVariant.quiet,
             onPressed: () => Navigator.pop(context, false),
             child: const Text('Cancel'),
           ),
-          FilledButton(
+          context.zarvanUi.button(
+            variant: ZarvanActionVariant.destructive,
             onPressed: () => Navigator.pop(context, true),
             child: const Text('Delete collection'),
           ),
@@ -515,13 +520,10 @@ class _DatabaseEditorScreenState extends State<DatabaseEditorScreen> {
           const SizedBox(height: 22),
           SizedBox(
             width: 460,
-            child: TextField(
+            child: context.zarvanUi.textField(
               controller: path,
-              decoration: const InputDecoration(
-                labelText: 'Database file path',
-                hintText: '/path/to/database.json',
-                border: OutlineInputBorder(),
-              ),
+              labelText: 'Database file path',
+              hintText: '/path/to/database.json',
               onSubmitted: (_) => openDb(),
             ),
           ),
@@ -634,15 +636,11 @@ class _DatabaseEditorScreenState extends State<DatabaseEditorScreen> {
               ),
               const SizedBox(width: 8),
               Expanded(
-                child: TextField(
+                child: context.zarvanUi.textField(
                   controller: queryValue,
                   onChanged: (_) => setState(() => page = 0),
-                  decoration: const InputDecoration(
-                    labelText: 'Exact value',
-                    hintText: 'e.g. birds',
-                    isDense: true,
-                    border: OutlineInputBorder(),
-                  ),
+                  labelText: 'Exact value',
+                  hintText: 'e.g. birds',
                 ),
               ),
             ],
@@ -813,10 +811,11 @@ class _DatabaseEditorScreenState extends State<DatabaseEditorScreen> {
               showSelectedIcon: false,
             ),
             const SizedBox(width: 14),
-            IconButton(
+            context.zarvanUi.iconButton(
+              icon: Icons.delete_outline,
               tooltip: 'Delete document',
+              variant: ZarvanActionVariant.destructive,
               onPressed: selectedId == null ? null : deleteDocument,
-              icon: const Icon(Icons.delete_outline),
             ),
             const SizedBox(width: 6),
             context.zarvanUi.button(

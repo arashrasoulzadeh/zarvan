@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
+import 'package:zarvan_ui/zarvan_ui.dart';
 
 typedef StudioDiagnosticLocationOpener =
     void Function(String file, int line, int column);
@@ -102,7 +103,8 @@ Future<void> showStudioDiagnostics(
             ),
     ),
     actions: [
-      TextButton(
+      dialogContext.zarvanUi.button(
+        variant: ZarvanActionVariant.quiet,
         onPressed: () => Navigator.of(dialogContext).pop(),
         child: const Text('Close'),
       ),
@@ -360,9 +362,7 @@ _compilerLocation(String text) {
   if (modernAnalyzer != null) {
     var message = modernAnalyzer.namedGroup('message')!.trim();
     final code = modernAnalyzer.namedGroup('code')!;
-    final prefixedCode = RegExp(
-      r'^\[(?<code>[^\]]+)\]\s*',
-    ).firstMatch(message);
+    final prefixedCode = RegExp(r'^\[(?<code>[^\]]+)\]\s*').firstMatch(message);
     if (prefixedCode?.namedGroup('code') == code) {
       message = message.substring(prefixedCode!.end);
     }

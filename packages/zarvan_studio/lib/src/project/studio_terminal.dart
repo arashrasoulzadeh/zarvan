@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:zarvan_ui/zarvan_ui.dart';
 
 import '../prefs/strings.dart';
 import 'studio_diagnostics.dart';
@@ -212,17 +213,22 @@ class _StudioTerminalPanelState extends State<StudioTerminalPanel> {
                       ),
                     ),
                   if (_running)
-                    IconButton(
+                    KeyedSubtree(
                       key: const Key('terminal-kill'),
-                      tooltip: StudioStrings.t('terminal.kill'),
-                      onPressed: () => _session?.kill(),
-                      icon: const Icon(Icons.stop_circle_outlined),
+                      child: context.zarvanUi.iconButton(
+                        icon: Icons.stop_circle_outlined,
+                        tooltip: StudioStrings.t('terminal.kill'),
+                        variant: ZarvanActionVariant.destructive,
+                        onPressed: () => _session?.kill(),
+                      ),
                     ),
-                  IconButton(
+                  KeyedSubtree(
                     key: const Key('terminal-close'),
-                    tooltip: StudioStrings.t('project.close'),
-                    onPressed: widget.onClose,
-                    icon: const Icon(Icons.close),
+                    child: context.zarvanUi.iconButton(
+                      icon: Icons.close,
+                      tooltip: StudioStrings.t('project.close'),
+                      onPressed: widget.onClose,
+                    ),
                   ),
                 ],
               ),
@@ -269,11 +275,14 @@ class _StudioTerminalPanelState extends State<StudioTerminalPanel> {
                     ),
                   ),
                   const SizedBox(width: 8),
-                  IconButton(
+                  KeyedSubtree(
                     key: const Key('terminal-run'),
-                    tooltip: StudioStrings.t('terminal.run'),
-                    onPressed: _running ? null : _run,
-                    icon: const Icon(Icons.play_arrow),
+                    child: context.zarvanUi.iconButton(
+                      icon: Icons.play_arrow,
+                      tooltip: StudioStrings.t('terminal.run'),
+                      variant: ZarvanActionVariant.primary,
+                      onPressed: _running ? null : _run,
+                    ),
                   ),
                 ],
               ),

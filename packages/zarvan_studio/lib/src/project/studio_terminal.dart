@@ -203,13 +203,13 @@ class _StudioTerminalPanelState extends State<StudioTerminalPanel> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   if (diagnostics.isNotEmpty)
-                    IconButton(
+                    KeyedSubtree(
                       key: const Key('terminal-diagnostics'),
-                      tooltip: '${diagnostics.length} command diagnostic(s)',
-                      onPressed: _showDiagnostics,
-                      icon: Badge(
-                        label: Text('${diagnostics.length}'),
-                        child: const Icon(Icons.bug_report_outlined),
+                      child: context.zarvanUi.iconButton(
+                        icon: Icons.bug_report_outlined,
+                        badgeLabel: '${diagnostics.length}',
+                        tooltip: '${diagnostics.length} command diagnostic(s)',
+                        onPressed: _showDiagnostics,
                       ),
                     ),
                   if (_running)

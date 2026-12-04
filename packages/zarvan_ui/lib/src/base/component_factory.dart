@@ -16,11 +16,12 @@ abstract interface class ZarvanUiComponents {
     ZarvanActionSize size = ZarvanActionSize.regular,
   });
 
-  /// Renders a sized icon action with an accessible tooltip and selected state.
+  /// Renders a sized icon action with a tooltip, selection, and optional badge.
   Widget iconButton({
     required IconData icon,
     required String tooltip,
     required VoidCallback? onPressed,
+    String? badgeLabel,
     ZarvanActionVariant variant = ZarvanActionVariant.quiet,
     ZarvanActionSize size = ZarvanActionSize.compact,
     bool selected = false,

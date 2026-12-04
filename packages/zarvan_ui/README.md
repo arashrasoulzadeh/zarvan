@@ -21,9 +21,9 @@ breadcrumbs, progress indicators, and dividers. Apps can provide another
 changing platform or visual treatment.
 Text and icon actions share `compact`, `regular`, and `large` size semantics so
 toolbars and forms can keep consistent dimensions across renderers. Icon actions
-also expose selected state; segmented options can carry icons, tooltips, and
-availability, and controls can support a deliberate empty selection or disabled
-state without bypassing the shared renderer.
+also expose selected state and optional count badges; segmented options can
+carry icons, tooltips, and availability, and controls can support a deliberate
+empty selection or disabled state without bypassing the shared renderer.
 
 Text fields accept either an existing `TextEditingController` or an
 `initialValue`; the desktop renderer preserves labels, helper text, keyboard

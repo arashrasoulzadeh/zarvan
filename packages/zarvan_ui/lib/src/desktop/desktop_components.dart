@@ -99,6 +99,7 @@ class ZarvanDesktopComponents implements ZarvanUiComponents {
     required IconData icon,
     required String tooltip,
     required VoidCallback? onPressed,
+    String? badgeLabel,
     ZarvanActionVariant variant = ZarvanActionVariant.quiet,
     ZarvanActionSize size = ZarvanActionSize.compact,
     bool selected = false,
@@ -114,7 +115,9 @@ class ZarvanDesktopComponents implements ZarvanUiComponents {
         message: tooltip,
         child: IconButton(
           onPressed: onPressed,
-          icon: Icon(icon),
+          icon: badgeLabel == null
+              ? Icon(icon)
+              : Badge(label: Text(badgeLabel), child: Icon(icon)),
           isSelected: selected,
           visualDensity: VisualDensity.standard,
           constraints: BoxConstraints.tightFor(

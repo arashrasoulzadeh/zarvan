@@ -199,6 +199,8 @@ information architecture; use that work to refine the follow-up items below.
    visible in the adjacent inspector.
    Project toolbar creation actions now share one menu, and inline project search
    collapses to a Search action on narrower windows to reduce crowding.
+   The open-documents menu can close other tabs or the full set in one action,
+   listing dirty documents in a single confirmation before it discards edits.
 4. [ ] Rework the level canvas workflow: make pan/zoom, tool selection, tile and
    entity placement, layers, and selection status discoverable and consistent.
    The tool bar now uses compact icon controls with tooltips and exposes Stamp

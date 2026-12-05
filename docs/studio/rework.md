@@ -263,7 +263,9 @@ An empty project also offers a responsive Create level action in the workspace.
 Project document tabs now hold image atlases and `.zarvanasset` archives as well
 as levels, graphs, clips and code. Editable screens report their dirty state to
 the tabs, and closing a dirty tab or leaving the project asks before discarding
-changes.
+changes. The open-documents menu can close other tabs or close the whole set;
+when any of those tabs are dirty, one confirmation lists the documents before
+discarding their changes.
 
 The open-project workspace no longer reserves space for Studio-wide navigation.
 The standalone desktop runner opens each project in a native window while

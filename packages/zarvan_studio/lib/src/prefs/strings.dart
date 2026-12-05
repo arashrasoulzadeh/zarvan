@@ -181,6 +181,11 @@ class StudioStrings {
     'project.openDocuments': 'Open documents',
     'project.activeDocument': 'Active document',
     'project.closeTab': 'Close tab ({shortcut})',
+    'project.closeOtherTabs': 'Close Other Tabs',
+    'project.closeAllTabs': 'Close All Tabs',
+    'project.confirmCloseDocumentsTitle': 'Discard unsaved document changes?',
+    'project.confirmCloseDocumentsBody':
+        'Closing these {count} tabs will discard their unsaved changes:',
     'project.atlas': 'Atlas {id}',
     'project.resizeExplorer': 'Resize Project Explorer',
     'project.gameStarting': 'Game is starting',

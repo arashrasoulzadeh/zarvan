@@ -10,6 +10,8 @@
   while partial project files remain available for deliberate cleanup.
 - Build diagnostics now link MSBuild/Roslyn errors in C#, F#, and Visual Basic
   source files to their reported line and column.
+- The open-documents menu can close other tabs or the whole set, with one
+  confirmation that lists dirty documents before discarding their edits.
 - The Dart editor now selects syntax colors for the active light or dark theme,
   and its text starts at the top edge aligned with the line-number gutter.
   The gutter marks diagnostic lines and exposes the finding on hover; the code

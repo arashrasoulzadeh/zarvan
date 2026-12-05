@@ -42,7 +42,9 @@ Project Explorer available at the left:
   Use Ctrl+Tab and Ctrl+Shift+Tab to move between open documents; Cmd/Ctrl+W
   closes the active document. These bindings can be changed in Settings →
   Shortcuts. The open-documents menu at the end of the tab row lists every open
-  file with its active, unsaved, or external-change state.
+  file with its active, unsaved, or external-change state. The same menu can close
+  other tabs or all tabs together; Studio lists dirty documents before confirming
+  a bulk close.
 - The **Explorer** tab and package-owned pages share the same project session.
   Switching between them keeps open editors mounted, so their selection and
   unsaved state are still there when you return. The project header reports

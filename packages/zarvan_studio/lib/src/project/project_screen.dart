@@ -35,6 +35,12 @@ import 'studio_project.dart';
 import 'studio_terminal.dart';
 import 'studio_tool_paths.dart';
 
+typedef _DocumentMenuChoice = ({
+  String? documentPath,
+  bool closeOthers,
+  bool closeAll,
+});
+
 enum _ProjectTool {
   engineWorkspace,
   gitChanges,
@@ -859,6 +865,92 @@ class _ProjectScreenState extends State<ProjectScreen> {
         closedDocument.dispose();
       });
     }
+    final activePath = _open;
+    if (!_showExplorer && activePath != null) _focusDocument(activePath);
+  }
+
+  Future<void> _closeDocumentsExcept(String? keepPath) async {
+    if (!await _confirmLeavePackagePage() || !mounted) return;
+    final closing = [
+      for (final document in _documents)
+        if (document.path != keepPath) document,
+    ];
+    if (closing.isEmpty) return;
+
+    final dirty = closing.where((document) => document.isDirty.value).toList();
+    if (dirty.isNotEmpty) {
+      final discard = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text(StudioStrings.t('project.confirmCloseDocumentsTitle')),
+          content: SizedBox(
+            width: 420,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  StudioStrings.t('project.confirmCloseDocumentsBody', {
+                    'count': dirty.length,
+                  }),
+                ),
+                const SizedBox(height: 8),
+                for (final document in dirty)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 4),
+                    child: Text('• ${document.tabLabel}'),
+                  ),
+              ],
+            ),
+          ),
+          actions: [
+            studioUiComponents(context).button(
+              variant: ZarvanActionVariant.quiet,
+              onPressed: () => Navigator.of(context).pop(false),
+              child: Text(StudioStrings.t('project.keepOpen')),
+            ),
+            studioUiComponents(context).button(
+              variant: ZarvanActionVariant.destructive,
+              onPressed: () => Navigator.of(context).pop(true),
+              child: Text(StudioStrings.t('project.discardClose')),
+            ),
+          ],
+        ),
+      );
+      if (discard != true || !mounted) return;
+    }
+
+    final closingPaths = {for (final document in closing) document.path};
+    final removed = <_OpenDocument>[];
+    setState(() {
+      _documents.removeWhere((document) {
+        if (!closingPaths.contains(document.path)) return false;
+        removed.add(document);
+        return true;
+      });
+      _activePackagePage = null;
+      _showPackagePages = false;
+      _showEngine = false;
+      if (keepPath == null) {
+        _open = null;
+        _showExplorer = true;
+        _packagePageDirty = false;
+        _showLevelProjectTree = false;
+        _assetsOpen = false;
+        _gitOpen = false;
+        _problemsOpen = false;
+        _searchOpen = false;
+        _projectExplorerRefreshKey++;
+      } else {
+        _open = keepPath;
+        _showExplorer = false;
+      }
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      for (final document in removed) {
+        document.dispose();
+      }
+    });
     final activePath = _open;
     if (!_showExplorer && activePath != null) _focusDocument(activePath);
   }
@@ -3006,15 +3098,27 @@ class _ProjectScreenState extends State<ProjectScreen> {
 
   Widget _openDocumentsMenu() => Padding(
     padding: const EdgeInsetsDirectional.only(start: 4, end: 8),
-    child: PopupMenuButton<String>(
+    child: PopupMenuButton<_DocumentMenuChoice>(
       key: const Key('project-open-document-menu'),
       tooltip: StudioStrings.t('project.openDocuments'),
       icon: const Icon(Icons.keyboard_arrow_down),
-      onSelected: _selectDocument,
+      onSelected: (value) {
+        if (value.closeAll) {
+          _closeDocumentsExcept(null);
+        } else if (value.closeOthers) {
+          _closeDocumentsExcept(_open);
+        } else if (value.documentPath case final path?) {
+          _selectDocument(path);
+        }
+      },
       itemBuilder: (context) => [
         for (final document in _documents)
-          PopupMenuItem<String>(
-            value: document.path,
+          PopupMenuItem<_DocumentMenuChoice>(
+            value: (
+              documentPath: document.path,
+              closeOthers: false,
+              closeAll: false,
+            ),
             height: 58,
             child: SizedBox(
               width: 300,
@@ -3085,6 +3189,30 @@ class _ProjectScreenState extends State<ProjectScreen> {
               ),
             ),
           ),
+        if (_documents.length > 1) ...[
+          const PopupMenuDivider(),
+          PopupMenuItem<_DocumentMenuChoice>(
+            value: (documentPath: null, closeOthers: true, closeAll: false),
+            enabled: _open != null,
+            child: Row(
+              children: [
+                const Icon(Icons.tab_unselected, size: 17),
+                const SizedBox(width: 10),
+                Text(StudioStrings.t('project.closeOtherTabs')),
+              ],
+            ),
+          ),
+        ],
+        PopupMenuItem<_DocumentMenuChoice>(
+          value: (documentPath: null, closeOthers: false, closeAll: true),
+          child: Row(
+            children: [
+              const Icon(Icons.close, size: 17),
+              const SizedBox(width: 10),
+              Text(StudioStrings.t('project.closeAllTabs')),
+            ],
+          ),
+        ),
       ],
     ),
   );

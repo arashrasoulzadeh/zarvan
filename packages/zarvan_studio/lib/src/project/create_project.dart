@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:path/path.dart' as p;
 
+import '../prefs/strings.dart';
 import 'studio_tool_paths.dart';
 
 /// Command users can run to make the generator available to Studio.
@@ -28,13 +29,16 @@ class CreateProjectResult {
 }
 
 /// Calls the same `zarvan create` command used by terminal workflows, keeping
-/// project templates and dependency setup owned by the CLI.
+/// project templates and dependency setup owned by the CLI. Decoded output is
+/// retained in the result and can also be streamed through [onOutput].
 Future<CreateProjectResult> runCreateProject({
   required String name,
   required String template,
   required String outputDirectory,
+  String organization = 'com.example',
   String executable = 'zarvan',
   Map<String, String>? environment,
+  void Function(String chunk)? onOutput,
   Duration timeout = const Duration(minutes: 15),
 }) async {
   final args = [
@@ -44,6 +48,8 @@ Future<CreateProjectResult> runCreateProject({
     template,
     '--output-dir',
     outputDirectory,
+    '--org',
+    organization,
   ];
 
   final candidates = executable == 'zarvan'
@@ -65,13 +71,18 @@ Future<CreateProjectResult> runCreateProject({
     }
 
     final output = StringBuffer();
+    void appendOutput(String chunk) {
+      output.write(chunk);
+      onOutput?.call(chunk);
+    }
+
     final streams = [
       process.stdout
           .transform(const Utf8Decoder(allowMalformed: true))
-          .listen(output.write),
+          .listen(appendOutput),
       process.stderr
           .transform(const Utf8Decoder(allowMalformed: true))
-          .listen(output.write),
+          .listen(appendOutput),
     ];
     try {
       final code = await process.exitCode.timeout(timeout);
@@ -95,26 +106,29 @@ Future<CreateProjectResult> runCreateProject({
       }
       return CreateProjectResult(
         -1,
-        '$output\nProject creation timed out after ${timeout.inMinutes} minutes.',
+        '$output\n${StudioStrings.t('project.creationTimedOut', {'minutes': timeout.inMinutes})}',
       );
     }
   }
 
-  final error = failures.isEmpty ? 'No executable was found.' : failures.last;
+  final error = failures.isEmpty
+      ? StudioStrings.t('project.executableNotFound')
+      : failures.last;
   if (executable != 'zarvan') {
     return CreateProjectResult(
       -1,
-      'Could not start "$executable": $error. '
-      'Install or expose the ZARVAN CLI on PATH, then retry.',
+      StudioStrings.t('project.couldNotStartExecutable', {
+        'executable': executable,
+        'error': error,
+      }),
     );
   }
   return CreateProjectResult(
     -1,
-    'Could not start the ZARVAN CLI ($error). Install the CLI with:\n'
-    '$zarvanCliInstallCommand\n\n'
-    'Then retry, or set its executable path in Settings > General if it is in a '
-    'custom location. Configure the Flutter SDK folder there too if Flutter is '
-    'not on PATH.',
+    StudioStrings.t('project.couldNotStartZarvanCli', {
+      'error': error,
+      'command': zarvanCliInstallCommand,
+    }),
     cliNotFound: executable == 'zarvan',
   );
 }

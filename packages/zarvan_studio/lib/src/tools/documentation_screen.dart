@@ -8,6 +8,9 @@ import 'package:path/path.dart' as p;
 import 'package:url_launcher/url_launcher.dart';
 import 'package:zarvan_ui/zarvan_ui.dart';
 
+import '../prefs/strings.dart';
+import '../prefs/shortcuts.dart';
+
 const _documentationIndex = 'assets/studio_docs/index.json';
 
 /// Browses the Markdown manuals bundled with ZARVAN Studio.
@@ -22,7 +25,11 @@ class DocumentationScreen extends StatefulWidget {
 }
 
 class _DocumentationScreenState extends State<DocumentationScreen> {
+  static const _navigationBreakpoint = 900.0;
+  static const _maxNavigationWidth = 330.0;
+
   final _search = TextEditingController();
+  final _searchFocus = FocusNode(debugLabel: 'documentation-search');
   late final Future<void> _load;
   List<_DocumentationPage> _pages = const [];
   _DocumentationPage? _selected;
@@ -38,7 +45,18 @@ class _DocumentationScreenState extends State<DocumentationScreen> {
   @override
   void dispose() {
     _search.dispose();
+    _searchFocus.dispose();
     super.dispose();
+  }
+
+  void _focusSearch() => _searchFocus.requestFocus();
+
+  void _cancelSearch() {
+    if (_query.isNotEmpty) {
+      _search.clear();
+      _searchPages('');
+    }
+    _searchFocus.unfocus();
   }
 
   Future<void> _loadPages() async {
@@ -46,20 +64,18 @@ class _DocumentationScreenState extends State<DocumentationScreen> {
       final entries =
           jsonDecode(await rootBundle.loadString(_documentationIndex))
               as List<dynamic>;
-      final pages = <_DocumentationPage>[];
-      for (final entry in entries) {
-        final item = Map<String, dynamic>.from(entry as Map);
-        final asset = item['asset'] as String;
-        final markdown = await rootBundle.loadString(asset);
-        pages.add(
-          _DocumentationPage(
+      final pages = await Future.wait(
+        entries.map((entry) async {
+          final item = Map<String, dynamic>.from(entry as Map);
+          final markdown = await rootBundle.loadString(item['asset'] as String);
+          return _DocumentationPage(
             path: item['path'] as String,
             title: item['title'] as String,
             group: item['group'] as String,
             markdown: markdown,
-          ),
-        );
-      }
+          );
+        }),
+      );
       pages.sort((a, b) {
         final group = _groupOrder(a.group).compareTo(_groupOrder(b.group));
         if (group != 0) return group;
@@ -102,14 +118,7 @@ class _DocumentationScreenState extends State<DocumentationScreen> {
   List<_DocumentationPage> get _visiblePages {
     final needle = _query.toLowerCase();
     if (needle.isEmpty) return _pages;
-    return _pages
-        .where(
-          (page) =>
-              page.title.toLowerCase().contains(needle) ||
-              page.path.toLowerCase().contains(needle) ||
-              page.markdown.toLowerCase().contains(needle),
-        )
-        .toList();
+    return _pages.where((page) => page.searchIndex.contains(needle)).toList();
   }
 
   void _searchPages(String value) {
@@ -128,14 +137,15 @@ class _DocumentationScreenState extends State<DocumentationScreen> {
       Expanded(
         child: context.zarvanUi.textField(
           controller: _search,
-          hintText: 'Search all documentation',
+          focusNode: _searchFocus,
+          hintText: StudioStrings.t('documentation.search'),
           prefixIcon: Icons.search,
           onChanged: _searchPages,
         ),
       ),
       if (_query.isNotEmpty)
         context.zarvanUi.iconButton(
-          tooltip: 'Clear search',
+          tooltip: StudioStrings.t('documentation.clear_search'),
           icon: Icons.close,
           onPressed: () {
             _search.clear();
@@ -156,10 +166,12 @@ class _DocumentationScreenState extends State<DocumentationScreen> {
           mode: LaunchMode.externalApplication,
         );
         if (!launched && mounted) {
-          _showLinkError('Could not open this link.');
+          _showLinkError(StudioStrings.t('documentation.open_link_failed'));
         }
       } catch (_) {
-        if (mounted) _showLinkError('Could not open this link.');
+        if (mounted) {
+          _showLinkError(StudioStrings.t('documentation.open_link_failed'));
+        }
       }
       return;
     }
@@ -176,7 +188,7 @@ class _DocumentationScreenState extends State<DocumentationScreen> {
     try {
       decodedPath = Uri.decodeComponent(uri.path);
     } on FormatException {
-      _showLinkError('This documentation link is malformed.');
+      _showLinkError(StudioStrings.t('documentation.bad_link'));
       return;
     }
     var target = p.posix.normalize(p.posix.join(currentDirectory, decodedPath));
@@ -195,7 +207,11 @@ class _DocumentationScreenState extends State<DocumentationScreen> {
       }
       return;
     }
-    if (mounted) _showLinkError('This page is not bundled: $target');
+    if (mounted) {
+      _showLinkError(
+        StudioStrings.t('documentation.missing_page', {'path': target}),
+      );
+    }
   }
 
   void _showLinkError(String message) {
@@ -214,7 +230,9 @@ class _DocumentationScreenState extends State<DocumentationScreen> {
     final key = page.headingAnchors[id];
     final target = key?.currentContext;
     if (target == null) {
-      _showLinkError('Section not found: #$id');
+      _showLinkError(
+        StudioStrings.t('documentation.missing_section', {'id': id}),
+      );
       return;
     }
     Scrollable.ensureVisible(
@@ -234,110 +252,161 @@ class _DocumentationScreenState extends State<DocumentationScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final palette = ZarvanDesktopPalette.of(context);
-    return Scaffold(
-      appBar: AppBar(
-        leading: context.zarvanUi.iconButton(
-          icon: Icons.arrow_back,
-          tooltip: 'Back to Studio',
-          onPressed: () => Navigator.of(context).maybePop(),
-        ),
-        title: const Text(
-          'ZARVAN Documentation',
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
-        actions: [
-          if (_selected != null && MediaQuery.sizeOf(context).width >= 760)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 18),
-              child: Center(
-                child: context.zarvanUi.badge(
-                  label: '${_pages.length} pages bundled',
-                  icon: Icons.menu_book_outlined,
+    return Directionality(
+      textDirection: StudioStrings.isRtl
+          ? TextDirection.rtl
+          : TextDirection.ltr,
+      child: Scaffold(
+        appBar: AppBar(
+          leading: context.zarvanUi.iconButton(
+            icon: Icons.arrow_back,
+            tooltip: StudioStrings.t('documentation.back'),
+            onPressed: () => Navigator.of(context).maybePop(),
+          ),
+          title: Text(
+            StudioStrings.t('documentation.title'),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+          actions: [
+            if (_selected != null &&
+                MediaQuery.sizeOf(context).width >= _navigationBreakpoint)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 18),
+                child: Center(
+                  child: context.zarvanUi.badge(
+                    label: StudioStrings.t('documentation.pages_bundled', {
+                      'count': _pages.length,
+                    }),
+                    icon: Icons.menu_book_outlined,
+                  ),
                 ),
               ),
-            ),
-        ],
-      ),
-      body: FutureBuilder<void>(
-        future: _load,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState != ConnectionState.done) {
-            return Center(
-              child: SizedBox(
-                width: 240,
-                child: context.zarvanUi.progressIndicator(),
-              ),
-            );
-          }
-          if (_loadError != null) {
-            return Center(
-              child: context.zarvanUi.emptyState(
-                icon: Icons.menu_book_outlined,
-                title: 'Could not load documentation',
-                description: _loadError!,
-              ),
-            );
-          }
-          return LayoutBuilder(
-            builder: (context, constraints) {
-              if (constraints.maxWidth < 760) {
-                return Column(
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
-                      child: _searchField(context),
+          ],
+        ),
+        body: CallbackShortcuts(
+          bindings: ShortcutMap.current.bindings({
+            StudioAction.find: _focusSearch,
+            StudioAction.levelCancel: _cancelSearch,
+          }),
+          child: Focus(
+            autofocus: true,
+            child: FutureBuilder<void>(
+              future: _load,
+              builder: (context, snapshot) {
+                if (snapshot.connectionState != ConnectionState.done) {
+                  return Center(
+                    child: SizedBox(
+                      width: 240,
+                      child: context.zarvanUi.progressIndicator(),
                     ),
-                    if (_visiblePages.isNotEmpty)
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
-                        child: context.zarvanUi.select<String>(
-                          value: _selected?.path ?? _visiblePages.first.path,
-                          label: 'Documentation page',
-                          options: [
-                            for (final page in _visiblePages)
-                              ZarvanOption(
-                                value: page.path,
-                                label: '${page.group} · ${page.title}',
+                  );
+                }
+                if (_loadError != null) {
+                  return Center(
+                    child: context.zarvanUi.emptyState(
+                      icon: Icons.menu_book_outlined,
+                      title: StudioStrings.t('documentation.load_failed'),
+                      description: _loadError!,
+                    ),
+                  );
+                }
+                return Padding(
+                  padding: const EdgeInsets.all(8),
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      if (constraints.maxWidth < _navigationBreakpoint) {
+                        return Column(
+                          children: [
+                            _workspaceFrame(
+                              child: Padding(
+                                padding: const EdgeInsets.all(8),
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    _searchField(context),
+                                    if (_visiblePages.isNotEmpty) ...[
+                                      const SizedBox(height: 8),
+                                      context.zarvanUi.select<String>(
+                                        value:
+                                            _selected?.path ??
+                                            _visiblePages.first.path,
+                                        label: StudioStrings.t(
+                                          'documentation.page',
+                                        ),
+                                        options: [
+                                          for (final page in _visiblePages)
+                                            ZarvanOption(
+                                              value: page.path,
+                                              label:
+                                                  '${_groupLabel(page.group)} · ${page.title}',
+                                            ),
+                                        ],
+                                        onChanged: (path) {
+                                          if (path == null) return;
+                                          final page = _findPage(path);
+                                          if (page != null) {
+                                            setState(() => _selected = page);
+                                          }
+                                        },
+                                      ),
+                                    ] else
+                                      SizedBox(
+                                        height: 84,
+                                        child: context.zarvanUi.emptyState(
+                                          icon: Icons.search_off,
+                                          title: StudioStrings.t(
+                                            'documentation.no_matches',
+                                          ),
+                                          description: StudioStrings.t(
+                                            'documentation.search_help',
+                                          ),
+                                        ),
+                                      ),
+                                  ],
+                                ),
                               ),
+                            ),
+                            const SizedBox(height: 8),
+                            Expanded(
+                              child: _workspaceFrame(
+                                child: _article(context),
+                              ),
+                            ),
                           ],
-                          onChanged: (path) {
-                            if (path == null) return;
-                            final page = _findPage(path);
-                            if (page != null) {
-                              setState(() => _selected = page);
-                            }
-                          },
-                        ),
-                      )
-                    else
-                      SizedBox(
-                        height: 84,
-                        child: context.zarvanUi.emptyState(
-                          icon: Icons.search_off,
-                          title: 'No matching pages',
-                          description:
-                              'Try a different word or a package name.',
-                        ),
-                      ),
-                    Expanded(child: _article(context)),
-                  ],
+                        );
+                      }
+                      return Row(
+                        children: [
+                          SizedBox(
+                            width: (constraints.maxWidth * .36)
+                                .clamp(260.0, _maxNavigationWidth)
+                                .toDouble(),
+                            child: _workspaceFrame(
+                              child: _navigation(context),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: _workspaceFrame(child: _article(context)),
+                          ),
+                        ],
+                      );
+                    },
+                  ),
                 );
-              }
-              return Row(
-                children: [
-                  SizedBox(width: 330, child: _navigation(context)),
-                  VerticalDivider(width: 1, color: palette.border),
-                  Expanded(child: _article(context)),
-                ],
-              );
-            },
-          );
-        },
+              },
+            ),
+          ),
+        ),
       ),
     );
   }
+
+  Widget _workspaceFrame({required Widget child}) => ClipRRect(
+    borderRadius: BorderRadius.circular(7),
+    child: context.zarvanUi.surface(padding: EdgeInsets.zero, child: child),
+  );
 
   Widget _navigation(BuildContext context) {
     final pages = _visiblePages;
@@ -355,8 +424,8 @@ class _DocumentationScreenState extends State<DocumentationScreen> {
           child: pages.isEmpty
               ? context.zarvanUi.emptyState(
                   icon: Icons.search_off,
-                  title: 'No matching pages',
-                  description: 'Try a different word or a package name.',
+                  title: StudioStrings.t('documentation.no_matches'),
+                  description: StudioStrings.t('documentation.search_help'),
                 )
               : ListView(
                   padding: const EdgeInsets.fromLTRB(8, 0, 8, 20),
@@ -365,7 +434,7 @@ class _DocumentationScreenState extends State<DocumentationScreen> {
                       Padding(
                         padding: const EdgeInsets.fromLTRB(12, 16, 12, 6),
                         child: Text(
-                          group.key.toUpperCase(),
+                          _groupLabel(group.key).toUpperCase(),
                           style: Theme.of(context).textTheme.labelSmall
                               ?.copyWith(
                                 color: Theme.of(
@@ -392,9 +461,9 @@ class _DocumentationScreenState extends State<DocumentationScreen> {
         Padding(
           padding: const EdgeInsets.all(14),
           child: Align(
-            alignment: Alignment.centerLeft,
+            alignment: AlignmentDirectional.centerStart,
             child: Text(
-              'Offline documentation · Markdown',
+              StudioStrings.t('documentation.offline'),
               style: Theme.of(context).textTheme.labelSmall?.copyWith(
                 color: Theme.of(context).colorScheme.onSurfaceVariant,
               ),
@@ -417,138 +486,176 @@ class _DocumentationScreenState extends State<DocumentationScreen> {
     _ => Icons.description_outlined,
   };
 
+  String _groupLabel(String group) => StudioStrings.t(switch (group) {
+    'Documentation' => 'documentation.group.documentation',
+    'Guides' => 'documentation.group.guides',
+    'Studio' => 'documentation.group.studio',
+    'Tutorials' => 'documentation.group.tutorials',
+    'Concepts' => 'documentation.group.concepts',
+    'Reference' => 'documentation.group.reference',
+    'Packages' => 'documentation.group.packages',
+    'Adr' => 'documentation.group.adr',
+    'Examples' => 'documentation.group.examples',
+    'Proposals' => 'documentation.group.proposals',
+    'Project' => 'documentation.group.project',
+    'فارسی' => 'documentation.group.persian',
+    _ => group,
+  });
+
   Widget _article(BuildContext context) {
     final page = _selected;
     if (page == null) {
       return context.zarvanUi.emptyState(
         icon: Icons.menu_book_outlined,
-        title: 'Choose a page',
-        description: 'Select a document from the navigation list.',
+        title: StudioStrings.t('documentation.choose_page'),
+        description: StudioStrings.t('documentation.choose_page_help'),
       );
     }
     final theme = Theme.of(context);
     final headingBuilder = _HeadingAnchorBuilder(page.headingAnchors);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Container(
-          padding: const EdgeInsets.fromLTRB(28, 18, 28, 16),
-          decoration: BoxDecoration(
-            border: Border(bottom: BorderSide(color: theme.dividerColor)),
-          ),
-          child: Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      page.title,
-                      style: theme.textTheme.titleLarge?.copyWith(
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final compact = constraints.maxWidth < 620;
+        final articleWidth = constraints.maxWidth
+            .clamp(0.0, 1120.0)
+            .toDouble();
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Container(
+              padding: EdgeInsets.fromLTRB(
+                compact ? 16 : 28,
+                18,
+                compact ? 12 : 28,
+                16,
+              ),
+              decoration: BoxDecoration(
+                border: Border(bottom: BorderSide(color: theme.dividerColor)),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          page.title,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.titleLarge?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          page.path,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  context.zarvanUi.iconButton(
+                    tooltip: StudioStrings.t('documentation.copyPath'),
+                    icon: Icons.copy_outlined,
+                    onPressed: () =>
+                        Clipboard.setData(ClipboardData(text: page.path)),
+                  ),
+                ],
+              ),
+            ),
+            Expanded(
+              child: Align(
+                alignment: Alignment.topCenter,
+                child: SizedBox(
+                  width: articleWidth,
+                  child: Markdown(
+                    data: page.markdown,
+                    selectable: true,
+                    padding: EdgeInsets.fromLTRB(
+                      compact ? 16 : 34,
+                      compact ? 20 : 28,
+                      compact ? 16 : 34,
+                      56,
+                    ),
+                    builders: {
+                      for (var level = 1; level <= 6; level++)
+                        'h$level': headingBuilder,
+                    },
+                    onTapLink: (text, href, title) => _followLink(href),
+                    imageBuilder: (uri, title, alt) {
+                      if (uri.scheme == 'http' || uri.scheme == 'https') {
+                        return Image.network(
+                          uri.toString(),
+                          fit: BoxFit.contain,
+                          errorBuilder: (_, _, _) =>
+                              const Icon(Icons.broken_image_outlined),
+                        );
+                      }
+                      final imagePath = uri.scheme == 'resource'
+                          ? uri.path
+                          : p.posix.join(p.posix.dirname(page.path), uri.path);
+                      final asset = p.posix.normalize(
+                        'assets/studio_docs/${Uri.decodeComponent(imagePath)}',
+                      );
+                      return ConstrainedBox(
+                        constraints: const BoxConstraints(
+                          maxWidth: 900,
+                          maxHeight: 620,
+                        ),
+                        child: Image.asset(
+                          asset,
+                          fit: BoxFit.contain,
+                          errorBuilder: (_, _, _) =>
+                              const Icon(Icons.broken_image_outlined),
+                        ),
+                      );
+                    },
+                    styleSheet: MarkdownStyleSheet.fromTheme(theme).copyWith(
+                      p: theme.textTheme.bodyLarge?.copyWith(height: 1.65),
+                      h1: theme.textTheme.headlineMedium?.copyWith(
+                        fontWeight: FontWeight.w800,
+                      ),
+                      h2: theme.textTheme.headlineSmall?.copyWith(
                         fontWeight: FontWeight.w700,
                       ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      page.path,
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
+                      h3: theme.textTheme.titleLarge?.copyWith(
+                        fontWeight: FontWeight.w700,
                       ),
-                    ),
-                  ],
-                ),
-              ),
-              context.zarvanUi.iconButton(
-                tooltip: 'Copy page path',
-                icon: Icons.copy_outlined,
-                onPressed: () =>
-                    Clipboard.setData(ClipboardData(text: page.path)),
-              ),
-            ],
-          ),
-        ),
-        Expanded(
-          child: Align(
-            alignment: Alignment.topCenter,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 1120),
-              child: Markdown(
-                data: page.markdown,
-                selectable: true,
-                padding: const EdgeInsets.fromLTRB(34, 28, 34, 56),
-                builders: {
-                  for (var level = 1; level <= 6; level++)
-                    'h$level': headingBuilder,
-                },
-                onTapLink: (text, href, title) => _followLink(href),
-                imageBuilder: (uri, title, alt) {
-                  if (uri.scheme == 'http' || uri.scheme == 'https') {
-                    return Image.network(
-                      uri.toString(),
-                      fit: BoxFit.contain,
-                      errorBuilder: (_, _, _) =>
-                          const Icon(Icons.broken_image_outlined),
-                    );
-                  }
-                  final imagePath = uri.scheme == 'resource'
-                      ? uri.path
-                      : p.posix.join(p.posix.dirname(page.path), uri.path);
-                  final asset = p.posix.normalize(
-                    'assets/studio_docs/${Uri.decodeComponent(imagePath)}',
-                  );
-                  return ConstrainedBox(
-                    constraints: const BoxConstraints(
-                      maxWidth: 900,
-                      maxHeight: 620,
-                    ),
-                    child: Image.asset(
-                      asset,
-                      fit: BoxFit.contain,
-                      errorBuilder: (_, _, _) =>
-                          const Icon(Icons.broken_image_outlined),
-                    ),
-                  );
-                },
-                styleSheet: MarkdownStyleSheet.fromTheme(theme).copyWith(
-                  p: theme.textTheme.bodyLarge?.copyWith(height: 1.65),
-                  h1: theme.textTheme.headlineMedium?.copyWith(
-                    fontWeight: FontWeight.w800,
-                  ),
-                  h2: theme.textTheme.headlineSmall?.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
-                  h3: theme.textTheme.titleLarge?.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
-                  code: theme.textTheme.bodyMedium?.copyWith(
-                    fontFamily: 'monospace',
-                  ),
-                  tableColumnWidth: const IntrinsicColumnWidth(),
-                  tableScrollbarThumbVisibility: true,
-                  codeblockDecoration: BoxDecoration(
-                    color: ZarvanDesktopPalette.of(context).canvas,
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(
-                      color: ZarvanDesktopPalette.of(context).border,
-                    ),
-                  ),
-                  blockquoteDecoration: BoxDecoration(
-                    color: ZarvanDesktopPalette.of(
-                      context,
-                    ).elevated.withValues(alpha: .55),
-                    border: Border(
-                      left: BorderSide(
-                        color: ZarvanDesktopPalette.of(context).accent,
-                        width: 3,
+                      code: theme.textTheme.bodyMedium?.copyWith(
+                        fontFamily: 'monospace',
+                      ),
+                      tableColumnWidth: const IntrinsicColumnWidth(),
+                      tableScrollbarThumbVisibility: true,
+                      codeblockDecoration: BoxDecoration(
+                        color: ZarvanDesktopPalette.of(context).canvas,
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(
+                          color: ZarvanDesktopPalette.of(context).border,
+                        ),
+                      ),
+                      blockquoteDecoration: BoxDecoration(
+                        color: ZarvanDesktopPalette.of(
+                          context,
+                        ).elevated.withValues(alpha: .55),
+                        border: BorderDirectional(
+                          start: BorderSide(
+                            color: ZarvanDesktopPalette.of(context).accent,
+                            width: 3,
+                          ),
+                        ),
                       ),
                     ),
                   ),
                 ),
               ),
             ),
-          ),
-        ),
-      ],
+          ],
+        );
+      },
     );
   }
 }
@@ -559,12 +666,13 @@ class _DocumentationPage {
     required this.title,
     required this.group,
     required this.markdown,
-  });
+  }) : searchIndex = '$title $path $markdown'.toLowerCase();
 
   final String path;
   final String title;
   final String group;
   final String markdown;
+  final String searchIndex;
   Map<String, GlobalKey>? _headingAnchorCache;
 
   Map<String, GlobalKey> get headingAnchors =>

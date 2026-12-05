@@ -1,22 +1,28 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
 import 'package:zarvan_ui/zarvan_ui.dart';
+import 'package:zarvan_studio_api/zarvan_studio_api.dart';
 import 'package:yaml/yaml.dart';
 
 import 'documentation_screen.dart';
 import '../project/project_problems.dart';
 import '../project/studio_project.dart';
+import '../prefs/strings.dart';
 
 /// A browsable overview of the engine packages bundled with the Studio.
 class EngineWorkspaceScreen extends StatefulWidget {
   final String projectRoot;
+  final int projectManifestRevision;
   final StudioProject project;
   final VoidCallback onOpenManifest;
   final VoidCallback onOpenBuildConfig;
   final Future<void> Function() onGetPackages;
+  final List<RegisteredStudioProjectPage> packagePages;
+  final ValueChanged<RegisteredStudioProjectPage> onOpenPackagePage;
   final ValueChanged<String> onOpenTerminalCommand;
   final VoidCallback onOpenProblems;
   final ValueChanged<ProjectProblem> onOpenProblem;
@@ -24,10 +30,13 @@ class EngineWorkspaceScreen extends StatefulWidget {
   const EngineWorkspaceScreen({
     super.key,
     required this.projectRoot,
+    required this.projectManifestRevision,
     required this.project,
     required this.onOpenManifest,
     required this.onOpenBuildConfig,
     required this.onGetPackages,
+    required this.packagePages,
+    required this.onOpenPackagePage,
     required this.onOpenTerminalCommand,
     required this.onOpenProblems,
     required this.onOpenProblem,
@@ -40,22 +49,27 @@ class EngineWorkspaceScreen extends StatefulWidget {
 class _EngineWorkspaceScreenState extends State<EngineWorkspaceScreen> {
   final _search = TextEditingController();
   String _selectedGroup = 'All';
+  String _selectedProjectTool = 'dependencies';
   late Future<_ProjectDependencies> _projectDependencies;
-  late Future<List<ProjectProblem>> _projectProblems;
+  late Future<ProjectAudit> _projectAudit;
 
   @override
   void initState() {
     super.initState();
     _projectDependencies = _readProjectDependencies();
-    _projectProblems = _readProjectProblems();
+    _projectAudit = _readProjectAudit();
   }
 
   @override
   void didUpdateWidget(covariant EngineWorkspaceScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.projectRoot != widget.projectRoot) {
+    final projectChanged = oldWidget.projectRoot != widget.projectRoot;
+    if (projectChanged ||
+        oldWidget.projectManifestRevision != widget.projectManifestRevision) {
       _projectDependencies = _readProjectDependencies();
-      _projectProblems = _readProjectProblems();
+    }
+    if (projectChanged) {
+      _projectAudit = _readProjectAudit();
     }
   }
 
@@ -195,11 +209,11 @@ class _EngineWorkspaceScreenState extends State<EngineWorkspaceScreen> {
           'Studio SDK',
         ),
         _EngineModule(
-          'Ads Studio page',
-          'Edit AdMob and Tapsell project settings from the Ads package page.',
+          'Ads Studio API',
+          'Documentation for the Ads Studio companion package and extension setup.',
           'docs/packages/zarvan_ads_studio.md',
           Icons.campaign_outlined,
-          'Studio extension',
+          'Studio extension API',
         ),
         _EngineModule(
           'Studio UI',
@@ -239,12 +253,15 @@ class _EngineWorkspaceScreenState extends State<EngineWorkspaceScreen> {
     final query = _search.text.trim().toLowerCase();
     final groups = _groups
         .where(
-          (group) => _selectedGroup == 'All' || group.title == _selectedGroup,
+          (group) =>
+              _selectedGroup == 'All' ||
+              (_selectedGroup != 'Project tools' &&
+                  group.title == _selectedGroup),
         )
         .map((group) {
           final modules = group.modules.where((module) {
             if (query.isEmpty) return true;
-            return '${module.title} ${module.description} ${module.docPath} ${module.kind}'
+            return '${module.title} ${module.description} ${_localizedModuleDescription(module)} ${module.docPath} ${module.kind} ${_localizedModuleKind(module.kind)} ${_localizedGroupTitle(group.title)}'
                 .toLowerCase()
                 .contains(query);
           }).toList();
@@ -256,80 +273,164 @@ class _EngineWorkspaceScreenState extends State<EngineWorkspaceScreen> {
         })
         .where((group) => group.modules.isNotEmpty)
         .toList();
-    final visibleCount = groups.fold<int>(
-      0,
-      (total, group) => total + group.modules.length,
-    );
+    final projectPages =
+        _selectedGroup == 'All' || _selectedGroup == 'Project tools'
+        ? widget.packagePages.where((page) {
+            if (query.isEmpty) return true;
+            final description = page.page.descriptionFor(context) ?? '';
+            final searchText = [
+              page.ownerPackage,
+              page.pluginName,
+              page.page.id,
+              page.page.titleFor(context),
+              description,
+            ].join(' ').toLowerCase();
+            return searchText.contains(query);
+          }).toList()
+        : <RegisteredStudioProjectPage>[];
+    projectPages.sort((a, b) {
+      final ownerOrder = a.ownerPackage.toLowerCase().compareTo(
+        b.ownerPackage.toLowerCase(),
+      );
+      if (ownerOrder != 0) return ownerOrder;
+      final titleOrder = a.page.titleFor(context).toLowerCase().compareTo(
+        b.page.titleFor(context).toLowerCase(),
+      );
+      if (titleOrder != 0) return titleOrder;
+      final pluginOrder = a.pluginName.compareTo(b.pluginName);
+      return pluginOrder != 0 ? pluginOrder : a.page.id.compareTo(b.page.id);
+    });
+    final visibleCount =
+        projectPages.length +
+        groups.fold<int>(
+          0,
+          (total, group) => total + group.modules.length,
+        );
     return ColoredBox(
       color: theme.colorScheme.surface,
       child: LayoutBuilder(
         builder: (context, constraints) {
           final horizontalPadding = constraints.maxWidth < 760 ? 20.0 : 36.0;
-          return ListView(
-            padding: EdgeInsets.fromLTRB(
-              horizontalPadding,
-              30,
-              horizontalPadding,
-              48,
-            ),
-            children: [
-              _header(context),
-              const SizedBox(height: 16),
-              ExpansionTile(
-                tilePadding: EdgeInsets.zero,
-                childrenPadding: const EdgeInsets.only(bottom: 12),
-                leading: const Icon(Icons.tune_outlined),
-                title: const Text('Project tools'),
-                subtitle: const Text(
-                  'Dependencies, content checks, run and build',
+          return Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 1480),
+              child: ListView(
+                padding: EdgeInsets.fromLTRB(
+                  horizontalPadding,
+                  22,
+                  horizontalPadding,
+                  28,
                 ),
                 children: [
-                  _projectIntegration(context),
-                  const SizedBox(height: 10),
-                  _projectContentChecks(context),
-                  const SizedBox(height: 10),
-                  _runAndBuild(context),
+                  _header(context),
+                  const SizedBox(height: 16),
+                  ExpansionTile(
+                    tilePadding: EdgeInsets.zero,
+                    childrenPadding: const EdgeInsets.only(bottom: 12),
+                    leading: const Icon(Icons.tune_outlined),
+                    title: Text(StudioStrings.t('engine.projectTools')),
+                    subtitle: Text(
+                      StudioStrings.t('engine.projectToolsSubtitle'),
+                    ),
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 10),
+                        child: _projectToolSelector(context),
+                      ),
+                      switch (_selectedProjectTool) {
+                        'checks' => _projectContentChecks(context),
+                        'runBuild' => _runAndBuild(context),
+                        _ => _projectIntegration(context),
+                      },
+                    ],
+                  ),
+                  const SizedBox(height: 20),
+                  _moduleControls(context, visibleCount),
+                  if (projectPages.isNotEmpty) ...[
+                    const SizedBox(height: 18),
+                    _projectPagesSection(context, projectPages),
+                  ],
+                  for (final group in groups)
+                    _packageGroup(context, group),
+                  if (groups.isEmpty && projectPages.isEmpty)
+                    _emptySearch(context),
                 ],
               ),
-              const SizedBox(height: 20),
-              _moduleControls(context, visibleCount),
-              const SizedBox(height: 10),
-              for (final group in groups) ...[
-                _groupHeading(context, group),
-                const SizedBox(height: 8),
-                _moduleList(context, group.modules),
-                const SizedBox(height: 20),
-              ],
-              if (groups.isEmpty) _emptySearch(context),
-            ],
+            ),
           );
         },
       ),
     );
   }
 
-  Future<List<ProjectProblem>> _readProjectProblems() =>
-      Future(() => collectProjectProblems(widget.project));
+  Widget _projectToolSelector(BuildContext context) {
+    final options = [
+      ZarvanOption(
+        value: 'dependencies',
+        label: StudioStrings.t('engine.dependencies'),
+        icon: Icons.extension_outlined,
+      ),
+      ZarvanOption(
+        value: 'checks',
+        label: StudioStrings.t('engine.contentChecks'),
+        icon: Icons.fact_check_outlined,
+      ),
+      ZarvanOption(
+        value: 'runBuild',
+        label: StudioStrings.t('engine.runBuild'),
+        icon: Icons.rocket_launch_outlined,
+      ),
+    ];
+    void selectTool(String? value) {
+      if (value != null && value != _selectedProjectTool) {
+        setState(() => _selectedProjectTool = value);
+      }
+    }
+
+    return LayoutBuilder(
+      builder: (context, constraints) => constraints.maxWidth < 760
+          ? context.zarvanUi.select<String>(
+              key: const Key('engine-project-tool-selector'),
+              value: _selectedProjectTool,
+              options: options,
+              label: StudioStrings.t('engine.projectTools'),
+              onChanged: selectTool,
+            )
+          : context.zarvanUi.segmented<String>(
+              key: const Key('engine-project-tool-selector'),
+              options: options,
+              value: _selectedProjectTool,
+              onChanged: selectTool,
+            ),
+    );
+  }
+
+  Future<ProjectAudit> _readProjectAudit() {
+    final project = widget.project;
+    final schemas = StudioPlugins.schemas;
+    final graphKinds = snapshotProjectGraphKinds();
+    return Isolate.run(
+      () => collectProjectAudit(
+        project,
+        schemas: schemas,
+        graphKinds: graphKinds,
+      ),
+    );
+  }
 
   void _refreshProjectProblems() {
-    setState(() => _projectProblems = _readProjectProblems());
+    setState(() => _projectAudit = _readProjectAudit());
   }
 
   Widget _projectContentChecks(BuildContext context) {
     final theme = Theme.of(context);
-    final levelCount = widget.project.levelPaths().length;
-    final graphCount = widget.project.graphPaths().length;
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: theme.dividerColor),
-      ),
-      child: FutureBuilder<List<ProjectProblem>>(
-        future: _projectProblems,
+    return context.zarvanUi.surface(
+      padding: const EdgeInsets.all(14),
+      child: FutureBuilder<ProjectAudit>(
+        future: _projectAudit,
         builder: (context, snapshot) {
-          final problems = [...?snapshot.data]
+          final audit = snapshot.data;
+          final problems = [...?audit?.problems]
             ..sort((a, b) {
               if (a.isError == b.isError) return a.file.compareTo(b.file);
               return a.isError ? -1 : 1;
@@ -351,17 +452,35 @@ class _EngineWorkspaceScreenState extends State<EngineWorkspaceScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Project content checks',
+                          StudioStrings.t('engine.contentChecks'),
                           style: theme.textTheme.titleMedium?.copyWith(
                             fontWeight: FontWeight.w700,
                           ),
                         ),
-                        Text(
-                          '$levelCount levels · $graphCount graphs',
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant,
+                        if (audit case final content?)
+                          Text(
+                            StudioStrings.t('engine.levelGraphCounts', {
+                              'levels': content.levelCount,
+                              'graphs': content.graphCount,
+                            }),
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          )
+                        else if (snapshot.hasError)
+                          Text(
+                            StudioStrings.t('engine.inspectFailed', {
+                              'error': snapshot.error,
+                            }),
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: theme.colorScheme.error,
+                            ),
+                          )
+                        else
+                          const SizedBox(
+                            height: 2,
+                            child: LinearProgressIndicator(minHeight: 2),
                           ),
-                        ),
                       ],
                     ),
                   ),
@@ -371,11 +490,11 @@ class _EngineWorkspaceScreenState extends State<EngineWorkspaceScreen> {
                       variant: ZarvanActionVariant.quiet,
                       icon: Icons.list_alt_outlined,
                       onPressed: widget.onOpenProblems,
-                      child: const Text('View all'),
+                      child: Text(StudioStrings.t('engine.viewAll')),
                     ),
                   context.zarvanUi.iconButton(
                     icon: Icons.refresh,
-                    tooltip: 'Refresh content checks',
+                    tooltip: StudioStrings.t('engine.refreshChecks'),
                     onPressed: _refreshProjectProblems,
                   ),
                 ],
@@ -385,7 +504,9 @@ class _EngineWorkspaceScreenState extends State<EngineWorkspaceScreen> {
                 const LinearProgressIndicator(minHeight: 2)
               else if (snapshot.hasError)
                 Text(
-                  'Could not inspect project content: ${snapshot.error}',
+                  StudioStrings.t('engine.inspectFailed', {
+                    'error': snapshot.error,
+                  }),
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: theme.colorScheme.error,
                   ),
@@ -400,7 +521,7 @@ class _EngineWorkspaceScreenState extends State<EngineWorkspaceScreen> {
                     ),
                     const SizedBox(width: 8),
                     Text(
-                      'No level or graph issues found.',
+                      StudioStrings.t('engine.noIssues'),
                       style: theme.textTheme.bodySmall,
                     ),
                   ],
@@ -410,13 +531,17 @@ class _EngineWorkspaceScreenState extends State<EngineWorkspaceScreen> {
                   spacing: 8,
                   children: [
                     _HealthBadge(
-                      label: '$errors errors',
+                      label: StudioStrings.t('engine.errorCount', {
+                        'count': errors,
+                      }),
                       color: errors > 0
                           ? theme.colorScheme.error
                           : theme.colorScheme.onSurfaceVariant,
                     ),
                     _HealthBadge(
-                      label: '$warnings warnings',
+                      label: StudioStrings.t('engine.warningCount', {
+                        'count': warnings,
+                      }),
                       color: warnings > 0
                           ? theme.colorScheme.tertiary
                           : theme.colorScheme.onSurfaceVariant,
@@ -459,6 +584,7 @@ class _EngineWorkspaceScreenState extends State<EngineWorkspaceScreen> {
       return const _ProjectDependencies(manifestFound: false);
     }
     final dependencies = <String>{};
+    final projectPackages = <String>{};
     var flutterDeclared = false;
     String? manifestError;
     try {
@@ -466,14 +592,22 @@ class _EngineWorkspaceScreenState extends State<EngineWorkspaceScreen> {
       if (decoded is! YamlMap) {
         manifestError = 'The manifest root must be a YAML mapping.';
       } else {
-        final dependencyMap = decoded['dependencies'];
-        if (dependencyMap != null && dependencyMap is! YamlMap) {
-          manifestError = 'The dependencies section must be a YAML mapping.';
-        } else if (dependencyMap is YamlMap) {
-          flutterDeclared = dependencyMap.containsKey('flutter');
-          for (final name in dependencyMap.keys) {
-            if (name is String && name.startsWith('zarvan_')) {
-              dependencies.add(name);
+        for (final section in ['dependencies', 'dev_dependencies']) {
+          final dependencyMap = decoded[section];
+          if (dependencyMap != null && dependencyMap is! YamlMap) {
+            manifestError = '$section must be a YAML mapping.';
+            continue;
+          }
+          if (dependencyMap is YamlMap) {
+            if (section == 'dependencies') {
+              flutterDeclared = dependencyMap.containsKey('flutter');
+            }
+            for (final name in dependencyMap.keys) {
+              if (name is! String) continue;
+              projectPackages.add(name);
+              if (name.startsWith('zarvan_')) {
+                dependencies.add(name);
+              }
             }
           }
         }
@@ -503,6 +637,7 @@ class _EngineWorkspaceScreenState extends State<EngineWorkspaceScreen> {
       manifestFound: true,
       manifestError: manifestError,
       declared: dependencies,
+      projectPackages: projectPackages,
       resolved: resolved,
       flutterDeclared: flutterDeclared,
       buildConfigFound: await buildConfig.exists(),
@@ -518,13 +653,8 @@ class _EngineWorkspaceScreenState extends State<EngineWorkspaceScreen> {
   Widget _projectIntegration(BuildContext context) {
     final theme = Theme.of(context);
     final projectName = p.basename(widget.projectRoot);
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: theme.dividerColor),
-      ),
+    return context.zarvanUi.surface(
+      padding: const EdgeInsets.all(14),
       child: FutureBuilder<_ProjectDependencies>(
         future: _projectDependencies,
         builder: (context, snapshot) {
@@ -559,13 +689,15 @@ class _EngineWorkspaceScreenState extends State<EngineWorkspaceScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'Engine in $projectName',
+                              StudioStrings.t('engine.projectTitle', {
+                                'project': projectName,
+                              }),
                               style: theme.textTheme.titleMedium?.copyWith(
                                 fontWeight: FontWeight.w700,
                               ),
                             ),
                             Text(
-                              'Direct ZARVAN dependencies declared in pubspec.yaml',
+                              StudioStrings.t('engine.directDependencies'),
                               style: theme.textTheme.bodySmall?.copyWith(
                                 color: theme.colorScheme.onSurfaceVariant,
                               ),
@@ -583,7 +715,7 @@ class _EngineWorkspaceScreenState extends State<EngineWorkspaceScreen> {
                         size: ZarvanActionSize.compact,
                         onPressed: manifestFound ? widget.onOpenManifest : null,
                         icon: Icons.description_outlined,
-                        child: const Text('Manifest'),
+                        child: Text(StudioStrings.t('engine.manifest')),
                       ),
                       context.zarvanUi.button(
                         variant: ZarvanActionVariant.primary,
@@ -595,7 +727,7 @@ class _EngineWorkspaceScreenState extends State<EngineWorkspaceScreen> {
                             ? null
                             : _getPackages,
                         icon: Icons.sync,
-                        child: const Text('Get packages'),
+                        child: Text(StudioStrings.t('engine.getPackages')),
                       ),
                     ],
                   );
@@ -606,7 +738,7 @@ class _EngineWorkspaceScreenState extends State<EngineWorkspaceScreen> {
                             title,
                             const SizedBox(height: 10),
                             Align(
-                              alignment: Alignment.centerRight,
+                              alignment: AlignmentDirectional.centerEnd,
                               child: actions,
                             ),
                           ],
@@ -625,19 +757,19 @@ class _EngineWorkspaceScreenState extends State<EngineWorkspaceScreen> {
               else if (projectDependencies == null ||
                   !projectDependencies.manifestFound)
                 Text(
-                  'Could not find pubspec.yaml in this project.',
+                  StudioStrings.t('engine.noPubspec'),
                   style: theme.textTheme.bodySmall,
                 )
               else if (projectDependencies?.manifestError case final error?)
                 Text(
-                  'Could not read pubspec.yaml: $error',
+                  StudioStrings.t('engine.readPubspec', {'error': error}),
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: theme.colorScheme.error,
                   ),
                 )
               else if (declared.isEmpty)
                 Text(
-                  'No direct ZARVAN package dependencies are declared yet.',
+                  StudioStrings.t('engine.noDependencies'),
                   style: theme.textTheme.bodySmall,
                 )
               else
@@ -683,13 +815,8 @@ class _EngineWorkspaceScreenState extends State<EngineWorkspaceScreen> {
         final canRun =
             project?.manifestFound == true && project?.flutterDeclared == true;
         final hasBuildConfig = project?.buildConfigFound == true;
-        return Container(
-          padding: const EdgeInsets.all(18),
-          decoration: BoxDecoration(
-            color: theme.colorScheme.surfaceContainerLow,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: theme.dividerColor),
-          ),
+        return context.zarvanUi.surface(
+          padding: const EdgeInsets.all(14),
           child: LayoutBuilder(
             builder: (context, constraints) {
               final actions = Wrap(
@@ -703,7 +830,7 @@ class _EngineWorkspaceScreenState extends State<EngineWorkspaceScreen> {
                         ? () => widget.onOpenTerminalCommand('flutter run')
                         : null,
                     icon: Icons.play_arrow,
-                    child: const Text('Prepare run'),
+                    child: Text(StudioStrings.t('engine.prepareRun')),
                   ),
                   context.zarvanUi.button(
                     variant: ZarvanActionVariant.primary,
@@ -714,7 +841,7 @@ class _EngineWorkspaceScreenState extends State<EngineWorkspaceScreen> {
                           )
                         : null,
                     icon: Icons.build_outlined,
-                    child: const Text('Prepare build'),
+                    child: Text(StudioStrings.t('engine.prepareBuild')),
                   ),
                 ],
               );
@@ -730,15 +857,15 @@ class _EngineWorkspaceScreenState extends State<EngineWorkspaceScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Run & build',
+                          StudioStrings.t('engine.runBuild'),
                           style: theme.textTheme.titleMedium?.copyWith(
                             fontWeight: FontWeight.w700,
                           ),
                         ),
                         Text(
                           hasBuildConfig
-                              ? 'Commands open in the project terminal for review before running.'
-                              : 'Run the Flutter project, or add a build pipeline to enable builds.',
+                              ? StudioStrings.t('engine.terminalReview')
+                              : StudioStrings.t('engine.runFlutterAddPipeline'),
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: theme.colorScheme.onSurfaceVariant,
                           ),
@@ -754,7 +881,7 @@ class _EngineWorkspaceScreenState extends State<EngineWorkspaceScreen> {
                       size: ZarvanActionSize.compact,
                       onPressed: widget.onOpenBuildConfig,
                       icon: Icons.description_outlined,
-                      child: const Text('Open zarvan.build.yaml'),
+                      child: Text(StudioStrings.t('engine.openBuildConfig')),
                     )
                   : context.zarvanUi.button(
                       variant: ZarvanActionVariant.quiet,
@@ -762,7 +889,7 @@ class _EngineWorkspaceScreenState extends State<EngineWorkspaceScreen> {
                       onPressed: () =>
                           _openDocs(context, 'docs/packages/zarvan_build.md'),
                       icon: Icons.menu_book_outlined,
-                      child: const Text('Build pipeline guide'),
+                      child: Text(StudioStrings.t('engine.buildGuide')),
                     );
               return constraints.maxWidth < 820
                   ? Column(
@@ -770,8 +897,14 @@ class _EngineWorkspaceScreenState extends State<EngineWorkspaceScreen> {
                       children: [
                         copy,
                         const SizedBox(height: 12),
-                        Align(alignment: Alignment.centerRight, child: actions),
-                        Align(alignment: Alignment.centerRight, child: guide),
+                        Align(
+                          alignment: AlignmentDirectional.centerEnd,
+                          child: actions,
+                        ),
+                        Align(
+                          alignment: AlignmentDirectional.centerEnd,
+                          child: guide,
+                        ),
                       ],
                     )
                   : Row(
@@ -784,8 +917,8 @@ class _EngineWorkspaceScreenState extends State<EngineWorkspaceScreen> {
                               ? Icons.description_outlined
                               : Icons.menu_book_outlined,
                           tooltip: hasBuildConfig
-                              ? 'Open zarvan.build.yaml'
-                              : 'Build pipeline guide',
+                              ? StudioStrings.t('engine.openBuildConfig')
+                              : StudioStrings.t('engine.buildGuide'),
                           onPressed: hasBuildConfig
                               ? widget.onOpenBuildConfig
                               : () => _openDocs(
@@ -818,12 +951,15 @@ class _EngineWorkspaceScreenState extends State<EngineWorkspaceScreen> {
     missing.sort();
     final hasMissing = missing.isNotEmpty;
     final label = declared.isEmpty
-        ? 'No direct ZARVAN package dependencies are declared.'
+        ? StudioStrings.t('engine.noDirectDependencies')
         : resolvedPackages == null
-        ? 'Package resolution is unavailable. Run Get packages to refresh it.'
+        ? StudioStrings.t('engine.resolutionUnavailable')
         : hasMissing
-        ? '$available of ${declared.length} declared ZARVAN packages are resolved.'
-        : 'All ${declared.length} declared ZARVAN packages are resolved.';
+        ? StudioStrings.t('engine.someResolved', {
+            'resolved': available,
+            'total': declared.length,
+          })
+        : StudioStrings.t('engine.allResolved', {'count': declared.length});
     final statusColor = hasMissing
         ? theme.colorScheme.error
         : theme.colorScheme.onSurfaceVariant;
@@ -873,6 +1009,189 @@ class _EngineWorkspaceScreenState extends State<EngineWorkspaceScreen> {
     );
   }
 
+  String _localizedGroupTitle(String title) => switch (title) {
+    'Project tools' => StudioStrings.t('engine.group.projectTools'),
+    'Foundation' => StudioStrings.t('engine.group.foundation'),
+    'Game runtime' => StudioStrings.t('engine.group.runtime'),
+    'Content & tooling' => StudioStrings.t('engine.group.content'),
+    _ => title,
+  };
+
+  String _localizedGroupDescription(String title) => switch (title) {
+    'Foundation' => StudioStrings.t('engine.group.foundationDescription'),
+    'Game runtime' => StudioStrings.t('engine.group.runtimeDescription'),
+    'Content & tooling' => StudioStrings.t('engine.group.contentDescription'),
+    _ => title,
+  };
+
+  String _localizedModuleKind(String kind) => switch (kind) {
+    'Pure Dart' => StudioStrings.t('engine.kind.pureDart'),
+    'Flutter' => StudioStrings.t('engine.kind.flutter'),
+    'Gameplay' => StudioStrings.t('engine.kind.gameplay'),
+    'Integration' => StudioStrings.t('engine.kind.integration'),
+    'Content' => StudioStrings.t('engine.kind.content'),
+    'Tooling' => StudioStrings.t('engine.kind.tooling'),
+    'Studio SDK' => StudioStrings.t('engine.kind.studioSdk'),
+    'Studio extension' => StudioStrings.t('engine.kind.studioExtension'),
+    'Flutter UI' => StudioStrings.t('engine.kind.flutterUi'),
+    'Studio' => StudioStrings.t('engine.kind.studio'),
+    'Studio tool' => StudioStrings.t('engine.kind.studioTool'),
+    _ => kind,
+  };
+
+  String _localizedModuleDescription(_EngineModule module) =>
+      StudioStrings.t(switch (module.docPath) {
+        'docs/packages/zarvan_core.md' => 'engine.module.core',
+        'docs/packages/zarvan_schema.md' => 'engine.module.schema',
+        'docs/packages/zarvan_database.md' => 'engine.module.database',
+        'docs/packages/zarvan_flutter.md' => 'engine.module.flutter',
+        'docs/packages/zarvan_platformer.md' => 'engine.module.platformer',
+        'docs/packages/zarvan_strategy.md' => 'engine.module.strategy',
+        'docs/packages/zarvan_idle.md' => 'engine.module.idle',
+        'docs/packages/zarvan_quiz.md' => 'engine.module.quiz',
+        'docs/packages/zarvan_achievements.md' => 'engine.module.achievements',
+        'docs/packages/zarvan_ads.md' => 'engine.module.ads',
+        'docs/packages/zarvan_eye.md' => 'engine.module.analytics',
+        'docs/packages/zarvan_assets.md' => 'engine.module.assets',
+        'docs/packages/zarvan_build.md' => 'engine.module.build',
+        'docs/packages/zarvan_cli.md' => 'engine.module.cli',
+        'docs/packages/zarvan_api.md' => 'engine.module.agentApi',
+        'docs/packages/zarvan_studio_api.md' => 'engine.module.studioApi',
+        'docs/packages/zarvan_ads_studio.md' => 'engine.module.adsStudio',
+        'docs/packages/zarvan_ui.md' => 'engine.module.studioUi',
+        'docs/packages/zarvan_studio.md' => 'engine.module.studio',
+        'docs/packages/zarvan_db_editor.md' => 'engine.module.databaseEditor',
+        'docs/packages/zarvan_asset_viewer.md' => 'engine.module.assetViewer',
+        _ => module.description,
+      });
+
+  Widget _projectPagesSection(
+    BuildContext context,
+    List<RegisteredStudioProjectPage> pages,
+  ) => ExpansionTile(
+    key: const PageStorageKey<String>('engine-package-pages'),
+    tilePadding: EdgeInsets.zero,
+    childrenPadding: const EdgeInsets.only(bottom: 14),
+    leading: const Icon(Icons.extension_outlined),
+    title: Text(StudioStrings.t('engine.projectPagesTitle')),
+    subtitle: Text(StudioStrings.t('engine.projectPagesDescription')),
+    trailing: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        context.zarvanUi.badge(
+          label: '${pages.length}',
+          icon: Icons.extension_outlined,
+        ),
+        const SizedBox(width: 8),
+        const Icon(Icons.expand_more),
+      ],
+    ),
+    children: [
+      FutureBuilder<_ProjectDependencies>(
+        future: _projectDependencies,
+        builder: (context, snapshot) => _projectPagesGrid(
+          context,
+          pages,
+          declaredPackages: snapshot.data?.declared,
+        ),
+      ),
+    ],
+  );
+
+  Widget _packageGroup(BuildContext context, _EngineGroup group) {
+    return ExpansionTile(
+      key: PageStorageKey<String>('engine-package-group-${group.title}'),
+      initiallyExpanded: _selectedGroup == group.title,
+      tilePadding: EdgeInsets.zero,
+      childrenPadding: const EdgeInsets.only(bottom: 14),
+      leading: Icon(_groupIcon(group.title)),
+      title: Text(_localizedGroupTitle(group.title)),
+      subtitle: Text(
+        _localizedGroupDescription(group.title),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          context.zarvanUi.badge(label: '${group.modules.length}'),
+          const SizedBox(width: 8),
+          const Icon(Icons.expand_more),
+        ],
+      ),
+      children: [_moduleList(context, group.modules)],
+    );
+  }
+
+  IconData _groupIcon(String title) => switch (title) {
+    'Foundation' => Icons.hub_outlined,
+    'Game runtime' => Icons.videogame_asset_outlined,
+    'Content & tooling' => Icons.build_outlined,
+    _ => Icons.widgets_outlined,
+  };
+
+  Widget _projectPagesGrid(
+    BuildContext context,
+    List<RegisteredStudioProjectPage> pages, {
+    required Set<String>? declaredPackages,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final columns = constraints.maxWidth >= 1280
+                ? 4
+                : constraints.maxWidth >= 900
+                ? 3
+                : constraints.maxWidth >= 620
+                ? 2
+                : 1;
+            return GridView.builder(
+              key: const Key('engine-project-pages'),
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: pages.length,
+              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: columns,
+                crossAxisSpacing: 8,
+                mainAxisSpacing: 8,
+                mainAxisExtent: 112,
+              ),
+              itemBuilder: (context, index) {
+                final registered = pages[index];
+                final title = registered.page.titleFor(context);
+                final description =
+                    registered.page.descriptionFor(context) ??
+                    StudioStrings.t('project.packagePageFrom', {
+                      'title': title,
+                      'package': registered.ownerPackage,
+                    });
+                final setupBeforeInstall =
+                    registered.page.showWhenDependencyMissing &&
+                    declaredPackages != null &&
+                    !declaredPackages.contains(registered.ownerPackage);
+                return context.zarvanUi.catalogCard(
+                  key: Key(
+                    'engine-project-page-${registered.pluginName}-${registered.page.id}',
+                  ),
+                  icon: registered.page.icon,
+                  title: title,
+                  description: description,
+                  category: registered.ownerPackage,
+                  statusLabel: setupBeforeInstall
+                      ? StudioStrings.t('project.setup')
+                      : null,
+                  onPressed: () => widget.onOpenPackagePage(registered),
+                );
+              },
+            );
+          },
+        ),
+      ],
+    );
+  }
+
   Widget _header(BuildContext context) {
     final theme = Theme.of(context);
     final title = Row(
@@ -884,10 +1203,13 @@ class _EngineWorkspaceScreenState extends State<EngineWorkspaceScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Engine', style: theme.textTheme.titleLarge),
+              Text(
+                StudioStrings.t('engine.title'),
+                style: theme.textTheme.titleLarge,
+              ),
               const SizedBox(height: 2),
               Text(
-                'Browse packages and open their guides.',
+                StudioStrings.t('engine.browseGuides'),
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
@@ -901,12 +1223,12 @@ class _EngineWorkspaceScreenState extends State<EngineWorkspaceScreen> {
       spacing: 2,
       children: [
         context.zarvanUi.iconButton(
-          tooltip: 'Package map',
+          tooltip: StudioStrings.t('engine.packageMap'),
           icon: Icons.widgets_outlined,
           onPressed: () => _openDocs(context, 'docs/packages.md'),
         ),
         context.zarvanUi.iconButton(
-          tooltip: 'Architecture guide',
+          tooltip: StudioStrings.t('engine.architecture'),
           icon: Icons.menu_book_outlined,
           onPressed: () => _openDocs(context, 'docs/concepts/architecture.md'),
         ),
@@ -938,9 +1260,19 @@ class _EngineWorkspaceScreenState extends State<EngineWorkspaceScreen> {
 
   Widget _moduleControls(BuildContext context, int visibleCount) {
     final options = [
-      const ZarvanOption<String>(value: 'All', label: 'All packages'),
+      ZarvanOption<String>(
+        value: 'All',
+        label: StudioStrings.t('engine.allPackages'),
+      ),
+      ZarvanOption<String>(
+        value: 'Project tools',
+        label: StudioStrings.t('engine.group.projectTools'),
+      ),
       for (final group in _groups)
-        ZarvanOption<String>(value: group.title, label: group.title),
+        ZarvanOption<String>(
+          value: group.title,
+          label: _localizedGroupTitle(group.title),
+        ),
     ];
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -950,14 +1282,14 @@ class _EngineWorkspaceScreenState extends State<EngineWorkspaceScreen> {
             Expanded(
               child: context.zarvanUi.textField(
                 controller: _search,
-                hintText: 'Search packages…',
+                hintText: StudioStrings.t('engine.searchPackages'),
                 prefixIcon: Icons.search,
                 onChanged: (_) => setState(() {}),
               ),
             ),
             if (_search.text.isNotEmpty)
               context.zarvanUi.iconButton(
-                tooltip: 'Clear search',
+                tooltip: StudioStrings.t('engine.clearSearch'),
                 icon: Icons.close,
                 onPressed: () {
                   _search.clear();
@@ -972,7 +1304,7 @@ class _EngineWorkspaceScreenState extends State<EngineWorkspaceScreen> {
           onChanged: (value) {
             if (value != null) setState(() => _selectedGroup = value);
           },
-          label: 'Package group',
+          label: StudioStrings.t('engine.packageGroup'),
         );
         final controls = narrow
             ? Column(
@@ -990,7 +1322,7 @@ class _EngineWorkspaceScreenState extends State<EngineWorkspaceScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             context.zarvanUi.sectionHeader(
-              title: 'Engine packages',
+              title: StudioStrings.t('engine.packageCount'),
               trailing: context.zarvanUi.badge(
                 label: '$visibleCount',
                 icon: Icons.extension_outlined,
@@ -1004,47 +1336,40 @@ class _EngineWorkspaceScreenState extends State<EngineWorkspaceScreen> {
     );
   }
 
-  Widget _groupHeading(BuildContext context, _EngineGroup group) {
-    final theme = Theme.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          group.title,
-          style: theme.textTheme.titleLarge?.copyWith(
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        const SizedBox(height: 3),
-        Text(
-          group.description,
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
-        ),
-      ],
-    );
-  }
-
   Widget _moduleList(BuildContext context, List<_EngineModule> modules) =>
-      context.zarvanUi.surface(
-        padding: EdgeInsets.zero,
-        child: Column(
-          children: [
-            for (final module in modules)
-              context.zarvanUi.listRow(
-                leading: Icon(
-                  module.icon,
-                  size: 18,
-                  color: Theme.of(context).colorScheme.primary,
-                ),
+      LayoutBuilder(
+        builder: (context, constraints) {
+          final columns = constraints.maxWidth >= 1280
+              ? 4
+              : constraints.maxWidth >= 900
+              ? 3
+              : constraints.maxWidth >= 620
+              ? 2
+              : 1;
+          return GridView.builder(
+            key: Key('engine-package-grid-${modules.first.docPath}'),
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            itemCount: modules.length,
+            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: columns,
+              crossAxisSpacing: 8,
+              mainAxisSpacing: 8,
+              mainAxisExtent: 124,
+            ),
+            itemBuilder: (context, index) {
+              final module = modules[index];
+              return context.zarvanUi.catalogCard(
+                key: Key('engine-package-${module.docPath}'),
+                icon: module.icon,
                 title: module.title,
-                subtitle: '${module.description} · ${module.kind}',
-                trailing: const Icon(Icons.arrow_forward, size: 16),
+                description: _localizedModuleDescription(module),
+                category: _localizedModuleKind(module.kind),
                 onPressed: () => _openDocs(context, module.docPath),
-              ),
-          ],
-        ),
+              );
+            },
+          );
+        },
       );
 
   Widget _emptySearch(BuildContext context) {
@@ -1059,14 +1384,14 @@ class _EngineWorkspaceScreenState extends State<EngineWorkspaceScreen> {
             color: theme.colorScheme.onSurfaceVariant,
           ),
           const SizedBox(height: 10),
-          Text('No engine packages match this search.'),
+          Text(StudioStrings.t('engine.noSearchResults')),
           context.zarvanUi.button(
             variant: ZarvanActionVariant.quiet,
             onPressed: () {
               _search.clear();
               setState(() => _selectedGroup = 'All');
             },
-            child: const Text('Clear filters'),
+            child: Text(StudioStrings.t('engine.clearFilters')),
           ),
         ],
       ),
@@ -1098,6 +1423,7 @@ class _ProjectDependencies {
   final bool manifestFound;
   final String? manifestError;
   final Set<String> declared;
+  final Set<String> projectPackages;
   final Set<String>? resolved;
   final bool flutterDeclared;
   final bool buildConfigFound;
@@ -1106,6 +1432,7 @@ class _ProjectDependencies {
     required this.manifestFound,
     this.manifestError,
     this.declared = const {},
+    this.projectPackages = const {},
     this.resolved,
     this.flutterDeclared = false,
     this.buildConfigFound = false,

@@ -9,6 +9,8 @@ import 'package:flutter/material.dart';
 import 'package:zarvan_assets/zarvan_assets.dart';
 import 'package:zarvan_ui/zarvan_ui.dart';
 
+import '../prefs/strings.dart';
+
 class AssetViewerScreen extends StatefulWidget {
   const AssetViewerScreen({super.key, this.initialPath, this.embedded = false});
   final String? initialPath;
@@ -47,9 +49,9 @@ class _AssetViewerScreenState extends State<AssetViewerScreen> {
   Future<void> pickArchive() async {
     final selected = await openFile(
       acceptedTypeGroups: [
-        const XTypeGroup(
-          label: 'ZARVAN asset archive',
-          extensions: ['zarvanasset'],
+        XTypeGroup(
+          label: StudioStrings.t('assetViewer.fileType'),
+          extensions: const ['zarvanasset'],
         ),
       ],
     );
@@ -119,60 +121,120 @@ class _AssetViewerScreenState extends State<AssetViewerScreen> {
   @override
   Widget build(BuildContext context) {
     final archive = _archive;
-    return Scaffold(
-      appBar: widget.embedded
-          ? null
-          : AppBar(
-              title: const Text('ZARVAN Asset Viewer'),
-              actions: [
-                if (_archivePath != null)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                    child: Text(
-                      _archivePath!.split(Platform.pathSeparator).last,
-                      style: Theme.of(context).textTheme.labelMedium,
+    return Directionality(
+      textDirection: StudioStrings.isRtl
+          ? TextDirection.rtl
+          : TextDirection.ltr,
+      child: Scaffold(
+        appBar: widget.embedded
+            ? null
+            : AppBar(
+                title: Text(StudioStrings.t('assetViewer.title')),
+                actions: [
+                  if (_archivePath != null)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      child: Text(
+                        _archivePath!.split(Platform.pathSeparator).last,
+                        style: Theme.of(context).textTheme.labelMedium,
+                      ),
                     ),
+                  const SizedBox(width: 12),
+                  context.zarvanUi.button(
+                    onPressed: _busy ? null : pickArchive,
+                    icon: Icons.folder_open,
+                    variant: ZarvanActionVariant.primary,
+                    child: Text(StudioStrings.t('assetViewer.openArchive')),
                   ),
-                const SizedBox(width: 12),
-                context.zarvanUi.button(
-                  onPressed: _busy ? null : pickArchive,
-                  icon: Icons.folder_open,
-                  variant: ZarvanActionVariant.primary,
-                  child: const Text('Open archive'),
-                ),
-                const SizedBox(width: 16),
-              ],
-            ),
-      body: _busy
-          ? Center(
-              child: SizedBox(
-                width: 220,
-                child: context.zarvanUi.progressIndicator(),
+                  const SizedBox(width: 16),
+                ],
               ),
-            )
-          : archive == null
-          ? _welcome()
-          : Row(
-              children: [
-                SizedBox(width: 330, child: _assetList(_visibleNames)),
-                const VerticalDivider(width: 1),
-                Expanded(child: _preview()),
-                const VerticalDivider(width: 1),
-                SizedBox(width: 300, child: _details()),
-              ],
-            ),
+        body: _busy
+            ? Center(
+                child: SizedBox(
+                  width: 220,
+                  child: context.zarvanUi.progressIndicator(),
+                ),
+              )
+            : archive == null
+            ? _welcome()
+            : Padding(
+                padding: const EdgeInsets.all(8),
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    if (constraints.maxWidth < 760) {
+                      return Column(
+                        children: [
+                          Expanded(
+                            flex: 6,
+                            child: Row(
+                              children: [
+                                SizedBox(
+                                  width: (constraints.maxWidth * .36)
+                                      .clamp(140.0, 230.0)
+                                      .toDouble(),
+                                  child: _workspaceFrame(
+                                    child: _assetList(_visibleNames),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: _workspaceFrame(child: _preview()),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          Expanded(
+                            flex: 4,
+                            child: _workspaceFrame(child: _details()),
+                          ),
+                        ],
+                      );
+                    }
+                    final listWidth = (constraints.maxWidth * .23)
+                        .clamp(240.0, 330.0)
+                        .toDouble();
+                    final detailWidth = (constraints.maxWidth * .22)
+                        .clamp(240.0, 310.0)
+                        .toDouble();
+                    return Row(
+                      children: [
+                        SizedBox(
+                          width: listWidth,
+                          child: _workspaceFrame(
+                            child: _assetList(_visibleNames),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(child: _workspaceFrame(child: _preview())),
+                        const SizedBox(width: 8),
+                        SizedBox(
+                          width: detailWidth,
+                          child: _workspaceFrame(child: _details()),
+                        ),
+                      ],
+                    );
+                  },
+                ),
+              ),
+      ),
     );
   }
+
+  Widget _workspaceFrame({required Widget child}) => ClipRRect(
+    borderRadius: BorderRadius.circular(7),
+    child: context.zarvanUi.surface(padding: EdgeInsets.zero, child: child),
+  );
 
   Widget _welcome() => Column(
     mainAxisAlignment: MainAxisAlignment.center,
     children: [
       context.zarvanUi.emptyState(
         icon: Icons.inventory_2_outlined,
-        title: 'Inspect a ZARVAN asset pack',
-        description:
-            'Browse its contents, preview images and text, and verify entry hashes.',
-        actionLabel: 'Choose .zarvanasset file',
+        title: StudioStrings.t('assetViewer.welcomeTitle'),
+        description: StudioStrings.t('assetViewer.welcomeBody'),
+        actionLabel: StudioStrings.t('assetViewer.chooseFile'),
         onAction: pickArchive,
       ),
       if (_openError != null) ...[
@@ -192,7 +254,7 @@ class _AssetViewerScreenState extends State<AssetViewerScreen> {
         child: context.zarvanUi.textField(
           controller: _filter,
           prefixIcon: Icons.search,
-          hintText: 'Filter entries',
+          hintText: StudioStrings.t('assetViewer.filterEntries'),
           onChanged: (_) => setState(() {}),
         ),
       ),
@@ -200,8 +262,8 @@ class _AssetViewerScreenState extends State<AssetViewerScreen> {
         child: names.isEmpty
             ? context.zarvanUi.emptyState(
                 icon: Icons.search_off,
-                title: 'No matching entries',
-                description: 'Try another search or clear the filter.',
+                title: StudioStrings.t('assetViewer.noMatches'),
+                description: StudioStrings.t('assetViewer.noMatchesHelp'),
               )
             : ListView.builder(
                 itemCount: names.length,
@@ -221,8 +283,12 @@ class _AssetViewerScreenState extends State<AssetViewerScreen> {
       Padding(
         padding: const EdgeInsets.all(12),
         child: Align(
-          alignment: Alignment.centerLeft,
-          child: Text('${_archive?.entries.length ?? 0} entries'),
+          alignment: AlignmentDirectional.centerStart,
+          child: Text(
+            StudioStrings.t('assetViewer.entryCount', {
+              'count': _archive?.entries.length ?? 0,
+            }),
+          ),
         ),
       ),
     ],
@@ -234,14 +300,14 @@ class _AssetViewerScreenState extends State<AssetViewerScreen> {
     if (name == null) {
       return context.zarvanUi.emptyState(
         icon: Icons.inventory_2_outlined,
-        title: 'The archive is empty',
-        description: 'This archive does not contain any entries.',
+        title: StudioStrings.t('assetViewer.emptyTitle'),
+        description: StudioStrings.t('assetViewer.emptyBody'),
       );
     }
     if (_readError != null) {
       return Center(
         child: SelectableText(
-          'Could not read entry:\n$_readError',
+          StudioStrings.t('assetViewer.readEntryFailed', {'error': _readError}),
           style: TextStyle(color: ZarvanDesktopPalette.of(context).danger),
         ),
       );
@@ -321,10 +387,14 @@ class _AssetViewerScreenState extends State<AssetViewerScreen> {
         '${start.toRadixString(16).padLeft(8, '0')}  ${hex.padRight(47)}  $ascii',
       );
     }
+    final remaining = bytes.length - shown.length;
+    final omittedBytes = remaining > 0
+        ? StudioStrings.t('assetViewer.moreBytes', {'count': remaining})
+        : '';
     return SingleChildScrollView(
       padding: const EdgeInsets.all(20),
       child: SelectableText(
-        '${rows.join('\n')}${bytes.length > shown.length ? '\n… (${bytes.length - shown.length} more bytes)' : ''}',
+        '${rows.join('\n')}${omittedBytes.isEmpty ? '' : '\n$omittedBytes'}',
         style: const TextStyle(fontFamily: 'monospace'),
       ),
     );
@@ -345,33 +415,58 @@ class _AssetViewerScreenState extends State<AssetViewerScreen> {
     return ListView(
       padding: const EdgeInsets.all(18),
       children: [
-        context.zarvanUi.sectionHeader(title: 'Archive'),
+        context.zarvanUi.sectionHeader(
+          title: StudioStrings.t('assetViewer.archive'),
+        ),
         const SizedBox(height: 12),
-        _detail('Format', 'ZARVANAS v${ZarvanAssetArchive.formatVersion}'),
+        _detail(
+          StudioStrings.t('assetViewer.format'),
+          'ZARVANAS v${ZarvanAssetArchive.formatVersion}',
+        ),
         if (archiveSize != null)
-          _detail('Archive size', _formatBytes(archiveSize)),
-        _detail('Entries', '${archive.entries.length}'),
+          _detail(
+            StudioStrings.t('assetViewer.archiveSize'),
+            _formatBytes(archiveSize),
+          ),
+        _detail(
+          StudioStrings.t('assetViewer.entries'),
+          '${archive.entries.length}',
+        ),
         const SizedBox(height: 10),
         context.zarvanUi.divider(),
         const SizedBox(height: 18),
-        context.zarvanUi.sectionHeader(title: 'Selected entry'),
+        context.zarvanUi.sectionHeader(
+          title: StudioStrings.t('assetViewer.selectedEntry'),
+        ),
         const SizedBox(height: 12),
         if (entry == null)
-          const Text('Select an asset to see its metadata.')
+          Text(StudioStrings.t('assetViewer.selectAssetHelp'))
         else ...[
           SelectableText(
             entry.name,
             style: const TextStyle(fontWeight: FontWeight.w600),
           ),
           const SizedBox(height: 14),
-          _detail('Stored size', _formatBytes(entry.size)),
-          _detail('Original size', _formatBytes(entry.uncompressedSize)),
-          _detail('Compression', entry.compression),
-          _detail('Payload offset', entry.offset.toString()),
+          _detail(
+            StudioStrings.t('assetViewer.storedSize'),
+            _formatBytes(entry.size),
+          ),
+          _detail(
+            StudioStrings.t('assetViewer.originalSize'),
+            _formatBytes(entry.uncompressedSize),
+          ),
+          _detail(
+            StudioStrings.t('assetViewer.compression'),
+            entry.compression,
+          ),
+          _detail(
+            StudioStrings.t('assetViewer.payloadOffset'),
+            entry.offset.toString(),
+          ),
           _detail('SHA-256', entry.sha256, selectable: true),
           if (_isImage(entry.name))
             _detail(
-              'Cropped atlas regions',
+              StudioStrings.t('assetViewer.croppedRegions'),
               '${_regionsFor(entry.name, archive).length}',
             ),
           const SizedBox(height: 12),
@@ -380,7 +475,11 @@ class _AssetViewerScreenState extends State<AssetViewerScreen> {
             tone: verified
                 ? ZarvanStatusTone.success
                 : ZarvanStatusTone.warning,
-            label: verified ? 'Integrity verified' : 'Verification pending',
+            label: StudioStrings.t(
+              verified
+                  ? 'assetViewer.integrityVerified'
+                  : 'assetViewer.verificationPending',
+            ),
           ),
           if (_readError != null)
             SelectableText(
@@ -404,7 +503,7 @@ class _AssetViewerScreenState extends State<AssetViewerScreen> {
   ) => showGeneralDialog<void>(
     context: context,
     barrierDismissible: true,
-    barrierLabel: 'Close cropped image preview',
+    barrierLabel: StudioStrings.t('assetViewer.closeCropPreview'),
     barrierColor: Colors.transparent,
     transitionDuration: const Duration(milliseconds: 160),
     pageBuilder: (context, animation, secondaryAnimation) =>
@@ -481,7 +580,11 @@ class _AtlasPreviewState extends State<_AtlasPreview> {
   Widget build(BuildContext context) {
     final image = _image;
     if (_error != null) {
-      return Center(child: Text('Image preview failed: $_error'));
+      return Center(
+        child: Text(
+          StudioStrings.t('assetViewer.imagePreviewFailed', {'error': _error}),
+        ),
+      );
     }
     if (image == null) {
       return Center(
@@ -532,7 +635,9 @@ class _AtlasPreviewState extends State<_AtlasPreview> {
                     ),
                     child: Semantics(
                       button: true,
-                      label: 'Open cropped image ${region.key}',
+                      label: StudioStrings.t('assetViewer.openCrop', {
+                        'name': region.key,
+                      }),
                       child: GestureDetector(
                         behavior: HitTestBehavior.translucent,
                         onTap: () =>
@@ -693,7 +798,7 @@ class _CropLightboxState extends State<_CropLightbox> {
                       ),
                       context.zarvanUi.iconButton(
                         icon: Icons.close,
-                        tooltip: 'Close preview',
+                        tooltip: StudioStrings.t('assetViewer.closePreview'),
                         onPressed: () => Navigator.of(context).pop(),
                       ),
                     ],
@@ -707,7 +812,12 @@ class _CropLightboxState extends State<_CropLightbox> {
                       ),
                       child: _error != null
                           ? Center(
-                              child: Text('Could not decode image: $_error'),
+                              child: Text(
+                                StudioStrings.t(
+                                  'assetViewer.imageDecodeFailed',
+                                  {'error': _error},
+                                ),
+                              ),
                             )
                           : _image == null
                           ? Center(
@@ -815,16 +925,20 @@ class _RegionStripState extends State<_RegionStrip> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+            padding: const EdgeInsetsDirectional.fromSTEB(12, 8, 12, 4),
             child: context.zarvanUi.sectionHeader(
-              title: 'Cropped atlas regions (${widget.regions.length})',
+              title: StudioStrings.t('assetViewer.croppedRegionsCount', {
+                'count': widget.regions.length,
+              }),
             ),
           ),
           Expanded(
             child: _error != null
                 ? Center(
                     child: Text(
-                      'Could not decode atlas: $_error',
+                      StudioStrings.t('assetViewer.atlasDecodeFailed', {
+                        'error': _error,
+                      }),
                       style: TextStyle(
                         color: ZarvanDesktopPalette.of(context).danger,
                       ),

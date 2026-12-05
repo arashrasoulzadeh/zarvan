@@ -28,41 +28,57 @@ class ZarvanStudioApp extends StatefulWidget {
 }
 
 class _ZarvanStudioAppState extends State<ZarvanStudioApp> {
+  late final Future<void> _localeReady;
+
   @override
   void initState() {
     super.initState();
     final prefs = studioPrefsFile();
     ShortcutMap.current = loadShortcuts(prefs);
     StudioPreferences.themeMode.value = StudioPreferences.readThemeMode(prefs);
-    StudioStrings.use(loadLocale(prefs), localesDir: studioLocalesDir());
+    _localeReady = StudioStrings.useAsync(
+      loadLocale(prefs),
+      localesDir: studioLocalesDir(),
+    );
   }
 
   @override
-  Widget build(BuildContext context) => ValueListenableBuilder<ThemeMode>(
-    valueListenable: StudioPreferences.themeMode,
-    builder: (context, themeMode, _) => ZarvanDesktopApp(
-      title: 'ZARVAN Studio',
-      theme: const ZarvanDesktopThemeData(
-        brightness: Brightness.dark,
-        palette: ZarvanDesktopPalette(
-          canvas: Color(0xff11131a),
-          panel: Color(0xff191c26),
-          elevated: Color(0xff222635),
-          border: Color(0xff303548),
-          accent: Color(0xff9d8cff),
-          accentHover: Color(0xffb2a6ff),
-          info: Color(0xff81f0c4),
-          success: Color(0xff81f0c4),
-          warning: Color(0xffffca7a),
-          danger: Color(0xffff7986),
+  Widget build(BuildContext context) => FutureBuilder<void>(
+    future: _localeReady,
+    builder: (context, localeSnapshot) {
+      if (localeSnapshot.connectionState != ConnectionState.done) {
+        return const ColoredBox(
+          color: Color(0xff11131a),
+          child: SizedBox.expand(),
+        );
+      }
+      return ValueListenableBuilder<ThemeMode>(
+        valueListenable: StudioPreferences.themeMode,
+        builder: (context, themeMode, _) => ZarvanDesktopApp(
+          title: 'ZARVAN Studio',
+          theme: const ZarvanDesktopThemeData(
+            brightness: Brightness.dark,
+            palette: ZarvanDesktopPalette(
+              canvas: Color(0xff11131a),
+              panel: Color(0xff191c26),
+              elevated: Color(0xff222635),
+              border: Color(0xff303548),
+              accent: Color(0xff9d8cff),
+              accentHover: Color(0xffb2a6ff),
+              info: Color(0xff81f0c4),
+              success: Color(0xff81f0c4),
+              warning: Color(0xffffca7a),
+              danger: Color(0xffff7986),
+            ),
+          ),
+          lightTheme: ZarvanDesktopThemeData.light,
+          themeMode: themeMode,
+          home: widget.initialProjectRoot == null
+              ? StudioHomeScreen(initialPath: widget.initialPath)
+              : _projectWindow(widget.initialProjectRoot!),
         ),
-      ),
-      lightTheme: ZarvanDesktopThemeData.light,
-      themeMode: themeMode,
-      home: widget.initialProjectRoot == null
-          ? StudioHomeScreen(initialPath: widget.initialPath)
-          : _projectWindow(widget.initialProjectRoot!),
-    ),
+      );
+    },
   );
 
   Widget _projectWindow(String root) {
@@ -73,7 +89,11 @@ class _ZarvanStudioAppState extends State<ZarvanStudioApp> {
       );
     } on Object catch (error) {
       return Scaffold(
-        body: Center(child: Text('Could not open project: $error')),
+        body: Center(
+          child: Text(
+            StudioStrings.t('studio.openProjectFailed', {'error': '$error'}),
+          ),
+        ),
       );
     }
   }

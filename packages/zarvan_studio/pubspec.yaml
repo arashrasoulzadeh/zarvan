@@ -72,6 +72,7 @@ flutter:
   uses-material-design: true
   assets:
     - assets/branding/
+    - locales/fa.json
     - assets/studio_docs/
     - assets/studio_docs/docs/
     - assets/studio_docs/docs/adr/

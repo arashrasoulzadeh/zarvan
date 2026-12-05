@@ -55,13 +55,14 @@ class _BootstrapScreenState extends State<BootstrapScreen> {
     return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
   }
 
-  static String _why(ManifestRejection? r) => switch (r) {
-    ManifestRejection.unsigned => 'The release list is not signed.',
+  String _why(ManifestRejection? r) => switch (r) {
+    ManifestRejection.unsigned =>
+      StudioStrings.t('bootstrap_screen.unsignedManifest'),
     ManifestRejection.invalidSignature =>
-      'The release list\'s signature does not match the publisher\'s key.',
+      StudioStrings.t('bootstrap_screen.invalidSignature'),
     ManifestRejection.checksumMismatch =>
-      'A download does not match its checksum.',
-    null => 'The release list could not be verified.',
+      StudioStrings.t('bootstrap_screen.checksumMismatch'),
+    null => StudioStrings.t('bootstrap_screen.unverifiedManifest'),
   };
 
   @override
@@ -88,10 +89,10 @@ class _BootstrapScreenState extends State<BootstrapScreen> {
                 if (plan.problem == PlanProblem.offline)
                   MaterialBanner(
                     key: const Key('bootstrap-offline'),
-                    content: Text(
-                      'The release server cannot be reached (${plan.detail}). '
-                      'Existing projects still open, using what is already downloaded.',
-                    ),
+                    content: Text(StudioStrings.t(
+                      'bootstrap_screen.offline',
+                      {'detail': plan.detail},
+                    )),
                     actions: [
                       KeyedSubtree(
                         key: const Key('bootstrap-retry-check'),
@@ -108,17 +109,18 @@ class _BootstrapScreenState extends State<BootstrapScreen> {
                 if (plan.problem == PlanProblem.rejected)
                   MaterialBanner(
                     key: const Key('bootstrap-rejected'),
-                    content: Text(
-                      'Nothing was offered. ${_why(plan.rejection)}',
-                    ),
+                    content: Text(StudioStrings.t(
+                      'bootstrap_screen.rejected',
+                      {'reason': _why(plan.rejection)},
+                    )),
                     actions: const [SizedBox.shrink()],
                   ),
                 if (plan.problem == PlanProblem.none && plan.items.isEmpty)
-                  const Expanded(
+                  Expanded(
                     child: Center(
                       child: Text(
-                        'Nothing to download.',
-                        key: Key('bootstrap-empty'),
+                        StudioStrings.t('bootstrap_screen.empty'),
+                        key: const Key('bootstrap-empty'),
                       ),
                     ),
                   )
@@ -131,7 +133,7 @@ class _BootstrapScreenState extends State<BootstrapScreen> {
                 Padding(
                   padding: const EdgeInsets.all(8),
                   child: Align(
-                    alignment: Alignment.centerRight,
+                    alignment: AlignmentDirectional.centerEnd,
                     child: KeyedSubtree(
                       key: const Key('bootstrap-install'),
                       child: context.zarvanUi.button(
@@ -160,15 +162,20 @@ class _BootstrapScreenState extends State<BootstrapScreen> {
   Widget _row(BootstrapItem bi) {
     final name = bi.item.name;
     final stateLabel = switch (bi.state) {
-      ItemState.missing => 'New',
-      ItemState.updateAvailable => 'Update',
-      ItemState.current => 'Up to date',
+      ItemState.missing => StudioStrings.t('bootstrap_screen.new'),
+      ItemState.updateAvailable => StudioStrings.t('bootstrap_screen.update'),
+      ItemState.current => StudioStrings.t('bootstrap_screen.upToDate'),
     };
     final status = switch (bi.status) {
-      InstallStatus.installed => 'Installed, checksum verified',
-      InstallStatus.downloading =>
-        'Downloading ${(bi.progress * 100).round()}%',
-      InstallStatus.failed => 'Failed: ${bi.error}',
+      InstallStatus.installed =>
+        StudioStrings.t('bootstrap_screen.installedVerified'),
+      InstallStatus.downloading => StudioStrings.t(
+        'bootstrap_screen.downloading',
+        {'percent': (bi.progress * 100).round()},
+      ),
+      InstallStatus.failed => StudioStrings.t('bootstrap_screen.failed', {
+        'error': bi.error,
+      }),
       InstallStatus.notStarted => null,
     };
     return ListTile(

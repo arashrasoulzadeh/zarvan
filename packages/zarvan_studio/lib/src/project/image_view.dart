@@ -30,8 +30,8 @@ class ImageView extends StatelessWidget {
                     child: Image.file(
                       file,
                       key: const Key('image-view'),
-                      errorBuilder: (context, error, stack) => const Text(
-                        'This image could not be shown.',
+                      errorBuilder: (context, error, stack) => Text(
+                        StudioStrings.t('image_view.image_failed'),
                         key: Key('image-error'),
                       ),
                     ),

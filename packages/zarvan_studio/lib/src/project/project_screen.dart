@@ -1,17 +1,13 @@
-import '../prefs/shortcuts.dart';
-import '../prefs/strings.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
 
-import 'package:zarvan_core/zarvan_core.dart' show GraphType, Level;
 import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
+import 'package:yaml/yaml.dart';
+import 'package:zarvan_core/zarvan_core.dart' show GraphType, Level;
 import 'package:zarvan_ui/zarvan_ui.dart';
-
-import '../plugins/studio_plugins.dart';
-import '../studio_component_scope.dart';
 
 import '../animation/clip_editor_screen.dart';
 import '../assets/asset_browser.dart';
@@ -21,19 +17,23 @@ import '../code/code_editor_screen.dart';
 import '../graph/graph_canvas_screen.dart';
 import '../level/level_screen.dart';
 import '../playtest/play_test.dart';
+import '../plugins/studio_plugins.dart';
+import '../prefs/shortcuts.dart';
+import '../prefs/strings.dart';
+import '../studio_component_scope.dart';
 import '../tools/asset_viewer_screen.dart';
 import '../tools/engine_workspace_screen.dart';
+import 'git_panel.dart';
+import 'git_status.dart';
 import 'image_view.dart';
 import 'project_explorer.dart';
 import 'project_problems.dart';
 import 'project_search.dart';
 import 'project_tree.dart';
+import 'pub_get.dart';
 import 'studio_project.dart';
 import 'studio_terminal.dart';
 import 'studio_tool_paths.dart';
-import 'pub_get.dart';
-import 'git_panel.dart';
-import 'git_status.dart';
 
 enum _ProjectTool {
   engineWorkspace,
@@ -42,6 +42,8 @@ enum _ProjectTool {
   getPackages,
   terminal,
 }
+
+enum _ProjectCreateAction { level, dialogue, behaviorTree, stateMachine }
 
 String _projectFileStamp(String path) {
   try {
@@ -67,7 +69,16 @@ List<(String, int, int, String)> _searchProjectInWorker(
 class _OpenDocument {
   final String path;
   final AtlasInfo? atlas;
+  late final FocusScopeNode focusScopeNode = FocusScopeNode(
+    debugLabel: 'Studio document: $path',
+  );
+  FocusNode? lastFocusedNode;
   final ValueNotifier<bool> isDirty = ValueNotifier(false);
+  final ValueNotifier<CodeEditorNavigationRequest?> codeNavigation =
+      ValueNotifier(null);
+  final ValueNotifier<void Function(String text)?> codeBufferWriter =
+      ValueNotifier(null);
+  int _codeNavigationRequest = 0;
   final ValueNotifier<PlayTestPhase> playTestPhase = ValueNotifier(
     PlayTestPhase.idle,
   );
@@ -84,6 +95,14 @@ class _OpenDocument {
   bool externalConflict = false;
   final bool isLevel;
 
+  void requestCodeNavigation(int line, int character) {
+    codeNavigation.value = CodeEditorNavigationRequest(
+      id: ++_codeNavigationRequest,
+      line: line,
+      character: character,
+    );
+  }
+
   _OpenDocument(
     this.path, {
     this.diskStamp = 'missing',
@@ -99,12 +118,18 @@ class _OpenDocument {
     this.focusRequest = 0,
   });
 
-  String get tabLabel =>
-      atlas == null ? p.basename(path) : '${atlas!.id} atlas';
-  String get tabTooltip => atlas == null ? path : 'Atlas ${atlas!.id}';
+  String get tabLabel => atlas == null
+      ? p.basename(path)
+      : StudioStrings.t('project.atlas', {'id': atlas!.id});
+  String get tabTooltip => atlas == null
+      ? path
+      : StudioStrings.t('project.atlas', {'id': atlas!.id});
 
   void dispose() {
+    focusScopeNode.dispose();
     isDirty.dispose();
+    codeNavigation.dispose();
+    codeBufferWriter.dispose();
     playTestPhase.dispose();
   }
 }
@@ -153,13 +178,19 @@ class _ProjectScreenState extends State<ProjectScreen> {
   String? _open;
   bool _showExplorer = true;
   bool _showEngine = false;
+  bool _engineWorkspaceOpened = false;
   bool _showPackagePages = false;
   bool _packagePageDirty = false;
+  final Map<String, bool> _packagePageDirtyStates = {};
   RegisteredStudioProjectPage? _activePackagePage;
   bool _treeCollapsed = false;
   bool _showLevelProjectTree = false;
   double _treeWidth = 248;
   final List<_OpenDocument> _documents = [];
+  final List<RegisteredStudioProjectPage> _visitedPackagePages = [];
+  final Map<String, int> _packagePageRevisions = {};
+  final Map<String, ValueNotifier<int>> _packagePageSaveRequests = {};
+  final Set<String> _reportedPackageAvailabilityErrors = {};
 
   /// Folders the designer has expanded. Empty at start, so the tree opens closed.
   final Set<String> _expanded = {
@@ -170,12 +201,21 @@ class _ProjectScreenState extends State<ProjectScreen> {
     'prefabs',
   };
   List<ProjectEntry>? _projectTree;
+  Future<AssetIndex>? _assetIndexFuture;
+  int _projectExplorerRefreshKey = 0;
+  int _projectManifestRevision = 0;
+  final ValueNotifier<int> _projectManifestChanges = ValueNotifier(0);
+  late String _projectManifestDiskStamp;
+  Set<String>? _projectPackages;
+  late Future<void> _projectPackagesLoad;
+  int _projectPackagesGeneration = 0;
   FileKind _filter = FileKind.all;
   String? _selectedExplorerLevel;
   String _explorerQuery = '';
 
   bool _assetsOpen = false;
   bool _problemsOpen = false;
+  Future<ProjectAudit>? _problemsAudit;
   bool _searchOpen = false;
   bool _gitOpen = false;
   bool _terminalOpen = false;
@@ -187,6 +227,8 @@ class _ProjectScreenState extends State<ProjectScreen> {
   int _searchGeneration = 0;
   String? _terminalInitialCommand;
   final TextEditingController _searchController = TextEditingController();
+  final TextEditingController _packagePageSearchController =
+      TextEditingController();
   List<ProjectMatch> _searchResults = const [];
   bool _searching = false;
   String? _searchError;
@@ -196,20 +238,33 @@ class _ProjectScreenState extends State<ProjectScreen> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.project.root != widget.project.root) {
       _projectTree = null;
+      _assetIndexFuture = null;
+      _projectPackages = null;
+      _projectManifestDiskStamp = _projectFileStamp(
+        p.join(widget.project.root, 'pubspec.yaml'),
+      );
+      _notifyProjectManifestChanged();
+      _projectPackagesLoad = _reloadProjectPackages();
       _searchDebounce?.cancel();
       _searchGeneration++;
       _searchResults = const [];
       _searching = false;
       _searchError = null;
+      if (_problemsOpen) _problemsAudit = _readProjectAudit();
     }
   }
 
   @override
   void dispose() {
     _searchController.dispose();
+    _packagePageSearchController.dispose();
     _openFileWatcher?.cancel();
     _searchDebounce?.cancel();
     _searchGeneration++;
+    for (final request in _packagePageSaveRequests.values) {
+      request.dispose();
+    }
+    _projectManifestChanges.dispose();
     for (final document in _documents) {
       document.dispose();
     }
@@ -219,7 +274,10 @@ class _ProjectScreenState extends State<ProjectScreen> {
   bool get _hasUnsavedDocuments =>
       _documents.any((document) => document.isDirty.value);
 
-  Future<bool> _confirmDiscardPackagePage(String action) async {
+  bool get _hasDirtyPackagePages =>
+      _packagePageDirtyStates.values.any((isDirty) => isDirty);
+
+  Future<bool> _confirmDiscardPackagePage() async {
     if (!_packagePageDirty) return true;
     if (_confirmingPackagePageExit || !mounted) return false;
     _confirmingPackagePageExit = true;
@@ -227,20 +285,18 @@ class _ProjectScreenState extends State<ProjectScreen> {
       final discard = await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
-          title: const Text('Discard unsaved package page edits?'),
-          content: Text(
-            '$action will discard changes that have not been saved.',
-          ),
+          title: Text(StudioStrings.t('project.confirmPackageDiscardTitle')),
+          content: Text(StudioStrings.t('project.confirmPackageDiscardBody')),
           actions: [
             studioUiComponents(context).button(
               variant: ZarvanActionVariant.quiet,
               onPressed: () => Navigator.of(context).pop(false),
-              child: const Text('Keep editing'),
+              child: Text(StudioStrings.t('project.keepEditing')),
             ),
             studioUiComponents(context).button(
               variant: ZarvanActionVariant.destructive,
               onPressed: () => Navigator.of(context).pop(true),
-              child: const Text('Discard and continue'),
+              child: Text(StudioStrings.t('project.discardContinue')),
             ),
           ],
         ),
@@ -251,30 +307,65 @@ class _ProjectScreenState extends State<ProjectScreen> {
     }
   }
 
-  Future<bool> _confirmLeavePackagePage(String action) async {
+  Future<bool> _confirmLeavePackagePage() async {
     if (!_packagePageDirty) return true;
-    final discard = await _confirmDiscardPackagePage(action);
+    final discard = await _confirmDiscardPackagePage();
     if (!discard || !mounted) return false;
-    setState(() => _packagePageDirty = false);
+    final activePage = _activePackagePage;
+    setState(() {
+      _packagePageDirty = false;
+      if (activePage != null) {
+        final key = _packagePageKey(activePage);
+        _packagePageDirtyStates[key] = false;
+        _packagePageRevisions.update(
+          key,
+          (revision) => revision + 1,
+          ifAbsent: () => 1,
+        );
+      }
+    });
     return true;
   }
 
+  String _packagePageKey(RegisteredStudioProjectPage page) =>
+      '${page.pluginName}/${page.page.id}';
+
+  void _requestActivePackagePageSave() {
+    final page = _visibleActivePackagePage;
+    if (page == null) return;
+    final requests = _packagePageSaveRequests[_packagePageKey(page)];
+    if (requests != null) requests.value++;
+  }
+
   void _reportPackagePageDirty(RegisteredStudioProjectPage page, bool dirty) {
-    if (!mounted ||
-        _activePackagePage?.pluginName != page.pluginName ||
-        _activePackagePage?.page.id != page.page.id ||
-        _packagePageDirty == dirty) {
+    if (!mounted) return;
+    final key = _packagePageKey(page);
+    final isActive =
+        _activePackagePage?.pluginName == page.pluginName &&
+        _activePackagePage?.page.id == page.page.id;
+    if ((_packagePageDirtyStates[key] ?? false) == dirty &&
+        (!isActive || _packagePageDirty == dirty)) {
       return;
     }
-    setState(() => _packagePageDirty = dirty);
+    setState(() {
+      _packagePageDirtyStates[key] = dirty;
+      if (isActive) _packagePageDirty = dirty;
+    });
   }
 
   void _refreshProjectTree() {
     try {
       final tree = listProjectTree(widget.project.root);
-      setState(() => _projectTree = tree);
+      setState(() {
+        _projectTree = tree;
+        _assetIndexFuture = null;
+        _projectExplorerRefreshKey++;
+      });
+      _projectPackagesLoad = _reloadProjectPackages();
     } on Object catch (error) {
-      _showExplorerMessage('Could not refresh project files: $error');
+      _showExplorerMessage(
+        StudioStrings.t('project.refreshFilesFailed', {'error': error}),
+      );
     }
   }
 
@@ -293,20 +384,33 @@ class _ProjectScreenState extends State<ProjectScreen> {
   });
 
   void _returnToProjectExplorer() async {
-    if (!await _confirmLeavePackagePage('Returning to Project Explorer')) {
+    if (!await _confirmLeavePackagePage()) {
       return;
     }
+    _rememberDocumentFocus();
     setState(() {
       _showExplorer = true;
       _showPackagePages = false;
       _activePackagePage = null;
       _showEngine = false;
       _showLevelProjectTree = false;
+      _open = null;
+      _projectExplorerRefreshKey++;
     });
   }
 
   void _setDocumentDirty(String path, bool isDirty) {
     if (!mounted) return;
+    if (!isDirty && p.normalize(path) == 'pubspec.yaml') {
+      final manifestStamp = _projectFileStamp(
+        p.join(widget.project.root, path),
+      );
+      if (manifestStamp != _projectManifestDiskStamp) {
+        _projectManifestDiskStamp = manifestStamp;
+        _notifyProjectManifestChanged();
+      }
+      _projectPackagesLoad = _reloadProjectPackages();
+    }
     for (final document in _documents) {
       if (document.path == path) {
         if (!isDirty && !document.externalConflict) {
@@ -316,7 +420,12 @@ class _ProjectScreenState extends State<ProjectScreen> {
         }
         if (document.isDirty.value != isDirty) {
           if (!isDirty) _projectTree = null;
-          setState(() => document.isDirty.value = isDirty);
+          setState(() {
+            document.isDirty.value = isDirty;
+            if (!isDirty && document.isLevel) {
+              _projectExplorerRefreshKey++;
+            }
+          });
         }
         return;
       }
@@ -340,6 +449,35 @@ class _ProjectScreenState extends State<ProjectScreen> {
     return false;
   }
 
+  void _syncOpenCodeEditors(Map<String, String> writtenFiles) {
+    for (final document in _documents) {
+      final fullPath = p.normalize(p.join(widget.project.root, document.path));
+      final writtenPath = writtenFiles.keys
+          .where((path) => p.equals(path, fullPath))
+          .firstOrNull;
+      if (writtenPath == null || document.externalConflict) continue;
+      final updatedText = writtenFiles[writtenPath]!;
+      final writer = document.codeBufferWriter.value;
+      if (writer == null) continue;
+      document.diskStamp = _projectFileStamp(fullPath);
+      writer(updatedText);
+    }
+  }
+
+  bool _canApplyRelatedCodeFile(String path) {
+    final document = _documents
+        .where(
+          (item) => p.equals(
+            p.normalize(p.join(widget.project.root, item.path)),
+            p.normalize(path),
+          ),
+        )
+        .firstOrNull;
+    return document != null &&
+        !document.externalConflict &&
+        document.codeBufferWriter.value != null;
+  }
+
   void _openSearch() => setState(() {
     _searchOpen = true;
     _problemsOpen = false;
@@ -350,19 +488,48 @@ class _ProjectScreenState extends State<ProjectScreen> {
   void _toggleProblems() => setState(() {
     _problemsOpen = !_problemsOpen;
     if (_problemsOpen) {
+      _problemsAudit = _readProjectAudit();
       _searchOpen = false;
       _assetsOpen = false;
       _gitOpen = false;
     }
   });
 
-  void _openProblemsFromEngine() => setState(() {
-    _showEngine = false;
-    _problemsOpen = true;
-    _searchOpen = false;
-    _assetsOpen = false;
-    _gitOpen = false;
-  });
+  void _refreshProjectProblems() {
+    setState(() => _problemsAudit = _readProjectAudit());
+  }
+
+  Future<ProjectAudit> _readProjectAudit() {
+    final project = widget.project;
+    final schemas = StudioPlugins.schemas;
+    final graphKinds = snapshotProjectGraphKinds();
+    return Isolate.run(
+      () => collectProjectAudit(
+        project,
+        schemas: schemas,
+        graphKinds: graphKinds,
+      ),
+    );
+  }
+
+  void _openProblemsFromEngine() {
+    setState(() {
+      _showEngine = false;
+      _problemsOpen = true;
+      _problemsAudit = _readProjectAudit();
+      _searchOpen = false;
+      _assetsOpen = false;
+      _gitOpen = false;
+    });
+    final path = _open;
+    if (path != null && !_showExplorer) _focusDocument(path);
+  }
+
+  void _returnFromEngineWorkspace() {
+    setState(() => _showEngine = false);
+    final path = _open;
+    if (path != null && !_showExplorer) _focusDocument(path);
+  }
 
   void _openTerminalWithCommand(String command) => setState(() {
     _showEngine = false;
@@ -375,14 +542,16 @@ class _ProjectScreenState extends State<ProjectScreen> {
   });
 
   void _openEngineWorkspace() async {
-    if (!await _confirmLeavePackagePage('Opening the Engine workspace')) {
+    if (!await _confirmLeavePackagePage()) {
       return;
     }
+    _rememberDocumentFocus();
     setState(() {
       _activePackagePage = null;
       _packagePageDirty = false;
       _showPackagePages = false;
       _showEngine = true;
+      _engineWorkspaceOpened = true;
       _assetsOpen = false;
       _gitOpen = false;
       _problemsOpen = false;
@@ -420,8 +589,9 @@ class _ProjectScreenState extends State<ProjectScreen> {
     String? focusNodeId,
     int? focusRequest,
   }) async {
-    if (!await _confirmLeavePackagePage('Opening $path')) return;
+    if (!await _confirmLeavePackagePage()) return;
     if (!mounted) return;
+    if (_open != path) _rememberDocumentFocus();
     setState(() {
       _activePackagePage = null;
       _packagePageDirty = false;
@@ -452,10 +622,14 @@ class _ProjectScreenState extends State<ProjectScreen> {
           focusRequest != null) {
         final document = _documents[index];
         if (jumpLine != null || jumpCharacter != null) {
-          document
-            ..jumpLine = jumpLine ?? document.jumpLine
-            ..jumpCharacter = jumpCharacter ?? document.jumpCharacter;
-          document.revision++;
+          if (kindOf(ProjectEntry(path, isDirectory: false)) == FileKind.code) {
+            document.requestCodeNavigation(jumpLine ?? 0, jumpCharacter ?? 0);
+          } else {
+            document
+              ..jumpLine = jumpLine ?? document.jumpLine
+              ..jumpCharacter = jumpCharacter ?? document.jumpCharacter;
+            document.revision++;
+          }
         }
         if (focusRequest != null) {
           document
@@ -473,11 +647,13 @@ class _ProjectScreenState extends State<ProjectScreen> {
       _assetsOpen = false;
       _gitOpen = false;
     });
+    _focusDocument(path);
   }
 
   void _selectDocument(String path) async {
-    if (!await _confirmLeavePackagePage('Opening ${p.basename(path)}')) return;
+    if (!await _confirmLeavePackagePage()) return;
     if (!mounted) return;
+    if (_open != path) _rememberDocumentFocus();
     setState(() {
       _activePackagePage = null;
       _packagePageDirty = false;
@@ -486,10 +662,33 @@ class _ProjectScreenState extends State<ProjectScreen> {
       _showExplorer = false;
       _showEngine = false;
     });
+    _focusDocument(path);
+  }
+
+  void _selectAdjacentDocument(int direction) {
+    if (_documents.isEmpty) return;
+    final activeIndex = _documents.indexWhere(
+      (document) => document.path == _open,
+    );
+    final baseIndex = activeIndex < 0 ? 0 : activeIndex;
+    final nextIndex =
+        (baseIndex + direction + _documents.length) % _documents.length;
+    _selectDocument(_documents[nextIndex].path);
+  }
+
+  void _closeActiveDocument() {
+    if (_showExplorer ||
+        _showPackagePages ||
+        _visibleActivePackagePage != null) {
+      return;
+    }
+    final path = _open;
+    if (path != null) _closeDocument(path);
   }
 
   void _openAtlasDocument(AtlasInfo atlas) {
     final documentId = 'atlas:${atlas.id}';
+    if (_open != documentId) _rememberDocumentFocus();
     setState(() {
       _activePackagePage = null;
       _showPackagePages = false;
@@ -504,10 +703,65 @@ class _ProjectScreenState extends State<ProjectScreen> {
       _problemsOpen = false;
       _searchOpen = false;
     });
+    _focusDocument(documentId);
+  }
+
+  void _rememberDocumentFocus() {
+    final path = _open;
+    if (path == null) return;
+    for (final document in _documents) {
+      if (document.path == path) {
+        final focused = document.focusScopeNode.focusedChild;
+        if (focused != null) document.lastFocusedNode = focused;
+        return;
+      }
+    }
+  }
+
+  void _focusDocument(String path) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted ||
+          _open != path ||
+          _showExplorer ||
+          _showPackagePages ||
+          _showEngine) {
+        return;
+      }
+      for (final document in _documents) {
+        if (document.path == path) {
+          final previous = document.lastFocusedNode;
+          if (previous != null &&
+              previous.context != null &&
+              previous.canRequestFocus) {
+            previous.requestFocus();
+          } else {
+            document.focusScopeNode.requestFocus();
+          }
+          return;
+        }
+      }
+    });
+  }
+
+  void _notifyProjectManifestChanged() {
+    _projectManifestRevision++;
+    _projectManifestChanges.value++;
   }
 
   void _checkOpenFiles() {
-    if (!mounted || _documents.isEmpty) return;
+    if (!mounted) return;
+    final manifestStamp = _projectFileStamp(
+      p.join(widget.project.root, 'pubspec.yaml'),
+    );
+    if (manifestStamp != _projectManifestDiskStamp) {
+      _projectManifestDiskStamp = manifestStamp;
+      _projectTree = null;
+      _projectExplorerRefreshKey++;
+      _notifyProjectManifestChanged();
+      _projectPackagesLoad = _reloadProjectPackages();
+      setState(() {});
+    }
+    if (_documents.isEmpty) return;
     final changed = <_OpenDocument>[];
     for (final document in _documents) {
       if (document.atlas != null || document.path.startsWith('atlas:')) {
@@ -564,28 +818,33 @@ class _ProjectScreenState extends State<ProjectScreen> {
       final discard = await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
-          title: const Text('Discard unsaved changes?'),
-          content: Text('${openDocument.tabLabel} has unsaved changes.'),
+          title: Text(StudioStrings.t('project.confirmDocumentDiscardTitle')),
+          content: Text(
+            StudioStrings.t('project.documentHasChanges', {
+              'name': openDocument.tabLabel,
+            }),
+          ),
           actions: [
             studioUiComponents(context).button(
               variant: ZarvanActionVariant.quiet,
               onPressed: () => Navigator.of(context).pop(false),
-              child: const Text('Keep open'),
+              child: Text(StudioStrings.t('project.keepOpen')),
             ),
             studioUiComponents(context).button(
               variant: ZarvanActionVariant.destructive,
               onPressed: () => Navigator.of(context).pop(true),
-              child: const Text('Discard and close'),
+              child: Text(StudioStrings.t('project.discardClose')),
             ),
           ],
         ),
       );
       if (discard != true || !mounted) return;
     }
+    _OpenDocument? removed;
     setState(() {
       final index = _documents.indexWhere((document) => document.path == path);
       if (index < 0) return;
-      _documents.removeAt(index).dispose();
+      removed = _documents.removeAt(index);
       if (_open == path) {
         _open = _documents.isEmpty
             ? null
@@ -594,6 +853,14 @@ class _ProjectScreenState extends State<ProjectScreen> {
         _showExplorer = _documents.isEmpty;
       }
     });
+    final closedDocument = removed;
+    if (closedDocument != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        closedDocument.dispose();
+      });
+    }
+    final activePath = _open;
+    if (!_showExplorer && activePath != null) _focusDocument(activePath);
   }
 
   Future<void> _confirmCloseWorkspace() async {
@@ -603,20 +870,18 @@ class _ProjectScreenState extends State<ProjectScreen> {
       final discard = await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
-          title: const Text('Leave with unsaved changes?'),
-          content: const Text(
-            'An open document or package page has unsaved changes. They will be lost if you leave this project.',
-          ),
+          title: Text(StudioStrings.t('project.confirmWorkspaceLeaveTitle')),
+          content: Text(StudioStrings.t('project.confirmWorkspaceLeaveBody')),
           actions: [
             studioUiComponents(context).button(
               variant: ZarvanActionVariant.quiet,
               onPressed: () => Navigator.of(context).pop(false),
-              child: const Text('Stay in project'),
+              child: Text(StudioStrings.t('project.stay')),
             ),
             studioUiComponents(context).button(
               variant: ZarvanActionVariant.destructive,
               onPressed: () => Navigator.of(context).pop(true),
-              child: const Text('Leave and discard'),
+              child: Text(StudioStrings.t('project.leaveDiscard')),
             ),
           ],
         ),
@@ -702,7 +967,9 @@ class _ProjectScreenState extends State<ProjectScreen> {
       } on Object catch (error) {
         if (!mounted || generation != _searchGeneration) return;
         setState(() {
-          _searchError = 'Search failed: $error';
+          _searchError = StudioStrings.t('project.searchFailed', {
+            'error': error,
+          });
           _searching = false;
         });
       }
@@ -731,6 +998,10 @@ class _ProjectScreenState extends State<ProjectScreen> {
   @override
   void initState() {
     super.initState();
+    _projectManifestDiskStamp = _projectFileStamp(
+      p.join(widget.project.root, 'pubspec.yaml'),
+    );
+    _projectPackagesLoad = _reloadProjectPackages();
     final levels = _engineLevelPaths;
     _selectedExplorerLevel = levels.isEmpty ? null : levels.first;
     _refreshGit();
@@ -770,6 +1041,8 @@ class _ProjectScreenState extends State<ProjectScreen> {
     );
     if (!mounted) return;
     setState(() => _pubGetRunning = false);
+    _projectPackagesLoad = _reloadProjectPackages();
+    await _projectPackagesLoad;
     await showDialog<void>(
       context: context,
       builder: (context) => AlertDialog(
@@ -807,12 +1080,12 @@ class _ProjectScreenState extends State<ProjectScreen> {
     final name = await showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Create level'),
+        title: Text(StudioStrings.t('project.createLevel')),
         content: studioUiComponents(context).textField(
           key: const Key('create-level-name'),
           controller: controller,
           hintText: 'level1',
-          labelText: 'Level name (.json)',
+          labelText: StudioStrings.t('project.levelName'),
           autofocus: true,
           onSubmitted: (value) => Navigator.of(context).pop(value),
         ),
@@ -827,7 +1100,7 @@ class _ProjectScreenState extends State<ProjectScreen> {
             child: studioUiComponents(context).button(
               variant: ZarvanActionVariant.primary,
               onPressed: () => Navigator.of(context).pop(controller.text),
-              child: const Text('Create'),
+              child: Text(StudioStrings.t('project.create')),
             ),
           ),
         ],
@@ -839,13 +1112,15 @@ class _ProjectScreenState extends State<ProjectScreen> {
     final base = p.basenameWithoutExtension(name.trim());
     final safeName = base.replaceAll(RegExp(r'[^A-Za-z0-9_-]'), '_');
     if (safeName.isEmpty) {
-      _showExplorerMessage('Enter a level name.');
+      _showExplorerMessage(StudioStrings.t('project.enterLevelName'));
       return;
     }
     final relativePath = p.join('assets', 'levels', '$safeName.json');
     final file = File(p.join(widget.project.root, relativePath));
     if (file.existsSync()) {
-      _showExplorerMessage('A level named "$safeName" already exists.');
+      _showExplorerMessage(
+        StudioStrings.t('project.levelExists', {'name': safeName}),
+      );
       return;
     }
     try {
@@ -857,7 +1132,9 @@ class _ProjectScreenState extends State<ProjectScreen> {
       setState(() => _selectedExplorerLevel = relativePath);
       _openDocument(relativePath);
     } on Object catch (error) {
-      _showExplorerMessage('Could not create the level: $error');
+      _showExplorerMessage(
+        StudioStrings.t('project.createLevelFailed', {'error': error}),
+      );
     }
   }
 
@@ -877,7 +1154,9 @@ class _ProjectScreenState extends State<ProjectScreen> {
       _projectTree = null;
       setState(() => _selectedExplorerLevel = duplicatePath);
     } on Object catch (error) {
-      _showExplorerMessage('Could not duplicate the level: $error');
+      _showExplorerMessage(
+        StudioStrings.t('project.duplicateLevelFailed', {'error': error}),
+      );
     }
   }
 
@@ -889,13 +1168,70 @@ class _ProjectScreenState extends State<ProjectScreen> {
 
   List<RegisteredStudioProjectPage> get _availablePackagePages => [
     for (final page in StudioPlugins.projectPages)
-      if (page.page.isAvailable?.call(widget.project.root) ?? true) page,
+      if (((_projectPackages?.contains(page.ownerPackage) ?? false) ||
+              page.page.showWhenDependencyMissing) &&
+          _isPackagePageAvailable(page))
+        page,
   ];
+
+  bool _isPackagePageAvailable(RegisteredStudioProjectPage page) {
+    final isAvailable = page.page.isAvailable;
+    if (isAvailable == null) return true;
+    try {
+      return isAvailable(widget.project.root);
+    } on Object catch (error, stackTrace) {
+      final pageKey = '${page.pluginName}/${page.page.id}';
+      if (_reportedPackageAvailabilityErrors.add(pageKey)) {
+        FlutterError.reportError(
+          FlutterErrorDetails(
+            exception: error,
+            stack: stackTrace,
+            library: 'zarvan_studio',
+            context: ErrorDescription(
+              'while checking availability for ${page.ownerPackage}/${page.page.id}',
+            ),
+          ),
+        );
+      }
+      return false;
+    }
+  }
+
+  Future<void> _reloadProjectPackages() async {
+    final projectRoot = widget.project.root;
+    final generation = ++_projectPackagesGeneration;
+    final manifest = File(p.join(projectRoot, 'pubspec.yaml'));
+    Set<String> packages = {};
+    try {
+      final source = await manifest.readAsString();
+      final yaml = loadYaml(source);
+      if (yaml is YamlMap) {
+        for (final section in ['dependencies', 'dev_dependencies']) {
+          final dependencies = yaml[section];
+          if (dependencies is YamlMap) {
+            packages.addAll(dependencies.keys.whereType<String>());
+          }
+        }
+      }
+    } on Object {
+      // An absent or invalid manifest means no package-owned pages are available.
+    }
+    if (!mounted ||
+        widget.project.root != projectRoot ||
+        generation != _projectPackagesGeneration) {
+      return;
+    }
+    setState(() => _projectPackages = packages);
+  }
 
   RegisteredStudioProjectPage? get _visibleActivePackagePage {
     final active = _activePackagePage;
     if (active == null) return null;
-    for (final candidate in _availablePackagePages) {
+    // Keep an already-open page mounted while the project manifest is being
+    // edited. Otherwise removing the package from pubspec.yaml would replace
+    // the page immediately, potentially hiding its unsaved state before the
+    // user can save or explicitly leave it.
+    for (final candidate in StudioPlugins.projectPages) {
       if (candidate.pluginName == active.pluginName &&
           candidate.page.id == active.page.id) {
         return candidate;
@@ -905,15 +1241,32 @@ class _ProjectScreenState extends State<ProjectScreen> {
   }
 
   void _selectPackagePage(RegisteredStudioProjectPage page) async {
+    await _projectPackagesLoad;
+    if (!mounted) return;
+    final isAvailable = _availablePackagePages.any(
+      (candidate) =>
+          candidate.pluginName == page.pluginName &&
+          candidate.page.id == page.page.id,
+    );
+    if (!isAvailable) return;
     if (_activePackagePage?.pluginName == page.pluginName &&
         _activePackagePage?.page.id == page.page.id) {
       return;
     }
-    if (!await _confirmLeavePackagePage('Opening ${page.page.title}')) return;
+    if (!await _confirmLeavePackagePage()) return;
     if (!mounted) return;
+    _rememberDocumentFocus();
     setState(() {
+      if (!_visitedPackagePages.any(
+        (visited) =>
+            visited.pluginName == page.pluginName &&
+            visited.page.id == page.page.id,
+      )) {
+        _visitedPackagePages.add(page);
+      }
       _activePackagePage = page;
-      _packagePageDirty = false;
+      _packagePageDirty =
+          _packagePageDirtyStates[_packagePageKey(page)] ?? false;
       _showPackagePages = true;
       _showEngine = false;
       _showExplorer = true;
@@ -928,8 +1281,11 @@ class _ProjectScreenState extends State<ProjectScreen> {
 
   void _showPackagePageList() async {
     if (_showPackagePages) return;
-    if (!await _confirmLeavePackagePage('Opening package tools')) return;
+    await _projectPackagesLoad;
     if (!mounted) return;
+    if (!await _confirmLeavePackagePage()) return;
+    if (!mounted) return;
+    _rememberDocumentFocus();
     final availablePages = _availablePackagePages;
     setState(() {
       _packagePageDirty = false;
@@ -937,6 +1293,18 @@ class _ProjectScreenState extends State<ProjectScreen> {
       _activePackagePage = availablePages.length == 1
           ? availablePages.single
           : null;
+      _packagePageDirty = availablePages.length == 1
+          ? _packagePageDirtyStates[_packagePageKey(availablePages.single)] ??
+                false
+          : false;
+      if (availablePages.length == 1 &&
+          !_visitedPackagePages.any(
+            (visited) =>
+                visited.pluginName == availablePages.single.pluginName &&
+                visited.page.id == availablePages.single.page.id,
+          )) {
+        _visitedPackagePages.add(availablePages.single);
+      }
       _showExplorer = true;
       _open = null;
     });
@@ -944,7 +1312,7 @@ class _ProjectScreenState extends State<ProjectScreen> {
 
   void _showProjectFiles() async {
     if (!_showPackagePages) return;
-    if (!await _confirmLeavePackagePage('Returning to project files')) return;
+    if (!await _confirmLeavePackagePage()) return;
     if (!mounted) return;
     setState(() {
       _activePackagePage = null;
@@ -962,9 +1330,9 @@ class _ProjectScreenState extends State<ProjectScreen> {
     return KeyedSubtree(
       key: const Key('project-focus-home'),
       child: studioUiComponents(context).iconButton(
-        tooltip: 'Show Home window (project stays open)',
+        tooltip: StudioStrings.t('project.homeFocus'),
         onPressed: focusHome,
-        icon: Icons.arrow_back,
+        icon: StudioStrings.isRtl ? Icons.arrow_forward : Icons.arrow_back,
       ),
     );
   }
@@ -1015,13 +1383,15 @@ class _ProjectScreenState extends State<ProjectScreen> {
             KeyedSubtree(
               key: const Key('engine-back-to-project'),
               child: studioUiComponents(context).iconButton(
-                tooltip: 'Back to project',
-                onPressed: () => setState(() => _showEngine = false),
-                icon: Icons.arrow_back,
+                tooltip: StudioStrings.t('project.backToProject'),
+                onPressed: _returnFromEngineWorkspace,
+                icon: StudioStrings.isRtl
+                    ? Icons.arrow_forward
+                    : Icons.arrow_back,
               ),
             ),
             Text(
-              'Engine',
+              StudioStrings.t('engine.title'),
               style: theme.textTheme.titleSmall?.copyWith(
                 fontWeight: FontWeight.w700,
               ),
@@ -1043,6 +1413,7 @@ class _ProjectScreenState extends State<ProjectScreen> {
     return LayoutBuilder(
       builder: (context, constraints) {
         final compact = constraints.maxWidth < 870;
+        final showInlineSearch = constraints.maxWidth >= 1300 && inExplorer;
         final activePackagePage = _visibleActivePackagePage;
         final activeDocument = _documents
             .where((document) => document.path == _open)
@@ -1050,16 +1421,18 @@ class _ProjectScreenState extends State<ProjectScreen> {
         final hasDocumentConflict = inExplorer
             ? _documents.any((document) => document.externalConflict)
             : activeDocument?.externalConflict ?? false;
-        final hasDocumentEdits = activePackagePage != null
-            ? _packagePageDirty
-            : inExplorer
-            ? _hasUnsavedDocuments
-            : activeDocument?.isDirty.value ?? false;
-        final workspaceStatus = hasDocumentConflict
-            ? 'Changed on disk'
-            : hasDocumentEdits
-            ? 'Unsaved changes'
-            : 'Saved';
+        final hasDocumentEdits =
+            _hasDirtyPackagePages ||
+            (activePackagePage != null || inExplorer
+                ? _hasUnsavedDocuments
+                : activeDocument?.isDirty.value ?? false);
+        final workspaceStatus = StudioStrings.t(
+          hasDocumentConflict
+              ? 'project.changedOnDisk'
+              : hasDocumentEdits
+              ? 'project.unsaved'
+              : 'project.saved',
+        );
         final workspaceStatusIcon = hasDocumentConflict
             ? Icons.sync_problem_outlined
             : hasDocumentEdits
@@ -1094,7 +1467,7 @@ class _ProjectScreenState extends State<ProjectScreen> {
                 child: Tooltip(
                   message: inExplorer && activePackagePage == null
                       ? p.basename(widget.project.root)
-                      : 'Return to Project Explorer',
+                      : StudioStrings.t('project.returnExplorer'),
                   child: Material(
                     color: Colors.transparent,
                     child: InkWell(
@@ -1121,9 +1494,14 @@ class _ProjectScreenState extends State<ProjectScreen> {
                 ),
               ),
               if (activeDocument != null) ...[
-                const Padding(
+                Padding(
                   padding: EdgeInsets.symmetric(horizontal: 5),
-                  child: Icon(Icons.chevron_right, size: 17),
+                  child: Icon(
+                    StudioStrings.isRtl
+                        ? Icons.chevron_left
+                        : Icons.chevron_right,
+                    size: 17,
+                  ),
                 ),
                 Flexible(
                   child: ConstrainedBox(
@@ -1140,13 +1518,22 @@ class _ProjectScreenState extends State<ProjectScreen> {
                   ),
                 ),
               ] else if (inExplorer || activePackagePage != null) ...[
-                const Padding(
+                Padding(
                   padding: EdgeInsets.symmetric(horizontal: 5),
-                  child: Icon(Icons.chevron_right, size: 17),
+                  child: Icon(
+                    StudioStrings.isRtl
+                        ? Icons.chevron_left
+                        : Icons.chevron_right,
+                    size: 17,
+                  ),
                 ),
                 Text(
-                  activePackagePage?.page.title ??
-                      (_showPackagePages ? 'Packages' : 'Explorer'),
+                  activePackagePage?.page.titleFor(context) ??
+                      StudioStrings.t(
+                        _showPackagePages
+                            ? 'project.packages'
+                            : 'project.explorer',
+                      ),
                   style: theme.textTheme.bodySmall,
                 ),
               ],
@@ -1163,34 +1550,44 @@ class _ProjectScreenState extends State<ProjectScreen> {
                 Text(workspaceStatus, style: theme.textTheme.labelSmall),
               ],
               const Spacer(),
-              SizedBox(
-                width: compact ? 138 : 205,
-                height: 40,
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: studioUiComponents(context).textField(
-                        key: const Key('project-global-search'),
-                        controller: _searchController,
-                        hintText: 'Search in project…',
-                        prefixIcon: Icons.search,
-                        onChanged: (value) =>
-                            setState(() => _explorerQuery = value),
-                        onSubmitted: _submitSearch,
+              if (showInlineSearch)
+                SizedBox(
+                  width: compact ? 138 : 205,
+                  height: 40,
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: studioUiComponents(context).textField(
+                          key: const Key('project-global-search'),
+                          controller: _searchController,
+                          hintText: StudioStrings.t('project.searchHint'),
+                          prefixIcon: Icons.search,
+                          onChanged: (value) =>
+                              setState(() => _explorerQuery = value),
+                          onSubmitted: _submitSearch,
+                        ),
                       ),
-                    ),
-                    KeyedSubtree(
-                      key: const Key('project-search'),
-                      child: studioUiComponents(context).iconButton(
-                        tooltip: StudioStrings.t('project.search'),
-                        onPressed: _submitSearch,
-                        icon: Icons.manage_search,
+                      KeyedSubtree(
+                        key: const Key('project-search'),
+                        child: studioUiComponents(context).iconButton(
+                          tooltip: StudioStrings.t('project.search'),
+                          onPressed: _submitSearch,
+                          icon: Icons.manage_search,
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
+                )
+              else
+                KeyedSubtree(
+                  key: const Key('project-search'),
+                  child: studioUiComponents(context).iconButton(
+                    tooltip: StudioStrings.t('project.search'),
+                    onPressed: _openSearch,
+                    icon: Icons.manage_search,
+                  ),
                 ),
-              ),
-              const SizedBox(width: 6),
+              const SizedBox(width: 4),
               KeyedSubtree(
                 key: const Key('project-assets'),
                 child: studioUiComponents(context).iconButton(
@@ -1200,27 +1597,50 @@ class _ProjectScreenState extends State<ProjectScreen> {
                   selected: _assetsOpen,
                 ),
               ),
-              PopupMenuButton<GraphType>(
-                key: const Key('project-new-graph'),
-                tooltip: StudioStrings.t('project.newGraph'),
-                icon: const Icon(Icons.account_tree_outlined),
-                onSelected: _newGraph,
+              PopupMenuButton<_ProjectCreateAction>(
+                key: const Key('project-new-menu'),
+                tooltip: StudioStrings.t('project.createNew'),
+                icon: const Icon(Icons.add),
+                onSelected: (action) {
+                  switch (action) {
+                    case _ProjectCreateAction.level:
+                      _createLevel();
+                    case _ProjectCreateAction.dialogue:
+                      _newGraph(GraphType.dialogue);
+                    case _ProjectCreateAction.behaviorTree:
+                      _newGraph(GraphType.behaviorTree);
+                    case _ProjectCreateAction.stateMachine:
+                      _newGraph(GraphType.stateMachine);
+                  }
+                },
                 itemBuilder: (_) => [
+                  if (inExplorer && activePackagePage == null)
+                    PopupMenuItem(
+                      key: const Key('project-create-level'),
+                      value: _ProjectCreateAction.level,
+                      child: Row(
+                        children: [
+                          const Icon(Icons.grid_view_outlined, size: 18),
+                          const SizedBox(width: 10),
+                          Text(StudioStrings.t('project.createLevel')),
+                        ],
+                      ),
+                    ),
                   PopupMenuItem(
                     key: const Key('new-graph-dialogue'),
-                    value: GraphType.dialogue,
+                    value: _ProjectCreateAction.dialogue,
                     child: Text(StudioStrings.t('project.newGraph.dialogue')),
                   ),
                   PopupMenuItem(
                     key: const Key('new-graph-behaviorTree'),
-                    value: GraphType.behaviorTree,
+                    value: _ProjectCreateAction.behaviorTree,
                     child: Text(
                       StudioStrings.t('project.newGraph.behaviorTree'),
                     ),
                   ),
                   PopupMenuItem(
                     key: const Key('new-graph-stateMachine'),
-                    value: GraphType.stateMachine,
+                    value: _ProjectCreateAction.stateMachine,
                     child: Text(
                       StudioStrings.t('project.newGraph.stateMachine'),
                     ),
@@ -1265,7 +1685,7 @@ class _ProjectScreenState extends State<ProjectScreen> {
                       children: [
                         const Icon(Icons.memory_outlined, size: 18),
                         const SizedBox(width: 10),
-                        const Text('Engine workspace'),
+                        Text(StudioStrings.t('project.engineWorkspace')),
                       ],
                     ),
                   ),
@@ -1291,31 +1711,6 @@ class _ProjectScreenState extends State<ProjectScreen> {
                   ),
                 ],
               ),
-              if (inExplorer && activePackagePage == null) ...[
-                const SizedBox(width: 2),
-                if (compact)
-                  KeyedSubtree(
-                    key: const Key('project-create-level'),
-                    child: context.zarvanUi.iconButton(
-                      icon: Icons.add,
-                      tooltip: 'Create level',
-                      variant: ZarvanActionVariant.primary,
-                      size: ZarvanActionSize.compact,
-                      onPressed: _createLevel,
-                    ),
-                  )
-                else
-                  KeyedSubtree(
-                    key: const Key('project-create-level'),
-                    child: context.zarvanUi.button(
-                      variant: ZarvanActionVariant.primary,
-                      size: ZarvanActionSize.compact,
-                      icon: Icons.add,
-                      onPressed: _createLevel,
-                      child: const Text('Create level'),
-                    ),
-                  ),
-              ],
             ],
           ),
         );
@@ -1344,156 +1739,182 @@ class _ProjectScreenState extends State<ProjectScreen> {
     final levelEditorFocused =
         !_showExplorer && activeDocument.any((document) => document.isLevel);
     final showProjectTree = !levelEditorFocused || _showLevelProjectTree;
-    return StudioComponentScope(
-      child: CallbackShortcuts(
-        bindings: ShortcutMap.current.bindings({
-          StudioAction.searchProject: _openSearch,
-        }),
-        child: PopScope(
-          canPop: !_hasUnsavedDocuments && !_packagePageDirty,
-          onPopInvokedWithResult: (didPop, _) {
-            if (!didPop) _confirmCloseWorkspace();
-          },
-          child: Scaffold(
-            body: Focus(
-              // Claims focus for the window itself, so Cmd/Ctrl+Shift+F reaches the
-              // CallbackShortcuts above even before anything else has been clicked.
-              autofocus: true,
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      children: [
-                        if (!levelEditorFocused || _showLevelProjectTree)
-                          _workspaceToolbar(context),
-                        Expanded(
-                          child: Row(
-                            children: [
-                              if (_showEngine)
-                                Expanded(
-                                  child: EngineWorkspaceScreen(
-                                    projectRoot: widget.project.root,
-                                    project: widget.project,
-                                    onOpenManifest: () =>
-                                        _openDocument('pubspec.yaml'),
-                                    onOpenBuildConfig: () =>
-                                        _openDocument('zarvan.build.yaml'),
-                                    onGetPackages: _pubGet,
-                                    onOpenTerminalCommand:
-                                        _openTerminalWithCommand,
-                                    onOpenProblems: _openProblemsFromEngine,
-                                    onOpenProblem: _openProblem,
-                                  ),
-                                )
-                              else ...[
-                                if (showProjectTree && _treeCollapsed)
-                                  SizedBox(
-                                    width: 44,
-                                    child: DecoratedBox(
-                                      decoration: BoxDecoration(
-                                        border: Border(
-                                          right: BorderSide(
-                                            color: Theme.of(
-                                              context,
-                                            ).dividerColor,
-                                          ),
-                                        ),
-                                      ),
-                                      child: Column(
-                                        children: [
-                                          SizedBox(
-                                            height: 42,
-                                            child: KeyedSubtree(
-                                              key: const Key(
-                                                'project-tree-expand',
+    return Directionality(
+      textDirection: StudioStrings.isRtl
+          ? TextDirection.rtl
+          : TextDirection.ltr,
+      child: StudioComponentScope(
+        child: CallbackShortcuts(
+          bindings: ShortcutMap.current.bindings({
+            StudioAction.searchProject: _openSearch,
+            StudioAction.nextDocument: () => _selectAdjacentDocument(1),
+            StudioAction.previousDocument: () => _selectAdjacentDocument(-1),
+            StudioAction.closeDocument: _closeActiveDocument,
+            if (_visibleActivePackagePage != null)
+              StudioAction.save: _requestActivePackagePageSave,
+          }),
+          child: PopScope(
+            canPop: !_hasUnsavedDocuments && !_hasDirtyPackagePages,
+            onPopInvokedWithResult: (didPop, _) {
+              if (!didPop) _confirmCloseWorkspace();
+            },
+            child: Scaffold(
+              body: Focus(
+                // Claims focus for the window itself, so Cmd/Ctrl+Shift+F reaches the
+                // CallbackShortcuts above even before anything else has been clicked.
+                autofocus: true,
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        children: [
+                          if (!levelEditorFocused || _showLevelProjectTree)
+                            _workspaceToolbar(context),
+                          Expanded(
+                            child: IndexedStack(
+                              index: _showEngine ? 1 : 0,
+                              children: [
+                                ExcludeFocus(
+                                  excluding: _showEngine,
+                                  child: Row(
+                                    children: [
+                                      if (showProjectTree && _treeCollapsed)
+                                        SizedBox(
+                                          width: 44,
+                                          child: DecoratedBox(
+                                            decoration: BoxDecoration(
+                                              border: BorderDirectional(
+                                                end: BorderSide(
+                                                  color: Theme.of(
+                                                    context,
+                                                  ).dividerColor,
+                                                ),
                                               ),
-                                              child: studioUiComponents(context)
-                                                  .iconButton(
-                                                    tooltip:
-                                                        'Expand Project Explorer',
-                                                    onPressed: () => setState(() {
-                                                      _treeCollapsed = false;
-                                                      if (levelEditorFocused) {
-                                                        _showLevelProjectTree =
-                                                            true;
-                                                      }
-                                                    }),
-                                                    icon: Icons
-                                                        .keyboard_double_arrow_right,
+                                            ),
+                                            child: Column(
+                                              children: [
+                                                SizedBox(
+                                                  height: 42,
+                                                  child: KeyedSubtree(
+                                                    key: const Key(
+                                                      'project-tree-expand',
+                                                    ),
+                                                    child: studioUiComponents(context).iconButton(
+                                                      tooltip: StudioStrings.t(
+                                                        'project.expandExplorer',
+                                                      ),
+                                                      onPressed: () => setState(() {
+                                                        _treeCollapsed = false;
+                                                        if (levelEditorFocused) {
+                                                          _showLevelProjectTree =
+                                                              true;
+                                                        }
+                                                      }),
+                                                      icon: StudioStrings.isRtl
+                                                          ? Icons
+                                                                .keyboard_double_arrow_left
+                                                          : Icons
+                                                                .keyboard_double_arrow_right,
+                                                    ),
                                                   ),
+                                                ),
+                                                const Expanded(
+                                                  child: SizedBox.shrink(),
+                                                ),
+                                              ],
                                             ),
                                           ),
-                                          const Expanded(
-                                            child: SizedBox.shrink(),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  )
-                                else if (showProjectTree) ...[
-                                  SizedBox(
-                                    width: _treeWidth,
-                                    child: _treePanel(shown),
-                                  ),
-                                  _ExplorerResizeHandle(onDelta: _resizeTree),
-                                ],
-                                Expanded(
-                                  child: Column(
-                                    children: [
-                                      Expanded(child: _content()),
-                                      if (_auxiliaryPanelOpen) ...[
-                                        Divider(
-                                          height: 1,
-                                          color: Theme.of(context).dividerColor,
-                                        ),
+                                        )
+                                      else if (showProjectTree) ...[
                                         SizedBox(
-                                          height: _assetsOpen ? 240 : 220,
-                                          child: _auxiliaryPanel(),
+                                          width: _treeWidth,
+                                          child: _treePanel(shown),
+                                        ),
+                                        _ExplorerResizeHandle(
+                                          onDelta: _resizeTree,
                                         ),
                                       ],
+                                      Expanded(
+                                        child: Column(
+                                          children: [
+                                            Expanded(child: _content()),
+                                            if (_auxiliaryPanelOpen) ...[
+                                              Divider(
+                                                height: 1,
+                                                color: Theme.of(
+                                                  context,
+                                                ).dividerColor,
+                                              ),
+                                              SizedBox(
+                                                height: _assetsOpen ? 240 : 220,
+                                                child: _auxiliaryPanel(),
+                                              ),
+                                            ],
+                                          ],
+                                        ),
+                                      ),
                                     ],
                                   ),
                                 ),
+                                _engineWorkspaceOpened
+                                    ? EngineWorkspaceScreen(
+                                        projectRoot: widget.project.root,
+                                        projectManifestRevision:
+                                            _projectManifestRevision,
+                                        project: widget.project,
+                                        onOpenManifest: () =>
+                                            _openDocument('pubspec.yaml'),
+                                        onOpenBuildConfig: () =>
+                                            _openDocument('zarvan.build.yaml'),
+                                        onGetPackages: _pubGet,
+                                        packagePages: _availablePackagePages,
+                                        onOpenPackagePage: _selectPackagePage,
+                                        onOpenTerminalCommand:
+                                            _openTerminalWithCommand,
+                                        onOpenProblems: _openProblemsFromEngine,
+                                        onOpenProblem: _openProblem,
+                                      )
+                                    : const SizedBox.expand(),
                               ],
-                            ],
+                            ),
                           ),
-                        ),
-                        if (_terminalOpen && !_showEngine)
-                          StudioTerminalPanel(
-                            projectRoot: widget.project.root,
-                            processStarter:
-                                widget.terminalStarter ??
-                                (
-                                  executable,
-                                  arguments, {
-                                  required workingDirectory,
-                                }) => Process.start(
-                                  executable,
-                                  arguments,
-                                  workingDirectory: workingDirectory,
-                                  environment: _toolPaths.processEnvironment,
-                                ),
-                            initialCommand: _terminalInitialCommand,
-                            onOpenLocation: (file, line, column) {
-                              _openDocument(
-                                file,
-                                jumpLine: line,
-                                jumpCharacter: column,
-                              );
-                              setState(() {
+                          if (_terminalOpen && !_showEngine)
+                            StudioTerminalPanel(
+                              projectRoot: widget.project.root,
+                              processStarter:
+                                  widget.terminalStarter ??
+                                  (
+                                    executable,
+                                    arguments, {
+                                    required workingDirectory,
+                                  }) => Process.start(
+                                    executable,
+                                    arguments,
+                                    workingDirectory: workingDirectory,
+                                    environment: _toolPaths.processEnvironment,
+                                  ),
+                              initialCommand: _terminalInitialCommand,
+                              onOpenLocation: (file, line, column) {
+                                _openDocument(
+                                  file,
+                                  jumpLine: line,
+                                  jumpCharacter: column,
+                                );
+                                setState(() {
+                                  _terminalOpen = false;
+                                  _terminalInitialCommand = null;
+                                });
+                              },
+                              onClose: () => setState(() {
                                 _terminalOpen = false;
                                 _terminalInitialCommand = null;
-                              });
-                            },
-                            onClose: () => setState(() {
-                              _terminalOpen = false;
-                              _terminalInitialCommand = null;
-                            }),
-                          ),
-                      ],
+                              }),
+                            ),
+                        ],
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
@@ -1510,12 +1931,12 @@ class _ProjectScreenState extends State<ProjectScreen> {
         SizedBox(
           height: 42,
           child: Padding(
-            padding: const EdgeInsets.only(left: 14, right: 8),
+            padding: const EdgeInsetsDirectional.only(start: 14, end: 8),
             child: Row(
               children: [
                 Expanded(
                   child: Text(
-                    'Workspace',
+                    StudioStrings.t('project.workspace'),
                     style: Theme.of(context).textTheme.titleSmall?.copyWith(
                       fontWeight: FontWeight.w700,
                     ),
@@ -1524,7 +1945,7 @@ class _ProjectScreenState extends State<ProjectScreen> {
                 KeyedSubtree(
                   key: const Key('project-tree-refresh'),
                   child: studioUiComponents(context).iconButton(
-                    tooltip: 'Refresh project files',
+                    tooltip: StudioStrings.t('project.refreshFiles'),
                     onPressed: _refreshProjectTree,
                     icon: Icons.refresh,
                   ),
@@ -1532,9 +1953,11 @@ class _ProjectScreenState extends State<ProjectScreen> {
                 KeyedSubtree(
                   key: const Key('project-tree-collapse'),
                   child: studioUiComponents(context).iconButton(
-                    tooltip: 'Collapse Project Explorer',
+                    tooltip: StudioStrings.t('project.collapseExplorer'),
                     onPressed: _collapseProjectTree,
-                    icon: Icons.keyboard_double_arrow_left,
+                    icon: StudioStrings.isRtl
+                        ? Icons.keyboard_double_arrow_right
+                        : Icons.keyboard_double_arrow_left,
                   ),
                 ),
               ],
@@ -1547,15 +1970,18 @@ class _ProjectScreenState extends State<ProjectScreen> {
             key: const Key('workspace-sections'),
             child: studioUiComponents(context).segmented<String>(
               options: [
-                const ZarvanOption(
+                ZarvanOption(
                   value: 'files',
-                  label: 'Files',
+                  label: StudioStrings.t('project.files'),
                   icon: Icons.folder_outlined,
                 ),
                 ZarvanOption(
                   value: 'packages',
-                  label:
-                      'Packages${packagePages.isEmpty ? '' : ' ${packagePages.length}'}',
+                  label: packagePages.isEmpty
+                      ? StudioStrings.t('project.packages')
+                      : StudioStrings.t('project.packagesCount', {
+                          'count': packagePages.length,
+                        }),
                   icon: Icons.extension_outlined,
                 ),
               ],
@@ -1604,10 +2030,13 @@ class _ProjectScreenState extends State<ProjectScreen> {
               color: theme.colorScheme.onSurfaceVariant,
             ),
             const SizedBox(height: 12),
-            Text('No package pages', style: theme.textTheme.titleSmall),
+            Text(
+              StudioStrings.t('project.noPackagePages'),
+              style: theme.textTheme.titleSmall,
+            ),
             const SizedBox(height: 6),
             Text(
-              'Project packages can add focused tools here, such as Ads settings.',
+              StudioStrings.t('project.packagePagesHelp'),
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
@@ -1616,143 +2045,315 @@ class _ProjectScreenState extends State<ProjectScreen> {
         ),
       );
     }
+    final query = _packagePageSearchController.text.trim().toLowerCase();
+    final visiblePages = packagePages.where((registered) {
+      if (query.isEmpty) return true;
+      final title = registered.page.titleFor(context).toLowerCase();
+      final description =
+          registered.page.descriptionFor(context)?.toLowerCase() ?? '';
+      return title.contains(query) ||
+          description.contains(query) ||
+          registered.ownerPackage.toLowerCase().contains(query) ||
+          registered.pluginName.toLowerCase().contains(query) ||
+          registered.page.id.toLowerCase().contains(query);
+    }).toList();
+    final noMatches = Padding(
+      padding: const EdgeInsets.all(20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(
+            Icons.extension_outlined,
+            size: 24,
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+          const SizedBox(height: 12),
+          Text(
+            StudioStrings.t('project.packagePagesNoMatches'),
+            style: theme.textTheme.titleSmall,
+          ),
+          const SizedBox(height: 6),
+          Text(
+            StudioStrings.t('engine.noSearchResults'),
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ],
+      ),
+    );
     final pagesByPackage = <String, List<RegisteredStudioProjectPage>>{};
-    for (final registered in packagePages) {
-      (pagesByPackage[registered.pluginName] ??= []).add(registered);
+    for (final registered in visiblePages) {
+      (pagesByPackage[registered.ownerPackage] ??= []).add(registered);
     }
-    return ListView(
-      key: const Key('package-pages-list'),
+    for (final pages in pagesByPackage.values) {
+      pages.sort((a, b) {
+        final titleOrder = a.page
+            .titleFor(context)
+            .toLowerCase()
+            .compareTo(b.page.titleFor(context).toLowerCase());
+        if (titleOrder != 0) return titleOrder;
+        final pluginOrder = a.pluginName.compareTo(b.pluginName);
+        return pluginOrder != 0 ? pluginOrder : a.page.id.compareTo(b.page.id);
+      });
+    }
+    final packages = pagesByPackage.entries.toList()
+      ..sort((a, b) => a.key.toLowerCase().compareTo(b.key.toLowerCase()));
+    return Column(
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(14, 12, 14, 6),
-          child: Text(
-            'TOOLS FROM PROJECT PACKAGES',
-            style: theme.textTheme.labelSmall?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-              letterSpacing: 0.7,
-            ),
+          padding: const EdgeInsets.fromLTRB(10, 4, 10, 4),
+          child: studioUiComponents(context).textField(
+            key: const Key('package-page-search'),
+            controller: _packagePageSearchController,
+            hintText: StudioStrings.t('project.searchPackagePages'),
+            prefixIcon: Icons.search,
+            onChanged: (_) => setState(() {}),
           ),
         ),
-        for (final package in pagesByPackage.entries) ...[
-          Padding(
-            padding: const EdgeInsets.fromLTRB(14, 14, 14, 4),
-            child: Row(
-              children: [
-                Icon(
-                  Icons.extension_outlined,
-                  size: 14,
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-                const SizedBox(width: 7),
-                Expanded(
-                  child: Text(
-                    package.key,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.labelMedium?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                      letterSpacing: 0.2,
+        Expanded(
+          child: visiblePages.isEmpty
+              ? noMatches
+              : ListView(
+                  key: const Key('package-pages-list'),
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(14, 12, 14, 6),
+                      child: Text(
+                        StudioStrings.t('project.packageToolsTitle'),
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                          letterSpacing: 0.7,
+                        ),
+                      ),
                     ),
-                  ),
+                    for (final package in packages)
+                      ExpansionTile(
+                        key: PageStorageKey('package-pages-${package.key}'),
+                        initiallyExpanded:
+                            pagesByPackage.length == 1 ||
+                            package.value.any(
+                              (page) =>
+                                  page.pluginName ==
+                                      _activePackagePage?.pluginName &&
+                                  page.page.id == _activePackagePage?.page.id,
+                            ),
+                        tilePadding: const EdgeInsetsDirectional.only(
+                          start: 14,
+                          end: 10,
+                        ),
+                        childrenPadding: const EdgeInsetsDirectional.only(
+                          start: 8,
+                          end: 4,
+                          bottom: 6,
+                        ),
+                        leading: Icon(
+                          Icons.extension_outlined,
+                          size: 17,
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                        title: Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                package.key,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.labelMedium?.copyWith(
+                                  color: theme.colorScheme.onSurfaceVariant,
+                                  letterSpacing: 0.2,
+                                ),
+                              ),
+                            ),
+                            Text(
+                              '${package.value.length}',
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                color: theme.colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ],
+                        ),
+                        children: [
+                          for (final registered in package.value)
+                            _packagePageRow(registered, theme),
+                        ],
+                      ),
+                  ],
                 ),
-                Text(
-                  '${package.value.length}',
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          for (final registered in package.value)
-            KeyedSubtree(
-              key: Key(
-                'package-page-${registered.pluginName}-${registered.page.id}',
-              ),
-              child: Tooltip(
-                message: registered.page.description?.trim().isNotEmpty ?? false
-                    ? registered.page.description!.trim()
-                    : '${registered.page.title} page from ${registered.pluginName}',
-                child: studioUiComponents(context).listRow(
-                  leading: Icon(
-                    registered.page.icon,
-                    size: 18,
-                    color: theme.colorScheme.primary,
-                  ),
-                  title: registered.page.title,
-                  subtitle: registered.page.description,
-                  selected:
-                      _activePackagePage?.pluginName == registered.pluginName &&
-                      _activePackagePage?.page.id == registered.page.id,
-                  trailing: const Icon(Icons.chevron_right, size: 18),
-                  onPressed: () => _selectPackagePage(registered),
-                ),
-              ),
-            ),
-        ],
+        ),
       ],
     );
   }
 
-  /// Every level and graph problem in the project, errors first, in one list. Tapping
-  /// one opens its file. Recomputed each time the panel is opened (and on rebuild
-  /// while open), so it reflects what is on disk.
-  Widget _problemsPanel() {
-    final problems = collectProjectProblems(widget.project)
-      ..sort((a, b) => a.isError == b.isError ? 0 : (a.isError ? -1 : 1));
-    final errors = problems.where((x) => x.isError).length;
-    return Column(
-      key: const Key('project-problems-panel'),
-      children: [
-        ListTile(
-          dense: true,
-          title: Text(
-            problems.isEmpty
-                ? 'No problems in any level or graph'
-                : '$errors error(s), ${problems.length - errors} warning(s)',
-            key: const Key('project-problems-summary'),
+  Widget _packagePageRow(
+    RegisteredStudioProjectPage registered,
+    ThemeData theme,
+  ) {
+    final title = registered.page.titleFor(context);
+    final description = registered.page.descriptionFor(context);
+    final projectPackages = _projectPackages;
+    final needsDependencySetup =
+        registered.page.showWhenDependencyMissing &&
+        projectPackages != null &&
+        !projectPackages.contains(registered.ownerPackage);
+    final tooltip = description?.trim().isNotEmpty ?? false
+        ? description!.trim()
+        : StudioStrings.t('project.packagePageFrom', {
+            'title': title,
+            'package': registered.ownerPackage,
+          });
+    return KeyedSubtree(
+      key: Key('package-page-${registered.pluginName}-${registered.page.id}'),
+      child: Tooltip(
+        message: tooltip,
+        child: studioUiComponents(context).listRow(
+          leading: Icon(
+            registered.page.icon,
+            size: 18,
+            color: theme.colorScheme.primary,
           ),
-          trailing: KeyedSubtree(
-            key: const Key('project-problems-close'),
-            child: studioUiComponents(context).iconButton(
-              tooltip: StudioStrings.t('project.close'),
-              onPressed: _toggleProblems,
-              icon: Icons.close,
-            ),
-          ),
-        ),
-        Expanded(
-          child: ListView(
-            key: const Key('project-problems-list'),
+          title: title,
+          subtitle: description,
+          selected:
+              _activePackagePage?.pluginName == registered.pluginName &&
+              _activePackagePage?.page.id == registered.page.id,
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
             children: [
-              for (var i = 0; i < problems.length; i++)
-                ListTile(
-                  key: Key('project-problem-$i'),
-                  dense: true,
-                  leading: Icon(
-                    problems[i].isError
-                        ? Icons.error_outline
-                        : Icons.warning_amber_outlined,
-                    size: 18,
-                    color: problems[i].isError
-                        ? Theme.of(context).colorScheme.error
-                        : null,
+              if (needsDependencySetup)
+                Tooltip(
+                  message: StudioStrings.t('project.setupDependencyMissing', {
+                    'package': registered.ownerPackage,
+                  }),
+                  child: studioUiComponents(context).badge(
+                    label: StudioStrings.t('project.setup'),
+                    tone: ZarvanStatusTone.warning,
+                    icon: Icons.build_outlined,
                   ),
-                  title: Text(
-                    problems[i].message,
-                    overflow: TextOverflow.ellipsis,
-                    maxLines: 2,
-                  ),
-                  subtitle: Text(
-                    '${problems[i].source == ProblemSource.level ? 'level' : 'graph'} · ${problems[i].file}',
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  onTap: () => _openProblem(problems[i]),
                 ),
+              if (_packagePageDirtyStates[_packagePageKey(registered)] ?? false)
+                Tooltip(
+                  message: StudioStrings.t('project.unsaved'),
+                  child: Icon(
+                    Icons.circle,
+                    size: 8,
+                    color: theme.colorScheme.primary,
+                  ),
+                ),
+              Icon(
+                StudioStrings.isRtl ? Icons.chevron_left : Icons.chevron_right,
+                size: 18,
+              ),
             ],
           ),
+          onPressed: () => _selectPackagePage(registered),
         ),
-      ],
+      ),
+    );
+  }
+
+  /// Every level and graph problem in the project, errors first, in one list.
+  /// Tapping a problem opens its file; Refresh starts a new project scan.
+  Widget _problemsPanel() {
+    final audit = _problemsAudit ??= _readProjectAudit();
+    return FutureBuilder<ProjectAudit>(
+      key: const Key('project-problems-panel'),
+      future: audit,
+      builder: (context, snapshot) {
+        final problems = [...?snapshot.data?.problems]
+          ..sort((a, b) {
+            if (a.isError != b.isError) return a.isError ? -1 : 1;
+            final fileOrder = a.file.compareTo(b.file);
+            if (fileOrder != 0) return fileOrder;
+            return a.message.compareTo(b.message);
+          });
+        final errors = problems.where((problem) => problem.isError).length;
+        final isLoading = snapshot.connectionState == ConnectionState.waiting;
+        return Column(
+          children: [
+            ListTile(
+              dense: true,
+              title: Text(
+                snapshot.hasError
+                    ? StudioStrings.t('project.problemsFailed')
+                    : isLoading
+                    ? StudioStrings.t('project.checkingProblems')
+                    : problems.isEmpty
+                    ? StudioStrings.t('project.noProblems')
+                    : StudioStrings.t('project.problemCounts', {
+                        'errors': errors,
+                        'warnings': problems.length - errors,
+                      }),
+                key: const Key('project-problems-summary'),
+              ),
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  KeyedSubtree(
+                    key: const Key('project-problems-refresh'),
+                    child: studioUiComponents(context).iconButton(
+                      tooltip: StudioStrings.t('project.refreshProblems'),
+                      onPressed: _refreshProjectProblems,
+                      icon: Icons.refresh,
+                    ),
+                  ),
+                  KeyedSubtree(
+                    key: const Key('project-problems-close'),
+                    child: studioUiComponents(context).iconButton(
+                      tooltip: StudioStrings.t('project.close'),
+                      onPressed: _toggleProblems,
+                      icon: Icons.close,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            if (snapshot.hasError)
+              Padding(
+                padding: const EdgeInsets.all(12),
+                child: Text(
+                  StudioStrings.t('project.problemsScanFailed', {
+                    'error': snapshot.error,
+                  }),
+                  textAlign: TextAlign.center,
+                ),
+              )
+            else if (isLoading)
+              const LinearProgressIndicator(minHeight: 2),
+            Expanded(
+              child: ListView(
+                key: const Key('project-problems-list'),
+                children: [
+                  for (var i = 0; i < problems.length; i++)
+                    ListTile(
+                      key: Key('project-problem-$i'),
+                      dense: true,
+                      leading: Icon(
+                        problems[i].isError
+                            ? Icons.error_outline
+                            : Icons.warning_amber_outlined,
+                        size: 18,
+                        color: problems[i].isError
+                            ? Theme.of(context).colorScheme.error
+                            : null,
+                      ),
+                      title: Text(
+                        problems[i].message,
+                        overflow: TextOverflow.ellipsis,
+                        maxLines: 2,
+                      ),
+                      subtitle: Text(
+                        '${StudioStrings.t(problems[i].source == ProblemSource.level ? 'project.problemSource.level' : 'project.problemSource.graph')} · ${problems[i].file}',
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      onTap: () => _openProblem(problems[i]),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 
@@ -1787,15 +2388,18 @@ class _ProjectScreenState extends State<ProjectScreen> {
           ),
         ),
         Padding(
-          padding: const EdgeInsets.only(left: 12),
+          padding: const EdgeInsetsDirectional.only(start: 12),
           child: Align(
-            alignment: Alignment.centerLeft,
+            alignment: AlignmentDirectional.centerStart,
             child: Text(
               _searchController.text.isEmpty
                   ? ''
                   : _searching
-                  ? 'Searching…'
-                  : _searchError ?? '${_searchResults.length} match(es)',
+                  ? StudioStrings.t('project.searching')
+                  : _searchError ??
+                        StudioStrings.t('project.searchMatches', {
+                          'count': _searchResults.length,
+                        }),
               key: const Key('project-search-count'),
             ),
           ),
@@ -1835,16 +2439,26 @@ class _ProjectScreenState extends State<ProjectScreen> {
               Icons.circle,
               key: Key('git-dir-${entry.relativePath}'),
               size: 8,
-              semanticLabel: 'Contains changes',
+              semanticLabel: StudioStrings.t('project.containsChanges'),
             )
           : null;
     }
     final change = _git[entry.relativePath];
     if (change == null) return null;
+    final statusLabel = StudioStrings.t(switch (change) {
+      GitChange.added => 'git.status.added',
+      GitChange.modified => 'git.status.modified',
+      GitChange.deleted => 'git.status.deleted',
+      GitChange.renamed => 'git.status.renamed',
+      GitChange.untracked => 'git.status.untracked',
+      GitChange.conflicted => 'git.status.conflicted',
+    });
     return Text(
       change.badge,
       key: Key('git-${entry.relativePath}'),
-      semanticsLabel: 'Git: ${change.name}',
+      semanticsLabel: StudioStrings.t('git.status.semantics', {
+        'status': statusLabel,
+      }),
       style: TextStyle(
         fontWeight: FontWeight.bold,
         color: switch (change) {
@@ -1866,14 +2480,16 @@ class _ProjectScreenState extends State<ProjectScreen> {
       key: Key('file-${entry.relativePath}'),
       dense: true,
       selected: entry.relativePath == _open,
-      contentPadding: EdgeInsets.only(
-        left: filtered ? 12 : 12.0 + entry.depth * 14,
-        right: 8,
+      contentPadding: EdgeInsetsDirectional.only(
+        start: filtered ? 12 : 12.0 + entry.depth * 14,
+        end: 8,
       ),
       leading: entry.isDirectory
           ? Icon(
               _expanded.contains(entry.relativePath)
                   ? Icons.expand_more
+                  : StudioStrings.isRtl
+                  ? Icons.chevron_left
                   : Icons.chevron_right,
               size: 18,
             )
@@ -1899,45 +2515,51 @@ class _ProjectScreenState extends State<ProjectScreen> {
 
   Widget _content() {
     final packagePage = _visibleActivePackagePage;
-    if (packagePage != null) {
-      return KeyedSubtree(
-        key: ValueKey(
-          'package-page-${packagePage.pluginName}-${packagePage.page.id}',
+    final workspaceIndex = packagePage != null
+        ? 2
+        : _showExplorer || _showPackagePages
+        ? 1
+        : 0;
+    return IndexedStack(
+      index: workspaceIndex,
+      children: [
+        ExcludeFocus(
+          excluding: workspaceIndex != 0,
+          child: _documentWorkspace(),
         ),
-        child: packagePage.page.builder(
-          context,
-          StudioProjectPageContext(
-            packageName: packagePage.pluginName,
-            pageId: packagePage.page.id,
-            projectRoot: widget.project.root,
-            openDocument: _openDocument,
-            openTerminalCommand: _openTerminalWithCommand,
-            openProblems: _toggleProblems,
-            onDirtyChanged: (dirty) =>
-                _reportPackagePageDirty(packagePage, dirty),
+        workspaceIndex == 1
+            ? _projectLandingWorkspace()
+            : const SizedBox.expand(),
+        ExcludeFocus(
+          excluding: workspaceIndex != 2,
+          child: _packagePageStack(packagePage),
+        ),
+      ],
+    );
+  }
+
+  Widget _packagePageStack(RegisteredStudioProjectPage? activePage) {
+    if (_visitedPackagePages.isEmpty) return const SizedBox.shrink();
+    var activeIndex = _visitedPackagePages.indexWhere(
+      (page) =>
+          page.pluginName == activePage?.pluginName &&
+          page.page.id == activePage?.page.id,
+    );
+    if (activeIndex < 0) activeIndex = 0;
+    return IndexedStack(
+      index: activeIndex,
+      children: [
+        for (var index = 0; index < _visitedPackagePages.length; index++)
+          ExcludeFocus(
+            excluding: index != activeIndex,
+            child: _packagePageContent(_visitedPackagePages[index]),
           ),
-        ),
-      );
-    }
-    if (_showPackagePages) {
-      final packagePages = _availablePackagePages;
-      return Center(
-        child: studioUiComponents(context).emptyState(
-          icon: packagePages.isEmpty
-              ? Icons.extension_off_outlined
-              : Icons.extension_outlined,
-          title: packagePages.isEmpty
-              ? 'No package tools available'
-              : 'Choose a package tool',
-          description: packagePages.isEmpty
-              ? 'A package can add its own focused page when this project needs it.'
-              : 'Select a tool from the Packages list to open its project page.',
-        ),
-      );
-    }
-    if (_documents.isEmpty || _showExplorer) {
-      return _projectExplorerView();
-    }
+      ],
+    );
+  }
+
+  Widget _documentWorkspace() {
+    if (_documents.isEmpty) return const SizedBox.expand();
     final activeIndex = _documents.indexWhere(
       (document) => document.path == _open,
     );
@@ -1948,7 +2570,9 @@ class _ProjectScreenState extends State<ProjectScreen> {
           MaterialBanner(
             key: Key('external-conflict-${_documents[activeIndex].path}'),
             content: Text(
-              '${_documents[activeIndex].tabLabel} changed on disk while you have unsaved edits.',
+              StudioStrings.t('project.externalConflictBody', {
+                'name': _documents[activeIndex].tabLabel,
+              }),
             ),
             actions: [
               KeyedSubtree(
@@ -1959,7 +2583,7 @@ class _ProjectScreenState extends State<ProjectScreen> {
                     _documents[activeIndex],
                     reload: true,
                   ),
-                  child: const Text('Reload from disk'),
+                  child: Text(StudioStrings.t('project.reloadDisk')),
                 ),
               ),
               KeyedSubtree(
@@ -1974,22 +2598,95 @@ class _ProjectScreenState extends State<ProjectScreen> {
                   ),
                   child: Text(
                     _documents[activeIndex].isDirty.value
-                        ? 'Keep mine and allow overwrite'
-                        : 'Use disk version',
+                        ? StudioStrings.t('project.keepMineOverwrite')
+                        : StudioStrings.t('project.useDiskVersion'),
                   ),
                 ),
               ),
             ],
           ),
         Expanded(
-          child: _showExplorer
-              ? _projectExplorerView()
-              : IndexedStack(
-                  index: activeIndex < 0 ? 0 : activeIndex,
-                  children: [
-                    for (final document in _documents) _buildDocument(document),
-                  ],
+          child: IndexedStack(
+            index: activeIndex < 0 ? 0 : activeIndex,
+            children: [
+              for (var index = 0; index < _documents.length; index++)
+                ExcludeFocus(
+                  key: ValueKey('document-focus-${_documents[index].path}'),
+                  excluding: index != (activeIndex < 0 ? 0 : activeIndex),
+                  child: FocusScope(
+                    node: _documents[index].focusScopeNode,
+                    child: _buildDocument(_documents[index]),
+                  ),
                 ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _projectLandingWorkspace() => Column(
+    children: [
+      if (_documents.isNotEmpty) _documentTabs(),
+      Expanded(
+        child: _showPackagePages
+            ? _packagePageChooser()
+            : _projectExplorerView(),
+      ),
+    ],
+  );
+
+  Widget _packagePageChooser() {
+    final packagePages = _availablePackagePages;
+    return Center(
+      child: studioUiComponents(context).emptyState(
+        icon: packagePages.isEmpty
+            ? Icons.extension_off_outlined
+            : Icons.extension_outlined,
+        title: packagePages.isEmpty
+            ? StudioStrings.t('project.packageToolsEmpty')
+            : StudioStrings.t('project.packageToolsChoose'),
+        description: packagePages.isEmpty
+            ? StudioStrings.t('project.packageToolsHint')
+            : StudioStrings.t('project.packageToolsHelp'),
+      ),
+    );
+  }
+
+  Widget _packagePageContent(RegisteredStudioProjectPage packagePage) {
+    final pageKey = _packagePageKey(packagePage);
+    final revision = _packagePageRevisions[pageKey] ?? 0;
+    return Column(
+      children: [
+        if (_documents.isNotEmpty) _documentTabs(),
+        Expanded(
+          child: KeyedSubtree(
+            key: ValueKey(
+              'package-page-${packagePage.pluginName}-${packagePage.page.id}-$revision',
+            ),
+            child: packagePage.page.builder(
+              context,
+              StudioProjectPageContext(
+                packageName: packagePage.ownerPackage,
+                pageId: packagePage.page.id,
+                projectRoot: widget.project.root,
+                projectManifestChanges: _projectManifestChanges,
+                openDocument: _openDocument,
+                openTerminalCommand: _openTerminalWithCommand,
+                openProblems: _toggleProblems,
+                saveRequests: _packagePageSaveRequests.putIfAbsent(
+                  pageKey,
+                  () => ValueNotifier(0),
+                ),
+                onDirtyChanged: (dirty) {
+                  if ((_packagePageRevisions[pageKey] ?? 0) != revision) {
+                    return;
+                  }
+                  _reportPackagePageDirty(packagePage, dirty);
+                },
+              ),
+            ),
+          ),
         ),
       ],
     );
@@ -1999,6 +2696,7 @@ class _ProjectScreenState extends State<ProjectScreen> {
     key: const Key('no-file-open'),
     project: widget.project,
     levelPaths: _engineLevelPaths,
+    refreshKey: _projectExplorerRefreshKey,
     query: _explorerQuery,
     selectedLevel: _selectedExplorerLevel,
     onSelectLevel: (path) => setState(() => _selectedExplorerLevel = path),
@@ -2007,6 +2705,9 @@ class _ProjectScreenState extends State<ProjectScreen> {
       _openDocument(path);
     },
     onDuplicateLevel: _duplicateLevel,
+    onCreateLevel: _createLevel,
+    onOpenFile: _openDocument,
+    onOpenEngineWorkspace: () => _openEngineWorkspace(),
     onOpenFolder: _expandProjectFolder,
   );
 
@@ -2016,7 +2717,11 @@ class _ProjectScreenState extends State<ProjectScreen> {
         Padding(
           padding: const EdgeInsets.all(8),
           child: Text(
-            '${atlas.id} — ${atlas.regions.length} sprites (${atlas.image})',
+            StudioStrings.t('assets.atlasTitle', {
+              'id': atlas.id,
+              'count': atlas.regions.length,
+              'image': atlas.image,
+            }),
             key: const Key('atlas-title'),
           ),
         ),
@@ -2036,11 +2741,38 @@ class _ProjectScreenState extends State<ProjectScreen> {
 
   Widget _auxiliaryPanel() {
     if (_assetsOpen) {
-      return AssetBrowserPanel(
-        index: AssetIndex.scan(widget.project.root),
-        onClose: _toggleAssets,
-        onOpenAtlas: _openAtlasDocument,
-        onOpenFile: _openDocument,
+      final assetIndex = _assetIndexFuture ??= _readProjectAssetIndex();
+      return FutureBuilder<AssetIndex>(
+        future: assetIndex,
+        builder: (context, snapshot) {
+          if (snapshot.hasError) {
+            return Center(
+              key: const Key('asset-index-error'),
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Text(
+                  StudioStrings.t('project.assetIndexFailed', {
+                    'error': snapshot.error,
+                  }),
+                  textAlign: TextAlign.center,
+                ),
+              ),
+            );
+          }
+          final index = snapshot.data;
+          if (index == null) {
+            return const Center(
+              key: Key('asset-index-loading'),
+              child: CircularProgressIndicator(),
+            );
+          }
+          return AssetBrowserPanel(
+            index: index,
+            onClose: _toggleAssets,
+            onOpenAtlas: _openAtlasDocument,
+            onOpenFile: _openDocument,
+          );
+        },
       );
     }
     if (_gitOpen) {
@@ -2058,172 +2790,302 @@ class _ProjectScreenState extends State<ProjectScreen> {
     return const SizedBox.shrink();
   }
 
+  Future<AssetIndex> _readProjectAssetIndex() {
+    final root = widget.project.root;
+    return Isolate.run(() => AssetIndex.scan(root));
+  }
+
   Widget _documentTabs() => SizedBox(
     height: 48,
     child: Material(
       color: Theme.of(context).colorScheme.surfaceContainerLow,
-      child: ListView(
-        scrollDirection: Axis.horizontal,
+      child: Row(
         children: [
-          Padding(
-            padding: const EdgeInsets.only(left: 4, top: 4, bottom: 4),
-            child: Material(
-              color: _showExplorer
-                  ? Theme.of(context).colorScheme.secondaryContainer
-                  : Colors.transparent,
-              borderRadius: BorderRadius.circular(6),
-              child: InkWell(
-                key: const Key('project-tab-explorer'),
-                borderRadius: BorderRadius.circular(6),
-                onTap: () => setState(() {
-                  _showExplorer = true;
-                  _open = null;
-                }),
-                child: const Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.grid_view_outlined, size: 16),
-                      SizedBox(width: 7),
-                      Text('Explorer'),
-                    ],
+          Expanded(
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              children: [
+                Padding(
+                  padding: const EdgeInsetsDirectional.only(
+                    start: 4,
+                    top: 4,
+                    bottom: 4,
+                  ),
+                  child: Material(
+                    color: _showExplorer && !_showPackagePages
+                        ? Theme.of(context).colorScheme.secondaryContainer
+                        : Colors.transparent,
+                    borderRadius: BorderRadius.circular(6),
+                    child: InkWell(
+                      key: const Key('project-tab-explorer'),
+                      borderRadius: BorderRadius.circular(6),
+                      onTap: _returnToProjectExplorer,
+                      child: Padding(
+                        padding: EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 8,
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Icons.grid_view_outlined, size: 16),
+                            SizedBox(width: 7),
+                            Text(StudioStrings.t('project.explorer')),
+                          ],
+                        ),
+                      ),
+                    ),
                   ),
                 ),
+                for (final document in _documents)
+                  Padding(
+                    padding: const EdgeInsetsDirectional.only(
+                      start: 4,
+                      top: 4,
+                      bottom: 4,
+                    ),
+                    child: Material(
+                      color: document.path == _open
+                          ? Theme.of(context).colorScheme.secondaryContainer
+                          : Colors.transparent,
+                      borderRadius: BorderRadius.circular(6),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          InkWell(
+                            key: Key('project-tab-${document.path}'),
+                            borderRadius: BorderRadius.circular(6),
+                            onTap: () => _selectDocument(document.path),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 8,
+                              ),
+                              child: Tooltip(
+                                message: document.tabTooltip,
+                                child: ValueListenableBuilder<PlayTestPhase>(
+                                  valueListenable: document.playTestPhase,
+                                  builder: (context, phase, _) =>
+                                      ValueListenableBuilder<bool>(
+                                        valueListenable: document.isDirty,
+                                        builder: (context, dirty, _) => Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Text(document.tabLabel),
+                                            if (phase !=
+                                                PlayTestPhase.idle) ...[
+                                              const SizedBox(width: 7),
+                                              Tooltip(
+                                                message: switch (phase) {
+                                                  PlayTestPhase.starting =>
+                                                    StudioStrings.t(
+                                                      'project.gameStarting',
+                                                    ),
+                                                  PlayTestPhase.running =>
+                                                    StudioStrings.t(
+                                                      'project.gameRunning',
+                                                    ),
+                                                  PlayTestPhase.stopping =>
+                                                    StudioStrings.t(
+                                                      'project.gameStopping',
+                                                    ),
+                                                  PlayTestPhase.stopped =>
+                                                    StudioStrings.t(
+                                                      'project.gameStopped',
+                                                    ),
+                                                  PlayTestPhase.exited =>
+                                                    StudioStrings.t(
+                                                      'project.gameExited',
+                                                    ),
+                                                  PlayTestPhase.failed =>
+                                                    StudioStrings.t(
+                                                      'project.gameFailed',
+                                                    ),
+                                                  PlayTestPhase.idle => '',
+                                                },
+                                                child: Icon(
+                                                  switch (phase) {
+                                                    PlayTestPhase.starting =>
+                                                      Icons.hourglass_top,
+                                                    PlayTestPhase.running =>
+                                                      Icons.play_circle_outline,
+                                                    PlayTestPhase.stopping =>
+                                                      Icons
+                                                          .stop_circle_outlined,
+                                                    PlayTestPhase.stopped =>
+                                                      Icons
+                                                          .stop_circle_outlined,
+                                                    PlayTestPhase.exited =>
+                                                      Icons
+                                                          .check_circle_outline,
+                                                    PlayTestPhase.failed =>
+                                                      Icons.error_outline,
+                                                    PlayTestPhase.idle =>
+                                                      Icons.circle,
+                                                  },
+                                                  key: Key(
+                                                    'project-tab-game-${document.path}',
+                                                  ),
+                                                  size: 14,
+                                                  color: switch (phase) {
+                                                    PlayTestPhase.failed =>
+                                                      Theme.of(
+                                                        context,
+                                                      ).colorScheme.error,
+                                                    PlayTestPhase.stopped =>
+                                                      Theme.of(
+                                                        context,
+                                                      ).colorScheme.tertiary,
+                                                    PlayTestPhase.exited =>
+                                                      Theme.of(context)
+                                                          .colorScheme
+                                                          .onSurfaceVariant,
+                                                    _ => Theme.of(
+                                                      context,
+                                                    ).colorScheme.primary,
+                                                  },
+                                                ),
+                                              ),
+                                            ],
+                                            if (document.externalConflict) ...[
+                                              const SizedBox(width: 7),
+                                              Icon(
+                                                Icons.sync_problem_outlined,
+                                                key: Key(
+                                                  'project-tab-conflict-${document.path}',
+                                                ),
+                                                size: 14,
+                                                color: Theme.of(
+                                                  context,
+                                                ).colorScheme.error,
+                                              ),
+                                            ],
+                                            if (dirty) ...[
+                                              const SizedBox(width: 7),
+                                              Icon(
+                                                Icons.circle,
+                                                size: 8,
+                                                color: Theme.of(
+                                                  context,
+                                                ).colorScheme.error,
+                                              ),
+                                            ],
+                                          ],
+                                        ),
+                                      ),
+                                ),
+                              ),
+                            ),
+                          ),
+                          KeyedSubtree(
+                            key: Key('project-tab-close-${document.path}'),
+                            child: studioUiComponents(context).iconButton(
+                              tooltip: StudioStrings.t('project.closeTab', {
+                                'shortcut': formatShortcut(
+                                  ShortcutMap.current.bindingFor(
+                                    StudioAction.closeDocument,
+                                  ),
+                                ),
+                              }),
+                              onPressed: () => _closeDocument(document.path),
+                              icon: Icons.close,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          if (_documents.isNotEmpty) _openDocumentsMenu(),
+        ],
+      ),
+    ),
+  );
+
+  Widget _openDocumentsMenu() => Padding(
+    padding: const EdgeInsetsDirectional.only(start: 4, end: 8),
+    child: PopupMenuButton<String>(
+      key: const Key('project-open-document-menu'),
+      tooltip: StudioStrings.t('project.openDocuments'),
+      icon: const Icon(Icons.keyboard_arrow_down),
+      onSelected: _selectDocument,
+      itemBuilder: (context) => [
+        for (final document in _documents)
+          PopupMenuItem<String>(
+            value: document.path,
+            height: 58,
+            child: SizedBox(
+              width: 300,
+              child: Row(
+                children: [
+                  Icon(
+                    document.path == _open
+                        ? Icons.radio_button_checked
+                        : Icons.description_outlined,
+                    size: 17,
+                    semanticLabel: document.path == _open
+                        ? StudioStrings.t('project.activeDocument')
+                        : null,
+                    color: document.path == _open
+                        ? Theme.of(context).colorScheme.primary
+                        : Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          document.tabLabel,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        Text(
+                          document.path,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.labelSmall
+                              ?.copyWith(
+                                color: Theme.of(
+                                  context,
+                                ).colorScheme.onSurfaceVariant,
+                              ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (document.externalConflict)
+                    Padding(
+                      padding: const EdgeInsetsDirectional.only(start: 8),
+                      child: Tooltip(
+                        message: StudioStrings.t('project.changedOnDisk'),
+                        child: Icon(
+                          Icons.sync_problem_outlined,
+                          size: 16,
+                          color: Theme.of(context).colorScheme.error,
+                        ),
+                      ),
+                    )
+                  else if (document.isDirty.value)
+                    Padding(
+                      padding: const EdgeInsetsDirectional.only(start: 8),
+                      child: Tooltip(
+                        message: StudioStrings.t('project.unsaved'),
+                        child: Icon(
+                          Icons.circle,
+                          size: 8,
+                          color: Theme.of(context).colorScheme.error,
+                        ),
+                      ),
+                    ),
+                ],
               ),
             ),
           ),
-          for (final document in _documents)
-            Padding(
-              padding: const EdgeInsets.only(left: 4, top: 4, bottom: 4),
-              child: Material(
-                color: document.path == _open
-                    ? Theme.of(context).colorScheme.secondaryContainer
-                    : Colors.transparent,
-                borderRadius: BorderRadius.circular(6),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    InkWell(
-                      key: Key('project-tab-${document.path}'),
-                      borderRadius: BorderRadius.circular(6),
-                      onTap: () => _selectDocument(document.path),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 8,
-                        ),
-                        child: Tooltip(
-                          message: document.tabTooltip,
-                          child: ValueListenableBuilder<PlayTestPhase>(
-                            valueListenable: document.playTestPhase,
-                            builder: (context, phase, _) =>
-                                ValueListenableBuilder<bool>(
-                                  valueListenable: document.isDirty,
-                                  builder: (context, dirty, _) => Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Text(document.tabLabel),
-                                      if (phase != PlayTestPhase.idle) ...[
-                                        const SizedBox(width: 7),
-                                        Tooltip(
-                                          message: switch (phase) {
-                                            PlayTestPhase.starting =>
-                                              'Game is starting',
-                                            PlayTestPhase.running =>
-                                              'Game is running',
-                                            PlayTestPhase.stopping =>
-                                              'Game is stopping',
-                                            PlayTestPhase.stopped =>
-                                              'Game stopped',
-                                            PlayTestPhase.exited =>
-                                              'Game exited',
-                                            PlayTestPhase.failed =>
-                                              'Game failed to start',
-                                            PlayTestPhase.idle => '',
-                                          },
-                                          child: Icon(
-                                            switch (phase) {
-                                              PlayTestPhase.starting =>
-                                                Icons.hourglass_top,
-                                              PlayTestPhase.running =>
-                                                Icons.play_circle_outline,
-                                              PlayTestPhase.stopping =>
-                                                Icons.stop_circle_outlined,
-                                              PlayTestPhase.stopped =>
-                                                Icons.stop_circle_outlined,
-                                              PlayTestPhase.exited =>
-                                                Icons.check_circle_outline,
-                                              PlayTestPhase.failed =>
-                                                Icons.error_outline,
-                                              PlayTestPhase.idle =>
-                                                Icons.circle,
-                                            },
-                                            key: Key(
-                                              'project-tab-game-${document.path}',
-                                            ),
-                                            size: 14,
-                                            color: switch (phase) {
-                                              PlayTestPhase.failed => Theme.of(
-                                                context,
-                                              ).colorScheme.error,
-                                              PlayTestPhase.stopped => Theme.of(
-                                                context,
-                                              ).colorScheme.tertiary,
-                                              PlayTestPhase.exited => Theme.of(
-                                                context,
-                                              ).colorScheme.onSurfaceVariant,
-                                              _ => Theme.of(
-                                                context,
-                                              ).colorScheme.primary,
-                                            },
-                                          ),
-                                        ),
-                                      ],
-                                      if (document.externalConflict) ...[
-                                        const SizedBox(width: 7),
-                                        Icon(
-                                          Icons.sync_problem_outlined,
-                                          key: Key(
-                                            'project-tab-conflict-${document.path}',
-                                          ),
-                                          size: 14,
-                                          color: Theme.of(
-                                            context,
-                                          ).colorScheme.error,
-                                        ),
-                                      ],
-                                      if (dirty) ...[
-                                        const SizedBox(width: 7),
-                                        Icon(
-                                          Icons.circle,
-                                          size: 8,
-                                          color: Theme.of(
-                                            context,
-                                          ).colorScheme.error,
-                                        ),
-                                      ],
-                                    ],
-                                  ),
-                                ),
-                          ),
-                        ),
-                      ),
-                    ),
-                    KeyedSubtree(
-                      key: Key('project-tab-close-${document.path}'),
-                      child: studioUiComponents(context).iconButton(
-                        tooltip: 'Close',
-                        onPressed: () => _closeDocument(document.path),
-                        icon: Icons.close,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-        ],
-      ),
+      ],
     ),
   );
 
@@ -2262,6 +3124,7 @@ class _ProjectScreenState extends State<ProjectScreen> {
         onReturnToExplorer: _returnToProjectExplorer,
         onToggleProjectTree: _toggleLevelProjectTree,
         projectTreeShown: _showLevelProjectTree,
+        showBrand: !_showLevelProjectTree && _open == open && document.isLevel,
         onDirtyChanged: (dirty) => _setDocumentDirty(open, dirty),
         onPlayTestPhaseChanged: (phase) => document.playTestPhase.value = phase,
       );
@@ -2312,6 +3175,12 @@ class _ProjectScreenState extends State<ProjectScreen> {
             _allowDocumentSave(open, hasLocalEdits: hasLocalEdits),
         initialLine: document.jumpLine,
         initialCharacter: document.jumpCharacter,
+        navigationRequests: document.codeNavigation,
+        workspaceTextWriter: document.codeBufferWriter,
+        onRelatedFilesWritten: _syncOpenCodeEditors,
+        canApplyRelatedFile: _canApplyRelatedCodeFile,
+        onOpenLocation: (path, line, character) =>
+            _openDocument(path, jumpLine: line, jumpCharacter: character),
         onDirtyChanged: (dirty) => _setDocumentDirty(open, dirty),
       );
     }
@@ -2347,7 +3216,7 @@ class _ExplorerResizeHandle extends StatelessWidget {
   Widget build(BuildContext context) => SizedBox(
     width: 8,
     child: Semantics(
-      label: 'Resize Project Explorer',
+      label: StudioStrings.t('project.resizeExplorer'),
       child: MouseRegion(
         cursor: SystemMouseCursors.resizeColumn,
         child: GestureDetector(
@@ -2374,14 +3243,14 @@ class _FilterBar extends StatelessWidget {
 
   const _FilterBar({required this.selected, required this.onChanged});
 
-  static const _labels = {
-    FileKind.all: 'All',
-    FileKind.code: 'Code',
-    FileKind.level: 'Levels',
-    FileKind.graph: 'Graphs',
-    FileKind.image: 'Images',
-    FileKind.data: 'Data',
-    FileKind.other: 'Other',
+  static const _labelKeys = {
+    FileKind.all: 'project.filter.all',
+    FileKind.code: 'project.filter.code',
+    FileKind.level: 'project.filter.levels',
+    FileKind.graph: 'project.filter.graphs',
+    FileKind.image: 'project.filter.images',
+    FileKind.data: 'project.filter.data',
+    FileKind.other: 'project.filter.other',
   };
 
   @override
@@ -2392,10 +3261,10 @@ class _FilterBar extends StatelessWidget {
         spacing: 4,
         runSpacing: 4,
         children: [
-          for (final entry in _labels.entries)
+          for (final entry in _labelKeys.entries)
             ChoiceChip(
               key: Key('filter-${entry.key.name}'),
-              label: Text(entry.value),
+              label: Text(StudioStrings.t(entry.value)),
               selected: selected == entry.key,
               onSelected: (_) => onChanged(entry.key),
             ),

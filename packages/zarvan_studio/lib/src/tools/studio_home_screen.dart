@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../prefs/strings.dart';
 import '../project/project_open_screen.dart';
 import 'asset_viewer_screen.dart';
 import 'database_editor_screen.dart';
@@ -58,36 +59,45 @@ class _StudioHomeScreenState extends State<StudioHomeScreen> {
   Future<void> _showTools() async {
     final tool = await showDialog<String>(
       context: context,
-      builder: (context) => SimpleDialog(
-        title: const Text('Other Studio tools'),
-        children: [
-          SimpleDialogOption(
-            onPressed: () => Navigator.pop(context, 'assets'),
-            child: ListTile(
-              leading: Image.asset(
-                'assets/branding/asset_viewer_icon.png',
-                width: 36,
-                height: 36,
-                fit: BoxFit.cover,
+      builder: (context) => Directionality(
+        textDirection: StudioStrings.isRtl
+            ? TextDirection.rtl
+            : TextDirection.ltr,
+        child: SimpleDialog(
+          title: Text(StudioStrings.t('studio_home.tools_title')),
+          children: [
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, 'assets'),
+              child: ListTile(
+                leading: Image.asset(
+                  'assets/branding/asset_viewer_icon.png',
+                  width: 36,
+                  height: 36,
+                  fit: BoxFit.cover,
+                ),
+                title: Text(StudioStrings.t('studio_home.asset_viewer')),
+                subtitle: Text(
+                  StudioStrings.t('studio_home.asset_viewer_help'),
+                ),
               ),
-              title: Text('Asset Viewer'),
-              subtitle: Text('Inspect .zarvanasset packs'),
             ),
-          ),
-          SimpleDialogOption(
-            onPressed: () => Navigator.pop(context, 'database'),
-            child: ListTile(
-              leading: Image.asset(
-                'assets/branding/database_editor_icon.png',
-                width: 36,
-                height: 36,
-                fit: BoxFit.cover,
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, 'database'),
+              child: ListTile(
+                leading: Image.asset(
+                  'assets/branding/database_editor_icon.png',
+                  width: 36,
+                  height: 36,
+                  fit: BoxFit.cover,
+                ),
+                title: Text(StudioStrings.t('studio_home.database_editor')),
+                subtitle: Text(
+                  StudioStrings.t('studio_home.database_editor_help'),
+                ),
               ),
-              title: Text('Database Editor'),
-              subtitle: Text('Browse and edit JSON snapshots'),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
     if (!mounted) return;

@@ -7,76 +7,172 @@ import 'package:zarvan_core/zarvan_core.dart' show Level, LevelDocument;
 import 'package:zarvan_ui/zarvan_ui.dart';
 
 import '../level/level_geometry.dart';
+import '../prefs/strings.dart';
 import 'studio_project.dart';
 
 /// Project landing workspace shown after opening a game, before any document is
 /// sent to its editor.
-class ProjectExplorer extends StatelessWidget {
+class ProjectExplorer extends StatefulWidget {
   const ProjectExplorer({
     super.key,
     required this.project,
     required this.levelPaths,
+    this.refreshKey = 0,
     this.query = '',
     required this.selectedLevel,
     required this.onSelectLevel,
     required this.onOpenLevel,
     required this.onDuplicateLevel,
+    required this.onCreateLevel,
+    required this.onOpenFile,
+    required this.onOpenEngineWorkspace,
     required this.onOpenFolder,
   });
 
   final StudioProject project;
   final List<String> levelPaths;
+  final int refreshKey;
   final String query;
   final String? selectedLevel;
   final ValueChanged<String> onSelectLevel;
   final ValueChanged<String> onOpenLevel;
   final ValueChanged<String> onDuplicateLevel;
+  final VoidCallback onCreateLevel;
+  final ValueChanged<String> onOpenFile;
+  final VoidCallback onOpenEngineWorkspace;
   final ValueChanged<String> onOpenFolder;
 
   @override
+  State<ProjectExplorer> createState() => _ProjectExplorerState();
+}
+
+class _ProjectExplorerState extends State<ProjectExplorer> {
+  late Future<_ProjectOverview> _overview;
+  late String _loadedRoot;
+  List<String> _loadedPaths = const [];
+
+  @override
+  void initState() {
+    super.initState();
+    _loadOverview();
+  }
+
+  @override
+  void didUpdateWidget(covariant ProjectExplorer oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.project.root != widget.project.root ||
+        oldWidget.refreshKey != widget.refreshKey ||
+        !_samePaths(oldWidget.levelPaths, widget.levelPaths)) {
+      _loadOverview();
+    }
+  }
+
+  bool _samePaths(List<String> first, List<String> second) {
+    if (first.length != second.length) return false;
+    for (var index = 0; index < first.length; index++) {
+      if (first[index] != second[index]) return false;
+    }
+    return true;
+  }
+
+  void _loadOverview() {
+    _loadedRoot = widget.project.root;
+    _loadedPaths = List<String>.of(widget.levelPaths);
+    _overview = _ProjectOverview.read(_loadedRoot, _loadedPaths);
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final needle = query.trim().toLowerCase();
-    final levels = [
-      for (final path in levelPaths)
-        if (needle.isEmpty || path.toLowerCase().contains(needle))
-          ?_ProjectLevel.read(project.root, path),
-    ];
-    final selected = levels.where((level) => level.path == selectedLevel);
-    final current = selected.isNotEmpty
-        ? selected.first
-        : levels.isNotEmpty
-        ? levels.first
-        : null;
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final showInspector = constraints.maxWidth >= 700;
-        return Row(
-          children: [
-            Expanded(
-              child: _ExplorerMain(
-                project: project,
-                levels: levels,
-                hasLevels: levelPaths.isNotEmpty,
-                query: needle,
-                selectedPath: current?.path,
-                onSelectLevel: onSelectLevel,
-                onOpenLevel: onOpenLevel,
-                onOpenFolder: onOpenFolder,
+    final needle = widget.query.trim().toLowerCase();
+    return FutureBuilder<_ProjectOverview>(
+      future: _overview,
+      builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return Center(
+            child: context.zarvanUi.emptyState(
+              icon: Icons.folder_off_outlined,
+              title: StudioStrings.t('explorer.loadFailed'),
+              description: '${snapshot.error}',
+              actionLabel: StudioStrings.t('common.retry'),
+              onAction: () => setState(_loadOverview),
+            ),
+          );
+        }
+        final overview = snapshot.data;
+        if (overview == null) {
+          return Center(
+            child: SizedBox(
+              width: 260,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const LinearProgressIndicator(minHeight: 2),
+                  const SizedBox(height: 12),
+                  Text(StudioStrings.t('explorer.loading')),
+                ],
               ),
             ),
-            if (showInspector) ...[
-              VerticalDivider(width: 1, color: Theme.of(context).dividerColor),
-              SizedBox(
-                width: 258,
-                child: _LevelDetails(
-                  level: current,
-                  onDuplicate: current == null
-                      ? null
-                      : () => onDuplicateLevel(current.path),
+          );
+        }
+        final levels = [
+          for (final level in overview.levels)
+            if (needle.isEmpty || level.path.toLowerCase().contains(needle))
+              level,
+        ];
+        final current =
+            levels
+                .where((level) => level.path == widget.selectedLevel)
+                .firstOrNull ??
+            levels.firstOrNull;
+        return LayoutBuilder(
+          builder: (context, constraints) {
+            final showInspector = constraints.maxWidth >= 700;
+            return Row(
+              children: [
+                Expanded(
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 1320),
+                      child: _ExplorerMain(
+                        projectName: overview.name,
+                        projectSubtitleKey: overview.subtitleKey,
+                        has2dAssets: overview.hasLevelsDirectory,
+                        isIdleProject: overview.isIdleProject,
+                        configurationPath: overview.configurationPath,
+                        updatedAt: overview.updatedAt,
+                        folders: overview.folders,
+                        levels: levels,
+                        hasLevels: _loadedPaths.isNotEmpty,
+                        query: needle,
+                        selectedPath: current?.path,
+                        onSelectLevel: widget.onSelectLevel,
+                        onOpenLevel: widget.onOpenLevel,
+                        onCreateLevel: widget.onCreateLevel,
+                        onOpenFile: widget.onOpenFile,
+                        onOpenEngineWorkspace: widget.onOpenEngineWorkspace,
+                        onOpenFolder: widget.onOpenFolder,
+                      ),
+                    ),
+                  ),
                 ),
-              ),
-            ],
-          ],
+                if (showInspector && !overview.isIdleProject) ...[
+                  VerticalDivider(
+                    width: 1,
+                    color: Theme.of(context).dividerColor,
+                  ),
+                  SizedBox(
+                    width: 258,
+                    child: _LevelDetails(
+                      level: current,
+                      onDuplicate: current == null
+                          ? null
+                          : () => widget.onDuplicateLevel(current.path),
+                    ),
+                  ),
+                ],
+              ],
+            );
+          },
         );
       },
     );
@@ -85,150 +181,211 @@ class ProjectExplorer extends StatelessWidget {
 
 class _ExplorerMain extends StatelessWidget {
   const _ExplorerMain({
-    required this.project,
+    required this.projectName,
+    required this.projectSubtitleKey,
+    required this.has2dAssets,
+    required this.isIdleProject,
+    required this.configurationPath,
+    required this.updatedAt,
+    required this.folders,
     required this.levels,
     required this.hasLevels,
     required this.query,
     required this.selectedPath,
     required this.onSelectLevel,
     required this.onOpenLevel,
+    required this.onCreateLevel,
+    required this.onOpenFile,
+    required this.onOpenEngineWorkspace,
     required this.onOpenFolder,
   });
 
-  final StudioProject project;
+  final String projectName;
+  final String projectSubtitleKey;
+  final bool has2dAssets;
+  final bool isIdleProject;
+  final String? configurationPath;
+  final DateTime updatedAt;
+  final List<_ProjectFolder> folders;
   final List<_ProjectLevel> levels;
   final bool hasLevels;
   final String query;
   final String? selectedPath;
   final ValueChanged<String> onSelectLevel;
   final ValueChanged<String> onOpenLevel;
+  final VoidCallback onCreateLevel;
+  final ValueChanged<String> onOpenFile;
+  final VoidCallback onOpenEngineWorkspace;
   final ValueChanged<String> onOpenFolder;
 
   @override
-  Widget build(BuildContext context) {
-    final accent = Theme.of(context).colorScheme.primary;
-    return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(24, 22, 24, 24),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            _projectName(project.root),
-            key: const Key('explorer-project-title'),
-            style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-              fontWeight: FontWeight.w800,
-              letterSpacing: -.5,
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      final accent = Theme.of(context).colorScheme.primary;
+      final columns = constraints.maxWidth >= 1080
+          ? 4
+          : constraints.maxWidth >= 760
+          ? 3
+          : constraints.maxWidth >= 440
+          ? 2
+          : 1;
+      return CustomScrollView(
+        key: const Key('explorer-scroll'),
+        slivers: [
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(20, 18, 20, 0),
+            sliver: SliverList(
+              delegate: SliverChildListDelegate([
+                Text(
+                  projectName,
+                  key: const Key('explorer-project-title'),
+                  style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -.5,
+                  ),
+                ),
+                const SizedBox(height: 5),
+                Text(
+                  StudioStrings.t(projectSubtitleKey),
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  children: [
+                    _MetaChip(
+                      icon: Icons.videogame_asset_outlined,
+                      label: StudioStrings.t('explorer.gameProject'),
+                    ),
+                    if (has2dAssets)
+                      _MetaChip(
+                        icon: Icons.grid_view_outlined,
+                        label: StudioStrings.t('explorer.twoD'),
+                      ),
+                    _MetaChip(
+                      icon: Icons.schedule_outlined,
+                      label: StudioStrings.t('explorer.updatedAt', {
+                        'time': _relativeTime(context, updatedAt),
+                      }),
+                    ),
+                  ],
+                ),
+                if (isIdleProject && configurationPath != null) ...[
+                  const SizedBox(height: 18),
+                  _IdleProjectSetup(
+                    configurationPath: configurationPath!,
+                    onOpenConfiguration: onOpenFile,
+                    onOpenEngineWorkspace: onOpenEngineWorkspace,
+                  ),
+                ],
+                if (!isIdleProject || levels.isNotEmpty) ...[
+                  const SizedBox(height: 18),
+                  Row(
+                    children: [
+                      Icon(Icons.layers_outlined, color: accent, size: 20),
+                      const SizedBox(width: 9),
+                      Text(
+                        StudioStrings.t('explorer.levels'),
+                        style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        '${levels.length}',
+                        style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                ],
+              ]),
             ),
           ),
-          const SizedBox(height: 5),
-          Text(
-            _projectSubtitle(project.root),
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
-            ),
-          ),
-          const SizedBox(height: 14),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              _MetaChip(
-                icon: Icons.videogame_asset_outlined,
-                label: 'ZARVAN game project',
-              ),
-              if (Directory(
-                p.join(project.root, 'assets', 'levels'),
-              ).existsSync())
-                _MetaChip(icon: Icons.grid_view_outlined, label: '2D'),
-              _MetaChip(
-                icon: Icons.schedule_outlined,
-                label:
-                    'Updated ${_relativeTime(_latestModified(project.root, levels))}',
-              ),
-            ],
-          ),
-          const SizedBox(height: 28),
-          Row(
-            children: [
-              Icon(Icons.layers_outlined, color: accent, size: 20),
-              const SizedBox(width: 9),
-              Text(
-                'Levels',
-                style: Theme.of(
-                  context,
-                ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
-              ),
-              const SizedBox(width: 8),
-              Text(
-                '${levels.length}',
-                style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+          if (isIdleProject && levels.isEmpty)
+            const SliverToBoxAdapter(child: SizedBox(height: 8))
+          else if (levels.isEmpty && query.isNotEmpty && hasLevels)
+            SliverPadding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              sliver: SliverToBoxAdapter(
+                child: context.zarvanUi.surface(
+                  padding: const EdgeInsets.all(14),
+                  child: SizedBox(
+                    height: 72,
+                    child: Center(
+                      child: Text(
+                        StudioStrings.t('explorer.noLevelMatches', {
+                          'query': query,
+                        }),
+                        textAlign: TextAlign.center,
+                      ),
+                    ),
+                  ),
                 ),
               ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          if (levels.isEmpty && query.isNotEmpty && hasLevels)
-            Container(
-              height: 112,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.surfaceContainerLow,
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: Theme.of(context).dividerColor),
-              ),
-              child: Text('No levels match "$query".'),
             )
           else if (levels.isEmpty)
-            const _EmptyLevels()
+            SliverPadding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              sliver: SliverToBoxAdapter(
+                child: _EmptyLevels(
+                  onCreateLevel: onCreateLevel,
+                  configurationPath: configurationPath,
+                  onOpenConfiguration: onOpenFile,
+                ),
+              ),
+            )
           else
-            LayoutBuilder(
-              builder: (context, constraints) {
-                final columns = constraints.maxWidth >= 760
-                    ? 3
-                    : constraints.maxWidth >= 440
-                    ? 2
-                    : 1;
-                return GridView.builder(
-                  key: const Key('explorer-levels'),
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  itemCount: levels.length,
-                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: columns,
-                    crossAxisSpacing: 12,
-                    mainAxisSpacing: 12,
-                    mainAxisExtent: 180,
-                  ),
-                  itemBuilder: (context, index) => _LevelCard(
+            SliverPadding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              sliver: SliverGrid(
+                key: const Key('explorer-levels'),
+                delegate: SliverChildBuilderDelegate(
+                  (context, index) => _LevelCard(
                     level: levels[index],
                     selected: levels[index].path == selectedPath,
                     onSelect: () => onSelectLevel(levels[index].path),
                     onOpen: () => onOpenLevel(levels[index].path),
                   ),
-                );
-              },
+                  childCount: levels.length,
+                ),
+                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: columns,
+                  crossAxisSpacing: 10,
+                  mainAxisSpacing: 10,
+                  mainAxisExtent: 148,
+                ),
+              ),
             ),
-          const SizedBox(height: 14),
-          ExpansionTile(
-            key: const Key('explorer-project-files'),
-            tilePadding: EdgeInsets.zero,
-            childrenPadding: const EdgeInsets.only(bottom: 8),
-            leading: Icon(Icons.folder_outlined, color: accent, size: 20),
-            title: Text(
-              'Project files',
-              style: Theme.of(
-                context,
-              ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+            sliver: SliverToBoxAdapter(
+              child: ExpansionTile(
+                key: const Key('explorer-project-files'),
+                tilePadding: EdgeInsets.zero,
+                childrenPadding: const EdgeInsets.only(bottom: 8),
+                leading: Icon(Icons.folder_outlined, color: accent, size: 20),
+                title: Text(
+                  StudioStrings.t('explorer.projectFiles'),
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                children: [
+                  _ProjectFolders(folders: folders, onOpenFolder: onOpenFolder),
+                ],
+              ),
             ),
-            children: [
-              _ProjectFolders(root: project.root, onOpenFolder: onOpenFolder),
-            ],
           ),
         ],
-      ),
-    );
-  }
+      );
+    },
+  );
 }
 
 class _LevelCard extends StatelessWidget {
@@ -246,75 +403,36 @@ class _LevelCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final borderColor = selected
-        ? theme.colorScheme.primary
-        : theme.dividerColor;
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        key: Key('explorer-level-${level.path}'),
-        borderRadius: BorderRadius.circular(10),
-        onTap: onSelect,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 140),
-          decoration: BoxDecoration(
-            color: theme.colorScheme.surfaceContainerLow,
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: borderColor, width: selected ? 2 : 1),
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Expanded(
-                child: CustomPaint(
-                  painter: _LevelPreviewPainter(level.geometry),
-                  child: const SizedBox.expand(),
+    return KeyedSubtree(
+      key: Key('explorer-level-${level.path}'),
+      child: context.zarvanUi.previewCard(
+        preview: Stack(
+          fit: StackFit.expand,
+          children: [
+            CustomPaint(
+              painter: _LevelPreviewPainter(level.geometry),
+              child: const SizedBox.expand(),
+            ),
+            PositionedDirectional(
+              end: 6,
+              bottom: 6,
+              child: KeyedSubtree(
+                key: Key('explorer-open-${level.path}'),
+                child: context.zarvanUi.button(
+                  variant: ZarvanActionVariant.secondary,
+                  size: ZarvanActionSize.compact,
+                  icon: Icons.open_in_new,
+                  onPressed: onOpen,
+                  child: Text(StudioStrings.t('explorer.openLevel')),
                 ),
               ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(12, 8, 12, 5),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        level.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
-                    Text(
-                      level.mapSize,
-                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
-                child: SizedBox(
-                  height: 40,
-                  child: KeyedSubtree(
-                    key: Key('explorer-open-${level.path}'),
-                    child: context.zarvanUi.button(
-                      variant: ZarvanActionVariant.secondary,
-                      size: ZarvanActionSize.compact,
-                      icon: Icons.open_in_new,
-                      onPressed: onOpen,
-                      child: const Text('Open level'),
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
+        title: level.name,
+        subtitle: level.mapSizeFor(context),
+        selected: selected,
+        onPressed: onSelect,
       ),
     );
   }
@@ -333,7 +451,7 @@ class _LevelDetails extends StatelessWidget {
     if (level == null) {
       return Center(
         child: Text(
-          'Select a level to see its details.',
+          StudioStrings.t('explorer.selectLevel'),
           textAlign: TextAlign.center,
           style: TextStyle(
             color: Theme.of(context).colorScheme.onSurfaceVariant,
@@ -373,19 +491,31 @@ class _LevelDetails extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(height: 18),
-          _DetailRow(icon: Icons.folder_outlined, text: level.path),
-          const SizedBox(height: 12),
-          _DetailRow(icon: Icons.grid_view_outlined, text: level.mapSize),
-          const SizedBox(height: 12),
-          _DetailRow(
-            icon: Icons.widgets_outlined,
-            text: '${level.entityCount} entities',
+          const SizedBox(height: 16),
+          context.zarvanUi.metadataRow(
+            ZarvanMetadataItem(
+              label: StudioStrings.t('explorer.detail.path'),
+              value: level.path,
+              selectable: true,
+            ),
           ),
-          const SizedBox(height: 12),
-          _DetailRow(
-            icon: Icons.schedule_outlined,
-            text: 'Modified ${_relativeTime(level.modified)}',
+          context.zarvanUi.metadataRow(
+            ZarvanMetadataItem(
+              label: StudioStrings.t('explorer.detail.size'),
+              value: level.mapSizeFor(context),
+            ),
+          ),
+          context.zarvanUi.metadataRow(
+            ZarvanMetadataItem(
+              label: StudioStrings.t('explorer.detail.entities'),
+              value: '${level.entityCount}',
+            ),
+          ),
+          context.zarvanUi.metadataRow(
+            ZarvanMetadataItem(
+              label: StudioStrings.t('explorer.detail.modified'),
+              value: _relativeTime(context, level.modified),
+            ),
           ),
           const Spacer(),
           KeyedSubtree(
@@ -394,7 +524,7 @@ class _LevelDetails extends StatelessWidget {
               variant: ZarvanActionVariant.secondary,
               icon: Icons.copy_outlined,
               onPressed: onDuplicate,
-              child: const Text('Duplicate level'),
+              child: Text(StudioStrings.t('explorer.duplicateLevel')),
             ),
           ),
         ],
@@ -404,25 +534,16 @@ class _LevelDetails extends StatelessWidget {
 }
 
 class _ProjectFolders extends StatelessWidget {
-  const _ProjectFolders({required this.root, required this.onOpenFolder});
+  const _ProjectFolders({
+    required this.folders,
+    required this.onOpenFolder,
+  });
 
-  final String root;
+  final List<_ProjectFolder> folders;
   final ValueChanged<String> onOpenFolder;
-
-  static const _folders = [
-    ('Assets', 'assets', Icons.folder_outlined),
-    ('Scripts', 'lib', Icons.code_outlined),
-    ('Graphs', 'graphs', Icons.account_tree_outlined),
-    ('Prefabs', 'prefabs', Icons.widgets_outlined),
-    ('Tests', 'test', Icons.science_outlined),
-  ];
 
   @override
   Widget build(BuildContext context) {
-    final rows = [
-      for (final folder in _folders)
-        if (Directory(p.join(root, folder.$2)).existsSync()) folder,
-    ];
     final theme = Theme.of(context);
     return ClipRRect(
       borderRadius: BorderRadius.circular(7),
@@ -430,19 +551,26 @@ class _ProjectFolders extends StatelessWidget {
         padding: EdgeInsets.zero,
         child: Column(
           children: [
-            for (final row in rows)
+            for (final row in folders)
               KeyedSubtree(
-                key: Key('explorer-folder-${row.$2}'),
+                key: Key('explorer-folder-${row.path}'),
                 child: context.zarvanUi.listRow(
                   leading: Icon(
-                    row.$3,
+                    row.icon,
                     color: theme.colorScheme.primary,
                     size: 19,
                   ),
-                  title: row.$1,
-                  subtitle: '${_fileCount(p.join(root, row.$2))} items',
-                  trailing: const Icon(Icons.chevron_right, size: 18),
-                  onPressed: () => onOpenFolder(row.$2),
+                  title: StudioStrings.t(row.labelKey),
+                  subtitle: StudioStrings.t('explorer.itemCount', {
+                    'count': row.itemCount,
+                  }),
+                  trailing: Icon(
+                    StudioStrings.isRtl
+                        ? Icons.chevron_left
+                        : Icons.chevron_right,
+                    size: 18,
+                  ),
+                  onPressed: () => onOpenFolder(row.path),
                 ),
               ),
           ],
@@ -453,43 +581,184 @@ class _ProjectFolders extends StatelessWidget {
 }
 
 class _EmptyLevels extends StatelessWidget {
-  const _EmptyLevels();
+  const _EmptyLevels({
+    required this.onCreateLevel,
+    required this.configurationPath,
+    required this.onOpenConfiguration,
+  });
+
+  final VoidCallback onCreateLevel;
+  final String? configurationPath;
+  final ValueChanged<String> onOpenConfiguration;
 
   @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.all(22),
-    decoration: BoxDecoration(
-      color: Theme.of(context).colorScheme.surfaceContainerLow,
-      border: Border.all(color: Theme.of(context).dividerColor),
-      borderRadius: BorderRadius.circular(8),
-    ),
-    child: Row(
-      children: [
-        Icon(
-          Icons.layers_clear_outlined,
-          size: 30,
-          color: Theme.of(context).colorScheme.primary,
-        ),
-        const SizedBox(width: 14),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'No levels yet',
-                style: Theme.of(context).textTheme.titleSmall,
-              ),
-              const SizedBox(height: 4),
-              Text(
-                'Create a level to start building your game.',
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
-              ),
-            ],
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      final compact = constraints.maxWidth < 520;
+      final message = Row(
+        children: [
+          Icon(
+            Icons.layers_clear_outlined,
+            size: 28,
+            color: Theme.of(context).colorScheme.primary,
           ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  StudioStrings.t('explorer.noLevels'),
+                  style: Theme.of(context).textTheme.titleSmall,
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  StudioStrings.t('explorer.createLevelHelp'),
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      );
+      final createButton = KeyedSubtree(
+        key: const Key('explorer-create-first-level'),
+        child: context.zarvanUi.button(
+          variant: ZarvanActionVariant.primary,
+          icon: Icons.add,
+          onPressed: onCreateLevel,
+          child: Text(StudioStrings.t('project.createLevel')),
         ),
-      ],
+      );
+      final actions = Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        alignment: WrapAlignment.end,
+        children: [
+          if (configurationPath case final path?)
+            context.zarvanUi.button(
+              variant: ZarvanActionVariant.secondary,
+              icon: Icons.settings_outlined,
+              onPressed: () => onOpenConfiguration(path),
+              child: Text(StudioStrings.t('explorer.openGameConfig')),
+            ),
+          createButton,
+        ],
+      );
+
+      return context.zarvanUi.surface(
+        padding: const EdgeInsets.all(18),
+        child: compact
+            ? Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  message,
+                  const SizedBox(height: 14),
+                  Align(
+                    alignment: AlignmentDirectional.centerEnd,
+                    child: actions,
+                  ),
+                ],
+              )
+            : Row(
+                children: [
+                  Expanded(child: message),
+                  const SizedBox(width: 12),
+                  actions,
+                ],
+              ),
+      );
+    },
+  );
+}
+
+class _IdleProjectSetup extends StatelessWidget {
+  const _IdleProjectSetup({
+    required this.configurationPath,
+    required this.onOpenConfiguration,
+    required this.onOpenEngineWorkspace,
+  });
+
+  final String configurationPath;
+  final ValueChanged<String> onOpenConfiguration;
+  final VoidCallback onOpenEngineWorkspace;
+
+  @override
+  Widget build(BuildContext context) => KeyedSubtree(
+    key: const Key('explorer-idle-setup'),
+    child: context.zarvanUi.surface(
+      padding: const EdgeInsets.all(18),
+      child: LayoutBuilder(
+      builder: (context, constraints) {
+        final compact = constraints.maxWidth < 620;
+        final summary = Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(
+              Icons.trending_up_outlined,
+              size: 26,
+              color: Theme.of(context).colorScheme.primary,
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    StudioStrings.t('explorer.idleSetupTitle'),
+                    style: Theme.of(context).textTheme.titleSmall,
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    StudioStrings.t('explorer.idleSetupDescription'),
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        );
+        final actions = Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          alignment: WrapAlignment.end,
+          children: [
+            context.zarvanUi.button(
+              variant: ZarvanActionVariant.primary,
+              icon: Icons.data_object,
+              onPressed: () => onOpenConfiguration(configurationPath),
+              child: Text(StudioStrings.t('explorer.openIdleData')),
+            ),
+            context.zarvanUi.button(
+              variant: ZarvanActionVariant.quiet,
+              icon: Icons.memory_outlined,
+              onPressed: onOpenEngineWorkspace,
+              child: Text(StudioStrings.t('project.engineWorkspace')),
+            ),
+          ],
+        );
+        return compact
+            ? Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  summary,
+                  const SizedBox(height: 14),
+                  actions,
+                ],
+              )
+            : Row(
+                children: [
+                  Expanded(child: summary),
+                  const SizedBox(width: 16),
+                  actions,
+                ],
+              );
+      },
+      ),
     ),
   );
 }
@@ -501,54 +770,8 @@ class _MetaChip extends StatelessWidget {
   final String label;
 
   @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-    decoration: BoxDecoration(
-      color: Theme.of(context).colorScheme.surfaceContainerLow,
-      borderRadius: BorderRadius.circular(7),
-      border: Border.all(color: Theme.of(context).dividerColor),
-    ),
-    child: Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(
-          icon,
-          size: 14,
-          color: Theme.of(context).colorScheme.onSurfaceVariant,
-        ),
-        const SizedBox(width: 6),
-        Text(label, style: Theme.of(context).textTheme.labelSmall),
-      ],
-    ),
-  );
-}
-
-class _DetailRow extends StatelessWidget {
-  const _DetailRow({required this.icon, required this.text});
-
-  final IconData icon;
-  final String text;
-
-  @override
-  Widget build(BuildContext context) => Row(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Icon(
-        icon,
-        size: 17,
-        color: Theme.of(context).colorScheme.onSurfaceVariant,
-      ),
-      const SizedBox(width: 9),
-      Expanded(
-        child: Text(
-          text,
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-          style: Theme.of(context).textTheme.bodySmall,
-        ),
-      ),
-    ],
-  );
+  Widget build(BuildContext context) =>
+      context.zarvanUi.badge(label: label, icon: icon);
 }
 
 class _ProjectLevel {
@@ -566,24 +789,197 @@ class _ProjectLevel {
 
   String get name => p.basenameWithoutExtension(path);
 
-  String get mapSize {
+  String mapSizeFor(BuildContext context) {
     final map = geometry?.tileMap;
     return map == null
-        ? '$entityCount entities'
-        : '${map.cols} × ${map.rows} tiles';
+        ? StudioStrings.t('explorer.entityCount', {'count': entityCount})
+        : StudioStrings.t('explorer.tileDimensions', {
+            'cols': map.cols,
+            'rows': map.rows,
+          });
   }
 
-  static _ProjectLevel? read(String root, String path) {
+  static Future<_ProjectLevel?> read(String root, String path) async {
     try {
       final file = File(p.join(root, path));
-      final decoded = jsonDecode(file.readAsStringSync());
+      final decoded = jsonDecode(await file.readAsString());
       if (decoded is! Map || !Level.looksLikeDocument(decoded)) return null;
       final document = LevelDocument.fromJson(decoded.cast<String, dynamic>());
       return _ProjectLevel(
         path: path,
-        modified: file.statSync().modified,
+        modified: await file.lastModified(),
         entityCount: document.entities.length,
         geometry: LevelGeometry.of(document),
+      );
+    } on Object {
+      return null;
+    }
+  }
+}
+
+class _ProjectOverview {
+  const _ProjectOverview({
+    required this.name,
+    required this.subtitleKey,
+    required this.hasLevelsDirectory,
+    required this.isIdleProject,
+    required this.configurationPath,
+    required this.updatedAt,
+    required this.levels,
+    required this.folders,
+  });
+
+  final String name;
+  final String subtitleKey;
+  final bool hasLevelsDirectory;
+  final bool isIdleProject;
+  final String? configurationPath;
+  final DateTime updatedAt;
+  final List<_ProjectLevel> levels;
+  final List<_ProjectFolder> folders;
+
+  static Future<_ProjectOverview> read(String root, List<String> paths) async {
+    final loadedLevels = await Future.wait(
+      paths.map((path) => _ProjectLevel.read(root, path)),
+    );
+    final levels = loadedLevels.whereType<_ProjectLevel>().toList();
+    final levelsDirectoryExists = await _directoryExists(
+      p.join(root, 'assets', 'levels'),
+    );
+    final idleGameExists = await _fileExists(
+      p.join(root, 'assets', 'idle_game.json'),
+    );
+    final gameConfigExists = await _fileExists(
+      p.join(root, 'assets', 'game_config.json'),
+    );
+    final folders = (await Future.wait(
+      _ProjectFolder.definitions.map((definition) {
+        return _ProjectFolder.read(root, definition);
+      }),
+    )).whereType<_ProjectFolder>().toList();
+
+    var name = p.basename(root);
+    final pubspec = File(p.join(root, 'pubspec.yaml'));
+    try {
+      final source = await pubspec.readAsString();
+      final match = RegExp(
+        r'^name:\s*([^\s#]+)',
+        multiLine: true,
+      ).firstMatch(source);
+      if (match != null) name = match.group(1)!.replaceAll('_', ' ');
+    } on Object {
+      // The directory name remains a useful label when pubspec is missing.
+    }
+
+    var updatedAt = DateTime.fromMillisecondsSinceEpoch(0);
+    if (levels.isNotEmpty) {
+      updatedAt = levels
+          .map((level) => level.modified)
+          .reduce((first, second) => first.isAfter(second) ? first : second);
+    } else {
+      try {
+        updatedAt = await pubspec.lastModified();
+      } on Object {
+        // Keep the explicit unknown date if the manifest is unavailable.
+      }
+    }
+
+    return _ProjectOverview(
+      name: name,
+      subtitleKey: levelsDirectoryExists
+          ? 'explorer.subtitle.platformer'
+          : idleGameExists
+          ? 'explorer.subtitle.idle'
+          : gameConfigExists
+          ? 'explorer.subtitle.strategy'
+          : 'explorer.subtitle.game',
+      hasLevelsDirectory: levelsDirectoryExists,
+      isIdleProject: idleGameExists,
+      configurationPath: idleGameExists
+          ? 'assets/idle_game.json'
+          : gameConfigExists
+          ? 'assets/game_config.json'
+          : null,
+      updatedAt: updatedAt,
+      levels: levels,
+      folders: folders,
+    );
+  }
+
+  static Future<bool> _directoryExists(String path) async {
+    try {
+      return await Directory(path).exists();
+    } on Object {
+      return false;
+    }
+  }
+
+  static Future<bool> _fileExists(String path) async {
+    try {
+      return await File(path).exists();
+    } on Object {
+      return false;
+    }
+  }
+}
+
+class _ProjectFolderDefinition {
+  const _ProjectFolderDefinition(this.labelKey, this.path, this.icon);
+
+  final String labelKey;
+  final String path;
+  final IconData icon;
+}
+
+class _ProjectFolder {
+  const _ProjectFolder({
+    required this.labelKey,
+    required this.path,
+    required this.icon,
+    required this.itemCount,
+  });
+
+  final String labelKey;
+  final String path;
+  final IconData icon;
+  final int itemCount;
+
+  static const definitions = [
+    _ProjectFolderDefinition(
+      'explorer.folder.assets',
+      'assets',
+      Icons.folder_outlined,
+    ),
+    _ProjectFolderDefinition('explorer.folder.scripts', 'lib', Icons.code_outlined),
+    _ProjectFolderDefinition(
+      'explorer.folder.graphs',
+      'graphs',
+      Icons.account_tree_outlined,
+    ),
+    _ProjectFolderDefinition(
+      'explorer.folder.prefabs',
+      'prefabs',
+      Icons.widgets_outlined,
+    ),
+    _ProjectFolderDefinition('explorer.folder.tests', 'test', Icons.science_outlined),
+  ];
+
+  static Future<_ProjectFolder?> read(
+    String root,
+    _ProjectFolderDefinition definition,
+  ) async {
+    final directory = Directory(p.join(root, definition.path));
+    try {
+      if (!await directory.exists()) return null;
+      var itemCount = 0;
+      await for (final _ in directory.list(followLinks: false)) {
+        itemCount++;
+      }
+      return _ProjectFolder(
+        labelKey: definition.labelKey,
+        path: definition.path,
+        icon: definition.icon,
+        itemCount: itemCount,
       );
     } on Object {
       return null;
@@ -677,60 +1073,22 @@ class _LevelPreviewPainter extends CustomPainter {
       oldDelegate.geometry != geometry;
 }
 
-String _projectName(String root) {
-  try {
-    final pubspec = File(p.join(root, 'pubspec.yaml')).readAsStringSync();
-    final match = RegExp(
-      r'^name:\s*([^\s#]+)',
-      multiLine: true,
-    ).firstMatch(pubspec);
-    if (match != null) return match.group(1)!.replaceAll('_', ' ');
-  } on Object {
-    // Folder name is the useful fallback for projects with invalid/missing YAML.
+String _relativeTime(BuildContext context, DateTime date) {
+  if (date.millisecondsSinceEpoch == 0) {
+    return StudioStrings.t('explorer.time.unknown');
   }
-  return p.basename(root);
-}
-
-String _projectSubtitle(String root) {
-  if (Directory(p.join(root, 'assets', 'levels')).existsSync()) {
-    return '2D game project';
-  }
-  if (File(p.join(root, 'assets', 'idle_game.json')).existsSync()) {
-    return 'Idle game project';
-  }
-  if (File(p.join(root, 'assets', 'game_config.json')).existsSync()) {
-    return 'Strategy game project';
-  }
-  return 'ZARVAN game project';
-}
-
-int _fileCount(String path) {
-  try {
-    return Directory(path).listSync(followLinks: false).length;
-  } on Object {
-    return 0;
-  }
-}
-
-DateTime _latestModified(String root, List<_ProjectLevel> levels) {
-  if (levels.isNotEmpty) {
-    return levels
-        .map((level) => level.modified)
-        .reduce((a, b) => a.isAfter(b) ? a : b);
-  }
-  try {
-    return File(p.join(root, 'pubspec.yaml')).statSync().modified;
-  } on Object {
-    return DateTime.fromMillisecondsSinceEpoch(0);
-  }
-}
-
-String _relativeTime(DateTime date) {
-  if (date.millisecondsSinceEpoch == 0) return 'unknown';
   final elapsed = DateTime.now().difference(date);
-  if (elapsed.inMinutes < 1) return 'just now';
-  if (elapsed.inHours < 1) return '${elapsed.inMinutes} min ago';
-  if (elapsed.inDays < 1) return '${elapsed.inHours} hr ago';
-  if (elapsed.inDays < 30) return '${elapsed.inDays} days ago';
+  if (elapsed.inMinutes < 1) return StudioStrings.t('explorer.time.now');
+  if (elapsed.inHours < 1) {
+    return StudioStrings.t('explorer.time.minutes', {
+      'count': elapsed.inMinutes,
+    });
+  }
+  if (elapsed.inDays < 1) {
+    return StudioStrings.t('explorer.time.hours', {'count': elapsed.inHours});
+  }
+  if (elapsed.inDays < 30) {
+    return StudioStrings.t('explorer.time.days', {'count': elapsed.inDays});
+  }
   return '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
 }

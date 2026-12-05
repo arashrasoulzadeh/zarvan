@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
 import 'package:zarvan_ui/zarvan_ui.dart';
 
+import '../prefs/strings.dart';
+
 typedef StudioDiagnosticLocationOpener =
     void Function(String file, int line, int column);
 
@@ -40,76 +42,85 @@ Future<void> showStudioDiagnostics(
   StudioDiagnosticLocationOpener? onOpenLocation,
 }) => showDialog<void>(
   context: context,
-  builder: (dialogContext) => AlertDialog(
-    title: Text('${diagnostics.length} $title'),
-    content: SizedBox(
-      width: 580,
-      height: 360,
-      child: diagnostics.isEmpty
-          ? const Center(child: Text('No diagnostics.'))
-          : ListView.builder(
-              itemCount: diagnostics.length,
-              itemBuilder: (context, index) {
-                final diagnostic = diagnostics[index];
-                final location = diagnostic.file == null
-                    ? diagnostic.locationText == null
-                          ? diagnostic.stepId ?? 'Project command'
-                          : '${diagnostic.locationText}:${diagnostic.line ?? 1}:${diagnostic.column ?? 1}'
-                    : '${diagnostic.file}:${diagnostic.line ?? 1}:${diagnostic.column ?? 1}';
-                final canOpen =
-                    diagnostic.file != null && onOpenLocation != null;
-                return ListTile(
-                  dense: true,
-                  leading: Icon(
-                    switch (diagnostic.severity) {
-                      StudioDiagnosticSeverity.error => Icons.error_outline,
-                      StudioDiagnosticSeverity.warning =>
-                        Icons.warning_amber_outlined,
-                      StudioDiagnosticSeverity.info => Icons.info_outline,
-                    },
-                    color: switch (diagnostic.severity) {
-                      StudioDiagnosticSeverity.error => Theme.of(
-                        context,
-                      ).colorScheme.error,
-                      StudioDiagnosticSeverity.warning => Theme.of(
-                        context,
-                      ).colorScheme.tertiary,
-                      StudioDiagnosticSeverity.info => Theme.of(
-                        context,
-                      ).colorScheme.primary,
-                    },
-                  ),
-                  title: Text(
-                    diagnostic.message,
-                    maxLines: 3,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  subtitle: Text(location),
-                  trailing: canOpen
-                      ? const Icon(Icons.open_in_new, size: 16)
-                      : null,
-                  onTap: canOpen
-                      ? () {
-                          Navigator.of(dialogContext).pop();
-                          onOpenLocation(
-                            diagnostic.file!,
-                            (diagnostic.line ?? 1) - 1,
-                            (diagnostic.column ?? 1) - 1,
-                          );
-                        }
-                      : null,
-                );
-              },
-            ),
-    ),
-    actions: [
-      dialogContext.zarvanUi.button(
-        variant: ZarvanActionVariant.quiet,
-        onPressed: () => Navigator.of(dialogContext).pop(),
-        child: const Text('Close'),
+  builder: (dialogContext) {
+    final viewport = MediaQuery.sizeOf(dialogContext);
+    final contentWidth = (viewport.width - 48).clamp(0.0, 580.0).toDouble();
+    final contentHeight = (viewport.height - 200)
+        .clamp(120.0, 360.0)
+        .toDouble();
+    return AlertDialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+      title: Text('${diagnostics.length} $title'),
+      content: SizedBox(
+        width: contentWidth,
+        height: contentHeight,
+        child: diagnostics.isEmpty
+            ? Center(child: Text(StudioStrings.t('diagnostics.empty')))
+            : ListView.builder(
+                itemCount: diagnostics.length,
+                itemBuilder: (context, index) {
+                  final diagnostic = diagnostics[index];
+                  final location = diagnostic.file == null
+                      ? diagnostic.locationText == null
+                            ? diagnostic.stepId ??
+                                  StudioStrings.t('diagnostics.projectCommand')
+                            : '${diagnostic.locationText}:${diagnostic.line ?? 1}:${diagnostic.column ?? 1}'
+                      : '${diagnostic.file}:${diagnostic.line ?? 1}:${diagnostic.column ?? 1}';
+                  final canOpen =
+                      diagnostic.file != null && onOpenLocation != null;
+                  return ListTile(
+                    dense: true,
+                    leading: Icon(
+                      switch (diagnostic.severity) {
+                        StudioDiagnosticSeverity.error => Icons.error_outline,
+                        StudioDiagnosticSeverity.warning =>
+                          Icons.warning_amber_outlined,
+                        StudioDiagnosticSeverity.info => Icons.info_outline,
+                      },
+                      color: switch (diagnostic.severity) {
+                        StudioDiagnosticSeverity.error => Theme.of(
+                          context,
+                        ).colorScheme.error,
+                        StudioDiagnosticSeverity.warning => Theme.of(
+                          context,
+                        ).colorScheme.tertiary,
+                        StudioDiagnosticSeverity.info => Theme.of(
+                          context,
+                        ).colorScheme.primary,
+                      },
+                    ),
+                    title: Text(
+                      diagnostic.message,
+                      maxLines: 3,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    subtitle: Text(location),
+                    trailing: canOpen
+                        ? const Icon(Icons.open_in_new, size: 16)
+                        : null,
+                    onTap: canOpen
+                        ? () {
+                            Navigator.of(dialogContext).pop();
+                            onOpenLocation(
+                              diagnostic.file!,
+                              (diagnostic.line ?? 1) - 1,
+                              (diagnostic.column ?? 1) - 1,
+                            );
+                          }
+                        : null,
+                  );
+                },
+              ),
       ),
-    ],
-  ),
+      actions: [
+        dialogContext.zarvanUi.button(
+          variant: ZarvanActionVariant.quiet,
+          onPressed: () => Navigator.of(dialogContext).pop(),
+          child: Text(StudioStrings.t('common.close')),
+        ),
+      ],
+    );
+  },
 );
 
 /// Extracts compiler locations and failed pipeline events from a terminal transcript.
@@ -136,12 +147,32 @@ List<StudioDiagnostic> parseStudioDiagnostics(
   }
 
   var pipelineFailureSeen = false;
-  for (final rawLine in transcript.split('\n')) {
-    final line = rawLine
-        .replaceAll(RegExp(r'\x1B\[[0-?]*[ -/]*[@-~]'), '')
-        .trim()
-        .replaceFirst(RegExp(r'^\[\s*[+-]?\d+(?:\.\d+)?\s*(?:ms|µs)\]\s*'), '');
+  final transcriptLines = transcript.split('\n');
+  for (var index = 0; index < transcriptLines.length; index++) {
+    final rawLine = transcriptLines[index];
+    var line = _cleanDiagnosticLine(rawLine);
     if (line.isEmpty) continue;
+
+    if (_cmakeHeaderWithoutDetail.hasMatch(line)) {
+      final details = <String>[];
+      var lastDetailLine = index;
+      for (var next = index + 1; next < transcriptLines.length; next++) {
+        final rawDetail = _cleanDiagnosticLine(
+          transcriptLines[next],
+          preserveIndentation: true,
+        );
+        if (rawDetail.trim().isEmpty) continue;
+        if (!RegExp(r'^\s').hasMatch(rawDetail)) break;
+        details.add(rawDetail.trim());
+        lastDetailLine = next;
+      }
+      if (details.isNotEmpty) {
+        final detail = details.join(' ').replaceAll(RegExp(r'\s+'), ' ');
+        line =
+            '$line ${detail.length > 500 ? '${detail.substring(0, 497)}…' : detail}';
+        index = lastDetailLine;
+      }
+    }
 
     final event = _pipelineEvent(line);
     if (event != null) {
@@ -166,7 +197,8 @@ List<StudioDiagnostic> parseStudioDiagnostics(
         }
       }
       if (kind == 'stepFailed' || kind == 'stepBlocked') {
-        final message = eventMessage ?? 'Build step failed.';
+        final message =
+            eventMessage ?? StudioStrings.t('diagnostics.buildStepFailed');
         final severity = kind == 'stepBlocked'
             ? StudioDiagnosticSeverity.warning
             : StudioDiagnosticSeverity.error;
@@ -182,7 +214,7 @@ List<StudioDiagnostic> parseStudioDiagnostics(
         add(
           StudioDiagnostic(
             severity: StudioDiagnosticSeverity.error,
-            message: 'The build pipeline failed.',
+            message: StudioStrings.t('diagnostics.pipelineFailed'),
           ),
         );
         pipelineFailureSeen = true;
@@ -229,19 +261,35 @@ List<StudioDiagnostic> parseStudioDiagnostics(
       add(
         StudioDiagnostic(
           severity: StudioDiagnosticSeverity.error,
-          message: 'Could not start command: ${failedToStart.group(1)}',
+          message: StudioStrings.t('diagnostics.couldNotStartCommand', {
+            'error': failedToStart.group(1)!,
+          }),
         ),
       );
     } else if (exitCode != null && exitCode != 0) {
       add(
         StudioDiagnostic(
           severity: StudioDiagnosticSeverity.error,
-          message: 'Command exited with code $exitCode.',
+          message: StudioStrings.t('diagnostics.commandExitedCode', {
+            'code': exitCode,
+          }),
         ),
       );
     }
   }
   return diagnostics;
+}
+
+final _cmakeHeaderWithoutDetail = RegExp(
+  r'^CMake\s+(?:error|warning|deprecation warning)\s+(?:at|in)\s+.+?:\d+(?:\s+\([^)]*\))?:\s*$',
+  caseSensitive: false,
+);
+
+String _cleanDiagnosticLine(String line, {bool preserveIndentation = false}) {
+  final cleaned = line
+      .replaceAll(RegExp(r'\x1B\[[0-?]*[ -/]*[@-~]'), '')
+      .replaceFirst(RegExp(r'^\[\s*[+-]?\d+(?:\.\d+)?\s*(?:ms|µs)\]\s*'), '');
+  return preserveIndentation ? cleaned : cleaned.trim();
 }
 
 Map<String, dynamic>? _pipelineEvent(String line) {
@@ -265,6 +313,50 @@ Map<String, dynamic>? _pipelineEvent(String line) {
   String message,
 })?
 _compilerLocation(String text) {
+  // CMake identifies configuration errors with a source position and may name
+  // the command whose arguments failed: `CMake Error at CMakeLists.txt:18
+  // (add_executable): ...`.
+  final cmake = RegExp(
+    r'^CMake\s+(?<severity>error|warning|deprecation warning)\s+(?:at|in)\s+(?<path>.+?):(?<line>\d+)(?:\s+\((?<command>[^)]*)\))?:\s*(?<message>.*)$',
+    caseSensitive: false,
+  ).firstMatch(text);
+  if (cmake != null) {
+    final severityText = cmake.namedGroup('severity')!;
+    final detail = cmake.namedGroup('message')!.trim();
+    final command = cmake.namedGroup('command')?.trim();
+    return (
+      path: cmake.namedGroup('path')!,
+      line: int.parse(cmake.namedGroup('line')!),
+      column: null,
+      severity:
+          severityText.toLowerCase() == 'warning' ||
+              severityText.toLowerCase() == 'deprecation warning'
+          ? StudioDiagnosticSeverity.warning
+          : StudioDiagnosticSeverity.error,
+      message: detail.isNotEmpty
+          ? detail
+          : command == null || command.isEmpty
+          ? 'CMake $severityText'
+          : 'CMake $severityText in $command',
+    );
+  }
+
+  // Gradle identifies the build script location separately from the cause:
+  // `Build file '/project/android/app/build.gradle' line: 24`.
+  final gradleScript = RegExp(
+    r"^(?:Build file|Script|Settings file) '(?<path>.+)' line:\s*(?<line>\d+)(?:,\s*column:\s*(?<column>\d+))?$",
+    caseSensitive: false,
+  ).firstMatch(text);
+  if (gradleScript != null) {
+    return (
+      path: gradleScript.namedGroup('path')!,
+      line: int.parse(gradleScript.namedGroup('line')!),
+      column: int.tryParse(gradleScript.namedGroup('column') ?? ''),
+      severity: StudioDiagnosticSeverity.error,
+      message: StudioStrings.t('diagnostics.gradleConfigurationError'),
+    );
+  }
+
   final dart = RegExp(
     r'^(?<path>.+?\.[A-Za-z0-9_+-]+):(?<line>\d+):(?:(?<column>\d+):)?\s*(?<severity>Error|Warning|Info):\s*(?<message>.*)$',
     caseSensitive: false,
@@ -396,6 +488,17 @@ _compilerLocation(String text) {
 ({StudioDiagnosticSeverity severity, String message})? _plainDiagnostic(
   String text,
 ) {
+  final gradleMessage = RegExp(
+    r'^(?:>\s*)?(?:Execution failed for task|A problem occurred|Could not resolve\b|Could not find\b|Could not determine\b|Could not (?:GET|HEAD)\b|Could not create service\b|No matching variant\b|Caused by:)\s*.*$',
+    caseSensitive: false,
+  ).firstMatch(text);
+  if (gradleMessage != null) {
+    return (
+      severity: StudioDiagnosticSeverity.error,
+      message: text.trim().replaceFirst(RegExp(r'^>\s*'), ''),
+    );
+  }
+
   final match = RegExp(
     r'^(?:\[ERROR:[^\]]+\]\s*)?(?<kind>Unhandled exception|(?:[A-Za-z]+)?(?:Exception|Error)|Assertion failed|Warning|Info|error|warning|info):\s*(?<message>.*)$',
     caseSensitive: false,

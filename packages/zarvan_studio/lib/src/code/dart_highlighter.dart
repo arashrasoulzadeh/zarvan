@@ -116,13 +116,23 @@ DartTokenKind _kindOf(String text) {
   return DartTokenKind.plain;
 }
 
-/// Colours for each token kind, chosen to read on both light and dark themes.
-const dartPalette = <DartTokenKind, Color?>{
+/// Dark-theme colors follow the familiar VS Code token palette.
+const dartDarkPalette = <DartTokenKind, Color?>{
   DartTokenKind.comment: Color(0xFF6A9955),
   DartTokenKind.string: Color(0xFFCE9178),
   DartTokenKind.number: Color(0xFFB5CEA8),
   DartTokenKind.keyword: Color(0xFF569CD6),
   DartTokenKind.type: Color(0xFF4EC9B0),
+  DartTokenKind.plain: null,
+};
+
+/// The light palette keeps token colors readable on the Studio surface.
+const dartLightPalette = <DartTokenKind, Color?>{
+  DartTokenKind.comment: Color(0xFF526B2D),
+  DartTokenKind.string: Color(0xFF9A4C1A),
+  DartTokenKind.number: Color(0xFF7C3AED),
+  DartTokenKind.keyword: Color(0xFF185ABC),
+  DartTokenKind.type: Color(0xFF0F766E),
   DartTokenKind.plain: null,
 };
 
@@ -193,12 +203,15 @@ class DartHighlightController extends TextEditingController {
   }) {
     final spans = <TextSpan>[];
     var offset = 0;
+    final palette = Theme.of(context).brightness == Brightness.dark
+        ? dartDarkPalette
+        : dartLightPalette;
     for (final run in applyMarks(tokenizeDart(text), [
       ..._marks,
       ..._searchMarks,
       ..._bracketMarks,
     ])) {
-      spans.addAll(_splitByFolds(run.text, offset, _styleFor(run)));
+      spans.addAll(_splitByFolds(run.text, offset, _styleFor(run, palette)));
       offset += run.text.length;
     }
     return TextSpan(style: style, children: spans);
@@ -229,8 +242,8 @@ class DartHighlightController extends TextEditingController {
 
   /// The colour of a run, plus a wavy underline for an error/warning or a
   /// background highlight for a search match.
-  TextStyle? _styleFor(StyledRun run) {
-    final colour = dartPalette[run.kind];
+  TextStyle? _styleFor(StyledRun run, Map<DartTokenKind, Color?> palette) {
+    final colour = palette[run.kind];
     final mark = run.mark;
     if (colour == null && mark == null) return null;
     switch (mark?.kind) {

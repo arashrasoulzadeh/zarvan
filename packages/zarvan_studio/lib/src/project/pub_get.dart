@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import '../prefs/strings.dart';
+
 /// What `flutter pub get` printed and how it ended.
 class PubGetResult {
   const PubGetResult(this.exitCode, this.output);
@@ -51,7 +53,13 @@ Future<PubGetResult> runPubGet(
       workingDirectory: projectRoot,
     );
   } on Object catch (e) {
-    return PubGetResult(-1, 'Could not run "$flutter pub get": $e');
+    return PubGetResult(
+      -1,
+      StudioStrings.t('project.couldNotRunPubGet', {
+        'flutter': flutter,
+        'error': e,
+      }),
+    );
   }
   final out = StringBuffer();
   final subs = [

@@ -1,12 +1,14 @@
-import '../prefs/shortcuts.dart';
+import 'dart:async';
 import 'dart:io';
+import 'dart:isolate';
 
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart'
+    show UndoHistoryController, UndoHistoryValue;
 import 'package:path/path.dart' as p;
 import 'package:zarvan_ui/zarvan_ui.dart';
-
-import 'dart:async';
 
 import '../lsp/dart_session.dart';
 import '../lsp/edits.dart' show RenamePlan, TextEdit, applyEdits, planRename;
@@ -21,8 +23,24 @@ import 'find_replace.dart';
 import 'marks.dart';
 import 'project_symbols.dart';
 import '../prefs/strings.dart';
+import '../prefs/shortcuts.dart';
+import '../project/atomic_file.dart';
 import 'folding.dart';
 import '../project/document_recovery.dart';
+
+/// A request from the project workspace to move an already-mounted editor caret.
+@immutable
+class CodeEditorNavigationRequest {
+  const CodeEditorNavigationRequest({
+    required this.id,
+    required this.line,
+    required this.character,
+  });
+
+  final int id;
+  final int line;
+  final int character;
+}
 
 /// A text editor for one project file. Dart files are coloured as they are typed
 /// and offer completions from the project's own names (classes, atlas ids, entity
@@ -54,6 +72,23 @@ class CodeEditorScreen extends StatefulWidget {
   /// Rechecks the project file baseline immediately before committing a save.
   final bool Function(bool hasLocalEdits)? canSave;
 
+  /// Receives cross-file navigation so the project can activate its document tab
+  /// without replacing the editor buffer or stacking another editor route.
+  final void Function(String filePath, int line, int character)? onOpenLocation;
+
+  /// Delivers caret requests to an existing editor while it remains mounted.
+  final ValueListenable<CodeEditorNavigationRequest?>? navigationRequests;
+
+  /// Publishes this editor's text writer so project-wide edits can update its
+  /// clean open buffer after the matching disk write succeeds.
+  final ValueNotifier<void Function(String text)?>? workspaceTextWriter;
+
+  /// Synchronizes already-open project documents after related files are saved.
+  final void Function(Map<String, String> writtenFiles)? onRelatedFilesWritten;
+
+  /// Whether an open project document is clean and able to accept a related edit.
+  final bool Function(String filePath)? canApplyRelatedFile;
+
   /// Where the cursor starts, for opening a file at a result such as a reference.
   final int initialLine;
   final int initialCharacter;
@@ -70,6 +105,11 @@ class CodeEditorScreen extends StatefulWidget {
     this.onDirtyChanged,
     this.externalConflict = false,
     this.canSave,
+    this.onOpenLocation,
+    this.navigationRequests,
+    this.workspaceTextWriter,
+    this.onRelatedFilesWritten,
+    this.canApplyRelatedFile,
     this.initialLine = 0,
     this.initialCharacter = 0,
     this.staticFoldingRanges = const [],
@@ -92,11 +132,19 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
   // mirrored onto the gutter's by hand instead (see _syncGutterScroll).
   final ScrollController _editorScroll = ScrollController();
   final ScrollController _gutterScroll = ScrollController();
-  late final ProjectSymbols _symbols;
+  ProjectSymbols _symbols = const ProjectSymbols(
+    classes: {},
+    atlasIds: {},
+    entityNames: {},
+    components: {},
+  );
+  int _symbolScanRequest = 0;
+  int _lastNavigationRequest = 0;
   late String _saved;
   String? _error;
   List<AnalysisIssue>? _issues;
   final FocusNode _editorFocus = FocusNode();
+  final UndoHistoryController _undoHistory = UndoHistoryController();
   int _completionIndex = 0;
   bool _completionDismissed = false;
   DartSession? _session;
@@ -119,6 +167,10 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
   bool? _lastReportedDirty;
   bool _findOpen = false;
   bool _replaceOpen = false;
+  bool _outlineSidebarVisible = false;
+  bool _dockVisible = true;
+  double _dockHeight = 210;
+  _CodeDockPanel? _activeDockPanel;
   int _matchIndex = 0;
   final TextEditingController _findController = TextEditingController();
   final TextEditingController _replaceController = TextEditingController();
@@ -141,9 +193,26 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
 
   bool get _isDart => widget.filePath.endsWith('.dart');
 
+  DartSession? get _readySession {
+    final session = _session;
+    return session != null && session.isRunning ? session : null;
+  }
+
+  void _reportLanguageRequestFailure(Object error) {
+    if (!mounted) return;
+    setState(
+      () => _error = StudioStrings.t('code.languageRequestFailed', {
+        'error': '$error',
+      }),
+    );
+  }
+
   @override
   void initState() {
     super.initState();
+    _lastNavigationRequest = widget.navigationRequests?.value?.id ?? 0;
+    widget.navigationRequests?.addListener(_onNavigationRequested);
+    widget.workspaceTextWriter?.value = _acceptWorkspaceText;
     _saved = File(widget.filePath).readAsStringSync();
     if (widget.projectRoot != null) {
       _recovery = ProjectDocumentRecovery(
@@ -172,14 +241,34 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
     if (_isDart && root != null && widget.useLanguageServer) {
       _startServer(root);
     }
-    _symbols = root == null
-        ? const ProjectSymbols(
-            classes: {},
-            atlasIds: {},
-            entityNames: {},
-            components: {},
-          )
-        : ProjectSymbols.scan(root);
+    if (_isDart && root != null) unawaited(_loadProjectSymbols(root));
+  }
+
+  @override
+  void didUpdateWidget(covariant CodeEditorScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.navigationRequests == widget.navigationRequests) return;
+    oldWidget.navigationRequests?.removeListener(_onNavigationRequested);
+    _lastNavigationRequest = widget.navigationRequests?.value?.id ?? 0;
+    widget.navigationRequests?.addListener(_onNavigationRequested);
+  }
+
+  void _onNavigationRequested() {
+    final request = widget.navigationRequests?.value;
+    if (request == null || request.id == _lastNavigationRequest) return;
+    _lastNavigationRequest = request.id;
+    _jumpToPosition(request.line, request.character);
+  }
+
+  Future<void> _loadProjectSymbols(String root) async {
+    final request = ++_symbolScanRequest;
+    try {
+      final symbols = await Isolate.run(() => ProjectSymbols.scan(root));
+      if (!mounted || request != _symbolScanRequest) return;
+      setState(() => _symbols = symbols);
+    } on Object {
+      // Local completion is optional; the language server can still serve names.
+    }
   }
 
   /// Starts the language server for the project and opens this file in it. If the
@@ -192,11 +281,37 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
         return;
       }
       session.openFile(widget.filePath, _text.text);
-      _liveSub = session.diagnosticsFor(widget.filePath).listen((list) {
-        if (!mounted) return;
-        setState(() => _live = list);
-        _underline(list);
-      });
+      _liveSub = session
+          .diagnosticsFor(widget.filePath)
+          .listen(
+            (list) {
+              if (!mounted) return;
+              setState(() {
+                _live = list;
+                if (list.isNotEmpty) {
+                  _activeDockPanel ??= _CodeDockPanel.problems;
+                  _dockVisible = true;
+                }
+              });
+              _underline(list);
+            },
+            onDone: () {
+              if (!mounted) return;
+              setState(() {
+                _live = const [];
+                _serverItems = null;
+                _outline = null;
+                _outlineSidebarVisible = false;
+                _references = null;
+                _quickFixes = null;
+                _hover = null;
+                if (_activeDockPanel != _CodeDockPanel.problems) {
+                  _activeDockPanel = null;
+                }
+              });
+              _underline(const []);
+            },
+          );
       setState(() => _session = session);
       final ranges = await session.foldingRanges(widget.filePath);
       if (mounted) setState(() => _foldingRanges = ranges);
@@ -236,11 +351,10 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
       if (mounted && _dirty) {
         final saved = recovery.write(_text.text);
         if (!saved) {
-          setState(
-            () => _error =
-                'Could not save a recovery draft. Check project folder permissions and free space.',
-          );
-        } else if (_error?.startsWith('Could not save a recovery draft.') ??
+          setState(() => _error = StudioStrings.t('code.recoverySaveFailed'));
+        } else if (_error?.startsWith(
+              StudioStrings.t('code.recoverySaveFailedShort'),
+            ) ??
             false) {
           setState(() => _error = null);
         }
@@ -291,7 +405,7 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
   /// Asks the server for fresh fold regions shortly after typing stops, so the indicators describe the text
   /// as it is now (the ones from before the edit point at the wrong lines).
   void _scheduleFoldRefresh() {
-    final session = _session;
+    final session = _readySession;
     if (session == null) return;
     _foldRefresh?.cancel();
     _foldRefresh = Timer(const Duration(milliseconds: 600), () async {
@@ -385,7 +499,7 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
   /// Asks the server for completions at the cursor. A reply that arrives after the
   /// text has moved on is ignored, so an old list never replaces a newer one.
   Future<void> _requestServerCompletions() async {
-    final session = _session;
+    final session = _readySession;
     if (session == null || !_isDart) {
       return;
     }
@@ -424,14 +538,21 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
 
   @override
   void dispose() {
+    _symbolScanRequest++;
     _recoveryTimer?.cancel();
     if (_dirty) _recovery?.write(_text.text);
     _liveSub?.cancel();
+    widget.navigationRequests?.removeListener(_onNavigationRequested);
+    if (widget.workspaceTextWriter?.value == _acceptWorkspaceText) {
+      widget.workspaceTextWriter?.value = null;
+    }
+    _session?.closeFile(widget.filePath);
     _session?.close();
     _foldRefresh?.cancel();
     _text.removeListener(_onTextChanged);
     _text.dispose();
     _editorFocus.dispose();
+    _undoHistory.dispose();
     _findController.dispose();
     _replaceController.dispose();
     _findFocus.dispose();
@@ -451,6 +572,23 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
   }
 
   bool get _dirty => _text.text != _saved;
+
+  void _acceptWorkspaceText(String updatedText) {
+    if (!mounted) return;
+    _saved = updatedText;
+    _previousText = updatedText;
+    _recovery?.clear();
+    _text.value = TextEditingValue(
+      text: updatedText,
+      selection: TextSelection.collapsed(
+        offset: _text.selection.baseOffset.clamp(0, updatedText.length),
+      ),
+    );
+    setState(() {
+      _error = null;
+      _recoveryDraft = null;
+    });
+  }
 
   void _reportDirty() {
     final callback = widget.onDirtyChanged;
@@ -495,6 +633,10 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
       }
       if (command && event.logicalKey == LogicalKeyboardKey.keyK) {
         _showHover();
+        return KeyEventResult.handled;
+      }
+      if (command && event.logicalKey == LogicalKeyboardKey.keyG) {
+        _goToLine();
         return KeyEventResult.handled;
       }
       if (command && event.logicalKey == LogicalKeyboardKey.period) {
@@ -577,22 +719,31 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
   /// Jumps to where the symbol under the cursor is declared. A declaration in this
   /// file moves the cursor; one in another file opens that file.
   Future<void> _goToDefinition() async {
-    final session = _session;
+    final session = _readySession;
     if (session == null) return;
     final offset = _text.selection.baseOffset;
     if (offset < 0) return;
     final before = _text.text.substring(0, offset);
     final line = '\n'.allMatches(before).length;
     final character = offset - (before.lastIndexOf('\n') + 1);
-    final target = await session.definitionAt(widget.filePath, line, character);
+    SourceLocation? target;
+    try {
+      target = await session.definitionAt(widget.filePath, line, character);
+    } on Object catch (error) {
+      _reportLanguageRequestFailure(error);
+      return;
+    }
     if (target == null || !mounted) return;
-    if (p.equals(target.path, widget.filePath)) {
-      _jumpToPosition(target.line, target.character);
+    final location = target;
+    if (p.equals(location.path, widget.filePath)) {
+      _jumpToPosition(location.line, location.character);
+    } else if (widget.onOpenLocation case final openLocation?) {
+      openLocation(location.path, location.line, location.character);
     } else {
       Navigator.of(context).push(
         MaterialPageRoute<void>(
           builder: (_) => CodeEditorScreen(
-            filePath: target.path,
+            filePath: location.path,
             projectRoot: widget.projectRoot,
             analyzer: widget.analyzer,
             useLanguageServer: widget.useLanguageServer,
@@ -622,7 +773,7 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
   /// edits to this buffer (undoable, unsaved until the file is saved), and asks
   /// before writing the edits in other files to disk.
   Future<void> _renameSymbol() async {
-    final session = _session;
+    final session = _readySession;
     if (session == null) return;
     final current = _identifierAtCursor();
     final newName = await showDialog<String>(
@@ -642,27 +793,34 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
         character,
         newName,
       );
-    } on Object {
+    } on Object catch (error) {
+      _reportLanguageRequestFailure(error);
       return;
     }
     if (!mounted || grouped.isEmpty) return;
     final plan = planRename(grouped, widget.filePath, _text.text);
 
+    if (plan.otherFiles.isNotEmpty) {
+      final applied = await _confirmAndWriteOthers(plan, session);
+      if (!applied || !mounted) return;
+    }
     if (plan.currentFileText != null) {
       _text.value = TextEditingValue(text: plan.currentFileText!);
     }
-    if (plan.otherFiles.isNotEmpty) {
-      await _confirmAndWriteOthers(plan);
-    }
   }
 
-  /// Shows the files a rename would also change and writes them on confirmation.
-  Future<void> _confirmAndWriteOthers(RenamePlan plan) async {
+  /// Shows the files a rename would also change, then writes them atomically.
+  /// The current buffer is changed only after this succeeds, so cancelling or
+  /// failing the project-wide part never leaves a half-applied rename.
+  Future<bool> _confirmAndWriteOthers(
+    RenamePlan plan,
+    DartSession session,
+  ) async {
     final confirmed =
         await showDialog<bool>(
           context: context,
           builder: (context) => AlertDialog(
-            title: Text(StudioStrings.t('code.renameOthersTitle')),
+            title: Text(StudioStrings.t('code.applyEditsOthersTitle')),
             content: SizedBox(
               width: 360,
               child: Column(
@@ -695,26 +853,100 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
           ),
         ) ??
         false;
-    if (!confirmed) return;
-    for (final entry in plan.otherFiles.entries) {
-      final file = File(entry.key);
-      if (!file.existsSync()) continue;
-      final updated = applyEdits(file.readAsStringSync(), entry.value);
-      final temp = File('${entry.key}.tmp')
-        ..writeAsStringSync(updated, flush: true);
-      temp.renameSync(entry.key);
+    if (!confirmed || !mounted) return false;
+
+    final originals = <String, String>{};
+    final replacements = <String, String>{};
+    try {
+      for (final entry in plan.otherFiles.entries) {
+        final file = File(entry.key);
+        if (!file.existsSync()) {
+          setState(
+            () => _error = StudioStrings.t('code.renameFileMissing', {
+              'file': p.basename(entry.key),
+            }),
+          );
+          return false;
+        }
+        final original = file.readAsStringSync();
+        final openText = session.openDocumentText(entry.key);
+        if (openText != null &&
+            widget.canApplyRelatedFile != null &&
+            !widget.canApplyRelatedFile!(entry.key)) {
+          setState(
+            () => _error = StudioStrings.t('code.renameFileChanged', {
+              'file': p.basename(entry.key),
+            }),
+          );
+          return false;
+        }
+        if (openText != null && openText != original) {
+          setState(
+            () => _error = StudioStrings.t('code.renameFileChanged', {
+              'file': p.basename(entry.key),
+            }),
+          );
+          return false;
+        }
+        originals[entry.key] = original;
+        replacements[entry.key] = applyEdits(original, entry.value);
+      }
+    } on Object catch (error) {
+      setState(
+        () => _error = StudioStrings.t('code.renameApplyFailed', {
+          'error': '$error',
+        }),
+      );
+      return false;
+    }
+
+    final written = <String>[];
+    try {
+      for (final entry in replacements.entries) {
+        writeTextAtomically(File(entry.key), entry.value);
+        written.add(entry.key);
+      }
+      widget.onRelatedFilesWritten?.call(replacements);
+      return true;
+    } on Object catch (error) {
+      var rollbackFailed = false;
+      for (final path in written.reversed) {
+        try {
+          writeTextAtomically(File(path), originals[path]!);
+        } on Object {
+          rollbackFailed = true;
+        }
+      }
+      if (mounted) {
+        setState(
+          () => _error = StudioStrings.t('code.renameApplyFailed', {
+            'error': '$error${rollbackFailed ? ' (rollback incomplete)' : ''}',
+          }),
+        );
+      }
+      return false;
     }
   }
 
   /// Lists every use of the symbol at the cursor, across the project. Tapping one
   /// opens its file at that line.
   Future<void> _showReferences() async {
-    final session = _session;
+    final session = _readySession;
     if (session == null) return;
     final (line, character) = _cursorPosition();
-    final found = await session.referencesAt(widget.filePath, line, character);
+    List<SourceLocation> found;
+    try {
+      found = await session.referencesAt(widget.filePath, line, character);
+    } on Object catch (error) {
+      _reportLanguageRequestFailure(error);
+      return;
+    }
     if (!mounted) return;
-    setState(() => _references = found);
+    setState(() {
+      _references = found;
+      _activeDockPanel = _CodeDockPanel.references;
+      _dockVisible = true;
+    });
   }
 
   /// Lists the file's classes/methods/fields. Tapping one moves the cursor
@@ -722,18 +954,39 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
   /// re-requesting it, matches how the hover/references/quick-fix panels
   /// each already behave.
   Future<void> _toggleOutline() async {
-    if (_outline != null) {
-      setState(() => _outline = null);
+    if (_outlineSidebarVisible) {
+      setState(() => _outlineSidebarVisible = false);
       return;
     }
-    final session = _session;
+    if (_outline != null) {
+      setState(() => _outlineSidebarVisible = true);
+      return;
+    }
+    final session = _readySession;
     if (session == null) return;
-    final found = await session.documentSymbols(widget.filePath);
+    List<DocumentSymbolEntry> found;
+    try {
+      found = await session.documentSymbols(widget.filePath);
+    } on Object catch (error) {
+      _reportLanguageRequestFailure(error);
+      return;
+    }
     if (!mounted) return;
-    setState(() => _outline = found);
+    setState(() {
+      _outline = found;
+      _outlineSidebarVisible = true;
+    });
   }
 
   void _openReference(SourceLocation at) {
+    if (p.equals(at.path, widget.filePath)) {
+      _jumpToPosition(at.line, at.character);
+      return;
+    }
+    if (widget.onOpenLocation case final openLocation?) {
+      openLocation(at.path, at.line, at.character);
+      return;
+    }
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => CodeEditorScreen(
@@ -752,7 +1005,7 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
   /// problem there and refactoring assists. The nearby diagnostics are sent as
   /// context, which is how the server matches a fix to the right problem.
   Future<void> _showQuickFixes() async {
-    final session = _session;
+    final session = _readySession;
     if (session == null) return;
     final request = ++_quickFixRequest;
     final (line, character) = _cursorPosition();
@@ -760,42 +1013,81 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
         .rawDiagnosticsFor(widget.filePath)
         .where((d) => (d['range']['start']['line'] as int) == line)
         .toList();
-    final found = await session.codeActionsAt(
-      widget.filePath,
-      line,
-      character,
-      diagnosticsJson: diagnostics,
-    );
+    List<CodeActionItem> found;
+    try {
+      found = await session.codeActionsAt(
+        widget.filePath,
+        line,
+        character,
+        diagnosticsJson: diagnostics,
+      );
+    } on Object catch (error) {
+      _reportLanguageRequestFailure(error);
+      return;
+    }
     if (!mounted || request != _quickFixRequest) return;
-    setState(() => _quickFixes = found.isEmpty ? null : found);
+    setState(() {
+      _quickFixes = found.isEmpty ? null : found;
+      if (found.isNotEmpty) {
+        _activeDockPanel = _CodeDockPanel.quickFixes;
+        _dockVisible = true;
+      } else {
+        if (_activeDockPanel == _CodeDockPanel.quickFixes) {
+          _activeDockPanel = null;
+        }
+        _dockVisible = _availableDockPanels.isNotEmpty;
+      }
+    });
   }
 
   /// Runs a quick fix: applies it to this buffer if it touches this file, and asks
   /// before writing any edits it makes in other files.
   Future<void> _applyQuickFix(CodeActionItem item) async {
-    final session = _session;
+    final session = _readySession;
     if (session == null) return;
-    setState(() => _quickFixes = null);
-    final grouped = await session.applyCodeAction(item);
+    setState(() {
+      _quickFixes = null;
+      if (_activeDockPanel == _CodeDockPanel.quickFixes) {
+        _activeDockPanel = null;
+      }
+    });
+    Map<String, List<TextEdit>> grouped;
+    try {
+      grouped = await session.applyCodeAction(item);
+    } on Object catch (error) {
+      _reportLanguageRequestFailure(error);
+      return;
+    }
     if (!mounted || grouped.isEmpty) return;
     final plan = planRename(grouped, widget.filePath, _text.text);
+    if (plan.otherFiles.isNotEmpty) {
+      final applied = await _confirmAndWriteOthers(plan, session);
+      if (!applied || !mounted) return;
+    }
     if (plan.currentFileText != null) {
       _text.value = TextEditingValue(text: plan.currentFileText!);
-    }
-    if (plan.otherFiles.isNotEmpty) {
-      await _confirmAndWriteOthers(plan);
     }
   }
 
   /// Shows what the server knows about the symbol at the cursor: its type and its
   /// documentation. Nothing is shown when the server has nothing for that spot.
   Future<void> _showHover() async {
-    final session = _session;
+    final session = _readySession;
     if (session == null) return;
     final (line, character) = _cursorPosition();
-    final text = await session.hoverAt(widget.filePath, line, character);
+    String? text;
+    try {
+      text = await session.hoverAt(widget.filePath, line, character);
+    } on Object catch (error) {
+      _reportLanguageRequestFailure(error);
+      return;
+    }
     if (!mounted) return;
-    setState(() => _hover = text ?? 'Nothing to show here.');
+    setState(() {
+      _hover = text ?? StudioStrings.t('code.nothingToShow');
+      _activeDockPanel = _CodeDockPanel.hover;
+      _dockVisible = true;
+    });
   }
 
   /// The cursor as a 0-based line and character, the way the server counts.
@@ -809,17 +1101,35 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
 
   /// Formats the file with the language server, as one undoable edit: the whole
   /// formatted text replaces the old one, and the file is marked changed until saved.
-  Future<void> _format() async {
-    final session = _session;
-    if (session == null) return;
-    final formatted = await session.formatted(widget.filePath, _text.text);
-    if (formatted == null || !mounted || formatted == _text.text) return;
-    _text.value = TextEditingValue(
-      text: formatted,
-      selection: TextSelection.collapsed(
-        offset: _text.selection.baseOffset.clamp(0, formatted.length),
-      ),
-    );
+  Future<bool> _format() async {
+    final session = _readySession;
+    if (session == null) {
+      if (mounted) {
+        setState(() => _error = StudioStrings.t('code.formatUnavailable'));
+      }
+      return false;
+    }
+    try {
+      final formatted = await session.formatted(widget.filePath, _text.text);
+      if (!mounted) return false;
+      if (formatted == null || formatted == _text.text) return true;
+      _text.value = TextEditingValue(
+        text: formatted,
+        selection: TextSelection.collapsed(
+          offset: _text.selection.baseOffset.clamp(0, formatted.length),
+        ),
+      );
+      return true;
+    } on Object catch (error) {
+      if (mounted) {
+        setState(
+          () => _error = StudioStrings.t('code.formatFailed', {
+            'error': '$error',
+          }),
+        );
+      }
+      return false;
+    }
   }
 
   int _offsetOf(int line, int character) {
@@ -845,6 +1155,19 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
     _text.selection = TextSelection.collapsed(offset: target);
   }
 
+  Future<void> _goToLine() async {
+    final currentLine = _cursorPosition().$1 + 1;
+    final lineCount = '\n'.allMatches(_text.text).length + 1;
+    final target = await showDialog<int>(
+      context: context,
+      builder: (context) =>
+          _GoToLineDialog(currentLine: currentLine, lineCount: lineCount),
+    );
+    if (target == null || !mounted) return;
+    _jumpToPosition(target - 1, 0);
+    _editorFocus.requestFocus();
+  }
+
   void _complete(String name) {
     final cursor = _text.selection.baseOffset;
     final word = _wordBeforeCursor;
@@ -867,19 +1190,29 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
     }
     if (_dirty) {
       await _save();
+      if (!mounted || _dirty) return;
     }
     setState(() => _analyzing = true);
-    final all = await (widget.analyzer ?? ProjectAnalyzer()).analyze(root);
-    if (!mounted) {
-      return;
+    try {
+      final all = await (widget.analyzer ?? ProjectAnalyzer()).analyze(root);
+      if (!mounted) return;
+      setState(() {
+        _analyzing = false;
+        _issues = [
+          for (final issue in all)
+            if (p.equals(issue.file, widget.filePath)) issue,
+        ];
+        _activeDockPanel = _CodeDockPanel.problems;
+        _dockVisible = true;
+        _error = null;
+      });
+    } on Object catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _analyzing = false;
+        _error = StudioStrings.t('code.analysisFailed', {'error': '$error'});
+      });
     }
-    setState(() {
-      _analyzing = false;
-      _issues = [
-        for (final issue in all)
-          if (p.equals(issue.file, widget.filePath)) issue,
-      ];
-    });
   }
 
   /// Underlines each live problem in the text, from where it starts to where it ends.
@@ -1061,8 +1394,9 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
     if (!_dirty) {
       return;
     }
-    if (_settings.formatOnSave) {
-      await _format();
+    var formattingError = false;
+    if (_settings.formatOnSave && _isDart) {
+      formattingError = !await _format();
     }
     if (!mounted ||
         widget.externalConflict ||
@@ -1071,17 +1405,17 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
     }
     try {
       final target = File(widget.filePath);
-      final temp = File('${widget.filePath}.tmp')
-        ..writeAsStringSync(_text.text, flush: true);
-      temp.renameSync(target.path);
+      writeTextAtomically(target, _text.text);
       setState(() {
         _saved = _text.text;
-        _error = null;
+        if (!formattingError) _error = null;
         _recoveryDraft = null;
       });
       _recovery?.clear();
     } on FileSystemException catch (e) {
-      setState(() => _error = 'Could not save: ${e.message}');
+      setState(
+        () => _error = StudioStrings.t('code.saveFailed', {'error': e.message}),
+      );
     }
   }
 
@@ -1133,7 +1467,7 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
                     items[i].detail ?? items[i].kind,
                     style: theme.textTheme.bodySmall,
                     overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.right,
+                    textAlign: TextAlign.end,
                   ),
                 ),
                 onTap: () => _complete(items[i].name),
@@ -1143,6 +1477,159 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
       ),
     );
   }
+
+  List<_CodeDockPanel> get _availableDockPanels => [
+    if (_issues != null || (_live?.isNotEmpty ?? false))
+      _CodeDockPanel.problems,
+    if (_references != null) _CodeDockPanel.references,
+    if (_quickFixes != null) _CodeDockPanel.quickFixes,
+    if (_hover != null) _CodeDockPanel.hover,
+  ];
+
+  String _dockPanelLabel(_CodeDockPanel panel) => switch (panel) {
+    _CodeDockPanel.problems => StudioStrings.t('code.problems'),
+    _CodeDockPanel.references => StudioStrings.t('code.referencesPanel', {
+      'count': _references?.length ?? 0,
+    }),
+    _CodeDockPanel.quickFixes => StudioStrings.t('code.quickFixesPanel', {
+      'count': _quickFixes?.length ?? 0,
+    }),
+    _CodeDockPanel.hover => StudioStrings.t('code.hoverPanel'),
+  };
+
+  IconData _dockPanelIcon(_CodeDockPanel panel) => switch (panel) {
+    _CodeDockPanel.problems => Icons.fact_check_outlined,
+    _CodeDockPanel.references => Icons.link_outlined,
+    _CodeDockPanel.quickFixes => Icons.lightbulb_outline,
+    _CodeDockPanel.hover => Icons.info_outline,
+  };
+
+  Widget _workspaceFrame({
+    required Widget child,
+    EdgeInsetsGeometry padding = EdgeInsets.zero,
+  }) => ClipRRect(
+    borderRadius: BorderRadius.circular(8),
+    child: context.zarvanUi.surface(padding: padding, child: child),
+  );
+
+  void _selectDockPanel(_CodeDockPanel panel) {
+    setState(() {
+      _activeDockPanel = panel;
+      _dockVisible = true;
+    });
+  }
+
+  Widget _codeDock(BuildContext context) {
+    final panels = _availableDockPanels;
+    if (panels.isEmpty) return const SizedBox.shrink();
+    final selected = panels.contains(_activeDockPanel)
+        ? _activeDockPanel!
+        : panels.first;
+    final maxHeight = (MediaQuery.sizeOf(context).height * .42)
+        .clamp(190.0, 360.0)
+        .toDouble();
+    final height = _dockHeight.clamp(140.0, maxHeight).toDouble();
+    return Padding(
+      key: const Key('code-auxiliary-dock'),
+      padding: const EdgeInsetsDirectional.fromSTEB(8, 0, 8, 8),
+      child: SizedBox(
+        height: height,
+        child: Column(
+          children: [
+            MouseRegion(
+              cursor: SystemMouseCursors.resizeUpDown,
+              child: GestureDetector(
+                key: const Key('code-dock-resize-handle'),
+                behavior: HitTestBehavior.opaque,
+                onVerticalDragUpdate: (details) => setState(() {
+                  _dockHeight = (_dockHeight - details.delta.dy)
+                      .clamp(140.0, maxHeight)
+                      .toDouble();
+                }),
+                child: SizedBox(
+                  height: 10,
+                  child: Center(
+                    child: Container(
+                      width: 42,
+                      height: 3,
+                      decoration: BoxDecoration(
+                        color: Theme.of(context).colorScheme.outlineVariant,
+                        borderRadius: BorderRadius.circular(3),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            Expanded(
+              child: Column(
+                children: [
+                  _workspaceFrame(
+                    child: SizedBox(
+                      height: 44,
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: SingleChildScrollView(
+                              scrollDirection: Axis.horizontal,
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                ),
+                                child: context.zarvanUi
+                                    .segmented<_CodeDockPanel>(
+                                      options: [
+                                        for (final panel in panels)
+                                          ZarvanOption<_CodeDockPanel>(
+                                            value: panel,
+                                            label: _dockPanelLabel(panel),
+                                            icon: _dockPanelIcon(panel),
+                                          ),
+                                      ],
+                                      value: selected,
+                                      onChanged: (panel) {
+                                        if (panel != null)
+                                          _selectDockPanel(panel);
+                                      },
+                                    ),
+                              ),
+                            ),
+                          ),
+                          _ideToolButton(
+                            context,
+                            key: const Key('code-dock-close'),
+                            tooltip: StudioStrings.t('common.close'),
+                            icon: Icons.close,
+                            onPressed: () =>
+                                setState(() => _dockVisible = false),
+                          ),
+                          const SizedBox(width: 4),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Expanded(
+                    child: _workspaceFrame(
+                      child: _dockPanelContent(context, selected),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _dockPanelContent(BuildContext context, _CodeDockPanel panel) =>
+      switch (panel) {
+        _CodeDockPanel.problems => _analysisPanel(context),
+        _CodeDockPanel.references => _referencesPanel(context),
+        _CodeDockPanel.quickFixes => _quickFixesPanel(context),
+        _CodeDockPanel.hover => _hoverCard(context),
+      };
 
   /// The analyzer's findings for this file, or a clean message. Tapping a finding
   /// moves the cursor to its line.
@@ -1208,7 +1695,7 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
             children: [
               Expanded(
                 child: Padding(
-                  padding: const EdgeInsets.only(left: 12),
+                  padding: const EdgeInsetsDirectional.only(start: 12),
                   child: Text(
                     StudioStrings.t('code.references', {'count': found.length}),
                   ),
@@ -1246,80 +1733,6 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
     );
   }
 
-  /// The file's outline: one row per class/method/field, indented by
-  /// nesting depth. Tapping a row moves the cursor there.
-  Widget _outlinePanel(BuildContext context) {
-    final theme = Theme.of(context);
-    final found = _outline!;
-    return Container(
-      key: const Key('outline-panel'),
-      constraints: const BoxConstraints(maxHeight: 220),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerHighest,
-        border: Border(bottom: BorderSide(color: theme.dividerColor)),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.only(left: 12),
-                  child: Text(
-                    found.isEmpty
-                        ? 'No symbols found'
-                        : '${found.length} symbol(s)',
-                  ),
-                ),
-              ),
-              KeyedSubtree(
-                key: const Key('outline-close'),
-                child: context.zarvanUi.iconButton(
-                  icon: Icons.close,
-                  tooltip: StudioStrings.t('common.close'),
-                  onPressed: () => setState(() => _outline = null),
-                ),
-              ),
-            ],
-          ),
-          Flexible(
-            child: ListView(
-              shrinkWrap: true,
-              children: [
-                for (final symbol in found)
-                  ListTile(
-                    dense: true,
-                    key: Key(
-                      'outline-${symbol.name}-${symbol.line}-${symbol.character}',
-                    ),
-                    contentPadding: EdgeInsets.only(
-                      left: 16.0 + symbol.depth * 16,
-                      right: 16,
-                    ),
-                    leading: Icon(iconForCompletionKind(symbol.kind), size: 16),
-                    title: Text(
-                      symbol.name,
-                      style: const TextStyle(fontFamily: 'Menlo'),
-                    ),
-                    trailing: Text(
-                      symbol.kind,
-                      style: theme.textTheme.bodySmall,
-                    ),
-                    onTap: () {
-                      setState(() => _outline = null);
-                      _jumpToPosition(symbol.line, symbol.character);
-                      _editorFocus.requestFocus();
-                    },
-                  ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
   /// The quick-fix list for the cursor's line. Tapping one applies it.
   Widget _quickFixesPanel(BuildContext context) {
     final theme = Theme.of(context);
@@ -1338,7 +1751,7 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
             children: [
               Expanded(
                 child: Padding(
-                  padding: const EdgeInsets.only(left: 12),
+                  padding: const EdgeInsetsDirectional.only(start: 12),
                   child: Text(
                     StudioStrings.t('code.fixes', {'count': found.length}),
                   ),
@@ -1386,9 +1799,28 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
     final foldStarts = {for (final r in _foldingRanges) r.startLine: r};
     final hasFolds = foldStarts.isNotEmpty;
     final hiddenLines = hiddenLinesFor(_foldingRanges, _collapsed);
+    final diagnosticMarkers = <int, ({bool isError, String message})>{};
+    void addMarker(int line, bool isError, String message) {
+      final existing = diagnosticMarkers[line];
+      if (existing?.isError == true && !isError) return;
+      diagnosticMarkers[line] = (isError: isError, message: message);
+    }
+
+    for (final diagnostic in _live ?? const <LiveDiagnostic>[]) {
+      addMarker(diagnostic.line, diagnostic.isError, diagnostic.message);
+    }
+    for (final issue in _issues ?? const <AnalysisIssue>[]) {
+      addMarker(
+        issue.line - 1,
+        issue.severity == AnalysisSeverity.error,
+        issue.message,
+      );
+    }
+    final hasDiagnostics = diagnosticMarkers.isNotEmpty;
     return Container(
       key: const Key('editor-gutter'),
-      width: 24.0 + digits * 8.0 + (hasFolds ? 16 : 0),
+      width:
+          24.0 + digits * 8.0 + (hasFolds ? 16 : 0) + (hasDiagnostics ? 12 : 0),
       color: theme.colorScheme.surfaceContainerHighest,
       child: SingleChildScrollView(
         controller: _gutterScroll,
@@ -1423,12 +1855,34 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
                                         ? Icons.chevron_right
                                         : Icons.expand_more,
                                     size: 12,
-                                    semanticLabel: _collapsed.contains(line)
-                                        ? 'Expand'
-                                        : 'Collapse',
+                                    semanticLabel: StudioStrings.t(
+                                      _collapsed.contains(line)
+                                          ? 'code.expandFold'
+                                          : 'code.collapseFold',
+                                    ),
                                   ),
                                 )
                               : null,
+                        ),
+                      if (hasDiagnostics)
+                        SizedBox(
+                          width: 12,
+                          height: _lineHeight,
+                          child: diagnosticMarkers[line] == null
+                              ? null
+                              : Tooltip(
+                                  message: diagnosticMarkers[line]!.message,
+                                  child: Align(
+                                    alignment: AlignmentDirectional.center,
+                                    child: Icon(
+                                      Icons.circle,
+                                      size: 6,
+                                      color: diagnosticMarkers[line]!.isError
+                                          ? theme.colorScheme.error
+                                          : theme.colorScheme.tertiary,
+                                    ),
+                                  ),
+                                ),
                         ),
                       Text(
                         '${line + 1}',
@@ -1616,6 +2070,525 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
     );
   }
 
+  Widget _ideHeader(BuildContext context) {
+    final theme = Theme.of(context);
+    final compact = MediaQuery.sizeOf(context).width < 760;
+    final name = p.basename(widget.filePath);
+    final relativePath = widget.projectRoot == null
+        ? name
+        : p.relative(widget.filePath, from: widget.projectRoot!);
+    final folders = p.split(relativePath);
+    final analyzerColor = _readySession != null
+        ? theme.colorScheme.tertiary
+        : theme.colorScheme.onSurfaceVariant;
+    final stateText = widget.externalConflict
+        ? StudioStrings.t('project.changedOnDisk')
+        : StudioStrings.t(_dirty ? 'project.unsaved' : 'project.saved');
+    final stateColor = widget.externalConflict
+        ? theme.colorScheme.error
+        : _dirty
+        ? theme.colorScheme.primary
+        : theme.colorScheme.tertiary;
+    return Container(
+      key: const Key('code-ide-header'),
+      height: 52,
+      padding: const EdgeInsetsDirectional.only(start: 14, end: 10),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surface,
+        border: Border(bottom: BorderSide(color: theme.dividerColor)),
+      ),
+      child: Row(
+        children: [
+          Icon(
+            _isDart ? Icons.code : Icons.description_outlined,
+            size: 18,
+            color: theme.colorScheme.primary,
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Tooltip(
+              message: widget.filePath,
+              child: Directionality(
+                textDirection: TextDirection.ltr,
+                child: Row(
+                  children: [
+                    for (var index = 0; index < folders.length; index++) ...[
+                      if (index > 0)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 6),
+                          child: Icon(
+                            Icons.chevron_right,
+                            size: 15,
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      Flexible(
+                        child: Text(
+                          folders[index],
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.labelLarge?.copyWith(
+                            fontWeight: index == folders.length - 1
+                                ? FontWeight.w700
+                                : FontWeight.w400,
+                            color: index == folders.length - 1
+                                ? theme.colorScheme.onSurface
+                                : theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          if (compact)
+            Tooltip(
+              message: stateText,
+              child: Icon(
+                widget.externalConflict
+                    ? Icons.sync_problem_outlined
+                    : _dirty
+                    ? Icons.circle
+                    : Icons.check_circle_outline,
+                key: const Key('code-document-state'),
+                size: 17,
+                color: stateColor,
+              ),
+            )
+          else
+            _codeStateBadge(
+              context,
+              icon: widget.externalConflict
+                  ? Icons.sync_problem_outlined
+                  : _dirty
+                  ? Icons.circle
+                  : Icons.check_circle_outline,
+              label: stateText,
+              color: stateColor,
+              key: const Key('code-document-state'),
+            ),
+          const SizedBox(width: 10),
+          if (_isDart && widget.projectRoot != null)
+            Tooltip(
+              message: StudioStrings.t(
+                _readySession == null
+                    ? 'code.analyzerOffline'
+                    : 'code.analyzerReady',
+              ),
+              child: Icon(Icons.circle, size: 8, color: analyzerColor),
+            ),
+          if (_findOpen) ...[
+            const SizedBox(width: 4),
+            _ideToolButton(
+              context,
+              key: const Key('code-find-toggle'),
+              tooltip: StudioStrings.t('code.closeFind'),
+              icon: Icons.search_off,
+              onPressed: _closeFind,
+            ),
+          ] else
+            _ideToolButton(
+              context,
+              key: const Key('code-find-toggle'),
+              tooltip: StudioStrings.t('code.find'),
+              icon: Icons.search,
+              onPressed: _openFind,
+            ),
+          if (widget.projectRoot != null && !compact)
+            _ideToolButton(
+              context,
+              key: const Key('code-analyze'),
+              tooltip: StudioStrings.t('code.analyze'),
+              icon: _analyzing
+                  ? Icons.hourglass_top
+                  : Icons.fact_check_outlined,
+              onPressed: _analyzing ? null : _analyze,
+            ),
+          if (_readySession != null && !compact)
+            _ideToolButton(
+              context,
+              key: const Key('code-outline'),
+              tooltip: StudioStrings.t('code.outline'),
+              icon: Icons.account_tree_outlined,
+              selected: _outlineSidebarVisible,
+              onPressed: _toggleOutline,
+            ),
+          if (widget.projectRoot != null && !compact)
+            _ideToolButton(
+              context,
+              key: const Key('code-settings'),
+              tooltip: StudioStrings.t('code.settings'),
+              icon: Icons.tune,
+              onPressed: _showSettings,
+            ),
+          ValueListenableBuilder<UndoHistoryValue>(
+            valueListenable: _undoHistory,
+            builder: (context, history, _) => Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _ideToolButton(
+                  context,
+                  key: const Key('code-undo'),
+                  tooltip: StudioStrings.t('code.undo'),
+                  icon: Icons.undo,
+                  onPressed: history.canUndo ? _undoHistory.undo : null,
+                ),
+                _ideToolButton(
+                  context,
+                  key: const Key('code-redo'),
+                  tooltip: StudioStrings.t('code.redo'),
+                  icon: Icons.redo,
+                  onPressed: history.canRedo ? _undoHistory.redo : null,
+                ),
+              ],
+            ),
+          ),
+          if (compact && (widget.projectRoot != null || _readySession != null))
+            PopupMenuButton<_CodeHeaderAction>(
+              key: const Key('code-more-actions'),
+              tooltip: StudioStrings.t('code.moreActions'),
+              icon: const Icon(Icons.more_horiz),
+              onSelected: (action) {
+                switch (action) {
+                  case _CodeHeaderAction.analyze:
+                    _analyze();
+                    break;
+                  case _CodeHeaderAction.outline:
+                    _toggleOutline();
+                    break;
+                  case _CodeHeaderAction.settings:
+                    _showSettings();
+                    break;
+                }
+              },
+              itemBuilder: (context) => [
+                if (widget.projectRoot != null)
+                  PopupMenuItem(
+                    value: _CodeHeaderAction.analyze,
+                    enabled: !_analyzing,
+                    child: _codeActionMenuItem(
+                      Icons.fact_check_outlined,
+                      StudioStrings.t('code.analyze'),
+                    ),
+                  ),
+                if (_readySession != null)
+                  PopupMenuItem(
+                    value: _CodeHeaderAction.outline,
+                    child: _codeActionMenuItem(
+                      Icons.account_tree_outlined,
+                      StudioStrings.t('code.outline'),
+                    ),
+                  ),
+                if (widget.projectRoot != null)
+                  PopupMenuItem(
+                    value: _CodeHeaderAction.settings,
+                    child: _codeActionMenuItem(
+                      Icons.tune,
+                      StudioStrings.t('code.settings'),
+                    ),
+                  ),
+              ],
+            ),
+          const SizedBox(width: 6),
+          KeyedSubtree(
+            key: const Key('code-save'),
+            child: compact
+                ? context.zarvanUi.iconButton(
+                    icon: Icons.save_outlined,
+                    tooltip: StudioStrings.t('level.save'),
+                    onPressed: _dirty && !widget.externalConflict
+                        ? _save
+                        : null,
+                    variant: ZarvanActionVariant.primary,
+                  )
+                : context.zarvanUi.button(
+                    variant: ZarvanActionVariant.primary,
+                    onPressed: _dirty && !widget.externalConflict
+                        ? _save
+                        : null,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.save_outlined, size: 16),
+                        const SizedBox(width: 7),
+                        Text(StudioStrings.t('level.save')),
+                      ],
+                    ),
+                  ),
+          ),
+          const SizedBox(width: 4),
+        ],
+      ),
+    );
+  }
+
+  Widget _codeActionMenuItem(IconData icon, String label) => Row(
+    children: [Icon(icon, size: 18), const SizedBox(width: 10), Text(label)],
+  );
+
+  Widget _codeStateBadge(
+    BuildContext context, {
+    required IconData icon,
+    required String label,
+    required Color color,
+    Key? key,
+  }) {
+    final theme = Theme.of(context);
+    return Container(
+      key: key,
+      padding: const EdgeInsetsDirectional.fromSTEB(8, 5, 9, 5),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: .1),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 13, color: color),
+          const SizedBox(width: 6),
+          Text(
+            label,
+            style: theme.textTheme.labelSmall?.copyWith(color: color),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _ideToolButton(
+    BuildContext context, {
+    required Key key,
+    required String tooltip,
+    required IconData icon,
+    required VoidCallback? onPressed,
+    bool selected = false,
+  }) => Padding(
+    padding: const EdgeInsetsDirectional.only(start: 2),
+    child: KeyedSubtree(
+      key: key,
+      child: context.zarvanUi.iconButton(
+        tooltip: tooltip,
+        onPressed: onPressed,
+        selected: selected,
+        icon: icon,
+      ),
+    ),
+  );
+
+  Widget _outlineSidebar(BuildContext context) {
+    final theme = Theme.of(context);
+    final symbols = _outline ?? const <DocumentSymbolEntry>[];
+    return Container(
+      key: const Key('code-outline-sidebar'),
+      width: 252,
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surface,
+        border: BorderDirectional(start: BorderSide(color: theme.dividerColor)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SizedBox(
+            height: 38,
+            child: Row(
+              children: [
+                const SizedBox(width: 12),
+                Icon(
+                  Icons.account_tree_outlined,
+                  size: 15,
+                  color: theme.colorScheme.primary,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    StudioStrings.t('code.outline'),
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: .5,
+                    ),
+                  ),
+                ),
+                Text(
+                  '${symbols.length}',
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                _ideToolButton(
+                  context,
+                  key: const Key('outline-sidebar-close'),
+                  tooltip: StudioStrings.t('common.close'),
+                  icon: Icons.close,
+                  onPressed: () =>
+                      setState(() => _outlineSidebarVisible = false),
+                ),
+                const SizedBox(width: 4),
+              ],
+            ),
+          ),
+          Divider(height: 1, color: theme.dividerColor),
+          Expanded(
+            child: symbols.isEmpty
+                ? Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(18),
+                      child: Text(
+                        StudioStrings.t('code.noSymbols'),
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                  )
+                : ListView.builder(
+                    itemCount: symbols.length,
+                    itemBuilder: (context, index) {
+                      final symbol = symbols[index];
+                      return Padding(
+                        padding: EdgeInsetsDirectional.only(
+                          start: 8 + symbol.depth * 12,
+                          end: 6,
+                        ),
+                        child: InkWell(
+                          key: Key(
+                            'outline-${symbol.name}-${symbol.line}-${symbol.character}',
+                          ),
+                          borderRadius: BorderRadius.circular(5),
+                          onTap: () {
+                            _jumpToPosition(symbol.line, symbol.character);
+                            _editorFocus.requestFocus();
+                          },
+                          child: SizedBox(
+                            height: 31,
+                            child: Row(
+                              children: [
+                                Icon(
+                                  iconForCompletionKind(symbol.kind),
+                                  size: 15,
+                                  color: theme.colorScheme.primary,
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    symbol.name,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: theme.textTheme.labelMedium
+                                        ?.copyWith(fontFamily: 'Menlo'),
+                                  ),
+                                ),
+                                Text(
+                                  '${symbol.line + 1}',
+                                  style: theme.textTheme.labelSmall?.copyWith(
+                                    color: theme.colorScheme.onSurfaceVariant,
+                                  ),
+                                ),
+                                const SizedBox(width: 6),
+                              ],
+                            ),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _ideStatusBar(BuildContext context) {
+    final theme = Theme.of(context);
+    final (line, character) = _cursorPosition();
+    final selected = _text.selection;
+    final selectionLength = selected.isValid && !selected.isCollapsed
+        ? (selected.end - selected.start)
+        : 0;
+    final diagnosticCount = _live?.isNotEmpty == true
+        ? _live!.length
+        : (_issues?.length ?? 0);
+    return Container(
+      key: const Key('code-ide-status'),
+      height: 27,
+      padding: const EdgeInsets.symmetric(horizontal: 10),
+      color: theme.colorScheme.surfaceContainerHighest,
+      child: Row(
+        children: [
+          Icon(
+            _readySession == null
+                ? Icons.cloud_off_outlined
+                : Icons.check_circle_outline,
+            size: 13,
+            color: _readySession == null
+                ? theme.colorScheme.onSurfaceVariant
+                : theme.colorScheme.tertiary,
+          ),
+          const SizedBox(width: 6),
+          Text(
+            StudioStrings.t(
+              _readySession == null
+                  ? 'code.analyzerOffline'
+                  : 'code.analyzerReady',
+            ),
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+          if (diagnosticCount > 0) ...[
+            const SizedBox(width: 14),
+            Icon(Icons.error_outline, size: 13, color: theme.colorScheme.error),
+            const SizedBox(width: 4),
+            Text('$diagnosticCount', style: theme.textTheme.labelSmall),
+          ],
+          const Spacer(),
+          if (selectionLength > 0) ...[
+            Text(
+              StudioStrings.t('code.selectedCharacters', {
+                'count': selectionLength,
+              }),
+              style: theme.textTheme.labelSmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(width: 14),
+          ],
+          Tooltip(
+            message: StudioStrings.t('code.goToLineShortcut'),
+            child: InkWell(
+              key: const Key('code-go-to-line'),
+              borderRadius: BorderRadius.circular(4),
+              onTap: _goToLine,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 3),
+                child: Directionality(
+                  textDirection: TextDirection.ltr,
+                  child: Text(
+                    StudioStrings.t('code.cursorPosition', {
+                      'line': line + 1,
+                      'column': character + 1,
+                    }),
+                    style: theme.textTheme.labelSmall,
+                  ),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 14),
+          Text(
+            _isDart ? 'Dart' : StudioStrings.t('code.plainText'),
+            style: theme.textTheme.labelSmall,
+          ),
+          const SizedBox(width: 14),
+          Text('UTF-8', style: theme.textTheme.labelSmall),
+        ],
+      ),
+    );
+  }
+
   /// Asks before discarding unsaved changes, so closing a dirty file
   /// (popping this screen off the navigation stack — opened via go-to-
   /// definition or a project-search result) never silently loses an edit.
@@ -1628,7 +2601,9 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
           builder: (context) => AlertDialog(
             title: Text(StudioStrings.t('code.discardTitle')),
             content: Text(
-              '${p.basename(widget.filePath)} has unsaved changes.',
+              StudioStrings.t('project.documentHasChanges', {
+                'name': p.basename(widget.filePath),
+              }),
             ),
             actions: [
               context.zarvanUi.button(
@@ -1654,7 +2629,6 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
   @override
   Widget build(BuildContext context) {
     _reportDirty();
-    final name = p.basename(widget.filePath);
     final suggestions = _completionItems();
     return PopScope(
       canPop: !_dirty,
@@ -1665,156 +2639,225 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
           StudioAction.find: _openFind,
           StudioAction.replace: _openReplace,
         }),
-        child: Scaffold(
-          appBar: AppBar(
-            title: Row(
-              children: [
-                Text(name),
-                if (_dirty)
-                  const Padding(
-                    padding: EdgeInsets.only(left: 8),
-                    child: Text('•', key: Key('code-dirty')),
-                  ),
-              ],
-            ),
-            actions: [
-              if (_session != null)
-                KeyedSubtree(
-                  key: const Key('code-outline'),
-                  child: context.zarvanUi.iconButton(
-                    tooltip: StudioStrings.t('code.outline'),
-                    onPressed: _toggleOutline,
-                    icon: Icons.list_alt_outlined,
-                  ),
+        child: Column(
+          key: const Key('code-ide-workspace'),
+          children: [
+            _ideHeader(context),
+            if (_error != null)
+              MaterialBanner(
+                key: const Key('code-error'),
+                content: Text(_error!),
+                leading: Icon(
+                  Icons.error_outline,
+                  color: Theme.of(context).colorScheme.error,
                 ),
-              if (widget.projectRoot != null)
-                KeyedSubtree(
-                  key: const Key('code-analyze'),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
+                actions: [
+                  context.zarvanUi.button(
+                    variant: ZarvanActionVariant.quiet,
+                    onPressed: () => setState(() => _error = null),
+                    child: Text(StudioStrings.t('common.close')),
+                  ),
+                ],
+              ),
+            if (_recoveryDraft != null)
+              MaterialBanner(
+                key: const Key('code-recovery-banner'),
+                content: Text(StudioStrings.t('code.recoveryAvailable')),
+                actions: [
+                  KeyedSubtree(
+                    key: const Key('code-recovery-restore'),
+                    child: context.zarvanUi.button(
+                      variant: ZarvanActionVariant.secondary,
+                      onPressed: _restoreRecoveryDraft,
+                      child: Text(StudioStrings.t('common.restore')),
+                    ),
+                  ),
+                  KeyedSubtree(
+                    key: const Key('code-recovery-discard'),
+                    child: context.zarvanUi.button(
+                      variant: ZarvanActionVariant.quiet,
+                      onPressed: _discardRecoveryDraft,
+                      child: Text(StudioStrings.t('common.discard')),
+                    ),
+                  ),
+                ],
+              ),
+            if (_findOpen) _findBar(context),
+            Expanded(
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final showOutline =
+                      _outlineSidebarVisible && constraints.maxWidth >= 760;
+                  return Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      if (_analyzing)
-                        const Padding(
-                          padding: EdgeInsets.symmetric(horizontal: 8),
-                          child: SizedBox.square(
-                            dimension: 16,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          ),
+                      Expanded(
+                        child: Column(
+                          children: [
+                            if (suggestions.isNotEmpty)
+                              _completionList(suggestions),
+                            Expanded(
+                              child: Padding(
+                                padding: const EdgeInsets.all(8),
+                                child: _workspaceFrame(
+                                  child: Directionality(
+                                    textDirection: TextDirection.ltr,
+                                    child: Row(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.stretch,
+                                      children: [
+                                        _gutter(context),
+                                        Expanded(
+                                          child: Focus(
+                                            focusNode: _editorFocus,
+                                            onKeyEvent: _onEditorKey,
+                                            child: TextField(
+                                              key: const Key('code-text'),
+                                              controller: _text,
+                                              undoController: _undoHistory,
+                                              scrollController: _editorScroll,
+                                              textDirection: TextDirection.ltr,
+                                              textAlignVertical:
+                                                  TextAlignVertical.top,
+                                              expands: true,
+                                              maxLines: null,
+                                              minLines: null,
+                                              keyboardType:
+                                                  TextInputType.multiline,
+                                              autocorrect: false,
+                                              enableSuggestions: false,
+                                              textCapitalization:
+                                                  TextCapitalization.none,
+                                              cursorColor: Theme.of(
+                                                context,
+                                              ).colorScheme.primary,
+                                              strutStyle: const StrutStyle(
+                                                fontSize: 0.01,
+                                                height: 0.01,
+                                              ),
+                                              style: TextStyle(
+                                                fontFamily: 'Menlo',
+                                                fontSize: _fontSize,
+                                                height:
+                                                    _editorLineHeightMultiplier,
+                                              ),
+                                              decoration: InputDecoration(
+                                                border: InputBorder.none,
+                                                contentPadding:
+                                                    const EdgeInsets.fromLTRB(
+                                                      14,
+                                                      12,
+                                                      18,
+                                                      12,
+                                                    ),
+                                                filled: true,
+                                                fillColor: Theme.of(
+                                                  context,
+                                                ).colorScheme.surface,
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                            if (_availableDockPanels.isNotEmpty && _dockVisible)
+                              _codeDock(context),
+                          ],
                         ),
-                      context.zarvanUi.iconButton(
-                        tooltip: StudioStrings.t('code.analyze'),
-                        onPressed: _analyzing ? null : _analyze,
-                        icon: Icons.fact_check_outlined,
                       ),
+                      if (showOutline) _outlineSidebar(context),
                     ],
-                  ),
-                ),
-              KeyedSubtree(
-                key: const Key('code-save'),
-                child: context.zarvanUi.iconButton(
-                  tooltip: StudioStrings.t('level.save'),
-                  onPressed: _dirty && !widget.externalConflict ? _save : null,
-                  icon: Icons.save_outlined,
-                ),
+                  );
+                },
               ),
-              if (widget.projectRoot != null)
-                KeyedSubtree(
-                  key: const Key('code-settings'),
-                  child: context.zarvanUi.iconButton(
-                    tooltip: StudioStrings.t('code.settings'),
-                    onPressed: _showSettings,
-                    icon: Icons.settings_outlined,
-                  ),
-                ),
-            ],
-          ),
-          body: Column(
-            children: [
-              if (_error != null)
-                Padding(
-                  padding: const EdgeInsets.all(8),
-                  child: Text(
-                    _error!,
-                    key: const Key('code-error'),
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.error,
-                    ),
-                  ),
-                ),
-              if (_recoveryDraft != null)
-                MaterialBanner(
-                  key: const Key('code-recovery-banner'),
-                  content: const Text('A recoverable draft is available.'),
-                  actions: [
-                    KeyedSubtree(
-                      key: const Key('code-recovery-restore'),
-                      child: context.zarvanUi.button(
-                        variant: ZarvanActionVariant.secondary,
-                        onPressed: _restoreRecoveryDraft,
-                        child: const Text('Restore'),
-                      ),
-                    ),
-                    KeyedSubtree(
-                      key: const Key('code-recovery-discard'),
-                      child: context.zarvanUi.button(
-                        variant: ZarvanActionVariant.quiet,
-                        onPressed: _discardRecoveryDraft,
-                        child: const Text('Discard'),
-                      ),
-                    ),
-                  ],
-                ),
-              if (suggestions.isNotEmpty) _completionList(suggestions),
-              if (_findOpen) _findBar(context),
-              Expanded(
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    _gutter(context),
-                    Expanded(
-                      child: Focus(
-                        focusNode: _editorFocus,
-                        onKeyEvent: _onEditorKey,
-                        child: TextField(
-                          key: const Key('code-text'),
-                          controller: _text,
-                          scrollController: _editorScroll,
-                          expands: true,
-                          maxLines: null,
-                          minLines: null,
-                          // A tiny strut so collapsed (near-zero-size) lines really shrink: the default
-                          // strut would hold every line at full height.
-                          strutStyle: const StrutStyle(
-                            fontSize: 0.01,
-                            height: 0.01,
-                          ),
-                          style: TextStyle(
-                            fontFamily: 'Menlo',
-                            fontSize: _fontSize,
-                            height: _editorLineHeightMultiplier,
-                          ),
-                          decoration: const InputDecoration(
-                            border: InputBorder.none,
-                            contentPadding: EdgeInsets.all(12),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              if (_hover != null) _hoverCard(context),
-              if (_references != null) _referencesPanel(context),
-              if (_outline != null) _outlinePanel(context),
-              if (_quickFixes != null) _quickFixesPanel(context),
-              if (_issues != null || (_live?.isNotEmpty ?? false))
-                _analysisPanel(context),
-            ],
-          ),
+            ),
+            _ideStatusBar(context),
+          ],
         ),
       ),
     );
   }
+}
+
+enum _CodeDockPanel { problems, references, quickFixes, hover }
+
+enum _CodeHeaderAction { analyze, outline, settings }
+
+class _GoToLineDialog extends StatefulWidget {
+  const _GoToLineDialog({required this.currentLine, required this.lineCount});
+
+  final int currentLine;
+  final int lineCount;
+
+  @override
+  State<_GoToLineDialog> createState() => _GoToLineDialogState();
+}
+
+class _GoToLineDialogState extends State<_GoToLineDialog> {
+  late final TextEditingController _line = TextEditingController(
+    text: '${widget.currentLine}',
+  );
+  String? _error;
+
+  @override
+  void dispose() {
+    _line.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final normalized = _line.text.trim().replaceAllMapped(RegExp(r'[۰-۹٠-٩]'), (
+      match,
+    ) {
+      final digit = match.group(0)!.runes.single;
+      return '${digit >= 0x6f0 ? digit - 0x6f0 : digit - 0x660}';
+    });
+    final line = int.tryParse(normalized);
+    if (line == null || line < 1 || line > widget.lineCount) {
+      setState(
+        () => _error = StudioStrings.t('code.goToLineRange', {
+          'count': widget.lineCount,
+        }),
+      );
+      return;
+    }
+    Navigator.of(context).pop(line);
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: Text(StudioStrings.t('code.goToLineDialogTitle')),
+    content: SizedBox(
+      width: 300,
+      child: context.zarvanUi.textField(
+        key: const Key('go-to-line-input'),
+        controller: _line,
+        autofocus: true,
+        keyboardType: TextInputType.number,
+        hintText: StudioStrings.t('code.goToLineHint', {
+          'count': widget.lineCount,
+        }),
+        errorText: _error,
+        onSubmitted: (_) => _submit(),
+      ),
+    ),
+    actions: [
+      context.zarvanUi.button(
+        variant: ZarvanActionVariant.quiet,
+        onPressed: () => Navigator.of(context).pop(),
+        child: Text(StudioStrings.t('common.cancel')),
+      ),
+      context.zarvanUi.button(
+        variant: ZarvanActionVariant.primary,
+        onPressed: _submit,
+        child: Text(StudioStrings.t('code.goToLine')),
+      ),
+    ],
+  );
 }
 
 /// Asks for the new name when renaming a symbol, prefilled with the current one.

@@ -5,7 +5,8 @@ import 'dart:typed_data';
 
 /// A client for the Dart language server (`dart language-server`), the same server
 /// other editors use. It gives real completions, including members and engine
-/// classes, from the analyzer.
+/// classes, from the analyzer. If the server exits, in-flight requests complete
+/// with an error instead of remaining pending forever.
 ///
 /// Messages use the Language Server Protocol's framing: a `Content-Length` header,
 /// a blank line, then a JSON body. Requests get their response by `id`.
@@ -18,13 +19,24 @@ class LspClient {
   final _notifications = StreamController<Map<String, dynamic>>.broadcast();
   final _buffer = BytesBuilder(copy: false);
   int _nextId = 1;
+  bool _disposed = false;
+  bool _connectionEnded = false;
+
+  bool get isRunning => !_disposed && !_connectionEnded;
 
   LspClient({
     required Stream<List<int>> input,
     required void Function(List<int>) output,
   }) : _input = input,
        _output = output {
-    _input.listen(_onBytes);
+    _input.listen(
+      _onBytes,
+      onError: (Object error) => _endConnection(error),
+      onDone: () => _endConnection(
+        StateError('The Dart language server closed its output.'),
+      ),
+      cancelOnError: true,
+    );
   }
 
   /// Starts the language server for [projectRoot] and wraps its pipes.
@@ -36,16 +48,29 @@ class LspClient {
       'language-server',
       '--protocol=lsp',
     ], workingDirectory: projectRoot);
+    process.stderr.listen((_) {});
     return LspClient(input: process.stdout, output: process.stdin.add);
   }
 
   /// Sends a request and completes with its `result`. An error response completes
   /// with a [StateError] carrying the server's message.
   Future<dynamic> request(String method, Map<String, dynamic> params) {
+    if (_disposed || _connectionEnded) {
+      return Future.error(
+        StateError('The Dart language server is not running.'),
+      );
+    }
     final id = _nextId++;
     final completer = Completer<Map<String, dynamic>>();
     _pending[id] = completer;
-    _send({'jsonrpc': '2.0', 'id': id, 'method': method, 'params': params});
+    try {
+      _send({'jsonrpc': '2.0', 'id': id, 'method': method, 'params': params});
+    } on Object catch (error) {
+      _pending.remove(id);
+      completer.complete({
+        'error': {'message': '$error'},
+      });
+    }
     return completer.future.then((message) {
       final error = message['error'];
       if (error != null) {
@@ -60,7 +85,12 @@ class LspClient {
 
   /// Sends a notification, which expects no response.
   void notify(String method, Map<String, dynamic> params) {
-    _send({'jsonrpc': '2.0', 'method': method, 'params': params});
+    if (_disposed || _connectionEnded) return;
+    try {
+      _send({'jsonrpc': '2.0', 'method': method, 'params': params});
+    } on Object catch (error) {
+      _endConnection(error);
+    }
   }
 
   /// Handles a request the server sends to the client, such as
@@ -82,6 +112,7 @@ class LspClient {
   }
 
   void _onBytes(List<int> chunk) {
+    if (_disposed || _connectionEnded) return;
     _buffer.add(chunk);
     while (true) {
       final bytes = _buffer.toBytes();
@@ -104,6 +135,7 @@ class LspClient {
   }
 
   void _dispatch(Map<String, dynamic> message) {
+    if (_disposed || _connectionEnded) return;
     final id = message['id'];
     final method = message['method'];
     if (id is int && _pending.containsKey(id)) {
@@ -118,6 +150,21 @@ class LspClient {
     } else if (method is String && !_notifications.isClosed) {
       _notifications.add(message);
     }
+  }
+
+  void _endConnection(Object error) {
+    if (_disposed || _connectionEnded) return;
+    _connectionEnded = true;
+    final message = '$error';
+    for (final completer in _pending.values) {
+      if (!completer.isCompleted) {
+        completer.complete({
+          'error': {'message': message},
+        });
+      }
+    }
+    _pending.clear();
+    unawaited(_notifications.close());
   }
 
   Future<void> _handleServerRequest(
@@ -158,8 +205,18 @@ class LspClient {
     return -1;
   }
 
-  /// Closes the server's pipes. The server exits when its input ends.
+  /// Stops accepting requests, completes any outstanding ones, and closes
+  /// notification listeners. The session sends the server's exit notification.
   Future<void> dispose() async {
+    if (_disposed) return;
+    _disposed = true;
+    for (final completer in _pending.values) {
+      if (!completer.isCompleted) {
+        completer.complete({
+          'error': {'message': 'The Dart language server was closed.'},
+        });
+      }
+    }
     _pending.clear();
     await _notifications.close();
   }

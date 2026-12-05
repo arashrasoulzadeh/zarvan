@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:zarvan_core/zarvan_core.dart';
 import 'package:path/path.dart' as p;
+import 'package:zarvan_schema/zarvan_schema.dart';
 
 import '../assets/asset_index.dart';
 import '../assets/asset_references.dart';
@@ -50,17 +51,68 @@ class ProjectProblem {
 
 enum ProblemSource { level, graph }
 
+/// One project scan shared by the Engine summary and its content checks.
+typedef ProjectAudit = ({
+  List<ProjectProblem> problems,
+  int levelCount,
+  int graphCount,
+});
+
+/// Snapshots built-in and package-provided graph node definitions for a scan.
+Map<GraphType, Map<String, NodeKind>> snapshotProjectGraphKinds() => {
+  for (final type in GraphType.values)
+    type: {...type.registry, ...StudioPlugins.nodeKindsFor(type)},
+};
+
+/// Counts and validates project content from the same file listing.
+ProjectAudit collectProjectAudit(
+  StudioProject project, {
+  Map<String, ComponentSchema>? schemas,
+  Map<GraphType, Map<String, NodeKind>>? graphKinds,
+}) {
+  final levels = project.levelPaths();
+  final graphs = project.graphPaths();
+  final componentSchemas = schemas ?? StudioPlugins.schemas;
+  final nodeKinds = graphKinds ?? snapshotProjectGraphKinds();
+  return (
+    problems: _collectProjectProblems(
+      project,
+      levels,
+      graphs,
+      componentSchemas,
+      nodeKinds,
+    ),
+    levelCount: levels.length,
+    graphCount: graphs.length,
+  );
+}
+
 /// Validates every level and graph in [project] and returns all problems, levels
 /// first and each group in path order.
 ///
 /// A file that can't be read or isn't valid JSON is itself reported as an error
 /// rather than crashing the scan - the point of the list is to find broken files.
-List<ProjectProblem> collectProjectProblems(StudioProject project) {
+List<ProjectProblem> collectProjectProblems(StudioProject project) =>
+    _collectProjectProblems(
+      project,
+      project.levelPaths(),
+      project.graphPaths(),
+      StudioPlugins.schemas,
+      snapshotProjectGraphKinds(),
+    );
+
+List<ProjectProblem> _collectProjectProblems(
+  StudioProject project,
+  List<String> levels,
+  List<String> graphs,
+  Map<String, ComponentSchema> schemas,
+  Map<GraphType, Map<String, NodeKind>> graphKinds,
+) {
   final problems = <ProjectProblem>[];
-  final validator = LevelValidator.forSchemas(StudioPlugins.schemas);
+  final validator = LevelValidator.forSchemas(schemas);
   final atlasRegions = AssetIndex.scan(project.root).declaredRegions;
 
-  for (final relative in project.levelPaths()) {
+  for (final relative in levels) {
     final decoded = _decode(project.root, relative);
     if (decoded is String) {
       problems.add(
@@ -91,7 +143,7 @@ List<ProjectProblem> collectProjectProblems(StudioProject project) {
             source: ProblemSource.level,
             entityIndex: issue.entityIndex,
             component: issue.component,
-            field: _fieldNamedByIssue(issue),
+            field: _fieldNamedByIssue(issue, schemas),
           ),
         );
       }
@@ -107,7 +159,7 @@ List<ProjectProblem> collectProjectProblems(StudioProject project) {
     }
   }
 
-  for (final relative in project.graphPaths()) {
+  for (final relative in graphs) {
     final decoded = _decode(project.root, relative);
     if (decoded is String) {
       problems.add(
@@ -121,8 +173,12 @@ List<ProjectProblem> collectProjectProblems(StudioProject project) {
       continue;
     }
     try {
+      final document = GraphDocument.fromJson(
+        decoded as Map<String, dynamic>,
+      );
       final editor = GraphEditor.fromDocument(
-        GraphDocument.fromJson(decoded as Map<String, dynamic>),
+        document,
+        registry: graphKinds[document.type],
       );
       for (final issue in editor.validate()) {
         problems.add(
@@ -149,10 +205,13 @@ List<ProjectProblem> collectProjectProblems(StudioProject project) {
   return problems;
 }
 
-String? _fieldNamedByIssue(LevelIssue issue) {
+String? _fieldNamedByIssue(
+  LevelIssue issue,
+  Map<String, ComponentSchema> schemas,
+) {
   final component = issue.component;
   if (component == null) return null;
-  final fields = StudioPlugins.schemas[component]?.fields ?? const [];
+  final fields = schemas[component]?.fields ?? const [];
   for (final field in fields) {
     if (issue.message.startsWith('${field.name} ') ||
         issue.message.contains('"${field.name}"')) {

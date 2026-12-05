@@ -128,7 +128,7 @@ class _StudioTerminalPanelState extends State<StudioTerminalPanel> {
   Future<void> _showDiagnostics() => showStudioDiagnostics(
     context,
     _diagnostics,
-    title: 'command diagnostic(s)',
+    title: StudioStrings.t('diagnostics.commandTitle'),
     onOpenLocation: widget.onOpenLocation,
   );
 
@@ -208,7 +208,10 @@ class _StudioTerminalPanelState extends State<StudioTerminalPanel> {
                       child: context.zarvanUi.iconButton(
                         icon: Icons.bug_report_outlined,
                         badgeLabel: '${diagnostics.length}',
-                        tooltip: '${diagnostics.length} command diagnostic(s)',
+                        tooltip: StudioStrings.t(
+                          'terminal.diagnosticsTooltip',
+                          {'count': diagnostics.length},
+                        ),
                         onPressed: _showDiagnostics,
                       ),
                     ),
@@ -265,6 +268,7 @@ class _StudioTerminalPanelState extends State<StudioTerminalPanel> {
                       key: const Key('terminal-input'),
                       controller: _input,
                       enabled: !_running,
+                      textDirection: TextDirection.ltr,
                       decoration: InputDecoration(
                         isDense: true,
                         hintText: StudioStrings.t('terminal.hint'),

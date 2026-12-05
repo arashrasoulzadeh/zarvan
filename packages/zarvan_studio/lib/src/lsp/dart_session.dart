@@ -23,11 +23,16 @@ class ServerCompletion {
 }
 
 /// A running Dart analysis session for one project: the language server, with the
-/// project's files open in it. Completions, diagnostics, and hover come from here.
+/// project's files open in it. Editors in one project share the same process.
 class DartSession {
+  static final Map<String, _DartSessionPoolEntry> _pool = {};
+
   final LspClient _client;
   final String projectRoot;
   final Map<String, int> _versions = {};
+  final Map<String, String> _openDocuments = {};
+  final Map<String, int> _documentReferences = {};
+  String? _poolKey;
 
   final Map<String, List<Map<String, dynamic>>> _rawDiagnostics = {};
   final StreamController<Map<String, dynamic>> _appliedEdits =
@@ -52,17 +57,46 @@ class DartSession {
     });
   }
 
+  /// Whether requests can still be sent to this project's analyzer process.
+  bool get isRunning => _client.isRunning;
+
   /// The raw diagnostics last published for [path], for passing as code-action
   /// context. Empty before any diagnostics have arrived for it.
   List<Map<String, dynamic>> rawDiagnosticsFor(String path) =>
       _rawDiagnostics[_uri(path)] ?? const [];
 
-  /// Starts the server for [projectRoot] and completes the protocol handshake.
+  /// The latest text sent for an open document, or null when no editor owns it.
+  /// Refactoring uses this to avoid applying server edits to a different disk
+  /// version of a file that has unsaved changes in another editor.
+  String? openDocumentText(String path) => _openDocuments[path];
+
+  /// Acquires the project's shared server and completes its protocol handshake
+  /// on first use. Call [close] once for every successful acquisition.
   static Future<DartSession> open(String projectRoot, {String? dart}) async {
     final binary = dart ?? findDartBinary();
     if (binary == null) {
       throw StateError('No Dart SDK found. Set DART_SDK or install Flutter.');
     }
+    final root = p.normalize(p.absolute(projectRoot));
+    final key = '$root\u0000$binary';
+    final entry = _pool.putIfAbsent(key, _DartSessionPoolEntry.new);
+    entry.references++;
+    if (entry.session case final session?) return session;
+
+    try {
+      final opening = entry.opening ??= _start(root, binary);
+      final session = await opening;
+      entry.session = session;
+      session._poolKey = key;
+      return session;
+    } on Object {
+      entry.references--;
+      if (entry.references == 0) _pool.remove(key);
+      rethrow;
+    }
+  }
+
+  static Future<DartSession> _start(String projectRoot, String binary) async {
     final client = await LspClient.start(
       dart: binary,
       projectRoot: projectRoot,
@@ -93,10 +127,16 @@ class DartSession {
 
   String _uri(String path) => Uri.file(path).toString();
 
-  /// Tells the server a file is open with [text]. Call once per file, before asking
-  /// for completions in it.
+  /// Acquires [path] for one editor and opens it in the server on first use.
   void openFile(String path, String text) {
+    final references = _documentReferences[path] ?? 0;
+    _documentReferences[path] = references + 1;
+    if (references > 0) {
+      if (_openDocuments[path] != text) change(path, text);
+      return;
+    }
     _versions[path] = 1;
+    _openDocuments[path] = text;
     _client.notify('textDocument/didOpen', {
       'textDocument': {
         'uri': _uri(path),
@@ -111,11 +151,30 @@ class DartSession {
   void change(String path, String text) {
     final version = (_versions[path] ?? 0) + 1;
     _versions[path] = version;
+    _openDocuments[path] = text;
     _client.notify('textDocument/didChange', {
       'textDocument': {'uri': _uri(path), 'version': version},
       'contentChanges': [
         {'text': text},
       ],
+    });
+  }
+
+  /// Releases one editor's file reference and sends `didClose` after the final
+  /// editor for [path] closes it.
+  void closeFile(String path) {
+    final references = _documentReferences[path];
+    if (references == null) return;
+    if (references > 1) {
+      _documentReferences[path] = references - 1;
+      return;
+    }
+    _documentReferences.remove(path);
+    _openDocuments.remove(path);
+    _versions.remove(path);
+    _rawDiagnostics.remove(_uri(path));
+    _client.notify('textDocument/didClose', {
+      'textDocument': {'uri': _uri(path)},
     });
   }
 
@@ -413,13 +472,32 @@ class DartSession {
     return applyEdits(text, edits);
   }
 
-  /// Ends the session: asks the server to shut down, then exits it.
+  /// Releases this editor's reference and shuts down the project server when the
+  /// last open editor releases it.
   Future<void> close() async {
-    await _client.request('shutdown', {});
-    _client.notify('exit', {});
+    final key = _poolKey;
+    final entry = key == null ? null : _pool[key];
+    if (entry == null || !identical(entry.session, this)) return;
+    entry.references--;
+    if (entry.references > 0) return;
+    _pool.remove(key);
+    if (_client.isRunning) {
+      try {
+        await _client.request('shutdown', {});
+      } on Object {
+        // The server may exit between the liveness check and the shutdown reply.
+      }
+      _client.notify('exit', {});
+    }
     await _appliedEdits.close();
     await _client.dispose();
   }
+}
+
+class _DartSessionPoolEntry {
+  Future<DartSession>? opening;
+  DartSession? session;
+  int references = 0;
 }
 
 /// The text to insert for a label that has no explicit insert text: the name before

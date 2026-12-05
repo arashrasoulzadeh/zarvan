@@ -4,6 +4,7 @@ import 'package:zarvan_studio/src/prefs/shortcuts.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'test_support/studio_ui_test_builder.dart';
 
 void main() {
   tearDown(() => ShortcutMap.current = ShortcutMap());
@@ -97,6 +98,7 @@ void main() {
     final map = ShortcutMap({StudioAction.save: 'ctrl+k'});
     await tester.pumpWidget(
       MaterialApp(
+        builder: studioUiTestBuilder,
         home: CallbackShortcuts(
           bindings: map.bindings({StudioAction.save: () => saves++}),
           child: const Focus(autofocus: true, child: SizedBox()),

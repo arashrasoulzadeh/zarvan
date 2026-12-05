@@ -36,11 +36,6 @@ dependencies:
       url: https://github.com/arashrasoulzadeh/zarvan.git
       path: packages/zarvan_platformer
       ref: main
-  zarvan_ui:
-    git:
-      url: https://github.com/arashrasoulzadeh/zarvan.git
-      path: packages/zarvan_ui
-      ref: main
   file_selector: ^1.1.0
   flutter_markdown_plus: ^1.0.12
   markdown: ^7.3.1
@@ -50,16 +45,6 @@ dependencies:
     git:
       url: https://github.com/arashrasoulzadeh/zarvan.git
       path: packages/zarvan_assets
-      ref: main
-  zarvan_studio_api:
-    git:
-      url: https://github.com/arashrasoulzadeh/zarvan.git
-      path: packages/zarvan_studio_api
-      ref: main
-  zarvan_ads_studio:
-    git:
-      url: https://github.com/arashrasoulzadeh/zarvan.git
-      path: packages/zarvan_ads_studio
       ref: main
 
 dev_dependencies:
@@ -93,8 +78,6 @@ flutter:
     - assets/studio_docs/packages/
     - assets/studio_docs/packages/zarvan_achievements/
     - assets/studio_docs/packages/zarvan_ads/
-    - assets/studio_docs/packages/zarvan_ads_studio/
-    - assets/studio_docs/packages/zarvan_studio_api/
     - assets/studio_docs/packages/zarvan_api/
     - assets/studio_docs/packages/zarvan_assets/
     - assets/studio_docs/packages/zarvan_build/
@@ -109,4 +92,3 @@ flutter:
     - assets/studio_docs/packages/zarvan_schema/
     - assets/studio_docs/packages/zarvan_studio/
     - assets/studio_docs/packages/zarvan_strategy/
-    - assets/studio_docs/packages/zarvan_ui/

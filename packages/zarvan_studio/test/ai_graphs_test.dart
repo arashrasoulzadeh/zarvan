@@ -8,6 +8,7 @@ import 'package:zarvan_studio/src/project/project_screen.dart';
 import 'package:zarvan_studio/src/project/studio_project.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'test_support/studio_ui_test_builder.dart';
 
 /// Wires `parent.children -> child.in` the way the canvas does, by clicking ports.
 void _connect(GraphEditor e, String from, String fromPort, String to) {
@@ -202,6 +203,7 @@ void main() {
     Future<void> open(WidgetTester tester, String name, GraphType type) =>
         tester.pumpWidget(
           MaterialApp(
+            builder: studioUiTestBuilder,
             home: GraphCanvasScreen(
               graphPath: '${dir.path}/graphs/$name',
               newType: type,
@@ -371,6 +373,7 @@ void main() {
       (tester) async {
         await tester.pumpWidget(
           MaterialApp(
+            builder: studioUiTestBuilder,
             home: ProjectScreen(
               project: StudioProject.open(dir.path),
               useLanguageServer: false,

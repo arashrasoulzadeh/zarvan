@@ -1,19 +1,21 @@
 # zarvan_studio
 
-**Runtime:** Flutter desktop · **Audience:** game makers · **Depends on:** engine packages, `zarvan_studio_api`, `zarvan_ads_studio`
+**Runtime:** Flutter desktop · **Audience:** game makers · **Depends on:** engine packages, desktop Flutter plugins
 
 The ZARVAN Studio desktop workspace for editing levels and content. Its home
 screen opens the game project editor, Database Editor, and `.zarvanasset`
 Asset Viewer. In the standalone desktop runner the Home screen stays in the main
 window while every project opens in its own native window; the project Home
-action focuses the still-open main window. The standalone app registers the
-`zarvan_ads_studio` companion in each window, so every project gets an Ads
-settings page with setup guidance when `zarvan_ads` is not installed. Hosts can
+action focuses the still-open main window. The standalone app registers its
+built-in Ads settings page in each window, so every project gets setup
+guidance when `zarvan_ads` is not installed. Hosts can
 also add the package as a Flutter dependency and launch the public
 `ZarvanStudioApp`; Studio's desktop
 executable uses that same root widget. Multi-window support uses
-`desktop_multi_window`. The tools share `zarvan_ui`; archive reading uses
-`zarvan_assets`.
+`desktop_multi_window`. The app exports its UI library and extension API;
+archive reading uses `zarvan_assets`. The macOS, Windows, and Linux release scripts bundle a
+self-contained ZARVAN CLI and its starter templates. Studio discovers that copy
+for the project wizard and adds it to the project terminal's path.
 
 ## What's inside (`lib/src/`)
 
@@ -27,6 +29,13 @@ executable uses that same root widget. Multi-window support uses
 | `project`, `prefs`, `plugins`, `bootstrap` | Project handling, preferences and plugins. |
 | `tools` | Integrated Asset Viewer and Database Editor desktop screens. |
 
+## Shared Studio UI
+
+The reusable UI contracts, default desktop components, and light/dark theme are
+part of this package. Import `package:zarvan_studio/studio_ui.dart` for UI types
+or `package:zarvan_studio/zarvan_studio.dart` for the Studio app, UI, and
+extension API together.
+
 Studio edits through the same undoable command model as the API
 ([ADR 0002](../adr/0002-command-model-in-engine-core.md)), so what you do by
 hand and what an agent does produce identical diffs.
@@ -35,8 +44,8 @@ hand and what an agent does produce identical diffs.
 
 Applications that assemble Studio can import `ZarvanStudioApp` and the supported
 extension API from `package:zarvan_studio/zarvan_studio.dart`. The extension
-contract lives in `zarvan_studio_api`, so companion packages can depend on it
-without depending on the full Studio application. Register a `StudioPlugin` before opening editor screens
+contract is part of the Studio package, alongside the app and UI library.
+Register a `StudioPlugin` before opening editor screens
 to add component schemas, graph node kinds, inspector
 controls, package-owned project pages, or Preview setup. A plugin can override
 one field schema using `'<component>.<field>'` without copying the component's
@@ -153,7 +162,6 @@ active game's `Scene.createCamera`, `dayNightCycle`, `handleTap`, and tick logic
 
 ```dart
 import 'package:flutter/material.dart';
-import 'package:zarvan_ads_studio/zarvan_ads_studio.dart';
 import 'package:zarvan_studio/zarvan_studio.dart';
 
 void main() {
@@ -162,15 +170,11 @@ void main() {
 }
 ```
 
-The `zarvan_ads_studio` companion package owns the Ads page and edits the Ads
-package's `.env` settings. Its page listens for the configured Save shortcut
-and reports dirty state to the project host. The standalone Studio registers it by default; other
-hosts opt in by registering it before the first editor is built. Its page is
-available in every project and guides developers through adding `zarvan_ads`
-when it is missing. This keeps feature UI beside its feature package without
-adding an Ads dependency to the engine. Other packages can use the same pattern:
-publish their Studio page as a companion package that depends on
-`zarvan_studio_api`, then have a Studio host register it.
+Studio owns the Ads setup page and registers it by default. It edits the game's
+`.env` settings, guides developers through adding `zarvan_ads` when it is
+missing, and does not depend on the Ads runtime package. The registration API
+is exported from `package:zarvan_studio/zarvan_studio.dart` for other Studio
+hosts.
 
 Inside its page, a package can open project files through
 `project.openDocument`, and can use `project.openTerminalCommand` and
@@ -179,8 +183,12 @@ Inside its page, a package can open project files through
 its own save workflow. Plugins are trusted in-process
 code, not a sandbox.
 
-See the [`zarvan_ads_studio` package guide](zarvan_ads_studio.md) for its
-package-owned configuration page and dependency setup.
+## Ads project settings
+
+The built-in Ads page edits AdMob and Tapsell `.env` settings, preserves
+unrelated keys and comments, detects external edits, and reports unsaved state
+to Studio. See the [`zarvan_ads` guide](zarvan_ads.md) for the runtime service
+and platform setup.
 
 See the [Studio user guide](../studio/user-guide.md) and
 [Build your first level](../studio/first-level.md).

@@ -56,7 +56,7 @@ void main() {
   test('LevelCanvasPainter.paint on a 500x500 level stays fast enough across '
       'many simulated frames', () {
     final editor = LevelEditor(_bigLevel(size: 500));
-    final painter = LevelCanvasPainter(editor: editor);
+    final painter = LevelCanvasPainter(editor: editor, atlases: const {});
     const viewport = Size(1200, 800);
     const frames = 60;
 

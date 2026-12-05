@@ -14,9 +14,8 @@ import 'package:zarvan_flutter/zarvan_flutter.dart'
         ShaderPostProcessed,
         SpriteAtlas;
 import 'package:flutter/services.dart';
-import 'package:zarvan_studio_api/zarvan_studio_api.dart'
-    show PreviewInputControl;
-import 'package:zarvan_ui/zarvan_ui.dart';
+import 'package:zarvan_studio/studio_extensions.dart' show PreviewInputControl;
+import 'package:zarvan_studio/studio_ui.dart';
 
 import '../level/level_geometry.dart';
 import '../textures/atlas_catalog.dart';

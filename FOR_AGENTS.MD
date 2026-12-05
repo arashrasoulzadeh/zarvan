@@ -42,7 +42,6 @@ Each package's manifest defines its real dependencies. Public imports come from 
 | `zarvan_schema` | `packages/zarvan_schema/lib/` — component schemas and validation | [README](packages/zarvan_schema/README.md), [package docs](docs/packages/zarvan_schema.md) |
 | `zarvan_database` | `packages/zarvan_database/lib/` — JSON document storage, indexes, transactions, migrations, encryption | [README](packages/zarvan_database/README.md), [package docs](docs/packages/zarvan_database.md) |
 | `zarvan_flutter` | `packages/zarvan_flutter/lib/` — Flutter shell, scene lifecycle, rendering, input, audio, camera, persistence | [README](packages/zarvan_flutter/README.md), [package docs](docs/packages/zarvan_flutter.md) |
-| `zarvan_ui` | `packages/zarvan_ui/lib/` — theme-neutral UI contracts and desktop app components/themes | [README](packages/zarvan_ui/README.md), [package docs](docs/packages/zarvan_ui.md) |
 | `zarvan_platformer` | `packages/zarvan_platformer/lib/` — platformer movement, collision, combat, and AI | [README](packages/zarvan_platformer/README.md), [package docs](docs/packages/zarvan_platformer.md) |
 | `zarvan_strategy` | `packages/zarvan_strategy/lib/` — turn-based strategy setup; shared rules are in core | [README](packages/zarvan_strategy/README.md), [package docs](docs/packages/zarvan_strategy.md) |
 | `zarvan_idle` | `packages/zarvan_idle/lib/` — idle-game app/runtime integration; shared simulation rules are in core | [README](packages/zarvan_idle/README.md), [package docs](docs/packages/zarvan_idle.md) |
@@ -52,11 +51,9 @@ Each package's manifest defines its real dependencies. Public imports come from 
 | `zarvan_cli` | `packages/zarvan_cli/` — `zarvan` CLI, scaffolding, validation, packing, and operation commands | [README](packages/zarvan_cli/README.md), [package docs](docs/packages/zarvan_cli.md) |
 | `zarvan_build` | `packages/zarvan_build/lib/` — pure-Dart build graph, scheduler, command step, and run events | [README](packages/zarvan_build/README.md), [package docs](docs/packages/zarvan_build.md) |
 | `zarvan_assets` | `packages/zarvan_assets/lib/` — pure-Dart indexed asset containers, manifests, and deterministic pack builder | [README](packages/zarvan_assets/README.md), [asset packs](docs/concepts/zarvan-assets.md) |
-| `zarvan_studio` | `packages/zarvan_studio/` — Flutter desktop content-authoring app; public app/extension entrypoint is `lib/zarvan_studio.dart` | [README](packages/zarvan_studio/README.md), [package docs](docs/packages/zarvan_studio.md), [public API](packages/zarvan_studio/lib/zarvan_studio.dart) |
+| `zarvan_studio` | `packages/zarvan_studio/` — Flutter desktop authoring app, shared UI, extension API, and built-in Ads setup page; public entrypoints are `lib/zarvan_studio.dart`, `lib/studio_ui.dart`, and `lib/studio_extensions.dart` | [README](packages/zarvan_studio/README.md), [package docs](docs/packages/zarvan_studio.md) |
 | `zarvan_eye` | `packages/zarvan_eye/lib/` — analytics client | [README](packages/zarvan_eye/README.md), [package docs](docs/packages/zarvan_eye.md) |
-| `zarvan_ads` | `packages/zarvan_ads/lib/` — optional mobile ads integration | [README](packages/zarvan_ads/README.md), [package docs](docs/packages/zarvan_ads.md) |
-| `zarvan_ads_studio` | `packages/zarvan_ads_studio/lib/` — `zarvan_ads`-owned Studio configuration page | [README](packages/zarvan_ads_studio/README.md), [package docs](docs/packages/zarvan_ads_studio.md) |
-| `zarvan_studio_api` | `packages/zarvan_studio_api/lib/` — public extension contract used by Studio companion packages | [README](packages/zarvan_studio_api/README.md), [package docs](docs/packages/zarvan_studio_api.md) |
+| `zarvan_ads` | `packages/zarvan_ads/lib/` — optional mobile ads runtime integration | [README](packages/zarvan_ads/README.md), [package docs](docs/packages/zarvan_ads.md) |
 
 The [package guide](docs/packages.md) includes the dependency diagram. Check actual manifests before editing dependency edges. Do not infer dependencies from this summary.
 

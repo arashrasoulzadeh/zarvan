@@ -2,6 +2,7 @@ import 'package:zarvan_studio/src/project/git_panel.dart';
 import 'package:zarvan_studio/src/project/git_status.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'test_support/studio_ui_test_builder.dart';
 
 Widget _panel({
   required Map<String, GitChange> changes,
@@ -9,6 +10,7 @@ Widget _panel({
   List<String>? opened,
   void Function()? onRefresh,
 }) => MaterialApp(
+  builder: studioUiTestBuilder,
   home: Scaffold(
     body: GitPanel(
       projectRoot: '/p',

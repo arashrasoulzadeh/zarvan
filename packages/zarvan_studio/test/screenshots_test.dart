@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'test_support/studio_ui_test_builder.dart';
 
 /// Renders the studio with the real Material fonts and (with `UPDATE_SCREENSHOTS=1`) writes the PNGs used in
 /// the docs to `docs/img/`. Without the variable it only checks the render works, so the images change on
@@ -123,6 +124,7 @@ void main() {
       RepaintBoundary(
         key: boundary,
         child: MaterialApp(
+          builder: studioUiTestBuilder,
           debugShowCheckedModeBanner: false,
           theme: ThemeData(
             colorSchemeSeed: Colors.indigo,

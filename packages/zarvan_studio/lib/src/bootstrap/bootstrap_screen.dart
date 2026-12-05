@@ -1,6 +1,6 @@
 import 'package:zarvan_core/zarvan_core.dart';
 import 'package:flutter/material.dart';
-import 'package:zarvan_ui/zarvan_ui.dart';
+import 'package:zarvan_studio/studio_ui.dart';
 
 import 'bootstrapper.dart';
 import '../prefs/strings.dart';
@@ -56,12 +56,15 @@ class _BootstrapScreenState extends State<BootstrapScreen> {
   }
 
   String _why(ManifestRejection? r) => switch (r) {
-    ManifestRejection.unsigned =>
-      StudioStrings.t('bootstrap_screen.unsignedManifest'),
-    ManifestRejection.invalidSignature =>
-      StudioStrings.t('bootstrap_screen.invalidSignature'),
-    ManifestRejection.checksumMismatch =>
-      StudioStrings.t('bootstrap_screen.checksumMismatch'),
+    ManifestRejection.unsigned => StudioStrings.t(
+      'bootstrap_screen.unsignedManifest',
+    ),
+    ManifestRejection.invalidSignature => StudioStrings.t(
+      'bootstrap_screen.invalidSignature',
+    ),
+    ManifestRejection.checksumMismatch => StudioStrings.t(
+      'bootstrap_screen.checksumMismatch',
+    ),
     null => StudioStrings.t('bootstrap_screen.unverifiedManifest'),
   };
 
@@ -89,10 +92,11 @@ class _BootstrapScreenState extends State<BootstrapScreen> {
                 if (plan.problem == PlanProblem.offline)
                   MaterialBanner(
                     key: const Key('bootstrap-offline'),
-                    content: Text(StudioStrings.t(
-                      'bootstrap_screen.offline',
-                      {'detail': plan.detail},
-                    )),
+                    content: Text(
+                      StudioStrings.t('bootstrap_screen.offline', {
+                        'detail': plan.detail,
+                      }),
+                    ),
                     actions: [
                       KeyedSubtree(
                         key: const Key('bootstrap-retry-check'),
@@ -109,10 +113,11 @@ class _BootstrapScreenState extends State<BootstrapScreen> {
                 if (plan.problem == PlanProblem.rejected)
                   MaterialBanner(
                     key: const Key('bootstrap-rejected'),
-                    content: Text(StudioStrings.t(
-                      'bootstrap_screen.rejected',
-                      {'reason': _why(plan.rejection)},
-                    )),
+                    content: Text(
+                      StudioStrings.t('bootstrap_screen.rejected', {
+                        'reason': _why(plan.rejection),
+                      }),
+                    ),
                     actions: const [SizedBox.shrink()],
                   ),
                 if (plan.problem == PlanProblem.none && plan.items.isEmpty)
@@ -167,8 +172,9 @@ class _BootstrapScreenState extends State<BootstrapScreen> {
       ItemState.current => StudioStrings.t('bootstrap_screen.upToDate'),
     };
     final status = switch (bi.status) {
-      InstallStatus.installed =>
-        StudioStrings.t('bootstrap_screen.installedVerified'),
+      InstallStatus.installed => StudioStrings.t(
+        'bootstrap_screen.installedVerified',
+      ),
       InstallStatus.downloading => StudioStrings.t(
         'bootstrap_screen.downloading',
         {'percent': (bi.progress * 100).round()},

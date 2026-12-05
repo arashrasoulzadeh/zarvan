@@ -8,7 +8,7 @@ description: "ZARVAN Studio desktop workspace — visual level editor, graph edi
 
 # Desktop apps &amp; ZARVAN Studio
 
-ZARVAN Studio is the native desktop workspace built with `zarvan_ui` and a bundled `zarvan` CLI. Its home screen brings the visual project editor, Database Editor, and `.zarvanasset` Asset Viewer into one shell.
+ZARVAN Studio is the native desktop workspace with a bundled `zarvan` CLI. Its home screen brings the visual project editor, Database Editor, and `.zarvanasset` Asset Viewer into one shell; the Studio package includes its UI toolkit and extension API.
 </div>
 
 <div class="zv-window-frame" markdown>
@@ -19,17 +19,17 @@ ZARVAN Studio is the native desktop workspace built with `zarvan_ui` and a bundl
 
 ## ZARVAN Studio
 
-The visual authoring environment for ZARVAN games. It edits levels, graphs, animations, and project assets, validates content, and supports live play-testing. In the standalone desktop runner, the Home screen stays in the main window while each project opens in its own native window (`desktop_multi_window`), and `zarvan_ads_studio` is registered by default. Build Studio on its target operating system; Flutter does not cross-compile desktop releases.
+The visual authoring environment for ZARVAN games. It edits levels, graphs, animations, and project assets, validates content, and supports live play-testing. In the standalone desktop runner, the Home screen stays in the main window while each project opens in its own native window (`desktop_multi_window`); the built-in Ads setup page is registered by default. Build Studio on its target operating system; Flutter does not cross-compile desktop releases.
 
 - Package: [`zarvan_studio`](packages/zarvan_studio.md)
-- Extension contract: [`zarvan_studio_api`](packages/zarvan_studio_api.md)
+- Extension API: included in [`zarvan_studio`](packages/zarvan_studio.md#extension-points)
 - User guide: [Studio user guide](studio/user-guide.md)
 - Targets: macOS, Windows, and Linux (build on the matching OS)
 - Source command: `cd packages/zarvan_studio && flutter run -d macos`
 
 ## Desktop tools inside Studio
 
-Each tool opens from the Studio workspace and shares the desktop shell and `zarvan_ui` component system.
+Each tool opens from the Studio workspace and shares the desktop shell and its built-in component system.
 
 <div class="zv-agent-grid" markdown>
 

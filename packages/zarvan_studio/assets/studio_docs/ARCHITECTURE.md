@@ -16,7 +16,6 @@ It does not by itself imply an integrated hosted AI model or service.
 | [zarvan_schema](packages/zarvan_schema/README.md) | Component schema definitions and validation | None |
 | [zarvan_database](packages/zarvan_database/README.md) | Pure-Dart JSON document storage, transactions, indexes, migrations, and optional encryption | `cryptography` |
 | [zarvan_flutter](packages/zarvan_flutter/README.md) | Game/scene lifecycle, rendering, camera, input, audio, save/load integration | `zarvan_core`, `zarvan_assets` |
-| [zarvan_ui](packages/zarvan_ui/README.md) | Theme-neutral component contracts, reusable desktop widgets, and ZARVAN light/dark themes | Flutter SDK |
 | [zarvan_platformer](packages/zarvan_platformer/README.md) | Gravity, jumping, platform/tile resolution, combat, character helpers and animation | `zarvan_core`, `zarvan_flutter` |
 | [zarvan_achievements](packages/zarvan_achievements/README.md) | Validated, data-driven achievement catalogs, progress tracking, unlock notifications, and portable save state | None |
 | [zarvan_strategy](packages/zarvan_strategy/README.md) | One-call wiring and unit spawning for turn-based strategy (rules live in `zarvan_core/lib/src/turn/`) | `zarvan_core`, `zarvan_flutter` |
@@ -27,7 +26,7 @@ It does not by itself imply an integrated hosted AI model or service.
 | [zarvan_quiz](packages/zarvan_quiz/README.md) | Quiz scenes and session | `zarvan_core`, `zarvan_flutter` |
 | [zarvan_ads](packages/zarvan_ads/README.md) | Optional mobile ads integration | None |
 | [zarvan_api](packages/zarvan_api/README.md) | MCP, REST and JSON-RPC over the registry | `zarvan_core`, `zarvan_schema` |
-| [zarvan_studio](docs/packages/zarvan_studio.md) | Desktop workspace with game project editor, database editor, and `.zarvanasset` viewer | `zarvan_core`, `zarvan_schema`, `zarvan_flutter`, `zarvan_platformer`, `zarvan_assets`, `zarvan_ui` |
+| [zarvan_studio](docs/packages/zarvan_studio.md) | Desktop workspace, shared UI, extension API, database tools, `.zarvanasset` viewer, and Ads setup | `zarvan_core`, `zarvan_schema`, `zarvan_flutter`, `zarvan_platformer`, `zarvan_assets` |
 | [zarvan_eye](packages/zarvan_eye/README.md) | Dart client for the Eye analytics collector | None |
 
 Core has no Flutter dependency. The shell must not depend on platformer

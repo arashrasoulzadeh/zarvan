@@ -143,7 +143,7 @@ installation verification and broader guided setup remain open work. The
 level editor has a compact action bar for save state, Undo/Redo, Run game,
 Preview, grid visibility and size, save, pan, zoom, and fit. Home actions,
 Settings selectors, the level action bar, and the Explorer Files/Packages
-selector use the shared `zarvan_ui` component renderer, so desktop styling and
+selector use the shared Studio UI component renderer, so desktop styling and
 host overrides follow one component contract. The editing tools use compact
 icon buttons with tooltips. Its left panel groups the scene by component role above a searchable
 image and atlas thumbnail tray; the full asset browser remains available in the
@@ -296,7 +296,7 @@ Levels render through the same scroll viewport as the landing page, keeping larg
 projects virtualized instead of laying out every preview at once.
 The Packages selector opens a package's page immediately when exactly one page
 is available; with multiple pages, the content area prompts for a choice. Package
-destinations use the shared `zarvan_ui` row component and are grouped under
+destinations use the shared Studio UI row component and are grouped under
 collapsible owner-package sections; the active or single package group starts open.
 Explorer and package pages now keep the open-document stack mounted. Their views
 show document tabs when documents are open, and the project header includes
@@ -307,11 +307,10 @@ editing view. A folder action in the level breadcrumb opens the project tree on
 demand; opening more than one document restores the tab strip.
 The document strip appears when multiple documents are open. A single document
 uses its own editor header, and the project breadcrumb returns to Explorer.
-The standalone Studio registers the Ads companion, which adds its own settings
-page to every project and guides setup when `zarvan_ads` is missing. The Engine
-workspace documents the Studio extension API and Ads page alongside runtime
-packages and keeps setup pages visible before their dependency is installed.
-The Packages list labels those setup entries until the dependency is added.
+The standalone Studio runner registers the built-in Ads setup page in every
+project and guides setup when `zarvan_ads` is missing. The Engine workspace
+documents the Studio extension API and Ads page alongside runtime packages.
+The page remains available before the optional Ads dependency is installed.
 Game packages can also give a built-in component field a project-specific schema without replacing
 the rest of the component definition.
 When a package contributes a project page, its Engine package entry opens that

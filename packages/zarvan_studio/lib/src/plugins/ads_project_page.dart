@@ -4,9 +4,8 @@ import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
 import 'package:yaml/yaml.dart';
-import 'package:zarvan_ads/zarvan_ads.dart';
-import 'package:zarvan_studio_api/zarvan_studio_api.dart';
-import 'package:zarvan_ui/zarvan_ui.dart';
+import 'package:zarvan_studio/studio_extensions.dart';
+import 'package:zarvan_studio/studio_ui.dart';
 
 const _admobFields = <_EnvFieldDefinition>[
   _EnvFieldDefinition(
@@ -62,14 +61,14 @@ const _tapsellFields = <_EnvFieldDefinition>[
 
 const _allFields = [..._admobFields, ..._tapsellFields];
 
-/// Registers the Ads page implemented and maintained by `zarvan_ads_studio`.
+/// Registers Studio’s built-in setup page for the optional `zarvan_ads` package.
 ///
-/// Call from a Studio host before `runApp`. The host only wires the package;
-/// the Ads package owns the page UI and its `.env` editing behavior.
+/// Call from a Studio host before `runApp`. The Ads package remains a runtime
+/// integration and does not depend on Studio.
 void registerZarvanAdsStudio() {
   StudioPlugins.register(
     StudioPlugin(
-      name: 'zarvan_ads_studio',
+      name: 'zarvan_ads',
       projectPages: [
         StudioProjectPage(
           id: 'ads',
@@ -508,11 +507,19 @@ class _AdsProjectPageState extends State<_AdsProjectPage> {
   }
 
   void _useAdMobTestIds({required bool ios}) {
-    final ids = ios ? AdUnitIds.iosTest : AdUnitIds.androidTest;
+    final banner = ios
+        ? 'ca-app-pub-3940256099942544/2934735716'
+        : 'ca-app-pub-3940256099942544/6300978111';
+    final interstitial = ios
+        ? 'ca-app-pub-3940256099942544/4411468910'
+        : 'ca-app-pub-3940256099942544/1033173712';
+    final rewarded = ios
+        ? 'ca-app-pub-3940256099942544/1712485313'
+        : 'ca-app-pub-3940256099942544/5224354917';
     final suffix = ios ? 'IOS' : 'ANDROID';
-    _controllers['ADMOB_BANNER_$suffix']!.text = ids.banner;
-    _controllers['ADMOB_INTERSTITIAL_$suffix']!.text = ids.interstitial;
-    _controllers['ADMOB_REWARDED_$suffix']!.text = ids.rewarded;
+    _controllers['ADMOB_BANNER_$suffix']!.text = banner;
+    _controllers['ADMOB_INTERSTITIAL_$suffix']!.text = interstitial;
+    _controllers['ADMOB_REWARDED_$suffix']!.text = rewarded;
     setState(() {
       _message = _copy(
         'Google test IDs are ready to save.',
@@ -609,8 +616,8 @@ class _AdsProjectPageState extends State<_AdsProjectPage> {
                       ),
                       Text(
                         _copy(
-                          'Project settings provided by zarvan_ads_studio',
-                          'تنظیمات پروژه از پکیج zarvan_ads_studio',
+                          'Project settings provided by zarvan_ads',
+                          'تنظیمات پروژه از پکیج zarvan_ads',
                         ),
                         style: Theme.of(context).textTheme.bodySmall?.copyWith(
                           color: Theme.of(context).colorScheme.onSurfaceVariant,

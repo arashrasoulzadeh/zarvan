@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:zarvan_ui/zarvan_ui.dart';
+import 'package:zarvan_studio/studio_ui.dart';
 
 import 'prefs/shortcuts.dart';
 import 'prefs/studio_preferences.dart';
@@ -73,9 +73,13 @@ class _ZarvanStudioAppState extends State<ZarvanStudioApp> {
           ),
           lightTheme: ZarvanDesktopThemeData.light,
           themeMode: themeMode,
-          home: widget.initialProjectRoot == null
-              ? StudioHomeScreen(initialPath: widget.initialPath)
-              : _projectWindow(widget.initialProjectRoot!),
+          home: Builder(
+            builder: (context) => _StudioTooltipTheme(
+              child: widget.initialProjectRoot == null
+                  ? StudioHomeScreen(initialPath: widget.initialPath)
+                  : _projectWindow(widget.initialProjectRoot!),
+            ),
+          ),
         ),
       );
     },
@@ -96,5 +100,45 @@ class _ZarvanStudioAppState extends State<ZarvanStudioApp> {
         ),
       );
     }
+  }
+}
+
+/// Keeps Studio's tooltip styling local to the Studio app package.
+class _StudioTooltipTheme extends StatelessWidget {
+  const _StudioTooltipTheme({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    return Theme(
+      data: theme.copyWith(
+        tooltipTheme: theme.tooltipTheme.copyWith(
+          textStyle: const TextStyle(
+            color: Color(0xfffbfbff),
+            fontSize: 14,
+            height: 1.4,
+            fontWeight: FontWeight.w700,
+          ),
+          decoration: BoxDecoration(
+            color: const Color(0xff20232e),
+            borderRadius: BorderRadius.circular(6),
+            border: Border.all(
+              color: isDark ? const Color(0xff9d8cff) : const Color(0xffb49aff),
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: .55),
+                blurRadius: 16,
+                offset: const Offset(0, 5),
+              ),
+            ],
+          ),
+        ),
+      ),
+      child: child,
+    );
   }
 }

@@ -6,4 +6,4 @@
 /// [PreviewRuntimeSettings] for game-specific camera, viewport and tick behavior.
 library;
 
-export 'package:zarvan_studio_api/zarvan_studio_api.dart';
+export 'src/plugins/studio_plugins.dart';

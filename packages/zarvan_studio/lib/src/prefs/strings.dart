@@ -284,7 +284,7 @@ class StudioStrings {
     'engine.module.achievements':
         'Validated catalogs, progress tracking and unlock events.',
     'engine.module.ads':
-        'Consent-aware banner, interstitial and rewarded ad integration.',
+        'Optional AdMob and Tapsell runtime integration for shipped games.',
     'engine.module.analytics':
         'Game analytics client with launch sessions and offline event queues.',
     'engine.module.assets':
@@ -295,12 +295,6 @@ class StudioStrings {
         'Scaffold projects, upgrade dependencies and validate game content.',
     'engine.module.agentApi':
         'MCP, REST and JSON-RPC access to registered game operations.',
-    'engine.module.studioApi':
-        'Register package-owned project pages, inspectors, graph nodes and Preview setup.',
-    'engine.module.adsStudio':
-        'Build the Ads companion package that contributes setup pages to Studio.',
-    'engine.module.studioUi':
-        'Reusable desktop components and the theme system used by Studio.',
     'engine.module.studio':
         'Desktop workspace for game projects, asset packs and data tools.',
     'engine.module.databaseEditor':

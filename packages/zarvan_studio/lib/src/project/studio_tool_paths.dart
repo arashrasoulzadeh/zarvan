@@ -126,7 +126,7 @@ String? findFlutterSdk({
   final executable = Platform.isWindows ? 'flutter.bat' : 'flutter';
   final roots = <String>[
     if (projectRoot != null) p.join(projectRoot, '.fvm', 'flutter_sdk'),
-    if (_environmentValue(env, 'FLUTTER_ROOT') case final root?) root,
+    ?_environmentValue(env, 'FLUTTER_ROOT'),
     if (userHome.isNotEmpty) ...[
       p.join(userHome, 'develop', 'flutter'),
       p.join(userHome, 'flutter'),

@@ -3,6 +3,7 @@ import 'package:zarvan_studio/src/preview/preview_view.dart';
 import 'package:zarvan_studio/src/preview/profiler_panel.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'test_support/studio_ui_test_builder.dart';
 
 LevelDocument _level() => LevelDocument.fromJson({
   'entities': [
@@ -27,6 +28,7 @@ void main() {
         ..recordStep(stepMs: 3.0, eventsMs: 0.1, entities: 42);
       await tester.pumpWidget(
         MaterialApp(
+          builder: studioUiTestBuilder,
           home: Scaffold(body: ProfilerPanel(profiler: p, rows: 2)),
         ),
       );
@@ -51,6 +53,7 @@ void main() {
   testWidgets('says so when nothing has been timed yet', (tester) async {
     await tester.pumpWidget(
       MaterialApp(
+        builder: studioUiTestBuilder,
         home: Scaffold(body: ProfilerPanel(profiler: WorldProfiler())),
       ),
     );
@@ -62,6 +65,7 @@ void main() {
     (tester) async {
       await tester.pumpWidget(
         MaterialApp(
+          builder: studioUiTestBuilder,
           home: Scaffold(body: PreviewView(document: _level(), running: true)),
         ),
       );
@@ -107,6 +111,7 @@ void main() {
     final p = WorldProfiler()..recordStep(stepMs: 1, eventsMs: 0, entities: 1);
     Future<void> show(PaintTimer? t) => tester.pumpWidget(
       MaterialApp(
+        builder: studioUiTestBuilder,
         home: Scaffold(
           body: ProfilerPanel(profiler: p, paintTimer: t),
         ),

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:zarvan_core/zarvan_core.dart' show LevelEntity;
-import 'package:zarvan_ui/zarvan_ui.dart';
+import 'package:zarvan_studio/studio_ui.dart';
 
 import 'level_editor.dart';
 import '../prefs/strings.dart';

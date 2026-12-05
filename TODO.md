@@ -305,9 +305,9 @@ information architecture; use that work to refine the follow-up items below.
    remain distinct. It offers staged
    Preview component/system setup plus runtime camera, viewport, lighting,
    input, pointer, and tick hooks;
-   the `zarvan_ads_studio` companion package now owns its Ads settings page and
-   the standalone host registers it. The Engine workspace lists the extension
-   API and Ads companion. The Packages section groups tools under their owner
+   `zarvan_studio` owns its Ads setup page and the standalone runner registers
+   it. The Engine workspace lists the extension API and built-in Ads page. The
+   Packages section groups tools under their owner
    package and shows per-page descriptions. Package pages report unsaved state
    to Studio, which confirms before switching pages or leaving the project. The
    Ads page detects external `.env` edits and offers reload, with temporary-file

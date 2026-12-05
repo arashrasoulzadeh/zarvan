@@ -4,6 +4,7 @@ import 'package:zarvan_studio/src/code/code_editor_screen.dart';
 import 'package:zarvan_studio/src/project/studio_project.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'test_support/studio_ui_test_builder.dart';
 
 void main() {
   late Directory root;
@@ -21,7 +22,10 @@ void main() {
     final path = '${root.path}/lib/main.dart';
     File(path).writeAsStringSync('void main() {}\n');
     await tester.pumpWidget(
-      MaterialApp(home: CodeEditorScreen(filePath: path)),
+      MaterialApp(
+        builder: studioUiTestBuilder,
+        home: CodeEditorScreen(filePath: path),
+      ),
     );
 
     expect(find.text('void main() {}\n'), findsOneWidget);
@@ -47,7 +51,10 @@ void main() {
     final path = '${root.path}/lib/main.dart';
     File(path).writeAsStringSync('a');
     await tester.pumpWidget(
-      MaterialApp(home: CodeEditorScreen(filePath: path)),
+      MaterialApp(
+        builder: studioUiTestBuilder,
+        home: CodeEditorScreen(filePath: path),
+      ),
     );
     // Removing the folder makes the temp-file write fail, the way a read-only or
     // vanished project would.

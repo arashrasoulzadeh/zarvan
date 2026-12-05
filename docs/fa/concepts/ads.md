@@ -169,7 +169,7 @@ expect(ads.interstitialsShown, 1);
 
 ## شناسه‌های واحد تبلیغاتی و پیکربندی `.env`
 
-یک فایل `.env` در ریشهٔ بازی قرار دهید و آن را زیر `flutter: assets:` در `pubspec.yaml` فهرست کنید (یا آن را به‌صورت بصری از طریق [`zarvan_ads_studio`](../packages/zarvan_ads_studio.md) در استودیوی زروان مدیریت نمایید):
+یک فایل `.env` در ریشهٔ بازی قرار دهید و آن را زیر `flutter: assets:` در `pubspec.yaml` فهرست کنید (یا آن را به‌صورت بصری از طریق [`zarvan_ads`](../packages/zarvan_ads.md) در استودیوی زروان مدیریت نمایید):
 
 ```dotenv
 # شناسه‌های واحد AdMob
@@ -206,6 +206,5 @@ TAPSELL_REWARDED_ZONE=zone-rewarded
 ## گام‌های بعدی
 
 - [مرجع بستهٔ `zarvan_ads`](../packages/zarvan_ads.md)
-- [یکپارچه‌سازی استودیو در `zarvan_ads_studio`](../packages/zarvan_ads_studio.md)
 - [آنالیتیکس و گزارش خطا](analytics-and-errors.md)
 - [انتشار در فروشگاه‌ها](../releasing.md)

@@ -3,7 +3,6 @@ import 'dart:io';
 
 import 'package:zarvan_core/zarvan_core.dart';
 import 'package:path/path.dart' as p;
-import 'package:zarvan_schema/zarvan_schema.dart';
 
 import '../assets/asset_index.dart';
 import '../assets/asset_references.dart';
@@ -173,9 +172,7 @@ List<ProjectProblem> _collectProjectProblems(
       continue;
     }
     try {
-      final document = GraphDocument.fromJson(
-        decoded as Map<String, dynamic>,
-      );
+      final document = GraphDocument.fromJson(decoded as Map<String, dynamic>);
       final editor = GraphEditor.fromDocument(
         document,
         registry: graphKinds[document.type],

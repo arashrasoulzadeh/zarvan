@@ -23,7 +23,6 @@ flowchart LR
     core --> api[zarvan_api]
     platformer --> studio[zarvan_studio]
     assets[zarvan_assets] --> studioTools["نمایشگر دارایی در zarvan_studio"]
-    ui[zarvan_ui] --> assetViewer
     ads[zarvan_ads]
     eye[zarvan_eye]
 ```

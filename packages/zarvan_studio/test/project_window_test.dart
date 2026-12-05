@@ -8,6 +8,7 @@ import 'package:zarvan_studio/src/project/project_screen.dart';
 import 'package:zarvan_studio/src/project/studio_project.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'test_support/studio_ui_test_builder.dart';
 
 void main() {
   late Directory root;
@@ -30,6 +31,7 @@ void main() {
     (tester) async {
       await tester.pumpWidget(
         MaterialApp(
+          builder: studioUiTestBuilder,
           home: ProjectScreen(
             project: StudioProject.open(root.path),
             useLanguageServer: false,
@@ -53,6 +55,7 @@ void main() {
       final path = '${root.path}/lib/main.dart';
       await tester.pumpWidget(
         MaterialApp(
+          builder: studioUiTestBuilder,
           home: CodeEditorScreen(
             filePath: path,
             projectRoot: root.path,
@@ -114,6 +117,7 @@ void main() {
       );
       await tester.pumpWidget(
         MaterialApp(
+          builder: studioUiTestBuilder,
           home: ProjectScreen(
             project: StudioProject.open(root.path),
             useLanguageServer: false,
@@ -136,6 +140,7 @@ void main() {
   ) async {
     await tester.pumpWidget(
       MaterialApp(
+        builder: studioUiTestBuilder,
         home: ProjectScreen(
           project: StudioProject.open(root.path),
           useLanguageServer: false,
@@ -156,6 +161,7 @@ void main() {
       _writeTinyPng('${root.path}/assets/logo.png');
       await tester.pumpWidget(
         MaterialApp(
+          builder: studioUiTestBuilder,
           home: ProjectScreen(
             project: StudioProject.open(root.path),
             useLanguageServer: false,

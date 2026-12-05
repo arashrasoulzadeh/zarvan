@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:zarvan_studio/src/level/level_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'test_support/studio_ui_test_builder.dart';
 
 Map<String, dynamic> _level(List<String> names) => {
   'entities': [
@@ -31,6 +32,7 @@ void main() {
 
   Future<void> open(WidgetTester tester) => tester.pumpWidget(
     MaterialApp(
+      builder: studioUiTestBuilder,
       home: LevelScreen(
         levelPath: path,
         projectRoot: root.path,

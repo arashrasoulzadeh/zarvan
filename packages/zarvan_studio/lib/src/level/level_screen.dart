@@ -13,7 +13,7 @@ import 'package:flutter/gestures.dart'
     show PointerDeviceKind, PointerScrollEvent, PointerSignalEvent;
 import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
-import 'package:zarvan_ui/zarvan_ui.dart';
+import 'package:zarvan_studio/studio_ui.dart';
 
 import '../diff/level_diff_view.dart';
 import '../inspector/inspector_panel.dart';
@@ -2290,9 +2290,7 @@ class _EditorDock extends StatelessWidget {
                       KeyedSubtree(
                         key: const Key('dock-preview-pause'),
                         child: context.zarvanUi.iconButton(
-                          tooltip: StudioStrings.t(
-                            'level.pausePreview',
-                          ),
+                          tooltip: StudioStrings.t('level.pausePreview'),
                           onPressed: () => onTogglePreview(false),
                           icon: Icons.pause_circle_outline,
                         ),

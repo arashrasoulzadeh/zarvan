@@ -8,6 +8,7 @@ import 'package:zarvan_studio/src/playtest/play_test.dart';
 import 'package:zarvan_studio/src/project/studio_project.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'test_support/studio_ui_test_builder.dart';
 
 Map<String, dynamic> _level() => {
   'entities': [
@@ -155,6 +156,7 @@ void main() {
 
         await tester.pumpWidget(
           MaterialApp(
+            builder: studioUiTestBuilder,
             home: LevelScreen(
               levelPath: path,
               projectRoot: root.path,
@@ -178,7 +180,10 @@ void main() {
       File(path).writeAsStringSync(jsonEncode(_level()));
 
       await tester.pumpWidget(
-        MaterialApp(home: LevelScreen(levelPath: path, autosaveInterval: null)),
+        MaterialApp(
+          builder: studioUiTestBuilder,
+          home: LevelScreen(levelPath: path, autosaveInterval: null),
+        ),
       );
       await tester.tap(find.byKey(const Key('playtest')));
       await tester.pump();
@@ -288,6 +293,7 @@ void main() {
       String? projectRoot,
     }) => tester.pumpWidget(
       MaterialApp(
+        builder: studioUiTestBuilder,
         home: LevelScreen(
           levelPath: path,
           projectRoot: projectRoot,
@@ -380,7 +386,9 @@ void main() {
         () => Future<void>.delayed(const Duration(milliseconds: 100)),
       );
       await tester.pump();
-      await tester.pumpWidget(const MaterialApp(home: SizedBox()));
+      await tester.pumpWidget(
+        const MaterialApp(builder: studioUiTestBuilder, home: SizedBox()),
+      );
       expect(proc.killed, isTrue);
     });
 

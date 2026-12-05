@@ -108,5 +108,5 @@ dependencies:
 ## گام‌های بعدی
 
 - برای جریان کامل رضایت کاربر و کلیدهای `.env`، [تبلیغات](../concepts/ads.md) را بخوانید.
-- برای ویرایش کلیدهای `.env` تبلیغات درون Studio، [`zarvan_ads_studio`](zarvan_ads_studio.md) را ببینید.
+- برای ویرایش کلیدهای `.env` تبلیغات درون Studio، [ZARVAN Studio](zarvan_studio.md#ads-project-settings) را ببینید.
 - ببینید: [سورس و README](../../../packages/zarvan_ads/README.md) ([GitHub](https://github.com/arashrasoulzadeh/zarvan/tree/main/packages/zarvan_ads))، [فهرست تغییرات](https://github.com/arashrasoulzadeh/zarvan/blob/main/packages/zarvan_ads/CHANGELOG.md) و [همهٔ بسته‌ها](../packages.md).

@@ -1392,7 +1392,7 @@
           <span class="tele-sub" data-i18n="tele.1s">Zero Flutter in simulation</span>
         </div>
         <div class="tele-item">
-          <span class="tele-val" data-i18n="tele.2v">19 packages</span>
+          <span class="tele-val" data-i18n="tele.2v">16 packages</span>
           <span class="tele-sub" data-i18n="tele.2s">Strict one-way dependency DAG</span>
         </div>
         <div class="tele-item">
@@ -1644,7 +1644,7 @@ game.update(<span class="t">1</span> / <span class="t">60</span>);
           <div class="reveal">
             <span class="eyebrow" data-i18n="studio.eyebrow">Desktop workspace</span>
             <h2 data-i18n="studio.title">Author visually with ZARVAN Studio.</h2>
-            <p class="lead" style="font-size:16px;margin:12px 0 0" data-i18n-html="studio.lead">A native Flutter desktop workspace built with <code>zarvan_ui</code> and a bundled <code>zarvan</code> CLI — bringing visual authoring, data editing, and live preview into one shell.</p>
+            <p class="lead" style="font-size:16px;margin:12px 0 0" data-i18n-html="studio.lead">A native Flutter desktop workspace with a shared UI library and bundled <code>zarvan</code> CLI — bringing visual authoring, data editing, and live preview into one shell.</p>
 
             <div class="studio-list">
               <div class="studio-item">
@@ -1656,8 +1656,8 @@ game.update(<span class="t">1</span> / <span class="t">60</span>);
                 <p data-i18n="studio.i2d">Open JSON database snapshots, browse collections, filter records, edit fields safely with backup-protected writes, and manage quiz or game catalogs.</p>
               </div>
               <div class="studio-item">
-                <strong><span data-i18n="studio.i3t">Asset Viewer &amp; Extensions</span> <em>.zarvanasset · studio_api</em></strong>
-                <p data-i18n-html="studio.i3d">Inspect archive entries, atlas crops, and integrity hashes — or plug package-owned settings pages into Studio via <code>zarvan_studio_api</code>.</p>
+                <strong><span data-i18n="studio.i3t">Asset Viewer &amp; Extensions</span> <em>.zarvanasset · Studio SDK</em></strong>
+                <p data-i18n-html="studio.i3d">Inspect archive entries and atlas crops, or add project pages through the extension API included in <code>zarvan_studio</code>.</p>
               </div>
             </div>
 
@@ -1812,7 +1812,7 @@ game.update(<span class="t">1</span> / <span class="t">60</span>);
         </div>
         <div class="foot-col">
           <h4 data-i18n="foot.c2">Engine &amp; Tools</h4>
-          <a href="packages/" data-href-en="packages/" data-href-fa="fa/packages/" data-i18n="foot.e1">All 19 packages</a>
+          <a href="packages/" data-href-en="packages/" data-href-fa="fa/packages/" data-i18n="foot.e1">All 16 packages</a>
           <a href="desktop-apps/" data-href-en="desktop-apps/" data-href-fa="fa/desktop-apps/" data-i18n="foot.e2">ZARVAN Studio</a>
           <a href="showcase/" data-href-en="showcase/" data-href-fa="fa/showcase/" data-i18n="foot.e3">Live showcase</a>
           <a href="benchmarks/" data-href-en="benchmarks/" data-href-fa="fa/benchmarks/" data-i18n="foot.e4">Benchmarks</a>
@@ -2048,7 +2048,7 @@ game.update(<span class="t">1</span> / <span class="t">60</span>);
       };
     });
 
-    /* 8. Filterable 19-package explorer */
+    /* 8. Filterable 16-package explorer */
     var PKGS = [
       ['zarvan_core', 'dart', 'core',
         'Pure-Dart ECS, deterministic simulation, physics primitives, turn/idle/quiz rules & operation registry.',
@@ -2068,9 +2068,6 @@ game.update(<span class="t">1</span> / <span class="t">60</span>);
       ['zarvan_flutter', 'flutter', 'shell',
         'Flutter shell for rendering, grouped atlases, lighting, post-FX, camera, input & audio.',
         'پوستهٔ Flutter برای رندر، اطلس‌های گروهی، نورپردازی، افکت‌های پس‌پردازش، دوربین، ورودی و صدا.'],
-      ['zarvan_ui', 'flutter', 'shell',
-        'Theme-neutral desktop UI contracts, reusable widgets, and ZARVAN light/dark themes.',
-        'قراردادهای بی‌تم رابط دسکتاپ، ویجت‌های بازاستفاده‌پذیر و تم‌های روشن و تیرهٔ زروان.'],
       ['zarvan_platformer', 'flutter', 'genres',
         'Gravity, jumping, tile/platform collision, combat helpers, patrol/follow AI & animation.',
         'گرانش، پرش، برخورد کاشی و سکو، مبارزه، هوش مصنوعی گشت‌زنی و تعقیب، و انیمیشن حرکت.'],
@@ -2093,14 +2090,8 @@ game.update(<span class="t">1</span> / <span class="t">60</span>);
         'Pure-Dart build pipeline graph, bounded parallel scheduler, caching & JSONL run events.',
         'گراف خط‌لولهٔ بیلد با Dart خالص، زمان‌بند موازی، کش محتوا و رویدادهای ساخت‌یافتهٔ JSONL.'],
       ['zarvan_studio', 'flutter', 'studio',
-        'Desktop workspace: Level, Graph & Clip editors, Database Editor & .zarvanasset Viewer.',
-        'میزکار دسکتاپ: ویرایشگرهای مرحله، گراف و کلیپ، ویرایشگر پایگاه‌داده و نمایشگر دارایی.'],
-      ['zarvan_studio_api', 'flutter', 'studio',
-        'Public extension contract for package-owned Studio pages, schemas & preview setup.',
-        'قرارداد عمومی افزونه‌ها برای صفحات اختصاصی بسته‌ها، طرح‌واره‌ها و پیش‌نمایش در Studio.'],
-      ['zarvan_ads_studio', 'flutter', 'studio',
-        'Package-owned Ads configuration page integrated into Studio hosts.',
-        'صفحهٔ تنظیمات تبلیغات اختصاصی بستهٔ zarvan_ads برای میزبانی در Studio.'],
+        'Desktop workspace with shared UI, extensions, project editors, data tools & Ads setup.',
+        'میزکار دسکتاپ با UI و افزونه‌ها، ویرایشگرهای پروژه، ابزارهای داده و تنظیمات Ads.'],
       ['zarvan_eye', 'dart', 'services',
         'Flutter-free Dart analytics client with sessions, offline queues & error reporting.',
         'کلاینت تحلیلی Dart بدون نیاز به Flutter با نشست‌ها، صف آفلاین و گزارش خطا.'],
@@ -2109,12 +2100,12 @@ game.update(<span class="t">1</span> / <span class="t">60</span>);
         'تبلیغات بنری، میان‌صفحه‌ای و جایزه‌دار موبایل پشت یک AdService با کنترل نرخ نمایش.']
     ];
     var CATS = [
-      ['all', 'All (19)', 'همه (۱۹)'],
+      ['all', 'All (16)', 'همه (۱۶)'],
       ['core', 'Core & Data (5)', 'هسته و داده (۵)'],
-      ['shell', 'Shell & UI (2)', 'پوسته و UI (۲)'],
+      ['shell', 'Shell & UI (1)', 'پوسته و UI (۱)'],
       ['genres', 'Genres (4)', 'ژانرها (۴)'],
       ['tooling', 'Agent & Build (3)', 'عامل و بیلد (۳)'],
-      ['studio', 'Studio (3)', 'استودیو (۳)'],
+      ['studio', 'Studio (1)', 'استودیو (۱)'],
       ['services', 'Services (2)', 'سرویس‌ها (۲)']
     ];
     var pf = $('#pkg-filters'), pg = $('#pkg-grid'), activeCat = 'all';
@@ -2180,7 +2171,7 @@ game.update(<span class="t">1</span> / <span class="t">60</span>);
       'cli.install': 'نصب CLI ←',
       'tele.1v': 'هستهٔ Dart خالص',
       'tele.1s': 'بدون وابستگی به Flutter در شبیه‌سازی',
-      'tele.2v': '۱۹ بستهٔ ماژولار',
+      'tele.2v': '۱۶ بستهٔ ماژولار',
       'tele.2s': 'گراف وابستگی یک‌سویه و شفاف',
       'tele.3v': 'بیش از ۱۱۵ عملیات',
       'tele.3s': 'هم‌ارزی ۱:۱ در MCP، REST، RPC و CLI',
@@ -2248,17 +2239,17 @@ game.update(<span class="t">1</span> / <span class="t">60</span>);
       'engine.s3d': 'درون‌یابی و رندر کاشی‌ها، اسپرایت‌ها، ذرات، نورپردازی و صدا از طریق Flutter.',
       'studio.eyebrow': 'میزکار دسکتاپ',
       'studio.title': 'طراحی بصری با ZARVAN Studio.',
-      'studio.lead': 'یک محیط کار دسکتاپ بومی با Flutter، ساخته‌شده با <code>zarvan_ui</code> و <code>zarvan</code> CLI داخلی — ترکیب طراحی بصری، ویرایش داده و پیش‌نمایش زنده در یک پوسته.',
+      'studio.lead': 'یک محیط کار دسکتاپ بومی با Flutter، دارای UI مشترک و <code>zarvan</code> CLI داخلی — ترکیب طراحی بصری، ویرایش داده و پیش‌نمایش زنده در یک پوسته.',
       'studio.i1t': 'ویرایشگرهای مرحله، گراف و کلیپ',
       'studio.i1d': 'نقاشی کاشی‌ها، چیدمان موجودیت‌ها با پیش‌نمایش اطلس و پارالاکس، گروه‌بندی و قفل لایه‌ها، ویرایش گراف دیالوگ و کلیپ انیمیشن، و تست زنده.',
       'studio.i2t': 'ویرایشگر پایگاه‌داده',
       'studio.i2d': 'بازکردن اسنپ‌شات‌های JSON، مرور کالکشن‌ها، فیلتر رکوردها، ویرایش ایمن با پشتیبان خودکار و مدیریت کاتالوگ‌های بازی و آزمون.',
       'studio.i3t': 'نمایشگر دارایی و افزونه‌ها',
-      'studio.i3d': 'بررسی محتویات آرشیو، برش‌های اطلس و هش‌های یکپارچگی — یا افزودن صفحات تنظیمات اختصاصی بسته‌ها از طریق <code>zarvan_studio_api</code>.',
+      'studio.i3d': 'بررسی محتویات آرشیو و برش‌های اطلس، یا افزودن صفحه‌های پروژه با API افزونهٔ موجود در <code>zarvan_studio</code>.',
       'studio.ctaExplore': 'آشنایی با استودیو ←',
       'studio.ctaGuide': 'راهنمای کاربری',
       'studio.ctaDb': 'ویرایشگر دیتابیس',
-      'pkgs.eyebrow': '۱۹ بستهٔ ماژولار',
+      'pkgs.eyebrow': '۱۶ بستهٔ ماژولار',
       'pkgs.title': 'کوچک شروع کنید. فقط آنچه نیاز دارید اضافه کنید.',
       'pkgs.lead': 'هر بسته یک مسئولیت روشن دارد و روی یک گراف وابستگی یک‌سویهٔ تاییدشده قرار می‌گیرد — Dart خالص هر جا Flutter لازم نباشد.',
       'pkgs.cta': 'مشاهدهٔ نمودار وابستگی ←',
@@ -2303,7 +2294,7 @@ game.update(<span class="t">1</span> / <span class="t">60</span>);
       'foot.l3': 'مثال‌ها',
       'foot.l4': 'مفهوم زروان',
       'foot.c2': 'موتور و ابزارها',
-      'foot.e1': 'همهٔ ۱۹ بسته',
+      'foot.e1': 'همهٔ ۱۶ بسته',
       'foot.e2': 'استودیوی زروان',
       'foot.e3': 'نمایشگاه زنده',
       'foot.e4': 'بنچمارک‌ها',

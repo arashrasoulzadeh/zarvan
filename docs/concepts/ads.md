@@ -183,7 +183,7 @@ expect(ads.interstitialsShown, 1);
 ## Unit IDs and `.env` configuration
 
 Put a `.env` file in your game root and declare it under `flutter: assets:` in
-`pubspec.yaml` (or manage it visually via [`zarvan_ads_studio`](../packages/zarvan_ads_studio.md) in ZARVAN Studio):
+`pubspec.yaml` (or manage it visually via [`zarvan_ads`](../packages/zarvan_ads.md) in ZARVAN Studio):
 
 ```dotenv
 # AdMob unit IDs
@@ -226,6 +226,5 @@ Before building a release for Android or iOS, verify every item below in your
 ## Next steps
 
 - [`zarvan_ads` package reference](../packages/zarvan_ads.md)
-- [`zarvan_ads_studio` Studio integration](../packages/zarvan_ads_studio.md)
 - [Analytics and error reporting](analytics-and-errors.md)
 - [Releasing to the stores](../releasing.md)

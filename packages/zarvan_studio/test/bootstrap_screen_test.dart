@@ -9,13 +9,17 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support/fake_release_server.dart';
+import 'test_support/studio_ui_test_builder.dart';
 
 Future<void> _show(WidgetTester tester, Bootstrapper boot) async {
   tester.view.physicalSize = const Size(1200, 800);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   await tester.pumpWidget(
-    MaterialApp(home: BootstrapScreen(bootstrapper: boot)),
+    MaterialApp(
+      builder: studioUiTestBuilder,
+      home: BootstrapScreen(bootstrapper: boot),
+    ),
   );
   await tester.pumpAndSettle();
 }
@@ -186,6 +190,7 @@ void main() {
     (tester) async {
       await tester.pumpWidget(
         MaterialApp(
+          builder: studioUiTestBuilder,
           home: ProjectOpenScreen(
             onOpened: (_, _) {},
             updateConfig: () => null,
@@ -205,6 +210,7 @@ void main() {
     final config = UpdateConfig('https://x/m.json', List.filled(32, 1));
     await tester.pumpWidget(
       MaterialApp(
+        builder: studioUiTestBuilder,
         home: ProjectOpenScreen(
           onOpened: (_, _) {},
           updateConfig: () => config,

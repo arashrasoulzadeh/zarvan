@@ -6,6 +6,7 @@ import 'package:zarvan_studio/src/project/pub_get.dart';
 import 'package:zarvan_studio/src/project/studio_project.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'test_support/studio_ui_test_builder.dart';
 
 class _FakeProcess implements Process {
   _FakeProcess(int code, {String out = '', String err = '', bool hang = false})
@@ -99,6 +100,7 @@ void main() {
     var runs = 0;
     await tester.pumpWidget(
       MaterialApp(
+        builder: studioUiTestBuilder,
         home: ProjectScreen(
           project: StudioProject.open(root.path),
           useLanguageServer: false,

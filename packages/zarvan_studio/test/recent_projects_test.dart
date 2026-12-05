@@ -7,6 +7,7 @@ import 'package:zarvan_studio/src/project/studio_project.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
+import 'test_support/studio_ui_test_builder.dart';
 
 void main() {
   test('rememberRecentProject prepends and caps the list', () {
@@ -31,7 +32,9 @@ void main() {
 
     forgetRecentProject('${dir.path}/a', prefs);
 
-    expect(loadRecentProjects(prefs), [p.normalize(p.absolute('${dir.path}/b'))]);
+    expect(loadRecentProjects(prefs), [
+      p.normalize(p.absolute('${dir.path}/b')),
+    ]);
   });
 
   testWidgets('empty project entry explains how to create a starter', (
@@ -43,6 +46,7 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
+        builder: studioUiTestBuilder,
         home: ProjectOpenScreen(
           prefsFile: prefs,
           onOpened: (_, _) => fail('should not open'),
@@ -54,7 +58,9 @@ void main() {
     expect(find.textContaining('zarvan create my_game'), findsOneWidget);
   });
 
-  testWidgets('open screen lists recent projects and opens one', (tester) async {
+  testWidgets('open screen lists recent projects and opens one', (
+    tester,
+  ) async {
     final dir = Directory.systemTemp.createTempSync('recent_ui');
     addTearDown(() => dir.deleteSync(recursive: true));
     final game = Directory('${dir.path}/game')..createSync();
@@ -70,6 +76,7 @@ void main() {
     StudioProject? opened;
     await tester.pumpWidget(
       MaterialApp(
+        builder: studioUiTestBuilder,
         home: ProjectOpenScreen(
           prefsFile: prefs,
           onOpened: (_, project) => opened = project,
@@ -90,6 +97,7 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
+        builder: studioUiTestBuilder,
         home: ProjectOpenScreen(
           prefsFile: prefs,
           onOpened: (_, _) => fail('should not open'),

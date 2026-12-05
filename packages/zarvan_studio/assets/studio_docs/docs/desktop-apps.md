@@ -17,7 +17,7 @@ animations, and project assets, validates content, and supports play-testing.
 ### Desktop apps inside Studio
 
 Each tool opens from the Studio workspace and uses the shared desktop shell and
-`zarvan_ui` component system.
+Studio UI component system.
 
 #### Game project editor
 

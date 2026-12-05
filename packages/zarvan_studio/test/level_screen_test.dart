@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:zarvan_studio/src/level/level_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'test_support/studio_ui_test_builder.dart';
 
 Map<String, dynamic> _level() => {
   'entities': [
@@ -42,7 +43,12 @@ void main() {
     tester,
   ) async {
     final path = write('level.json', jsonEncode(_level()));
-    await tester.pumpWidget(MaterialApp(home: LevelScreen(levelPath: path)));
+    await tester.pumpWidget(
+      MaterialApp(
+        builder: studioUiTestBuilder,
+        home: LevelScreen(levelPath: path),
+      ),
+    );
 
     expect(find.byKey(const Key('level-canvas')), findsOneWidget);
     expect(find.text('Tap an entity to select it.'), findsOneWidget);
@@ -50,7 +56,12 @@ void main() {
 
   testWidgets('tapping an entity marker selects it by name', (tester) async {
     final path = write('level.json', jsonEncode(_level()));
-    await tester.pumpWidget(MaterialApp(home: LevelScreen(levelPath: path)));
+    await tester.pumpWidget(
+      MaterialApp(
+        builder: studioUiTestBuilder,
+        home: LevelScreen(levelPath: path),
+      ),
+    );
 
     // The canvas is drawn at its own origin, so the player at world (24, 8) is
     // at the same offset within the canvas. Tap there.
@@ -63,7 +74,12 @@ void main() {
 
   testWidgets('a tap on empty space clears the selection', (tester) async {
     final path = write('level.json', jsonEncode(_level()));
-    await tester.pumpWidget(MaterialApp(home: LevelScreen(levelPath: path)));
+    await tester.pumpWidget(
+      MaterialApp(
+        builder: studioUiTestBuilder,
+        home: LevelScreen(levelPath: path),
+      ),
+    );
 
     final canvas = find.byKey(const Key('level-canvas'));
     await tester.tapAt(tester.getTopLeft(canvas) + const Offset(24, 8));
@@ -81,7 +97,12 @@ void main() {
     tester,
   ) async {
     final path = write('broken.json', '{ not json');
-    await tester.pumpWidget(MaterialApp(home: LevelScreen(levelPath: path)));
+    await tester.pumpWidget(
+      MaterialApp(
+        builder: studioUiTestBuilder,
+        home: LevelScreen(levelPath: path),
+      ),
+    );
 
     expect(find.byKey(const Key('level-error')), findsOneWidget);
     expect(find.textContaining('Could not open'), findsOneWidget);
@@ -91,7 +112,12 @@ void main() {
     'the place tool adds an entity where the canvas is tapped, and undo removes it',
     (tester) async {
       final path = write('level.json', jsonEncode(_level()));
-      await tester.pumpWidget(MaterialApp(home: LevelScreen(levelPath: path)));
+      await tester.pumpWidget(
+        MaterialApp(
+          builder: studioUiTestBuilder,
+          home: LevelScreen(levelPath: path),
+        ),
+      );
 
       await tester.tap(find.text('Place'));
       await tester.pump();
@@ -116,7 +142,12 @@ void main() {
     tester,
   ) async {
     final path = write('level.json', jsonEncode(_level()));
-    await tester.pumpWidget(MaterialApp(home: LevelScreen(levelPath: path)));
+    await tester.pumpWidget(
+      MaterialApp(
+        builder: studioUiTestBuilder,
+        home: LevelScreen(levelPath: path),
+      ),
+    );
 
     final undo = tester.widget<IconButton>(find.byKey(const Key('undo')));
     final redo = tester.widget<IconButton>(find.byKey(const Key('redo')));
@@ -128,7 +159,12 @@ void main() {
     tester,
   ) async {
     final path = write('level.json', jsonEncode(_level()));
-    await tester.pumpWidget(MaterialApp(home: LevelScreen(levelPath: path)));
+    await tester.pumpWidget(
+      MaterialApp(
+        builder: studioUiTestBuilder,
+        home: LevelScreen(levelPath: path),
+      ),
+    );
     final button = tester.widget<IconButton>(
       find.byKey(const Key('delete-selected')),
     );
@@ -150,7 +186,10 @@ void main() {
     };
     final path = write('big.json', jsonEncode(big));
     await tester.pumpWidget(
-      MaterialApp(home: LevelScreen(levelPath: path, autosaveInterval: null)),
+      MaterialApp(
+        builder: studioUiTestBuilder,
+        home: LevelScreen(levelPath: path, autosaveInterval: null),
+      ),
     );
 
     final viewer = tester.widget<InteractiveViewer>(
@@ -201,7 +240,12 @@ void main() {
     tester,
   ) async {
     final path = write('level.json', jsonEncode(_level()));
-    await tester.pumpWidget(MaterialApp(home: LevelScreen(levelPath: path)));
+    await tester.pumpWidget(
+      MaterialApp(
+        builder: studioUiTestBuilder,
+        home: LevelScreen(levelPath: path),
+      ),
+    );
 
     expect(tester.getSize(find.byKey(const Key('palette-pane'))).width, 200);
     expect(tester.getSize(find.byKey(const Key('inspector-pane'))).width, 300);

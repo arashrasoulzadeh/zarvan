@@ -2,6 +2,7 @@ import 'package:zarvan_studio/src/code/dart_highlighter.dart';
 import 'package:zarvan_studio/src/code/marks.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'test_support/studio_ui_test_builder.dart';
 
 void main() {
   testWidgets(
@@ -12,6 +13,7 @@ void main() {
       late TextSpan span;
       await tester.pumpWidget(
         MaterialApp(
+          builder: studioUiTestBuilder,
           home: Builder(
             builder: (context) {
               span = controller.buildTextSpan(

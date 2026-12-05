@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:zarvan_ui/zarvan_ui.dart';
+import 'package:zarvan_studio/studio_ui.dart';
 
 /// Resolves Studio's active component renderer from the nearest UI scope.
 ZarvanUiComponents studioUiComponents(BuildContext context) =>

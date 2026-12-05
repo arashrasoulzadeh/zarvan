@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:zarvan_studio/src/level/level_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'test_support/studio_ui_test_builder.dart';
 
 Map<String, dynamic> _level() => {
   'entities': [
@@ -27,7 +28,10 @@ void main() {
       final path = '${dir.path}/level.json';
       File(path).writeAsStringSync(jsonEncode(_level()));
       await tester.pumpWidget(
-        MaterialApp(home: LevelScreen(levelPath: path, autosaveInterval: null)),
+        MaterialApp(
+          builder: studioUiTestBuilder,
+          home: LevelScreen(levelPath: path, autosaveInterval: null),
+        ),
       );
 
       await tester.enterText(
@@ -57,7 +61,10 @@ void main() {
       final path = '${dir.path}/level.json';
       File(path).writeAsStringSync(jsonEncode(_level()));
       await tester.pumpWidget(
-        MaterialApp(home: LevelScreen(levelPath: path, autosaveInterval: null)),
+        MaterialApp(
+          builder: studioUiTestBuilder,
+          home: LevelScreen(levelPath: path, autosaveInterval: null),
+        ),
       );
       await tester.enterText(
         find.byKey(const Key('palette-search')),
@@ -79,7 +86,10 @@ void main() {
     final path = '${dir.path}/level.json';
     File(path).writeAsStringSync(jsonEncode(_level()));
     await tester.pumpWidget(
-      MaterialApp(home: LevelScreen(levelPath: path, autosaveInterval: null)),
+      MaterialApp(
+        builder: studioUiTestBuilder,
+        home: LevelScreen(levelPath: path, autosaveInterval: null),
+      ),
     );
 
     await tester.enterText(find.byKey(const Key('palette-search')), 'pushable');

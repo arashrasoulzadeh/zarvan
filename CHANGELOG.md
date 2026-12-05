@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Consolidated the Studio UI toolkit, extension contracts, and Ads setup page
+  into `zarvan_studio`. `zarvan_ads` remains an optional runtime integration.
+- Updated package maps, API references, bundled Studio help, and both website
+  languages to reflect the 16-package tree after the Studio consolidation.
 - Shared desktop tooltips now use a high-contrast inverse background, bold
   text, and consistent spacing, width, and display timing.
 - The Create Project error panel now opens CLI and Flutter path settings directly,
@@ -398,7 +402,7 @@
   panel.
 - Studio's level toolbar and project tabs now keep explicit stopped, exited,
   and failed play-test states visible after a game process ends.
-- Added `zarvan_ads_studio`, a package-owned Ads project page that edits the
+- Added a package-owned Ads project page in `zarvan_ads` that edits the
   game's `.env` settings while keeping the Ads UI out of the engine package.
 - The level inspector moves into a right-side drawer on compact windows, and
   field-focused diagnostics open it automatically.

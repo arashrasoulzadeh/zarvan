@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'package:zarvan_core/zarvan_core.dart' show LevelEntity;
 import 'package:zarvan_schema/zarvan_schema.dart';
 import 'package:flutter/material.dart';
-import 'package:zarvan_ui/zarvan_ui.dart';
+import 'package:zarvan_studio/studio_ui.dart';
 
 import '../assets/asset_index.dart';
 import '../assets/atlas_view.dart';
@@ -331,11 +331,10 @@ class _InspectorPanelState extends State<InspectorPanel> {
       currentRegion: component.json['region'] as String?,
     );
     if (picked == null || !mounted) return;
-    _setFields(
-      'sprite',
-      {'atlasId': picked.$1, 'region': picked.$2},
-      historyLabel: StudioStrings.t('inspector.pickSprite'),
-    );
+    _setFields('sprite', {
+      'atlasId': picked.$1,
+      'region': picked.$2,
+    }, historyLabel: StudioStrings.t('inspector.pickSprite'));
   }
 
   Future<void> _editStructuredField(
@@ -370,9 +369,9 @@ class _InspectorPanelState extends State<InspectorPanel> {
       tilePadding: const EdgeInsetsDirectional.symmetric(horizontal: 10),
       title: Text(
         _displayName(component.name),
-        style: Theme.of(context).textTheme.titleSmall?.copyWith(
-          fontWeight: FontWeight.w700,
-        ),
+        style: Theme.of(
+          context,
+        ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
       ),
       backgroundColor: sectionColor,
       collapsedBackgroundColor: sectionColor,
@@ -433,10 +432,7 @@ class _InspectorPanelState extends State<InspectorPanel> {
             child: KeyedSubtree(
               key: const Key('pick-sprite'),
               child: Tooltip(
-                message: [
-                  if (atlasId != null) atlasId,
-                  if (region != null) region,
-                ].join('/'),
+                message: [?atlasId, ?region].join('/'),
                 child: context.zarvanUi.button(
                   variant: ZarvanActionVariant.secondary,
                   onPressed: () => _pickSprite(component),
@@ -590,9 +586,7 @@ class _InspectorPanelState extends State<InspectorPanel> {
         : optionalValueIsEmpty
         ? Text(
             StudioStrings.t(
-              hasStoredValue
-                  ? 'inspector.nullValue'
-                  : 'inspector.unsetValue',
+              hasStoredValue ? 'inspector.nullValue' : 'inspector.unsetValue',
             ),
             overflow: TextOverflow.ellipsis,
           )
@@ -681,7 +675,7 @@ class _InspectorPanelState extends State<InspectorPanel> {
             children: [
               Expanded(child: Text(_displayName(field.name))),
               Flexible(child: control),
-              if (optionalAction != null) optionalAction,
+              ?optionalAction,
             ],
           ),
           if (constraintHint != null)

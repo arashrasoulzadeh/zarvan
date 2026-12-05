@@ -37,9 +37,9 @@ flowchart LR
 | Layer | Packages | Rule |
 |---|---|---|
 | Pure-Dart core & data | `zarvan_schema`, `zarvan_database`, `zarvan_core`, `zarvan_assets`, `zarvan_achievements` | Zero Flutter imports. Genre-general data (like `TileMap`) and headless rules live here so CI, CLI, and agents can run them without Flutter. |
-| Flutter shell & desktop UI | `zarvan_flutter`, `zarvan_ui` | Rendering, input, audio, camera, save/load, and desktop widgets. Reads world state; never owns simulation rules. |
+| Flutter shell & desktop UI | `zarvan_flutter`, Studio's internal UI library | Rendering, input, audio, camera, save/load, and desktop widgets. Reads world state; never owns simulation rules. |
 | Genre layers | `zarvan_platformer`, `zarvan_strategy`, `zarvan_idle`, `zarvan_quiz` | Genre-specific systems, components, and Flutter wiring (`installPlatformerSystems`, `installStrategySystems`, etc.). |
-| Tooling, Studio & services | `zarvan_api`, `zarvan_cli`, `zarvan_build`, `zarvan_studio`, `zarvan_studio_api`, `zarvan_ads_studio`, `zarvan_eye`, `zarvan_ads` | Operation transports, build pipeline, desktop Studio, analytics, and ads. |
+| Tooling, Studio & services | `zarvan_api`, `zarvan_cli`, `zarvan_build`, `zarvan_studio`, `zarvan_eye`, `zarvan_ads` | Operation transports, build pipeline, desktop Studio, analytics, and ads. |
 
 !!! warning
     Always import public package libraries (`package:zarvan_core/zarvan_core.dart`, `package:zarvan_core/zarvan_core_testing.dart`, etc.). Anything under `lib/src/` is internal implementation detail for consumers.
@@ -200,9 +200,6 @@ for pkg in zarvan_flutter zarvan_platformer zarvan_strategy zarvan_idle zarvan_q
 done
 
 # Flutter packages without a test/ directory (analyze only)
-for pkg in zarvan_ui zarvan_studio_api zarvan_ads_studio; do
-  (cd packages/$pkg && flutter analyze --fatal-infos) || exit 1
-done
 ```
 
 For the complete validation rules, `pubspec_overrides.yaml` monorepo wiring, and benchmark checks, read [CONTRIBUTING](../../CONTRIBUTING.md). Use public library exports, not internal `lib/src/` imports, when writing a game.
@@ -219,5 +216,5 @@ See [CONTRIBUTING](https://github.com/arashrasoulzadeh/zarvan/blob/main/CONTRIBU
 ## Next steps
 
 - Deepen your ECS mastery with [The ECS](../concepts/ecs.md) and [Custom component and system](../examples/custom-component-system.md).
-- Explore all 19 packages and their public import URIs in the [API reference](../api-reference.md).
+- Explore all 16 packages and their public import URIs in the [API reference](../api-reference.md).
 - Migrating older code? See [Migrating from `World.storeOf`](../migrating-from-storeof.md).

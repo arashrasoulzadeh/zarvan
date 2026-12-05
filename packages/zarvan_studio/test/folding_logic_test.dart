@@ -3,6 +3,7 @@ import 'package:zarvan_studio/src/code/folding.dart';
 import 'package:zarvan_studio/src/lsp/dart_session.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'test_support/studio_ui_test_builder.dart';
 
 const _code = 'void f() {\n  a;\n  b;\n}\nint x;\nclass C {\n  m();\n}';
 
@@ -77,6 +78,7 @@ void main() {
     Future<double> height() async {
       await tester.pumpWidget(
         MaterialApp(
+          builder: studioUiTestBuilder,
           home: Scaffold(
             body: Align(
               alignment: Alignment.topLeft,

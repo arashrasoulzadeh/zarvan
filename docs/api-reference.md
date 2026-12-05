@@ -1,17 +1,17 @@
 ---
 title: "API reference"
-description: "Complete public import URIs, runtime environments, and key entrypoints for all 19 ZARVAN packages, plus HTML docs and reference tables."
+description: "Complete public import URIs, runtime environments, and key entrypoints for all 16 ZARVAN packages, plus HTML docs and reference tables."
 ---
 
 <div class="zv-hero-panel" markdown>
-<p class="zv-kicker">API REFERENCE · ALL 19 PACKAGES · PUBLIC ENTRYPOINTS</p>
+<p class="zv-kicker">API REFERENCE · ALL 16 PACKAGES · PUBLIC ENTRYPOINTS</p>
 
 # API reference
 
-The authoritative reference is the **doc comments in the source** — every public class, field, and function explains *why*, not just *what*. Use this page to find the exact public `package:` import URI, runtime target, and primary entrypoints for all 19 ZARVAN packages.
+The authoritative reference is the **doc comments in the source** — every public class, field, and function explains *why*, not just *what*. Use this page to find the exact public `package:` import URI, runtime target, and primary entrypoints for all 16 ZARVAN packages.
 </div>
 
-## 1. All 19 packages and public import URIs
+## 1. All 16 packages and public import URIs
 
 Only symbols exported from each package's top-level `lib/<package>.dart` library (and explicitly documented companion barrels) are public API; anything under `lib/src/` is internal implementation detail.
 
@@ -30,7 +30,6 @@ Only symbols exported from each package's top-level `lib/<package>.dart` library
 | Package | Public import URI | Runtime | Key public entrypoints | Docs |
 |---|---|---|---|---|
 | `zarvan_flutter` | `package:zarvan_flutter/zarvan_flutter.dart` | Flutter (`^3.9.0`) | `Game`, `Scene`, `EngineView`, `Camera`, `CameraRig`, `InputController`, `AudioManager`, `SaveGame`, `SpriteAtlas`, `SpriteAtlasCatalog`, `Light2D`, `ShaderPostFx`, `registerFlutterComponents` | [Package](packages/zarvan_flutter.md) · [HTML API](https://meetarash.ir/zarvan/api/zarvan_flutter/) |
-| `zarvan_ui` | `package:zarvan_ui/zarvan_ui.dart` | Flutter desktop UI (`^3.9.0`) | `ZarvanUiComponents`, `ZarvanUiScope`, `ZarvanDesktopComponents`, `ZarvanDesktopApp`, `ZarvanDesktopThemeData`, `ZarvanDesktopPalette` | [Package](packages/zarvan_ui.md) |
 | `zarvan_platformer` | `package:zarvan_platformer/zarvan_platformer.dart` | Flutter (`^3.9.0`) | `installPlatformerSystems`, `registerPlatformerComponents`, `Gravity`, `PlatformBody`, `PlatformerController`, `Health`, `Weapon`, `TileCollisionSystem`, `PatrolBehavior`, `FollowBehavior` | [Package](packages/zarvan_platformer.md) · [HTML API](https://meetarash.ir/zarvan/api/zarvan_platformer/) |
 | `zarvan_strategy` | `package:zarvan_strategy/zarvan_strategy.dart` | Flutter (`^3.9.0`) | `installStrategySystems`, `spawnStrategyUnit`, `TurnGame`, `MoveRangeHighlightSystem`, `FogShadeSystem` | [Package](packages/zarvan_strategy.md) · [HTML API](https://meetarash.ir/zarvan/api/zarvan_strategy/) |
 | `zarvan_idle` | `package:zarvan_idle/zarvan_idle.dart` | Flutter (`^3.9.0`) | `IdleController`, `IdleSession`, idle screens/widgets, plus re-exports of `zarvan_core_idle.dart` via `zarvan_idle_logic.dart` | [Package](packages/zarvan_idle.md) · [HTML API](https://meetarash.ir/zarvan/api/zarvan_idle/) |
@@ -48,16 +47,14 @@ Only symbols exported from each package's top-level `lib/<package>.dart` library
 
 | Package | Public import URI | Runtime | Key public entrypoints | Docs |
 |---|---|---|---|---|
-| `zarvan_studio` | `package:zarvan_studio/zarvan_studio.dart` | Flutter desktop app (`^3.10.8`) | `ZarvanStudioApp`, plus extension re-exports (`studio_extensions.dart`) and desktop `main.dart` | [Package](packages/zarvan_studio.md) · [Desktop apps](desktop-apps.md) |
-| `zarvan_studio_api` | `package:zarvan_studio_api/zarvan_studio_api.dart` | Flutter (`^3.10.8`) | `FieldEditorContext`, `FieldEditorBuilder`, `StudioProjectPageContext`, `PreviewSetup`, Studio plugin extension contract | [Package](packages/zarvan_studio_api.md) |
-| `zarvan_ads_studio` | `package:zarvan_ads_studio/zarvan_ads_studio.dart` | Flutter desktop tooling (`^3.10.8`) | `registerZarvanAdsStudio` (package-owned Ads configuration page for Studio hosts) | [Package](packages/zarvan_ads_studio.md) |
+| `zarvan_studio` | `package:zarvan_studio/zarvan_studio.dart` | Flutter desktop app (`^3.10.8`) | `ZarvanStudioApp`, `registerZarvanAdsStudio`; companion libraries: `studio_ui.dart`, `studio_extensions.dart` | [Package](packages/zarvan_studio.md) · [Desktop apps](desktop-apps.md) |
 
 ### Services (Analytics & Ads)
 
 | Package | Public import URI | Runtime | Key public entrypoints | Docs |
 |---|---|---|---|---|
 | `zarvan_eye` | `package:zarvan_eye/zarvan_eye.dart` | Pure Dart (`^3.9.0`) | `EyeClient`, `EyeInstallationStore`, `EyeQueueStore`, `EyeRequestException`, `GameActivity` | [Package](packages/zarvan_eye.md) · [HTML API](https://meetarash.ir/zarvan/api/zarvan_eye/) |
-| `zarvan_ads` | `package:zarvan_ads/zarvan_ads.dart` | Flutter (`^3.9.0`) | `AdService`, `AdMobAdService`, `TapsellAdService`, `FakeAdService`, `NoAdsService`, `FallbackAdService`, `InterstitialPacing` | [Package](packages/zarvan_ads.md) |
+| `zarvan_ads` | `package:zarvan_ads/zarvan_ads.dart` | Flutter (`^3.10.8`) | `AdService`, `AdMobAdService`, `TapsellAdService`, `FakeAdService`, `NoAdsService`, `FallbackAdService`, `InterstitialPacing` | [Package](packages/zarvan_ads.md) |
 
 ## 2. Specialized companion entrypoints
 
@@ -75,9 +72,8 @@ Several packages split optional, genre-specific, or platform-specific APIs into 
 | `zarvan_assets` | `package:zarvan_assets/zarvan_assets_runtime.dart` | Web-safe runtime asset archive, remote manifest/pack client, and worker helpers |
 | `zarvan_assets` | `package:zarvan_assets/zarvan_assets_cache.dart` | Platform-selected directory pack cache (`dart:io` on native, stub on web) |
 | `zarvan_idle` | `package:zarvan_idle/zarvan_idle_logic.dart` | Re-exports `package:zarvan_core/zarvan_core_idle.dart` without Flutter widgets |
-| `zarvan_ui` | `package:zarvan_ui/zarvan_ui_base.dart` | Theme-neutral desktop UI contracts (`ZarvanUiComponents`, `ZarvanUiScope`) |
-| `zarvan_ui` | `package:zarvan_ui/zarvan_ui_desktop.dart` | ZARVAN desktop widget implementations and light/dark themes (`ZarvanDesktopApp`) |
-| `zarvan_studio` | `package:zarvan_studio/studio_extensions.dart` | Re-exports `package:zarvan_studio_api/zarvan_studio_api.dart` for Studio hosts |
+| `zarvan_studio` | `package:zarvan_studio/studio_ui.dart` | Shared Studio components, desktop app shell, and light/dark themes |
+| `zarvan_studio` | `package:zarvan_studio/studio_extensions.dart` | Studio plugin, project-page, field-editor, graph-node, and preview extension contracts |
 
 ## 3. Generated API docs (HTML)
 
@@ -91,7 +87,7 @@ dart doc .                      # -> doc/api/index.html
 
 ## 4. Package READMEs
 
-Use the [package overview](packages.md) to inspect dependencies and pick the right package. Studio is a desktop workspace application (with an optional host extension API in `zarvan_studio_api`), integrating the project editor, Database Editor, and Asset Viewer; see [Desktop apps](desktop-apps.md) for the overview. Selected GitHub READMEs:
+Use the [package overview](packages.md) to inspect dependencies and pick the right package. Studio is a desktop workspace application that includes its shared UI and extension API, integrating the project editor, Database Editor, and Asset Viewer; see [Desktop apps](desktop-apps.md) for the overview. Selected GitHub READMEs:
 [zarvan_core](https://github.com/arashrasoulzadeh/zarvan/blob/main/packages/zarvan_core/README.md) ·
 [zarvan_flutter](https://github.com/arashrasoulzadeh/zarvan/blob/main/packages/zarvan_flutter/README.md) ·
 [zarvan_platformer](https://github.com/arashrasoulzadeh/zarvan/blob/main/packages/zarvan_platformer/README.md) ·

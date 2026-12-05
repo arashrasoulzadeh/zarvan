@@ -5,7 +5,7 @@ import 'dart:ui' as ui;
 import 'package:zarvan_flutter/zarvan_flutter.dart' show SpriteAtlas;
 import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
-import 'package:zarvan_ui/zarvan_ui.dart';
+import 'package:zarvan_studio/studio_ui.dart';
 
 import 'asset_index.dart';
 import '../prefs/strings.dart';
@@ -220,7 +220,8 @@ class _AtlasRegionThumbnailState extends State<AtlasRegionThumbnail> {
   @override
   void didUpdateWidget(covariant AtlasRegionThumbnail oldWidget) {
     super.didUpdateWidget(oldWidget);
-    final atlasChanged = oldWidget.projectRoot != widget.projectRoot ||
+    final atlasChanged =
+        oldWidget.projectRoot != widget.projectRoot ||
         oldWidget.atlas.image != widget.atlas.image ||
         oldWidget.atlas.manifest != widget.atlas.manifest;
     if (atlasChanged) {

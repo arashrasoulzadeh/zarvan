@@ -108,5 +108,5 @@ dependencies:
 ## Next steps
 
 - Read [Ads](../concepts/ads.md) for the full consent flow and `.env` key reference.
-- See [`zarvan_ads_studio`](zarvan_ads_studio.md) for editing ad `.env` keys inside ZARVAN Studio.
+- See [ZARVAN Studio](zarvan_studio.md#ads-project-settings) for editing ad `.env` keys inside Studio.
 - See [Source and README](../../packages/zarvan_ads/README.md) ([GitHub](https://github.com/arashrasoulzadeh/zarvan/tree/main/packages/zarvan_ads)), [Changelog](https://github.com/arashrasoulzadeh/zarvan/blob/main/packages/zarvan_ads/CHANGELOG.md), and [All packages](../packages.md).

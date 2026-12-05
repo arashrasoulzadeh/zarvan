@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:zarvan_ui/zarvan_ui.dart';
+import 'package:zarvan_studio/studio_ui.dart';
 
 import 'asset_index.dart';
 import '../prefs/strings.dart';

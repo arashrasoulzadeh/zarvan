@@ -398,7 +398,7 @@
   panel.
 - Studio's level toolbar and project tabs now keep explicit stopped, exited,
   and failed play-test states visible after a game process ends.
-- Added `zarvan_ads_studio`, a package-owned Ads project page that edits the
+- Added `zarvan_ads`, a package-owned Ads project page that edits the
   game's `.env` settings while keeping the Ads UI out of the engine package.
 - The level inspector moves into a right-side drawer on compact windows, and
   field-focused diagnostics open it automatically.

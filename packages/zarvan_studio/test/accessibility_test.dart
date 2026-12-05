@@ -7,6 +7,7 @@ import 'package:zarvan_studio/src/project/project_screen.dart';
 import 'package:zarvan_studio/src/project/studio_project.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'test_support/studio_ui_test_builder.dart';
 
 Directory _project() {
   final root = Directory.systemTemp.createTempSync('a11y');
@@ -37,6 +38,7 @@ void main() {
     addTearDown(() => root.deleteSync(recursive: true));
     await tester.pumpWidget(
       MaterialApp(
+        builder: studioUiTestBuilder,
         home: ProjectScreen(
           project: StudioProject.open(root.path),
           useLanguageServer: false,
@@ -57,6 +59,7 @@ void main() {
     addTearDown(() => root.deleteSync(recursive: true));
     await tester.pumpWidget(
       MaterialApp(
+        builder: studioUiTestBuilder,
         home: LevelScreen(
           levelPath: '${root.path}/assets/levels/one.level.json',
           projectRoot: root.path,
@@ -76,7 +79,10 @@ void main() {
     final dir = Directory.systemTemp.createTempSync('a11y_graph');
     addTearDown(() => dir.deleteSync(recursive: true));
     await tester.pumpWidget(
-      MaterialApp(home: GraphCanvasScreen(graphPath: '${dir.path}/g.json')),
+      MaterialApp(
+        builder: studioUiTestBuilder,
+        home: GraphCanvasScreen(graphPath: '${dir.path}/g.json'),
+      ),
     );
     await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
     handle.dispose();

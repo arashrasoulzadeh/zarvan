@@ -6,6 +6,7 @@ import 'package:zarvan_studio/src/project/project_screen.dart';
 import 'package:zarvan_studio/src/project/studio_project.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'test_support/studio_ui_test_builder.dart';
 
 void main() {
   late Directory dir;
@@ -67,6 +68,7 @@ void main() {
     StudioStrings.use('fr', localesDir: dir);
     await tester.pumpWidget(
       MaterialApp(
+        builder: studioUiTestBuilder,
         home: ProjectScreen(
           project: StudioProject.open(root.path),
           useLanguageServer: false,

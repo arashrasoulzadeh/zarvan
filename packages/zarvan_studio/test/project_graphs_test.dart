@@ -9,6 +9,7 @@ import 'package:zarvan_studio/src/project/project_tree.dart';
 import 'package:zarvan_studio/src/project/studio_project.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'test_support/studio_ui_test_builder.dart';
 
 /// A project with one clean level, one level with a mistake, and graphs.
 Directory _project() {
@@ -176,6 +177,7 @@ void main() {
   group('project window', () {
     Future<void> open(WidgetTester tester) => tester.pumpWidget(
       MaterialApp(
+        builder: studioUiTestBuilder,
         home: ProjectScreen(
           project: StudioProject.open(root.path),
           useLanguageServer: false,

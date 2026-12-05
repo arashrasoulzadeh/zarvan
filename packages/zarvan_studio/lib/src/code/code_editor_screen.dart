@@ -5,10 +5,8 @@ import 'dart:isolate';
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter/widgets.dart'
-    show UndoHistoryController, UndoHistoryValue;
 import 'package:path/path.dart' as p;
-import 'package:zarvan_ui/zarvan_ui.dart';
+import 'package:zarvan_studio/studio_ui.dart';
 
 import '../lsp/dart_session.dart';
 import '../lsp/edits.dart' show RenamePlan, TextEdit, applyEdits, planRename;
@@ -1588,8 +1586,9 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
                                       ],
                                       value: selected,
                                       onChanged: (panel) {
-                                        if (panel != null)
+                                        if (panel != null) {
                                           _selectDockPanel(panel);
+                                        }
                                       },
                                     ),
                               ),

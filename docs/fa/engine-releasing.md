@@ -1,6 +1,6 @@
 ---
 title: "انتشار موتور"
-description: "چک‌لیست و دستورات قابل اجرای اعتبارسنجی برای انتشار یکپارچهٔ نسخه‌های موتور زروان (ZARVAN) در همهٔ ۱۹ بسته، قالب‌ها و مستندات."
+description: "چک‌لیست و دستورات قابل اجرای اعتبارسنجی برای انتشار یکپارچهٔ نسخه‌های موتور زروان (ZARVAN) در همهٔ ۱۸ بسته، قالب‌ها و مستندات."
 ---
 
 <div class="zv-hero-panel" markdown>
@@ -50,7 +50,7 @@ done
 
 ### ۳. حلقهٔ تست و تحلیل بسته‌های Flutter
 
-۷ بستهٔ Flutter دارای دایرکتوری `test/` به همراه ۳ بستهٔ بدون تست (`zarvan_ui`، `zarvan_studio_api`، `zarvan_ads_studio` فقط با analyze) را پوشش می‌دهد:
+بسته‌های Flutter دارای دایرکتوری `test/` را پوشش می‌دهد:
 
 ```bash
 for pkg in zarvan_flutter zarvan_platformer zarvan_strategy zarvan_idle zarvan_quiz zarvan_ads zarvan_studio; do
@@ -58,14 +58,10 @@ for pkg in zarvan_flutter zarvan_platformer zarvan_strategy zarvan_idle zarvan_q
   (cd packages/$pkg && flutter pub get && flutter analyze --fatal-infos && flutter test) || exit 1
 done
 
-for pkg in zarvan_ui zarvan_studio_api zarvan_ads_studio; do
-  echo "=== $pkg (analyze only) ==="
-  (cd packages/$pkg && flutter pub get && flutter analyze --fatal-infos) || exit 1
-done
 ```
 
 !!! note
-    بسته‌های `zarvan_studio_api`، `zarvan_studio` و `zarvan_ads_studio` نیازمند Dart `^3.10.8` هستند.
+    بسته‌های `zarvan_studio` و `zarvan_ads` نیازمند Dart `^3.10.8` هستند.
 
 ### ۴. تست دود `zarvan create` (هر ۴ قالب)
 

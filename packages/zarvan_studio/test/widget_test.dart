@@ -5,6 +5,7 @@ import 'package:zarvan_studio/src/project/studio_project.dart';
 import 'package:zarvan_studio/src/project/create_project.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'test_support/studio_ui_test_builder.dart';
 
 void main() {
   late Directory root;
@@ -14,6 +15,7 @@ void main() {
   testWidgets('shows the reason a folder cannot be opened', (tester) async {
     await tester.pumpWidget(
       MaterialApp(
+        builder: studioUiTestBuilder,
         home: ProjectOpenScreen(onOpened: (_, _) => fail('should not open')),
       ),
     );
@@ -36,6 +38,7 @@ void main() {
     StudioProject? opened;
     await tester.pumpWidget(
       MaterialApp(
+        builder: studioUiTestBuilder,
         home: ProjectOpenScreen(onOpened: (_, project) => opened = project),
       ),
     );
@@ -52,6 +55,7 @@ void main() {
     String? requestedTemplate;
     await tester.pumpWidget(
       MaterialApp(
+        builder: studioUiTestBuilder,
         home: ProjectOpenScreen(
           onOpened: (_, project) => opened = project,
           createProject:
@@ -96,6 +100,7 @@ void main() {
   ) async {
     await tester.pumpWidget(
       MaterialApp(
+        builder: studioUiTestBuilder,
         home: ProjectOpenScreen(
           onOpened: (_, _) => fail('should not open'),
           createProject:

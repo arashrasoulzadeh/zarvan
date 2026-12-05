@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:zarvan_studio/src/lsp/edits.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'test_support/studio_ui_test_builder.dart';
 
 /// How long to keep retrying while the real Dart server starts and finishes
 /// its first analysis. A wall-clock deadline, not an attempt count: under a
@@ -121,6 +122,7 @@ void _editorTest() {
 
       await tester.pumpWidget(
         MaterialApp(
+          builder: studioUiTestBuilder,
           home: CodeEditorScreen(filePath: hero, projectRoot: dir.path),
         ),
       );

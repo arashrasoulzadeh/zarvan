@@ -3,7 +3,7 @@ import 'dart:io';
 
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
-import 'package:zarvan_ui/zarvan_ui.dart';
+import 'package:zarvan_studio/studio_ui.dart';
 
 import '../bootstrap/update_config.dart';
 import '../prefs/shortcuts.dart';
@@ -955,10 +955,7 @@ class _StudioSettingsScreenState extends State<StudioSettingsScreen> {
           children: [
             field,
             const SizedBox(height: 10),
-            Align(
-              alignment: AlignmentDirectional.centerEnd,
-              child: browse,
-            ),
+            Align(alignment: AlignmentDirectional.centerEnd, child: browse),
           ],
         );
       }

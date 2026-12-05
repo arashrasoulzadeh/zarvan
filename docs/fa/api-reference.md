@@ -1,17 +1,17 @@
 ---
 title: "مرجع API"
-description: "فهرست کامل URIهای ایمپورت عمومی، محیط اجرا و نقاط ورود کلیدی همهٔ ۱۹ بستهٔ ZARVAN به همراه مستندات HTML و جداول مرجع."
+description: "فهرست کامل URIهای ایمپورت عمومی، محیط اجرا و نقاط ورود کلیدی همهٔ ۱۶ بستهٔ ZARVAN به همراه مستندات HTML و جداول مرجع."
 ---
 
 <div class="zv-hero-panel" markdown>
-<p class="zv-kicker">مرجع API · همهٔ ۱۹ بسته · نقاط ورود عمومی</p>
+<p class="zv-kicker">مرجع API · همهٔ ۱۶ بسته · نقاط ورود عمومی</p>
 
 # مرجع API
 
-مرجع اصلی و معتبر، **کامنت‌های مستندسازی در کد منبع** هستند — هر کلاس، فیلد و تابع عمومی دارای مستنداتی است که علاوه بر «چیستی»، دلیل و «چرایی» آن را هم توضیح می‌دهد. از این صفحه برای یافتن URI دقیق ایمپورت `package:`، نوع محیط اجرا و نقاط ورود اصلی تمامی ۱۹ بستهٔ زروان (ZARVAN) استفاده کنید.
+مرجع اصلی و معتبر، **کامنت‌های مستندسازی در کد منبع** هستند — هر کلاس، فیلد و تابع عمومی دارای مستنداتی است که علاوه بر «چیستی»، دلیل و «چرایی» آن را هم توضیح می‌دهد. از این صفحه برای یافتن URI دقیق ایمپورت `package:`، نوع محیط اجرا و نقاط ورود اصلی تمامی ۱۶ بستهٔ زروان (ZARVAN) استفاده کنید.
 </div>
 
-## ۱. همهٔ ۱۹ بسته و URIهای ایمپورت عمومی
+## ۱. همهٔ ۱۶ بسته و URIهای ایمپورت عمومی
 
 تنها نمادهایی که از کتابخانهٔ سطح بالای هر بسته (`lib/<package>.dart`) و کتابخانه‌های همراه مستندشده export می‌شوند جزو API عمومی هستند؛ هر چیزی زیر `lib/src/` جزئیات پیاده‌سازی داخلی محسوب می‌شود.
 
@@ -30,7 +30,6 @@ description: "فهرست کامل URIهای ایمپورت عمومی، محیط
 | بسته | URI ایمپورت عمومی | محیط اجرا | نقاط ورود کلیدی عمومی | مستندات |
 |---|---|---|---|---|
 | `zarvan_flutter` | `package:zarvan_flutter/zarvan_flutter.dart` | Flutter (`^3.9.0`) | `Game`، `Scene`، `EngineView`، `Camera`، `CameraRig`، `InputController`، `AudioManager`، `SaveGame`، `SpriteAtlas`، `SpriteAtlasCatalog`، `Light2D`، `ShaderPostFx`، `registerFlutterComponents` | [بسته](packages/zarvan_flutter.md) · [HTML API](https://meetarash.ir/zarvan/api/zarvan_flutter/) |
-| `zarvan_ui` | `package:zarvan_ui/zarvan_ui.dart` | Flutter دسکتاپ UI (`^3.9.0`) | `ZarvanUiComponents`، `ZarvanUiScope`، `ZarvanDesktopComponents`، `ZarvanDesktopApp`، `ZarvanDesktopThemeData`، `ZarvanDesktopPalette` | [بسته](packages/zarvan_ui.md) |
 | `zarvan_platformer` | `package:zarvan_platformer/zarvan_platformer.dart` | Flutter (`^3.9.0`) | `installPlatformerSystems`، `registerPlatformerComponents`، `Gravity`، `PlatformBody`، `PlatformerController`، `Health`، `Weapon`، `TileCollisionSystem`، `PatrolBehavior`، `FollowBehavior` | [بسته](packages/zarvan_platformer.md) · [HTML API](https://meetarash.ir/zarvan/api/zarvan_platformer/) |
 | `zarvan_strategy` | `package:zarvan_strategy/zarvan_strategy.dart` | Flutter (`^3.9.0`) | `installStrategySystems`، `spawnStrategyUnit`، `TurnGame`، `MoveRangeHighlightSystem`، `FogShadeSystem` | [بسته](packages/zarvan_strategy.md) · [HTML API](https://meetarash.ir/zarvan/api/zarvan_strategy/) |
 | `zarvan_idle` | `package:zarvan_idle/zarvan_idle.dart` | Flutter (`^3.9.0`) | `IdleController`، `IdleSession`، صفحات و ویجت‌های idle، به همراه خروجی `zarvan_core_idle.dart` از طریق `zarvan_idle_logic.dart` | [بسته](packages/zarvan_idle.md) · [HTML API](https://meetarash.ir/zarvan/api/zarvan_idle/) |
@@ -48,16 +47,14 @@ description: "فهرست کامل URIهای ایمپورت عمومی، محیط
 
 | بسته | URI ایمپورت عمومی | محیط اجرا | نقاط ورود کلیدی عمومی | مستندات |
 |---|---|---|---|---|
-| `zarvan_studio` | `package:zarvan_studio/zarvan_studio.dart` | برنامهٔ Flutter دسکتاپ (`^3.10.8`) | `ZarvanStudioApp`، به همراه export افزونه‌ها (`studio_extensions.dart`) و `main.dart` دسکتاپ | [بسته](packages/zarvan_studio.md) · [برنامه‌های دسکتاپ](desktop-apps.md) |
-| `zarvan_studio_api` | `package:zarvan_studio_api/zarvan_studio_api.dart` | Flutter (`^3.10.8`) | `FieldEditorContext`، `FieldEditorBuilder`، `StudioProjectPageContext`، `PreviewSetup`، قرارداد افزونه‌های Studio | [بسته](packages/zarvan_studio_api.md) |
-| `zarvan_ads_studio` | `package:zarvan_ads_studio/zarvan_ads_studio.dart` | ابزار Flutter دسکتاپ (`^3.10.8`) | `registerZarvanAdsStudio` (صفحهٔ تنظیمات تبلیغات متعلق به `zarvan_ads` در میزبان‌های Studio) | [بسته](packages/zarvan_ads_studio.md) |
+| `zarvan_studio` | `package:zarvan_studio/zarvan_studio.dart` | برنامهٔ Flutter دسکتاپ (`^3.10.8`) | `ZarvanStudioApp`، `registerZarvanAdsStudio` و کتابخانه‌های `studio_ui.dart` و `studio_extensions.dart` | [بسته](packages/zarvan_studio.md) · [برنامه‌های دسکتاپ](desktop-apps.md) |
 
 ### سرویس‌ها (آنالیتیکس و تبلیغات)
 
 | بسته | URI ایمپورت عمومی | محیط اجرا | نقاط ورود کلیدی عمومی | مستندات |
 |---|---|---|---|---|
 | `zarvan_eye` | `package:zarvan_eye/zarvan_eye.dart` | Dart خالص (`^3.9.0`) | `EyeClient`، `EyeInstallationStore`، `EyeQueueStore`، `EyeRequestException`، `GameActivity` | [بسته](packages/zarvan_eye.md) · [HTML API](https://meetarash.ir/zarvan/api/zarvan_eye/) |
-| `zarvan_ads` | `package:zarvan_ads/zarvan_ads.dart` | Flutter (`^3.9.0`) | `AdService`، `AdMobAdService`، `TapsellAdService`، `FakeAdService`، `NoAdsService`، `FallbackAdService`، `InterstitialPacing` | [بسته](packages/zarvan_ads.md) |
+| `zarvan_ads` | `package:zarvan_ads/zarvan_ads.dart` | Flutter (`^3.10.8`) | `AdService`، `AdMobAdService`، `TapsellAdService`، `FakeAdService`، `NoAdsService`، `FallbackAdService`، `InterstitialPacing` | [بسته](packages/zarvan_ads.md) |
 
 ## ۲. نقاط ورود تخصصی و همراه
 
@@ -75,9 +72,8 @@ description: "فهرست کامل URIهای ایمپورت عمومی، محیط
 | `zarvan_assets` | `package:zarvan_assets/zarvan_assets_runtime.dart` | آرشیو دارایی زمان اجرا سازگار با وب، کلاینت مانیفست/پک از راه دور و helperهای worker |
 | `zarvan_assets` | `package:zarvan_assets/zarvan_assets_cache.dart` | کش دایرکتوری پک انتخاب‌شده بر اساس پلتفرم (`dart:io` در نیتیو، stub در وب) |
 | `zarvan_idle` | `package:zarvan_idle/zarvan_idle_logic.dart` | بازصادرات `package:zarvan_core/zarvan_core_idle.dart` بدون ویجت‌های Flutter |
-| `zarvan_ui` | `package:zarvan_ui/zarvan_ui_base.dart` | قراردادهای بی‌تم UI دسکتاپ (`ZarvanUiComponents`، `ZarvanUiScope`) |
-| `zarvan_ui` | `package:zarvan_ui/zarvan_ui_desktop.dart` | پیاده‌سازی ویجت‌های دسکتاپ زروان و تم‌های روشن/تیره (`ZarvanDesktopApp`) |
-| `zarvan_studio` | `package:zarvan_studio/studio_extensions.dart` | بازصادرات `package:zarvan_studio_api/zarvan_studio_api.dart` برای میزبان‌های Studio |
+| `zarvan_studio` | `package:zarvan_studio/studio_ui.dart` | کامپوننت‌های مشترک Studio، پوستهٔ دسکتاپ و تم‌های روشن/تیره |
+| `zarvan_studio` | `package:zarvan_studio/studio_extensions.dart` | قرارداد افزونه‌های Studio برای صفحات پروژه، ویرایشگر فیلد، گراف و پیش‌نمایش |
 
 ## ۳. مستندات تولیدشدهٔ API (HTML)
 
@@ -91,7 +87,7 @@ dart doc .                      # -> doc/api/index.html
 
 ## ۴. فایل‌های README بسته‌ها
 
-برای بررسی وابستگی‌ها و انتخاب بستهٔ مناسب از [نمای کلی بسته‌ها](packages.md) استفاده کنید. Studio یک برنامهٔ دسکتاپ است (با یک API اختیاری توسعه در `zarvan_studio_api`) که ویرایشگر پروژه، Database Editor و Asset Viewer را یکپارچه می‌کند؛ برای آشنایی کلی به [برنامه‌های دسکتاپ](desktop-apps.md) مراجعه کنید. چند README منتخب در GitHub:
+برای بررسی وابستگی‌ها و انتخاب بستهٔ مناسب از [نمای کلی بسته‌ها](packages.md) استفاده کنید. Studio یک برنامهٔ دسکتاپ است که UI مشترک و API افزونه‌ها را در همان بسته دارد که ویرایشگر پروژه، Database Editor و Asset Viewer را یکپارچه می‌کند؛ برای آشنایی کلی به [برنامه‌های دسکتاپ](desktop-apps.md) مراجعه کنید. چند README منتخب در GitHub:
 [zarvan_core](https://github.com/arashrasoulzadeh/zarvan/blob/main/packages/zarvan_core/README.md) ·
 [zarvan_flutter](https://github.com/arashrasoulzadeh/zarvan/blob/main/packages/zarvan_flutter/README.md) ·
 [zarvan_platformer](https://github.com/arashrasoulzadeh/zarvan/blob/main/packages/zarvan_platformer/README.md) ·

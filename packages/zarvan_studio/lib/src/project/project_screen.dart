@@ -7,7 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
 import 'package:yaml/yaml.dart';
 import 'package:zarvan_core/zarvan_core.dart' show GraphType, Level;
-import 'package:zarvan_ui/zarvan_ui.dart';
+import 'package:zarvan_studio/studio_ui.dart';
 
 import '../animation/clip_editor_screen.dart';
 import '../assets/asset_browser.dart';
@@ -1135,6 +1135,7 @@ class _ProjectScreenState extends State<ProjectScreen> {
     setState(() => _pubGetRunning = false);
     _projectPackagesLoad = _reloadProjectPackages();
     await _projectPackagesLoad;
+    if (!mounted) return;
     await showDialog<void>(
       context: context,
       builder: (context) => AlertDialog(

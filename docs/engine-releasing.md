@@ -1,6 +1,6 @@
 ---
 title: "Releasing the engine"
-description: "Checklist and runnable verification commands for cutting a unified ZARVAN engine release across all 19 packages, templates, and docs."
+description: "Checklist and runnable verification commands for cutting a unified ZARVAN engine release across all 18 packages, templates, and docs."
 ---
 
 <div class="zv-hero-panel" markdown>
@@ -50,7 +50,7 @@ done
 
 ### 3. Flutter test & analyze loop
 
-Covers the 7 Flutter packages that have `test/` suites plus the 3 analyze-only UI/companion packages (`zarvan_ui`, `zarvan_studio_api`, `zarvan_ads_studio`):
+Covers the Flutter packages with `test/` suites:
 
 ```bash
 for pkg in zarvan_flutter zarvan_platformer zarvan_strategy zarvan_idle zarvan_quiz zarvan_ads zarvan_studio; do
@@ -58,14 +58,10 @@ for pkg in zarvan_flutter zarvan_platformer zarvan_strategy zarvan_idle zarvan_q
   (cd packages/$pkg && flutter pub get && flutter analyze --fatal-infos && flutter test) || exit 1
 done
 
-for pkg in zarvan_ui zarvan_studio_api zarvan_ads_studio; do
-  echo "=== $pkg (analyze only) ==="
-  (cd packages/$pkg && flutter pub get && flutter analyze --fatal-infos) || exit 1
-done
 ```
 
 !!! note
-    `zarvan_studio_api`, `zarvan_studio`, and `zarvan_ads_studio` require Dart `^3.10.8`.
+    `zarvan_studio` and `zarvan_ads` require Dart `^3.10.8`.
 
 ### 4. `zarvan create` smoke check (all 4 templates)
 

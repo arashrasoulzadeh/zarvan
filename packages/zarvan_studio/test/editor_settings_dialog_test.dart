@@ -4,6 +4,7 @@ import 'package:zarvan_studio/src/code/code_editor_screen.dart';
 import 'package:zarvan_studio/src/code/editor_settings.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'test_support/studio_ui_test_builder.dart';
 
 void main() {
   late Directory root;
@@ -17,6 +18,7 @@ void main() {
 
   Future<void> openEditor(WidgetTester tester) => tester.pumpWidget(
     MaterialApp(
+      builder: studioUiTestBuilder,
       home: CodeEditorScreen(
         filePath: path,
         projectRoot: root.path,

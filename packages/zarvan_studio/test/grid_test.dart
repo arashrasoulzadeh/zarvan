@@ -6,6 +6,7 @@ import 'package:zarvan_studio/src/level/level_editor.dart';
 import 'package:zarvan_studio/src/level/level_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'test_support/studio_ui_test_builder.dart';
 
 LevelDocument _level() => LevelDocument.fromJson({
   'entities': [
@@ -91,7 +92,10 @@ void main() {
       final path = '${dir.path}/level.json';
       File(path).writeAsStringSync(jsonEncode(_level().toJson()));
       await tester.pumpWidget(
-        MaterialApp(home: LevelScreen(levelPath: path, autosaveInterval: null)),
+        MaterialApp(
+          builder: studioUiTestBuilder,
+          home: LevelScreen(levelPath: path, autosaveInterval: null),
+        ),
       );
 
       IconButton button(String key) =>

@@ -4,8 +4,8 @@ import 'dart:isolate';
 
 import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
-import 'package:zarvan_ui/zarvan_ui.dart';
-import 'package:zarvan_studio_api/zarvan_studio_api.dart';
+import 'package:zarvan_studio/studio_ui.dart';
+import 'package:zarvan_studio/studio_extensions.dart';
 import 'package:yaml/yaml.dart';
 
 import 'documentation_screen.dart';
@@ -155,7 +155,7 @@ class _EngineWorkspaceScreenState extends State<EngineWorkspaceScreen> {
         ),
         _EngineModule(
           'Ads',
-          'Consent-aware banner, interstitial and rewarded ad integration.',
+          'Consent-aware ads and the project settings page for AdMob and Tapsell.',
           'docs/packages/zarvan_ads.md',
           Icons.campaign_outlined,
           'Integration',
@@ -200,27 +200,6 @@ class _EngineWorkspaceScreenState extends State<EngineWorkspaceScreen> {
           'docs/packages/zarvan_api.md',
           Icons.api_outlined,
           'Tooling',
-        ),
-        _EngineModule(
-          'Studio extension API',
-          'Register package-owned project pages, inspectors, graph nodes and Preview setup.',
-          'docs/packages/zarvan_studio_api.md',
-          Icons.extension_outlined,
-          'Studio SDK',
-        ),
-        _EngineModule(
-          'Ads Studio API',
-          'Documentation for the Ads Studio companion package and extension setup.',
-          'docs/packages/zarvan_ads_studio.md',
-          Icons.campaign_outlined,
-          'Studio extension API',
-        ),
-        _EngineModule(
-          'Studio UI',
-          'Reusable desktop components and the theme system used by Studio.',
-          'docs/packages/zarvan_ui.md',
-          Icons.dashboard_customize_outlined,
-          'Flutter UI',
         ),
         _EngineModule(
           'Studio',
@@ -293,19 +272,17 @@ class _EngineWorkspaceScreenState extends State<EngineWorkspaceScreen> {
         b.ownerPackage.toLowerCase(),
       );
       if (ownerOrder != 0) return ownerOrder;
-      final titleOrder = a.page.titleFor(context).toLowerCase().compareTo(
-        b.page.titleFor(context).toLowerCase(),
-      );
+      final titleOrder = a.page
+          .titleFor(context)
+          .toLowerCase()
+          .compareTo(b.page.titleFor(context).toLowerCase());
       if (titleOrder != 0) return titleOrder;
       final pluginOrder = a.pluginName.compareTo(b.pluginName);
       return pluginOrder != 0 ? pluginOrder : a.page.id.compareTo(b.page.id);
     });
     final visibleCount =
         projectPages.length +
-        groups.fold<int>(
-          0,
-          (total, group) => total + group.modules.length,
-        );
+        groups.fold<int>(0, (total, group) => total + group.modules.length);
     return ColoredBox(
       color: theme.colorScheme.surface,
       child: LayoutBuilder(
@@ -350,8 +327,7 @@ class _EngineWorkspaceScreenState extends State<EngineWorkspaceScreen> {
                     const SizedBox(height: 18),
                     _projectPagesSection(context, projectPages),
                   ],
-                  for (final group in groups)
-                    _packageGroup(context, group),
+                  for (final group in groups) _packageGroup(context, group),
                   if (groups.isEmpty && projectPages.isEmpty)
                     _emptySearch(context),
                 ],
@@ -760,7 +736,7 @@ class _EngineWorkspaceScreenState extends State<EngineWorkspaceScreen> {
                   StudioStrings.t('engine.noPubspec'),
                   style: theme.textTheme.bodySmall,
                 )
-              else if (projectDependencies?.manifestError case final error?)
+              else if (projectDependencies.manifestError case final error?)
                 Text(
                   StudioStrings.t('engine.readPubspec', {'error': error}),
                   style: theme.textTheme.bodySmall?.copyWith(
@@ -1056,9 +1032,6 @@ class _EngineWorkspaceScreenState extends State<EngineWorkspaceScreen> {
         'docs/packages/zarvan_build.md' => 'engine.module.build',
         'docs/packages/zarvan_cli.md' => 'engine.module.cli',
         'docs/packages/zarvan_api.md' => 'engine.module.agentApi',
-        'docs/packages/zarvan_studio_api.md' => 'engine.module.studioApi',
-        'docs/packages/zarvan_ads_studio.md' => 'engine.module.adsStudio',
-        'docs/packages/zarvan_ui.md' => 'engine.module.studioUi',
         'docs/packages/zarvan_studio.md' => 'engine.module.studio',
         'docs/packages/zarvan_db_editor.md' => 'engine.module.databaseEditor',
         'docs/packages/zarvan_asset_viewer.md' => 'engine.module.assetViewer',

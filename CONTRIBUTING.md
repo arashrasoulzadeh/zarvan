@@ -17,7 +17,7 @@ for pkg in zarvan_schema zarvan_core zarvan_eye zarvan_api zarvan_cli zarvan_bui
   (cd packages/$pkg && dart pub get) || exit 1
 done
 # Flutter packages
-for pkg in zarvan_flutter zarvan_platformer zarvan_strategy zarvan_idle zarvan_quiz zarvan_ads zarvan_studio_api zarvan_ads_studio zarvan_studio; do
+for pkg in zarvan_flutter zarvan_platformer zarvan_strategy zarvan_idle zarvan_quiz zarvan_ads zarvan_studio; do
   (cd packages/$pkg && flutter pub get) || exit 1
 done
 ```
@@ -39,12 +39,8 @@ including downstream packages when a shared API changes:
 for pkg in zarvan_schema zarvan_core zarvan_eye zarvan_api zarvan_build zarvan_cli; do
   (cd packages/$pkg && dart analyze --fatal-infos && dart test) || exit 1
 done
-for pkg in zarvan_flutter zarvan_platformer zarvan_strategy zarvan_idle zarvan_quiz zarvan_ads zarvan_studio_api zarvan_ads_studio zarvan_studio; do
+for pkg in zarvan_flutter zarvan_platformer zarvan_strategy zarvan_idle zarvan_quiz zarvan_ads zarvan_studio; do
   (cd packages/$pkg && flutter analyze --fatal-infos && flutter test) || exit 1
-done
-# The optional package-owned Studio page is checked separately until it has tests.
-for pkg in zarvan_ads_studio; do
-  (cd packages/$pkg && flutter analyze --fatal-infos) || exit 1
 done
 # Documentation
 python -m pip install -r docs/requirements.txt

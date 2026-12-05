@@ -4,7 +4,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
 import 'package:zarvan_core/zarvan_core.dart' show Level, LevelDocument;
-import 'package:zarvan_ui/zarvan_ui.dart';
+import 'package:zarvan_studio/studio_ui.dart';
 
 import '../level/level_geometry.dart';
 import '../prefs/strings.dart';
@@ -296,9 +296,12 @@ class _ExplorerMain extends StatelessWidget {
                       const SizedBox(width: 8),
                       Text(
                         '${levels.length}',
-                        style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                          color: Theme.of(context).colorScheme.onSurfaceVariant,
-                        ),
+                        style: Theme.of(context).textTheme.labelMedium
+                            ?.copyWith(
+                              color: Theme.of(
+                                context,
+                              ).colorScheme.onSurfaceVariant,
+                            ),
                       ),
                     ],
                   ),
@@ -534,10 +537,7 @@ class _LevelDetails extends StatelessWidget {
 }
 
 class _ProjectFolders extends StatelessWidget {
-  const _ProjectFolders({
-    required this.folders,
-    required this.onOpenFolder,
-  });
+  const _ProjectFolders({required this.folders, required this.onOpenFolder});
 
   final List<_ProjectFolder> folders;
   final ValueChanged<String> onOpenFolder;
@@ -691,73 +691,69 @@ class _IdleProjectSetup extends StatelessWidget {
     child: context.zarvanUi.surface(
       padding: const EdgeInsets.all(18),
       child: LayoutBuilder(
-      builder: (context, constraints) {
-        final compact = constraints.maxWidth < 620;
-        final summary = Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Icon(
-              Icons.trending_up_outlined,
-              size: 26,
-              color: Theme.of(context).colorScheme.primary,
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    StudioStrings.t('explorer.idleSetupTitle'),
-                    style: Theme.of(context).textTheme.titleSmall,
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    StudioStrings.t('explorer.idleSetupDescription'),
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ],
+        builder: (context, constraints) {
+          final compact = constraints.maxWidth < 620;
+          final summary = Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(
+                Icons.trending_up_outlined,
+                size: 26,
+                color: Theme.of(context).colorScheme.primary,
               ),
-            ),
-          ],
-        );
-        final actions = Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          alignment: WrapAlignment.end,
-          children: [
-            context.zarvanUi.button(
-              variant: ZarvanActionVariant.primary,
-              icon: Icons.data_object,
-              onPressed: () => onOpenConfiguration(configurationPath),
-              child: Text(StudioStrings.t('explorer.openIdleData')),
-            ),
-            context.zarvanUi.button(
-              variant: ZarvanActionVariant.quiet,
-              icon: Icons.memory_outlined,
-              onPressed: onOpenEngineWorkspace,
-              child: Text(StudioStrings.t('project.engineWorkspace')),
-            ),
-          ],
-        );
-        return compact
-            ? Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  summary,
-                  const SizedBox(height: 14),
-                  actions,
-                ],
-              )
-            : Row(
-                children: [
-                  Expanded(child: summary),
-                  const SizedBox(width: 16),
-                  actions,
-                ],
-              );
-      },
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      StudioStrings.t('explorer.idleSetupTitle'),
+                      style: Theme.of(context).textTheme.titleSmall,
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      StudioStrings.t('explorer.idleSetupDescription'),
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          );
+          final actions = Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            alignment: WrapAlignment.end,
+            children: [
+              context.zarvanUi.button(
+                variant: ZarvanActionVariant.primary,
+                icon: Icons.data_object,
+                onPressed: () => onOpenConfiguration(configurationPath),
+                child: Text(StudioStrings.t('explorer.openIdleData')),
+              ),
+              context.zarvanUi.button(
+                variant: ZarvanActionVariant.quiet,
+                icon: Icons.memory_outlined,
+                onPressed: onOpenEngineWorkspace,
+                child: Text(StudioStrings.t('project.engineWorkspace')),
+              ),
+            ],
+          );
+          return compact
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [summary, const SizedBox(height: 14), actions],
+                )
+              : Row(
+                  children: [
+                    Expanded(child: summary),
+                    const SizedBox(width: 16),
+                    actions,
+                  ],
+                );
+        },
       ),
     ),
   );
@@ -950,7 +946,11 @@ class _ProjectFolder {
       'assets',
       Icons.folder_outlined,
     ),
-    _ProjectFolderDefinition('explorer.folder.scripts', 'lib', Icons.code_outlined),
+    _ProjectFolderDefinition(
+      'explorer.folder.scripts',
+      'lib',
+      Icons.code_outlined,
+    ),
     _ProjectFolderDefinition(
       'explorer.folder.graphs',
       'graphs',
@@ -961,7 +961,11 @@ class _ProjectFolder {
       'prefabs',
       Icons.widgets_outlined,
     ),
-    _ProjectFolderDefinition('explorer.folder.tests', 'test', Icons.science_outlined),
+    _ProjectFolderDefinition(
+      'explorer.folder.tests',
+      'test',
+      Icons.science_outlined,
+    ),
   ];
 
   static Future<_ProjectFolder?> read(

@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:zarvan_studio/src/graph/graph_canvas_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'test_support/studio_ui_test_builder.dart';
 
 void main() {
   late Directory dir;
@@ -14,8 +15,12 @@ void main() {
   });
   tearDown(() => dir.deleteSync(recursive: true));
 
-  Future<void> openScreen(WidgetTester tester) =>
-      tester.pumpWidget(MaterialApp(home: GraphCanvasScreen(graphPath: path)));
+  Future<void> openScreen(WidgetTester tester) => tester.pumpWidget(
+    MaterialApp(
+      builder: studioUiTestBuilder,
+      home: GraphCanvasScreen(graphPath: path),
+    ),
+  );
 
   testWidgets('starts empty when the file does not exist yet', (tester) async {
     await openScreen(tester);

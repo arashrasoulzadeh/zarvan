@@ -37,9 +37,9 @@ flowchart LR
 | لایه | بسته‌ها | قانون مرزی |
 |---|---|---|
 | هسته و داده (Dart خالص) | `zarvan_schema`، `zarvan_database`، `zarvan_core`، `zarvan_assets`، `zarvan_achievements` | بدون هیچ ایمپورت Flutter. داده‌های عمومی بین ژانرها (مانند `TileMap`) و قوانین بی‌صفحه اینجا قرار می‌گیرند تا CI، CLI و عامل‌ها بدون Flutter اجرا شوند. |
-| پوستهٔ Flutter و UI دسکتاپ | `zarvan_flutter`، `zarvan_ui` | رندرینگ، ورودی، صدا، دوربین، ذخیره/بارگذاری و ویجت‌های دسکتاپ. وضعیت جهان را می‌خواند و هرگز مالک قوانین شبیه‌سازی نیست. |
+| پوستهٔ Flutter و UI دسکتاپ | `zarvan_flutter`، UI داخلی `zarvan_studio` | رندرینگ، ورودی، صدا، دوربین، ذخیره/بارگذاری و ویجت‌های دسکتاپ. وضعیت جهان را می‌خواند و هرگز مالک قوانین شبیه‌سازی نیست. |
 | لایه‌های ژانر | `zarvan_platformer`، `zarvan_strategy`، `zarvan_idle`، `zarvan_quiz` | سیستم‌ها، مؤلفه‌ها و اتصال Flutter مختص هر ژانر (`installPlatformerSystems`، `installStrategySystems` و غیره). |
-| ابزارها، Studio و سرویس‌ها | `zarvan_api`، `zarvan_cli`، `zarvan_build`، `zarvan_studio`، `zarvan_studio_api`، `zarvan_ads_studio`، `zarvan_eye`، `zarvan_ads` | انتقال‌های عملیات، خط‌لولهٔ بیلد، Studio دسکتاپ، آنالیتیکس و تبلیغات. |
+| ابزارها، Studio و سرویس‌ها | `zarvan_api`، `zarvan_cli`، `zarvan_build`، `zarvan_studio`، `zarvan_eye`، `zarvan_ads` | انتقال‌های عملیات، خط‌لولهٔ بیلد، Studio دسکتاپ، آنالیتیکس و تبلیغات. |
 
 !!! warning
     همیشه کتابخانه‌های عمومی بسته‌ها (`package:zarvan_core/zarvan_core.dart`، `package:zarvan_core/zarvan_core_testing.dart` و غیره) را ایمپورت کنید. هر چیزی زیر `lib/src/` جزئیات پیاده‌سازی داخلی برای مصرف‌کنندگان است.
@@ -199,9 +199,6 @@ for pkg in zarvan_flutter zarvan_platformer zarvan_strategy zarvan_idle zarvan_q
 done
 
 # بسته‌های Flutter بدون دایرکتوری test/ (فقط analyze)
-for pkg in zarvan_ui zarvan_studio_api zarvan_ads_studio; do
-  (cd packages/$pkg && flutter analyze --fatal-infos) || exit 1
-done
 ```
 
 برای ماتریس کامل اعتبارسنجی، تنظیمات محلی `pubspec_overrides.yaml` و بنچمارک‌ها، [CONTRIBUTING](../../../CONTRIBUTING.md) را بخوانید. هنگام نوشتن بازی از خروجی‌های عمومی کتابخانه استفاده کنید، نه از ایمپورت‌های داخلی `lib/src/`.
@@ -218,5 +215,5 @@ done
 ## گام‌های بعدی
 
 - تسلط خود بر ECS را با [ECS](../concepts/ecs.md) و [مؤلفه و سیستم سفارشی](../examples/custom-component-system.md) عمیق‌تر کنید.
-- همهٔ ۱۹ بسته و URI ایمپورت عمومی آن‌ها را در [مرجع API](../api-reference.md) ببینید.
+- همهٔ ۱۶ بسته و URI ایمپورت عمومی آن‌ها را در [مرجع API](../api-reference.md) ببینید.
 - در حال مهاجرت کد قدیمی هستید؟ [مهاجرت از `World.storeOf`](../migrating-from-storeof.md) را بخوانید.

@@ -15,6 +15,7 @@ import 'package:zarvan_studio/src/project/project_screen.dart';
 import 'package:zarvan_studio/src/project/studio_project.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'test_support/studio_ui_test_builder.dart';
 
 // A 1x1 PNG: building one with dart:ui needs real async, which would make every
 // test that calls _project hang under the fake-async test zone.
@@ -140,6 +141,7 @@ void main() {
       String? file;
       await tester.pumpWidget(
         MaterialApp(
+          builder: studioUiTestBuilder,
           home: Scaffold(
             body: AssetBrowserPanel(
               index: AssetIndex.scan(root.path),
@@ -168,6 +170,7 @@ void main() {
       addTearDown(() => root.deleteSync(recursive: true));
       await tester.pumpWidget(
         MaterialApp(
+          builder: studioUiTestBuilder,
           home: Scaffold(
             body: AssetBrowserPanel(
               index: AssetIndex.scan(root.path),
@@ -194,6 +197,7 @@ void main() {
       );
       await tester.pumpWidget(
         MaterialApp(
+          builder: studioUiTestBuilder,
           home: Scaffold(
             body: AssetBrowserPanel(
               index: AssetIndex.scan(root.path),
@@ -219,6 +223,7 @@ void main() {
         await tester.runAsync(() async {
           await tester.pumpWidget(
             MaterialApp(
+              builder: studioUiTestBuilder,
               home: Scaffold(
                 body: AtlasView(
                   projectRoot: root.path,
@@ -248,6 +253,7 @@ void main() {
       await tester.runAsync(() async {
         await tester.pumpWidget(
           MaterialApp(
+            builder: studioUiTestBuilder,
             home: Scaffold(
               body: AtlasView(
                 projectRoot: root.path,
@@ -278,6 +284,7 @@ void main() {
         await tester.runAsync(() async {
           await tester.pumpWidget(
             MaterialApp(
+              builder: studioUiTestBuilder,
               home: ProjectScreen(
                 project: StudioProject.open(root.path),
                 useLanguageServer: false,
@@ -305,6 +312,7 @@ void main() {
       addTearDown(() => root.deleteSync(recursive: true));
       await tester.pumpWidget(
         MaterialApp(
+          builder: studioUiTestBuilder,
           home: ProjectScreen(
             project: StudioProject.open(root.path),
             useLanguageServer: false,
@@ -344,6 +352,7 @@ void main() {
       await tester.runAsync(() async {
         await tester.pumpWidget(
           MaterialApp(
+            builder: studioUiTestBuilder,
             home: Scaffold(
               body: SizedBox(
                 height: 700,
@@ -398,6 +407,7 @@ void main() {
       )..selectIndex(0);
       await tester.pumpWidget(
         MaterialApp(
+          builder: studioUiTestBuilder,
           home: Scaffold(
             body: SizedBox(
               height: 700,
@@ -435,6 +445,7 @@ void main() {
       )..selectIndex(0);
       await tester.pumpWidget(
         MaterialApp(
+          builder: studioUiTestBuilder,
           home: Scaffold(
             body: SizedBox(
               height: 700,
@@ -451,6 +462,7 @@ void main() {
     Future<void> openLevel(WidgetTester tester, Directory root) =>
         tester.pumpWidget(
           MaterialApp(
+            builder: studioUiTestBuilder,
             home: MediaQuery(
               data: const MediaQueryData(size: Size(1400, 900)),
               child: LevelScreen(

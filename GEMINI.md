@@ -7,7 +7,7 @@ Entrypoint for Gemini (Gemini CLI and Antigravity) working on the ZARVAN engine 
 Read these before making changes (when prose conflicts with code, current `pubspec.yaml` manifests, public `lib/<package>.dart` exports, and tests take precedence):
 
 - [AGENTS.md](AGENTS.md) — mandatory repository rules, non-negotiable architectural boundaries, and workflow.
-- [FOR_AGENTS.MD](FOR_AGENTS.MD) — authoritative map of all 19 packages, core subsystems, and docs.
+- [FOR_AGENTS.MD](FOR_AGENTS.MD) — authoritative map of all 16 packages, core subsystems, and docs.
 - [CLAUDE.md](CLAUDE.md) — engineering conventions, SOLID/DRY bar, self-referencing Git dependency rules, and ECS extension pitfalls.
 - [CONTRIBUTING.md](CONTRIBUTING.md) — local setup, package validation commands, and contribution expectations.
 - [docs/contributing-docs.md](docs/contributing-docs.md) — MkDocs conventions and generated-reference regeneration commands.
@@ -28,7 +28,7 @@ Run checks inside each affected package and its downstream dependents (check `pu
 - **Pure Dart** (`dart analyze --fatal-infos && dart test`, Dart `^3.9.0`):
   `zarvan_schema`, `zarvan_database`, `zarvan_core`, `zarvan_assets`, `zarvan_achievements`, `zarvan_eye`, `zarvan_api`, `zarvan_build`, `zarvan_cli`
 - **Flutter** (`flutter analyze --fatal-infos && flutter test`):
-  - Dart `^3.9.0`: `zarvan_flutter`, `zarvan_ui`, `zarvan_platformer`, `zarvan_strategy`, `zarvan_idle`, `zarvan_quiz`, `zarvan_ads`
-  - Dart `^3.10.8`: `zarvan_studio_api`, `zarvan_studio`, and `zarvan_ads_studio` (`flutter analyze --fatal-infos`; no `test/` directory yet)
+  - Dart `^3.9.0`: `zarvan_flutter`, `zarvan_platformer`, `zarvan_strategy`, `zarvan_idle`, `zarvan_quiz`, `zarvan_ads`
+  - Dart `^3.10.8`: `zarvan_studio`; `zarvan_ads` has Flutter tests including the Studio registration test
 - **Docs & Website** (when touching `docs/`, `landing/`, `tool/build_site.py`, `tool/site_nav.yaml`, or `tool/site_assets/`):
   Keep English (`docs/`) and Persian (`docs/fa/`) in 100% 1:1 parity with the unified ZARVAN style, and run `python3 -m unittest discover -s tool -p 'test_build_site.py'` and `python3 tool/build_site.py --strict --check` (auto-checked by `.githooks/pre-push`; install via `bash tool/install_hooks.sh`).

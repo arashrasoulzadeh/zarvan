@@ -6,7 +6,7 @@ import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:markdown/markdown.dart' as md;
 import 'package:path/path.dart' as p;
 import 'package:url_launcher/url_launcher.dart';
-import 'package:zarvan_ui/zarvan_ui.dart';
+import 'package:zarvan_studio/studio_ui.dart';
 
 import '../prefs/strings.dart';
 import '../prefs/shortcuts.dart';
@@ -369,9 +369,7 @@ class _DocumentationScreenState extends State<DocumentationScreen> {
                             ),
                             const SizedBox(height: 8),
                             Expanded(
-                              child: _workspaceFrame(
-                                child: _article(context),
-                              ),
+                              child: _workspaceFrame(child: _article(context)),
                             ),
                           ],
                         );
@@ -382,9 +380,7 @@ class _DocumentationScreenState extends State<DocumentationScreen> {
                             width: (constraints.maxWidth * .36)
                                 .clamp(260.0, _maxNavigationWidth)
                                 .toDouble(),
-                            child: _workspaceFrame(
-                              child: _navigation(context),
-                            ),
+                            child: _workspaceFrame(child: _navigation(context)),
                           ),
                           const SizedBox(width: 8),
                           Expanded(
@@ -516,9 +512,7 @@ class _DocumentationScreenState extends State<DocumentationScreen> {
     return LayoutBuilder(
       builder: (context, constraints) {
         final compact = constraints.maxWidth < 620;
-        final articleWidth = constraints.maxWidth
-            .clamp(0.0, 1120.0)
-            .toDouble();
+        final articleWidth = constraints.maxWidth.clamp(0.0, 1120.0).toDouble();
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [

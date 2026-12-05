@@ -53,27 +53,24 @@ sections:
     en: Packages
     fa: بسته‌ها
     pages:
-      - { path: packages.md, en: Overview (19 packages), fa: نمای کلی ۱۹ بسته }
+      - { path: packages.md, en: Overview (16 packages), fa: نمای کلی ۱۶ بسته }
       - { path: desktop-apps.md, en: Desktop apps, fa: ابزارهای دسکتاپ }
       - { path: packages/zarvan_core.md, en: zarvan_core, fa: zarvan_core }
       - { path: packages/zarvan_schema.md, en: zarvan_schema, fa: zarvan_schema }
       - { path: packages/zarvan_database.md, en: zarvan_database, fa: zarvan_database }
       - { path: packages/zarvan_flutter.md, en: zarvan_flutter, fa: zarvan_flutter }
-      - { path: packages/zarvan_ui.md, en: zarvan_ui, fa: zarvan_ui }
       - { path: packages/zarvan_platformer.md, en: zarvan_platformer, fa: zarvan_platformer }
       - { path: packages/zarvan_strategy.md, en: zarvan_strategy, fa: zarvan_strategy }
       - { path: packages/zarvan_idle.md, en: zarvan_idle, fa: zarvan_idle }
       - { path: packages/zarvan_achievements.md, en: zarvan_achievements, fa: zarvan_achievements }
       - { path: packages/zarvan_quiz.md, en: zarvan_quiz, fa: zarvan_quiz }
       - { path: packages/zarvan_ads.md, en: zarvan_ads, fa: zarvan_ads }
-      - { path: packages/zarvan_ads_studio.md, en: zarvan_ads_studio, fa: zarvan_ads_studio }
       - { path: packages/zarvan_eye.md, en: zarvan_eye, fa: zarvan_eye }
       - { path: packages/zarvan_api.md, en: zarvan_api, fa: zarvan_api }
       - { path: packages/zarvan_cli.md, en: zarvan_cli, fa: zarvan_cli }
       - { path: packages/zarvan_build.md, en: zarvan_build, fa: zarvan_build }
       - { path: packages/zarvan_assets.md, en: zarvan_assets, fa: zarvan_assets }
       - { path: packages/zarvan_studio.md, en: zarvan_studio, fa: zarvan_studio }
-      - { path: packages/zarvan_studio_api.md, en: zarvan_studio_api, fa: zarvan_studio_api }
       - { path: packages/zarvan_asset_viewer.md, en: Asset Viewer, fa: نمایشگر دارایی }
       - { path: packages/zarvan_db_editor.md, en: Database Editor, fa: ویرایشگر پایگاه‌داده }
 

@@ -190,6 +190,8 @@ information architecture; use that work to refine the follow-up items below.
    background isolate rather than blocking the workspace on every character. A
    fixed open-documents menu keeps every open file reachable when its tab scrolls
    out of view, and shows active, dirty, and external-conflict state.
+   Go-to-definition and reference navigation now activate an existing code tab
+   and move its caret in place, preserving the editor buffer and its dirty state.
    Project tree entries are cached across workspace rebuilds, refreshed after
    Studio creates or saves files, and can be refreshed manually for external edits.
    The Explorer landing view now centers its level catalogue in a 1320-pixel
@@ -303,9 +305,9 @@ information architecture; use that work to refine the follow-up items below.
    remain distinct. It offers staged
    Preview component/system setup plus runtime camera, viewport, lighting,
    input, pointer, and tick hooks;
-   the `zarvan_ads_studio` companion package now owns its Ads settings page and
-   the standalone host registers it. The Engine workspace lists the extension
-   API and Ads companion. The Packages section groups tools under their owner
+   `zarvan_studio` owns its Ads setup page and the standalone runner registers
+   it. The Engine workspace lists the extension API and built-in Ads page. The
+   Packages section groups tools under their owner
    package and shows per-page descriptions. Package pages report unsaved state
    to Studio, which confirms before switching pages or leaving the project. The
    Ads page detects external `.env` edits and offers reload, with temporary-file

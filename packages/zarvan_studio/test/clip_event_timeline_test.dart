@@ -5,18 +5,23 @@ import 'package:zarvan_studio/src/animation/clip_editor_screen.dart';
 import 'package:zarvan_studio/src/animation/clip_event_timeline.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'test_support/studio_ui_test_builder.dart';
 
 void main() {
   testWidgets('timeline shows event markers per frame', (tester) async {
     await tester.pumpWidget(
       MaterialApp(
+        builder: studioUiTestBuilder,
         home: Scaffold(
           body: ClipEventTimeline(
             regions: const ['a0', 'a1', 'a2'],
             frameEvents: const [
               [],
               [
-                {'type': 'sfx', 'data': {'id': 'swing'}},
+                {
+                  'type': 'sfx',
+                  'data': {'id': 'swing'},
+                },
               ],
               [
                 {'type': 'hitbox_on', 'data': {}},
@@ -51,7 +56,10 @@ void main() {
     );
 
     await tester.pumpWidget(
-      MaterialApp(home: Scaffold(body: ClipEditorScreen(filePath: path))),
+      MaterialApp(
+        builder: studioUiTestBuilder,
+        home: Scaffold(body: ClipEditorScreen(filePath: path)),
+      ),
     );
     expect(find.byKey(const Key('clip-timeline')), findsOneWidget);
 

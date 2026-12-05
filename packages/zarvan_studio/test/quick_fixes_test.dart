@@ -6,6 +6,7 @@ import 'package:zarvan_studio/src/lsp/edits.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'test_support/studio_ui_test_builder.dart';
 
 void main() {
   late Directory root;
@@ -67,6 +68,7 @@ void main() {
       File(path).writeAsStringSync("import 'dart:math';\nvoid run() {}\n");
       await tester.pumpWidget(
         MaterialApp(
+          builder: studioUiTestBuilder,
           home: CodeEditorScreen(filePath: path, useLanguageServer: false),
         ),
       );

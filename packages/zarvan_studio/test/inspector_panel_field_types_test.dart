@@ -3,6 +3,7 @@ import 'package:zarvan_studio/src/inspector/inspector_panel.dart';
 import 'package:zarvan_studio/src/level/level_editor.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'test_support/studio_ui_test_builder.dart';
 
 /// Widget coverage for each `FieldType` the inspector renders a different
 /// control for (docs/studio/design.md 3.13). `vector2` has no real component using
@@ -29,6 +30,7 @@ void main() {
       final editor = editorWith(entity);
       await tester.pumpWidget(
         MaterialApp(
+          builder: studioUiTestBuilder,
           home: Scaffold(
             body: InspectorPanel(editor: editor, onChanged: () {}),
           ),
@@ -61,6 +63,7 @@ void main() {
       final editor = editorWith(entity);
       await tester.pumpWidget(
         MaterialApp(
+          builder: studioUiTestBuilder,
           home: Scaffold(
             body: InspectorPanel(editor: editor, onChanged: () {}),
           ),
@@ -99,6 +102,7 @@ void main() {
       final editor = editorWith(entity);
       await tester.pumpWidget(
         MaterialApp(
+          builder: studioUiTestBuilder,
           home: Scaffold(
             body: InspectorPanel(editor: editor, onChanged: () {}),
           ),
@@ -129,6 +133,7 @@ void main() {
       final editor = editorWith(entity);
       await tester.pumpWidget(
         MaterialApp(
+          builder: studioUiTestBuilder,
           home: Scaffold(
             body: InspectorPanel(editor: editor, onChanged: () {}),
           ),

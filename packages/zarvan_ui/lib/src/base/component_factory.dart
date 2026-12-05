@@ -124,6 +124,22 @@ abstract interface class ZarvanUiComponents {
     VoidCallback? onPressed,
   });
 
+  /// Renders a compact catalog entry with an icon, description, and category.
+  /// A null [onPressed] disables its tap action; [selected] marks the active
+  /// destination with the renderer's accent treatment.
+  /// [statusLabel] adds a secondary badge, warning-toned by default.
+  Widget catalogCard({
+    Key? key,
+    required IconData icon,
+    required String title,
+    required String description,
+    String? category,
+    String? statusLabel,
+    ZarvanStatusTone statusTone = ZarvanStatusTone.warning,
+    bool selected = false,
+    VoidCallback? onPressed,
+  });
+
   /// Renders a helpful empty state with an optional action.
   Widget emptyState({
     required IconData icon,

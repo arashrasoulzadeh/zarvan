@@ -6,6 +6,8 @@ import 'desktop_theme.dart';
 
 /// Renders the theme-neutral ZARVAN component contract with desktop patterns.
 class ZarvanDesktopComponents implements ZarvanUiComponents {
+  static const double _surfaceRadius = 8;
+
   /// Creates the default desktop component renderer.
   const ZarvanDesktopComponents();
 
@@ -333,7 +335,7 @@ class ZarvanDesktopComponents implements ZarvanUiComponents {
             padding: padding,
             decoration: BoxDecoration(
               color: palette.panel,
-              borderRadius: BorderRadius.circular(7),
+              borderRadius: BorderRadius.circular(_surfaceRadius),
               border: Border.all(color: palette.border),
             ),
             child: child,
@@ -355,8 +357,8 @@ class ZarvanDesktopComponents implements ZarvanUiComponents {
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 11),
             decoration: BoxDecoration(
-              border: Border(
-                left: BorderSide(
+              border: BorderDirectional(
+                start: BorderSide(
                   color: item.selected ? palette.accent : Colors.transparent,
                   width: 3,
                 ),
@@ -441,8 +443,8 @@ class ZarvanDesktopComponents implements ZarvanUiComponents {
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             decoration: BoxDecoration(
-              border: Border(
-                left: BorderSide(
+              border: BorderDirectional(
+                start: BorderSide(
                   color: selected ? palette.accent : Colors.transparent,
                   width: 2,
                 ),
@@ -517,6 +519,104 @@ class ZarvanDesktopComponents implements ZarvanUiComponents {
                       color: Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
                   ),
+              ],
+            ),
+          ),
+        ),
+      );
+    },
+  );
+
+  @override
+  Widget catalogCard({
+    Key? key,
+    required IconData icon,
+    required String title,
+    required String description,
+    String? category,
+    String? statusLabel,
+    ZarvanStatusTone statusTone = ZarvanStatusTone.warning,
+    bool selected = false,
+    VoidCallback? onPressed,
+  }) => Builder(
+    builder: (context) {
+      final palette = ZarvanDesktopPalette.of(context);
+      final theme = Theme.of(context);
+      return Material(
+        key: key,
+        color: selected ? palette.accent.withValues(alpha: .12) : palette.panel,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(7),
+          side: BorderSide(
+            color: selected ? palette.accent : palette.border,
+            width: selected ? 1.5 : 1,
+          ),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onPressed,
+          child: Padding(
+            padding: const EdgeInsets.all(10),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: palette.accent.withValues(alpha: .12),
+                        borderRadius: BorderRadius.circular(7),
+                      ),
+                      child: SizedBox(
+                        width: 30,
+                        height: 30,
+                        child: Icon(icon, size: 17, color: palette.accent),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    Icon(
+                      Directionality.of(context) == TextDirection.rtl
+                          ? Icons.arrow_back
+                          : Icons.arrow_forward,
+                      size: 15,
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Expanded(
+                  child: Text(
+                    description,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                      height: 1.2,
+                    ),
+                  ),
+                ),
+                if (category != null || statusLabel != null) ...[
+                  const SizedBox(height: 4),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 4,
+                    children: [
+                      if (category != null) badge(label: category),
+                      if (statusLabel != null)
+                        badge(label: statusLabel, tone: statusTone),
+                    ],
+                  ),
+                ],
               ],
             ),
           ),

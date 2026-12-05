@@ -204,10 +204,29 @@ class ZarvanDesktopThemeData {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
       ),
       tooltipTheme: TooltipThemeData(
+        textStyle: TextStyle(
+          color: isDark ? const Color(0xff17131f) : const Color(0xfffbf9ff),
+          fontSize: 14,
+          height: 1.35,
+          fontWeight: FontWeight.w700,
+        ),
+        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+        constraints: const BoxConstraints(maxWidth: 320),
+        waitDuration: const Duration(milliseconds: 350),
+        showDuration: const Duration(seconds: 5),
         decoration: BoxDecoration(
-          color: palette.elevated,
-          borderRadius: BorderRadius.circular(5),
-          border: Border.all(color: palette.border),
+          color: isDark ? const Color(0xfff4f0ff) : const Color(0xff17131f),
+          borderRadius: BorderRadius.circular(6),
+          border: Border.all(
+            color: isDark ? const Color(0xff7357d8) : const Color(0xffd0baff),
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: isDark ? .4 : .18),
+              blurRadius: 12,
+              offset: const Offset(0, 4),
+            ),
+          ],
         ),
       ),
       textSelectionTheme: TextSelectionThemeData(

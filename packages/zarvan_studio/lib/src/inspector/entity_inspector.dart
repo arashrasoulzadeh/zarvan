@@ -2,6 +2,7 @@ import 'package:zarvan_core/zarvan_core.dart';
 
 import '../level/level_editor.dart';
 import '../plugins/studio_plugins.dart';
+import '../prefs/strings.dart';
 
 /// One component on the selected entity as the inspector shows it: its name,
 /// its schema if the engine has one, and its current JSON.
@@ -18,9 +19,8 @@ class InspectedComponent {
 }
 
 /// The rules behind the property inspector, separated from the widget so they
-/// can be tested directly. Every change is a [SetComponentFieldCommand] on the
-/// editor's history, so it undoes like any other edit, and a value the schema
-/// rejects never reaches the document.
+/// can be tested directly. Changes are [SetComponentFieldCommand] entries in the
+/// editor's undo history, and values rejected by a schema never reach the document.
 class EntityInspector {
   final LevelEditor editor;
 
@@ -78,6 +78,43 @@ class EntityInspector {
     );
     return null;
   }
+
+  /// Sets several fields on one component as a single undo step after validating
+  /// every value against that component's schema.
+  String? setFields({
+    required String component,
+    required Map<String, Object?> fields,
+    required String historyLabel,
+  }) {
+    final entity = editor.selected;
+    if (entity == null) return 'Select an entity first.';
+    final schema = schemas[component];
+    if (schema == null) {
+      return '$component has no schema, so its fields cannot be edited here.';
+    }
+    final siblings = entity.components[component] ?? const <String, dynamic>{};
+    final commands = <EditCommand>[];
+    for (final entry in fields.entries) {
+      final error = schema.validateField(
+        entry.key,
+        entry.value,
+        siblings: siblings,
+      );
+      if (error != null) return error;
+      commands.add(
+        SetComponentFieldCommand(
+          entity: entity,
+          component: component,
+          field: entry.key,
+          value: entry.value,
+        ),
+      );
+    }
+    if (commands.isNotEmpty) {
+      editor.history.executeGroup(historyLabel, commands);
+    }
+    return null;
+  }
 }
 
 /// The result of reading a designer's text for a field: the typed value, or the
@@ -99,12 +136,18 @@ ParsedField parseFieldText(FieldSchema field, String text) {
     case FieldType.int:
       final value = int.tryParse(trimmed);
       return value == null
-          ? ParsedField.invalid('${field.name} must be a whole number')
+          ? ParsedField.invalid(
+              StudioStrings.t('inspector.mustWholeNumber', {
+                'name': field.name,
+              }),
+            )
           : ParsedField.ok(value);
     case FieldType.double:
       final value = double.tryParse(trimmed);
       return value == null
-          ? ParsedField.invalid('${field.name} must be a number')
+          ? ParsedField.invalid(
+              StudioStrings.t('inspector.mustBeNumber', {'name': field.name}),
+            )
           : ParsedField.ok(value);
     case FieldType.string:
       return ParsedField.ok(text);
@@ -115,7 +158,7 @@ ParsedField parseFieldText(FieldSchema field, String text) {
           .toList();
       if (parts.length != 2 || parts.any((p) => p == null)) {
         return ParsedField.invalid(
-          '${field.name} must be two numbers, like "3, 4"',
+          StudioStrings.t('inspector.mustBeVector2', {'name': field.name}),
         );
       }
       return ParsedField.ok([parts[0], parts[1]]);

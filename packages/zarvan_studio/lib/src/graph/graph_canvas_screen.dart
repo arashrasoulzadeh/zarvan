@@ -4,10 +4,13 @@ import 'dart:io';
 
 import 'package:zarvan_core/zarvan_core.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:zarvan_ui/zarvan_ui.dart';
 
 import 'graph_editor.dart';
+import '../prefs/shortcuts.dart';
 import '../prefs/strings.dart';
+import '../project/atomic_file.dart';
 import '../project/document_recovery.dart';
 
 /// Pixel spacing between newly-added nodes, so they don't all land on top
@@ -69,9 +72,20 @@ class _GraphCanvasScreenState extends State<GraphCanvasScreen> {
   /// does (its slop is smaller), so the viewer is switched off for the duration
   /// and the node gets the gesture.
   bool _draggingNode = false;
+  String? _dragSnapshot;
+  String? _dragSelection;
+  final List<({String json, String? selection})> _undoStack = [];
+  final List<({String json, String? selection})> _redoStack = [];
+  int _historyRevision = 0;
   static const double _minZoom = 0.25;
   static const double _maxZoom = 2.5;
+  static const double _canvasPadding = 80;
   late String _addKind;
+  final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
+  final GlobalKey _canvasViewportKey = GlobalKey();
+  double _inspectorWidth = 300;
+  bool _inspectorCollapsed = false;
+  static const double _inspectorDrawerBreakpoint = 900;
 
   /// Why the last export or import failed, shown in a banner; null when fine.
   String? _toolError;
@@ -146,29 +160,188 @@ class _GraphCanvasScreenState extends State<GraphCanvasScreen> {
   /// Resets to actual size with the canvas origin at the top-left.
   void resetView() => setState(() => _view.value = Matrix4.identity());
 
-  /// Scales and positions the view so every node is visible.
+  /// Scales and positions the view so every node is visible and centered.
   void fitToContent(Size viewport) {
     if (_editor.nodes.isEmpty) return resetView();
-    var maxX = 0.0, maxY = 0.0;
-    for (final o in _editor.layout.values) {
-      if (o.dx > maxX) maxX = o.dx;
-      if (o.dy > maxY) maxY = o.dy;
+    if (viewport.isEmpty) return;
+
+    var minX = double.infinity;
+    var minY = double.infinity;
+    var maxX = double.negativeInfinity;
+    var maxY = double.negativeInfinity;
+    for (final node in _editor.nodes) {
+      final position = _editor.layout[node.id] ?? Offset.zero;
+      final kind = _editor.registry[node.kind];
+      final height =
+          38.0 +
+          ((_outputPortsOf(node, kind).length + (kind?.inputs.length ?? 0)) *
+              18.0);
+      minX = minX < position.dx ? minX : position.dx;
+      minY = minY < position.dy ? minY : position.dy;
+      maxX = maxX > position.dx + _nodeWidth ? maxX : position.dx + _nodeWidth;
+      maxY = maxY > position.dy + height ? maxY : position.dy + height;
     }
-    final contentW = maxX + _nodeWidth + 40, contentH = maxY + 160;
+
+    const padding = 48.0;
+    final contentWidth = maxX - minX + padding * 2;
+    final contentHeight = maxY - minY + padding * 2;
     final scale =
-        (viewport.width / contentW < viewport.height / contentH
-                ? viewport.width / contentW
-                : viewport.height / contentH)
+        (viewport.width / contentWidth < viewport.height / contentHeight
+                ? viewport.width / contentWidth
+                : viewport.height / contentHeight)
             .clamp(_minZoom, 1.0);
+    final offsetX =
+        (viewport.width - contentWidth * scale) / 2 -
+        minX * scale +
+        padding * scale -
+        _canvasOrigin.dx * scale;
+    final offsetY =
+        (viewport.height - contentHeight * scale) / 2 -
+        minY * scale +
+        padding * scale -
+        _canvasOrigin.dy * scale;
     setState(
-      () =>
-          _view.value = Matrix4.identity()
-            ..scaleByDouble(scale, scale, scale, 1),
+      () => _view.value = Matrix4.identity()
+        ..translateByDouble(offsetX, offsetY, 0, 1)
+        ..scaleByDouble(scale, scale, scale, 1),
     );
+  }
+
+  void _fitCanvasToContent() {
+    final renderObject = _canvasViewportKey.currentContext?.findRenderObject();
+    if (renderObject is RenderBox) fitToContent(renderObject.size);
+  }
+
+  Offset get _canvasOrigin {
+    var minX = 0.0;
+    var minY = 0.0;
+    for (final position in _editor.layout.values) {
+      if (position.dx < minX) minX = position.dx;
+      if (position.dy < minY) minY = position.dy;
+    }
+    return Offset(_canvasPadding - minX, _canvasPadding - minY);
   }
 
   String _encode() =>
       const JsonEncoder.withIndent('  ').convert(_editor.document.toJson());
+
+  void _editGraph(VoidCallback change) {
+    final before = _encode();
+    final selection = _editor.selectedNodeId;
+    setState(() {
+      _toolError = null;
+      _exportedTo = null;
+      _editor.lastError = null;
+      change();
+    });
+    _commitGraphEdit(before, selection);
+  }
+
+  void _commitGraphEdit(String before, String? selection) {
+    final after = _encode();
+    if (before == after) return;
+    _undoStack.add((json: before, selection: selection));
+    if (_undoStack.length > 100) _undoStack.removeAt(0);
+    _redoStack.clear();
+  }
+
+  void _undo() {
+    if (_undoStack.isEmpty) return;
+    final current = _encode();
+    final currentSelection = _editor.selectedNodeId;
+    final previous = _undoStack.removeLast();
+    _redoStack.add((json: current, selection: currentSelection));
+    if (_redoStack.length > 100) _redoStack.removeAt(0);
+    _restoreGraph(previous);
+  }
+
+  void _redo() {
+    if (_redoStack.isEmpty) return;
+    final current = _encode();
+    final currentSelection = _editor.selectedNodeId;
+    final next = _redoStack.removeLast();
+    _undoStack.add((json: current, selection: currentSelection));
+    if (_undoStack.length > 100) _undoStack.removeAt(0);
+    _restoreGraph(next);
+  }
+
+  void _restoreGraph(({String json, String? selection}) snapshot) {
+    final document = GraphDocument.fromJson(
+      jsonDecode(snapshot.json) as Map<String, dynamic>,
+    );
+    setState(() {
+      _editor = GraphEditor.fromDocument(document, registry: _editor.registry);
+      final selection = snapshot.selection;
+      if (selection != null &&
+          _editor.nodes.any((node) => node.id == selection)) {
+        _editor.select(selection);
+      }
+      if (!_editor.registry.containsKey(_addKind)) {
+        _addKind = _editor.registry.keys.first;
+      }
+      _historyRevision++;
+      _toolError = null;
+      _exportedTo = null;
+    });
+  }
+
+  void _deleteSelectedNode() {
+    final selected = _editor.selectedNodeId;
+    if (selected == null) return;
+    _editGraph(() => _editor.removeNode(selected));
+  }
+
+  void _finishNodeDrag() {
+    final before = _dragSnapshot;
+    if (before != null) _commitGraphEdit(before, _dragSelection);
+    _dragSnapshot = null;
+    _dragSelection = null;
+  }
+
+  KeyEventResult _onGraphKey(FocusNode node, KeyEvent event) {
+    if (event is! KeyDownEvent) return KeyEventResult.ignored;
+    final keyboard = HardwareKeyboard.instance;
+    if (_matchesShortcut(StudioAction.save, event, keyboard)) {
+      _save();
+      return KeyEventResult.handled;
+    }
+    if (_textFieldHasFocus) return KeyEventResult.ignored;
+    if (_matchesShortcut(StudioAction.levelUndo, event, keyboard)) {
+      _undo();
+      return KeyEventResult.handled;
+    }
+    if (_matchesShortcut(StudioAction.levelRedo, event, keyboard)) {
+      _redo();
+      return KeyEventResult.handled;
+    }
+    if (_matchesShortcut(StudioAction.levelDelete, event, keyboard)) {
+      _deleteSelectedNode();
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
+  }
+
+  bool _matchesShortcut(
+    StudioAction action,
+    KeyEvent event,
+    HardwareKeyboard keyboard,
+  ) => ShortcutMap.current.activatorsFor(action).any((activator) {
+    final keyMatches =
+        activator.trigger == event.logicalKey ||
+        (action == StudioAction.levelDelete &&
+            activator.trigger == LogicalKeyboardKey.delete &&
+            event.logicalKey == LogicalKeyboardKey.backspace);
+    return keyMatches &&
+        activator.meta == keyboard.isMetaPressed &&
+        activator.control == keyboard.isControlPressed &&
+        activator.shift == keyboard.isShiftPressed &&
+        activator.alt == keyboard.isAltPressed;
+  });
+
+  bool get _textFieldHasFocus =>
+      FocusManager.instance.primaryFocus?.context
+          ?.findAncestorWidgetOfExactType<EditableText>() !=
+      null;
 
   bool get _dirty => _encode() != _savedJson;
 
@@ -191,7 +364,7 @@ class _GraphCanvasScreenState extends State<GraphCanvasScreen> {
       _recoveryTimer?.cancel();
       _recoveryTimer = null;
       if (!recovery.clear()) {
-        _toolError = 'Could not clear the graph recovery draft.';
+        _toolError = StudioStrings.t('graph.recoveryClearFailed');
       }
       return;
     }
@@ -202,11 +375,10 @@ class _GraphCanvasScreenState extends State<GraphCanvasScreen> {
         final saved = recovery.write(_encode());
         if (!saved) {
           setState(
-            () => _toolError =
-                'Could not save a graph recovery draft. Check project folder permissions and free space.',
+            () => _toolError = StudioStrings.t('graph.recoverySaveFailed'),
           );
         } else if (_toolError?.startsWith(
-              'Could not save a graph recovery draft.',
+              StudioStrings.t('graph.recoverySaveFailedShort'),
             ) ??
             false) {
           setState(() => _toolError = null);
@@ -219,6 +391,8 @@ class _GraphCanvasScreenState extends State<GraphCanvasScreen> {
     final draft = _recoveryDraft;
     if (draft == null) return;
     try {
+      final before = _encode();
+      final selection = _editor.selectedNodeId;
       final json = jsonDecode(draft) as Map<String, dynamic>;
       final editor = GraphEditor.fromDocument(GraphDocument.fromJson(json));
       setState(() {
@@ -226,8 +400,13 @@ class _GraphCanvasScreenState extends State<GraphCanvasScreen> {
         _recoveryDraft = null;
         _addKind = _editor.registry.keys.first;
       });
+      _commitGraphEdit(before, selection);
     } on Object catch (error) {
-      setState(() => _toolError = 'Could not restore draft: $error');
+      setState(
+        () => _toolError = StudioStrings.t('graph.recoveryRestoreFailed', {
+          'error': error,
+        }),
+      );
     }
   }
 
@@ -241,14 +420,22 @@ class _GraphCanvasScreenState extends State<GraphCanvasScreen> {
       return;
     }
     final target = File(widget.graphPath);
-    // A new graph lives in a graphs/ folder that may not exist yet.
-    target.parent.createSync(recursive: true);
-    final temp = File('${widget.graphPath}.tmp')
-      ..writeAsStringSync(_encode(), flush: true);
-    temp.renameSync(target.path);
-    setState(() => _savedJson = _encode());
-    _recovery?.clear();
-    setState(() => _recoveryDraft = null);
+    try {
+      final contents = _encode();
+      writeTextAtomically(target, contents);
+      setState(() {
+        _savedJson = contents;
+        _toolError = null;
+        _recoveryDraft = null;
+      });
+      _recovery?.clear();
+    } on FileSystemException catch (error) {
+      setState(
+        () => _toolError = StudioStrings.t('graph.saveFailed', {
+          'error': error.message,
+        }),
+      );
+    }
   }
 
   /// The project folder this graph belongs to: the parent of its `graphs/` folder,
@@ -274,11 +461,11 @@ class _GraphCanvasScreenState extends State<GraphCanvasScreen> {
       ).uri.pathSegments.last.replaceAll(RegExp(r'\.json$'), '');
       final json = _editor.compile(id: name, resolveTree: _resolveTree);
       if (json == null) return;
-      final target = File('${_projectRoot.path}/assets/ai/$name.json')
-        ..parent.createSync(recursive: true)
-        ..writeAsStringSync(
-          '${const JsonEncoder.withIndent('  ').convert(json)}\n',
-        );
+      final target = File('${_projectRoot.path}/assets/ai/$name.json');
+      writeTextAtomically(
+        target,
+        '${const JsonEncoder.withIndent('  ').convert(json)}\n',
+      );
       setState(() {
         _toolError = null;
         _exportedTo = 'assets/ai/${target.uri.pathSegments.last}';
@@ -286,6 +473,13 @@ class _GraphCanvasScreenState extends State<GraphCanvasScreen> {
     } on GraphCompileException catch (e) {
       setState(() {
         _toolError = e.message;
+        _exportedTo = null;
+      });
+    } on FileSystemException catch (e) {
+      setState(() {
+        _toolError = StudioStrings.t('graph.exportFailed', {
+          'error': e.message,
+        });
         _exportedTo = null;
       });
     }
@@ -315,22 +509,25 @@ class _GraphCanvasScreenState extends State<GraphCanvasScreen> {
     final file = File('${_projectRoot.path}/${path.trim()}');
     String? error;
     try {
+      final before = _encode();
+      final selection = _editor.selectedNodeId;
       error = _editor.importBehaviorTree(
         jsonDecode(file.readAsStringSync()) as Map<String, dynamic>,
       );
+      if (error == null) _commitGraphEdit(before, selection);
     } on FileSystemException {
-      error = '${path.trim()} could not be read';
+      error = StudioStrings.t('graph.importReadFailed', {'path': path.trim()});
     } on FormatException {
-      error = '${path.trim()} is not valid JSON';
+      error = StudioStrings.t('graph.importInvalidJson', {'path': path.trim()});
     } on TypeError {
-      error = '${path.trim()} is not a behavior tree';
+      error = StudioStrings.t('graph.importInvalidTree', {'path': path.trim()});
     }
     setState(() => _toolError = error);
   }
 
   void _addNode() {
     final index = _editor.nodes.length;
-    setState(() {
+    _editGraph(() {
       final node = _editor.addNode(
         _addKind,
         Offset(40 + (index % 4) * _newNodeStep, 40 + (index ~/ 4) * 120),
@@ -340,7 +537,7 @@ class _GraphCanvasScreenState extends State<GraphCanvasScreen> {
   }
 
   void _clickPort(String nodeId, String port, {required bool isOutput}) {
-    setState(() => _editor.clickPort(nodeId, port, isOutput: isOutput));
+    _editGraph(() => _editor.clickPort(nodeId, port, isOutput: isOutput));
   }
 
   @override
@@ -348,187 +545,456 @@ class _GraphCanvasScreenState extends State<GraphCanvasScreen> {
     _reportDirty();
     final theme = Theme.of(context);
     final issues = _editor.validate();
-    return Scaffold(
-      appBar: AppBar(
-        title: Row(
-          children: [
-            Flexible(
-              child: Text(
-                widget.graphPath.split(Platform.pathSeparator).last,
-                overflow: TextOverflow.ellipsis,
+    final inspectorInDrawer =
+        MediaQuery.sizeOf(context).width < _inspectorDrawerBreakpoint;
+    return Focus(
+      autofocus: true,
+      onKeyEvent: _onGraphKey,
+      child: Scaffold(
+        key: _scaffoldKey,
+        endDrawer: inspectorInDrawer ? _inspectorDrawer(context) : null,
+        appBar: AppBar(
+          title: Row(
+            children: [
+              Flexible(
+                child: Text(
+                  widget.graphPath.split(Platform.pathSeparator).last,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              if (_dirty)
+                const Padding(
+                  padding: EdgeInsetsDirectional.only(start: 8),
+                  child: Text('•', key: Key('graph-dirty')),
+                ),
+            ],
+          ),
+          actions: [
+            KeyedSubtree(
+              key: const Key('graph-save'),
+              child: context.zarvanUi.iconButton(
+                tooltip:
+                    '${StudioStrings.t('graph.save')} (${formatShortcut(ShortcutMap.current.bindingFor(StudioAction.save))})',
+                onPressed: _dirty && !widget.externalConflict ? _save : null,
+                icon: Icons.save_outlined,
               ),
             ),
-            if (_dirty)
-              const Padding(
-                padding: EdgeInsets.only(left: 8),
-                child: Text('•', key: Key('graph-dirty')),
-              ),
           ],
         ),
-        actions: [
-          KeyedSubtree(
-            key: const Key('graph-save'),
-            child: context.zarvanUi.iconButton(
-              tooltip: StudioStrings.t('graph.save'),
-              onPressed: _dirty && !widget.externalConflict ? _save : null,
-              icon: Icons.save_outlined,
-            ),
-          ),
-        ],
-      ),
-      body: Column(
-        children: [
-          if (_recoveryDraft != null)
-            MaterialBanner(
-              key: const Key('graph-recovery-banner'),
-              content: const Text('A recoverable draft is available.'),
-              actions: [
-                KeyedSubtree(
-                  key: const Key('graph-recovery-restore'),
-                  child: context.zarvanUi.button(
-                    variant: ZarvanActionVariant.secondary,
-                    onPressed: _restoreRecoveryDraft,
-                    child: const Text('Restore'),
+        body: Column(
+          children: [
+            if (_recoveryDraft != null)
+              MaterialBanner(
+                key: const Key('graph-recovery-banner'),
+                content: Text(StudioStrings.t('graph.recoveryAvailable')),
+                actions: [
+                  KeyedSubtree(
+                    key: const Key('graph-recovery-restore'),
+                    child: context.zarvanUi.button(
+                      variant: ZarvanActionVariant.secondary,
+                      onPressed: _restoreRecoveryDraft,
+                      child: Text(StudioStrings.t('graph.restore')),
+                    ),
                   ),
-                ),
-                KeyedSubtree(
-                  key: const Key('graph-recovery-discard'),
-                  child: context.zarvanUi.button(
-                    variant: ZarvanActionVariant.quiet,
-                    onPressed: _discardRecoveryDraft,
-                    child: const Text('Discard'),
+                  KeyedSubtree(
+                    key: const Key('graph-recovery-discard'),
+                    child: context.zarvanUi.button(
+                      variant: ZarvanActionVariant.quiet,
+                      onPressed: _discardRecoveryDraft,
+                      child: Text(StudioStrings.t('graph.discard')),
+                    ),
                   ),
-                ),
-              ],
-            ),
-          // The tools live in a scrollable row of their own, not in the AppBar:
-          // inside the project window this screen gets a narrow pane, and a dozen
-          // AppBar actions overflowed it.
-          SingleChildScrollView(
-            key: const Key('graph-toolbar'),
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
-                  child: KeyedSubtree(
-                    key: const Key('graph-add-kind'),
-                    child: SizedBox(
-                      width: 210,
-                      child: context.zarvanUi.select<String>(
-                        value: _addKind,
-                        options: [
-                          for (final kind in _editor.registry.keys)
-                            ZarvanOption<String>(value: kind, label: kind),
-                        ],
-                        onChanged: (value) {
-                          if (value != null) setState(() => _addKind = value);
-                        },
+                ],
+              ),
+            // The tools live in a scrollable row of their own, not in the AppBar:
+            // inside the project window this screen gets a narrow pane, and a dozen
+            // AppBar actions overflowed it.
+            SingleChildScrollView(
+              key: const Key('graph-toolbar'),
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    child: KeyedSubtree(
+                      key: const Key('graph-add-kind'),
+                      child: SizedBox(
+                        width: 210,
+                        child: context.zarvanUi.select<String>(
+                          value: _addKind,
+                          options: [
+                            for (final kind in _editor.registry.keys)
+                              ZarvanOption<String>(value: kind, label: kind),
+                          ],
+                          onChanged: (value) {
+                            if (value != null) setState(() => _addKind = value);
+                          },
+                        ),
                       ),
                     ),
                   ),
-                ),
-                KeyedSubtree(
-                  key: const Key('graph-add-node'),
-                  child: context.zarvanUi.iconButton(
-                    tooltip: StudioStrings.t('graph.addNode'),
-                    onPressed: _addNode,
-                    icon: Icons.add_box_outlined,
-                  ),
-                ),
-                if (_editor.type != GraphType.dialogue)
                   KeyedSubtree(
-                    key: const Key('graph-export'),
+                    key: const Key('graph-add-node'),
                     child: context.zarvanUi.iconButton(
-                      tooltip: StudioStrings.t('graph.export'),
-                      onPressed: _export,
-                      icon: Icons.output,
+                      tooltip: StudioStrings.t('graph.addNode'),
+                      onPressed: _addNode,
+                      icon: Icons.add_box_outlined,
                     ),
                   ),
-                if (_editor.type == GraphType.behaviorTree)
                   KeyedSubtree(
-                    key: const Key('graph-import'),
+                    key: const Key('graph-undo'),
                     child: context.zarvanUi.iconButton(
-                      tooltip: StudioStrings.t('graph.importTooltip'),
-                      onPressed: _import,
-                      icon: Icons.input,
+                      tooltip:
+                          '${StudioStrings.t('graph.undo')} (${formatShortcut(ShortcutMap.current.bindingFor(StudioAction.levelUndo))})',
+                      onPressed: _undoStack.isEmpty ? null : _undo,
+                      icon: Icons.undo,
                     ),
                   ),
-                KeyedSubtree(
-                  key: const Key('graph-zoom-out'),
-                  child: context.zarvanUi.iconButton(
-                    tooltip: StudioStrings.t('graph.zoomOut'),
-                    onPressed: () => zoomBy(1 / 1.25),
-                    icon: Icons.zoom_out,
+                  KeyedSubtree(
+                    key: const Key('graph-redo'),
+                    child: context.zarvanUi.iconButton(
+                      tooltip:
+                          '${StudioStrings.t('graph.redo')} (${formatShortcut(ShortcutMap.current.bindingFor(StudioAction.levelRedo))})',
+                      onPressed: _redoStack.isEmpty ? null : _redo,
+                      icon: Icons.redo,
+                    ),
                   ),
-                ),
-                KeyedSubtree(
-                  key: const Key('graph-zoom-in'),
-                  child: context.zarvanUi.iconButton(
-                    tooltip: StudioStrings.t('graph.zoomIn'),
-                    onPressed: () => zoomBy(1.25),
-                    icon: Icons.zoom_in,
+                  KeyedSubtree(
+                    key: const Key('graph-delete-node'),
+                    child: context.zarvanUi.iconButton(
+                      tooltip:
+                          '${StudioStrings.t('graph.deleteNode')} (${formatShortcut(ShortcutMap.current.bindingFor(StudioAction.levelDelete))})',
+                      onPressed: _editor.selectedNodeId == null
+                          ? null
+                          : _deleteSelectedNode,
+                      icon: Icons.delete_outline,
+                    ),
                   ),
-                ),
-                KeyedSubtree(
-                  key: const Key('graph-zoom-fit'),
-                  child: context.zarvanUi.iconButton(
-                    tooltip: StudioStrings.t('graph.fit'),
-                    onPressed: () => fitToContent(MediaQuery.sizeOf(context)),
-                    icon: Icons.fit_screen_outlined,
+                  if (_editor.type != GraphType.dialogue)
+                    KeyedSubtree(
+                      key: const Key('graph-export'),
+                      child: context.zarvanUi.iconButton(
+                        tooltip: StudioStrings.t('graph.export'),
+                        onPressed: _export,
+                        icon: Icons.output,
+                      ),
+                    ),
+                  if (_editor.type == GraphType.behaviorTree)
+                    KeyedSubtree(
+                      key: const Key('graph-import'),
+                      child: context.zarvanUi.iconButton(
+                        tooltip: StudioStrings.t('graph.importTooltip'),
+                        onPressed: _import,
+                        icon: Icons.input,
+                      ),
+                    ),
+                  KeyedSubtree(
+                    key: const Key('graph-zoom-out'),
+                    child: context.zarvanUi.iconButton(
+                      tooltip: StudioStrings.t('graph.zoomOut'),
+                      onPressed: () => zoomBy(1 / 1.25),
+                      icon: Icons.zoom_out,
+                    ),
                   ),
-                ),
-              ],
-            ),
-          ),
-          if (_toolError != null)
-            Container(
-              key: const Key('graph-tool-error'),
-              width: double.infinity,
-              padding: const EdgeInsets.all(8),
-              color: theme.colorScheme.errorContainer,
-              child: Text(
-                _toolError!,
-                style: TextStyle(color: theme.colorScheme.onErrorContainer),
+                  PopupMenuButton<double>(
+                    key: const Key('graph-zoom-presets'),
+                    tooltip: StudioStrings.t('graph.zoomPreset'),
+                    onSelected: (value) => zoomBy(value / zoom),
+                    itemBuilder: (context) => [
+                      for (final preset in [
+                        0.25,
+                        0.5,
+                        0.75,
+                        1.0,
+                        1.25,
+                        1.5,
+                        2.0,
+                        2.5,
+                      ])
+                        PopupMenuItem<double>(
+                          value: preset,
+                          child: Row(
+                            children: [
+                              SizedBox(
+                                width: 54,
+                                child: Text('${(preset * 100).round()}%'),
+                              ),
+                              if ((zoom - preset).abs() < .001)
+                                const Icon(Icons.check, size: 16),
+                            ],
+                          ),
+                        ),
+                    ],
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 6),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            '${(zoom * 100).round()}%',
+                            key: const Key('graph-zoom-value'),
+                            style: Theme.of(context).textTheme.labelMedium,
+                          ),
+                          const Icon(Icons.arrow_drop_down, size: 17),
+                        ],
+                      ),
+                    ),
+                  ),
+                  KeyedSubtree(
+                    key: const Key('graph-zoom-in'),
+                    child: context.zarvanUi.iconButton(
+                      tooltip: StudioStrings.t('graph.zoomIn'),
+                      onPressed: () => zoomBy(1.25),
+                      icon: Icons.zoom_in,
+                    ),
+                  ),
+                  KeyedSubtree(
+                    key: const Key('graph-zoom-fit'),
+                    child: context.zarvanUi.iconButton(
+                      tooltip: StudioStrings.t('graph.fit'),
+                      onPressed: _fitCanvasToContent,
+                      icon: Icons.fit_screen_outlined,
+                    ),
+                  ),
+                  if (inspectorInDrawer)
+                    KeyedSubtree(
+                      key: const Key('graph-inspector-open-drawer'),
+                      child: context.zarvanUi.iconButton(
+                        tooltip: StudioStrings.t('graph.openInspector'),
+                        onPressed: () =>
+                            _scaffoldKey.currentState?.openEndDrawer(),
+                        icon: Icons.tune,
+                      ),
+                    ),
+                ],
               ),
             ),
-          if (_exportedTo != null)
-            Container(
-              key: const Key('graph-exported'),
-              width: double.infinity,
-              padding: const EdgeInsets.all(8),
-              color: theme.colorScheme.secondaryContainer,
-              child: Text(
-                StudioStrings.t('graph.exportedTo', {'path': _exportedTo}),
+            if (_toolError != null)
+              Container(
+                key: const Key('graph-tool-error'),
+                width: double.infinity,
+                padding: const EdgeInsets.all(8),
+                color: theme.colorScheme.errorContainer,
+                child: Text(
+                  _toolError!,
+                  style: TextStyle(color: theme.colorScheme.onErrorContainer),
+                ),
+              ),
+            if (_exportedTo != null)
+              Container(
+                key: const Key('graph-exported'),
+                width: double.infinity,
+                padding: const EdgeInsets.all(8),
+                color: theme.colorScheme.secondaryContainer,
+                child: Text(
+                  StudioStrings.t('graph.exportedTo', {'path': _exportedTo}),
+                ),
+              ),
+            if (_editor.lastError != null)
+              Container(
+                key: const Key('graph-port-error'),
+                width: double.infinity,
+                padding: const EdgeInsets.all(8),
+                color: theme.colorScheme.errorContainer,
+                child: Text(
+                  _editor.lastError!,
+                  style: TextStyle(color: theme.colorScheme.onErrorContainer),
+                ),
+              ),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.all(8),
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    final isRtl =
+                        Directionality.of(context) == TextDirection.rtl;
+                    final inspectorWidth = _inspectorCollapsed
+                        ? 44.0
+                        : _inspectorWidth
+                              .clamp(
+                                240.0,
+                                (constraints.maxWidth - 260)
+                                    .clamp(240.0, 520.0)
+                                    .toDouble(),
+                              )
+                              .toDouble();
+                    return Row(
+                      children: [
+                        Expanded(child: _canvas(context)),
+                        if (!inspectorInDrawer) ...[
+                          const SizedBox(width: 8),
+                          _graphResizeHandle(
+                            keyName: 'graph-inspector-resize-handle',
+                            onDelta: (delta) => setState(() {
+                              _inspectorWidth =
+                                  (_inspectorWidth + (isRtl ? delta : -delta))
+                                      .clamp(240.0, 520.0)
+                                      .toDouble();
+                            }),
+                          ),
+                          const SizedBox(width: 8),
+                          _inspectorCollapsed
+                              ? _collapsedInspectorRail()
+                              : _inspectorPanel(inspectorWidth),
+                        ],
+                      ],
+                    );
+                  },
+                ),
               ),
             ),
-          if (_editor.lastError != null)
-            Container(
-              key: const Key('graph-port-error'),
-              width: double.infinity,
-              padding: const EdgeInsets.all(8),
-              color: theme.colorScheme.errorContainer,
-              child: Text(
-                _editor.lastError!,
-                style: TextStyle(color: theme.colorScheme.onErrorContainer),
-              ),
-            ),
-          Expanded(
-            child: Row(
-              children: [
-                Expanded(child: _canvas(context)),
-                VerticalDivider(width: 1, color: theme.dividerColor),
-                SizedBox(width: 280, child: _inspector(context)),
-              ],
-            ),
-          ),
-          if (issues.isNotEmpty) _validationPanel(context, issues),
-        ],
+            if (issues.isNotEmpty) _validationPanel(context, issues),
+          ],
+        ),
       ),
     );
   }
 
+  Widget _inspectorDrawer(BuildContext context) {
+    final width = (MediaQuery.sizeOf(context).width * .88)
+        .clamp(0.0, 520.0)
+        .toDouble();
+    return Drawer(
+      key: const Key('graph-inspector-drawer'),
+      width: width,
+      child: SafeArea(
+        child: Column(
+          children: [
+            SizedBox(
+              height: 48,
+              child: Padding(
+                padding: const EdgeInsetsDirectional.only(start: 14, end: 6),
+                child: Row(
+                  children: [
+                    Expanded(child: Text(StudioStrings.t('graph.inspector'))),
+                    context.zarvanUi.iconButton(
+                      tooltip: MaterialLocalizations.of(
+                        context,
+                      ).closeButtonTooltip,
+                      onPressed: () =>
+                          _scaffoldKey.currentState?.closeEndDrawer(),
+                      icon: Icons.close,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            Expanded(child: _inspector(context)),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _inspectorPanel(double width) {
+    final theme = Theme.of(context);
+    final isRtl = Directionality.of(context) == TextDirection.rtl;
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(8),
+      child: context.zarvanUi.surface(
+        padding: EdgeInsets.zero,
+        child: SizedBox(
+          width: width,
+          child: Container(
+            key: const Key('graph-inspector-pane'),
+            child: Column(
+              children: [
+                SizedBox(
+                  height: 40,
+                  child: Padding(
+                    padding: const EdgeInsetsDirectional.only(
+                      start: 12,
+                      end: 4,
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            StudioStrings.t('graph.inspector'),
+                            style: TextStyle(fontWeight: FontWeight.w600),
+                          ),
+                        ),
+                        context.zarvanUi.iconButton(
+                          tooltip: StudioStrings.t('graph.collapseInspector'),
+                          icon: isRtl
+                              ? Icons.keyboard_double_arrow_left
+                              : Icons.keyboard_double_arrow_right,
+                          onPressed: () =>
+                              setState(() => _inspectorCollapsed = true),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                Divider(height: 1, color: theme.dividerColor),
+                Expanded(child: _inspector(context)),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _collapsedInspectorRail() => ClipRRect(
+    borderRadius: BorderRadius.circular(8),
+    child: context.zarvanUi.surface(
+      padding: EdgeInsets.zero,
+      child: SizedBox(
+        key: const Key('graph-inspector-collapsed'),
+        width: 44,
+        child: Column(
+          children: [
+            context.zarvanUi.iconButton(
+              tooltip: StudioStrings.t('graph.expandInspector'),
+              icon: Directionality.of(context) == TextDirection.rtl
+                  ? Icons.keyboard_double_arrow_right
+                  : Icons.keyboard_double_arrow_left,
+              onPressed: () => setState(() => _inspectorCollapsed = false),
+            ),
+            const SizedBox(height: 8),
+            RotatedBox(
+              quarterTurns: 3,
+              child: Text(
+                StudioStrings.t('graph.inspector'),
+                style: Theme.of(context).textTheme.labelMedium,
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+
+  Widget _graphWorkspaceFrame({required Widget child}) => ClipRRect(
+    borderRadius: BorderRadius.circular(8),
+    child: context.zarvanUi.surface(padding: EdgeInsets.zero, child: child),
+  );
+
+  Widget _graphResizeHandle({
+    required String keyName,
+    required ValueChanged<double> onDelta,
+  }) => MouseRegion(
+    cursor: SystemMouseCursors.resizeColumn,
+    child: GestureDetector(
+      key: Key(keyName),
+      behavior: HitTestBehavior.opaque,
+      onHorizontalDragUpdate: (details) => onDelta(details.delta.dx),
+      child: SizedBox(
+        width: 8,
+        child: Center(
+          child: Container(
+            width: 1,
+            height: double.infinity,
+            color: Theme.of(context).dividerColor,
+          ),
+        ),
+      ),
+    ),
+  );
+
   Widget _canvas(BuildContext context) {
+    final origin = _canvasOrigin;
     final maxX = _editor.layout.values.fold(
       600.0,
       (m, o) => o.dx > m ? o.dx : m,
@@ -537,47 +1003,65 @@ class _GraphCanvasScreenState extends State<GraphCanvasScreen> {
       600.0,
       (m, o) => o.dy > m ? o.dy : m,
     );
-    return ClipRect(
-      child: InteractiveViewer(
-        key: const Key('graph-canvas-viewer'),
-        transformationController: _view,
-        panEnabled: !_draggingNode,
-        scaleEnabled: !_draggingNode,
-        constrained: false,
-        boundaryMargin: const EdgeInsets.all(2000),
-        minScale: _minZoom,
-        maxScale: _maxZoom,
-        child: SizedBox(
-          key: const Key('graph-canvas'),
-          width: maxX + 240,
-          height: maxY + 160,
-          child: Stack(
-            children: [
-              CustomPaint(
-                size: Size(maxX + 240, maxY + 160),
-                painter: _EdgesPainter(editor: _editor),
-              ),
-              for (final node in _editor.nodes) _nodeBox(context, node),
-            ],
+    return _graphWorkspaceFrame(
+      child: ClipRect(
+        key: _canvasViewportKey,
+        child: InteractiveViewer(
+          key: const Key('graph-canvas-viewer'),
+          transformationController: _view,
+          panEnabled: !_draggingNode,
+          scaleEnabled: !_draggingNode,
+          constrained: false,
+          boundaryMargin: const EdgeInsets.all(2000),
+          minScale: _minZoom,
+          maxScale: _maxZoom,
+          child: SizedBox(
+            key: const Key('graph-canvas'),
+            width: maxX + origin.dx + 160,
+            height: maxY + origin.dy + 160,
+            child: Stack(
+              children: [
+                CustomPaint(
+                  size: Size(maxX + origin.dx + 160, maxY + origin.dy + 160),
+                  painter: _EdgesPainter(editor: _editor, origin: origin),
+                ),
+                for (final node in _editor.nodes)
+                  _nodeBox(context, node, origin: origin),
+              ],
+            ),
           ),
         ),
       ),
     );
   }
 
-  Widget _nodeBox(BuildContext context, GraphNode node) {
+  Widget _nodeBox(
+    BuildContext context,
+    GraphNode node, {
+    required Offset origin,
+  }) {
     final theme = Theme.of(context);
     final position = _editor.layout[node.id] ?? Offset.zero;
     final kind = _editor.registry[node.kind];
     final outputs = _outputPortsOf(node, kind);
     final selected = _editor.selectedNodeId == node.id;
     return Positioned(
-      left: position.dx,
-      top: position.dy,
+      left: position.dx + origin.dx,
+      top: position.dy + origin.dy,
       child: Listener(
-        onPointerDown: (_) => setState(() => _draggingNode = true),
-        onPointerUp: (_) => setState(() => _draggingNode = false),
-        onPointerCancel: (_) => setState(() => _draggingNode = false),
+        onPointerDown: (_) {
+          _dragSnapshot = _encode();
+          _dragSelection = _editor.selectedNodeId;
+          setState(() => _draggingNode = true);
+        },
+        onPointerUp: (_) {
+          setState(() => _draggingNode = false);
+          _finishNodeDrag();
+        },
+        onPointerCancel: (_) {
+          setState(() => _draggingNode = false);
+          _finishNodeDrag();
+        },
         child: GestureDetector(
           key: Key('graph-node-${node.id}'),
           onTap: () => setState(() => _editor.select(node.id)),
@@ -683,7 +1167,7 @@ class _GraphCanvasScreenState extends State<GraphCanvasScreen> {
     final node = _editor.nodeById(nodeId);
     if (node == null) return const SizedBox.shrink();
     final kind = _editor.registry[node.kind];
-    return context.zarvanUi.surface(
+    return Padding(
       padding: const EdgeInsets.all(10),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -691,11 +1175,33 @@ class _GraphCanvasScreenState extends State<GraphCanvasScreen> {
           context.zarvanUi.sectionHeader(
             title: node.kind,
             trailing: context.zarvanUi.badge(
-              label: 'Node',
+              label: StudioStrings.t('graph.node'),
               icon: Icons.hub_outlined,
             ),
           ),
-          Text(node.id, style: Theme.of(context).textTheme.bodySmall),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  node.id,
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ),
+              if (_editor.entryNodeId == node.id)
+                context.zarvanUi.badge(
+                  label: StudioStrings.t('graph.entry'),
+                  icon: Icons.play_arrow_outlined,
+                )
+              else
+                context.zarvanUi.button(
+                  variant: ZarvanActionVariant.quiet,
+                  size: ZarvanActionSize.compact,
+                  onPressed: () =>
+                      _editGraph(() => _editor.entryNodeId = node.id),
+                  child: Text(StudioStrings.t('graph.setEntry')),
+                ),
+            ],
+          ),
           const SizedBox(height: 8),
           context.zarvanUi.divider(),
           Expanded(
@@ -721,16 +1227,39 @@ class _GraphCanvasScreenState extends State<GraphCanvasScreen> {
           child: context.zarvanUi.toggle(
             label: field.name,
             value: current == true,
-            onChanged: (value) => setState(() {
-              _editor.setParams(node.id, {...node.params, field.name: value});
-            }),
+            onChanged: (value) => _editGraph(
+              () => _editor.setParams(node.id, {
+                ...node.params,
+                field.name: value,
+              }),
+            ),
           ),
         );
       case FieldType.list:
       case FieldType.object:
-        control = SelectableText(
-          jsonEncode(current),
-          key: Key('graph-field-${field.name}'),
+        control = Row(
+          children: [
+            Expanded(
+              child: Text(
+                current is List
+                    ? StudioStrings.t('graph.itemCount', {
+                        'count': current.length,
+                      })
+                    : current is Map
+                    ? StudioStrings.t('graph.fieldCount', {
+                        'count': current.length,
+                      })
+                    : StudioStrings.t('graph.empty'),
+                key: Key('graph-field-${field.name}'),
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            context.zarvanUi.iconButton(
+              tooltip: StudioStrings.t('graph.editJson', {'field': field.name}),
+              icon: Icons.edit_outlined,
+              onPressed: () => _editStructuredParam(node, field, current),
+            ),
+          ],
         );
       default:
         control = context.zarvanUi.textField(
@@ -738,23 +1267,117 @@ class _GraphCanvasScreenState extends State<GraphCanvasScreen> {
           initialValue: current?.toString() ?? '',
           hintText: '',
           labelText: field.name,
-          onSubmitted: (text) => setState(() {
-            _editor.setParams(node.id, {
+          onSubmitted: (text) => _editGraph(
+            () => _editor.setParams(node.id, {
               ...node.params,
               field.name: field.type == FieldType.double
                   ? double.tryParse(text) ?? text
                   : text,
-            });
-          }),
+            }),
+          ),
         );
     }
     return KeyedSubtree(
-      key: ValueKey('graph-node-field-${node.id}-${field.name}'),
+      key: ValueKey(
+        'graph-node-field-${node.id}-${field.name}-$_historyRevision',
+      ),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 4),
         child: control,
       ),
     );
+  }
+
+  Future<void> _editStructuredParam(
+    GraphNode node,
+    FieldSchema field,
+    Object? current,
+  ) async {
+    final fallback = field.type == FieldType.list ? const [] : const {};
+    final initial = current ?? field.defaultValue ?? fallback;
+    final controller = TextEditingController(
+      text: const JsonEncoder.withIndent('  ').convert(initial),
+    );
+    try {
+      final apply = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text(
+            StudioStrings.t('graph.editField', {'field': field.name}),
+          ),
+          content: SizedBox(
+            width: 560,
+            height: 360,
+            child: TextField(
+              controller: controller,
+              expands: true,
+              maxLines: null,
+              minLines: null,
+              style: const TextStyle(fontFamily: 'monospace'),
+              decoration: InputDecoration(
+                border: OutlineInputBorder(),
+                alignLabelWithHint: true,
+                labelText: StudioStrings.t('graph.json'),
+              ),
+            ),
+          ),
+          actions: [
+            context.zarvanUi.button(
+              variant: ZarvanActionVariant.quiet,
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: Text(StudioStrings.t('common.cancel')),
+            ),
+            context.zarvanUi.button(
+              variant: ZarvanActionVariant.primary,
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: Text(StudioStrings.t('code.apply')),
+            ),
+          ],
+        ),
+      );
+      if (apply != true || !mounted) return;
+      final decoded = jsonDecode(controller.text);
+      final Object? value;
+      if (field.type == FieldType.list) {
+        if (decoded is! List) {
+          throw FormatException(StudioStrings.t('graph.invalidArray'));
+        }
+        value = decoded;
+      } else {
+        if (decoded is! Map) {
+          throw FormatException(StudioStrings.t('graph.invalidObject'));
+        }
+        value = Map<String, dynamic>.from(decoded);
+      }
+      _editGraph(
+        () => _editor.setParams(node.id, {...node.params, field.name: value}),
+      );
+    } on FormatException catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              StudioStrings.t('graph.applyFailed', {
+                'field': field.name,
+                'error': error.message,
+              }),
+            ),
+          ),
+        );
+      }
+    } on TypeError {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              StudioStrings.t('graph.objectKeys', {'field': field.name}),
+            ),
+          ),
+        );
+      }
+    } finally {
+      controller.dispose();
+    }
   }
 
   Widget _validationPanel(BuildContext context, List<GraphIssue> issues) {
@@ -794,8 +1417,9 @@ class _GraphCanvasScreenState extends State<GraphCanvasScreen> {
 /// "ask the render tree" solution.
 class _EdgesPainter extends CustomPainter {
   final GraphEditor editor;
+  final Offset origin;
 
-  const _EdgesPainter({required this.editor});
+  const _EdgesPainter({required this.editor, required this.origin});
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -806,7 +1430,7 @@ class _EdgesPainter extends CustomPainter {
       final from = _portPosition(edge.fromNode, edge.fromPort, isOutput: true);
       final to = _portPosition(edge.toNode, edge.toPort, isOutput: false);
       if (from == null || to == null) continue;
-      canvas.drawLine(from, to, paint);
+      canvas.drawLine(from + origin, to + origin, paint);
     }
   }
 

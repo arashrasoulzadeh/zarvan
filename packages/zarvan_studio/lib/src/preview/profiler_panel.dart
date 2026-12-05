@@ -2,6 +2,8 @@ import 'package:zarvan_core/zarvan_core.dart';
 import 'package:flutter/material.dart';
 import 'package:zarvan_flutter/zarvan_flutter.dart' show FrameStats;
 
+import '../prefs/strings.dart';
+
 /// How long a preview painter takes, smoothed so the number is readable. Kept for
 /// custom preview renderers; the runtime preview reports [FrameStats.paintMs].
 class PaintTimer {
@@ -68,19 +70,27 @@ class ProfilerPanel extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'step ${profiler.stepMs.toStringAsFixed(2)} ms · ${profiler.entityCount} entities',
+                StudioStrings.t('preview_view.profiler.step', {
+                  'ms': profiler.stepMs.toStringAsFixed(2),
+                  'entities': profiler.entityCount,
+                }),
                 key: const Key('profiler-summary'),
                 style: theme.textTheme.labelMedium,
               ),
               if (frameStats != null && frameStats!.paintMs > 0)
                 Text(
-                  'engine paint ${frameStats!.paintMs.toStringAsFixed(2)} ms',
+                  StudioStrings.t('preview_view.profiler.enginePaint', {
+                    'ms': frameStats!.paintMs.toStringAsFixed(2),
+                  }),
                   key: const Key('profiler-paint'),
                   style: theme.textTheme.labelMedium,
                 )
               else if (paintTimer != null && paintTimer!.frames > 0)
                 Text(
-                  'paint ${paintTimer!.lastMs.toStringAsFixed(2)} ms (avg ${paintTimer!.averageMs.toStringAsFixed(2)})',
+                  StudioStrings.t('preview_view.profiler.paint', {
+                    'ms': paintTimer!.lastMs.toStringAsFixed(2),
+                    'average': paintTimer!.averageMs.toStringAsFixed(2),
+                  }),
                   key: const Key('profiler-paint'),
                   style: theme.textTheme.labelMedium,
                 ),
@@ -98,7 +108,7 @@ class ProfilerPanel extends StatelessWidget {
               const SizedBox(height: 4),
               if (systems.isEmpty)
                 Text(
-                  'No systems timed yet.',
+                  StudioStrings.t('preview_view.profiler.empty'),
                   key: const Key('profiler-empty'),
                   style: style,
                 )
@@ -115,11 +125,18 @@ class ProfilerPanel extends StatelessWidget {
                         ),
                       ),
                       Text(
-                        '${t.averageMs.toStringAsFixed(3)} avg',
+                        StudioStrings.t('preview_view.profiler.average', {
+                          'ms': t.averageMs.toStringAsFixed(3),
+                        }),
                         style: style,
                       ),
                       const SizedBox(width: 6),
-                      Text('${t.maxMs.toStringAsFixed(2)} max', style: style),
+                      Text(
+                        StudioStrings.t('preview_view.profiler.max', {
+                          'ms': t.maxMs.toStringAsFixed(2),
+                        }),
+                        style: style,
+                      ),
                     ],
                   ),
             ],

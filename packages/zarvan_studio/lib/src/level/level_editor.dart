@@ -1,3 +1,5 @@
+import 'dart:convert';
+import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:zarvan_core/zarvan_core.dart';
@@ -34,6 +36,9 @@ class LevelEditor {
   /// project declares no atlases (nothing to check against).
   Map<String, Set<String>>? atlasRegions;
 
+  /// Pixel dimensions for regions available in the active project atlases.
+  Map<String, Size> spriteRegionSizes = {};
+
   /// The tile id the paint tool writes. Id 0 is empty and is what erase writes.
   int paintTileId = 1;
 
@@ -57,16 +62,67 @@ class LevelEditor {
 
   bool isEntityLocked(LevelEntity entity) => _lockedEntities.contains(entity);
 
-  void setEntityVisible(LevelEntity entity, bool visible) {
+  /// Changes visibility for several entities as one undoable scene operation.
+  /// Visibility remains editor-only and does not dirty the saved level JSON.
+  void setEntitiesVisible(Iterable<LevelEntity> entities, bool visible) {
+    final targets = entities
+        .toSet()
+        .where(
+          (entity) =>
+              document.entities.contains(entity) &&
+              isEntityVisible(entity) != visible,
+        )
+        .toList(growable: false);
+    if (targets.isEmpty) return;
+    history.execute(
+      _SetEntitiesSceneStateCommand(
+        editor: this,
+        entities: targets,
+        visible: visible,
+      ),
+    );
+  }
+
+  void setEntityVisible(LevelEntity entity, bool visible) =>
+      setEntitiesVisible([entity], visible);
+
+  /// Changes lock state for several entities as one undoable scene operation.
+  /// Locks remain editor-only and do not dirty the saved level JSON.
+  void setEntitiesLocked(Iterable<LevelEntity> entities, bool locked) {
+    final targets = entities
+        .toSet()
+        .where(
+          (entity) =>
+              document.entities.contains(entity) &&
+              isEntityLocked(entity) != locked,
+        )
+        .toList(growable: false);
+    if (targets.isEmpty) return;
+    history.execute(
+      _SetEntitiesSceneStateCommand(
+        editor: this,
+        entities: targets,
+        locked: locked,
+      ),
+    );
+  }
+
+  void setEntityLocked(LevelEntity entity, bool locked) =>
+      setEntitiesLocked([entity], locked);
+
+  void _applyEntityVisibility(LevelEntity entity, bool visible) {
     if (visible) {
       _hiddenEntities.remove(entity);
     } else {
       _hiddenEntities.add(entity);
-      if (identical(selected, entity)) selected = null;
+      _selection.remove(entity);
+      if (identical(_selected, entity)) {
+        _selected = _selection.isEmpty ? null : _selection.last;
+      }
     }
   }
 
-  void setEntityLocked(LevelEntity entity, bool locked) {
+  void _applyEntityLock(LevelEntity entity, bool locked) {
     if (locked) {
       _lockedEntities.add(entity);
     } else {
@@ -84,27 +140,41 @@ class LevelEditor {
   /// Sets the draw order of every renderable component on [entity] as one
   /// undoable edit. Components without a declared integer `zIndex` are left
   /// unchanged.
-  void setEntityZIndex(LevelEntity entity, int zIndex) {
-    if (!document.entities.contains(entity)) return;
+  void setEntityZIndex(LevelEntity entity, int zIndex) =>
+      setEntitiesZIndex([entity], zIndex);
+
+  /// Sets the draw order of every renderable component on [entities] as one
+  /// undoable edit. Entities without a declared integer `zIndex` are left
+  /// unchanged.
+  void setEntitiesZIndex(Iterable<LevelEntity> entities, int zIndex) {
     final commands = <EditCommand>[];
-    for (final entry in entity.components.entries) {
-      final field = StudioPlugins.schemas[entry.key]?.fields
-          .where(
-            (field) => field.name == 'zIndex' && field.type == FieldType.int,
-          )
-          .firstOrNull;
-      if (field == null) continue;
-      final rawZIndex = entry.value['zIndex'];
-      final defaultZIndex = field.defaultValue;
-      final current = rawZIndex is num
-          ? rawZIndex.toInt()
-          : defaultZIndex is num
-          ? defaultZIndex.toInt()
-          : 0;
-      if (current != zIndex) {
-        commands.add(
-          SetLayerCommand(entity: entity, component: entry.key, zIndex: zIndex),
-        );
+    for (final entity in entities.toSet()) {
+      if (!document.entities.contains(entity) || isEntityLocked(entity)) {
+        continue;
+      }
+      for (final entry in entity.components.entries) {
+        final field = StudioPlugins.schemas[entry.key]?.fields
+            .where(
+              (field) => field.name == 'zIndex' && field.type == FieldType.int,
+            )
+            .firstOrNull;
+        if (field == null) continue;
+        final rawZIndex = entry.value['zIndex'];
+        final defaultZIndex = field.defaultValue;
+        final current = rawZIndex is num
+            ? rawZIndex.toInt()
+            : defaultZIndex is num
+            ? defaultZIndex.toInt()
+            : 0;
+        if (current != zIndex) {
+          commands.add(
+            SetLayerCommand(
+              entity: entity,
+              component: entry.key,
+              zIndex: zIndex,
+            ),
+          );
+        }
       }
     }
     history.executeGroup('Set draw layer', commands);
@@ -124,13 +194,82 @@ class LevelEditor {
   /// entity with its schema's starting values. Null places an empty entity.
   String? pendingComponent;
 
-  /// The entity under the last select, or null.
-  LevelEntity? selected;
+  /// The primary entity in the selection, or null.
+  LevelEntity? _selected;
+  final Set<LevelEntity> _selection = {};
+
+  LevelEntity? get selected => _selected;
+
+  set selected(LevelEntity? entity) {
+    _selected = entity;
+    _selection.clear();
+    if (entity != null) _selection.add(entity);
+  }
+
+  /// Entities in the current selection; [selected] is the primary entity.
+  Set<LevelEntity> get selectedEntities => Set.unmodifiable(_selection);
+  int get selectionCount => _selection.length;
+  bool isEntitySelected(LevelEntity entity) => _selection.contains(entity);
+  bool get hasDeletableSelection =>
+      _selection.any((entity) => !isEntityLocked(entity));
+
+  Rect? get marqueeRect {
+    final start = _marqueeStart;
+    final end = _marqueeEnd;
+    return start == null || end == null ? null : Rect.fromPoints(start, end);
+  }
+
+  void selectEntity(LevelEntity? entity, {bool additive = false}) {
+    if (!additive) {
+      selected = entity;
+      return;
+    }
+    if (entity == null) return;
+    if (_selection.remove(entity)) {
+      if (identical(_selected, entity)) {
+        _selected = _selection.isEmpty ? null : _selection.last;
+      }
+    } else {
+      _selection.add(entity);
+      _selected = entity;
+    }
+  }
+
+  /// Selects every visible, unlocked entity on a currently visible layer.
+  void selectAllVisible() {
+    _selection.clear();
+    for (final entity in document.entities) {
+      final isTileMap = entity.components.containsKey('tileMap');
+      if ((!showTiles && isTileMap) || (!showEntities && !isTileMap)) continue;
+      if (!isEntityVisible(entity) || isEntityLocked(entity)) continue;
+      _selection.add(entity);
+    }
+    _selected = _selection.lastOrNull;
+  }
+
+  _SelectionSnapshot get _selectionSnapshot =>
+      _SelectionSnapshot(entities: List.of(_selection), primary: _selected);
+
+  void _restoreSelection(_SelectionSnapshot snapshot) {
+    _selection
+      ..clear()
+      ..addAll(snapshot.entities.where(document.entities.contains));
+    _selected = _selection.contains(snapshot.primary)
+        ? snapshot.primary
+        : _selection.lastOrNull;
+  }
 
   /// An in-progress move: the entity being dragged and where it is now, shown
   /// as a preview until the drag ends and the move is committed.
   LevelEntity? _dragging;
-  Offset? _dragPosition;
+  Map<LevelEntity, Offset>? _dragPositions;
+  Map<LevelEntity, Offset>? _dragOrigins;
+  Offset _dragOffset = Offset.zero;
+  _SpriteResize? _resizing;
+  _SelectionSnapshot? _gestureSelectionBefore;
+  Offset? _marqueeStart;
+  Offset? _marqueeEnd;
+  bool _marqueeAdditive = false;
 
   /// The last point a drag reported, so release can commit at the right place
   /// even though the gesture's end event carries no position.
@@ -161,25 +300,29 @@ class LevelEditor {
   /// Where [entity] should be drawn: its preview position while it is being
   /// dragged, otherwise its stored position. Null when it has no readable position.
   Offset? displayPositionOf(LevelEntity entity) {
-    if (identical(entity, _dragging) && _dragPosition != null) {
-      return _dragPosition;
-    }
+    final preview = _dragPositions?[entity];
+    if (preview != null) return preview;
     final index = document.entities.indexOf(entity);
     return index < 0 ? null : geometry.entityPositions[index];
   }
 
-  bool get isDragging => _dragging != null || _stroke != null;
+  bool get isDragging =>
+      _dragging != null ||
+      _resizing != null ||
+      _marqueeStart != null ||
+      _stroke != null;
 
   // --- pointer gestures ---------------------------------------------------
 
   /// A tap at world point [point]. Select picks the entity under it, place adds a
   /// new entity there, and the tile tools act on the cell under it.
-  void tap(Offset point) {
+  void tap(Offset point, {bool additive = false}) {
     switch (tool) {
       case EditorTool.select:
-        selected = _entityAt(point);
+        selectEntity(_entityAt(point), additive: additive);
       case EditorTool.move:
-        selected = _entityAt(point) ?? selected;
+        final hit = _entityAt(point);
+        if (hit != null) selectEntity(hit, additive: additive);
       case EditorTool.placeEntity:
         _placeAt(point);
       case EditorTool.paintTile:
@@ -192,21 +335,22 @@ class LevelEditor {
     }
   }
 
-  /// A drag begins at [point]. Only move and the tile-paint tools start one.
-  void dragStart(Offset point) {
+  /// A drag begins at [point]. The selected sprite's handles resize it; move
+  /// and tile-paint tools start their corresponding gestures.
+  void dragStart(Offset point, {bool additive = false}) {
     lastDragPoint = point;
+    _gestureSelectionBefore = _selectionSnapshot;
     switch (tool) {
       case EditorTool.move:
-        final entity = _entityAt(point);
-        if (entity == null) return;
-        selected = entity;
-        _dragging = entity;
-        _dragPosition = displayPositionOf(entity);
+        _beginEntityDrag(point, allowResize: false);
       case EditorTool.paintTile:
       case EditorTool.eraseTile:
         _stroke = [];
         _paintCell(point, tool == EditorTool.paintTile ? paintTileId : 0);
       case EditorTool.select:
+        if (!_beginSelectDrag(point, additive: additive)) {
+          _beginEntityDrag(point, allowResize: true);
+        }
       case EditorTool.placeEntity:
       case EditorTool.fill:
       case EditorTool.stamp:
@@ -214,25 +358,161 @@ class LevelEditor {
     }
   }
 
+  bool _beginSelectDrag(Offset point, {required bool additive}) {
+    if (_beginResize(point)) return true;
+    final hit = _entityAt(point);
+    if (hit != null && !hit.components.containsKey('tileMap')) return false;
+    _marqueeStart = point;
+    _marqueeEnd = point;
+    _marqueeAdditive = additive;
+    return true;
+  }
+
+  bool _beginResize(Offset point) {
+    final resize = _resizeAt(point);
+    if (resize == null) return false;
+    _resizing = resize;
+    selected = resize.entity;
+    return true;
+  }
+
+  bool _beginEntityDrag(Offset point, {required bool allowResize}) {
+    if (allowResize && _beginResize(point)) return true;
+    final entity = _entityAt(point);
+    if (entity == null) return false;
+    final moving = _selection.contains(entity) && _selection.length > 1
+        ? _selection.where(
+            (item) => isEntityVisible(item) && !isEntityLocked(item),
+          )
+        : <LevelEntity>[entity];
+    if (_selection.contains(entity)) {
+      _selected = entity;
+    } else {
+      selected = entity;
+    }
+    final positions = geometry.entityPositions;
+    final origins = <LevelEntity, Offset>{};
+    for (final item in moving) {
+      final index = document.entities.indexOf(item);
+      origins[item] = positions[index] ?? Offset.zero;
+    }
+    final origin = origins[entity] ?? Offset.zero;
+    _dragOrigins = origins;
+    _dragPositions = Map.of(origins);
+    _dragging = entity;
+    _dragOffset = point - origin;
+    return true;
+  }
+
   /// The drag moved to [point].
   void dragUpdate(Offset point) {
     lastDragPoint = point;
-    if (_dragging != null) {
-      _dragPosition = point;
+    final resizing = _resizing;
+    if (resizing != null) {
+      _previewResize(resizing, point);
+    } else if (_marqueeStart != null) {
+      _marqueeEnd = point;
+    } else if (_dragging case final dragging?) {
+      final origins = _dragOrigins!;
+      final delta = point - _dragOffset - origins[dragging]!;
+      _dragPositions = {
+        for (final entry in origins.entries) entry.key: entry.value + delta,
+      };
     } else if (_stroke != null) {
       _paintCell(point, tool == EditorTool.paintTile ? paintTileId : 0);
     }
   }
 
-  /// The drag ended at [point]. A move commits as one command; a paint stroke
-  /// commits as one undo group.
+  /// The drag ended at [point]. Move, resize, and paint gestures each commit as
+  /// one undo step.
   void dragEnd(Offset point) {
+    final marqueeStart = _marqueeStart;
+    if (marqueeStart != null) {
+      final rect = Rect.fromPoints(marqueeStart, point);
+      final additive = _marqueeAdditive;
+      _marqueeStart = null;
+      _marqueeEnd = null;
+      _marqueeAdditive = false;
+      _gestureSelectionBefore = null;
+      _selectInRect(rect, additive: additive);
+      return;
+    }
+    final resizing = _resizing;
+    if (resizing != null) {
+      _previewResize(resizing, point);
+      _resizing = null;
+      final finalX = _number(resizing.sprite['scaleX'], 1);
+      final finalY = _number(resizing.sprite['scaleY'], 1);
+      final position = resizing.entity.components['position'];
+      final finalPosition = Offset(
+        _number(position?['x'], resizing.entityPosition.dx),
+        _number(position?['y'], resizing.entityPosition.dy),
+      );
+      resizing.restore();
+      final commands = <EditCommand>[];
+      if (finalX != resizing.scaleX) {
+        commands.add(
+          SetComponentFieldCommand(
+            entity: resizing.entity,
+            component: 'sprite',
+            field: 'scaleX',
+            value: finalX,
+          ),
+        );
+      }
+      if (finalY != resizing.scaleY) {
+        commands.add(
+          SetComponentFieldCommand(
+            entity: resizing.entity,
+            component: 'sprite',
+            field: 'scaleY',
+            value: finalY,
+          ),
+        );
+      }
+      if (finalPosition != resizing.entityPosition) {
+        commands.add(
+          MoveEntityCommand(
+            entity: resizing.entity,
+            x: finalPosition.dx,
+            y: finalPosition.dy,
+          ),
+        );
+      }
+      history.executeGroup(
+        'Resize ${resizing.entity.name ?? 'entity'}',
+        commands,
+      );
+      _gestureSelectionBefore = null;
+      return;
+    }
     final moved = _dragging;
     if (moved != null) {
-      final at = snapped(point);
+      final at = snapped(point - _dragOffset);
+      final origins = _dragOrigins ?? const <LevelEntity, Offset>{};
+      final origin = origins[moved] ?? Offset.zero;
+      final delta = at - origin;
       _dragging = null;
-      _dragPosition = null;
-      history.execute(MoveEntityCommand(entity: moved, x: at.dx, y: at.dy));
+      _dragPositions = null;
+      _dragOrigins = null;
+      _dragOffset = Offset.zero;
+      final commands = <EditCommand>[
+        for (final entry in origins.entries)
+          if (delta != Offset.zero)
+            MoveEntityCommand(
+              entity: entry.key,
+              x: entry.value.dx + delta.dx,
+              y: entry.value.dy + delta.dy,
+            ),
+      ];
+      if (commands.isNotEmpty) {
+        history.executeGroup(
+          commands.length == 1
+              ? 'Move entity'
+              : 'Move ${commands.length} entities',
+          commands,
+        );
+      }
     }
     final stroke = _stroke;
     if (stroke != null) {
@@ -241,28 +521,257 @@ class LevelEditor {
         history.recordApplied(CompositeCommand('Paint stroke', stroke));
       }
     }
+    _gestureSelectionBefore = null;
   }
+
+  void _selectInRect(Rect rect, {required bool additive}) {
+    if (!additive) selected = null;
+    if (rect.width <= 0 || rect.height <= 0) return;
+    final currentGeometry = geometry;
+    final mapEntity = _tileMapEntity();
+    for (var index = 0; index < document.entities.length; index++) {
+      final entity = document.entities[index];
+      final isMap = identical(entity, mapEntity);
+      if ((!showEntities && !isMap) || (!showTiles && isMap)) continue;
+      if (!isEntityVisible(entity) || isEntityLocked(entity)) continue;
+      final bounds = _entityBounds(entity, currentGeometry, isMap: isMap);
+      if (bounds != null && rect.overlaps(bounds)) {
+        _selection.add(entity);
+        _selected = entity;
+      }
+    }
+  }
+
+  Rect? _entityBounds(
+    LevelEntity entity,
+    LevelGeometry currentGeometry, {
+    required bool isMap,
+  }) {
+    final index = document.entities.indexOf(entity);
+    if (index < 0) return null;
+    if (isMap) {
+      final map = currentGeometry.tileMap;
+      if (map == null) return null;
+      return Rect.fromLTWH(
+        currentGeometry.tileOrigin.dx,
+        currentGeometry.tileOrigin.dy,
+        map.cols * map.tileWidth,
+        map.rows * map.tileHeight,
+      );
+    }
+    final position = currentGeometry.entityPositions[index];
+    if (position == null) return null;
+    final sprite = entity.components['sprite'];
+    final atlasId = sprite?['atlasId'];
+    final regionName = sprite?['region'];
+    final regionSize = atlasId is String && regionName is String
+        ? spriteRegionSizes['$atlasId::$regionName']
+        : null;
+    if (sprite == null || regionSize == null || regionSize.isEmpty) {
+      return Rect.fromCenter(center: position, width: 24, height: 24);
+    }
+    final scaleX = _number(sprite['scaleX'], 1);
+    final scaleY = _number(sprite['scaleY'], 1);
+    final center =
+        position +
+        Offset(
+          _number(sprite['offsetX'], 0) * scaleX,
+          _number(sprite['offsetY'], 0) * scaleY,
+        );
+    final halfWidth = regionSize.width * scaleX.abs() / 2;
+    final halfHeight = regionSize.height * scaleY.abs() / 2;
+    final rotation = _number(sprite['rotation'], 0);
+    final rotatedHalfWidth =
+        halfWidth * math.cos(rotation).abs() +
+        halfHeight * math.sin(rotation).abs();
+    final rotatedHalfHeight =
+        halfWidth * math.sin(rotation).abs() +
+        halfHeight * math.cos(rotation).abs();
+    return Rect.fromCenter(
+      center: center,
+      width: rotatedHalfWidth * 2,
+      height: rotatedHalfHeight * 2,
+    );
+  }
+
+  _SpriteResize? _resizeAt(Offset point) {
+    final entity = selected;
+    if (entity == null ||
+        _selection.length != 1 ||
+        !document.entities.contains(entity) ||
+        !isEntityVisible(entity) ||
+        isEntityLocked(entity)) {
+      return null;
+    }
+    final sprite = entity.components['sprite'];
+    final atlasId = sprite?['atlasId'];
+    final regionName = sprite?['region'];
+    if (sprite == null || atlasId is! String || regionName is! String) {
+      return null;
+    }
+    final size = spriteRegionSizes['$atlasId::$regionName'];
+    final entityPosition = displayPositionOf(entity);
+    if (size == null || entityPosition == null || size.isEmpty) return null;
+    final scaleX = _number(sprite['scaleX'], 1);
+    final scaleY = _number(sprite['scaleY'], 1);
+    final rotation = _number(sprite['rotation'], 0);
+    final center =
+        entityPosition +
+        Offset(
+          _number(sprite['offsetX'], 0) * scaleX,
+          _number(sprite['offsetY'], 0) * scaleY,
+        );
+    final halfWidth = size.width * scaleX.abs() / 2;
+    final halfHeight = size.height * scaleY.abs() / 2;
+    final localPoint = _rotate(point - center, -rotation);
+    final handles = <(Offset, int, int)>[
+      (Offset(-halfWidth, -halfHeight), -1, -1),
+      (Offset(0, -halfHeight), 0, -1),
+      (Offset(halfWidth, -halfHeight), 1, -1),
+      (Offset(-halfWidth, 0), -1, 0),
+      (Offset(halfWidth, 0), 1, 0),
+      (Offset(-halfWidth, halfHeight), -1, 1),
+      (Offset(0, halfHeight), 0, 1),
+      (Offset(halfWidth, halfHeight), 1, 1),
+    ];
+    for (final (handle, horizontal, vertical) in handles) {
+      if ((handle - localPoint).distance <= 9) {
+        return _SpriteResize(
+          entity: entity,
+          sprite: sprite,
+          entityPosition: entityPosition,
+          startPoint: localPoint,
+          center: center,
+          regionSize: size,
+          scaleX: scaleX,
+          scaleY: scaleY,
+          rotation: rotation,
+          horizontal: horizontal,
+          vertical: vertical,
+        );
+      }
+    }
+    return null;
+  }
+
+  bool isResizeHandleAt(Offset point) => _resizeAt(point) != null;
+
+  bool hasEntityAt(Offset point) => _entityAt(point) != null;
+
+  void _previewResize(_SpriteResize resize, Offset point) {
+    final delta =
+        _rotate(point - resize.center, -resize.rotation) - resize.startPoint;
+    final widthMagnitude = resize.horizontal == 0
+        ? resize.scaleX.abs()
+        : (resize.scaleX.abs() +
+                  resize.horizontal * delta.dx / resize.regionSize.width)
+              .clamp(0.05, 100.0)
+              .toDouble();
+    final heightMagnitude = resize.vertical == 0
+        ? resize.scaleY.abs()
+        : (resize.scaleY.abs() +
+                  resize.vertical * delta.dy / resize.regionSize.height)
+              .clamp(0.05, 100.0)
+              .toDouble();
+    final width = resize.scaleX.isNegative ? -widthMagnitude : widthMagnitude;
+    final height = resize.scaleY.isNegative
+        ? -heightMagnitude
+        : heightMagnitude;
+    resize.sprite['scaleX'] = width;
+    resize.sprite['scaleY'] = height;
+    final center =
+        resize.center +
+        _rotate(
+          Offset(
+            resize.horizontal == 0 ? 0 : delta.dx / 2,
+            resize.vertical == 0 ? 0 : delta.dy / 2,
+          ),
+          resize.rotation,
+        );
+    resize.entity.components['position'] = {
+      'x': center.dx - _number(resize.sprite['offsetX'], 0) * width,
+      'y': center.dy - _number(resize.sprite['offsetY'], 0) * height,
+    };
+  }
+
+  static double _number(Object? value, double fallback) =>
+      value is num ? value.toDouble() : fallback;
+
+  static Offset _rotate(Offset point, double radians) => Offset(
+    point.dx * math.cos(radians) - point.dy * math.sin(radians),
+    point.dx * math.sin(radians) + point.dy * math.cos(radians),
+  );
 
   // --- tools --------------------------------------------------------------
 
   LevelEntity? _entityAt(Offset point) {
-    if (!showEntities) return null;
+    if (!showEntities && !showTiles) return null;
     final positions = geometry.entityPositions;
-    int? nearestIndex;
-    var nearestDistance = double.infinity;
-    for (final entry in positions.entries) {
-      final entity = document.entities[entry.key];
+    final map = showTiles ? geometry.tileMap : null;
+    final mapEntity = map == null ? null : _tileMapEntity();
+    var bestIndex = -1;
+    var bestLayer = -0x7fffffff;
+    for (var index = 0; index < document.entities.length; index++) {
+      final entity = document.entities[index];
       if (_hiddenEntities.contains(entity) ||
           _lockedEntities.contains(entity)) {
         continue;
       }
-      final distance = (entry.value - point).distance;
-      if (distance <= 12 && distance < nearestDistance) {
-        nearestIndex = entry.key;
-        nearestDistance = distance;
+      final isTileMap = identical(entity, mapEntity) && map != null;
+      if (!showEntities && !isTileMap) continue;
+      final position =
+          positions[index] ?? (isTileMap ? geometry.tileOrigin : null);
+      if (position == null) continue;
+      final sprite = entity.components['sprite'];
+      final atlasId = sprite?['atlasId'];
+      final regionName = sprite?['region'];
+      final size = atlasId is String && regionName is String
+          ? spriteRegionSizes['$atlasId::$regionName']
+          : null;
+      var hit = false;
+      var layer = -0x7fffffff;
+      if (sprite != null && size != null && !size.isEmpty) {
+        final scaleX = _number(sprite['scaleX'], 1);
+        final scaleY = _number(sprite['scaleY'], 1);
+        final center =
+            position +
+            Offset(
+              _number(sprite['offsetX'], 0) * scaleX,
+              _number(sprite['offsetY'], 0) * scaleY,
+            );
+        final local = _rotate(point - center, -_number(sprite['rotation'], 0));
+        hit =
+            local.dx.abs() <= size.width * scaleX.abs() / 2 &&
+            local.dy.abs() <= size.height * scaleY.abs() / 2;
+        layer = _number(sprite['zIndex'], 0).toInt();
+      } else if (identical(entity, mapEntity) && map != null) {
+        final bounds = Rect.fromLTWH(
+          geometry.tileOrigin.dx,
+          geometry.tileOrigin.dy,
+          map.cols * map.tileWidth,
+          map.rows * map.tileHeight,
+        );
+        hit = bounds.contains(point);
+        layer = map.zIndex;
+      } else {
+        hit = (position - point).distance <= 12;
+        layer = entity.components.values.fold<int>(-0x7fffffff, (
+          highest,
+          fields,
+        ) {
+          final value = fields['zIndex'];
+          if (value is! num) return highest;
+          final zIndex = value.toInt();
+          return zIndex > highest ? zIndex : highest;
+        });
+      }
+      if (hit &&
+          (layer > bestLayer || (layer == bestLayer && index > bestIndex))) {
+        bestIndex = index;
+        bestLayer = layer;
       }
     }
-    return nearestIndex == null ? null : document.entities[nearestIndex];
+    return bestIndex < 0 ? null : document.entities[bestIndex];
   }
 
   void _placeAt(Offset at) {
@@ -276,8 +785,15 @@ class LevelEditor {
       if (schema != null) components[pending] = Map.of(schema.template);
     }
     final entity = LevelEntity(components: components);
-    history.execute(AddEntityCommand(entity));
-    selected = entity;
+    final before = _selectionSnapshot;
+    history.execute(
+      _SelectionTransitionCommand(
+        editor: this,
+        command: AddEntityCommand(entity),
+        before: before,
+        after: _SelectionSnapshot(entities: [entity], primary: entity),
+      ),
+    );
   }
 
   /// Converts the level's tile map to flat ids the first time a tile tool is used,
@@ -300,23 +816,47 @@ class LevelEditor {
         if (prefab == null) return;
         final at = snapped(point);
         final command = InstantiatePrefabCommand(prefab, x: at.dx, y: at.dy);
-        history.execute(command);
-        if (command.placed.isNotEmpty) selected = command.placed.first;
+        final before = _selectionSnapshot;
+        history.execute(
+          _SelectionTransitionCommand(
+            editor: this,
+            command: command,
+            before: before,
+            after: const _SelectionSnapshot(entities: [], primary: null),
+            afterApplied: () {
+              final placed = command.placed;
+              if (placed.isEmpty) return before;
+              return _SelectionSnapshot(
+                entities: placed,
+                primary: placed.firstOrNull,
+              );
+            },
+          ),
+        );
     }
   }
 
-  /// The selected entity captured as a prefab named [name], or null with nothing
-  /// selected. Positions are stored relative to it, so it can be placed anywhere.
+  /// The selected entities captured as one prefab named [name], or null with
+  /// nothing selected. Their positions are stored relative to their shared origin.
   Prefab? prefabFromSelection(String name) {
-    final entity = selected;
-    return entity == null ? null : Prefab.fromEntities(name, [entity]);
+    final entities = document.entities
+        .where(_selection.contains)
+        .toList(growable: false);
+    return entities.isEmpty ? null : Prefab.fromEntities(name, entities);
   }
 
   bool _ensureFlatTileMap() {
     final entity = _tileMapEntity();
     if (entity == null) return false;
     if (entity.components['tileMap']!.containsKey('legend')) {
-      history.execute(FlattenTileMapCommand(entity));
+      final command = FlattenTileMapCommand(entity);
+      final stroke = _stroke;
+      if (stroke == null) {
+        history.execute(command);
+      } else {
+        command.apply(document);
+        stroke.add(command);
+      }
     }
     return true;
   }
@@ -381,42 +921,215 @@ class LevelEditor {
   ];
 
   /// Selects the entity at [index] in the document, for problems that name one.
-  void selectIndex(int index) {
+  void selectIndex(int index, {bool additive = false}) {
     if (index < 0 || index >= document.entities.length) return;
-    selected = document.entities[index];
+    selectEntity(document.entities[index], additive: additive);
   }
 
   // --- history ------------------------------------------------------------
 
-  /// Undoes the latest command. The selection is dropped if undo removed the
-  /// selected entity, so it never points at something no longer in the level.
+  /// Undoes the latest command. Selection entries no longer in the document are
+  /// dropped, so it never points at removed entities.
   void undo() {
     history.undo();
     _dropMissingSelection();
   }
 
-  /// Re-applies the latest undone command, with the same selection rule as [undo].
+  /// Re-applies the latest undone command, then prunes any missing selection entries.
   void redo() {
     history.redo();
     _dropMissingSelection();
   }
 
   void _dropMissingSelection() {
-    final entity = selected;
-    if (entity != null && !document.entities.contains(entity)) {
-      selected = null;
+    _selection.removeWhere((entity) => !document.entities.contains(entity));
+    if (_selected != null && !_selection.contains(_selected)) {
+      _selected = _selection.isEmpty ? null : _selection.last;
     }
   }
 
   // --- deletion -----------------------------------------------------------
 
-  /// Removes the selected entity as one undoable command. Does nothing when
-  /// nothing is selected.
+  /// Removes selected, unlocked entities as one undoable command.
   void deleteSelected() {
-    final entity = selected;
-    if (entity == null) return;
-    history.execute(RemoveEntityCommand(entity));
-    selected = null;
+    if (_selection.isEmpty) return;
+    final entities = [
+      for (final entity in document.entities)
+        if (_selection.contains(entity) && !isEntityLocked(entity)) entity,
+    ];
+    if (entities.isEmpty) return;
+    final before = _selectionSnapshot;
+    history.execute(
+      _SelectionTransitionCommand(
+        editor: this,
+        command: CompositeCommand(
+          entities.length == 1
+              ? 'Delete entity'
+              : 'Delete ${entities.length} entities',
+          [for (final entity in entities) RemoveEntityCommand(entity)],
+        ),
+        before: before,
+        after: const _SelectionSnapshot(entities: [], primary: null),
+      ),
+    );
+  }
+
+  /// Moves the selected, unlocked entities by [direction] times the grid step.
+  /// Shift-arrow passes a multiplier of ten for a faster keyboard adjustment.
+  void nudgeSelected(Offset direction, {double multiplier = 1}) {
+    if (direction == Offset.zero || multiplier <= 0) return;
+    final step = (gridSize > 0 ? gridSize : 1.0) * multiplier;
+    final delta = direction * step;
+    final positions = geometry.entityPositions;
+    final commands = <EditCommand>[];
+    for (final entity in document.entities) {
+      if (!_selection.contains(entity) || isEntityLocked(entity)) continue;
+      final index = document.entities.indexOf(entity);
+      final position = positions[index];
+      if (position == null) continue;
+      commands.add(
+        MoveEntityCommand(
+          entity: entity,
+          x: position.dx + delta.dx,
+          y: position.dy + delta.dy,
+        ),
+      );
+    }
+    history.executeGroup(
+      commands.length == 1
+          ? 'Nudge entity'
+          : 'Nudge ${commands.length} entities',
+      commands,
+    );
+  }
+
+  /// Escape cancels an active canvas gesture; with no gesture, it clears the
+  /// current selection. Applied tile cells are reverted in reverse order.
+  void cancelGestureOrClearSelection() {
+    if (!isDragging) {
+      _gestureSelectionBefore = null;
+      selected = null;
+      return;
+    }
+    _resizing?.restore();
+    _resizing = null;
+    final stroke = _stroke;
+    if (stroke != null) {
+      for (final command in stroke.reversed) {
+        command.revert(document);
+      }
+    }
+    _stroke = null;
+    _dragging = null;
+    _dragPositions = null;
+    _dragOrigins = null;
+    _dragOffset = Offset.zero;
+    _marqueeStart = null;
+    _marqueeEnd = null;
+    _marqueeAdditive = false;
+    final before = _gestureSelectionBefore;
+    _gestureSelectionBefore = null;
+    if (before != null) _restoreSelection(before);
+    lastDragPoint = null;
+  }
+
+  /// Duplicates every selected, unlocked entity as one undoable edit and moves
+  /// the copies by one grid step (or 16 world units when snapping is disabled).
+  /// The copies become the new selection, keeping the original group intact.
+  void duplicateSelected() {
+    final originals = [
+      for (final entity in document.entities)
+        if (_selection.contains(entity) && !isEntityLocked(entity)) entity,
+    ];
+    if (originals.isEmpty) return;
+
+    final step = snapToGrid && gridSize > 0 ? gridSize : 16.0;
+    final copies = <LevelEntity>[];
+    final commands = <EditCommand>[];
+    final occupiedNames = {
+      for (final entity in document.entities)
+        if (entity.name != null) entity.name!,
+    };
+    for (final original in originals) {
+      final json =
+          jsonDecode(jsonEncode(original.toJson())) as Map<String, dynamic>;
+      final copy = LevelEntity.fromJson(json);
+      final name = original.name?.trim();
+      if (name != null && name.isNotEmpty) {
+        final base = '$name Copy';
+        var candidate = base;
+        var suffix = 2;
+        while (occupiedNames.contains(candidate)) {
+          candidate = '$base $suffix';
+          suffix++;
+        }
+        copy.name = candidate;
+        occupiedNames.add(candidate);
+      }
+      final index = document.entities.indexOf(original);
+      final position = geometry.entityPositions[index];
+      if (position != null) {
+        copy.components['position'] = {
+          'x': position.dx + step,
+          'y': position.dy + step,
+        };
+      }
+      copies.add(copy);
+      commands.add(AddEntityCommand(copy));
+    }
+    final before = _selectionSnapshot;
+    final after = _SelectionSnapshot(entities: copies, primary: copies.last);
+    history.execute(
+      _SelectionTransitionCommand(
+        editor: this,
+        command: CompositeCommand(
+          copies.length == 1
+              ? 'Duplicate entity'
+              : 'Duplicate ${copies.length} entities',
+          commands,
+        ),
+        before: before,
+        after: after,
+      ),
+    );
+  }
+}
+
+class _SelectionSnapshot {
+  const _SelectionSnapshot({required this.entities, required this.primary});
+
+  final List<LevelEntity> entities;
+  final LevelEntity? primary;
+}
+
+class _SelectionTransitionCommand implements EditCommand {
+  const _SelectionTransitionCommand({
+    required this.editor,
+    required this.command,
+    required this.before,
+    required this.after,
+    this.afterApplied,
+  });
+
+  final LevelEditor editor;
+  final EditCommand command;
+  final _SelectionSnapshot before;
+  final _SelectionSnapshot after;
+  final _SelectionSnapshot Function()? afterApplied;
+
+  @override
+  String get label => command.label;
+
+  @override
+  void apply(LevelDocument document) {
+    command.apply(document);
+    editor._restoreSelection(afterApplied?.call() ?? after);
+  }
+
+  @override
+  void revert(LevelDocument document) {
+    command.revert(document);
+    editor._restoreSelection(before);
   }
 }
 
@@ -438,4 +1151,124 @@ class _SetEntityNameCommand implements EditCommand {
 
   @override
   void revert(LevelDocument document) => entity.name = _previous;
+}
+
+class _SetEntitiesSceneStateCommand implements EditCommand {
+  _SetEntitiesSceneStateCommand({
+    required this.editor,
+    required this.entities,
+    this.visible,
+    this.locked,
+  }) : assert((visible == null) != (locked == null));
+
+  final LevelEditor editor;
+  final List<LevelEntity> entities;
+  final bool? visible;
+  final bool? locked;
+  Map<LevelEntity, bool>? _previous;
+  _SelectionSnapshot? _selectionBefore;
+  _SelectionSnapshot? _selectionAfter;
+
+  @override
+  String get label {
+    final state = visible != null
+        ? visible!
+            ? 'Show'
+            : 'Hide'
+        : locked!
+        ? 'Lock'
+        : 'Unlock';
+    return '$state ${entities.length} ${entities.length == 1 ? 'entity' : 'entities'}';
+  }
+
+  @override
+  void apply(LevelDocument document) {
+    final firstApply = _previous == null;
+    _selectionBefore ??= editor._selectionSnapshot;
+    _previous ??= {
+      for (final entity in entities)
+        entity: visible == null
+            ? editor.isEntityLocked(entity)
+            : editor.isEntityVisible(entity),
+    };
+    for (final entity in entities) {
+      if (!document.entities.contains(entity)) continue;
+      if (visible case final nextVisibility?) {
+        editor._applyEntityVisibility(entity, nextVisibility);
+      } else if (locked case final nextLock?) {
+        editor._applyEntityLock(entity, nextLock);
+      }
+    }
+    if (firstApply) {
+      _selectionAfter = editor._selectionSnapshot;
+    } else if (_selectionAfter case final selection?) {
+      editor._restoreSelection(selection);
+    }
+  }
+
+  @override
+  void revert(LevelDocument document) {
+    for (final entry in _previous!.entries) {
+      if (!document.entities.contains(entry.key)) continue;
+      if (visible != null) {
+        editor._applyEntityVisibility(entry.key, entry.value);
+      } else {
+        editor._applyEntityLock(entry.key, entry.value);
+      }
+    }
+    if (_selectionBefore case final selection?) {
+      editor._restoreSelection(selection);
+    }
+  }
+}
+
+class _SpriteResize {
+  _SpriteResize({
+    required this.entity,
+    required this.sprite,
+    required this.entityPosition,
+    required this.startPoint,
+    required this.center,
+    required this.regionSize,
+    required this.scaleX,
+    required this.scaleY,
+    required this.rotation,
+    required this.horizontal,
+    required this.vertical,
+  }) : _hadScaleX = sprite.containsKey('scaleX'),
+       _hadScaleY = sprite.containsKey('scaleY'),
+       _previousPosition = entity.components['position'];
+
+  final LevelEntity entity;
+  final Map<String, dynamic> sprite;
+  final Offset entityPosition;
+  final Offset startPoint;
+  final Offset center;
+  final Size regionSize;
+  final double scaleX;
+  final double scaleY;
+  final double rotation;
+  final int horizontal;
+  final int vertical;
+  final bool _hadScaleX;
+  final bool _hadScaleY;
+  final Map<String, dynamic>? _previousPosition;
+
+  void restore() {
+    if (_hadScaleX) {
+      sprite['scaleX'] = scaleX;
+    } else {
+      sprite.remove('scaleX');
+    }
+    if (_hadScaleY) {
+      sprite['scaleY'] = scaleY;
+    } else {
+      sprite.remove('scaleY');
+    }
+    if (_previousPosition == null) {
+      entity.components.remove('position');
+    } else {
+      entity.components['position'] = _previousPosition;
+    }
+  }
 }

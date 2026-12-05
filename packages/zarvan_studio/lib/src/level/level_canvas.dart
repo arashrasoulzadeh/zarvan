@@ -55,6 +55,7 @@ class _LevelCanvasViewState extends State<LevelCanvasView> {
     final assets = widget.assets;
     if (root == null || assets == null || assets.atlases.isEmpty) {
       final previous = _atlases;
+      widget.editor.spriteRegionSizes = {};
       if (mounted) setState(() => _atlases = {});
       _disposeAtlases(previous);
       return;
@@ -93,6 +94,14 @@ class _LevelCanvasViewState extends State<LevelCanvasView> {
       return;
     }
     final previous = _atlases;
+    widget.editor.spriteRegionSizes = {
+      for (final atlas in loaded.entries)
+        for (final region in atlas.value.regions.entries)
+          '${atlas.key}::${region.key}': Size(
+            region.value.width,
+            region.value.height,
+          ),
+    };
     setState(() => _atlases = loaded);
     _disposeAtlases(previous);
   }
@@ -132,6 +141,7 @@ class LevelCanvasPainter extends CustomPainter {
   static const _marker = Color(0xFFE0474C);
   static const _grid = Color(0x22FFFFFF);
   static const _selection = Color(0xFF46E5C4);
+  static const _marqueeFill = Color(0x2246E5C4);
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -141,21 +151,25 @@ class LevelCanvasPainter extends CustomPainter {
     var parallaxOrder = 0;
     var entityOrder = 1000;
     final map = geometry.tileMap;
+    final mapEntity = _tileMapEntity();
+    final mapOrigin = mapEntity == null
+        ? geometry.tileOrigin
+        : editor.displayPositionOf(mapEntity) ?? geometry.tileOrigin;
     if (editor.showTiles && map != null) {
       commands.add(
         _CanvasDrawCommand(
           map.zIndex,
           500,
-          (canvas) => _paintTileMap(canvas, map, geometry.tileOrigin),
+          (canvas) => _paintTileMap(canvas, map, mapOrigin),
         ),
       );
     }
-    _SelectionBounds? selection;
+    final selections = <_SelectionBounds>[];
     if (editor.showEntities) {
       for (var index = 0; index < editor.document.entities.length; index++) {
         final entity = editor.document.entities[index];
         if (!editor.isEntityVisible(entity)) continue;
-        final position = geometry.entityPositions[index];
+        final position = editor.displayPositionOf(entity);
         if (position == null) continue;
         final parallax = entity.components['parallaxLayer'];
         final parallaxAtlasId = parallax?['atlasId'];
@@ -192,7 +206,7 @@ class LevelCanvasPainter extends CustomPainter {
         final region = atlas != null && regionName is String
             ? atlas.regions[regionName]
             : null;
-        final isSelected = identical(entity, editor.selected);
+        final isSelected = editor.isEntitySelected(entity);
         final zIndex = _readInt(sprite?['zIndex']);
         if (atlas != null && region != null) {
           final scaleX = _readDouble(sprite?['scaleX'], 1);
@@ -219,13 +233,16 @@ class LevelCanvasPainter extends CustomPainter {
             ),
           );
           if (isSelected) {
-            selection = _SelectionBounds(
-              position: position + offset,
-              size: Size(
-                region.width * scaleX.abs(),
-                region.height * scaleY.abs(),
+            selections.add(
+              _SelectionBounds(
+                position: position + offset,
+                size: Size(
+                  region.width * scaleX.abs(),
+                  region.height * scaleY.abs(),
+                ),
+                rotation: rotation,
+                showHandles: editor.selectionCount == 1,
               ),
-              rotation: rotation,
             );
           }
         } else {
@@ -237,10 +254,13 @@ class LevelCanvasPainter extends CustomPainter {
             }),
           );
           if (isSelected) {
-            selection = _SelectionBounds(
-              position: position,
-              size: const Size(24, 24),
-              rotation: 0,
+            selections.add(
+              _SelectionBounds(
+                position: position,
+                size: const Size(24, 24),
+                rotation: 0,
+                showHandles: editor.selectionCount == 1,
+              ),
             );
           }
         }
@@ -254,26 +274,44 @@ class LevelCanvasPainter extends CustomPainter {
       command.paint(canvas);
     }
     if (editor.gridVisible) _paintGrid(canvas, size);
+    final marquee = editor.marqueeRect;
+    if (marquee != null) {
+      canvas.drawRect(marquee, Paint()..color = _marqueeFill);
+      canvas.drawRect(
+        marquee,
+        Paint()
+          ..color = _selection
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1,
+      );
+    }
 
-    if (editor.showTiles && identical(editor.selected, _tileMapEntity())) {
+    if (editor.showTiles &&
+        mapEntity != null &&
+        editor.isEntitySelected(mapEntity)) {
       final currentMap = geometry.tileMap;
       if (currentMap != null) {
-        selection = _SelectionBounds(
-          position:
-              geometry.tileOrigin +
-              Offset(
-                currentMap.cols * currentMap.tileWidth / 2,
-                currentMap.rows * currentMap.tileHeight / 2,
-              ),
-          size: Size(
-            currentMap.cols * currentMap.tileWidth,
-            currentMap.rows * currentMap.tileHeight,
+        selections.add(
+          _SelectionBounds(
+            position:
+                mapOrigin +
+                Offset(
+                  currentMap.cols * currentMap.tileWidth / 2,
+                  currentMap.rows * currentMap.tileHeight / 2,
+                ),
+            size: Size(
+              currentMap.cols * currentMap.tileWidth,
+              currentMap.rows * currentMap.tileHeight,
+            ),
+            rotation: 0,
+            showHandles: false,
           ),
-          rotation: 0,
         );
       }
     }
-    if (selection != null) _paintSelection(canvas, selection);
+    for (final selection in selections) {
+      _paintSelection(canvas, selection);
+    }
   }
 
   LevelEntity? _tileMapEntity() {
@@ -467,6 +505,10 @@ class LevelCanvasPainter extends CustomPainter {
         ..style = PaintingStyle.stroke
         ..strokeWidth = 1.5,
     );
+    if (!selection.showHandles) {
+      canvas.restore();
+      return;
+    }
     for (final point in [
       rect.topLeft,
       rect.topCenter,
@@ -505,9 +547,11 @@ class _SelectionBounds {
     required this.position,
     required this.size,
     required this.rotation,
+    required this.showHandles,
   });
 
   final Offset position;
   final Size size;
   final double rotation;
+  final bool showHandles;
 }

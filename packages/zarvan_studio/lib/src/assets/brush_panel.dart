@@ -8,7 +8,7 @@ import 'tile_pattern.dart';
 import '../prefs/strings.dart';
 
 /// The project's brushes: tile patterns and prefabs, usable in any level. Picking one
-/// switches the editor to the stamp tool; "Save as prefab" turns the selected entity
+/// switches the editor to the stamp tool; "Save as prefab" turns the selection
 /// into a prefab brush; "New tile brush" takes a typed pattern.
 class BrushPanel extends StatefulWidget {
   final LevelEditor editor;
@@ -68,11 +68,14 @@ class _BrushPanelState extends State<BrushPanel> {
   }
 
   Future<void> _newTileBrush() async {
-    final name = await _ask('Brush name', 'e.g. ledge');
+    final name = await _ask(
+      StudioStrings.t('brush_panel.brush_name'),
+      StudioStrings.t('brush_panel.example_brush_name'),
+    );
     if (name == null || name.trim().isEmpty || !mounted) return;
     final text = await _ask(
-      'Pattern',
-      '1 1 1\n_ 2 _  (one row per line; _ leaves a cell alone; 0 erases)',
+      StudioStrings.t('brush_panel.pattern'),
+      StudioStrings.t('brush_panel.pattern_help'),
       lines: 4,
     );
     if (text == null || !mounted) return;
@@ -88,17 +91,19 @@ class _BrushPanelState extends State<BrushPanel> {
   }
 
   Future<void> _saveSelectionAsPrefab() async {
-    if (widget.editor.selected == null) {
-      setState(() => _message = 'Select an entity first.');
+    if (widget.editor.selectionCount == 0) {
+      setState(() => _message = StudioStrings.t('brush_panel.select_objects'));
       return;
     }
-    final name = await _ask('Prefab name', 'letters, digits, _ and -');
+    final name = await _ask(
+      StudioStrings.t('brush_panel.prefab_name'),
+      StudioStrings.t('brush_panel.valid_name_help'),
+    );
     if (name == null || !mounted) return;
     final trimmed = name.trim();
     if (!PrefabStore.isValidName(trimmed)) {
       setState(
-        () => _message =
-            'A prefab name may only use letters, digits, "_" and "-".',
+        () => _message = StudioStrings.t('brush_panel.invalid_prefab_name'),
       );
       return;
     }
@@ -106,7 +111,11 @@ class _BrushPanelState extends State<BrushPanel> {
     final path = PrefabStore(widget.projectRoot).save(prefab);
     _library.add(PrefabBrush(name: trimmed, prefabPath: path));
     _store.save(_library);
-    setState(() => _message = 'Saved $path');
+    setState(
+      () => _message = StudioStrings.t('brush_panel.saved_prefab', {
+        'path': path,
+      }),
+    );
   }
 
   @override
@@ -122,7 +131,10 @@ class _BrushPanelState extends State<BrushPanel> {
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(8, 6, 8, 0),
-            child: Text('Brushes', style: theme.textTheme.labelLarge),
+            child: Text(
+              StudioStrings.t('brush_panel.brushes'),
+              style: theme.textTheme.labelLarge,
+            ),
           ),
           Wrap(
             children: [
@@ -156,9 +168,12 @@ class _BrushPanelState extends State<BrushPanel> {
               ),
             ),
           if (_library.brushes.isEmpty)
-            const ListTile(
+            ListTile(
               dense: true,
-              title: Text('No brushes yet.', key: Key('brush-empty')),
+              title: Text(
+                StudioStrings.t('brush_panel.no_brushes_yet'),
+                key: const Key('brush-empty'),
+              ),
             ),
           for (final brush in _library.brushes)
             ListTile(
@@ -175,8 +190,11 @@ class _BrushPanelState extends State<BrushPanel> {
               title: Text(brush.name),
               subtitle: Text(
                 brush is TileBrush
-                    ? '${brush.width}×${brush.height} tiles'
-                    : 'prefab',
+                    ? StudioStrings.t('brush_panel.tile_brush_size', {
+                        'width': brush.width,
+                        'height': brush.height,
+                      })
+                    : StudioStrings.t('brush_panel.prefab'),
               ),
               trailing: KeyedSubtree(
                 key: Key('brush-delete-${brush.name}'),
@@ -249,7 +267,7 @@ class _TextPromptState extends State<_TextPrompt> {
         context.zarvanUi.button(
           variant: ZarvanActionVariant.primary,
           onPressed: () => Navigator.pop(context, _controller.text),
-          child: const Text('OK', key: Key('prompt-ok')),
+          child: Text(StudioStrings.t('common.ok'), key: Key('prompt-ok')),
         ),
       ],
     );

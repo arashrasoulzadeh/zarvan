@@ -14,6 +14,8 @@ import 'package:zarvan_flutter/zarvan_flutter.dart'
         ShaderPostProcessed,
         SpriteAtlas;
 import 'package:flutter/services.dart';
+import 'package:zarvan_studio_api/zarvan_studio_api.dart'
+    show PreviewInputControl;
 import 'package:zarvan_ui/zarvan_ui.dart';
 
 import '../level/level_geometry.dart';
@@ -299,7 +301,7 @@ class _PreviewViewState extends State<PreviewView> with WidgetsBindingObserver {
       child: Column(
         children: [
           _Controls(
-            inputControls: runtime.inputControls,
+            inputControls: preview.runtime.inputControls,
             fitWidth: _fitWidth,
             fitWidthEnabled:
                 preview.runtime.viewportConfig == null &&
@@ -445,12 +447,21 @@ class _Controls extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final controls =
+    final visibleControls =
         inputControls ??
-        const [
-          PreviewInputControl(action: 'left', label: 'Left'),
-          PreviewInputControl(action: 'jump', label: 'Jump'),
-          PreviewInputControl(action: 'right', label: 'Right'),
+        [
+          PreviewInputControl(
+            action: 'left',
+            label: StudioStrings.t('preview_view.control.left'),
+          ),
+          PreviewInputControl(
+            action: 'jump',
+            label: StudioStrings.t('preview_view.control.jump'),
+          ),
+          PreviewInputControl(
+            action: 'right',
+            label: StudioStrings.t('preview_view.control.right'),
+          ),
         ];
     return Padding(
       padding: const EdgeInsets.all(8),
@@ -458,14 +469,14 @@ class _Controls extends StatelessWidget {
         scrollDirection: Axis.horizontal,
         child: Row(
           children: [
-            for (var index = 0; index < controls.length; index++) ...[
+            for (var index = 0; index < visibleControls.length; index++) ...[
               if (index > 0) const SizedBox(width: 8),
               _HoldButton(
-                key: Key('control-${controls[index].action}'),
-                label: controls[index].label,
-                action: controls[index].action,
+                key: Key('control-${visibleControls[index].action}'),
+                label: visibleControls[index].label,
+                action: visibleControls[index].action,
                 onHold: onHold,
-                icon: controls[index].icon,
+                icon: visibleControls[index].icon,
               ),
             ],
             const SizedBox(width: 16),
@@ -477,10 +488,16 @@ class _Controls extends StatelessWidget {
               onChanged: fitWidthEnabled ? onFitChanged : null,
             ),
             const SizedBox(width: 8),
-            Text(hasTextures ? 'Textures' : 'Textures (none declared)'),
+            Text(
+              StudioStrings.t(
+                hasTextures
+                    ? 'preview_view.textures'
+                    : 'preview_view.textures_none_declared',
+              ),
+            ),
             context.zarvanUi.switchControl(
               key: const Key('textures'),
-              label: 'Textures',
+              label: StudioStrings.t('preview_view.textures'),
               value: textures && hasTextures,
               onChanged: hasTextures ? onTexturesChanged : null,
             ),

@@ -23,7 +23,7 @@ class InspectorPanel extends StatefulWidget {
   final VoidCallback onChanged;
 
   /// The project's folder and assets. When both are given, a `sprite` component gets
-  /// a "Pick sprite" button that chooses from the declared atlases.
+  /// a selected-region preview and a picker for declared atlases.
   final String? projectRoot;
   final AssetIndex? assets;
   final double width;
@@ -102,6 +102,29 @@ class _InspectorPanelState extends State<InspectorPanel> {
     if (error == null) widget.onChanged();
   }
 
+  void _setFields(
+    String component,
+    Map<String, Object?> fields, {
+    required String historyLabel,
+  }) {
+    final error = EntityInspector(widget.editor).setFields(
+      component: component,
+      fields: fields,
+      historyLabel: historyLabel,
+    );
+    setState(() {
+      for (final field in fields.keys) {
+        final key = '$component.$field';
+        if (error == null) {
+          _errors.remove(key);
+        } else {
+          _errors[key] = error;
+        }
+      }
+    });
+    if (error == null) widget.onChanged();
+  }
+
   @override
   Widget build(BuildContext context) {
     final components = EntityInspector(widget.editor).components();
@@ -123,14 +146,44 @@ class _InspectorPanelState extends State<InspectorPanel> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    if (widget.editor.selectionCount > 1) ...[
+                      Container(
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: Theme.of(
+                            context,
+                          ).colorScheme.surfaceContainerLow,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(
+                              Icons.select_all,
+                              size: 18,
+                              color: Theme.of(context).colorScheme.primary,
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                StudioStrings.t('inspector.selectionSummary', {
+                                  'count': widget.editor.selectionCount,
+                                }),
+                                style: Theme.of(context).textTheme.bodySmall,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                    ],
                     context.zarvanUi.textField(
                       key: ValueKey(
                         'inspector-entity-name-${identityHashCode(selected)}-${selected.name ?? ''}',
                       ),
                       initialValue: selected.name ?? '',
                       prefixIcon: Icons.layers_outlined,
-                      labelText: 'Entity name',
-                      hintText: 'Unnamed entity',
+                      labelText: StudioStrings.t('inspector.entityName'),
+                      hintText: StudioStrings.t('inspector.unnamedEntity'),
                       onSubmitted: (value) {
                         final name = value.trim();
                         widget.editor.renameEntity(
@@ -147,7 +200,7 @@ class _InspectorPanelState extends State<InspectorPanel> {
                           child: KeyedSubtree(
                             key: const Key('inspector-entity-visible'),
                             child: context.zarvanUi.toggle(
-                              label: 'Visible',
+                              label: StudioStrings.t('inspector.visible'),
                               value: widget.editor.isEntityVisible(selected),
                               onChanged: (value) {
                                 widget.editor.setEntityVisible(selected, value);
@@ -160,7 +213,7 @@ class _InspectorPanelState extends State<InspectorPanel> {
                           child: KeyedSubtree(
                             key: const Key('inspector-entity-locked'),
                             child: context.zarvanUi.toggle(
-                              label: 'Locked',
+                              label: StudioStrings.t('inspector.locked'),
                               value: widget.editor.isEntityLocked(selected),
                               onChanged: (value) {
                                 widget.editor.setEntityLocked(selected, value);
@@ -174,12 +227,15 @@ class _InspectorPanelState extends State<InspectorPanel> {
                     _layerSelector(context, selected),
                     const Divider(height: 16),
                     for (final component in components)
-                      KeyedSubtree(
-                        key: _componentKeys.putIfAbsent(
-                          component.name,
-                          GlobalKey.new,
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 6),
+                        child: KeyedSubtree(
+                          key: _componentKeys.putIfAbsent(
+                            component.name,
+                            GlobalKey.new,
+                          ),
+                          child: _componentSection(component),
                         ),
-                        child: _componentSection(component),
                       ),
                   ],
                 ),
@@ -189,51 +245,80 @@ class _InspectorPanelState extends State<InspectorPanel> {
   }
 
   Widget _layerSelector(BuildContext context, LevelEntity entity) {
+    final selection = widget.editor.selectedEntities.isEmpty
+        ? {entity}
+        : widget.editor.selectedEntities;
     final values = <int>[];
-    for (final entry in entity.components.entries) {
-      final schema = StudioPlugins.schemas[entry.key];
-      final field = schema?.fields
-          .where(
-            (field) => field.name == 'zIndex' && field.type == FieldType.int,
-          )
-          .firstOrNull;
-      if (field == null) continue;
-      final rawZIndex = entry.value['zIndex'];
-      final defaultZIndex = field.defaultValue;
-      values.add(
-        rawZIndex is num
-            ? rawZIndex.toInt()
-            : defaultZIndex is num
-            ? defaultZIndex.toInt()
-            : 0,
-      );
+    var everyEntityHasDrawOrder = true;
+    var hasEditableDrawOrder = false;
+    for (final selected in selection) {
+      final entityValueCount = values.length;
+      for (final entry in selected.components.entries) {
+        final schema = StudioPlugins.schemas[entry.key];
+        final field = schema?.fields
+            .where(
+              (field) => field.name == 'zIndex' && field.type == FieldType.int,
+            )
+            .firstOrNull;
+        if (field == null) continue;
+        if (!widget.editor.isEntityLocked(selected)) {
+          hasEditableDrawOrder = true;
+        }
+        final rawZIndex = entry.value['zIndex'];
+        final defaultZIndex = field.defaultValue;
+        values.add(
+          rawZIndex is num
+              ? rawZIndex.toInt()
+              : defaultZIndex is num
+              ? defaultZIndex.toInt()
+              : 0,
+        );
+      }
+      if (values.length == entityValueCount) everyEntityHasDrawOrder = false;
     }
     final supportsDrawOrder = values.isNotEmpty;
     final current =
-        supportsDrawOrder && values.every((value) => value == values.first)
+        supportsDrawOrder &&
+            everyEntityHasDrawOrder &&
+            values.every((value) => value == values.first)
         ? values.first
         : null;
     final options = <ZarvanOption<int?>>[
       if (supportsDrawOrder && current == null)
-        const ZarvanOption(value: null, label: 'Mixed draw order'),
+        ZarvanOption(
+          value: null,
+          label: StudioStrings.t('inspector.layer.mixed'),
+        ),
       if (current != null && ![-100, 0, 100].contains(current))
-        ZarvanOption(value: current, label: 'Custom · $current'),
-      const ZarvanOption(value: -100, label: 'Background · -100'),
-      const ZarvanOption(value: 0, label: 'World · 0'),
-      const ZarvanOption(value: 100, label: 'Foreground · 100'),
+        ZarvanOption(
+          value: current,
+          label: StudioStrings.t('inspector.layer.custom', {'value': current}),
+        ),
+      ZarvanOption(
+        value: -100,
+        label: StudioStrings.t('inspector.layer.background'),
+      ),
+      ZarvanOption(value: 0, label: StudioStrings.t('inspector.layer.world')),
+      ZarvanOption(
+        value: 100,
+        label: StudioStrings.t('inspector.layer.foreground'),
+      ),
       if (!supportsDrawOrder)
-        const ZarvanOption(value: null, label: 'No render layer'),
+        ZarvanOption(
+          value: null,
+          label: StudioStrings.t('inspector.layer.none'),
+        ),
     ];
     return context.zarvanUi.select<int?>(
       value: current,
-      label: 'Layer',
+      label: StudioStrings.t('inspector.layer.label'),
       options: options,
       onChanged: (value) {
         if (value == null) return;
-        widget.editor.setEntityZIndex(entity, value);
+        widget.editor.setEntitiesZIndex(selection, value);
         widget.onChanged();
       },
-      enabled: supportsDrawOrder,
+      enabled: supportsDrawOrder && hasEditableDrawOrder,
     );
   }
 
@@ -245,9 +330,12 @@ class _InspectorPanelState extends State<InspectorPanel> {
       currentAtlas: component.json['atlasId'] as String?,
       currentRegion: component.json['region'] as String?,
     );
-    if (picked == null) return;
-    _set('sprite', 'atlasId', picked.$1);
-    _set('sprite', 'region', picked.$2);
+    if (picked == null || !mounted) return;
+    _setFields(
+      'sprite',
+      {'atlasId': picked.$1, 'region': picked.$2},
+      historyLabel: StudioStrings.t('inspector.pickSprite'),
+    );
   }
 
   Future<void> _editStructuredField(
@@ -271,42 +359,165 @@ class _InspectorPanelState extends State<InspectorPanel> {
 
   Widget _componentSection(InspectedComponent component) {
     final schema = component.schema;
+    final sectionColor = Theme.of(context).colorScheme.surfaceContainerHigh;
+    final hasSpritePicker =
+        component.name == 'sprite' &&
+        widget.assets != null &&
+        widget.projectRoot != null;
     return ExpansionTile(
       key: Key('component-${component.name}'),
       initiallyExpanded: true,
-      title: Text(component.name),
-      childrenPadding: const EdgeInsets.only(left: 12, right: 12, bottom: 8),
+      tilePadding: const EdgeInsetsDirectional.symmetric(horizontal: 10),
+      title: Text(
+        _displayName(component.name),
+        style: Theme.of(context).textTheme.titleSmall?.copyWith(
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+      backgroundColor: sectionColor,
+      collapsedBackgroundColor: sectionColor,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(7)),
+      collapsedShape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(7),
+      ),
+      childrenPadding: const EdgeInsetsDirectional.fromSTEB(12, 0, 12, 8),
       children: schema == null
           ? [
               Text(
-                'No schema for this component, so it is shown read-only.',
+                StudioStrings.t('inspector.noSchema'),
                 style: Theme.of(context).textTheme.bodySmall,
               ),
               SelectableText(jsonEncode(component.json)),
             ]
           : [
-              if (component.name == 'sprite' &&
-                  widget.assets != null &&
-                  widget.projectRoot != null)
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: KeyedSubtree(
-                    key: const Key('pick-sprite'),
-                    child: context.zarvanUi.button(
-                      variant: ZarvanActionVariant.secondary,
-                      icon: Icons.image_search,
-                      onPressed: () => _pickSprite(component),
-                      child: Text(StudioStrings.t('inspector.pickSprite')),
-                    ),
-                  ),
-                ),
-              ..._componentFieldRows(component),
+              if (hasSpritePicker) _spriteSelectionRow(component),
+              ..._componentFieldRows(
+                component,
+                hiddenFields: hasSpritePicker
+                    ? const {'atlasId', 'region'}
+                    : const {},
+              ),
             ],
     );
   }
 
-  List<Widget> _componentFieldRows(InspectedComponent component) {
-    final fields = component.schema!.fields;
+  Widget _spriteSelectionRow(InspectedComponent component) {
+    final atlasId = component.json['atlasId'] as String?;
+    final region = component.json['region'] as String?;
+    final atlas = widget.assets!.atlases
+        .where((candidate) => candidate.id == atlasId)
+        .firstOrNull;
+    final preview = atlas != null && region != null
+        ? AtlasRegionThumbnail(
+            projectRoot: widget.projectRoot!,
+            atlas: atlas,
+            region: region,
+          )
+        : DecoratedBox(
+            decoration: BoxDecoration(
+              color: Theme.of(context).colorScheme.surfaceContainerHighest,
+              borderRadius: BorderRadius.circular(6),
+            ),
+            child: const SizedBox.square(
+              dimension: 56,
+              child: Icon(Icons.image_outlined, size: 22),
+            ),
+          );
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Row(
+        children: [
+          preview,
+          const SizedBox(width: 8),
+          Expanded(
+            child: KeyedSubtree(
+              key: const Key('pick-sprite'),
+              child: Tooltip(
+                message: [
+                  if (atlasId != null) atlasId,
+                  if (region != null) region,
+                ].join('/'),
+                child: context.zarvanUi.button(
+                  variant: ZarvanActionVariant.secondary,
+                  onPressed: () => _pickSprite(component),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              region ?? StudioStrings.t('inspector.noSprite'),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            if (atlasId != null)
+                              Text(
+                                atlasId,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: Theme.of(context).textTheme.labelSmall,
+                              ),
+                          ],
+                        ),
+                      ),
+                      const Icon(Icons.arrow_drop_down, size: 18),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  String _displayName(String identifier) {
+    final semanticLabel = switch (identifier) {
+      'position' => StudioStrings.t('inspector.component.transform'),
+      'collider' => StudioStrings.t('inspector.component.collision'),
+      _ => null,
+    };
+    if (semanticLabel != null) return semanticLabel;
+    final words = identifier
+        .replaceAllMapped(
+          RegExp(r'([a-z0-9])([A-Z])'),
+          (match) => '${match[1]} ${match[2]}',
+        )
+        .replaceAll(RegExp(r'[_-]+'), ' ')
+        .trim()
+        .split(RegExp(r'\s+'));
+    const acronyms = {
+      'ai': 'AI',
+      'cpu': 'CPU',
+      'fps': 'FPS',
+      'fx': 'FX',
+      'hud': 'HUD',
+      'id': 'ID',
+      'json': 'JSON',
+      'rgba': 'RGBA',
+      'ui': 'UI',
+      'url': 'URL',
+    };
+    return words
+        .map((word) {
+          final acronym = acronyms[word.toLowerCase()];
+          if (acronym != null) return acronym;
+          if (word.isEmpty) return word;
+          return '${word[0].toUpperCase()}${word.substring(1)}';
+        })
+        .join(' ');
+  }
+
+  List<Widget> _componentFieldRows(
+    InspectedComponent component, {
+    Set<String> hiddenFields = const {},
+  }) {
+    final fields = component.schema!.fields
+        .where((field) => !hiddenFields.contains(field.name))
+        .toList();
     final rows = <Widget>[];
     var index = 0;
     while (index < fields.length) {
@@ -357,8 +568,13 @@ class _InspectorPanelState extends State<InspectorPanel> {
 
   Widget _fieldRow(InspectedComponent component, FieldSchema field) {
     final key = '${component.name}.${field.name}';
-    final current = component.json[field.name] ?? field.defaultValue;
+    final hasStoredValue = component.json.containsKey(field.name);
+    final current = hasStoredValue
+        ? component.json[field.name]
+        : field.defaultValue;
+    final optionalValueIsEmpty = field.optional && current == null;
     final error = _errors[key];
+    final constraintHint = _constraintHint(field);
     final custom = StudioPlugins.fieldEditorFor(component.name, field.name);
     final Widget control = custom != null
         ? custom(
@@ -367,13 +583,23 @@ class _InspectorPanelState extends State<InspectorPanel> {
               component: component.name,
               field: field,
               value: current,
+              hasStoredValue: hasStoredValue,
               set: (v) => _set(component.name, field.name, v),
             ),
+          )
+        : optionalValueIsEmpty
+        ? Text(
+            StudioStrings.t(
+              hasStoredValue
+                  ? 'inspector.nullValue'
+                  : 'inspector.unsetValue',
+            ),
+            overflow: TextOverflow.ellipsis,
           )
         : switch (field.type) {
             FieldType.bool => context.zarvanUi.switchControl(
               key: Key('field-$key'),
-              label: field.name,
+              label: _displayName(field.name),
               value: current == true,
               onChanged: (v) => _set(component.name, field.name, v),
             ),
@@ -400,11 +626,17 @@ class _InspectorPanelState extends State<InspectorPanel> {
                     _editStructuredField(component, field, current),
                 icon: Icons.data_object,
                 child: Text(
-                  'Edit ${current is List
-                      ? '${current.length} items'
-                      : current is Map
-                      ? '${current.length} keys'
-                      : 'JSON'}',
+                  StudioStrings.t('inspector.editStructured', {
+                    'summary': current is List
+                        ? StudioStrings.t('inspector.itemCount', {
+                            'count': current.length,
+                          })
+                        : current is Map
+                        ? StudioStrings.t('inspector.keyCount', {
+                            'count': current.length,
+                          })
+                        : StudioStrings.t('inspector.json'),
+                  }),
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
@@ -424,6 +656,22 @@ class _InspectorPanelState extends State<InspectorPanel> {
             ),
           };
 
+    final optionalAction = field.optional
+        ? context.zarvanUi.iconButton(
+            icon: optionalValueIsEmpty ? Icons.edit_outlined : Icons.clear,
+            tooltip: StudioStrings.t(
+              optionalValueIsEmpty
+                  ? 'inspector.setOptionalValue'
+                  : 'inspector.clearOptionalValue',
+            ),
+            onPressed: () => _set(
+              component.name,
+              _displayName(field.name),
+              optionalValueIsEmpty ? _newValueForSchema(field) : null,
+            ),
+          )
+        : null;
+
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
       child: Column(
@@ -431,10 +679,21 @@ class _InspectorPanelState extends State<InspectorPanel> {
         children: [
           Row(
             children: [
-              Expanded(child: Text(field.name)),
+              Expanded(child: Text(_displayName(field.name))),
               Flexible(child: control),
+              if (optionalAction != null) optionalAction,
             ],
           ),
+          if (constraintHint != null)
+            Padding(
+              padding: const EdgeInsetsDirectional.only(start: 4, top: 2),
+              child: Text(
+                constraintHint,
+                style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ),
           if (error != null)
             Text(
               error,
@@ -447,6 +706,45 @@ class _InspectorPanelState extends State<InspectorPanel> {
         ],
       ),
     );
+  }
+
+  String? _constraintHint(FieldSchema field) {
+    if (field.type == FieldType.list) {
+      final minimum = field.minItems;
+      final maximum = field.maxItems;
+      if (minimum != null && maximum != null) {
+        return StudioStrings.t('inspector.itemsRange', {
+          'min': minimum,
+          'max': maximum,
+        });
+      }
+      if (minimum != null) {
+        return StudioStrings.t('inspector.itemsMinimum', {'count': minimum});
+      }
+      if (maximum != null) {
+        return StudioStrings.t('inspector.itemsMaximum', {'count': maximum});
+      }
+      return null;
+    }
+
+    if (field.type != FieldType.int && field.type != FieldType.double) {
+      return null;
+    }
+    final minimum = field.min;
+    final maximum = field.max;
+    if (minimum != null && maximum != null) {
+      return StudioStrings.t('inspector.valueRange', {
+        'min': minimum,
+        'max': maximum,
+      });
+    }
+    if (minimum != null) {
+      return StudioStrings.t('inspector.valueMinimum', {'value': minimum});
+    }
+    if (maximum != null) {
+      return StudioStrings.t('inspector.valueMaximum', {'value': maximum});
+    }
+    return null;
   }
 
   /// The text a text field starts with: vectors as "x, y", everything else as
@@ -480,6 +778,15 @@ class _StructuredFieldDialogState extends State<_StructuredFieldDialog> {
   String? _error;
 
   bool get _isObject => widget.field.type == FieldType.object;
+  bool get _canAddItem =>
+      _isObject ||
+      widget.field.maxItems == null ||
+      _items.length < widget.field.maxItems!;
+
+  bool get _canRemoveItem =>
+      _isObject ||
+      widget.field.minItems == null ||
+      _items.length > widget.field.minItems!;
 
   @override
   void initState() {
@@ -526,17 +833,21 @@ class _StructuredFieldDialogState extends State<_StructuredFieldDialog> {
     super.dispose();
   }
 
-  void _addItem() => setState(() {
-    _items.add(
-      _StructuredJsonValue(
-        _newValueForSchema(widget.field.items),
-        schema: widget.field.items,
-      ),
-    );
-    _error = null;
-  });
+  void _addItem() {
+    if (!_canAddItem) return;
+    setState(() {
+      _items.add(
+        _StructuredJsonValue(
+          _newValueForSchema(widget.field.items),
+          schema: widget.field.items,
+        ),
+      );
+      _error = null;
+    });
+  }
 
   void _removeItem(int index) {
+    if (!_canRemoveItem) return;
     setState(() {
       _items.removeAt(index).dispose();
       _error = null;
@@ -590,16 +901,25 @@ class _StructuredFieldDialogState extends State<_StructuredFieldDialog> {
         for (final entry in _entries) {
           final name = entry.name.text.trim();
           if (name.isEmpty) {
-            throw const FormatException('Property names cannot be empty.');
+            throw FormatException(
+              StudioStrings.t('inspector.emptyPropertyName'),
+            );
           }
           if (object.containsKey(name)) {
-            throw FormatException('Property "$name" is repeated.');
+            throw FormatException(
+              StudioStrings.t('inspector.duplicateProperty', {'name': name}),
+            );
           }
           final schema = _schemaForProperty(name);
           try {
             object[name] = _decodeValue(entry.value, schema);
           } on FormatException catch (error) {
-            throw FormatException('Property "$name": ${error.message}');
+            throw FormatException(
+              StudioStrings.t('inspector.propertyError', {
+                'name': name,
+                'error': error.message,
+              }),
+            );
           }
         }
         value = object;
@@ -625,7 +945,12 @@ class _StructuredFieldDialogState extends State<_StructuredFieldDialog> {
     try {
       return _decodeValue(_items[index], widget.field.items);
     } on FormatException catch (error) {
-      throw FormatException('Item ${index + 1}: ${error.message}');
+      throw FormatException(
+        StudioStrings.t('inspector.itemError', {
+          'index': index + 1,
+          'error': error.message,
+        }),
+      );
     }
   }
 
@@ -714,13 +1039,17 @@ class _StructuredFieldDialogState extends State<_StructuredFieldDialog> {
       case FieldType.int:
         final parsed = int.tryParse(value.controller.text.trim());
         if (parsed == null) {
-          throw FormatException('${schema.name} must be a whole number.');
+          throw FormatException(
+            StudioStrings.t('inspector.mustWholeNumber', {'name': schema.name}),
+          );
         }
         return parsed;
       case FieldType.double:
         final parsed = double.tryParse(value.controller.text.trim());
         if (parsed == null) {
-          throw FormatException('${schema.name} must be a number.');
+          throw FormatException(
+            StudioStrings.t('inspector.mustBeNumber', {'name': schema.name}),
+          );
         }
         return parsed;
       case FieldType.vector2:
@@ -741,28 +1070,47 @@ class _StructuredFieldDialogState extends State<_StructuredFieldDialog> {
   @override
   Widget build(BuildContext context) {
     final count = _isObject ? _entries.length : _items.length;
-    final noun = _isObject ? 'properties' : 'items';
     final id = '${widget.component}.${widget.field.name}';
     return AlertDialog(
-      title: Text('Edit ${widget.component}.${widget.field.name}'),
+      title: Text(
+        StudioStrings.t('inspector.editFieldTitle', {
+          'component': widget.component,
+          'field': widget.field.name,
+        }),
+      ),
       content: SizedBox(
         width: 560,
         height: 400,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text('$count $noun · nested fields use their declared schema'),
+            Text(
+              StudioStrings.t('inspector.structuredCount', {
+                'count': count,
+                'kind': StudioStrings.t(
+                  _isObject
+                      ? 'inspector.propertyCountLabel'
+                      : 'inspector.itemCountLabel',
+                ),
+              }),
+            ),
             const SizedBox(height: 8),
             Expanded(child: _isObject ? _objectList() : _arrayList()),
             Align(
-              alignment: Alignment.centerLeft,
+              alignment: AlignmentDirectional.centerStart,
               child: KeyedSubtree(
                 key: Key('structured-add-$id'),
                 child: context.zarvanUi.button(
                   variant: ZarvanActionVariant.secondary,
-                  onPressed: _isObject ? _addEntry : _addItem,
+                  onPressed: _canAddItem
+                      ? (_isObject ? _addEntry : _addItem)
+                      : null,
                   icon: Icons.add,
-                  child: Text(_isObject ? 'Add property' : 'Add item'),
+                  child: Text(
+                    StudioStrings.t(
+                      _isObject ? 'inspector.addProperty' : 'inspector.addItem',
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -781,14 +1129,14 @@ class _StructuredFieldDialogState extends State<_StructuredFieldDialog> {
         context.zarvanUi.button(
           variant: ZarvanActionVariant.quiet,
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Cancel'),
+          child: Text(StudioStrings.t('common.cancel')),
         ),
         KeyedSubtree(
           key: Key('apply-structured-$id'),
           child: context.zarvanUi.button(
             variant: ZarvanActionVariant.primary,
             onPressed: _apply,
-            child: const Text('Apply'),
+            child: Text(StudioStrings.t('common.apply')),
           ),
         ),
       ],
@@ -796,7 +1144,7 @@ class _StructuredFieldDialogState extends State<_StructuredFieldDialog> {
   }
 
   Widget _arrayList() => _items.isEmpty
-      ? const Center(child: Text('No items yet. Add an item to begin.'))
+      ? Center(child: Text(StudioStrings.t('inspector.noItems')))
       : ListView.separated(
           key: const Key('structured-list-items'),
           itemCount: _items.length,
@@ -809,12 +1157,12 @@ class _StructuredFieldDialogState extends State<_StructuredFieldDialog> {
                 children: [
                   context.zarvanUi.iconButton(
                     icon: Icons.keyboard_arrow_up,
-                    tooltip: 'Move item up',
+                    tooltip: StudioStrings.t('inspector.moveItemUp'),
                     onPressed: index == 0 ? null : () => _moveItem(index, -1),
                   ),
                   context.zarvanUi.iconButton(
                     icon: Icons.keyboard_arrow_down,
-                    tooltip: 'Move item down',
+                    tooltip: StudioStrings.t('inspector.moveItemDown'),
                     onPressed: index == _items.length - 1
                         ? null
                         : () => _moveItem(index, 1),
@@ -829,21 +1177,23 @@ class _StructuredFieldDialogState extends State<_StructuredFieldDialog> {
                 child: _valueEditor(
                   _items[index],
                   Key('structured-item-$index'),
-                  'Item ${index + 1}',
+                  StudioStrings.t('inspector.itemIndex', {'index': index + 1}),
                   schema: widget.field.items,
                 ),
               ),
               context.zarvanUi.iconButton(
                 icon: Icons.delete_outline,
-                tooltip: 'Remove item ${index + 1}',
-                onPressed: () => _removeItem(index),
+                tooltip: StudioStrings.t('inspector.removeItem', {
+                  'index': index + 1,
+                }),
+                onPressed: _canRemoveItem ? () => _removeItem(index) : null,
               ),
             ],
           ),
         );
 
   Widget _objectList() => _entries.isEmpty
-      ? const Center(child: Text('No properties yet. Add a property to begin.'))
+      ? Center(child: Text(StudioStrings.t('inspector.noProperties')))
       : ListView.separated(
           key: const Key('structured-object-properties'),
           itemCount: _entries.length,
@@ -858,14 +1208,14 @@ class _StructuredFieldDialogState extends State<_StructuredFieldDialog> {
                   width: 150,
                   child: widget.field.properties != null && schema != null
                       ? Align(
-                          alignment: Alignment.centerLeft,
+                          alignment: AlignmentDirectional.centerStart,
                           child: Text(entry.name.text),
                         )
                       : context.zarvanUi.textField(
                           key: Key('structured-key-$index'),
                           controller: entry.name,
                           hintText: '',
-                          labelText: 'Property',
+                          labelText: StudioStrings.t('inspector.property'),
                           onChanged: (_) => setState(() => _error = null),
                         ),
                 ),
@@ -884,7 +1234,9 @@ class _StructuredFieldDialogState extends State<_StructuredFieldDialog> {
                 ),
                 context.zarvanUi.iconButton(
                   icon: Icons.delete_outline,
-                  tooltip: 'Remove property ${entry.name.text}',
+                  tooltip: StudioStrings.t('inspector.removeProperty', {
+                    'name': entry.name.text,
+                  }),
                   onPressed: () => _removeEntry(index),
                 ),
               ],
@@ -899,7 +1251,7 @@ class _StructuredFieldDialogState extends State<_StructuredFieldDialog> {
       value: value.kind,
       options: [
         for (final kind in _StructuredJsonKind.values)
-          ZarvanOption(value: kind, label: kind.label),
+          ZarvanOption(value: kind, label: _kindLabel(context, kind)),
       ],
       onChanged: (kind) {
         if (kind == null) return;
@@ -910,6 +1262,16 @@ class _StructuredFieldDialogState extends State<_StructuredFieldDialog> {
       },
     ),
   );
+
+  String _kindLabel(BuildContext context, _StructuredJsonKind kind) =>
+      StudioStrings.t(switch (kind) {
+        _StructuredJsonKind.nullValue => 'inspector.kind.null',
+        _StructuredJsonKind.boolean => 'inspector.kind.boolean',
+        _StructuredJsonKind.number => 'inspector.kind.number',
+        _StructuredJsonKind.string => 'inspector.kind.string',
+        _StructuredJsonKind.array => 'inspector.kind.list',
+        _StructuredJsonKind.object => 'inspector.kind.object',
+      });
 
   Widget _valueEditor(
     _StructuredJsonValue value,
@@ -925,7 +1287,7 @@ class _StructuredFieldDialogState extends State<_StructuredFieldDialog> {
             value.setValue(_newValueForSchema(schema), schema: schema);
             _error = null;
           }),
-          child: const Text('Set value'),
+          child: Text(StudioStrings.t('inspector.setValue')),
         );
       }
       return switch (schema.type) {
@@ -964,7 +1326,7 @@ class _StructuredFieldDialogState extends State<_StructuredFieldDialog> {
             variant: ZarvanActionVariant.secondary,
             onPressed: () => _editNestedValue(value, schema, label),
             icon: Icons.account_tree_outlined,
-            child: Text(_structuredSummary(value, schema)),
+            child: Text(_structuredSummary(context, value, schema)),
           ),
         ),
         _ => context.zarvanUi.textField(
@@ -987,12 +1349,16 @@ class _StructuredFieldDialogState extends State<_StructuredFieldDialog> {
     }
     return switch (value.kind) {
       _StructuredJsonKind.nullValue => const Align(
-        alignment: Alignment.centerLeft,
+        alignment: AlignmentDirectional.centerStart,
         child: Text('null'),
       ),
       _StructuredJsonKind.boolean => Row(
         children: [
-          Text(value.booleanValue ? 'true' : 'false'),
+          Text(
+            StudioStrings.t(
+              value.booleanValue ? 'common.booleanTrue' : 'common.booleanFalse',
+            ),
+          ),
           context.zarvanUi.switchControl(
             key: key,
             label: label,
@@ -1031,7 +1397,7 @@ class _StructuredFieldDialogState extends State<_StructuredFieldDialog> {
         decoration: InputDecoration(
           isDense: true,
           border: const OutlineInputBorder(),
-          labelText: '$label · JSON',
+          labelText: StudioStrings.t('inspector.jsonLabel', {'label': label}),
           alignLabelWithHint: true,
         ),
         onChanged: (_) => setState(() => _error = null),
@@ -1039,29 +1405,31 @@ class _StructuredFieldDialogState extends State<_StructuredFieldDialog> {
     };
   }
 
-  String _structuredSummary(_StructuredJsonValue value, FieldSchema schema) {
+  String _structuredSummary(
+    BuildContext context,
+    _StructuredJsonValue value,
+    FieldSchema schema,
+  ) {
     try {
       final result = _decodeValue(value, schema);
-      if (result is List) return 'Edit ${result.length} items';
-      if (result is Map) return 'Edit ${result.length} fields';
+      if (result is List) {
+        return StudioStrings.t('inspector.editItemCount', {
+          'count': result.length,
+        });
+      }
+      if (result is Map) {
+        return StudioStrings.t('inspector.editFieldCount', {
+          'count': result.length,
+        });
+      }
     } on FormatException {
-      return 'Fix structure';
+      return StudioStrings.t('inspector.fixStructure');
     }
-    return 'Edit structure';
+    return StudioStrings.t('inspector.editStructure');
   }
 }
 
-enum _StructuredJsonKind {
-  nullValue('Null'),
-  boolean('Boolean'),
-  number('Number'),
-  string('String'),
-  array('List'),
-  object('Object');
-
-  const _StructuredJsonKind(this.label);
-  final String label;
-}
+enum _StructuredJsonKind { nullValue, boolean, number, string, array, object }
 
 Object? _newValueForSchema(FieldSchema? schema) {
   if (schema == null) return null;
@@ -1175,7 +1543,9 @@ class _StructuredJsonValue {
 
   num _decodeNumber() {
     final value = num.tryParse(controller.text.trim());
-    if (value == null) throw const FormatException('Value must be a number.');
+    if (value == null) {
+      throw FormatException(StudioStrings.t('inspector.valueMustBeNumber'));
+    }
     return value;
   }
 
@@ -1184,7 +1554,11 @@ class _StructuredJsonValue {
     if (isArray && value is List) return value;
     if (!isArray && value is Map) return Map<String, Object?>.from(value);
     throw FormatException(
-      isArray ? 'Value must be a JSON list.' : 'Value must be a JSON object.',
+      StudioStrings.t(
+        isArray
+            ? 'inspector.valueMustBeJsonList'
+            : 'inspector.valueMustBeJsonObject',
+      ),
     );
   }
 
@@ -1228,6 +1602,17 @@ class _TextFieldRowState extends State<_TextFieldRow> {
   late final TextEditingController _controller = TextEditingController(
     text: widget.initialText,
   );
+
+  @override
+  void didUpdateWidget(covariant _TextFieldRow oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.initialText != widget.initialText) {
+      _controller.value = TextEditingValue(
+        text: widget.initialText,
+        selection: TextSelection.collapsed(offset: widget.initialText.length),
+      );
+    }
+  }
 
   @override
   void dispose() {

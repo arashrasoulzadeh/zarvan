@@ -25,7 +25,7 @@ class AssetBrowserPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     final sections = <(String, List<Widget>)>[
       (
-        'Sprite sheets',
+        'assets.section.spriteSheets',
         [
           for (final a in index.atlases)
             ListTile(
@@ -34,17 +34,22 @@ class AssetBrowserPanel extends StatelessWidget {
               leading: const Icon(Icons.grid_view, size: 18),
               title: Text(a.id),
               subtitle: Text(
-                '${a.regions.length} sprites${a.declared ? '' : ' · not declared'}',
+                StudioStrings.t(
+                  a.declared
+                      ? 'assets.atlasSummary'
+                      : 'assets.atlasUndeclaredSummary',
+                  {'count': a.regions.length},
+                ),
                 overflow: TextOverflow.ellipsis,
               ),
               onTap: () => onOpenAtlas(a),
             ),
         ],
       ),
-      ('Images', _files(index.images, Icons.image_outlined)),
-      ('Audio', _files(index.audio, Icons.audiotrack_outlined)),
-      ('Data', _files(index.data, Icons.data_object)),
-      ('Prefabs', _files(index.prefabs, Icons.widgets_outlined)),
+      ('assets.section.images', _files(index.images, Icons.image_outlined)),
+      ('assets.section.audio', _files(index.audio, Icons.audiotrack_outlined)),
+      ('assets.section.data', _files(index.data, Icons.data_object)),
+      ('assets.section.prefabs', _files(index.prefabs, Icons.widgets_outlined)),
     ];
     final total = sections.fold<int>(0, (n, s) => n + s.$2.length);
     return Column(
@@ -53,7 +58,9 @@ class AssetBrowserPanel extends StatelessWidget {
         ListTile(
           dense: true,
           title: Text(
-            total == 0 ? 'No assets yet' : 'Assets ($total)',
+            total == 0
+                ? StudioStrings.t('assets.empty')
+                : StudioStrings.t('assets.total', {'count': total}),
             key: const Key('asset-summary'),
           ),
           trailing: KeyedSubtree(
@@ -73,7 +80,7 @@ class AssetBrowserPanel extends StatelessWidget {
                   Padding(
                     padding: const EdgeInsets.fromLTRB(12, 8, 12, 2),
                     child: Text(
-                      title,
+                      StudioStrings.t(title),
                       style: Theme.of(context).textTheme.labelLarge,
                     ),
                   ),

@@ -38,6 +38,7 @@ class AtlasView extends StatefulWidget {
 class _AtlasViewState extends State<AtlasView> {
   SpriteAtlas? _sheet;
   String? _error;
+  int _loadRequest = 0;
 
   @override
   void initState() {
@@ -48,8 +49,11 @@ class _AtlasViewState extends State<AtlasView> {
   @override
   void didUpdateWidget(AtlasView old) {
     super.didUpdateWidget(old);
-    if (old.atlas.image != widget.atlas.image ||
+    if (old.projectRoot != widget.projectRoot ||
+        old.atlas.image != widget.atlas.image ||
         old.atlas.manifest != widget.atlas.manifest) {
+      _loadRequest++;
+      _sheet?.image.dispose();
       _sheet = null;
       _error = null;
       _load();
@@ -57,30 +61,48 @@ class _AtlasViewState extends State<AtlasView> {
   }
 
   Future<void> _load() async {
+    final request = ++_loadRequest;
+    ui.Image? decodedImage;
     try {
-      final bytes = File(
-        p.join(widget.projectRoot, widget.atlas.image),
-      ).readAsBytesSync();
-      final codec = await ui.instantiateImageCodec(bytes);
-      final frame = await codec.getNextFrame();
+      final imagePath = p.join(widget.projectRoot, widget.atlas.image);
+      final manifestPath = p.join(widget.projectRoot, widget.atlas.manifest);
+      final bytes = await File(imagePath).readAsBytes();
       final manifest =
-          jsonDecode(
-                File(
-                  p.join(widget.projectRoot, widget.atlas.manifest),
-                ).readAsStringSync(),
-              )
+          jsonDecode(await File(manifestPath).readAsString())
               as Map<String, dynamic>;
-      if (!mounted) return;
-      setState(() => _sheet = SpriteAtlas.fromManifest(frame.image, manifest));
+      final codec = await ui.instantiateImageCodec(bytes);
+      final frame = await (() async {
+        try {
+          return await codec.getNextFrame();
+        } finally {
+          codec.dispose();
+        }
+      })();
+      final image = frame.image;
+      decodedImage = image;
+      final sheet = SpriteAtlas.fromManifest(image, manifest);
+      if (!mounted || request != _loadRequest) {
+        sheet.image.dispose();
+        return;
+      }
+      setState(() => _sheet = sheet);
+      decodedImage = null;
     } on Object catch (e) {
-      if (mounted) {
-        setState(() => _error = 'Could not read ${widget.atlas.image}: $e');
+      decodedImage?.dispose();
+      if (mounted && request == _loadRequest) {
+        setState(
+          () => _error = StudioStrings.t('atlas_view.readFailed', {
+            'path': widget.atlas.image,
+            'error': e,
+          }),
+        );
       }
     }
   }
 
   @override
   void dispose() {
+    _loadRequest++;
     _sheet?.image.dispose();
     super.dispose();
   }
@@ -89,13 +111,28 @@ class _AtlasViewState extends State<AtlasView> {
   Widget build(BuildContext context) {
     final sheet = _sheet;
     if (_error != null) {
-      return Center(key: const Key('atlas-error'), child: Text(_error!));
+      return Center(
+        key: const Key('atlas-error'),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(16),
+          child: SelectableText(_error!, textAlign: TextAlign.center),
+        ),
+      );
     }
     if (sheet == null) return const Center(child: CircularProgressIndicator());
     final theme = Theme.of(context);
     final names = widget.atlas.regions
         .where(sheet.regions.containsKey)
         .toList();
+    if (names.isEmpty) {
+      return Center(
+        key: const Key('atlas-empty'),
+        child: Text(
+          StudioStrings.t('atlas_view.noSprites'),
+          textAlign: TextAlign.center,
+        ),
+      );
+    }
     return SingleChildScrollView(
       key: const Key('atlas-grid'),
       padding: const EdgeInsets.all(8),
@@ -145,6 +182,128 @@ class _AtlasViewState extends State<AtlasView> {
               ),
             ),
         ],
+      ),
+    );
+  }
+}
+
+/// A compact crop of one declared atlas region for asset-aware inspector rows.
+class AtlasRegionThumbnail extends StatefulWidget {
+  const AtlasRegionThumbnail({
+    super.key,
+    required this.projectRoot,
+    required this.atlas,
+    required this.region,
+    this.size = 56,
+  });
+
+  final String projectRoot;
+  final AtlasInfo atlas;
+  final String region;
+  final double size;
+
+  @override
+  State<AtlasRegionThumbnail> createState() => _AtlasRegionThumbnailState();
+}
+
+class _AtlasRegionThumbnailState extends State<AtlasRegionThumbnail> {
+  SpriteAtlas? _sheet;
+  Rect? _region;
+  int _loadRequest = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void didUpdateWidget(covariant AtlasRegionThumbnail oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final atlasChanged = oldWidget.projectRoot != widget.projectRoot ||
+        oldWidget.atlas.image != widget.atlas.image ||
+        oldWidget.atlas.manifest != widget.atlas.manifest;
+    if (atlasChanged) {
+      _sheet?.image.dispose();
+      _sheet = null;
+      _region = null;
+      _load();
+    } else if (oldWidget.region != widget.region) {
+      setState(() => _region = _sheet?.regions[widget.region]);
+    }
+  }
+
+  Future<void> _load() async {
+    final request = ++_loadRequest;
+    try {
+      final imagePath = p.join(widget.projectRoot, widget.atlas.image);
+      final manifestPath = p.join(widget.projectRoot, widget.atlas.manifest);
+      final bytes = await File(imagePath).readAsBytes();
+      final manifest =
+          jsonDecode(await File(manifestPath).readAsString())
+              as Map<String, dynamic>;
+      final codec = await ui.instantiateImageCodec(bytes);
+      final frame = await (() async {
+        try {
+          return await codec.getNextFrame();
+        } finally {
+          codec.dispose();
+        }
+      })();
+      final image = frame.image;
+      late final SpriteAtlas sheet;
+      try {
+        sheet = SpriteAtlas.fromManifest(image, manifest);
+      } on Object {
+        image.dispose();
+        rethrow;
+      }
+      if (!mounted || request != _loadRequest) {
+        sheet.image.dispose();
+        return;
+      }
+      setState(() {
+        _sheet = sheet;
+        _region = sheet.regions[widget.region];
+      });
+    } on Object {
+      if (mounted && request == _loadRequest) {
+        setState(() {
+          _sheet = null;
+          _region = null;
+        });
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _loadRequest++;
+    _sheet?.image.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final sheet = _sheet;
+    final region = _region;
+    final size = widget.size;
+    return SizedBox.square(
+      dimension: size,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: Theme.of(context).colorScheme.surfaceContainerHighest,
+          borderRadius: BorderRadius.circular(6),
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(6),
+          child: sheet == null || region == null
+              ? const Center(child: Icon(Icons.image_outlined, size: 22))
+              : CustomPaint(
+                  painter: _SpritePainter(sheet.image, region),
+                  child: const SizedBox.expand(),
+                ),
+        ),
       ),
     );
   }
@@ -237,11 +396,10 @@ class _SpritePickerDialogState extends State<_SpritePickerDialog> {
         width: 520,
         height: 420,
         child: atlas == null
-            ? const Center(
+            ? Center(
                 key: Key('picker-empty'),
                 child: Text(
-                  'No atlases are declared. Add them to assets/studio_atlases.json '
-                  'to pick sprites here.',
+                  StudioStrings.t('atlas_view.noAtlases'),
                   textAlign: TextAlign.center,
                 ),
               )

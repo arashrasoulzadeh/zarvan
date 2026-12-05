@@ -63,7 +63,7 @@ class ClipEventTimeline extends StatelessWidget {
                   ? frameEvents[i]
                   : const <Map<String, dynamic>>[];
               return Padding(
-                padding: const EdgeInsets.only(right: 6),
+                padding: const EdgeInsetsDirectional.only(end: 6),
                 child: Material(
                   color: selected
                       ? theme.colorScheme.primaryContainer
@@ -191,7 +191,7 @@ class _EventLane extends StatelessWidget {
                       children: [
                         for (var e = 0; e < events.length; e++)
                           Padding(
-                            padding: const EdgeInsets.only(right: 3),
+                            padding: const EdgeInsetsDirectional.only(end: 3),
                             child: Tooltip(
                               message: '${events[e]['type']}',
                               child: Container(

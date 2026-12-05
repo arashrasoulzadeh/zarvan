@@ -4,6 +4,8 @@ import 'package:zarvan_core/zarvan_core.dart';
 import 'package:flutter/material.dart';
 import 'package:zarvan_ui/zarvan_ui.dart';
 
+import '../prefs/strings.dart';
+
 /// The differences between two levels as a list a designer can read: entities added (green), removed (red) and
 /// per-field changes to components, with the old and new value side by side. The data comes from the engine's
 /// own [diffLevels], the same comparison `zarvan studio diff` prints.
@@ -12,14 +14,20 @@ class LevelDiffView extends StatelessWidget {
 
   final LevelDiff diff;
 
-  static String _name(LevelEntity e) =>
-      e.name ?? '(unnamed ${e.components.keys.join(', ')})';
+  static String _name(BuildContext context, LevelEntity e) =>
+      e.name ??
+      StudioStrings.t('diff.unnamedEntity', {
+        'components': e.components.keys.join(', '),
+      });
 
   @override
   Widget build(BuildContext context) {
     if (diff.isEmpty) {
-      return const Center(
-        child: Text('No differences.', key: Key('diff-empty')),
+      return Center(
+        child: Text(
+          StudioStrings.t('diff.noDifferences'),
+          key: const Key('diff-empty'),
+        ),
       );
     }
     final scheme = Theme.of(context).colorScheme;
@@ -41,17 +49,17 @@ class LevelDiffView extends StatelessWidget {
       children: [
         for (final e in diff.added)
           line(
-            Key('diff-added-${_name(e)}'),
+            Key('diff-added-${_name(context, e)}'),
             Icons.add_circle_outline,
             Colors.green,
-            'Added ${_name(e)}',
+            StudioStrings.t('diff.addedEntity', {'name': _name(context, e)}),
           ),
         for (final e in diff.removed)
           line(
-            Key('diff-removed-${_name(e)}'),
+            Key('diff-removed-${_name(context, e)}'),
             Icons.remove_circle_outline,
             scheme.error,
-            'Removed ${_name(e)}',
+            StudioStrings.t('diff.removedEntity', {'name': _name(context, e)}),
           ),
         for (final c in diff.changed)
           for (final comp in c.components)
@@ -60,14 +68,21 @@ class LevelDiffView extends StatelessWidget {
                 Key('diff-comp-added-${c.name}.${comp.component}'),
                 Icons.add_circle_outline,
                 Colors.green,
-                '${c.name}: added ${comp.component} ${jsonEncode(comp.after)}',
+                StudioStrings.t('diff.addedComponent', {
+                  'entity': c.name,
+                  'component': comp.component,
+                  'value': jsonEncode(comp.after),
+                }),
               )
             else if (comp.isRemoved)
               line(
                 Key('diff-comp-removed-${c.name}.${comp.component}'),
                 Icons.remove_circle_outline,
                 scheme.error,
-                '${c.name}: removed ${comp.component}',
+                StudioStrings.t('diff.removedComponent', {
+                  'entity': c.name,
+                  'component': comp.component,
+                }),
               )
             else
               for (final f in comp.fields)
@@ -75,7 +90,13 @@ class LevelDiffView extends StatelessWidget {
                   Key('diff-field-${c.name}.${comp.component}.$f'),
                   Icons.edit_outlined,
                   scheme.primary,
-                  '${c.name}.${comp.component}.$f: ${jsonEncode(comp.before![f])} → ${jsonEncode(comp.after![f])}',
+                  StudioStrings.t('diff.changedField', {
+                    'entity': c.name,
+                    'component': comp.component,
+                    'field': f,
+                    'before': jsonEncode(comp.before![f]),
+                    'after': jsonEncode(comp.after![f]),
+                  }),
                 ),
       ],
     );
@@ -91,7 +112,7 @@ Future<void> showLevelChanges(
   context: context,
   builder: (context) => AlertDialog(
     key: const Key('changes-dialog'),
-    title: const Text('Unsaved changes'),
+    title: Text(StudioStrings.t('diff.unsavedChanges')),
     content: SizedBox(
       width: 520,
       height: 320,
@@ -101,7 +122,7 @@ Future<void> showLevelChanges(
       context.zarvanUi.button(
         variant: ZarvanActionVariant.quiet,
         onPressed: () => Navigator.of(context).pop(),
-        child: const Text('Close'),
+        child: Text(StudioStrings.t('common.close')),
       ),
     ],
   ),

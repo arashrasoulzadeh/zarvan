@@ -1,5 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
+import 'dart:math' as math;
 
 import 'package:zarvan_core/zarvan_core.dart';
 import 'package:zarvan_core/zarvan_core_io.dart'
@@ -7,6 +9,8 @@ import 'package:zarvan_core/zarvan_core_io.dart'
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/gestures.dart'
+    show PointerDeviceKind, PointerScrollEvent, PointerSignalEvent;
 import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
 import 'package:zarvan_ui/zarvan_ui.dart';
@@ -28,6 +32,7 @@ import 'level_canvas.dart';
 import 'level_saver.dart';
 import 'level_editor.dart';
 import 'scene_panel.dart';
+import '../prefs/shortcuts.dart';
 import '../prefs/strings.dart';
 import '../studio_component_scope.dart';
 
@@ -84,6 +89,9 @@ class LevelScreen extends StatefulWidget {
   final VoidCallback? onToggleProjectTree;
   final bool projectTreeShown;
 
+  /// Whether this level view owns the workspace chrome and should show the brand.
+  final bool showBrand;
+
   /// Increments for each focus request, including repeated requests for the same entity.
   final int focusRequest;
 
@@ -110,6 +118,7 @@ class LevelScreen extends StatefulWidget {
     this.onReturnToExplorer,
     this.onToggleProjectTree,
     this.projectTreeShown = false,
+    this.showBrand = true,
     this.focusRequest = 0,
   });
 
@@ -120,16 +129,23 @@ class LevelScreen extends StatefulWidget {
 class _LevelScreenState extends State<LevelScreen> {
   static const _maxPlayTestOutputChars = 500000;
   static const _inspectorDrawerBreakpoint = 900.0;
+  static const _inlineToolbarBreakpoint = 1500.0;
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   LevelEditor? _editor;
   AssetIndex? _assets;
+  String? _assetIndexError;
+  int _assetIndexRequest = 0;
+  bool _assetIndexLoading = false;
   String? _loadError;
   Timer? _autosave;
   bool _running = false;
   _DockTab _activeDock = _DockTab.console;
   double _dockHeight = 210;
+  bool _dockHeightInitialized = false;
+  bool _initialCanvasFitScheduled = false;
   final TransformationController _canvasView = TransformationController();
   bool _panMode = false;
+  Offset? _canvasHover;
   final GlobalKey _canvasViewportKey = GlobalKey();
   double _paletteWidth = 0;
   double _inspectorWidth = 0;
@@ -137,9 +153,12 @@ class _LevelScreenState extends State<LevelScreen> {
   bool _inspectorCollapsed = false;
   static const double _minCanvasZoom = 0.25;
   static const double _maxCanvasZoom = 2.5;
-  static const double _dockGap = 8;
+  static const double _dockGap = 10;
+  static const double _workspaceInset = 8;
+  static const double _paneGap = 8;
   static const double _canvasToolsHeight = 40;
   String? _saveError;
+  bool _saveAfterGesture = false;
   LevelDocument? _recoveryDocument;
   late final FileLock _lock = FileLock(widget.levelPath);
   late final String _me = widget.lockedAs ?? lockOwner();
@@ -213,7 +232,14 @@ class _LevelScreenState extends State<LevelScreen> {
       if (focusEntityIndex != null) _editor!.selectIndex(focusEntityIndex);
       _diskStamp = _stampOf();
     } on Object catch (e) {
-      _loadError = 'Could not open ${widget.levelPath}: $e';
+      _loadError = StudioStrings.t('level.openFailed', {
+        'path': widget.levelPath,
+        'error': e,
+      });
+    }
+    final projectRoot = widget.projectRoot;
+    if (_editor != null && projectRoot != null) {
+      unawaited(_loadAssetIndex(projectRoot));
     }
     if (_editor != null && widget.projectRoot != null) {
       final result = _lock.acquire(_me);
@@ -231,8 +257,36 @@ class _LevelScreenState extends State<LevelScreen> {
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_initialCanvasFitScheduled) {
+      _initialCanvasFitScheduled = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _fitCanvas();
+      });
+    }
+    if (_dockHeightInitialized) return;
+    _dockHeight = (MediaQuery.sizeOf(context).height * .22)
+        .clamp(150.0, 320.0)
+        .toDouble();
+    _dockHeightInitialized = true;
+  }
+
+  @override
   void didUpdateWidget(covariant LevelScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.projectRoot != widget.projectRoot) {
+      _assetIndexRequest++;
+      _assets = null;
+      _assetIndexError = null;
+      _editor?.atlasRegions = null;
+      final projectRoot = widget.projectRoot;
+      if (projectRoot == null) {
+        _assetIndexLoading = false;
+      } else {
+        unawaited(_loadAssetIndex(projectRoot));
+      }
+    }
     final index = widget.focusEntityIndex;
     if (widget.focusRequest == oldWidget.focusRequest || index == null) return;
     final editor = _editor;
@@ -266,12 +320,37 @@ class _LevelScreenState extends State<LevelScreen> {
     final editor = LevelEditor(document, savedDocument: savedDocument);
     final root = widget.projectRoot;
     if (root != null) {
-      _assets = AssetIndex.scan(root);
       editor
-        ..atlasRegions = _assets!.declaredRegions
+        ..atlasRegions = _assets?.declaredRegions
         ..prefabLoader = PrefabStore(root).load;
     }
     return editor;
+  }
+
+  Future<void> _loadAssetIndex(String projectRoot) async {
+    final request = ++_assetIndexRequest;
+    setState(() {
+      _assetIndexLoading = true;
+      _assetIndexError = null;
+    });
+    try {
+      final index = await Isolate.run(() => AssetIndex.scan(projectRoot));
+      if (!mounted || request != _assetIndexRequest) return;
+      setState(() {
+        _assets = index;
+        _editor?.atlasRegions = index.declaredRegions;
+        _assetIndexError = null;
+        _assetIndexLoading = false;
+      });
+    } on Object catch (error) {
+      if (!mounted || request != _assetIndexRequest) return;
+      setState(() {
+        _assets = null;
+        _editor?.atlasRegions = null;
+        _assetIndexError = '$error';
+        _assetIndexLoading = false;
+      });
+    }
   }
 
   void _loadRecoveryDraft() {
@@ -292,9 +371,7 @@ class _LevelScreenState extends State<LevelScreen> {
           projectRoot: root,
           levelPath: widget.levelPath,
         )) {
-          _saveError =
-              'An older autosave shares its filename with another level. '
-              'It was kept in .studio/autosave and was not restored automatically.';
+          _saveError = StudioStrings.t('level.ambiguousRecovery');
         }
         return;
       }
@@ -312,7 +389,9 @@ class _LevelScreenState extends State<LevelScreen> {
       }
       _recoveryDocument = draft;
     } on Object catch (error) {
-      _saveError = 'Could not read autosave recovery: $error';
+      _saveError = StudioStrings.t('level.recoveryReadFailed', {
+        'error': error,
+      });
     }
   }
 
@@ -324,7 +403,7 @@ class _LevelScreenState extends State<LevelScreen> {
       context: context,
       builder: (context) => AlertDialog(
         key: const Key('recovery-diff-dialog'),
-        title: const Text('Autosaved draft changes'),
+        title: Text(StudioStrings.t('level.recoveryTitle')),
         content: SizedBox(
           width: 520,
           height: 320,
@@ -334,7 +413,7 @@ class _LevelScreenState extends State<LevelScreen> {
           context.zarvanUi.button(
             variant: ZarvanActionVariant.quiet,
             onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Close'),
+            child: Text(StudioStrings.t('common.close')),
           ),
         ],
       ),
@@ -367,7 +446,11 @@ class _LevelScreenState extends State<LevelScreen> {
           levelPath: widget.levelPath,
         );
       } on Object catch (error) {
-        setState(() => _saveError = 'Could not discard recovery draft: $error');
+        setState(
+          () => _saveError = StudioStrings.t('level.recoveryDiscardFailed', {
+            'error': error,
+          }),
+        );
         return;
       }
     }
@@ -415,6 +498,8 @@ class _LevelScreenState extends State<LevelScreen> {
         if (e.name == selectedName) fresh.selected = e;
       }
     }
+    final projectRoot = widget.projectRoot;
+    if (projectRoot != null) unawaited(_loadAssetIndex(projectRoot));
     setState(() {
       _editor = fresh;
       _diskStamp = _stampOf();
@@ -432,6 +517,7 @@ class _LevelScreenState extends State<LevelScreen> {
 
   @override
   void dispose() {
+    _assetIndexRequest++;
     _autosave?.cancel();
     _watch?.cancel();
     _playTestOutputSubscription?.cancel();
@@ -456,9 +542,9 @@ class _LevelScreenState extends State<LevelScreen> {
           contentPadding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
           title: Row(
             children: [
-              const Expanded(child: Text('Add to level')),
+              Expanded(child: Text(StudioStrings.t('level.addToLevel'))),
               context.zarvanUi.iconButton(
-                tooltip: 'Close',
+                tooltip: StudioStrings.t('common.close'),
                 onPressed: () => Navigator.of(dialogContext).pop(),
                 icon: Icons.close,
               ),
@@ -469,10 +555,10 @@ class _LevelScreenState extends State<LevelScreen> {
             height: 480,
             child: Column(
               children: [
-                const TabBar(
+                TabBar(
                   tabs: [
-                    Tab(text: 'Objects'),
-                    Tab(text: 'Brushes'),
+                    Tab(text: StudioStrings.t('level.objects')),
+                    Tab(text: StudioStrings.t('level.brushes')),
                   ],
                 ),
                 Expanded(
@@ -495,8 +581,10 @@ class _LevelScreenState extends State<LevelScreen> {
                           },
                         )
                       else
-                        const Center(
-                          child: Text('Open a project to use brushes.'),
+                        Center(
+                          child: Text(
+                            StudioStrings.t('level.openProjectUseBrushes'),
+                          ),
                         ),
                     ],
                   ),
@@ -535,15 +623,15 @@ class _LevelScreenState extends State<LevelScreen> {
                       builder: (context) {
                         final tabs = DefaultTabController.of(context);
                         return context.zarvanUi.segmented<int>(
-                          options: const [
+                          options: [
                             ZarvanOption<int>(
                               value: 0,
-                              label: 'Scene',
+                              label: StudioStrings.t('level.scene'),
                               icon: Icons.layers_outlined,
                             ),
                             ZarvanOption<int>(
                               value: 1,
-                              label: 'Assets',
+                              label: StudioStrings.t('level.assets'),
                               icon: Icons.image_outlined,
                             ),
                           ],
@@ -555,12 +643,27 @@ class _LevelScreenState extends State<LevelScreen> {
                       },
                     ),
                   ),
+                  if (widget.projectRoot != null)
+                    KeyedSubtree(
+                      key: const Key('asset-index-refresh'),
+                      child: context.zarvanUi.iconButton(
+                        tooltip: StudioStrings.t('level.refreshAssets'),
+                        onPressed: _assetIndexLoading
+                            ? null
+                            : () => unawaited(
+                                _loadAssetIndex(widget.projectRoot!),
+                              ),
+                        icon: _assetIndexLoading ? Icons.sync : Icons.refresh,
+                      ),
+                    ),
                   KeyedSubtree(
                     key: const Key('palette-collapse'),
                     child: context.zarvanUi.iconButton(
                       tooltip: StudioStrings.t('level.collapsePanel'),
                       onPressed: () => setState(() => _paletteCollapsed = true),
-                      icon: Icons.keyboard_double_arrow_left,
+                      icon: StudioStrings.isRtl
+                          ? Icons.keyboard_double_arrow_right
+                          : Icons.keyboard_double_arrow_left,
                     ),
                   ),
                 ],
@@ -572,7 +675,7 @@ class _LevelScreenState extends State<LevelScreen> {
                   Column(
                     children: [
                       Expanded(
-                        flex: 6,
+                        flex: 1,
                         child: ScenePanel(
                           editor: _editor!,
                           levelName: p.basename(widget.levelPath),
@@ -582,9 +685,9 @@ class _LevelScreenState extends State<LevelScreen> {
                       ),
                       const Divider(height: 1),
                       Expanded(
-                        flex: 4,
+                        flex: 1,
                         child: _assets == null
-                            ? const Center(child: Text('No assets loaded.'))
+                            ? _assetIndexFallback()
                             : _AssetTray(
                                 index: _assets!,
                                 projectRoot: widget.projectRoot!,
@@ -604,9 +707,7 @@ class _LevelScreenState extends State<LevelScreen> {
                       onOpenFile: (path) => widget.onOpenAsset?.call(path),
                     )
                   else
-                    const Center(
-                      child: Text('Open a project to browse assets.'),
-                    ),
+                    _assetIndexFallback(showProjectPrompt: true),
                 ],
               ),
             ),
@@ -616,16 +717,44 @@ class _LevelScreenState extends State<LevelScreen> {
     );
   }
 
-  Widget _workspaceFrame({required Widget child}) {
-    final theme = Theme.of(context);
-    final radius = BorderRadius.circular(7);
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerLow,
-        border: Border.all(color: theme.dividerColor),
-        borderRadius: radius,
+  Widget _assetIndexFallback({bool showProjectPrompt = false}) {
+    final error = _assetIndexError;
+    if (_assetIndexLoading) {
+      return Center(
+        child: Semantics(
+          label: StudioStrings.t('level.loadingAssets'),
+          child: const CircularProgressIndicator(),
+        ),
+      );
+    }
+    if (error != null) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: SelectableText(
+            StudioStrings.t('level.assetIndexFailed', {'error': error}),
+            textAlign: TextAlign.center,
+          ),
+        ),
+      );
+    }
+    return Center(
+      child: Text(
+        StudioStrings.t(
+          showProjectPrompt
+              ? 'level.openProjectBrowseAssets'
+              : 'level.noAssetsLoaded',
+        ),
+        textAlign: TextAlign.center,
       ),
-      child: ClipRRect(borderRadius: radius, child: child),
+    );
+  }
+
+  Widget _workspaceFrame({required Widget child}) {
+    final radius = BorderRadius.circular(8);
+    return ClipRRect(
+      borderRadius: radius,
+      child: context.zarvanUi.surface(padding: EdgeInsets.zero, child: child),
     );
   }
 
@@ -642,7 +771,7 @@ class _LevelScreenState extends State<LevelScreen> {
             SizedBox(
               height: 48,
               child: Padding(
-                padding: const EdgeInsets.only(left: 14, right: 6),
+                padding: const EdgeInsetsDirectional.only(start: 14, end: 6),
                 child: Row(
                   children: [
                     Expanded(
@@ -727,7 +856,7 @@ class _LevelScreenState extends State<LevelScreen> {
     required VoidCallback onCollapse,
   }) => Container(
     height: 40,
-    padding: const EdgeInsets.only(left: 12, right: 4),
+    padding: const EdgeInsetsDirectional.only(start: 12, end: 4),
     decoration: BoxDecoration(
       border: Border(bottom: BorderSide(color: Theme.of(context).dividerColor)),
     ),
@@ -741,7 +870,9 @@ class _LevelScreenState extends State<LevelScreen> {
           child: context.zarvanUi.iconButton(
             tooltip: StudioStrings.t('level.collapsePanel'),
             onPressed: onCollapse,
-            icon: Icons.keyboard_double_arrow_left,
+            icon: StudioStrings.isRtl
+                ? Icons.keyboard_double_arrow_right
+                : Icons.keyboard_double_arrow_left,
           ),
         ),
       ],
@@ -763,7 +894,9 @@ class _LevelScreenState extends State<LevelScreen> {
           child: context.zarvanUi.iconButton(
             tooltip: StudioStrings.t('level.expandPanel'),
             onPressed: onExpand,
-            icon: Icons.keyboard_double_arrow_right,
+            icon: StudioStrings.isRtl
+                ? Icons.keyboard_double_arrow_left
+                : Icons.keyboard_double_arrow_right,
           ),
         ),
         const SizedBox(height: 8),
@@ -798,6 +931,20 @@ class _LevelScreenState extends State<LevelScreen> {
   );
 
   void _zoomCanvas(double factor) {
+    final viewport =
+        _canvasViewportKey.currentContext?.findRenderObject() as RenderBox?;
+    final focalPoint = viewport?.hasSize == true
+        ? Offset(viewport!.size.width / 2, viewport.size.height / 2)
+        : Offset.zero;
+    _zoomCanvasAt(factor, focalPoint);
+  }
+
+  void _setCanvasZoom(double zoom) {
+    if (zoom <= 0 || _canvasZoom <= 0) return;
+    _zoomCanvas(zoom / _canvasZoom);
+  }
+
+  void _zoomCanvasAt(double factor, Offset focalPoint) {
     final editor = _editor;
     final viewport =
         _canvasViewportKey.currentContext?.findRenderObject() as RenderBox?;
@@ -805,15 +952,28 @@ class _LevelScreenState extends State<LevelScreen> {
         ? _minimumCanvasZoom(editor, viewport!.size)
         : _minCanvasZoom;
     final target = (_canvasZoom * factor).clamp(minimumZoom, _maxCanvasZoom);
+    if (target == _canvasZoom) return;
     final applied = target / _canvasZoom;
     final old = _canvasView.value;
-    final center = viewport?.hasSize == true
-        ? Offset(viewport!.size.width / 2, viewport.size.height / 2)
-        : Offset.zero;
     final next = old.clone()..scaleByDouble(applied, applied, applied, 1);
-    next[12] = center.dx - (center.dx - old[12]) * applied;
-    next[13] = center.dy - (center.dy - old[13]) * applied;
+    next[12] = focalPoint.dx - (focalPoint.dx - old[12]) * applied;
+    next[13] = focalPoint.dy - (focalPoint.dy - old[13]) * applied;
     setState(() => _canvasView.value = next);
+  }
+
+  void _handleCanvasPointerSignal(PointerSignalEvent event) {
+    if (event is! PointerScrollEvent || event.kind != PointerDeviceKind.mouse) {
+      return;
+    }
+    final delta = event.scrollDelta.dy;
+    if (delta == 0) return;
+    final viewport =
+        _canvasViewportKey.currentContext?.findRenderObject() as RenderBox?;
+    if (viewport == null || !viewport.hasSize) return;
+    _zoomCanvasAt(
+      math.exp(-delta * .0012),
+      viewport.globalToLocal(event.position),
+    );
   }
 
   void _fitCanvas() {
@@ -863,9 +1023,9 @@ class _LevelScreenState extends State<LevelScreen> {
         title: Text(StudioStrings.t('level.device')),
         children: [
           if (devices.isEmpty)
-            const Padding(
+            Padding(
               padding: EdgeInsets.all(16),
-              child: Text('No devices found.'),
+              child: Text(StudioStrings.t('level.noDevices')),
             ),
           for (final d in devices)
             SimpleDialogOption(
@@ -930,7 +1090,7 @@ class _LevelScreenState extends State<LevelScreen> {
   Future<void> _showPlayTestOutput() => showDialog<void>(
     context: context,
     builder: (dialogContext) => AlertDialog(
-      title: const Text('Play-test output'),
+      title: Text(StudioStrings.t('level.playTestOutput')),
       content: SizedBox(
         width: 720,
         height: 440,
@@ -942,7 +1102,7 @@ class _LevelScreenState extends State<LevelScreen> {
         context.zarvanUi.button(
           variant: ZarvanActionVariant.quiet,
           onPressed: () => Navigator.of(dialogContext).pop(),
-          child: const Text('Close'),
+          child: Text(StudioStrings.t('common.close')),
         ),
       ],
     ),
@@ -979,7 +1139,15 @@ class _LevelScreenState extends State<LevelScreen> {
   /// the level stays dirty so nothing is marked saved that was not.
   void _save() {
     final editor = _editor;
-    if (editor == null || _lockedBy != null || _diskChanged) return;
+    if (editor == null || _lockedBy != null || _diskChanged) {
+      _saveAfterGesture = false;
+      return;
+    }
+    if (editor.isDragging) {
+      _saveAfterGesture = true;
+      return;
+    }
+    _saveAfterGesture = false;
     try {
       LevelSaver.save(widget.levelPath, editor.document);
       final root = widget.projectRoot;
@@ -1001,7 +1169,11 @@ class _LevelScreenState extends State<LevelScreen> {
         _recoveryDocument = null;
       });
     } on FileSystemException catch (e) {
-      setState(() => _saveError = 'Could not save: ${e.message}');
+      setState(
+        () => _saveError = StudioStrings.t('level.saveFailed', {
+          'error': e.message,
+        }),
+      );
     }
   }
 
@@ -1010,6 +1182,7 @@ class _LevelScreenState extends State<LevelScreen> {
     final root = widget.projectRoot;
     if (editor == null ||
         root == null ||
+        editor.isDragging ||
         _lockedBy != null ||
         !editor.isDirty) {
       return;
@@ -1029,6 +1202,13 @@ class _LevelScreenState extends State<LevelScreen> {
   /// Runs an editor action and rebuilds, so the canvas and status bar show it.
   void _edit(void Function(LevelEditor editor) action) {
     setState(() => action(_editor!));
+  }
+
+  void _endCanvasGesture() {
+    final editor = _editor;
+    if (editor == null) return;
+    _edit((current) => current.dragEnd(_lastPoint(current)));
+    if (_saveAfterGesture) _save();
   }
 
   @override
@@ -1055,16 +1235,41 @@ class _LevelScreenState extends State<LevelScreen> {
         levelsIndex >= 0 && levelsIndex + 1 < levelSegments.length - 1
         ? levelSegments.sublist(levelsIndex + 1, levelSegments.length - 1)
         : const <String>[];
+    final String saveStatusKey;
+    final ZarvanStatusTone saveStatusTone;
+    final IconData saveStatusIcon;
+    if (_lockedBy != null) {
+      saveStatusKey = 'level.readOnly';
+      saveStatusTone = ZarvanStatusTone.warning;
+      saveStatusIcon = Icons.lock_outline;
+    } else if (_diskChanged) {
+      saveStatusKey = 'project.changedOnDisk';
+      saveStatusTone = ZarvanStatusTone.danger;
+      saveStatusIcon = Icons.sync_problem_outlined;
+    } else if (_saveError != null) {
+      saveStatusKey = 'project.unsaved';
+      saveStatusTone = ZarvanStatusTone.danger;
+      saveStatusIcon = Icons.error_outline;
+    } else if (editor.isDirty) {
+      saveStatusKey = 'project.unsaved';
+      saveStatusTone = ZarvanStatusTone.warning;
+      saveStatusIcon = Icons.edit_outlined;
+    } else {
+      saveStatusKey = 'project.saved';
+      saveStatusTone = ZarvanStatusTone.success;
+      saveStatusIcon = Icons.check_circle_outline;
+    }
     final breadcrumbs = <ZarvanBreadcrumbItem>[
       ZarvanBreadcrumbItem(
         label: p.basename(widget.projectRoot ?? 'Project'),
         onPressed: widget.onReturnToExplorer,
       ),
-      const ZarvanBreadcrumbItem(label: 'Levels'),
+      ZarvanBreadcrumbItem(label: StudioStrings.t('level.levels')),
       for (final folder in levelFolders) ZarvanBreadcrumbItem(label: folder),
       ZarvanBreadcrumbItem(label: title),
     ];
-    final inlineToolbar = MediaQuery.sizeOf(context).width >= 1180;
+    final inlineToolbar =
+        MediaQuery.sizeOf(context).width >= _inlineToolbarBreakpoint;
     final actionBar = _LevelActionBar(
       editor: editor,
       projectRoot: widget.projectRoot,
@@ -1072,7 +1277,6 @@ class _LevelScreenState extends State<LevelScreen> {
       device: _gameLauncher.device,
       locked: _lockedBy != null,
       diskChanged: _diskChanged,
-      playTest: _playTest,
       runGame: _runGame,
       playTestDiagnostics: _playTestDiagnostics,
       playTestTranscript: _playTestTranscript,
@@ -1085,6 +1289,7 @@ class _LevelScreenState extends State<LevelScreen> {
       edit: _edit,
       panMode: _panMode,
       zoom: _canvasZoom,
+      setZoom: _setCanvasZoom,
       togglePan: () => setState(() => _panMode = !_panMode),
       zoomOut: () => _zoomCanvas(1 / 1.25),
       zoomIn: () => _zoomCanvas(1.25),
@@ -1108,36 +1313,39 @@ class _LevelScreenState extends State<LevelScreen> {
                   KeyedSubtree(
                     key: const Key('level-focus-home'),
                     child: studioUiComponents(context).iconButton(
-                      tooltip: 'Show Home window (project stays open)',
+                      tooltip: StudioStrings.t('project.homeFocus'),
                       onPressed: onFocusHome,
-                      icon: Icons.arrow_back,
+                      icon: StudioStrings.isRtl
+                          ? Icons.arrow_forward
+                          : Icons.arrow_back,
                     ),
                   ),
                   const SizedBox(width: 6),
                 ],
-                Icon(
-                  Icons.folder_outlined,
-                  size: 19,
-                  color: Theme.of(context).colorScheme.primary,
-                ),
-                const SizedBox(width: 8),
+                if (widget.showBrand) ...[
+                  _zarvanBrand(context),
+                  const SizedBox(width: 12),
+                  Container(
+                    width: 1,
+                    height: 20,
+                    color: Theme.of(context).dividerColor,
+                  ),
+                  const SizedBox(width: 12),
+                ],
                 Expanded(
                   child: SingleChildScrollView(
                     scrollDirection: Axis.horizontal,
                     child: context.zarvanUi.breadcrumbs(breadcrumbs),
                   ),
                 ),
-                if (editor.isDirty)
-                  Padding(
-                    padding: const EdgeInsets.only(left: 8),
-                    child: Text(
-                      '•',
-                      key: const Key('dirty-marker'),
-                      style: TextStyle(
-                        color: Theme.of(context).colorScheme.primary,
-                      ),
-                    ),
+                KeyedSubtree(
+                  key: const Key('level-save-status'),
+                  child: context.zarvanUi.badge(
+                    label: StudioStrings.t(saveStatusKey),
+                    tone: saveStatusTone,
+                    icon: saveStatusIcon,
                   ),
+                ),
               ],
             ),
             actions: [
@@ -1146,9 +1354,11 @@ class _LevelScreenState extends State<LevelScreen> {
                 KeyedSubtree(
                   key: const Key('level-project-tree-toggle'),
                   child: studioUiComponents(context).iconButton(
-                    tooltip: widget.projectTreeShown
-                        ? 'Hide project files'
-                        : 'Show project files',
+                    tooltip: StudioStrings.t(
+                      widget.projectTreeShown
+                          ? 'level.hideProjectFiles'
+                          : 'level.showProjectFiles',
+                    ),
                     onPressed: onToggleProjectTree,
                     icon: Icons.folder_open_outlined,
                     selected: widget.projectTreeShown,
@@ -1202,16 +1412,14 @@ class _LevelScreenState extends State<LevelScreen> {
               if (_recoveryDocument != null)
                 MaterialBanner(
                   key: const Key('level-recovery-available'),
-                  content: const Text(
-                    'An autosaved draft differs from this level on disk.',
-                  ),
+                  content: Text(StudioStrings.t('level.recoveryAvailable')),
                   actions: [
                     KeyedSubtree(
                       key: const Key('recovery-compare'),
                       child: context.zarvanUi.button(
                         variant: ZarvanActionVariant.quiet,
                         onPressed: _showRecoveryChanges,
-                        child: const Text('Compare'),
+                        child: Text(StudioStrings.t('level.compare')),
                       ),
                     ),
                     KeyedSubtree(
@@ -1219,7 +1427,7 @@ class _LevelScreenState extends State<LevelScreen> {
                       child: context.zarvanUi.button(
                         variant: ZarvanActionVariant.quiet,
                         onPressed: _discardRecoveryDraft,
-                        child: const Text('Discard draft'),
+                        child: Text(StudioStrings.t('level.discardDraft')),
                       ),
                     ),
                     KeyedSubtree(
@@ -1227,7 +1435,7 @@ class _LevelScreenState extends State<LevelScreen> {
                       child: context.zarvanUi.button(
                         variant: ZarvanActionVariant.secondary,
                         onPressed: _diskChanged ? null : _restoreRecoveryDraft,
-                        child: const Text('Restore draft'),
+                        child: Text(StudioStrings.t('level.restoreDraft')),
                       ),
                     ),
                   ],
@@ -1236,8 +1444,13 @@ class _LevelScreenState extends State<LevelScreen> {
                 MaterialBanner(
                   key: const Key('level-locked'),
                   content: Text(
-                    '${_lockedBy!.owner} is editing this level (since ${_lockedBy!.acquiredAt.toLocal().toString().substring(0, 16)}). '
-                    'Saving is off so you do not overwrite their work.',
+                    StudioStrings.t('level.lockedBy', {
+                      'owner': _lockedBy!.owner,
+                      'time': _lockedBy!.acquiredAt
+                          .toLocal()
+                          .toString()
+                          .substring(0, 16),
+                    }),
                   ),
                   actions: [
                     KeyedSubtree(
@@ -1256,8 +1469,27 @@ class _LevelScreenState extends State<LevelScreen> {
                     Expanded(
                       child: LayoutBuilder(
                         builder: (context, constraints) {
-                          const gutterWidth = 8.0;
                           const minimumCanvasWidth = 220.0;
+                          const minimumCanvasHeight = 160.0;
+                          final workspaceWidth =
+                              constraints.maxWidth - 2 * _workspaceInset;
+                          final workspaceHeight =
+                              constraints.maxHeight - 2 * _workspaceInset;
+                          final maximumDockHeight =
+                              (constraints.maxHeight -
+                                      2 * _workspaceInset -
+                                      minimumCanvasHeight -
+                                      _dockGap -
+                                      _canvasToolsHeight -
+                                      1)
+                                  .clamp(0.0, constraints.maxHeight)
+                                  .toDouble();
+                          final minimumDockHeight = maximumDockHeight < 126
+                              ? maximumDockHeight
+                              : 126.0;
+                          final dockHeight = _dockHeight
+                              .clamp(minimumDockHeight, maximumDockHeight)
+                              .toDouble();
                           final inspectorInDrawer =
                               MediaQuery.sizeOf(context).width <
                               _inspectorDrawerBreakpoint;
@@ -1275,32 +1507,32 @@ class _LevelScreenState extends State<LevelScreen> {
                               : paneWidth(
                                   _inspectorWidth > 0
                                       ? _inspectorWidth
-                                      : constraints.maxWidth * .2,
+                                      : workspaceWidth * .2,
                                   240,
-                                  constraints.maxWidth -
+                                  workspaceWidth -
                                       (_paletteCollapsed ? 44 : 240) -
                                       minimumCanvasWidth -
-                                      2 * gutterWidth,
+                                      2 * _paneGap,
                                 );
                           final paletteWidth = _paletteCollapsed
                               ? 44.0
                               : paneWidth(
                                   _paletteWidth > 0
                                       ? _paletteWidth
-                                      : constraints.maxWidth * .22,
+                                      : workspaceWidth * .22,
                                   240,
-                                  constraints.maxWidth -
+                                  workspaceWidth -
                                       inspectorWidth -
                                       minimumCanvasWidth -
-                                      2 * gutterWidth,
+                                      2 * _paneGap,
                                 );
                           final canvasViewportSize = Size(
-                            constraints.maxWidth -
+                            workspaceWidth -
                                 paletteWidth -
                                 inspectorWidth -
-                                2 * gutterWidth,
-                            (constraints.maxHeight -
-                                    _dockHeight -
+                                2 * _paneGap,
+                            (workspaceHeight -
+                                    dockHeight -
                                     _dockGap -
                                     _canvasToolsHeight -
                                     1)
@@ -1311,221 +1543,248 @@ class _LevelScreenState extends State<LevelScreen> {
                             editor,
                             canvasViewportSize,
                           );
-                          return Row(
-                            children: [
-                              _workspaceFrame(
-                                child: _palettePane(paletteWidth),
-                              ),
-                              _resizeHandle(
-                                keyName: 'palette-resize-handle',
-                                onDelta: (delta) {
-                                  final max =
-                                      constraints.maxWidth -
-                                      inspectorWidth -
-                                      minimumCanvasWidth -
-                                      2 * gutterWidth;
-                                  setState(() {
-                                    _paletteWidth = paneWidth(
-                                      paletteWidth + delta,
-                                      240,
-                                      max,
-                                    );
-                                  });
-                                },
-                              ),
-                              Expanded(
-                                child: Column(
-                                  children: [
-                                    Expanded(
-                                      child: _workspaceFrame(
-                                        child: Column(
-                                          children: [
-                                            SizedBox(
-                                              height: _canvasToolsHeight,
-                                              child: _Toolbar(
-                                                tool: editor.tool,
-                                                hasBrush:
-                                                    editor.activeBrush != null,
-                                                onChanged: (tool) =>
-                                                    _edit((e) => e.tool = tool),
-                                                onAddBrush: () => _showAddPanel(
-                                                  brushes: true,
-                                                ),
-                                              ),
-                                            ),
-                                            const Divider(height: 1),
-                                            Expanded(
-                                              child: ClipRect(
-                                                key: _canvasViewportKey,
-                                                child: Stack(
-                                                  children: [
-                                                    InteractiveViewer(
-                                                      key: const Key(
-                                                        'level-canvas-viewer',
-                                                      ),
-                                                      transformationController:
-                                                          _canvasView,
-                                                      alignment:
-                                                          Alignment.topLeft,
-                                                      panEnabled: _panMode,
-                                                      scaleEnabled: _panMode,
-                                                      constrained: false,
-                                                      boundaryMargin:
-                                                          const EdgeInsets.all(
-                                                            2000,
-                                                          ),
-                                                      minScale:
-                                                          minimumCanvasZoom,
-                                                      maxScale: _maxCanvasZoom,
-                                                      child: SizedBox.fromSize(
-                                                        size: _canvasSize(
-                                                          editor,
-                                                        ),
-                                                        child: IgnorePointer(
-                                                          ignoring: _panMode,
-                                                          child: Semantics(
-                                                            label: _panMode
-                                                                ? 'Level canvas: drag to pan, pinch or use zoom controls to change scale'
-                                                                : 'Level canvas: tap or drag to use the selected tool; enable Pan to move the view',
-                                                            child: GestureDetector(
-                                                              key: const Key(
-                                                                'level-canvas',
-                                                              ),
-                                                              behavior:
-                                                                  HitTestBehavior
-                                                                      .opaque,
-                                                              onTapUp:
-                                                                  (
-                                                                    details,
-                                                                  ) => _edit(
-                                                                    (
-                                                                      e,
-                                                                    ) => e.tap(
-                                                                      details
-                                                                          .localPosition,
-                                                                    ),
-                                                                  ),
-                                                              onPanStart:
-                                                                  (
-                                                                    details,
-                                                                  ) => _edit(
-                                                                    (
-                                                                      e,
-                                                                    ) => e.dragStart(
-                                                                      details
-                                                                          .localPosition,
-                                                                    ),
-                                                                  ),
-                                                              onPanUpdate:
-                                                                  (
-                                                                    details,
-                                                                  ) => _edit(
-                                                                    (
-                                                                      e,
-                                                                    ) => e.dragUpdate(
-                                                                      details
-                                                                          .localPosition,
-                                                                    ),
-                                                                  ),
-                                                              onPanEnd: (_) =>
-                                                                  _edit(
-                                                                    (
-                                                                      e,
-                                                                    ) => e.dragEnd(
-                                                                      _lastPoint(
-                                                                        e,
-                                                                      ),
-                                                                    ),
-                                                                  ),
-                                                              child: LevelCanvasView(
-                                                                size:
-                                                                    _canvasSize(
-                                                                      editor,
-                                                                    ),
-                                                                editor: editor,
-                                                                projectRoot: widget
-                                                                    .projectRoot,
-                                                                assets: _assets,
-                                                              ),
-                                                            ),
-                                                          ),
-                                                        ),
-                                                      ),
-                                                    ),
-                                                  ],
-                                                ),
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                    ),
-                                    const SizedBox(height: _dockGap),
-                                    _EditorDock(
-                                      editor: editor,
-                                      tab: _activeDock,
-                                      running: _running,
-                                      height: _dockHeight,
-                                      onResize: (delta) {
-                                        final screenHeight = MediaQuery.sizeOf(
-                                          context,
-                                        ).height;
-                                        final maximum = (screenHeight * .42)
-                                            .clamp(190.0, 360.0)
-                                            .toDouble();
-                                        setState(() {
-                                          _dockHeight = (_dockHeight - delta)
-                                              .clamp(126.0, maximum)
-                                              .toDouble();
-                                        });
-                                      },
-                                      projectRoot: widget.projectRoot,
-                                      transcript: _playTestTranscript,
-                                      saveError: _saveError,
-                                      statusText: _statusText(editor),
-                                      onStartPreview: _playTest,
-                                      onTogglePreview: (running) =>
-                                          setState(() {
-                                            _running = running;
-                                            if (running) {
-                                              _activeDock = _DockTab.preview;
-                                            }
-                                          }),
-                                      onTabChanged: (tab) => setState(() {
-                                        _activeDock = tab;
-                                        if (tab == _DockTab.preview) {
-                                          _running = true;
-                                        }
-                                      }),
-                                      onValidationChanged: () =>
-                                          setState(() {}),
-                                    ),
-                                  ],
+                          return Padding(
+                            padding: const EdgeInsets.all(_workspaceInset),
+                            child: Row(
+                              children: [
+                                _workspaceFrame(
+                                  child: _palettePane(paletteWidth),
                                 ),
-                              ),
-                              if (!inspectorInDrawer) ...[
                                 _resizeHandle(
-                                  keyName: 'inspector-resize-handle',
+                                  keyName: 'palette-resize-handle',
                                   onDelta: (delta) {
+                                    final directionAdjustedDelta =
+                                        StudioStrings.isRtl ? -delta : delta;
                                     final max =
-                                        constraints.maxWidth -
-                                        paletteWidth -
+                                        workspaceWidth -
+                                        inspectorWidth -
                                         minimumCanvasWidth -
-                                        2 * gutterWidth;
+                                        2 * _paneGap;
                                     setState(() {
-                                      _inspectorWidth = paneWidth(
-                                        inspectorWidth - delta,
+                                      _paletteWidth = paneWidth(
+                                        paletteWidth + directionAdjustedDelta,
                                         240,
                                         max,
                                       );
                                     });
                                   },
                                 ),
-                                _workspaceFrame(
-                                  child: _inspectorPane(inspectorWidth),
+                                Expanded(
+                                  child: Column(
+                                    children: [
+                                      Expanded(
+                                        child: _workspaceFrame(
+                                          child: Column(
+                                            children: [
+                                              SizedBox(
+                                                height: _canvasToolsHeight,
+                                                child: _Toolbar(
+                                                  tool: editor.tool,
+                                                  hasBrush:
+                                                      editor.activeBrush !=
+                                                      null,
+                                                  onChanged: (tool) => _edit(
+                                                    (e) => e.tool = tool,
+                                                  ),
+                                                  onAddBrush: () =>
+                                                      _showAddPanel(
+                                                        brushes: true,
+                                                      ),
+                                                ),
+                                              ),
+                                              const Divider(height: 1),
+                                              Expanded(
+                                                child: ClipRect(
+                                                  key: _canvasViewportKey,
+                                                  child: Listener(
+                                                    onPointerSignal:
+                                                        _handleCanvasPointerSignal,
+                                                    child: Stack(
+                                                      children: [
+                                                        InteractiveViewer(
+                                                          key: const Key(
+                                                            'level-canvas-viewer',
+                                                          ),
+                                                          transformationController:
+                                                              _canvasView,
+                                                          alignment:
+                                                              Alignment.topLeft,
+                                                          panEnabled: _panMode,
+                                                          scaleEnabled:
+                                                              _panMode,
+                                                          constrained: false,
+                                                          boundaryMargin:
+                                                              const EdgeInsets.all(
+                                                                2000,
+                                                              ),
+                                                          minScale:
+                                                              minimumCanvasZoom,
+                                                          maxScale:
+                                                              _maxCanvasZoom,
+                                                          child: SizedBox.fromSize(
+                                                            size: _canvasSize(
+                                                              editor,
+                                                            ),
+                                                            child: MouseRegion(
+                                                              cursor:
+                                                                  _canvasCursorFor(
+                                                                    editor,
+                                                                  ),
+                                                              onHover: (event) =>
+                                                                  _updateCanvasHover(
+                                                                    editor,
+                                                                    event
+                                                                        .localPosition,
+                                                                  ),
+                                                              onExit: (_) =>
+                                                                  _updateCanvasHover(
+                                                                    editor,
+                                                                    null,
+                                                                  ),
+                                                              child: IgnorePointer(
+                                                                ignoring:
+                                                                    _panMode,
+                                                                child: Semantics(
+                                                                  label: StudioStrings.t(
+                                                                    _panMode
+                                                                        ? 'level.canvasPanSemantics'
+                                                                        : 'level.canvasEditSemantics',
+                                                                  ),
+                                                                  child: GestureDetector(
+                                                                    key: const Key(
+                                                                      'level-canvas',
+                                                                    ),
+                                                                    behavior:
+                                                                        HitTestBehavior
+                                                                            .opaque,
+                                                                    onTapUp: (details) => _edit(
+                                                                      (
+                                                                        e,
+                                                                      ) => e.tap(
+                                                                        details
+                                                                            .localPosition,
+                                                                        additive:
+                                                                            _additiveSelectionPressed,
+                                                                      ),
+                                                                    ),
+                                                                    onPanStart: (details) => _edit(
+                                                                      (
+                                                                        e,
+                                                                      ) => e.dragStart(
+                                                                        details
+                                                                            .localPosition,
+                                                                        additive:
+                                                                            _additiveSelectionPressed,
+                                                                      ),
+                                                                    ),
+                                                                    onPanUpdate:
+                                                                        (
+                                                                          details,
+                                                                        ) => _edit(
+                                                                          (
+                                                                            e,
+                                                                          ) => e.dragUpdate(
+                                                                            details.localPosition,
+                                                                          ),
+                                                                        ),
+                                                                    onPanEnd: (_) =>
+                                                                        _endCanvasGesture(),
+                                                                    onPanCancel:
+                                                                        _endCanvasGesture,
+                                                                    child: LevelCanvasView(
+                                                                      size: _canvasSize(
+                                                                        editor,
+                                                                      ),
+                                                                      editor:
+                                                                          editor,
+                                                                      projectRoot:
+                                                                          widget
+                                                                              .projectRoot,
+                                                                      assets:
+                                                                          _assets,
+                                                                    ),
+                                                                  ),
+                                                                ),
+                                                              ),
+                                                            ),
+                                                          ),
+                                                        ),
+                                                      ],
+                                                    ),
+                                                  ),
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(height: _dockGap),
+                                      _EditorDock(
+                                        editor: editor,
+                                        tab: _activeDock,
+                                        running: _running,
+                                        height: dockHeight,
+                                        onResize: (delta) {
+                                          setState(() {
+                                            _dockHeight = (_dockHeight - delta)
+                                                .clamp(
+                                                  minimumDockHeight,
+                                                  maximumDockHeight,
+                                                )
+                                                .toDouble();
+                                          });
+                                        },
+                                        projectRoot: widget.projectRoot,
+                                        transcript: _playTestTranscript,
+                                        saveError: _saveError,
+                                        statusText: _statusText(editor),
+                                        onStartPreview: _playTest,
+                                        onTogglePreview: (running) =>
+                                            setState(() {
+                                              _running = running;
+                                              if (running) {
+                                                _activeDock = _DockTab.preview;
+                                              }
+                                            }),
+                                        onTabChanged: (tab) => setState(() {
+                                          _activeDock = tab;
+                                          if (tab == _DockTab.preview) {
+                                            _running = true;
+                                          }
+                                        }),
+                                        onValidationChanged: () =>
+                                            setState(() {}),
+                                      ),
+                                    ],
+                                  ),
                                 ),
+                                if (!inspectorInDrawer) ...[
+                                  _resizeHandle(
+                                    keyName: 'inspector-resize-handle',
+                                    onDelta: (delta) {
+                                      final directionAdjustedDelta =
+                                          StudioStrings.isRtl ? -delta : delta;
+                                      final max =
+                                          workspaceWidth -
+                                          paletteWidth -
+                                          minimumCanvasWidth -
+                                          2 * _paneGap;
+                                      setState(() {
+                                        _inspectorWidth = paneWidth(
+                                          inspectorWidth -
+                                              directionAdjustedDelta,
+                                          240,
+                                          max,
+                                        );
+                                      });
+                                    },
+                                  ),
+                                  _workspaceFrame(
+                                    child: _inspectorPane(inspectorWidth),
+                                  ),
+                                ],
                               ],
-                            ],
+                            ),
                           );
                         },
                       ),
@@ -1540,6 +1799,32 @@ class _LevelScreenState extends State<LevelScreen> {
     );
   }
 
+  Widget _zarvanBrand(BuildContext context) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Image.asset(
+        'assets/branding/zarvan_logo.png',
+        package: 'zarvan_flutter',
+        width: 24,
+        height: 24,
+        filterQuality: FilterQuality.high,
+        errorBuilder: (_, _, _) => Icon(
+          Icons.diamond_outlined,
+          size: 21,
+          color: Theme.of(context).colorScheme.primary,
+        ),
+      ),
+      const SizedBox(width: 7),
+      Text(
+        'ZARVAN',
+        style: Theme.of(context).textTheme.labelLarge?.copyWith(
+          fontWeight: FontWeight.w800,
+          letterSpacing: .75,
+        ),
+      ),
+    ],
+  );
+
   /// Runs an editor shortcut. Letter keys are ignored while a text field has
   /// focus, so typing a value in the inspector never switches tools.
   KeyEventResult _onKey(FocusNode node, KeyEvent event) {
@@ -1552,6 +1837,9 @@ class _LevelScreenState extends State<LevelScreen> {
       event.logicalKey,
       command: keyboard.isMetaPressed || keyboard.isControlPressed,
       shift: keyboard.isShiftPressed,
+      meta: keyboard.isMetaPressed,
+      control: keyboard.isControlPressed,
+      alt: keyboard.isAltPressed,
     );
     if (shortcut == null) return KeyEventResult.ignored;
 
@@ -1562,8 +1850,24 @@ class _LevelScreenState extends State<LevelScreen> {
         _edit((e) => e.redo());
       case EditorAction.save:
         _save();
+      case EditorAction.duplicateSelected:
+        _edit((e) => e.duplicateSelected());
       case EditorAction.deleteSelected:
         _edit((e) => e.deleteSelected());
+      case EditorAction.nudgeSelection:
+        final direction = shortcut.nudge;
+        if (direction != null) {
+          _edit(
+            (e) => e.nudgeSelected(
+              direction,
+              multiplier: shortcut.nudgeMultiplier,
+            ),
+          );
+        }
+      case EditorAction.escape:
+        _edit((e) => e.cancelGestureOrClearSelection());
+      case EditorAction.selectAll:
+        _edit((e) => e.selectAllVisible());
       case EditorAction.toggleGrid:
         _edit((e) => e.gridVisible = !e.gridVisible);
       case EditorAction.tool:
@@ -1581,25 +1885,74 @@ class _LevelScreenState extends State<LevelScreen> {
   /// Pan end carries no position, so the editor's own preview point is used.
   Offset _lastPoint(LevelEditor editor) => editor.lastDragPoint ?? Offset.zero;
 
+  bool get _additiveSelectionPressed {
+    final keys = HardwareKeyboard.instance.logicalKeysPressed;
+    return keys.contains(LogicalKeyboardKey.shiftLeft) ||
+        keys.contains(LogicalKeyboardKey.shiftRight);
+  }
+
+  MouseCursor _canvasCursorFor(LevelEditor editor) {
+    if (_panMode) return SystemMouseCursors.grab;
+    final point = _canvasHover;
+    if (point == null) return SystemMouseCursors.basic;
+    if (editor.tool == EditorTool.select) {
+      if (editor.isResizeHandleAt(point)) {
+        return SystemMouseCursors.resizeUpLeftDownRight;
+      }
+      return editor.hasEntityAt(point)
+          ? SystemMouseCursors.grab
+          : SystemMouseCursors.precise;
+    }
+    if (editor.tool == EditorTool.move) {
+      return editor.hasEntityAt(point)
+          ? SystemMouseCursors.grab
+          : SystemMouseCursors.basic;
+    }
+    if (editor.tool == EditorTool.placeEntity ||
+        editor.tool == EditorTool.paintTile ||
+        editor.tool == EditorTool.eraseTile ||
+        editor.tool == EditorTool.fill ||
+        editor.tool == EditorTool.stamp) {
+      return SystemMouseCursors.precise;
+    }
+    return SystemMouseCursors.basic;
+  }
+
+  void _updateCanvasHover(LevelEditor editor, Offset? point) {
+    final before = _canvasCursorFor(editor);
+    _canvasHover = point;
+    if (before != _canvasCursorFor(editor)) setState(() {});
+  }
+
   String _statusText(LevelEditor editor) {
     final selected = editor.selected;
-    final selection = selected == null
+    final selectedName = selected == null
         ? null
-        : 'Selected: ${selected.name ?? 'entity ${editor.document.entities.indexOf(selected) + 1}'}';
+        : selected.name ??
+              StudioStrings.t('level.entityNumber', {
+                'number': editor.document.entities.indexOf(selected) + 1,
+              });
+    final selection = selectedName == null
+        ? null
+        : editor.selectionCount > 1
+        ? StudioStrings.t('level.selectionActive', {
+            'count': editor.selectionCount,
+            'name': selectedName,
+          })
+        : StudioStrings.t('level.selectionOne', {'name': selectedName});
     final hint = switch (editor.tool) {
-      EditorTool.select => 'Select · click an entity to inspect it.',
-      EditorTool.move =>
-        'Move · drag an entity; Snap controls its landing position.',
-      EditorTool.paintTile =>
-        'Paint · click or drag tiles; each stroke is one undo step.',
-      EditorTool.eraseTile => 'Erase · click or drag tiles to clear them.',
-      EditorTool.fill => 'Fill · click a connected tile region to fill it.',
-      EditorTool.placeEntity =>
-        'Place · click the canvas to add the selected palette entity.',
+      EditorTool.select => StudioStrings.t('level.hint.select'),
+      EditorTool.move => StudioStrings.t('level.hint.move'),
+      EditorTool.paintTile => StudioStrings.t('level.hint.paint'),
+      EditorTool.eraseTile => StudioStrings.t('level.hint.erase'),
+      EditorTool.fill => StudioStrings.t('level.hint.fill'),
+      EditorTool.placeEntity => StudioStrings.t('level.hint.place'),
       EditorTool.stamp =>
         editor.activeBrush == null
-            ? 'Choose a tile pattern or prefab in the palette first.'
-            : 'Stamp · click the canvas to place ${editor.activeBrush!.name}.',
+            ? StudioStrings.t('level.chooseBrushFirst')
+            : StudioStrings.t('level.hint.stamp', {
+                'name': editor.activeBrush!.name,
+              }),
     };
     return selection == null ? hint : '$hint  $selection';
   }
@@ -1671,12 +2024,12 @@ class _AssetTrayState extends State<_AssetTray> {
         SizedBox(
           height: 34,
           child: Padding(
-            padding: const EdgeInsets.only(left: 12, right: 4),
+            padding: const EdgeInsetsDirectional.only(start: 12, end: 4),
             child: Row(
               children: [
                 Expanded(
                   child: Text(
-                    'Assets',
+                    StudioStrings.t('level.assets'),
                     style: Theme.of(context).textTheme.labelLarge,
                   ),
                 ),
@@ -1685,7 +2038,7 @@ class _AssetTrayState extends State<_AssetTray> {
                   style: Theme.of(context).textTheme.labelSmall,
                 ),
                 context.zarvanUi.iconButton(
-                  tooltip: 'Browse all project assets',
+                  tooltip: StudioStrings.t('level.browseAssets'),
                   onPressed: () => tabs.animateTo(1),
                   icon: Icons.open_in_full,
                 ),
@@ -1701,14 +2054,14 @@ class _AssetTrayState extends State<_AssetTray> {
                 child: context.zarvanUi.textField(
                   key: const Key('asset-tray-search'),
                   controller: _search,
-                  hintText: 'Search assets…',
+                  hintText: StudioStrings.t('level.searchAssets'),
                   prefixIcon: Icons.search,
                   onChanged: (value) => setState(() => _query = value.trim()),
                 ),
               ),
               if (_query.isNotEmpty)
                 context.zarvanUi.iconButton(
-                  tooltip: 'Clear search',
+                  tooltip: StudioStrings.t('level.clearSearch'),
                   onPressed: () => setState(() {
                     _search.clear();
                     _query = '';
@@ -1722,9 +2075,11 @@ class _AssetTrayState extends State<_AssetTray> {
           child: assets.isEmpty
               ? Center(
                   child: Text(
-                    allAssets.isEmpty
-                        ? 'No image assets'
-                        : 'No matching assets',
+                    StudioStrings.t(
+                      allAssets.isEmpty
+                          ? 'level.noImageAssets'
+                          : 'level.noMatchingAssets',
+                    ),
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
                 )
@@ -1839,129 +2194,145 @@ class _EditorDock extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    final radius = BorderRadius.circular(7);
-    return Container(
+    final radius = BorderRadius.circular(8);
+    return SizedBox(
       key: const Key('level-editor-dock'),
       height: height,
-      decoration: BoxDecoration(
-        color: colors.surfaceContainerLow,
-        border: Border.all(color: Theme.of(context).dividerColor),
-        borderRadius: radius,
-      ),
       child: ClipRRect(
         borderRadius: radius,
-        child: Column(
-          children: [
-            MouseRegion(
-              cursor: SystemMouseCursors.resizeRow,
-              child: GestureDetector(
-                key: const Key('level-editor-dock-resize-handle'),
-                behavior: HitTestBehavior.opaque,
-                onVerticalDragUpdate: (details) => onResize(details.delta.dy),
-                child: SizedBox(
-                  height: 5,
-                  child: Center(
-                    child: Container(
-                      width: 34,
-                      height: 2,
-                      decoration: BoxDecoration(
-                        color: colors.outlineVariant,
-                        borderRadius: BorderRadius.circular(2),
+        child: context.zarvanUi.surface(
+          padding: EdgeInsets.zero,
+          child: Column(
+            children: [
+              MouseRegion(
+                cursor: SystemMouseCursors.resizeRow,
+                child: GestureDetector(
+                  key: const Key('level-editor-dock-resize-handle'),
+                  behavior: HitTestBehavior.opaque,
+                  onVerticalDragUpdate: (details) => onResize(details.delta.dy),
+                  child: SizedBox(
+                    height: 5,
+                    child: Center(
+                      child: Container(
+                        width: 34,
+                        height: 2,
+                        decoration: BoxDecoration(
+                          color: colors.outlineVariant,
+                          borderRadius: BorderRadius.circular(2),
+                        ),
                       ),
                     ),
                   ),
                 ),
               ),
-            ),
-            SizedBox(
-              height: 34,
-              child: Row(
-                children: [
-                  for (final item in _DockTab.values)
-                    Padding(
-                      padding: const EdgeInsets.only(left: 6),
-                      child: KeyedSubtree(
-                        key: Key('dock-tab-${item.name}'),
-                        child: context.zarvanUi.button(
-                          variant: tab == item
-                              ? ZarvanActionVariant.primary
-                              : ZarvanActionVariant.quiet,
-                          size: ZarvanActionSize.compact,
-                          onPressed: () => onTabChanged(item),
-                          icon: switch (item) {
-                            _DockTab.console => Icons.terminal,
-                            _DockTab.events => Icons.bolt_outlined,
-                            _DockTab.preview => Icons.desktop_windows_outlined,
-                          },
-                          child: Text(switch (item) {
-                            _DockTab.console => 'Console',
-                            _DockTab.events => 'Events',
-                            _DockTab.preview => 'Preview',
-                          }),
+              SizedBox(
+                height: 34,
+                child: Row(
+                  children: [
+                    for (final item in _DockTab.values)
+                      Padding(
+                        padding: const EdgeInsetsDirectional.only(start: 6),
+                        child: KeyedSubtree(
+                          key: Key('dock-tab-${item.name}'),
+                          child: context.zarvanUi.button(
+                            variant: tab == item
+                                ? ZarvanActionVariant.primary
+                                : ZarvanActionVariant.quiet,
+                            size: ZarvanActionSize.compact,
+                            onPressed: () => onTabChanged(item),
+                            icon: switch (item) {
+                              _DockTab.console => Icons.terminal,
+                              _DockTab.events => Icons.bolt_outlined,
+                              _DockTab.preview =>
+                                Icons.desktop_windows_outlined,
+                            },
+                            child: Text(switch (item) {
+                              _DockTab.console => StudioStrings.t(
+                                'level.console',
+                              ),
+                              _DockTab.events => StudioStrings.t(
+                                'level.events',
+                              ),
+                              _DockTab.preview => StudioStrings.t(
+                                'level.preview',
+                              ),
+                            }),
+                          ),
+                        ),
+                      ),
+                    const Spacer(),
+                    Flexible(
+                      child: Text(
+                        saveError ?? statusText,
+                        key: const Key('selection-status'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: saveError == null
+                              ? colors.onSurfaceVariant
+                              : colors.error,
+                          fontSize: 11,
                         ),
                       ),
                     ),
-                  const Spacer(),
-                  Flexible(
-                    child: Text(
-                      saveError ?? statusText,
-                      key: const Key('selection-status'),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: saveError == null
-                            ? colors.onSurfaceVariant
-                            : colors.error,
-                        fontSize: 11,
+                    if (!running)
+                      KeyedSubtree(
+                        key: const Key('dock-run-preview'),
+                        child: context.zarvanUi.button(
+                          variant: ZarvanActionVariant.secondary,
+                          size: ZarvanActionSize.compact,
+                          icon: Icons.play_arrow,
+                          onPressed: onStartPreview,
+                          child: Text(StudioStrings.t('level.previewStart')),
+                        ),
+                      )
+                    else
+                      KeyedSubtree(
+                        key: const Key('dock-preview-pause'),
+                        child: context.zarvanUi.iconButton(
+                          tooltip: StudioStrings.t(
+                            'level.pausePreview',
+                          ),
+                          onPressed: () => onTogglePreview(false),
+                          icon: Icons.pause_circle_outline,
+                        ),
                       ),
-                    ),
-                  ),
-                  if (running || tab == _DockTab.preview)
-                    KeyedSubtree(
-                      key: const Key('dock-preview-toggle'),
-                      child: context.zarvanUi.iconButton(
-                        tooltip: running ? 'Pause preview' : 'Resume preview',
-                        onPressed: () => onTogglePreview(!running),
-                        icon: running
-                            ? Icons.pause_circle_outline
-                            : Icons.play_circle_outline,
-                      ),
-                    ),
-                  const SizedBox(width: 10),
-                ],
+                    const SizedBox(width: 10),
+                  ],
+                ),
               ),
-            ),
-            const Divider(height: 1),
-            Expanded(
-              child: tab == _DockTab.preview
-                  ? PreviewView(
-                      document: editor.document,
-                      running: running,
-                      projectRoot: projectRoot,
-                    )
-                  : LayoutBuilder(
-                      builder: (context, constraints) {
-                        final previewWidth = (constraints.maxWidth * .28)
-                            .clamp(190.0, 300.0)
-                            .toDouble();
-                        return Row(
-                          children: [
-                            Expanded(
-                              child: tab == _DockTab.console
-                                  ? _consoleView(context)
-                                  : _eventsView(context),
-                            ),
-                            const VerticalDivider(width: 1),
-                            SizedBox(
-                              width: previewWidth,
-                              child: _previewTile(context),
-                            ),
-                          ],
-                        );
-                      },
-                    ),
-            ),
-          ],
+              const Divider(height: 1),
+              Expanded(
+                child: tab == _DockTab.preview
+                    ? PreviewView(
+                        document: editor.document,
+                        running: running,
+                        projectRoot: projectRoot,
+                      )
+                    : LayoutBuilder(
+                        builder: (context, constraints) {
+                          final previewWidth = (constraints.maxWidth * .28)
+                              .clamp(160.0, 300.0)
+                              .toDouble();
+                          return Row(
+                            children: [
+                              Expanded(
+                                child: tab == _DockTab.console
+                                    ? _consoleView(context)
+                                    : _eventsView(context),
+                              ),
+                              const VerticalDivider(width: 1),
+                              SizedBox(
+                                width: previewWidth,
+                                child: _previewTile(context),
+                              ),
+                            ],
+                          );
+                        },
+                      ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -1983,7 +2354,7 @@ class _EditorDock extends StatelessWidget {
             reverse: true,
             child: SelectableText(
               transcript.isEmpty
-                  ? 'Ready. Select an object or run a preview.'
+                  ? StudioStrings.t('level.consoleReady')
                   : transcript,
               style: Theme.of(
                 context,
@@ -1995,31 +2366,11 @@ class _EditorDock extends StatelessWidget {
     ],
   );
 
-  Widget _previewTile(BuildContext context) => Stack(
-    fit: StackFit.expand,
-    children: [
-      PreviewView(
-        document: editor.document,
-        running: running,
-        autofocus: false,
-        projectRoot: projectRoot,
-      ),
-      if (!running)
-        ColoredBox(
-          color: Theme.of(context).colorScheme.surface.withValues(alpha: .72),
-          child: Center(
-            child: KeyedSubtree(
-              key: const Key('dock-run-preview'),
-              child: context.zarvanUi.button(
-                variant: ZarvanActionVariant.primary,
-                icon: Icons.play_arrow,
-                onPressed: onStartPreview,
-                child: const Text('Run preview'),
-              ),
-            ),
-          ),
-        ),
-    ],
+  Widget _previewTile(BuildContext context) => PreviewView(
+    document: editor.document,
+    running: running,
+    autofocus: false,
+    projectRoot: projectRoot,
   );
 
   Widget _eventsView(BuildContext context) {
@@ -2030,10 +2381,12 @@ class _EditorDock extends StatelessWidget {
           (
             index: i,
             entity: editor.document.entities[i].name ?? 'Entity ${i + 1}',
-            id: trigger['triggerId']?.toString() ?? 'Unnamed trigger',
+            id:
+                trigger['triggerId']?.toString() ??
+                StudioStrings.t('level.unnamedTrigger'),
             payload: trigger['data'] is Map
                 ? jsonEncode(trigger['data'])
-                : 'No payload',
+                : StudioStrings.t('level.noPayload'),
           ),
     ];
     return Column(
@@ -2041,15 +2394,17 @@ class _EditorDock extends StatelessWidget {
         ListTile(
           dense: true,
           leading: const Icon(Icons.bolt_outlined, size: 18),
-          title: const Text('Configured trigger events'),
-          subtitle: Text('${entries.length} trigger zones'),
+          title: Text(StudioStrings.t('level.configuredTriggerEvents')),
+          subtitle: Text(
+            StudioStrings.t('level.triggerZones', {'count': entries.length}),
+          ),
         ),
         const Divider(height: 1),
         Expanded(
           child: entries.isEmpty
               ? Center(
                   child: Text(
-                    'Add a triggerZone component to route a level event.',
+                    StudioStrings.t('level.addTriggerZoneHelp'),
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
                 )
@@ -2110,14 +2465,25 @@ class _Toolbar extends StatelessWidget {
     EditorTool.placeEntity: ('Place', Icons.add_location_alt_outlined),
     EditorTool.stamp: ('Stamp', Icons.layers_outlined),
   };
-  static const _shortcuts = {
-    EditorTool.select: 'V',
-    EditorTool.move: 'M',
-    EditorTool.paintTile: 'B',
-    EditorTool.eraseTile: 'E',
-    EditorTool.fill: 'F',
-    EditorTool.placeEntity: 'P',
+  static const _shortcutActions = {
+    EditorTool.select: StudioAction.levelSelectTool,
+    EditorTool.move: StudioAction.levelMoveTool,
+    EditorTool.paintTile: StudioAction.levelPaintTool,
+    EditorTool.eraseTile: StudioAction.levelEraseTool,
+    EditorTool.fill: StudioAction.levelFillTool,
+    EditorTool.placeEntity: StudioAction.levelPlaceTool,
+    EditorTool.stamp: StudioAction.levelStampTool,
   };
+
+  String? _shortcutFor(EditorTool tool) {
+    final action = _shortcutActions[tool];
+    return action == null
+        ? null
+        : formatShortcut(ShortcutMap.current.bindingFor(action));
+  }
+
+  String _bindingFor(StudioAction action) =>
+      formatShortcut(ShortcutMap.current.bindingFor(action));
 
   @override
   Widget build(BuildContext context) {
@@ -2138,9 +2504,10 @@ class _Toolbar extends StatelessWidget {
                         value: entry.key,
                         label: '',
                         icon: entry.value.$2,
-                        tooltip: _shortcuts[entry.key] == null
-                            ? entry.value.$1
-                            : '${entry.value.$1} (${_shortcuts[entry.key]})',
+                        tooltip: _toolTooltip(
+                          entry.key,
+                          StudioStrings.t('level.tool.${entry.key.name}'),
+                        ),
                         enabled: entry.key != EditorTool.stamp || hasBrush,
                       ),
                   ],
@@ -2155,7 +2522,7 @@ class _Toolbar extends StatelessWidget {
           KeyedSubtree(
             key: const Key('brushes-open'),
             child: context.zarvanUi.iconButton(
-              tooltip: 'Open tile and prefab brushes',
+              tooltip: StudioStrings.t('level.openBrushes'),
               onPressed: onAddBrush,
               icon: Icons.layers_outlined,
             ),
@@ -2164,6 +2531,18 @@ class _Toolbar extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  String _toolTooltip(EditorTool tool, String label) {
+    final shortcut = _shortcutFor(tool);
+    if (tool == EditorTool.select) {
+      return StudioStrings.t('level.tool.selectHelp', {
+        'shortcut': shortcut ?? StudioStrings.t('level.noShortcut'),
+        'selectAll': _bindingFor(StudioAction.levelSelectAll),
+        'cancel': _bindingFor(StudioAction.levelCancel),
+      });
+    }
+    return shortcut == null ? label : '$label ($shortcut)';
   }
 }
 
@@ -2202,7 +2581,6 @@ class _LevelActionBar extends StatelessWidget {
   final String device;
   final bool locked;
   final bool diskChanged;
-  final VoidCallback playTest;
   final VoidCallback runGame;
   final List<StudioDiagnostic> playTestDiagnostics;
   final String playTestTranscript;
@@ -2215,6 +2593,7 @@ class _LevelActionBar extends StatelessWidget {
   final void Function(void Function(LevelEditor)) edit;
   final bool panMode;
   final double zoom;
+  final ValueChanged<double> setZoom;
   final VoidCallback togglePan;
   final VoidCallback zoomOut;
   final VoidCallback zoomIn;
@@ -2228,7 +2607,6 @@ class _LevelActionBar extends StatelessWidget {
     required this.device,
     required this.locked,
     required this.diskChanged,
-    required this.playTest,
     required this.runGame,
     required this.playTestDiagnostics,
     required this.playTestTranscript,
@@ -2241,6 +2619,7 @@ class _LevelActionBar extends StatelessWidget {
     required this.edit,
     required this.panMode,
     required this.zoom,
+    required this.setZoom,
     required this.togglePan,
     required this.zoomOut,
     required this.zoomIn,
@@ -2254,42 +2633,26 @@ class _LevelActionBar extends StatelessWidget {
     final stopping = gamePhase == PlayTestPhase.stopping;
     final active = starting || gamePhase == PlayTestPhase.running || stopping;
     final gameLabel = switch (gamePhase) {
-      PlayTestPhase.starting => 'Starting…',
-      PlayTestPhase.running => 'Stop game',
-      PlayTestPhase.stopping => 'Stopping…',
-      PlayTestPhase.failed => 'Retry game',
-      _ => 'Run game',
+      PlayTestPhase.starting => StudioStrings.t('level.starting'),
+      PlayTestPhase.running => StudioStrings.t('level.stopGame'),
+      PlayTestPhase.stopping => StudioStrings.t('level.stopping'),
+      PlayTestPhase.failed => StudioStrings.t('level.retryGame'),
+      _ => StudioStrings.t('level.runGame'),
     };
     final toolbar = Row(
       mainAxisSize: inline ? MainAxisSize.min : MainAxisSize.max,
       children: [
-        const SizedBox(width: 8),
-        context.zarvanUi.badge(
-          label: locked
-              ? 'Read only'
-              : diskChanged
-              ? 'Changed on disk'
-              : editor.isDirty
-              ? 'Unsaved'
-              : 'Saved',
-          tone: locked || diskChanged
-              ? ZarvanStatusTone.warning
-              : editor.isDirty
-              ? ZarvanStatusTone.warning
-              : ZarvanStatusTone.success,
-          icon: locked || diskChanged
-              ? Icons.info_outline
-              : editor.isDirty
-              ? Icons.edit_outlined
-              : Icons.check_circle_outline,
-        ),
-        const SizedBox(width: 8),
+        const VerticalDivider(width: 18, indent: 8, endIndent: 8),
         _actionIcon(
           context,
           keyName: 'undo',
           icon: Icons.undo,
-          tooltip:
-              'Undo${editor.history.undoLabel == null ? '' : ' ${editor.history.undoLabel}'}',
+          tooltip: StudioStrings.t('level.undoTooltip', {
+            'shortcut': _shortcutLabel(StudioAction.levelUndo),
+            'label': editor.history.undoLabel == null
+                ? ''
+                : ' ${editor.history.undoLabel}',
+          }),
           onPressed: editor.history.canUndo
               ? () => edit((e) => e.undo())
               : null,
@@ -2298,8 +2661,12 @@ class _LevelActionBar extends StatelessWidget {
           context,
           keyName: 'redo',
           icon: Icons.redo,
-          tooltip:
-              'Redo${editor.history.redoLabel == null ? '' : ' ${editor.history.redoLabel}'}',
+          tooltip: StudioStrings.t('level.redoTooltip', {
+            'shortcut': _shortcutLabel(StudioAction.levelRedo),
+            'label': editor.history.redoLabel == null
+                ? ''
+                : ' ${editor.history.redoLabel}',
+          }),
           onPressed: editor.history.canRedo
               ? () => edit((e) => e.redo())
               : null,
@@ -2338,16 +2705,10 @@ class _LevelActionBar extends StatelessWidget {
           ),
         ],
         if (inline) const SizedBox(width: 8) else const Spacer(),
-        _actionIcon(
-          context,
-          keyName: 'playtest',
-          icon: Icons.play_arrow,
-          tooltip: 'Run preview',
-          onPressed: playTest,
-        ),
         _CanvasNavigationControls(
           panMode: panMode,
           zoom: zoom,
+          onSetZoom: setZoom,
           onTogglePan: togglePan,
           onZoomOut: zoomOut,
           onZoomIn: zoomIn,
@@ -2356,14 +2717,15 @@ class _LevelActionBar extends StatelessWidget {
         const VerticalDivider(width: 18, indent: 8, endIndent: 8),
         _ToggleIcon(
           keyName: 'toggle-grid',
-          tooltip: StudioStrings.t('level.showGrid'),
+          tooltip:
+              '${StudioStrings.t('level.showGrid')} (${_shortcutLabel(StudioAction.levelToggleGrid)})',
           icon: Icons.grid_on,
           on: editor.gridVisible,
           onPressed: () => edit((e) => e.gridVisible = !e.gridVisible),
         ),
         PopupMenuButton<double>(
           key: const Key('grid-size'),
-          tooltip: 'Grid size',
+          tooltip: StudioStrings.t('level.gridSize'),
           initialValue: editor.gridSize,
           onSelected: (size) => edit((e) => e.gridSize = size),
           itemBuilder: (context) => [
@@ -2384,7 +2746,10 @@ class _LevelActionBar extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text('Grid', style: Theme.of(context).textTheme.labelSmall),
+                Text(
+                  StudioStrings.t('level.grid'),
+                  style: Theme.of(context).textTheme.labelSmall,
+                ),
                 const SizedBox(width: 5),
                 Text(
                   '${editor.gridSize.toInt()} px',
@@ -2399,11 +2764,12 @@ class _LevelActionBar extends StatelessWidget {
           context,
           keyName: 'save',
           icon: Icons.save_outlined,
-          tooltip: StudioStrings.t('level.save'),
+          tooltip:
+              '${StudioStrings.t('level.save')} (${_shortcutLabel(StudioAction.save)})',
           onPressed: editor.isDirty && !locked && !diskChanged ? save : null,
         ),
         PopupMenuButton<String>(
-          tooltip: 'More level actions',
+          tooltip: StudioStrings.t('level.moreActions'),
           onSelected: (action) {
             switch (action) {
               case 'output':
@@ -2412,7 +2778,7 @@ class _LevelActionBar extends StatelessWidget {
                 showStudioDiagnostics(
                   context,
                   playTestDiagnostics,
-                  title: 'play-test diagnostic(s)',
+                  title: StudioStrings.t('level.playTestDiagnosticTitle'),
                   onOpenLocation: onOpenLocation,
                 );
               case 'device':
@@ -2428,6 +2794,8 @@ class _LevelActionBar extends StatelessWidget {
                   e.showEntities = !e.showEntities;
                   if (!e.showEntities) e.selected = null;
                 });
+              case 'duplicate':
+                edit((e) => e.duplicateSelected());
               case 'delete':
                 edit((e) => e.deleteSelected());
             }
@@ -2437,39 +2805,73 @@ class _LevelActionBar extends StatelessWidget {
               PopupMenuItem(
                 value: 'output',
                 enabled: playTestTranscript.isNotEmpty,
-                child: const Text('Play-test output'),
+                child: Text(StudioStrings.t('level.playTestOutput')),
               ),
             if (projectRoot != null)
               PopupMenuItem(
                 value: 'diagnostics',
                 enabled: playTestDiagnostics.isNotEmpty,
-                child: Text('Diagnostics (${playTestDiagnostics.length})'),
+                child: Text(
+                  StudioStrings.t('level.diagnosticsCount', {
+                    'count': playTestDiagnostics.length,
+                  }),
+                ),
               ),
             if (projectRoot != null)
-              PopupMenuItem(value: 'device', child: Text('Device: $device')),
+              PopupMenuItem(
+                value: 'device',
+                child: Text(
+                  StudioStrings.t('level.deviceNamed', {'device': device}),
+                ),
+              ),
             PopupMenuItem(
               value: 'changes',
               enabled: editor.isDirty,
-              child: const Text('Show changes'),
+              child: Text(StudioStrings.t('level.changes')),
             ),
             PopupMenuItem(
               value: 'snap',
-              child: Text(editor.snapToGrid ? 'Disable snap' : 'Enable snap'),
+              child: Text(
+                StudioStrings.t(
+                  editor.snapToGrid ? 'level.disableSnap' : 'level.enableSnap',
+                ),
+              ),
             ),
             PopupMenuItem(
               value: 'tiles',
-              child: Text(editor.showTiles ? 'Hide tiles' : 'Show tiles'),
+              child: Text(
+                StudioStrings.t(
+                  editor.showTiles ? 'level.hideTiles' : 'level.showTiles',
+                ),
+              ),
             ),
             PopupMenuItem(
               value: 'entities',
               child: Text(
-                editor.showEntities ? 'Hide entities' : 'Show entities',
+                StudioStrings.t(
+                  editor.showEntities
+                      ? 'level.hideEntities'
+                      : 'level.showEntities',
+                ),
+              ),
+            ),
+            PopupMenuItem(
+              value: 'duplicate',
+              enabled: editor.hasDeletableSelection,
+              child: Text(
+                StudioStrings.t('level.duplicateSelection', {
+                  'shortcut': _shortcutLabel(StudioAction.levelDuplicate),
+                }),
               ),
             ),
             PopupMenuItem(
               value: 'delete',
-              enabled: editor.selected != null,
-              child: const Text('Delete selected'),
+              enabled: editor.hasDeletableSelection,
+              child: Text(
+                StudioStrings.t('level.deleteSelection', {
+                  'shortcut': _shortcutLabel(StudioAction.levelDelete),
+                }),
+              ),
             ),
           ],
           icon: const Icon(Icons.more_horiz),
@@ -2524,9 +2926,13 @@ class _LevelActionBar extends StatelessWidget {
   );
 }
 
+String _shortcutLabel(StudioAction action) =>
+    formatShortcut(ShortcutMap.current.bindingFor(action));
+
 class _CanvasNavigationControls extends StatelessWidget {
   final bool panMode;
   final double zoom;
+  final ValueChanged<double> onSetZoom;
   final VoidCallback onTogglePan;
   final VoidCallback onZoomOut;
   final VoidCallback onZoomIn;
@@ -2535,6 +2941,7 @@ class _CanvasNavigationControls extends StatelessWidget {
   const _CanvasNavigationControls({
     required this.panMode,
     required this.zoom,
+    required this.onSetZoom,
     required this.onTogglePan,
     required this.onZoomOut,
     required this.onZoomIn,
@@ -2564,13 +2971,40 @@ class _CanvasNavigationControls extends StatelessWidget {
             onPressed: onZoomOut,
           ),
         ),
-        SizedBox(
-          width: 44,
-          child: Text(
-            '${(zoom * 100).round()}%',
-            key: const Key('level-zoom-value'),
-            textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.labelMedium,
+        PopupMenuButton<double>(
+          key: const Key('level-zoom-presets'),
+          tooltip: StudioStrings.t('level.zoomPreset'),
+          onSelected: onSetZoom,
+          itemBuilder: (context) => [
+            for (final preset in [0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 2.0, 2.5])
+              PopupMenuItem<double>(
+                value: preset,
+                child: Row(
+                  children: [
+                    SizedBox(
+                      width: 54,
+                      child: Text('${(preset * 100).round()}%'),
+                    ),
+                    if ((zoom - preset).abs() < .001)
+                      const Icon(Icons.check, size: 16),
+                  ],
+                ),
+              ),
+          ],
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 6),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  '${(zoom * 100).round()}%',
+                  key: const Key('level-zoom-value'),
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.labelMedium,
+                ),
+                const Icon(Icons.arrow_drop_down, size: 17),
+              ],
+            ),
           ),
         ),
         KeyedSubtree(

@@ -9,6 +9,10 @@ field-editor hooks, graph node extensions, and runtime Preview setup. Import
 `package:zarvan_studio/zarvan_studio.dart` for both the app and extension API,
 or import `package:zarvan_studio_api/zarvan_studio_api.dart` when building a
 companion extension.
+Package pages can opt into appearing before their dependency is installed for
+setup flows, and Studio refreshes their availability when `pubspec.yaml` is
+edited outside the app. Page builders can listen to `projectManifestChanges` to
+refresh their own dependency-specific controls.
 
 ## Links
 

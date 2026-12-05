@@ -20,9 +20,9 @@ The public extension contract shared between ZARVAN Studio (`zarvan_studio`) and
 |---|---|---|
 | `StudioPlugin` | Plugin descriptor | Bundles `name`, `componentSchemas`, `fieldSchemas`, `nodeKinds`, `fieldEditors`, `projectPages`, and `previewSetup`. |
 | `StudioPlugins` | Static registry | `register`, `unregister`, `clear`, `all`, `projectPages`, `schemas`, `nodeKindsFor`, `fieldEditorFor`, and `configurePreview`. |
-| `StudioProjectPage` | Project page contract | Adds an optional page (`id`, `title`, `icon`, `builder`, `ownerPackage`, `description`, `isAvailable`) to Studio's open-project workspace. |
-| `StudioProjectPageContext` | Page host context | Supplies `packageName`, `pageId`, `projectRoot`, shared project actions, a `saveRequests` listenable, and `onDirtyChanged`. |
-| `FieldEditorContext`, `FieldEditorBuilder` | Inspector hook | Custom inspector widgets keyed by `'<component>.<field>'` (applying edits through Studio's undoable, schema-checked `set` callback). |
+| `StudioProjectPage` | Project page contract | Adds an optional page (`id`, `title`, `icon`, `builder`, `ownerPackage`, `description`, `titleBuilder`, `descriptionBuilder`, `isAvailable`, `showWhenDependencyMissing`) to Studio's open-project workspace. |
+| `StudioProjectPageContext` | Page host context | Supplies `packageName`, `pageId`, `projectRoot`, shared project actions, `saveRequests` and `projectManifestChanges` listenables, and `onDirtyChanged`. |
+| `FieldEditorContext`, `FieldEditorBuilder` | Inspector hook | Custom inspector widgets keyed by `'<component>.<field>'`; `value` preserves stored nulls and `hasStoredValue` distinguishes an omitted key from explicit `null`. Edits use Studio's undoable, schema-checked `set` callback. |
 | `PreviewSetupStage`, `PreviewSetupContext`, `PreviewSetup` | Preview lifecycle | Staged hooks (`beforeLevelLoad`, `beforePlatformerSystems`, `afterPlatformerSystems`) giving access to `world`, `namedEntities`, and `runtime`. |
 | `PreviewRuntimeSettings`, `PreviewInputControl` | Preview controls | Configures camera, rig, viewport, lighting, post-FX, pointer callbacks, `inputController`, and custom on-screen `inputControls`. |
 
@@ -43,6 +43,9 @@ void registerMyCompanionPlugin() {
         StudioProjectPage(
           id: 'balance',
           title: 'Balance',
+          titleBuilder: (context) => Directionality.of(context) == TextDirection.rtl
+              ? 'تنظیم تعادل'
+              : 'Balance',
           icon: Icons.tune,
           ownerPackage: 'my_game_pkg',
           isAvailable: (projectRoot) => projectRoot.isNotEmpty,
@@ -80,7 +83,11 @@ void main() {
 
 !!! warning "`StudioProjectPage` contract: unique IDs, `ownerPackage`, and `onDirtyChanged`"
     - `StudioProjectPage.id` must be non-empty and unique within its `StudioPlugin`; `StudioPlugins.register` validates all page IDs **before** replacing any previously registered plugin of the same name so invalid registrations cannot silently drop a working plugin.
-    - Set `ownerPackage` to the pub package that owns the page when it differs from `plugin.name`; Studio uses `ownerPackage` to group pages and match its Engine shortcut to a declared dependency, and calls `isAvailable(projectRoot)` to filter by project configuration.
+    - Set `ownerPackage` to the pub package that owns the page when it differs from `plugin.name`; Studio uses `ownerPackage` to group pages and match its Engine shortcut to a declared dependency. Set `showWhenDependencyMissing: true` for a setup page that must guide installation before the dependency exists.
+    - Studio watches `pubspec.yaml` for external edits and refreshes page availability and Engine dependency status without requiring a project reopen.
+    - Listen to `project.projectManifestChanges` when the page has setup controls that depend on the manifest; Studio increments it after internal saves and external file changes.
+    - Keep `isAvailable` synchronous and side-effect free. If it throws, Studio reports the extension error and hides that page instead of interrupting the project workspace.
+    - Use `titleBuilder` and `descriptionBuilder` when the package needs localized navigation labels; static `title` and `description` remain the fallback for hosts that do not provide localized builders.
     - Always invoke `project.onDirtyChanged(true/false)` when a custom page has unsaved edits so Studio can protect page switches and project exit.
     - Listen to `project.saveRequests` to handle the user's configured Save shortcut with the page's own save workflow. Do not rely on the file-editor Save handler for package-owned forms.
 

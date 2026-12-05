@@ -28,10 +28,13 @@ Reusable presentation layer for ZARVAN's desktop tools and Studio extensions. It
 |---|---|---|
 | `ZarvanDesktopApp` | Root widget | Wraps `MaterialApp` with `ZarvanDesktopThemeData.dark` / `.light` (`ThemeMode.system` default) and installs `ZarvanDesktopComponents` in `ZarvanUiScope`. |
 | `ZarvanUiScope` / `context.zarvanUi` | Scope & extension | Provides the nearest `ZarvanUiComponents` renderer to descendant widgets (`ZarvanUiScope.of(context)` or `context.zarvanUi`). |
-| `ZarvanUiComponents` | Renderer contract | Methods for `button`, `iconButton`, `textField`, `select`, `toggle`, `switchControl`, `segmented`, `badge`, `surface`, `navigationItem`, `metadataRow`, `listRow`, `previewCard`, `emptyState`, `sectionHeader`, `breadcrumbs`, `progressIndicator`, and `divider`. |
+| `ZarvanUiComponents` | Renderer contract | Methods for `button`, `iconButton`, `textField`, `select`, `toggle`, `switchControl`, `segmented`, `badge`, `surface`, `navigationItem`, `metadataRow`, `listRow`, `previewCard`, `catalogCard`, `emptyState`, `sectionHeader`, `breadcrumbs`, `progressIndicator`, and `divider`. |
 | `ZarvanActionVariant`, `ZarvanActionSize`, `ZarvanStatusTone` | Semantic enums | Variants (`primary`, `secondary`, `quiet`, `destructive`), sizes (`compact`, `regular`, `large`), and tones (`neutral`, `success`, `warning`, `danger`, `info`). |
 | `ZarvanOption<T>`, `ZarvanNavigationItem`, `ZarvanMetadataItem`, `ZarvanBreadcrumbItem` | Data classes | Value-carrying option descriptors (with optional `icon`, `tooltip`, `enabled`), navigation destinations, selectable inspector rows, and breadcrumbs. |
 | `ZarvanDesktopPalette`, `ZarvanDesktopThemeData` | Theme extension | Semantic colors (`canvas`, `panel`, `elevated`, `border`, `accent`, `accentHover`, `info`, `success`, `warning`, `danger`) resolved via `ZarvanDesktopPalette.of(context)`. |
+
+Selected `navigationItem` and `listRow` indicators use directional borders, so
+their accent rail follows the active left-to-right or right-to-left layout.
 
 ## Quick example
 
@@ -102,7 +105,7 @@ class ToolHome extends StatelessWidget {
     `ZarvanUiComponents.textField` accepts either a `TextEditingController` (for long-lived search bars or editors) or `initialValue` (for compact schema-driven form fields), sharing `labelText`, `helperText`, `errorText`, `keyboardType`, `enabled`, and `onSubmitted`. Supplying both triggers standard Flutter form-field assertions.
 
 !!! tip "Use `ZarvanDesktopPalette.of(context)` instead of hardcoded colors"
-    Desktop components derive all surfaces, borders, and status tones from `ZarvanDesktopPalette` attached as a Material `ThemeExtension`. Pass custom `ZarvanDesktopThemeData` values to `ZarvanDesktopApp(theme: ..., lightTheme: ...)` to rebrand an entire tool in one place.
+    Desktop components derive all surfaces, borders, and status tones from `ZarvanDesktopPalette` attached as a Material `ThemeExtension`. Default workspace surfaces use an 8-pixel corner radius. Pass custom `ZarvanDesktopThemeData` values to `ZarvanDesktopApp(theme: ..., lightTheme: ...)` to rebrand an entire tool in one place.
 
 !!! note "Custom renderers via `ZarvanUiScope`"
     If you supply your own app root instead of `ZarvanDesktopApp`, wrap your subtree with `ZarvanUiScope(components: ..., child: ...)` implementing `ZarvanUiComponents`. When using `segmented`, pass `emptySelectionAllowed: true` if `value` starts as `null`.

@@ -15,8 +15,8 @@ on this Flutter package.
 
 The renderer contract covers actions, icon actions, text inputs, selectors,
 checkbox toggles, compact switches, segmented controls, status badges, surfaces,
-navigation rows, metadata, preview cards, empty states, section headers,
-breadcrumbs, progress indicators, and dividers. Apps can provide another
+navigation rows, metadata, preview cards, catalog cards, empty states, section
+headers, breadcrumbs, progress indicators, and dividers. Apps can provide another
 `ZarvanUiComponents` implementation to keep the same component API while
 changing platform or visual treatment.
 Text and icon actions share `compact`, `regular`, and `large` size semantics so
@@ -32,6 +32,9 @@ forms.
 Selectors can be disabled as a whole while a form is saving; individual options
 can also be marked unavailable. They accept stable keys for host forms and
 accessibility tooling.
+Desktop tooltips use a high-contrast inverse surface and bold 14 px text in
+both light and dark themes. Their width and display timing are shared across
+icon actions and other tooltip users.
 
 ## Desktop app
 
@@ -64,6 +67,15 @@ context.zarvanUi.button(
   icon: Icons.folder_open,
   onPressed: openFile,
   child: const Text('Open'),
+);
+
+context.zarvanUi.catalogCard(
+  icon: Icons.widgets_outlined,
+  title: 'Assets',
+  description: 'Browse image, audio and font resources.',
+  category: 'Content',
+  statusLabel: 'Setup',
+  onPressed: openAssets,
 );
 ```
 

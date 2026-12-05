@@ -40,9 +40,10 @@ without depending on the full Studio application. Register a `StudioPlugin` befo
 to add component schemas, graph node kinds, inspector
 controls, package-owned project pages, or Preview setup. A plugin can override
 one field schema using `'<component>.<field>'` without copying the component's
-full schema; later plugins win. Package pages appear in
-the open project's workspace only when their optional `isAvailable` callback
-accepts that project. Their builder receives the package name, project root, and
+full schema; later plugins win. Package pages appear when their owner package
+is declared by the project and their optional `isAvailable` callback accepts
+that project. A setup page can opt into appearing before its dependency is
+installed. Its builder receives the package name, project root, and
 callbacks to open a project document, stage a terminal command, or show project
 problems. The page owns its layout and can provide its own navigation and
 settings; Studio hosts it in the document workspace. Opening a document from a
@@ -162,7 +163,8 @@ void main() {
 ```
 
 The `zarvan_ads_studio` companion package owns the Ads page and edits the Ads
-package's `.env` settings. The standalone Studio registers it by default; other
+package's `.env` settings. Its page listens for the configured Save shortcut
+and reports dirty state to the project host. The standalone Studio registers it by default; other
 hosts opt in by registering it before the first editor is built. Its page is
 available in every project and guides developers through adding `zarvan_ads`
 when it is missing. This keeps feature UI beside its feature package without
@@ -172,7 +174,9 @@ publish their Studio page as a companion package that depends on
 
 Inside its page, a package can open project files through
 `project.openDocument`, and can use `project.openTerminalCommand` and
-`project.openProblems` for shared Studio actions. Plugins are trusted in-process
+`project.openProblems` for shared Studio actions. The context also exposes
+`saveRequests`, which lets a page handle Studio's configured Save shortcut with
+its own save workflow. Plugins are trusted in-process
 code, not a sandbox.
 
 See the [`zarvan_ads_studio` package guide](zarvan_ads_studio.md) for its

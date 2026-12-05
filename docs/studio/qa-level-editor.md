@@ -14,6 +14,8 @@ those don't catch everything.
 
 - [ ] `flutter run -d macos` (or `-d windows` / `-d linux`) builds and
   launches without errors.
+- [ ] The configured Find shortcut focuses the Home project search; entering a
+  path and pressing Enter opens that project.
 - [ ] The project-open screen's native folder picker opens and returns a
   path.
 - [ ] Opening a project missing `pubspec.yaml` or `assets/levels` shows
@@ -21,14 +23,46 @@ those don't catch everything.
 
 ## Level editing
 
+- [ ] Change a level tool binding in Settings, save, reopen the level, and confirm
+  both the shortcut action and its tooltip use the saved binding.
+- [ ] Open a level, switch to Explorer and a package-owned page, then return to the
+  level and confirm its selection, unsaved state, and editor keyboard focus return.
+- [ ] Scene roles take precedence over shared physics components: a Player with
+  `platformBody` stays in Player, an Enemy stays in Enemies, and terrain and
+  remaining platform bodies land in Terrain and Platforms respectively.
 - [ ] Each tool (select, move, paint tile, erase tile, fill, place
   entity) does what its name says when clicked on the canvas.
+- [ ] Sprite body hit-testing follows its rotated bounds; dragging from the
+  body preserves the grab point, and dragging a resize handle is one undo step.
+- [ ] Shift-click toggles objects; dragging empty canvas space selects a region,
+  and Shift-drag adds its visible, unlocked objects to the selection.
+- [ ] Dragging a selected group moves every visible, unlocked member together;
+  Undo restores all positions.
 - [ ] Undo/redo (buttons and keyboard shortcuts) step through edits one
   at a time, including a multi-cell paint drag as a single undo step.
+- [ ] Cmd/Ctrl+D duplicates the unlocked selection as one undoable edit and
+  selects the copies; undo restores the originals' selection and redo restores
+  the copies' selection. Undo after Delete restores the deleted selection too.
+- [ ] Undo after placing an entity or prefab restores the previous selection;
+  redo selects the created entity or prefab objects again.
+- [ ] Arrow keys nudge unlocked selected objects by one grid step, Shift+arrows
+  nudge ten steps, and one Undo restores the whole group.
+- [ ] Cmd/Ctrl+A selects visible unlocked entities; hidden layers and locked
+  entities remain unselected.
+- [ ] Save as prefab captures the whole selected group and retains relative
+  positions when the prefab is stamped.
+- [ ] Escape cancels a move, resize, marquee, or tile stroke and restores the
+  prior selection; cancelled tile strokes leave no document edit. Escape while
+  idle clears selection.
 - [ ] The grid toggle and snap-to-grid toggle visibly change canvas
   behavior.
 - [ ] Pan moves the view without editing the level; zoom buttons keep the
   viewport center stable; **Fit** centers the complete canvas.
+- [ ] Resize and collapse the Scene/Assets and Inspector panes in both English
+  and Persian; drag handles and expand/collapse arrows follow the active layout
+  direction and keep the canvas centered between the panes.
+- [ ] Open the editor in a compact project window and confirm the lower dock
+  scales down with the window while its preview tile leaves the console readable.
 - [ ] The entity palette lists components with schemas and placing one
   gives it the schema's default field values.
 - [ ] The inspector shows every component on the selected entity, and
@@ -41,6 +75,15 @@ those don't catch everything.
 - [ ] Save writes the file; closing and reopening shows the saved
   state.
 - [ ] Autosave writes to `.studio/autosave`, not the level file itself.
+
+## Package-owned pages
+
+- [ ] On the Ads page, edit a unit ID and confirm Studio reports unsaved changes;
+  pressing the configured Save shortcut writes `.env` and clears the dirty state.
+- [ ] With no form edits, press the configured Save shortcut and confirm it does
+  not create or rewrite `.env`.
+- [ ] Change `.env` outside Studio after opening the Ads page; saving must ask for
+  a reload and preserve the external file contents.
 
 ## Code editor (Phase 3B)
 

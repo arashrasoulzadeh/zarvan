@@ -11,17 +11,21 @@ do here can also be done (and checked) from the command line.
 
 ## Open a project
 
-Start the studio and choose a project folder. A project is a folder with a
-`pubspec.yaml` and an `assets/levels` folder, which `zarvan create` makes. The
-project opens in **Project Explorer**. It lists the project's levels and files;
+Start the studio and choose a project folder. A project has a `pubspec.yaml`
+and game content such as `assets/levels`, `assets/idle_game.json`, or
+`assets/game_config.json`. The project opens in **Project Explorer**. It lists
+the project's levels and files;
 choose a level to enter its focused editor. The level's Scene and Assets panel
 takes the left side while editing; use the folder control in the level header to
 show the project tree when you need another file, or select the project name in
 the level breadcrumb to return to Explorer. Other documents keep the
 Project Explorer available at the left:
 
-- levels appear in a responsive grid with compact previews and tile-map dimensions;
+- levels appear in a centered, width-limited grid with compact previews and tile-map
+  dimensions; wide windows show up to four columns;
   open one from its grid entry and use the details pane to duplicate it;
+- idle-game projects open their `idle_game.json` setup directly from the landing
+  page. Empty level projects can open `game_config.json` or create their first level;
 - expand **Project files** when you need its folder shortcuts; the project tree stays
   available on the left;
 - files git sees as changed carry a mark - M, A, D, R, ? or ! - and so do the folders
@@ -35,6 +39,17 @@ Project Explorer available at the left:
   state. A single document uses its editor header; the project name returns to
   Explorer. A dot marks unsaved documents; closing a dirty tab or leaving the
   project asks before discarding edits.
+  Use Ctrl+Tab and Ctrl+Shift+Tab to move between open documents; Cmd/Ctrl+W
+  closes the active document. These bindings can be changed in Settings →
+  Shortcuts. The open-documents menu at the end of the tab row lists every open
+  file with its active, unsaved, or external-change state.
+- The **Explorer** tab and package-owned pages share the same project session.
+  Switching between them keeps open editors mounted, so their selection and
+  unsaved state are still there when you return. The project header reports
+  unsaved edits even while a package page is open. Visited package pages also keep
+  their own UI state and dirty status while you move between tools; discarding an
+  edited page resets that page when you return to it. The Packages list marks
+  each page that still has unsaved changes.
 
 The Home screen keeps **New project** and **Open project** beside its heading and
 shows recent projects in a compact responsive grid. Each entry shows the folder
@@ -49,30 +64,46 @@ open. The project explorer has separate **Files** and **Packages** views so
 package tools do not get mixed into the file tree. Packages can contribute their
 own focused project pages; each page is built by its package and can provide
 its own navigation and settings, and can hide itself for projects where it does
-not apply. Selecting Packages opens its only available page directly; if several
-pages apply, choose one from the package list. The open project has no Studio-wide Home, Projects, Engine,
-Documentation, or Settings sidebar.
+not apply. A setup page can also opt into appearing before its dependency is
+installed. Selecting Packages opens its only available page directly; if several
+pages apply, choose one from the package list, grouped by owner package. Groups
+can be collapsed to keep large extension lists compact. The package-list search
+filters pages by title, description, owner package, plugin, or page ID. The open
+project has no Studio-wide Home, Projects, Engine, Documentation, or Settings
+sidebar.
 
 The **Documentation** page on Home bundles the manuals for offline reading. Use its
 search field to find pages or terms; Markdown links move between bundled pages and
-jump to in-page headings, while web links open in your browser.
+jump to in-page headings, while web links open in your browser. Wide Markdown
+tables scroll horizontally within their own viewport. The article wraps to its
+available width, with wide tables and code blocks contained in their own scroll
+areas.
 
 ### Engine workspace
 
 Choose **Engine workspace** from the project **Tools** menu to see the engine
-package catalogue, search or filter packages, and open their bundled
-documentation. Project setup, content checks, and run/build actions are grouped
-under **Project tools** to keep the package list in view. The project panel shows
+package catalogue in a centered, width-limited responsive grid that adds a fourth
+column on wide windows; search or filter packages and open their bundled
+documentation. Package groups and package-owned pages start collapsed; open a
+group to browse its cards without making the first view a long stack. Project
+setup, content checks, and run/build actions
+are grouped under **Project tools** to keep the package list in view. A compact
+selector switches between dependencies, checks, and run/build, showing only the
+selected project tool panel. The project panel shows
 ZARVAN dependencies declared in `pubspec.yaml` and whether
 those packages appear in `.dart_tool/package_config.json`. **Get packages** runs
 `flutter pub get` and refreshes that view; unresolved package names are shown
 individually. Projects without direct ZARVAN dependencies are identified without
 an unresolved status. It reads YAML structure directly, and shows a manifest
-error when `pubspec.yaml` cannot be parsed.
+error when `pubspec.yaml` cannot be parsed. When an installed package registers
+a project-specific Studio page, its shortcut appears under **Package tools** and
+opens that package's own workspace for the current project. Engine cards label
+setup pages when their package has not yet been added to the project.
 
 **Project content checks** validates the project's levels and graphs with the same
-checks used by the Problems panel. Refresh it after changing files outside Studio;
-open a finding to jump to its file, or choose **View all** for the full list.
+checks used by the Problems panel. The level and graph counts refresh with the
+checks. Refresh after changing files outside Studio; open a finding to jump to its
+file, or choose **View all** for the full list.
 
 **Run & build** prepares `flutter run` or `zarvan build --json` in the project
 terminal. The command is not run until you review it and press Run. Build is
@@ -82,7 +113,13 @@ opens that file or the build guide.
 After a command reports compiler locations or structured build-step failures, the
 terminal shows a diagnostics button. Choose a file diagnostic to open that file at
 its reported line and column. Dart, Kotlin Android, Java, and MSVC/clang-cl
-compiler locations are linked when the tool reports a source position.
+compiler locations are linked when the tool reports a source position. Android
+Gradle and CMake configuration errors open the reported build-script line;
+CMake's indented explanation is kept with the diagnostic.
+Gradle task failures and their dependency-resolution, network, or exception
+causes also appear in the diagnostic list when they do not include a source
+location. When Gradle reports a build-script line, that diagnostic opens the
+script in the project editor.
 
 ### Creating a project when the CLI is missing
 
@@ -96,7 +133,16 @@ to the Flutter SDK folder; Studio uses it for project creation, Get Packages, an
 terminal commands when a desktop launch does not inherit your shell's `PATH`. If
 no SDK folder is set, Studio checks a project's `.fvm/flutter_sdk`, `FLUTTER_ROOT`,
 common Flutter installation folders, and `PATH` entries ending in `bin`. The
-**CLI guide** link in the dialog has the install instructions.
+**CLI guide** link in the dialog has the install instructions. The starter
+selector describes each template before creation: platformer, top-down movement
+and pickups, turn-based strategy, or an idle game. Studio stops before invoking
+the generator if a file or folder with the project name already exists in the
+selected parent directory. While the CLI runs, the dialog streams its latest
+output so long project creation does not look idle. The dialog keeps the latest
+8 KB visible and still shows the full output when creation fails. Set
+**Organization / bundle ID** to the reverse-domain identifier for your game
+(for example, `com.example`); Studio passes it to `zarvan create --org` for
+mobile package identifiers.
 
 The project toolbar has project search, an **Assets** toggle, a **New graph**
 menu, a **Problems** panel, and a **Tools** menu for the Engine workspace, Git
@@ -118,16 +164,24 @@ without closing the project.
 
 Open a level JSON file. The editor keeps the scene hierarchy and asset tray on the
 left, the canvas in the center, and the selected object's inspector on the right.
+Project assets are indexed in the background; the asset tray shows its loading
+state and any indexing error while the level remains open.
 The header breadcrumb shows the project, level folders, and current level.
+Beside it, a status badge shows whether the level is saved, has unsaved edits,
+or changed outside Studio.
 The lower dock shows Console or configured trigger events beside a live Preview
-thumbnail; choose Preview to expand the game view. Pause or resume it from the dock
-header. The dock has its own frame below the canvas so the two workspace regions
+thumbnail; choose Preview to expand the game view. Start Preview from the dock
+header and pause it while running; the thumbnail remains unobstructed.
+The dock has its own frame below the canvas so the two workspace regions
 remain visually distinct. The compact icon toolbar above
 the canvas picks what a click or drag does; hover an icon to see its name and shortcut:
 
 The Scene tree groups entities into folders such as Camera, Terrain, Platforms,
 Player, Enemies, and Objects based on their components. These folders are an editor
 view over the level's existing entity list; they do not rewrite the saved JSON.
+Use the Scene search to find entities by name, list number, or component. Matching
+groups expand while searching; group visibility and lock controls still affect all
+members, not only the filtered rows.
 Drag the short handle at the top edge of the lower dock to give Console, Events,
 or Preview more or less vertical space.
 
@@ -137,8 +191,8 @@ log and preview.
 
 | Tool | What it does |
 |---|---|
-| Select | Click an entity to select it and see its components in the inspector. |
-| Move | Drag the selected entity. With **Snap to grid** on, it lands on grid points. |
+| Select | Click a sprite or tile-map area to select it and see its components in the inspector. Drag empty space to select a region; Shift-click toggles an object, and Shift-drag on empty space adds a region. Drag a selected object to move the group; with one sprite selected, drag its handles to resize. Each gesture is one undo step. |
+| Move | Drag any entity from the point you grab it. A multi-selection moves together. With **Snap to grid** on, the group lands on grid points. |
 | Paint | Click or drag over tiles to write the current tile id. One drag is one undo step. |
 | Erase | Same, writing the empty tile. |
 | Fill | Fill the connected region under the click with the current tile id. |
@@ -147,10 +201,27 @@ log and preview.
 
 The top action bar keeps **Preview**, **Run game**, **Undo**, **Redo**, grid, save,
 and canvas navigation within reach. Use **Pan** to drag the view instead of editing
-level data. The zoom percentage and **Fit** control are beside the pan and zoom
-buttons. The more menu holds less common actions such as snap, visibility, changes,
+level data. The zoom percentage opens direct presets from 25% to 250%; **Fit**
+returns to a centered view. Both controls are beside pan and zoom. The more menu
+holds less common actions such as snap, visibility, changes,
 diagnostics, and delete. The title shows when the level has unsaved changes; going
-back to the saved state clears it.
+back to the saved state clears it. Scroll over the canvas to zoom around the
+pointer; the initial view fits and centers the level.
+With an object or group selected, choose **Duplicate selected** from the more menu,
+or press **Cmd+D** on macOS / **Ctrl+D** elsewhere. Copies move by one grid step
+(16 world units when snapping is off), get a unique “Copy” name, and become the new
+selection. Locked objects are skipped.
+When multiple objects are selected, the Inspector's Layer control shows a mixed
+value when their draw orders differ. Choosing a layer updates every selected
+renderable in one Undo step; locked or non-renderable objects are left alone.
+Arrow keys nudge the selected unlocked objects by one grid step; hold Shift for
+ten steps. A group nudge is one Undo step.
+Press **Cmd+A** on macOS or **Ctrl+A** elsewhere to select all visible, unlocked
+objects. Hidden layers and locked objects stay out of the selection.
+Press **Escape** during a canvas gesture to cancel it and restore the selection
+from before the gesture; with no gesture active, Escape clears the current
+selection. Cancelling a tile-paint stroke restores its cells and leaves no
+partial edit in the undo history.
 
 Dirty levels are backed up under `.studio/autosave/`; nested level folders are mirrored there so
 same-named levels do not overwrite each other's drafts. When a saved level is opened and a different
@@ -166,6 +237,15 @@ changes, reopening that file offers **Restore** or **Discard**. A restored buffe
 against the on-disk version. Saving the document removes its recovery snapshot. Clip snapshots also
 retain the current form inputs and selection, including values that have not yet been applied to the
 clip model.
+
+### Animation clips
+
+The clip editor keeps frame regions, pivots, loop state, and frame events in the
+runtime's animation JSON format. **Undo** and **Redo** restore clip edits and the
+matching frame selection; their keyboard bindings follow the Level Editor Undo
+and Redo entries in Settings. Frame duration text edits are grouped into one
+history step while you type. Saving preserves the file's original single-clip,
+map, or `{clips: [...]}` shape.
 
 The dock status line describes the active tool and shows the selected entity. Hidden
 entities cannot be selected until they are shown again in the Scene hierarchy. The
@@ -198,8 +278,15 @@ booleans use a switch, numbers and strings use direct inputs, and nested lists o
 Apply checks value syntax and the field's schema before changing the entity; the edit is undoable
 like other inspector edits.
 
-On a `sprite` component, **Pick sprite** opens a grid of the project's sprite sheets;
-clicking a sprite sets `atlasId` and `region` together.
+Optional fields show whether their value is unset or explicitly `null`. Use the
+edit action to create a schema-shaped value, or the clear action to store
+`null`; both changes follow the same schema checks and undo history.
+
+On a `sprite` component, the Inspector shows a crisp thumbnail of the selected atlas
+region and its atlas ID. **Pick sprite** opens the project's sprite-sheet grid;
+choosing a sprite updates `atlasId` and `region` together as one undo step. Those
+two IDs are edited through the picker so the Inspector does not expose duplicate
+free-text controls for the same selection.
 
 ### Problems
 
@@ -208,7 +295,9 @@ as `zarvan studio validate`: unknown components, wrong field types, and — when
 project declares its sprite sheets — sprites and atlases that do not exist. Clicking a
 problem selects the entity it is about. In the project-wide Problems panel, choosing an
 issue opens its level or graph and selects its entity or node when the diagnostic has one. Schema
-findings also scroll the inspector to the affected component and field.
+findings also scroll the inspector to the affected component and field. The
+project-wide scan runs in the background when the panel opens; use its Refresh
+button after changing project files outside Studio.
 
 ### Sharing a project folder
 
@@ -249,8 +338,8 @@ levels and are saved in `assets/studio_brushes.json`:
   or commas, `_` to leave a cell alone, `0` to erase. Clicking a brush switches to the stamp
   tool; a click on the canvas stamps the pattern with its top-left on the clicked tile, as a
   single undo step.
-- **Save as prefab** turns the selected entity into `prefabs/<name>.json` and adds a prefab
-  brush for it. Stamping a prefab brush places the entity (or group) at the click.
+- **Save as prefab** turns the selected objects into one `prefabs/<name>.json` group
+  and adds a prefab brush. Their relative positions are kept when stamping the group.
 
 The command line has the same operations: `zarvan studio save-prefab`,
 `place-prefab`, `export-tmx` and `import-tmx`.
@@ -258,10 +347,13 @@ The command line has the same operations: `zarvan studio save-prefab`,
 ## Graphs
 
 Dialogue/cutscene graphs, behavior trees and state machines are edited on one canvas:
-drag to pan, scroll or use the zoom buttons to zoom. Each type has its own node kinds and
+drag to pan, scroll, or choose a direct zoom preset between 25% and 250%. Each type has its own node kinds and
 its own validation, and behavior trees and state machines export to the engine's JSON in
 `assets/ai/`. Problems in graphs appear in the same project-wide problems list as level
-problems.
+problems. Use the graph toolbar to add or delete nodes and to undo or redo node movement,
+connections, imports, and parameter edits. Select a node and choose **Set as entry** in the
+Inspector to change the graph's starting node. List and object parameters open a JSON
+editor; apply a valid array or object to update the node.
 
 ## Play-test
 
@@ -307,6 +399,15 @@ summaries when a message has no file location; the complete stdout and stderr tr
 Dart and JSON files open in a built-in editor with syntax colouring, find and replace, and
 Dart language-server features (completion, diagnostics, go to definition, rename with `F2`)
 when a Dart SDK is found.
+Use the Undo and Redo controls in the editor header, or the platform's standard text-editing
+shortcuts, to move through edits such as typing, formatting, and local refactors.
+On compact project windows, the editor keeps Save, Undo, and Redo visible and groups Analyze,
+Outline, and Settings under **More editor actions**.
+When a rename or quick fix updates another open, clean code tab, Studio refreshes its buffer and
+saved state in place. Save or resolve a dirty/conflicted tab before applying a project-wide edit.
+Use the cursor position at the bottom or `Cmd/Ctrl+G` to go to a line. Click a reference to
+activate its project tab; existing unsaved code stays in its buffer. The editor also offers
+references (`Shift+F12`), hover details (`Cmd/Ctrl+K`), and quick fixes (`Cmd/Ctrl+.`).
 
 Blocks fold: with the Dart language server running, a chevron appears in the gutter beside each foldable block.
 Click it to collapse the block down to its first line (the file is not changed, only hidden) and again to expand.
@@ -324,9 +425,25 @@ Per-user settings live outside any project, in `~/.zarvan/`:
     { "shortcuts": { "save": "mod+k", "searchProject": "mod+shift+p" }, "locale": "fr" }
     ```
 
-    Actions are `save`, `find`, `replace` and `searchProject`. `mod` means Command on macOS
-    and Control elsewhere; `cmd`, `ctrl`, `alt` and `shift` can be combined with a letter or
-    digit. A binding that cannot be read just turns that shortcut off.
+    `save` applies in project files, the Database Editor, and the Level, Graph, Clip, and Code
+    editors; `find` focuses the Home project search or bundled-documentation search,
+    or opens the code editor's find control; `replace` and `searchProject` control
+    code and project actions. Level
+    actions include `levelUndo`, `levelRedo`, `levelDuplicate`, `levelDelete`, `levelSelectAll`,
+    `levelToggleGrid`, `levelCancel`, `levelNudgeLeft/Right/Up/Down`, and `levelSelectTool`,
+    `levelMoveTool`, `levelPaintTool`, `levelEraseTool`, `levelFillTool`, `levelPlaceTool` and
+    `levelStampTool`. Choose **Reset defaults** to restore the Studio bindings. `mod` means
+    Command on macOS and Control elsewhere; `cmd`, `ctrl`, `alt`
+    and `shift` can be combined with a letter, digit, or named key. Single-key bindings such as
+    `v`, `left`, `delete` and `escape` are also supported for tool, navigation, and selection
+    actions. Save, search, undo, redo, duplicate, select-all, and grid commands require `mod`,
+    `cmd`, or `ctrl` so they do not capture ordinary text input. A binding that cannot be read just
+    turns that shortcut off. Saved Level Editor bindings drive canvas actions and
+    tooltips, including undo, redo, save, grid, delete, duplicate, and the tool picker.
+    Graph Editor also uses the configured `levelUndo`, `levelRedo`, and `levelDelete`
+    bindings for its node history and selected node.
+    Tooltips format modifiers for the current desktop platform (for example, `⌘⇧Z`
+    on macOS and `Ctrl+Shift+Z` on Windows/Linux).
 - **Default project folder** — choose a directory used to prefill the Create Project wizard.
 - **ZARVAN CLI executable** — optionally set the full path used by Create Project.
 - **Flutter SDK** — optionally pin the SDK folder used by Create Project, Get Packages, and
@@ -336,12 +453,16 @@ Per-user settings live outside any project, in `~/.zarvan/`:
 - **Appearance** — choose System, Dark, or Light theme. Changes apply after saving.
 - **Language** — `locale` above, plus `locales/<code>.json` containing `{"key": "text"}`.
   Keys are the ones in `StudioStrings` (`packages/zarvan_studio/lib/src/prefs/strings.dart`);
-  anything not translated stays English. Only the project window is translatable so far.
+  Persian ships with Studio, and user catalogs can override it or add other languages.
+  Anything not translated stays English. Home, Settings, documentation chrome, and the
+  project window are translatable; document body content keeps its bundled language.
 - **Shortcut validation** — unsupported bindings and conflicts are shown beside their fields.
   A changed invalid shortcut must be corrected before saving; existing invalid bindings do not
   prevent unrelated settings from being saved.
 - **Leaving with edits** — Settings offers Save and leave, Discard and leave, or Keep editing
   when preferences or shortcuts have unsaved changes.
+- Preferences are written through a flushed temporary file; if Studio was interrupted while
+  replacing the settings file, it restores the previous backup when the file is next opened.
 
 ## Updates and downloads
 
@@ -357,7 +478,9 @@ already downloaded, so existing projects always open. A release list that is uns
 with the wrong key offers nothing and says why.
 
 This is off until you configure it: with no server and key, the studio makes no network requests.
-In `~/.zarvan/studio_prefs.json`:
+Open **Settings → Updates** to enter the manifest URL and publisher public key. Both values are
+required, and **Save settings** validates that the key is Base64 for exactly 32 Ed25519 bytes.
+The same values can be edited directly in `~/.zarvan/studio_prefs.json`:
 
 ```json
 { "updates": { "manifestUrl": "https://example.com/studio/manifest.json",

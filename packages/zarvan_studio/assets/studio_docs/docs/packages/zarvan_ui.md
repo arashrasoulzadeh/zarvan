@@ -17,8 +17,9 @@ appearance. An implementation of `ZarvanUiComponents` renders these components.
 The desktop implementation is the initial renderer and includes action buttons,
 icon buttons, fields, selectors, checkbox toggles, compact switches, segmented
 controls, badges, surfaces,
-navigation and list rows, metadata rows, preview cards, empty states, section
-headers, breadcrumbs, progress indicators, and dividers.
+navigation and list rows, metadata rows, preview cards, catalog cards, empty
+states, section headers, breadcrumbs, progress indicators, and dividers.
+Catalog cards can show an optional warning badge for setup or dependency status.
 
 Text fields can use a controller for long-lived values or an `initialValue` for
 schema-driven form fields. Labels, helper text, keyboard type, enabled state,
@@ -28,12 +29,16 @@ when they do not apply. They also accept stable keys for host forms.
 Segmented controls can be disabled or intentionally start with no selected
 option, as in a set of install decisions that have not been made yet.
 
+Selected `navigationItem` and `listRow` indicators use directional borders, so
+their accent rail follows the active left-to-right or right-to-left layout.
+
 ## Desktop theme
 
 `ZarvanDesktopApp` installs the desktop renderer and follows system appearance
 by default; both light and dark palettes are provided. Set `themeMode` to pin
 an appearance. Apps can pass separate `ZarvanDesktopThemeData` values to adjust
-semantic color roles in one place.
+semantic color roles in one place. Default workspace surfaces use an 8-pixel
+corner radius.
 
 ```dart
 const ZarvanDesktopApp(

@@ -43,9 +43,11 @@ void main() {
 
 The Ads page is available in every open project. If `zarvan_ads` is not listed
 in the project's `pubspec.yaml`, the page shows setup guidance and still lets
-the developer prepare `.env`; after adding the dependency, use Refresh to update
-the page status. The standalone Studio registers the Ads companion in each
-Studio window. Other hosts can register the same package themselves. Studio
+the developer prepare `.env`. Its install action opens `flutter pub add zarvan_ads`
+in the project terminal for review before it is run. After adding the dependency,
+use Refresh to update the page status. The standalone Studio registers the Ads
+companion in each Studio window. Other hosts can register the same package
+themselves. Studio
 does not execute plugin code found in a game's pubspec at runtime.
 
 ## Configure Ads
@@ -62,7 +64,8 @@ declare `.env` under `flutter: assets:` in the game's `pubspec.yaml`. The page
 checks this and links to the manifest when it is missing. A changed bundled
 asset needs the game to rebuild or restart before its runtime configuration
 updates. Editing the form marks the package page unsaved; Studio asks before
-discarding those edits when leaving the Ads page or project. Saving detects if
+discarding those edits when leaving the Ads page or project. The configured
+Studio Save shortcut runs the page's `.env` save action too. Saving detects if
 `.env` changed outside Studio and asks you to reload it before saving, so another
 tool's updates are not silently overwritten. Writes use a temporary file and a
 recoverable backup.

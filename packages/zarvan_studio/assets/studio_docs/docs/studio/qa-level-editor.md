@@ -14,6 +14,8 @@ those don't catch everything.
 
 - [ ] `flutter run -d macos` (or `-d windows` / `-d linux`) builds and
   launches without errors.
+- [ ] The configured Find shortcut focuses the Home project search; entering a
+  path and pressing Enter opens that project.
 - [ ] The project-open screen's native folder picker opens and returns a
   path.
 - [ ] Opening a project missing `pubspec.yaml` or `assets/levels` shows
@@ -29,6 +31,11 @@ those don't catch everything.
   behavior.
 - [ ] Pan moves the view without editing the level; zoom buttons keep the
   viewport center stable; **Fit** centers the complete canvas.
+- [ ] Resize and collapse the Scene/Assets and Inspector panes in both English
+  and Persian; drag handles and expand/collapse arrows follow the active layout
+  direction and keep the canvas centered between the panes.
+- [ ] Open the editor in a compact project window and confirm the lower dock
+  scales down with the window while its preview tile leaves the console readable.
 - [ ] The entity palette lists components with schemas and placing one
   gives it the schema's default field values.
 - [ ] The inspector shows every component on the selected entity, and
@@ -41,6 +48,15 @@ those don't catch everything.
 - [ ] Save writes the file; closing and reopening shows the saved
   state.
 - [ ] Autosave writes to `.studio/autosave`, not the level file itself.
+
+## Package-owned pages
+
+- [ ] On the Ads page, edit a unit ID and confirm Studio reports unsaved changes;
+  pressing the configured Save shortcut writes `.env` and clears the dirty state.
+- [ ] With no form edits, press the configured Save shortcut and confirm it does
+  not create or rewrite `.env`.
+- [ ] Change `.env` outside Studio after opening the Ads page; saving must ask for
+  a reload and preserve the external file contents.
 
 ## Code editor (Phase 3B)
 

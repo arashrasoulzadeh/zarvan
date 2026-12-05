@@ -2,12 +2,247 @@
 
 ## Unreleased
 
+- Shared desktop tooltips now use a high-contrast inverse background, bold
+  text, and consistent spacing, width, and display timing.
+- The Dart editor now selects syntax colors for the active light or dark theme,
+  and its text starts at the top edge aligned with the line-number gutter.
+  The gutter marks diagnostic lines and exposes the finding on hover; the code
+  surface keeps its line numbers on the left in RTL layouts.
+  Project-name completions now scan in a background isolate instead of delaying
+  the first editor frame. Code tabs in one project now share one Dart analysis
+  server and release their open-file state when each document closes. If the
+  analyzer exits, pending requests finish with an error and the editor returns
+  to local completions instead of presenting a connected status indefinitely.
+  Analyzer failures now leave the Analyze action usable, and format-on-save only
+  runs for Dart files; a formatting failure no longer blocks saving the source.
+  Cross-file rename and quick-fix edits now check open-document versions, keep
+  the current buffer unchanged when confirmation is cancelled, and roll back
+  earlier writes if a later file cannot be updated.
+  Go-to-definition and reference navigation now activate existing project
+  document tabs and move their caret without remounting or discarding a dirty
+  code buffer.
+  Code navigation also includes a localized Go to Line dialog, reachable from
+  the cursor status and Cmd/Ctrl+G; Persian and Arabic numerals are accepted.
+  The code editor now has visible Undo/Redo controls backed by Flutter's edit
+  history, including changes made by format and refactor operations.
+  Its toolbar now collapses secondary actions into a localized menu in compact
+  windows and keeps Save, Undo, and Redo accessible.
+  Project-wide refactors now synchronize clean open code tabs and their disk
+  baselines after related-file writes; dirty or conflicted buffers are protected.
+  Build diagnostics now retain CMake's multiline error details and link errors
+  and warnings back to the reported `CMakeLists.txt` or `.cmake` line.
+
+- The code editor now has a dedicated IDE workspace with file breadcrumbs,
+  visible save and analysis actions, document state, a persistent Outline
+  sidebar, and a status bar for analyzer state, diagnostics, selection, cursor,
+  language, and encoding. The Outline can stay open beside the editor while
+  navigating symbols.
+  Its Problems/References/Quick Fixes dock can now be resized and closed without
+  discarding its results.
+
+- Level Editor now indexes project assets in a background isolate, keeping the
+  canvas responsive while sprite and prefab references are discovered. Loading
+  and indexing errors are shown in the Scene/Assets rail.
+
+- Remaining asset-browser, image-preview, profiler, and problem-source labels
+  now follow the selected English or Persian Studio language. The code editor's
+  unsaved-file prompt and structured boolean labels use the shared translated
+  messages as well.
+- The shared diagnostic dialog sizes itself to the current project window so
+  source-linked errors remain usable in compact layouts.
+- The Persian catalog now covers the remaining Home/create-project, Git, and
+  level-canvas action labels instead of falling back to English.
+
+- The Sprite picker now localizes its empty state and atlas-loading errors in
+  English and Persian, handles empty atlases, and releases stale image loads.
+
+- The Create Project wizard now lets you set the reverse-domain organization ID
+  used for generated mobile package identifiers.
+- The level workspace now uses a shared 8-pixel outer inset and 8-pixel pane
+  gaps, with consistent 8-pixel frame corners and a slightly wider dock gap.
+- Inspector component sections now use readable component titles and compact,
+  softly filled headers that separate their fields visually.
+- Inspector field labels now format engine identifiers into readable names,
+  including common acronyms such as ID, HUD, and JSON.
+- The level editor zoom percentage now opens direct zoom presets, matching the
+  canvas navigation controls in the workspace reference.
+- Graph and Clip workspaces now use the same 8-pixel frame corners as the Level
+  Editor. Graph canvas zoom now offers the same direct percentage presets.
+- Code Editor frames now match the shared 8-pixel corners, and its auxiliary
+  dock takes less height so the code surface retains more room.
+- The shared desktop surface renderer now draws its border at the same 8-pixel
+  radius used by editor workspaces, so the frame geometry is consistent.
+- The project toolbar now shows inline search on the Explorer and keeps a compact
+  Search action while editing documents, leaving more room for their path and state.
+- Sprite components in the Inspector now show a crisp atlas-region thumbnail beside
+  the selected region and a direct picker control.
+- Choosing a sprite now updates its atlas and region together as one undoable edit.
+- Sprite atlas and region IDs now use the picker instead of duplicate free-text fields.
+- Inspector headings now use Transform and Collision labels for their engine
+  components, with Persian translations.
+- The Engine workspace now centers its package catalogue within a 1480-pixel
+  content frame, uses compact four-column grids on wide windows, and switches
+  between dependency, checks, and run/build panels instead of stacking them.
+  Package groups and package-owned pages now start collapsed so the catalogue
+  opens as a compact set of browsable sections.
+  Content-check counts now load once and refresh with the project checks instead
+  of rescanning level and graph paths on every rebuild. Asset indexing and
+  project audits now run in isolates; the Assets panel reuses its index until
+  the project files are refreshed, and the Problems panel scans on open or when
+  refreshed instead of rescanning during every rebuild.
+- The Bootstrap updates page now localizes release verification, offline,
+  download progress, and installation status messages in English and Persian.
+- Project Explorer now recognizes Idle projects and offers direct access to their
+  `idle_game.json`; empty level projects can open `game_config.json` or create a level.
+- Optional Inspector fields now distinguish missing keys from stored `null`,
+  provide undoable set/clear actions, and pass key-presence state to package
+  field editors. Text inputs refresh when the selected entity changes.
+- Project Explorer now centers its level catalogue within a 1320-pixel content
+  frame and uses compact four-column grids on wide windows, while keeping the
+  selected-level details pane alongside it.
+- Engine package and project-page tiles now use the shared `zarvan_ui` catalog
+  card, keeping their frame, icon, description, category, and hover treatment in
+  one reusable component. Engine project cards mark setup pages while their
+  owner package is missing from the project's manifest. The package-page list
+  now has its own search by title, description, owner, plugin, or page ID.
+- The level editor header now shows a saved, unsaved, or changed-on-disk status
+  badge alongside the level breadcrumbs.
+- The level editor's Run Preview action now sits in the dock header instead of
+  appearing in both the main toolbar and an overlay on the preview tile.
+- Build diagnostics now retain Android Gradle task failures and dependency,
+  network, or exception causes even without a source location; Gradle
+  build-script positions now open their project files.
+- Project Explorer now reads level summaries and folder metadata asynchronously,
+  caches the overview between UI updates, and refreshes it after saved level edits
+  or returning from another project view. Empty projects now offer a responsive
+  Create level action directly in the workspace. Its level grid now uses the
+  main scroll viewport, renders cards on demand, and takes less vertical space.
+- Graph Editor now uses the shared Studio surface for its canvas and resizable
+  Inspector, with matching rounded frames in expanded and collapsed layouts.
+  Inspector resize direction and collapse/expand arrows now follow RTL layouts.
+- Project package availability and Engine dependency status now refresh when
+  `pubspec.yaml` changes outside Studio, including while no document is open.
+- Package pages receive a manifest-change listenable; the Ads setup page uses it
+  to refresh dependency and asset setup controls in place.
+- Level Editor now localizes recovery, asset, device, preview, console, grid,
+  tool hints, accessibility labels, and play-test actions in English and Persian;
+  its full action bar moves below the breadcrumb on narrower windows, and its
+  workspace panes use a flatter, tighter layout.
+- The Scene hierarchy now localizes group names, unnamed entity labels, and
+  visibility/lock tooltips in Persian. Group visibility and lock changes now
+  undo and redo as one scene operation without marking the level data dirty.
+- Inspector Layer changes now apply to every selected renderable in one Undo
+  step, report mixed selection values, and leave locked entities unchanged.
+- The schema-driven Inspector now shows numeric ranges and list item-count
+  limits beside fields before users edit them, in English and Persian. Structured
+  list editors disable Add and Remove at their schema-defined bounds, and number
+  or vector parse errors follow the selected language.
+- Code, graph, and clip saves now share flushed temporary-file replacement with
+  cleanup on failure. Graph Save/Export failures stay visible without clearing dirty
+  state or recovery drafts; Clip save errors are localized.
+- Newly opened levels now start fitted and centered in the canvas viewport, and
+  mouse-wheel zoom stays anchored beneath the pointer.
+- The Scene hierarchy now filters entities by name, list index, component, or
+  group and keeps group-wide visibility/lock actions intact while filtering.
+  Rows build lazily for larger levels.
+- Code Editor now localizes code-fold accessibility labels and the empty hover
+  state in Persian. Its Problems, References, Outline, Quick fixes, and Hover
+  dock now separates panel navigation and content into matching rounded frames.
+  The syntax editor and line-number gutter now sit inside a matching workspace
+  frame.
+- Database Editor now adapts its header and collection/document layout to the
+  available window width, stacking navigation above the editor in compact windows;
+  its actions, statuses, empty states, and dialogs now use the English/Persian catalogs.
+  Collection, document, and JSON panes now use matching shared frames and
+  spacing on both compact and wide layouts.
+- Asset Viewer now localizes archive, entry, preview, and integrity details in
+  English/Persian and rearranges list, preview, and metadata for compact windows.
+  Its list, preview, and metadata panes now use matching shared frames and
+  consistent spacing instead of full-height divider rails.
+- Animation Clip Editor now follows the active left-to-right or right-to-left
+  locale and localizes its undo and redo shortcut tooltips. The clip list,
+  editing form, and preview now use matching rounded workspace frames and gaps.
+- Studio Preview localizes its default movement controls and texture status.
+- Scene brush prompts, command diagnostics, and level change summaries now use
+  the English/Persian UI catalogs, including object-count and action labels.
+- The offline Documentation reader localizes external-link errors and keeps
+  Markdown tables and code blocks horizontally scrollable. Article width now
+  follows the available viewport so Markdown content wraps instead of forcing
+  the reader beyond its pane; its page selector preserves article space on
+  medium-width windows.
+- Documentation group names now follow the selected language in both desktop
+  navigation and the compact page picker. Desktop navigation and the Markdown
+  article now sit in separate shared frames with consistent spacing; compact
+  navigation controls use their own framed header above the article.
+- Generic build failures and Flutter package-resolution startup errors now use
+  localized Studio messages while retaining the underlying error details.
+- Project creation now localizes CLI discovery, launch, and timeout guidance
+  while preserving command output and install instructions.
+- The Create Project dialog now streams the latest CLI output while it creates
+  a project, so long generations show activity instead of only a spinner; it
+  retains the full output for creation failures.
+- The level editor keeps one ZARVAN brand in the active workspace header and
+  aligns its Scene/Assets split, canvas, dock, and Inspector with an even outer
+  inset, consistent pane gaps, and subtly rounded matching frames, bringing the
+  workspace closer to the reference layout.
+- The level Inspector now localizes entity, draw-order, and structured JSON
+  controls, including list and object editing states, validation messages, and
+  right-to-left alignment.
+- The Engine package entry now opens a registered package-owned project page
+  directly when that page is available in the active game project.
+- The level editor sizes its lower dock with the project window and keeps the
+  preview tile from taking too much room in the Console and Events views. Dock
+  resizing now respects the editor's available height and preserves canvas space.
+- Level Editor header, inspector drawer, pane controls, and dock tabs now use
+  direction-aware spacing in right-to-left layouts. Scene indentation, Graph and
+  Code panels, Clip controls, Documentation labels, Settings actions, and database
+  pagination now follow the selected direction as well.
+- Package-owned project pages are grouped under collapsible package sections;
+  the only package or the active package group opens automatically.
+- An open package page stays mounted while its dependency is removed from the
+  project manifest, keeping its unsaved state reachable until the user saves or
+  explicitly leaves the page.
+- A package page availability callback that throws is reported as an extension
+  error and only hides that page instead of breaking the project workspace.
+- Package pages can opt into appearing before their owner dependency is installed;
+  the Ads page now exposes its own dependency setup guidance and can prepare the
+  installation command in the project terminal. The Engine workspace also keeps
+  those setup pages visible under Project tools while the dependency is missing.
+  The Packages navigation marks them as Setup until the dependency is added.
+- Engine and Explorer now sort contributed project pages by package and
+  localized page title instead of plugin registration order.
+- Shared desktop navigation and list-row selection rails now follow the active
+  text direction, as do the editor palette, project rails, Markdown quote edge,
+  and install action alignment.
+- Scene/Assets, canvas, Inspector, and lower dock frames now use the shared
+  `zarvan_ui` surface renderer so their fill, border, and corner treatment stay
+  consistent with the Studio component theme.
+- Project creation actions now share one menu, and the inline project search
+  gives way to a dedicated search action on narrower workspace windows.
+- Project Explorer now uses localized level, folder, and detail labels, with
+  shared preview cards, status badges, surfaces, and metadata rows from
+  `zarvan_ui`; its Open level action sits over the preview to keep the grid compact.
+- Package-owned Studio pages can build localized navigation titles and
+  descriptions; Ads supplies Persian labels through its own extension.
+- The Ads project page localizes its heading and lays out provider settings in
+  two columns on wide windows, returning to one column on compact windows.
+- The Packages section now exposes page contributions whose owner package is
+  declared by the project (or that opt into pre-install setup) and refreshes
+  availability after manifest edits or `pub get`.
 - Package-owned Studio pages can report unsaved edits; Studio protects page
   changes and project exit. The Packages section groups those pages under their
-  owning package and shows each page's description.
+  owning package, shows each page's description and dirty state, and routes the
+  configured Save shortcut to the active page's own save workflow.
 - Project Explorer caches the file tree between UI updates and adds manual refresh.
 - Project-wide search now debounces input and scans files in a background isolate.
 - The open-project header now shows the active document path and save/conflict state.
+- The open-document external-change banner now uses the English/Persian catalogs
+  and includes the changed document name.
+- The project terminal's diagnostic tooltip now uses a localized count label.
+- Project document tabs can be switched with configurable next/previous
+  shortcuts and closed with the configurable close-document shortcut.
+- Document-tab close tooltips now show the active close shortcut, and atlas tabs
+  use localized tooltip labels.
 - Studio Preview reloads project configuration and sprite atlases each time it
   starts or resumes.
 - Preview atlas files load asynchronously, and failed decodes release their resources.
@@ -17,13 +252,34 @@
   changes, and writes snapshots through a backup-protected replacement flow.
 - Studio Settings now offers Save and leave, Discard and leave, or Keep editing
   when navigation is requested with unsaved preference or shortcut changes.
+- Studio Settings replaces its narrow side navigation with a section picker on
+  compact windows, giving the selected preferences more room.
+- Studio preference writes now stage and flush a temporary file before replacing
+  the settings file, and recover the last backup if a previous write was interrupted.
 - The standalone Studio now exposes the package-owned Ads settings page in every
   project; it provides dependency and `.env` setup guidance when Ads is not
   configured. Package settings use the shared `zarvan_ui` components.
 - Ads settings detect external `.env` changes, offer reload before saving, and
   replace the file through a temporary file with backup recovery.
-- The Engine workspace now uses a compact, searchable package list and keeps
+- The Engine workspace now uses a responsive, searchable package grid and keeps
   dependency, validation, and build controls under one expandable section.
+- Registered package pages now appear in their own responsive Engine grid with
+  their own icon, localized title, description, and package owner. Search and
+  the Engine entry count include those project pages. The category selector has
+  a dedicated Project tools filter for finding them directly.
+- When a package contributes a project page, its Engine entry now uses the
+  page's icon, localized title, and description.
+- Engine now builds a separate project-tool grid from registered package pages,
+  so contributed pages appear without a hard-coded package card.
+- Engine project-tool panels now use the shared compact surface treatment, and
+  package tiles take less vertical space with tighter spacing.
+- Saving `pubspec.yaml` now refreshes Engine dependency status and package
+  availability immediately, without requiring Get Packages.
+- Offline documentation keeps wide Markdown tables inside a dedicated horizontal
+  scroll area instead of overflowing the reader.
+- The offline documentation reader loads bundled pages concurrently and indexes
+  their search text once per page.
+- The Home search field responds to the configured Find shortcut.
 - The Engine workspace parses `pubspec.yaml` as YAML and shows manifest errors
   instead of misreporting valid dependency layouts as an empty package list; the
   package filter is labeled by group rather than layer.
@@ -158,7 +414,8 @@
 - The bundled Studio Markdown reader now follows same-page and cross-page heading
   links in offline manuals and keeps article text at a readable width.
 - Studio Home now keeps New/Open actions in a compact header and shows recent
-  projects in a responsive grid of short, text-first entries.
+  projects in a responsive grid of short, text-first entries. The entries now
+  use compact hover rows instead of raised cards, with tighter gaps and 66 px rows.
 
 All notable changes to this project are documented in this file, newest
 first. `v0.1.0` is tagged locally (see [TODO.md](TODO.md)) but not yet

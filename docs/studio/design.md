@@ -572,11 +572,11 @@ Analyze, SDK discovery, project file manager.
 - [x] **IDE.10** Auto-indent on Enter and auto-close of brackets and quotes.
 - [x] **IDE.12** Document outline: the classes and members of the file, tap to jump.
 - [x] **IDE.13** Editor settings: font size, tab width, and formatting on save.
-- [x] **IDE.14** (scoped to closing the editor's own route — go-to-
-  definition/references open a new CodeEditorScreen pushed onto the nav
-  stack, and popping it is "closing" that file; swapping which file is
-  shown in ProjectScreen's own content pane is a different, in-place
-  content-swap and was not in scope here) Unsaved-work safety: closing a dirty file asks before discarding it.
+- [x] **IDE.14** Unsaved-work safety: closing a dirty editor asks before
+  discarding it. Go-to-definition and reference navigation activate an
+  existing project tab in place, preserving its unsaved buffer.
+- [x] **IDE.15** Visible Undo/Redo controls use the text field's native undo
+  history, including edits made by formatting and refactoring actions.
 
 Not in this phase (own phase): a debugger. Shipped later in the IDE track:
 git status marks, `flutter pub get`, and a project-root terminal drawer.

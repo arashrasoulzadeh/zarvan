@@ -31,7 +31,7 @@ void main() {
     expect(world.componentsOf<AIState>().get(id)!.behaviorId, 'chase');
   });
 
-  test('TileMap/Particle/ParticleEmitter serialize through World.toJson', () {
+  test('TileMap serializes through World.toJson', () {
     final world = World(width: 100, height: 100);
     registerCoreComponents(world);
 
@@ -41,12 +41,6 @@ void main() {
       TileMap(cols: 1, rows: 1, tileWidth: 10, tileHeight: 10, tiles: [1]),
     );
 
-    final particleEntity = world.spawn();
-    world.componentsOf<Particle>().set(particleEntity, Particle(lifetime: 1));
-
-    final emitterEntity = world.spawn();
-    world.componentsOf<ParticleEmitter>().set(emitterEntity, ParticleEmitter());
-
     final snapshot = world.toJson();
     final byId = {
       for (final e in snapshot['entities'] as List)
@@ -54,8 +48,6 @@ void main() {
     };
 
     expect(byId[mapEntity]['tileMap']['cols'], 1);
-    expect(byId[particleEntity]['particle']['lifetime'], 1);
-    expect(byId[emitterEntity]['particleEmitter']['rate'], 0);
   });
 
   test(

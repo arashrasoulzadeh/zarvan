@@ -4,8 +4,7 @@ import 'package:zarvan_core/zarvan_core.dart';
 
 import '../logic/save_game.dart';
 import '../logic/scene.dart';
-import '../rendering/sprite.dart';
-import '../rendering/sprite_atlas.dart';
+import 'package:zarvan_rendering/zarvan_rendering.dart';
 import 'button_menu_scene.dart';
 import 'menu_button_atlas.dart';
 

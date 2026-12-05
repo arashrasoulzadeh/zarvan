@@ -1,6 +1,6 @@
 import 'dart:collection';
 
-import '../physics/tile_map.dart';
+import '../world/tile_map.dart';
 
 /// Whether a walker starting on the tile at ([startX], [startY]) can reach the
 /// tile at ([targetX], [targetY]) by walking, falling, and jumping.

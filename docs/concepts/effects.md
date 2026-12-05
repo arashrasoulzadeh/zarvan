@@ -1,19 +1,19 @@
 ---
 title: "Tweens and particles"
-description: "Use ZARVAN's pure-Dart Tween, TweenSystem, ParticleEmitter, ParticleSystem, ParticleForces, and ParticlePresets for deterministic, serializable effects."
+description: "Use ZARVAN's pure-Dart Tween and TweenSystem plus renderer-owned ParticleEmitter, ParticleSystem, ParticleForces, and ParticlePresets for deterministic, serializable effects."
 ---
 
 <div class="zv-hero-panel" markdown>
-<p class="zv-kicker">ZARVAN_CORE · DETERMINISTIC · SERIALIZABLE · ECS</p>
+<p class="zv-kicker">ZARVAN_RENDERING · DETERMINISTIC · SERIALIZABLE · ECS</p>
 
 # Tweens and particles
 
-Both tweens and particles are ordinary ECS components driven by pure-Dart
-systems, so they save, load, and replay identically across platforms. Samples
-below are verified by `packages/zarvan_core/test/doc_examples_effects_test.dart`.
+Tweens are generic Core ECS values. Particles are rendering components driven by deterministic systems; their state serializes with the world. The samples below are verified by `packages/zarvan_rendering/test/doc_examples_effects_test.dart`.
 </div>
 
 ## Tweens
+
+Import `zarvan_core` for `Tween` and `TweenSystem`; particle examples use `zarvan_rendering`.
 
 A `Tween` interpolates a single `double` from `from` to `to` over `duration`
 seconds using an `EasingType`. By design, `Tween` is purely a value holder — it
@@ -161,7 +161,7 @@ world.componentsOf<ParticleForces>().set(
 - **Share `zIndex` values:** particles using a `Sprite` batch together cleanly when they share an atlas and `zIndex`.
 - **Clean up spent one-shot emitters:** if an entity only existed to fire a `ParticlePresets.explosion()` burst, destroy the emitter entity once `burstCount` has reset to `0` (or reuse it).
 - **Avoid unnecessary force fields:** `ParticleSystem` skips force calculations entirely when `world.componentsOf<ParticleForces>().length == 0`.
-- **Measure with the built-in benchmark:** run `dart run benchmark/particle_system_benchmark.dart` inside `packages/zarvan_core` to profile emission and aging throughput.
+- **Measure with the built-in benchmark:** run `dart run benchmark/particle_system_benchmark.dart` inside `packages/zarvan_rendering` to profile emission and aging throughput.
 
 ## Next steps
 

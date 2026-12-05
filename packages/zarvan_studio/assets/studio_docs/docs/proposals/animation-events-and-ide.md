@@ -12,7 +12,7 @@ Today, wiring up a character's animation set means hand-editing JSON:
 cropping regions with the sprite-sheet cutter, copying region names
 into `frameRegions`, and computing `frameOffsetsY` by hand (subtract
 frame height from a reference height — see
-[`AnimationClip`'s doc comment](../../packages/zarvan_flutter/lib/src/rendering/animation.dart)).
+[`AnimationClip`'s doc comment](../../packages/zarvan_rendering/lib/src/rendering/animation.dart)).
 There is no way to say "play this sound effect on frame 4 of the
 attack swing" or "enable the hit-box only between frames 4 and 6"
 without writing bespoke Dart in `_AttackAnimationSystem`-style code
@@ -115,7 +115,7 @@ Your note "sizes based on world size that is 1" — `Sprite.scaleX`/
 units), and pivots (`frameOffsetsX`/`frameOffsetsY`) are already
 specified in the *same unscaled atlas-pixel space* as the region
 itself, then scaled by `sprite.scaleX`/`scaleY` at draw time (see
-[`engine_view.dart`](../../packages/zarvan_flutter/lib/src/rendering/engine_view.dart)'s
+[`engine_view.dart`](../../packages/zarvan_rendering/lib/src/rendering/engine_view.dart)'s
 `anchorPos` computation). So this constraint is already satisfied by
 the current design — worth stating explicitly in the IDE spec so
 nobody re-derives a second scaling scheme.

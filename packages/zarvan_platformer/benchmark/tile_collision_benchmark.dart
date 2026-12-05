@@ -1,6 +1,7 @@
 import 'package:benchmark_harness/benchmark_harness.dart';
 import 'package:zarvan_core/zarvan_core.dart';
 import 'package:zarvan_platformer/zarvan_platformer.dart';
+import 'package:zarvan_physics/zarvan_physics.dart';
 
 /// `TileCollisionSystem` only checks the handful of tiles overlapping
 /// each entity's own bounding box (not the whole grid, whatever its
@@ -10,7 +11,8 @@ class TileCollisionBenchmark extends BenchmarkBase {
   final int entityCount;
   late World world;
 
-  TileCollisionBenchmark(this.entityCount) : super('TileCollisionSystem(n=$entityCount)');
+  TileCollisionBenchmark(this.entityCount)
+    : super('TileCollisionSystem(n=$entityCount)');
 
   @override
   void setup() {
@@ -25,27 +27,33 @@ class TileCollisionBenchmark extends BenchmarkBase {
 
     const cols = 250;
     const rows = 10;
-    final tiles = List<int>.generate(cols * rows, (i) => i >= cols * (rows - 1) ? 1 : 0);
+    final tiles = List<int>.generate(
+      cols * rows,
+      (i) => i >= cols * (rows - 1) ? 1 : 0,
+    );
     final mapEntity = world.spawn();
     world.componentsOf<Position>().set(mapEntity, Position(0, 0));
     world.componentsOf<TileMap>().set(
-          mapEntity,
-          TileMap(
-            cols: cols,
-            rows: rows,
-            tileWidth: 16,
-            tileHeight: 16,
-            tiles: tiles,
-            solidTileIds: {1},
-          ),
-        );
+      mapEntity,
+      TileMap(
+        cols: cols,
+        rows: rows,
+        tileWidth: 16,
+        tileHeight: 16,
+        tiles: tiles,
+        solidTileIds: {1},
+      ),
+    );
 
     for (var i = 0; i < entityCount; i++) {
       final id = world.spawn();
       world.componentsOf<Position>().set(id, Position((i % cols) * 16.0, 100));
       world.componentsOf<Velocity>().set(id, Velocity(0, 20));
       world.componentsOf<Collider>().set(id, Collider(6));
-      world.componentsOf<PlatformerController>().set(id, PlatformerController());
+      world.componentsOf<PlatformerController>().set(
+        id,
+        PlatformerController(),
+      );
     }
   }
 

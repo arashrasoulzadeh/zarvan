@@ -5,7 +5,7 @@ import 'dart:ui' as ui;
 
 import 'package:zarvan_core/zarvan_core.dart';
 
-import '../rendering/sprite_atlas.dart';
+import 'package:zarvan_rendering/zarvan_rendering.dart';
 
 /// A cheap fingerprint of a file at a moment in time: change either field and
 /// the file is considered changed. Modified-time alone misses a rewrite within

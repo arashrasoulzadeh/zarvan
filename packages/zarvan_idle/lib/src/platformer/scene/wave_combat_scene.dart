@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'dart:ui' show Offset, Rect, Size;
+import 'package:zarvan_physics/zarvan_physics.dart';
 
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:zarvan_core/zarvan_core.dart';

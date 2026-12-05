@@ -98,6 +98,12 @@ Not world events: `QuizSession.events` is a stream, so an app can record what ha
 | `AnswerGiven` | `question`, `result` | `QuizSession` |
 | `HintUsed` | `question` | `QuizSession` |
 | `ContinueOffered` / `ContinueResolved` | — | endless mode |
+
+## zarvan_build
+
+| Type | Fields | Notes |
+|---|---|---|
+| `PipelineEvent` | `runId?`, `kind`, `stepId?`, `timestamp`, `message?`, `progress?`, `exitCode?`, `stream?`, `artifactPath?`, `artifactSize?`, `artifactSha256?`, `cacheKey?`, `overallProgress?` | Structured lifecycle, progress, log, cache, artifact, and failure event emitted by `PipelineRunner`. |
 | `RoundEnded` | — | `QuizSession` |
 
 ## zarvan_eye

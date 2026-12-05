@@ -1,6 +1,7 @@
 import 'package:zarvan_core/zarvan_core.dart';
 import 'package:zarvan_platformer/zarvan_platformer.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:zarvan_physics/zarvan_physics.dart';
 
 void main() {
   group('resolveSlopeCircleAabb', () {

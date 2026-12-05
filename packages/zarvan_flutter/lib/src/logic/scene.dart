@@ -5,8 +5,7 @@ import 'package:flutter/foundation.dart' show ValueListenable, ValueNotifier;
 import 'package:zarvan_core/zarvan_core.dart';
 import 'package:flutter/services.dart' show AssetBundle, rootBundle;
 
-import '../rendering/camera.dart';
-import '../rendering/sprite_atlas.dart';
+import 'package:zarvan_rendering/zarvan_rendering.dart';
 import 'scene_transition.dart';
 import 'game_flow.dart';
 import 'loading_controller.dart';

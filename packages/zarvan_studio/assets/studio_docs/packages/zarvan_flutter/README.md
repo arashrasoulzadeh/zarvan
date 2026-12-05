@@ -379,9 +379,8 @@ world.componentsOf<ParticleEmitter>().set(emitter, ParticleEmitter(
 ));
 ```
 
-`ParticleEmitter`/`Particle`/`ParticleSystem` live in `zarvan_core`
-(genre-general, pure Dart — `colorArgb` is a plain int rather than a
-Flutter `Color` so this stays usable with no Flutter dependency).
+`ParticleEmitter`/`Particle`/`ParticleSystem` live in `zarvan_rendering`
+with the renderer-owned visual components and systems.
 Register `ParticleSystem()` alongside `MovementSystem()` — spawned
 particles get `Position`/`Velocity` from the emitter's origin and rely
 on `MovementSystem` to actually move, not a separate step. Set

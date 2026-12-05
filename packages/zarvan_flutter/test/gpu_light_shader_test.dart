@@ -266,7 +266,7 @@ void main() {
       () async {
         GpuLightShader.resetForTesting();
         GpuLightShader.setAssetKeyForTesting(
-          'packages/zarvan_flutter/shaders/nonexistent.frag',
+          'packages/zarvan_rendering/shaders/nonexistent.frag',
         );
 
         final shader = GpuLightShader.shader();

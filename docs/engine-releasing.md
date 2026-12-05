@@ -20,7 +20,7 @@ The engine ships as one unit. Every package under `packages/` carries the same `
 3. Run `release_consistency_test.dart` to verify every package shares one `version`, sets `publish_to: none`, and ships `LICENSE`, `README.md`, and `CHANGELOG.md` (except `zarvan_studio`, which is an app).
 4. Run the end-to-end check from [CLAUDE.md](../CLAUDE.md): `zarvan create` for each template (`default_game`, `topdown_game`, `strategy_game`, `idle_game`) against the pushed repo, then analyze and test each generated project.
 5. Tag `vX.Y.Z` and push the tag. Generated projects pin `ref: main` unless created with `--ref`; if the release should pin a tag, update every self-referencing `ref:` to it **in the same commit** (see the known limitation in [CLAUDE.md](../CLAUDE.md)).
-6. When publishing to pub.dev starts: remove `publish_to: none` per package, publish in dependency order (`zarvan_schema`, `zarvan_core`, `zarvan_flutter`, then `zarvan_platformer`, `zarvan_strategy`, `zarvan_idle`, `zarvan_cli`, `zarvan_api`, and remaining companion/leaf packages), and replace the git dependencies with version constraints.
+6. When publishing to pub.dev starts: remove `publish_to: none` per package, publish in dependency order (`zarvan_schema`, `zarvan_core`, `zarvan_physics`, `zarvan_rendering`, `zarvan_flutter`, then `zarvan_platformer`, `zarvan_strategy`, `zarvan_idle`, `zarvan_cli`, `zarvan_api`, and remaining companion/leaf packages), and replace the git dependencies with version constraints.
 
 !!! warning
     Do not commit, tag, or push a release without explicit authorization. Always verify generated templates against the pushed ref rather than relying solely on local `pubspec_overrides.yaml` overrides.
@@ -42,7 +42,7 @@ Verifies version unity, `publish_to: none`, and package metadata across `package
 Covers all 9 pure-Dart packages (Dart `^3.9.0`):
 
 ```bash
-for pkg in zarvan_schema zarvan_database zarvan_core zarvan_assets zarvan_achievements zarvan_eye zarvan_api zarvan_build zarvan_cli; do
+for pkg in zarvan_schema zarvan_database zarvan_core zarvan_physics zarvan_assets zarvan_achievements zarvan_eye zarvan_api zarvan_build zarvan_cli; do
   echo "=== $pkg ==="
   (cd packages/$pkg && dart pub get && dart analyze --fatal-infos && dart test) || exit 1
 done
@@ -53,7 +53,7 @@ done
 Covers the Flutter packages with `test/` suites:
 
 ```bash
-for pkg in zarvan_flutter zarvan_platformer zarvan_strategy zarvan_idle zarvan_quiz zarvan_ads zarvan_studio; do
+for pkg in zarvan_rendering zarvan_flutter zarvan_platformer zarvan_strategy zarvan_idle zarvan_quiz zarvan_ads zarvan_studio; do
   echo "=== $pkg ==="
   (cd packages/$pkg && flutter pub get && flutter analyze --fatal-infos && flutter test) || exit 1
 done

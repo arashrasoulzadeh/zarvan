@@ -1,10 +1,10 @@
 ---
 title: Packages
-description: All 16 ZARVAN Dart and Flutter packages on a strict one-way dependency graph.
+description: All 18 ZARVAN Dart and Flutter packages on a strict one-way dependency graph.
 ---
 
 <div class="zv-hero-panel" markdown>
-<p class="zv-kicker">MODULAR ECOSYSTEM · 16 PACKAGES · ONE-WAY DAG</p>
+<p class="zv-kicker">MODULAR ECOSYSTEM · 18 PACKAGES · ONE-WAY DAG</p>
 
 # Packages
 
@@ -14,8 +14,10 @@ ZARVAN is a set of focused Dart and Flutter packages on a **directed acyclic dep
 ## Explore by category
 
 <div class="zv-filter-bar" data-zv-pkg-filter="zv-en-pkg-grid" role="tablist" aria-label="Filter packages by category">
-<button type="button" class="is-active" data-cat="all">All (16)</button>
+<button type="button" class="is-active" data-cat="all">All (18)</button>
 <button type="button" data-cat="core">Core &amp; Data (5)</button>
+<button type="button" data-cat="physics">Physics (1)</button>
+<button type="button" data-cat="rendering">Rendering (1)</button>
 <button type="button" data-cat="shell">Shell &amp; UI (1)</button>
 <button type="button" data-cat="genres">Genres (4)</button>
 <button type="button" data-cat="tooling">Agent &amp; Build (3)</button>
@@ -24,12 +26,14 @@ ZARVAN is a set of focused Dart and Flutter packages on a **directed acyclic dep
 </div>
 
 <div class="zv-pkg-grid" id="zv-en-pkg-grid">
-<a class="zv-pkg-card" data-cat="core" href="zarvan_core/"><div class="zv-pkg-card__top"><code>zarvan_core</code><span class="zv-rt zv-rt--dart">Pure Dart</span></div><p>ECS, physics primitives, TileMap, content DSL, WorldView/Behavior agent API, turn/idle/quiz rules &amp; operation registry.</p></a>
+<a class="zv-pkg-card" data-cat="core" href="zarvan_core/"><div class="zv-pkg-card__top"><code>zarvan_core</code><span class="zv-rt zv-rt--dart">Pure Dart</span></div><p>ECS, shared world data, TileMap, content DSL, WorldView/Behavior agent API, turn/idle/quiz rules &amp; operation registry.</p></a>
+<a class="zv-pkg-card" data-cat="physics" href="zarvan_physics/"><div class="zv-pkg-card__top"><code>zarvan_physics</code><span class="zv-rt zv-rt--dart">Pure Dart</span></div><p>Deterministic 2D collision, movement, pathfinding, raycasting, spatial queries and physics systems.</p></a>
+<a class="zv-pkg-card" data-cat="rendering" href="zarvan_rendering/"><div class="zv-pkg-card__top"><code>zarvan_rendering</code><span class="zv-rt zv-rt--flutter">Flutter</span></div><p>Renderer, cameras, sprites, lighting, shaders, visual effects and render-facing components.</p></a>
 <a class="zv-pkg-card" data-cat="core" href="zarvan_schema/"><div class="zv-pkg-card__top"><code>zarvan_schema</code><span class="zv-rt zv-rt--dart">Pure Dart</span></div><p>Hand-written component schemas and JSON validation used by the CLI and Studio.</p></a>
 <a class="zv-pkg-card" data-cat="core" href="zarvan_database/"><div class="zv-pkg-card__top"><code>zarvan_database</code><span class="zv-rt zv-rt--dart">Pure Dart</span></div><p>Portable JSON document store with indexes, transactions, migrations &amp; AES-GCM encryption (no SQLite).</p></a>
 <a class="zv-pkg-card" data-cat="core" href="zarvan_assets/"><div class="zv-pkg-card__top"><code>zarvan_assets</code><span class="zv-rt zv-rt--dart">Pure Dart</span></div><p>Versioned .zarvanasset archives, scene/shared manifests, deterministic packs &amp; remote range caches.</p></a>
 <a class="zv-pkg-card" data-cat="core" href="zarvan_achievements/"><div class="zv-pkg-card__top"><code>zarvan_achievements</code><span class="zv-rt zv-rt--dart">Pure Dart</span></div><p>Validated JSON achievement catalogs, progress counters, unlock events &amp; portable save state.</p></a>
-<a class="zv-pkg-card" data-cat="shell" href="zarvan_flutter/"><div class="zv-pkg-card__top"><code>zarvan_flutter</code><span class="zv-rt zv-rt--flutter">Flutter</span></div><p>Flutter rendering shell, grouped atlases, lighting, post-FX, camera, input, audio &amp; scene UI helpers.</p></a>
+<a class="zv-pkg-card" data-cat="shell" href="zarvan_flutter/"><div class="zv-pkg-card__top"><code>zarvan_flutter</code><span class="zv-rt zv-rt--flutter">Flutter</span></div><p>Game and scene lifecycle, input, audio, persistence, platform services and startup orchestration.</p></a>
 <a class="zv-pkg-card" data-cat="genres" href="zarvan_platformer/"><div class="zv-pkg-card__top"><code>zarvan_platformer</code><span class="zv-rt zv-rt--flutter">Flutter</span></div><p>Gravity, jump, tile/platform collision, combat helpers, patrol/follow AI &amp; movement animation.</p></a>
 <a class="zv-pkg-card" data-cat="genres" href="zarvan_strategy/"><div class="zv-pkg-card__top"><code>zarvan_strategy</code><span class="zv-rt zv-rt--flutter">Flutter</span></div><p>One-call wiring for turn-based strategy and unit spawning over core rules and fog of war.</p></a>
 <a class="zv-pkg-card" data-cat="genres" href="zarvan_idle/"><div class="zv-pkg-card__top"><code>zarvan_idle</code><span class="zv-rt zv-rt--flutter">Flutter</span></div><p>Idle and incremental game widgets, controller, offline earnings, prestige &amp; session persistence.</p></a>
@@ -51,6 +55,13 @@ flowchart LR
     schema[zarvan_schema] --> core[zarvan_core]
     database[zarvan_database] --> core[zarvan_core]
     core --> flutter[zarvan_flutter]
+    core --> physics[zarvan_physics]
+    core --> rendering[zarvan_rendering]
+    physics --> rendering
+    rendering --> flutter[zarvan_flutter]
+    physics --> platformer[zarvan_platformer]
+    physics --> idle[zarvan_idle]
+    physics --> cli[zarvan_cli]
     flutter --> platformer[zarvan_platformer]
     flutter --> strategy[zarvan_strategy]
     flutter --> idle[zarvan_idle]
@@ -75,7 +86,8 @@ flowchart LR
 
 | Package | Audience | What it gives you | Runtime |
 |---|---|---|---|
-| [`zarvan_core`](packages/zarvan_core.md) | Developers, agents | The engine: ECS, physics primitives, `TileMap`, content DSL, the `WorldView`/`Behavior` agent API, the turn-based rules (turn clock, orders, navigation, combat, fog of war), idle-game rules, and the operation registry. | Pure Dart, no Flutter |
+| [`zarvan_core`](packages/zarvan_core.md) | Developers, agents | The engine foundation: ECS, shared world data, `TileMap`, content DSL, the `WorldView`/`Behavior` agent API, turn-based and idle rules, and the operation registry. | Pure Dart, no Flutter |
+| [`zarvan_physics`](packages/zarvan_physics.md) | Developers, game makers | Deterministic 2D movement and collision, tile navigation, raycasting, spatial queries, physics component registration, and standard system installation. | Pure Dart, no Flutter |
 | [`zarvan_database`](packages/zarvan_database.md) | Developers, game makers, agents | Portable JSON document collections, stable IDs, indexed exact-value queries, serialized transactions, schema migrations, injected storage adapters, and optional AES-GCM encryption. It does not use SQLite. | Pure Dart, no Flutter |
 | [`zarvan_schema`](packages/zarvan_schema.md) | Tool builders, agents | Hand-written component schemas used by the CLI and Studio to validate content. | Pure Dart |
 | [`zarvan_flutter`](packages/zarvan_flutter.md) | Developers | The Flutter shell plus reusable scene UI helpers for masked image cards, responsive world layout, smooth scrolling, tab transitions, and independent image carousels. No gameplay logic. | Flutter |
@@ -101,6 +113,7 @@ See [Desktop apps](desktop-apps.md) for the ZARVAN Studio workspace and its inte
 | I am building… | Depend on |
 |---|---|
 | A headless simulation or test harness | `zarvan_core` |
+| Movement, collision, tile pathfinding, or spatial queries | `zarvan_physics` |
 | Game catalogs, save documents, or local structured data | `zarvan_database` |
 | A platformer | `zarvan_platformer` (brings core and flutter) |
 | A turn-based strategy game | `zarvan_strategy` |

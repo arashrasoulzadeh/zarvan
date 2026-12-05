@@ -17,8 +17,7 @@
 
 import 'package:zarvan_core/zarvan_core.dart';
 
-import '../rendering/camera.dart';
-import '../rendering/screen_tint.dart';
+import 'package:zarvan_rendering/zarvan_rendering.dart';
 
 /// Pans `camera.x`/`.y` from wherever it currently is to ([toX], [toY])
 /// over [duration] seconds, eased per [easing]. The *from* position is

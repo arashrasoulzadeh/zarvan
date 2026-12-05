@@ -1,4 +1,5 @@
 import 'package:zarvan_core/zarvan_core.dart';
+import 'package:zarvan_physics/zarvan_physics.dart';
 
 /// Emitted by [collectItem] whenever it actually adds to an
 /// `Inventory` — a no-op call (no `Inventory` on [holder]) never fires

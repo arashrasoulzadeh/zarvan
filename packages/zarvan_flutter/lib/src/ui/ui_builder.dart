@@ -2,8 +2,7 @@ import 'dart:async';
 
 import 'package:zarvan_core/zarvan_core.dart';
 
-import '../rendering/shape.dart';
-import '../rendering/text.dart';
+import 'package:zarvan_rendering/zarvan_rendering.dart';
 
 /// The three colours the [UiBuilder] and [UiButton] need; a game's own palette
 /// implements it so the engine never knows the game's theme type.

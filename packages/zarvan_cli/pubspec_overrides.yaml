@@ -8,6 +8,8 @@ dependency_overrides:
     path: ../zarvan_build
   zarvan_core:
     path: ../zarvan_core
+  zarvan_physics:
+    path: ../zarvan_physics
   zarvan_schema:
     path: ../zarvan_schema
   zarvan_database:

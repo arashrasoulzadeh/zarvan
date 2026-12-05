@@ -129,10 +129,7 @@ String? levelPathOrNull(ArgResults results) {
   var dir = p.dirname(abs);
   while (true) {
     if (File(p.join(dir, 'pubspec.yaml')).existsSync()) {
-      return (
-        root: dir,
-        rel: p.relative(abs, from: dir).replaceAll('\\', '/'),
-      );
+      return (root: dir, rel: p.relative(abs, from: dir).replaceAll('\\', '/'));
     }
     final parent = p.dirname(dir);
     if (parent == dir) break;
@@ -169,10 +166,7 @@ Future<OpResult?> _callLevelOp(
     return null;
   }
   final located = _levelProject(levelPath);
-  final ctx = OpContext(
-    project: ProjectRoot(located.root),
-    actor: 'cli',
-  );
+  final ctx = OpContext(project: ProjectRoot(located.root), actor: 'cli');
   final registry = buildRegistry();
   final callArgs = {...args, 'path': located.rel, 'apply': true};
   var result = await registry.call(op, callArgs, ctx);
@@ -181,10 +175,7 @@ Future<OpResult?> _callLevelOp(
   // still complete without a second CLI invocation.
   final token = _confirmationToken(result);
   if (token != null) {
-    result = await registry.call(op, {
-      ...callArgs,
-      'confirmation': token,
-    }, ctx);
+    result = await registry.call(op, {...callArgs, 'confirmation': token}, ctx);
   }
   if (!result.ok) {
     _printStudioOpError(result.error!, displayPath: levelPath);
@@ -199,8 +190,7 @@ String? _confirmationToken(OpResult result) {
       return data['confirmation'] as String;
     }
   }
-  if (!result.ok &&
-      result.error!.code == ErrorCode.confirmationRequired) {
+  if (!result.ok && result.error!.code == ErrorCode.confirmationRequired) {
     final preview = result.error!.details?['preview'];
     if (preview is Map && preview['confirmation'] is String) {
       return preview['confirmation'] as String;
@@ -225,6 +215,11 @@ class StudioAddEntityCommand extends Command<int> {
         help:
             'A component to give the entity, at its schema defaults. Repeatable.',
       )
+      ..addOption(
+        'values',
+        help:
+            'JSON map of component names to field values, applied atomically.',
+      )
       ..addOption('index', help: 'Position to insert at. Defaults to the end.');
   }
 
@@ -244,15 +239,27 @@ class StudioAddEntityCommand extends Command<int> {
     }
 
     final name = argResults!['name'] as String?;
+    Map<String, Object?>? values;
+    final valuesText = argResults!['values'] as String?;
+    if (valuesText != null) {
+      try {
+        final decoded = jsonDecode(valuesText);
+        if (decoded is! Map)
+          throw const FormatException('expected a JSON object');
+        values = Map<String, Object?>.from(decoded);
+      } on FormatException catch (error) {
+        stderr.writeln('Error: --values must be a JSON object ($error).');
+        return 1;
+      }
+    }
     final result = await _callLevelOp('level.add_entity', path, {
       if (name != null) 'name': name,
       'components': argResults!['component'] as List<String>,
+      if (values != null) 'values': values,
       if (index != null) 'index': index,
     });
     if (result == null || !result.ok) return 1;
-    stdout.writeln(
-      'Added entity${name == null ? '' : ' $name'} to $path.',
-    );
+    stdout.writeln('Added entity${name == null ? '' : ' $name'} to $path.');
     return 0;
   }
 }

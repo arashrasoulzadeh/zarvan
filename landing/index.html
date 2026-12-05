@@ -1392,7 +1392,7 @@
           <span class="tele-sub" data-i18n="tele.1s">Zero Flutter in simulation</span>
         </div>
         <div class="tele-item">
-          <span class="tele-val" data-i18n="tele.2v">16 packages</span>
+          <span class="tele-val" data-i18n="tele.2v">18 packages</span>
           <span class="tele-sub" data-i18n="tele.2s">Strict one-way dependency DAG</span>
         </div>
         <div class="tele-item">
@@ -1431,7 +1431,7 @@
             <div class="side">
               <span class="eyebrow" data-i18n="play.eyebrow">Live runtime</span>
               <h2 data-i18n="play.title">Play the real engine.</h2>
-              <p data-i18n-html="play.desc">Real playable games compiled with the same <code>zarvan_core</code> + <code>zarvan_flutter</code> packages you install — complete with input, collision, rules, and scene transitions. Click the canvas, then play.</p>
+              <p data-i18n-html="play.desc">Real playable games compiled with the same <code>zarvan_core</code> + <code>zarvan_physics</code> + <code>zarvan_rendering</code> + <code>zarvan_flutter</code> packages you install — complete with input, collision, rules, and scene transitions. Click the canvas, then play.</p>
               <div class="picker" id="picker" role="tablist" aria-label="Choose a live game demo"></div>
               <div class="keys" id="keys"></div>
               <p style="font-size:13px;margin:0;color:var(--dim)" data-i18n-html="play.note">Powered by <code>ViewportConfig.fittingWorld(800, 480)</code> and deterministic <code>FixedStepper</code> updates.</p>
@@ -1592,7 +1592,7 @@ game.update(<span class="t">1</span> / <span class="t">60</span>);
           </article>
           <article class="card reveal">
             <span class="idx" data-i18n="engine.c2k">02 / SHELL</span>
-            <h3 data-i18n="engine.c2t">Thin Flutter rendering shell</h3>
+            <h3 data-i18n="engine.c2t">Flutter game and platform shell</h3>
             <p data-i18n="engine.c2d">Sprites, grouped WebP/PNG atlases, lighting, post-processing presets, camera, input, and audio live at the edge. Gameplay never imports Flutter.</p>
           </article>
           <article class="card reveal">
@@ -1812,7 +1812,7 @@ game.update(<span class="t">1</span> / <span class="t">60</span>);
         </div>
         <div class="foot-col">
           <h4 data-i18n="foot.c2">Engine &amp; Tools</h4>
-          <a href="packages/" data-href-en="packages/" data-href-fa="fa/packages/" data-i18n="foot.e1">All 16 packages</a>
+          <a href="packages/" data-href-en="packages/" data-href-fa="fa/packages/" data-i18n="foot.e1">All 18 packages</a>
           <a href="desktop-apps/" data-href-en="desktop-apps/" data-href-fa="fa/desktop-apps/" data-i18n="foot.e2">ZARVAN Studio</a>
           <a href="showcase/" data-href-en="showcase/" data-href-fa="fa/showcase/" data-i18n="foot.e3">Live showcase</a>
           <a href="benchmarks/" data-href-en="benchmarks/" data-href-fa="fa/benchmarks/" data-i18n="foot.e4">Benchmarks</a>
@@ -2066,8 +2066,11 @@ game.update(<span class="t">1</span> / <span class="t">60</span>);
         'Validated JSON achievement catalogs, progress counters, unlock events & portable saves.',
         'کاتالوگ‌های معتبر دستاوردهای JSON، شمارنده‌های پیشرفت، رویدادهای بازشدن و ذخیرهٔ قابل‌حمل.'],
       ['zarvan_flutter', 'flutter', 'shell',
-        'Flutter shell for rendering, grouped atlases, lighting, post-FX, camera, input & audio.',
-        'پوستهٔ Flutter برای رندر، اطلس‌های گروهی، نورپردازی، افکت‌های پس‌پردازش، دوربین، ورودی و صدا.'],
+        'Game and scene lifecycle, input, audio, persistence, platform services & startup.',
+        'چرخهٔ بازی و صحنه، ورودی، صدا، ذخیره‌سازی، سرویس‌های پلتفرم و راه‌اندازی.'],
+      ['zarvan_rendering', 'flutter', 'rendering',
+        '2D renderer, cameras, sprites, lighting, shaders, effects & render components.',
+        'رندرر دوبعدی، دوربین، اسپرایت، نورپردازی، شیدر، افکت و مؤلفه‌های رندر.'],
       ['zarvan_platformer', 'flutter', 'genres',
         'Gravity, jumping, tile/platform collision, combat helpers, patrol/follow AI & animation.',
         'گرانش، پرش، برخورد کاشی و سکو، مبارزه، هوش مصنوعی گشت‌زنی و تعقیب، و انیمیشن حرکت.'],
@@ -2100,9 +2103,10 @@ game.update(<span class="t">1</span> / <span class="t">60</span>);
         'تبلیغات بنری، میان‌صفحه‌ای و جایزه‌دار موبایل پشت یک AdService با کنترل نرخ نمایش.']
     ];
     var CATS = [
-      ['all', 'All (16)', 'همه (۱۶)'],
+      ['all', 'All (18)', 'همه (۱۸)'],
       ['core', 'Core & Data (5)', 'هسته و داده (۵)'],
       ['shell', 'Shell & UI (1)', 'پوسته و UI (۱)'],
+      ['rendering', 'Rendering (1)', 'رندرینگ (۱)'],
       ['genres', 'Genres (4)', 'ژانرها (۴)'],
       ['tooling', 'Agent & Build (3)', 'عامل و بیلد (۳)'],
       ['studio', 'Studio (1)', 'استودیو (۱)'],
@@ -2171,7 +2175,7 @@ game.update(<span class="t">1</span> / <span class="t">60</span>);
       'cli.install': 'نصب CLI ←',
       'tele.1v': 'هستهٔ Dart خالص',
       'tele.1s': 'بدون وابستگی به Flutter در شبیه‌سازی',
-      'tele.2v': '۱۶ بستهٔ ماژولار',
+      'tele.2v': '۱۸ بستهٔ ماژولار',
       'tele.2s': 'گراف وابستگی یک‌سویه و شفاف',
       'tele.3v': 'بیش از ۱۱۵ عملیات',
       'tele.3s': 'هم‌ارزی ۱:۱ در MCP، REST، RPC و CLI',
@@ -2249,7 +2253,7 @@ game.update(<span class="t">1</span> / <span class="t">60</span>);
       'studio.ctaExplore': 'آشنایی با استودیو ←',
       'studio.ctaGuide': 'راهنمای کاربری',
       'studio.ctaDb': 'ویرایشگر دیتابیس',
-      'pkgs.eyebrow': '۱۶ بستهٔ ماژولار',
+      'pkgs.eyebrow': '۱۸ بستهٔ ماژولار',
       'pkgs.title': 'کوچک شروع کنید. فقط آنچه نیاز دارید اضافه کنید.',
       'pkgs.lead': 'هر بسته یک مسئولیت روشن دارد و روی یک گراف وابستگی یک‌سویهٔ تاییدشده قرار می‌گیرد — Dart خالص هر جا Flutter لازم نباشد.',
       'pkgs.cta': 'مشاهدهٔ نمودار وابستگی ←',
@@ -2294,7 +2298,7 @@ game.update(<span class="t">1</span> / <span class="t">60</span>);
       'foot.l3': 'مثال‌ها',
       'foot.l4': 'مفهوم زروان',
       'foot.c2': 'موتور و ابزارها',
-      'foot.e1': 'همهٔ ۱۶ بسته',
+      'foot.e1': 'همهٔ ۱۸ بسته',
       'foot.e2': 'استودیوی زروان',
       'foot.e3': 'نمایشگاه زنده',
       'foot.e4': 'بنچمارک‌ها',

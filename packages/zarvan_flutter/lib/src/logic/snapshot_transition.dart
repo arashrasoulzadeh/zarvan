@@ -5,7 +5,7 @@ import 'package:zarvan_core/zarvan_core.dart' show Tween;
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart' hide Tween;
 
-import '../rendering/shader_effect.dart' show EffectShader;
+import 'package:zarvan_rendering/zarvan_rendering.dart' show EffectShader;
 import 'scene_transition.dart';
 
 /// Paints a frozen snapshot of the *outgoing* scene over the live *incoming* one,

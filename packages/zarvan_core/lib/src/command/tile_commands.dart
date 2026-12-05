@@ -1,5 +1,5 @@
 import '../content/level_document.dart';
-import '../physics/tile_map.dart';
+import '../world/tile_map.dart';
 import 'edit_command.dart';
 
 /// Rewrites a legend-authored `tileMap` (ASCII `rows` plus a `legend`) into the

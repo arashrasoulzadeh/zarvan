@@ -1,5 +1,6 @@
 import 'package:zarvan_core/zarvan_core.dart';
 import 'package:zarvan_flutter/zarvan_flutter.dart';
+import 'package:zarvan_physics/zarvan_physics.dart' show tileLineOfSight;
 
 import '../logic/projectile.dart';
 import '../logic/projectile_helpers.dart';
@@ -66,7 +67,9 @@ class AttackSystem implements System {
     final controllers = world.componentsOf<PlatformerController>();
 
     // Create WorldView once for line-of-sight checks
-    final view = requireLineOfSight ? WorldView(world) : null;
+    final view = requireLineOfSight
+        ? WorldView(world, lineOfSight: tileLineOfSight)
+        : null;
 
     _ensureListeners(world, weapons, positions, controllers);
 

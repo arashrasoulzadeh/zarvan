@@ -110,7 +110,7 @@ includes its own scene setup and code.
 
 ```dart
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
-import 'package:zarvan_core/zarvan_core.dart' show DayNightCycle;
+import 'package:zarvan_rendering/zarvan_rendering.dart' show DayNightCycle;
 import 'package:zarvan_flutter/zarvan_flutter.dart'
     show Camera, InputController;
 import 'package:zarvan_studio/zarvan_studio.dart';

@@ -25,12 +25,12 @@ const moving = {
 void main() {
   worldPatchModeTests();
   test(
-    'build, step, snapshot: movement advances the moving entity only',
+    'build, step, snapshot: physics is opt-in for headless worlds',
     () async {
       final s = await Scratch.create();
       final built = await s.map('world.build', {'json': moving});
       expect(built['entities'], 2);
-      expect(built['systems'], ['movement', 'collision']);
+      expect(built['systems'], isEmpty);
       final id = built['worldId']! as String;
 
       final stepped = await s.map('world.step', {'worldId': id, 'ticks': 60});
@@ -42,7 +42,7 @@ void main() {
           (e as Map)['id']: e['components'] as Map,
       };
       final ball = byId[(built['named']! as Map)['ball']]!['position'] as Map;
-      expect(ball['x'], closeTo(60.0, 0.5), reason: '60 px/s for one second');
+      expect(ball['x'], 0.0, reason: 'no physics systems were selected');
       final still = byId[(built['named']! as Map)['still']]!['position'] as Map;
       expect(still['x'], 5.0);
     },

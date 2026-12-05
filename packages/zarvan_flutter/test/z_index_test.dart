@@ -66,6 +66,7 @@ void main() {
 
       final world = World(width: 200, height: 200);
       registerCoreComponents(world);
+      registerFlutterComponents(world);
       world.addSystem(ParticleSystem());
 
       final emitterEntity = world.spawn();

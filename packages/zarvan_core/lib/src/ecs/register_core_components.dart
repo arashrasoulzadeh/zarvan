@@ -10,14 +10,11 @@ import '../content/prefab_registry.dart';
 import 'name.dart';
 import 'tags.dart';
 import 'world.dart';
-import '../physics/collider.dart';
-import '../physics/position.dart';
-import '../physics/pushable.dart';
-import '../physics/tile_map.dart';
-import '../physics/velocity.dart';
-import '../rendering/particle.dart';
-import '../rendering/particle_emitter.dart';
-import '../rendering/particle_forces.dart';
+import '../world/collider.dart';
+import '../world/position.dart';
+import '../world/pushable.dart';
+import '../world/tile_map.dart';
+import '../world/velocity.dart';
 import '../rendering/tween.dart';
 import '../turn/carry.dart';
 import '../turn/combat.dart';
@@ -38,8 +35,6 @@ import '../ui/button_hit_box.dart';
 import '../ui/room_exit.dart';
 import '../ui/trigger_zone.dart';
 import 'package:zarvan_schema/zarvan_schema.dart';
-import '../physics/joint.dart';
-import '../physics/level_mechanics.dart';
 import 'spawner.dart';
 
 /// Registers the engine's built-in components on [world]. Games/agents
@@ -110,20 +105,6 @@ void registerCoreComponents(World world) {
 
     schema: tileMapSchema,
   );
-  world.components.register<Particle>(
-    'particle',
-    (p) => p.toJson(),
-    Particle.fromJson,
-
-    schema: particleSchema,
-  );
-  world.components.register<ParticleEmitter>(
-    'particleEmitter',
-    (p) => p.toJson(),
-    ParticleEmitter.fromJson,
-
-    schema: particleEmitterSchema,
-  );
   world.components.register<Tween>(
     'tween',
     (t) => t.toJson(),
@@ -138,8 +119,6 @@ void registerCoreComponents(World world) {
     schema: triggerZoneSchema,
   );
   registerSpawnerComponents(world);
-  registerJointComponents(world);
-  registerLevelMechanicsComponents(world);
   world.components.register<Pushable>(
     'pushable',
     (p) => p.toJson(),
@@ -166,13 +145,6 @@ void registerCoreComponents(World world) {
     Inventory.fromJson,
 
     schema: inventorySchema,
-  );
-  world.components.register<ParticleForces>(
-    'particleForces',
-    (p) => p.toJson(),
-    ParticleForces.fromJson,
-
-    schema: particleForcesSchema,
   );
   world.components.register<HearingComponent>(
     'hearing',

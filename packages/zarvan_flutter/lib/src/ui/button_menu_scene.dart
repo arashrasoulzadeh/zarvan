@@ -3,7 +3,7 @@ import 'dart:ui' show Offset;
 import 'package:zarvan_core/zarvan_core.dart';
 
 import '../logic/scene.dart';
-import '../rendering/sprite_atlas.dart';
+import 'package:zarvan_rendering/zarvan_rendering.dart';
 import 'menu_button_atlas.dart';
 
 /// One button in a `ButtonMenuScene`: what it says, and the id its tap

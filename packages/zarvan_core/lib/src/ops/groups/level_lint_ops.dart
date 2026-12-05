@@ -1,7 +1,7 @@
 import 'dart:convert';
 
 import '../../content/level.dart';
-import '../../physics/tile_map.dart';
+import '../../world/tile_map.dart';
 import '../../validation/reachability.dart';
 import '../image_codec.dart';
 import '../level_render.dart';

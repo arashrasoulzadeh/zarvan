@@ -1,6 +1,7 @@
 import 'package:zarvan_core/zarvan_core.dart';
 import 'package:zarvan_platformer/zarvan_platformer.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:zarvan_physics/zarvan_physics.dart';
 
 World _buildWorld() {
   final world = World(width: 1000, height: 1000);
@@ -20,7 +21,10 @@ void main() {
 
       final id = world.spawn();
       world.componentsOf<Velocity>().set(id, Velocity(0, 0));
-      world.componentsOf<AIState>().set(id, AIState('patrol', memory: {'dir': 1.0}));
+      world.componentsOf<AIState>().set(
+        id,
+        AIState('patrol', memory: {'dir': 1.0}),
+      );
 
       // AISystem runs before MovementSystem, so a behavior's decide()
       // sees the position as of the *start* of this tick (last tick's
@@ -432,7 +436,7 @@ void main() {
           'follow',
           FollowBehavior(target: target, speed: 40, requireLineOfSight: true),
         );
-      world.addSystem(AISystem(registry));
+      world.addSystem(AISystem(registry, lineOfSight: tileLineOfSight));
 
       final follower = world.spawn();
       world.componentsOf<Position>().set(follower, Position(0, 20));
@@ -639,7 +643,9 @@ void main() {
         letLand(world, follower); // let it land on ground first
         world.step(0.016);
         // Should NOT request a jump (gap too wide for this jumpSpeed)
-        final controller = world.componentsOf<PlatformerController>().get(follower)!;
+        final controller = world.componentsOf<PlatformerController>().get(
+          follower,
+        )!;
         expect(
           controller.jumpRequested,
           isFalse,
@@ -672,7 +678,10 @@ void main() {
       // without one -- a PlatformerPathPoint path is inherently a
       // platformer character's route, so this is as real a test fixture
       // requirement as Position/Velocity.
-      world.componentsOf<PlatformerController>().set(id, PlatformerController());
+      world.componentsOf<PlatformerController>().set(
+        id,
+        PlatformerController(),
+      );
 
       world.step(0.016);
       expect(
@@ -699,7 +708,10 @@ void main() {
       ); // already within arriveDistance of waypoint 1
       world.componentsOf<Velocity>().set(id, Velocity(0, 0));
       world.componentsOf<AIState>().set(id, AIState('pathFollow'));
-      world.componentsOf<PlatformerController>().set(id, PlatformerController());
+      world.componentsOf<PlatformerController>().set(
+        id,
+        PlatformerController(),
+      );
 
       world.step(0.016);
       expect(behavior.currentTarget, path[1]);

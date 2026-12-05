@@ -2,7 +2,7 @@ import 'dart:ui';
 
 import 'package:zarvan_core/zarvan_core.dart';
 
-import '../rendering/hud_bar.dart';
+import 'package:zarvan_rendering/zarvan_rendering.dart';
 
 /// Links a marker entity (the visible selection indicator) back to the
 /// unit it belongs to. A component, not a private map inside

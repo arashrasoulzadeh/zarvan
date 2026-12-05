@@ -1,5 +1,5 @@
 import '../ecs/action.dart';
-import '../physics/velocity.dart';
+import '../world/velocity.dart';
 import '../ecs/entity.dart';
 import '../ecs/world.dart';
 

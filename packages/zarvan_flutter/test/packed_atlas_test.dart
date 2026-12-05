@@ -118,12 +118,7 @@ void main() {
   );
 
   testWidgets(
-    'GameConfig.packedAtlasId set but no mocked asset bundle never resolves to a '
-    'rendered EngineView -- proves _registerPackedAtlas actually attempts the load '
-    'when config is present (the mirror image of the test above), since '
-    "rootBundle.load's failure becomes the loading Future's error and "
-    "GameRunner's FutureBuilder just keeps showing the loading screen for an "
-    'errored future rather than throwing into the widget tree',
+    'a missing configured packed atlas is reported and shows the loading error view',
     (tester) async {
       // Truly leaving the "flutter/assets" channel with no handler at
       // all makes `defaultBinaryMessenger.send` return null
@@ -165,9 +160,14 @@ void main() {
       await tester.pump();
       await tester.pump();
 
+      // Flutter's test binding checks this global handler after every test
+      // body. Restore it before assertions so intercepted asset-load errors
+      // are treated as captured evidence rather than swallowed test errors.
+      FlutterError.onError = previousOnError;
+
       expect(reported, hasLength(1));
       expect(find.byType(EngineView), findsNothing);
-      expect(find.byType(SplashScreen), findsOneWidget);
+      expect(find.text('Unable to load this scene'), findsOneWidget);
     },
   );
 

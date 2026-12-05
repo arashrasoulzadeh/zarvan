@@ -17,7 +17,7 @@ Future<void> testExecutable(FutureOr<void> Function() testMain) async {
   for (final name in shaderNames) {
     final compiled = File('build/unit_test_assets/shaders/$name');
     final packaged = File(
-      'build/unit_test_assets/packages/zarvan_flutter/shaders/$name',
+      'build/unit_test_assets/packages/zarvan_rendering/shaders/$name',
     );
     // Only light_shadow.frag's own test exercises the "asset missing"
     // fallback path, via ENGINE_TEST_SHADER_ASSET=missing.

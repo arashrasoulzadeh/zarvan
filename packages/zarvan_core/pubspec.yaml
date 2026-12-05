@@ -43,3 +43,8 @@ dev_dependencies:
   test: ^1.25.0
   lints: ^5.0.0
   benchmark_harness: ^2.3.1
+  zarvan_physics:
+    git:
+      url: https://github.com/arashrasoulzadeh/zarvan.git
+      path: packages/zarvan_physics
+      ref: main

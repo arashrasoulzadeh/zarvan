@@ -16,13 +16,12 @@ description: هستهٔ خالص Dart موتور بازی زروان (ZARVAN) ش
 | بخش (`lib/src/`) | آنچه در اختیارتان می‌گذارد |
 |---|---|
 | `ecs` | `World`، موجودیت‌ها، `ComponentStore`، سیستم‌ها، رجیستری مؤلفه‌ها، تصادفی قطعی (deterministic random)، ضبط بازپخش، `WorldView` و `Behavior`. |
-| `physics` | `Position`، `Collider`، `TileMap`، کاشی‌چینی خودکار (autotiling)، انیمیشن کاشی، هش فضایی (spatial hash). |
+| `world` | داده‌های مشترک `Position`، `Velocity`، `Collider`، `Pushable` و `TileMap`. رفتارهای فیزیک در بستهٔ [`zarvan_physics`](zarvan_physics.md) هستند. |
 | `ai` | درخت‌های رفتار (behavior trees)، ماشین‌های حالت، هدایت (steering)، فرار، شنوایی، کمک‌کننده‌های مسیریابی. |
 | `content` | زبان توصیف محتوا (`Level`)، دیالوگ، سینماتیک، موجودی (inventory)، کلیپ‌های انیمیشن، مخازن کلید-مقدار، جدول رشته‌های بومی‌سازی‌شده (`StringTable`). |
 | `turn` | قوانین استراتژی نوبتی: ساعت نوبت، دستورها، ناوبری شبکه‌ای، مبارزه، مه‌جنگ (fog of war). |
 | `idle` | قوانین idle/افزایشی: اقتصاد، پرستیژ، پیشرفت آفلاین، `BigNumber`، شبیه‌ساز تعادل. |
 | `quiz` | قوانین آزمون: بانک سؤال، کارخانهٔ سؤال، حالت‌ها، امتیازدهی، پیشرفت، شبیه‌سازی. |
-| `rendering` | ذرات مستقل از رندرر، چرخهٔ شب و روز. |
 | `ui` | داده‌های دکمه و آزمون برخورد (hit-test) مستقل از رندرر. |
 | `graph` | مدل گراف گره‌ها، اعتبارسنج، و کامپایلر به درخت‌های رفتار و دیالوگ. |
 | `command` | مدل دستور ویرایش با قابلیت بازگشت که Studio و API به اشتراک می‌گذارند ([ADR 0002](../adr/0002-command-model-in-engine-core.md)). |
@@ -50,7 +49,7 @@ description: هستهٔ خالص Dart موتور بازی زروان (ZARVAN) ش
 ```dart
 final world = World(width: 800, height: 480);
 registerCoreComponents(world); // Position, Velocity, Collider, AIState, TileMap
-world.addSystem(MovementSystem());
+// Install MovementSystem from zarvan_physics when physics behavior is needed.
 world.step(1 / 60);
 
 final snapshot = world.toJson();   // full state as JSON

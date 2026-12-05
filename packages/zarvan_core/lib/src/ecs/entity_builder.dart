@@ -1,4 +1,4 @@
-import '../physics/position.dart';
+import '../world/position.dart';
 import 'entity.dart';
 import 'entity_handle.dart';
 import 'world.dart';

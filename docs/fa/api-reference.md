@@ -1,17 +1,17 @@
 ---
 title: "مرجع API"
-description: "فهرست کامل URIهای ایمپورت عمومی، محیط اجرا و نقاط ورود کلیدی همهٔ ۱۶ بستهٔ ZARVAN به همراه مستندات HTML و جداول مرجع."
+description: "فهرست کامل URIهای ایمپورت عمومی، محیط اجرا و نقاط ورود کلیدی همهٔ ۱۸ بستهٔ ZARVAN به همراه مستندات HTML و جداول مرجع."
 ---
 
 <div class="zv-hero-panel" markdown>
-<p class="zv-kicker">مرجع API · همهٔ ۱۶ بسته · نقاط ورود عمومی</p>
+<p class="zv-kicker">مرجع API · همهٔ ۱۸ بسته · نقاط ورود عمومی</p>
 
 # مرجع API
 
-مرجع اصلی و معتبر، **کامنت‌های مستندسازی در کد منبع** هستند — هر کلاس، فیلد و تابع عمومی دارای مستنداتی است که علاوه بر «چیستی»، دلیل و «چرایی» آن را هم توضیح می‌دهد. از این صفحه برای یافتن URI دقیق ایمپورت `package:`، نوع محیط اجرا و نقاط ورود اصلی تمامی ۱۶ بستهٔ زروان (ZARVAN) استفاده کنید.
+مرجع اصلی و معتبر، **کامنت‌های مستندسازی در کد منبع** هستند — هر کلاس، فیلد و تابع عمومی دارای مستنداتی است که علاوه بر «چیستی»، دلیل و «چرایی» آن را هم توضیح می‌دهد. از این صفحه برای یافتن URI دقیق ایمپورت `package:`، نوع محیط اجرا و نقاط ورود اصلی تمامی ۱۸ بستهٔ زروان (ZARVAN) استفاده کنید.
 </div>
 
-## ۱. همهٔ ۱۶ بسته و URIهای ایمپورت عمومی
+## ۱. همهٔ ۱۸ بسته و URIهای ایمپورت عمومی
 
 تنها نمادهایی که از کتابخانهٔ سطح بالای هر بسته (`lib/<package>.dart`) و کتابخانه‌های همراه مستندشده export می‌شوند جزو API عمومی هستند؛ هر چیزی زیر `lib/src/` جزئیات پیاده‌سازی داخلی محسوب می‌شود.
 
@@ -20,6 +20,8 @@ description: "فهرست کامل URIهای ایمپورت عمومی، محیط
 | بسته | URI ایمپورت عمومی | محیط اجرا | نقاط ورود کلیدی عمومی | مستندات |
 |---|---|---|---|---|
 | `zarvan_core` | `package:zarvan_core/zarvan_core.dart` | Dart خالص (`^3.9.0`) | `World`، `GameBuilder`، `GameLoop`، `WorldQuery`، `WorldCommands`، `EventBus`، `Position`، `Velocity`، `Collider`، `TileMap`، `Level`، `WorldView`، `Behavior`، `BehaviorRegistry`، `registerCoreComponents` | [بسته](packages/zarvan_core.md) · [HTML API](https://meetarash.ir/zarvan/api/zarvan_core/) |
+| `zarvan_physics` | `package:zarvan_physics/zarvan_physics.dart` | Dart خالص (`^3.9.0`) | `CollisionSystem`، `MovementSystem`، `findPath`، `raycastTileMap`، `SpatialHash`، کمک‌کننده‌های رویداد برخورد، `registerPhysicsComponents`، `installPhysicsSystems`، `tileLineOfSight` | [بسته](packages/zarvan_physics.md) |
+| `zarvan_rendering` | `package:zarvan_rendering/zarvan_rendering.dart` | Flutter | `EngineView`، `Camera`، `Sprite`، `Light2D`، `ParticleSystem`، `registerRenderingComponents`، `installRenderingSystems` | [بسته](packages/zarvan_rendering.md) |
 | `zarvan_schema` | `package:zarvan_schema/zarvan_schema.dart` | Dart خالص (`^3.9.0`) | `FieldSchema`، `FieldType`، `ComponentSchema`، `allComponentSchemas`، `didYouMean` | [بسته](packages/zarvan_schema.md) · [HTML API](https://meetarash.ir/zarvan/api/zarvan_schema/) |
 | `zarvan_database` | `package:zarvan_database/zarvan_database.dart` | Dart خالص (`^3.9.0`) | `Database`، `DatabaseStorage`، `DatabaseSchema`، `DatabaseCipher`، `DatabaseMigration` | [بسته](packages/zarvan_database.md) |
 | `zarvan_assets` | `package:zarvan_assets/zarvan_assets.dart` | Dart خالص (`^3.9.0`) | `ZarvanAssetArchive`، `ZarvanAssetArchiveFile`، `ZarvanAssetPackBuilder`، `ZarvanAssetManifest`، `RemotePackClient` | [بسته](packages/zarvan_assets.md) |

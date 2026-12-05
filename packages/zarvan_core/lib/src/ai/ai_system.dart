@@ -10,8 +10,9 @@ import '../ecs/world_view.dart';
 /// affect subsequent behavior decisions.
 class AISystem implements System {
   final BehaviorRegistry registry;
+  final LineOfSightCheck? lineOfSight;
 
-  AISystem(this.registry);
+  AISystem(this.registry, {this.lineOfSight});
 
   @override
   String get name => 'ai';
@@ -21,7 +22,7 @@ class AISystem implements System {
     final states = world.componentsOf<AIState>();
     if (states.length == 0) return;
 
-    final view = WorldView(world);
+    final view = WorldView(world, lineOfSight: lineOfSight);
     for (var i = 0; i < states.length; i++) {
       final entity = states.entityAt(i);
       final state = states.denseAt(i);

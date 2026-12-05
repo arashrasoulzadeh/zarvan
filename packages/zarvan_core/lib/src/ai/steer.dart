@@ -1,8 +1,8 @@
 import 'dart:math' as math;
 
 import '../ecs/deterministic_random.dart';
-import '../physics/position.dart';
-import '../physics/velocity.dart';
+import '../world/position.dart';
+import '../world/velocity.dart';
 import 'steering.dart' as prim;
 
 /// What a steering rule can look at: where the entity is, how it is moving,

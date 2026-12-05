@@ -1,5 +1,6 @@
 import 'package:zarvan_core/zarvan_core.dart';
 import 'package:zarvan_flutter/zarvan_flutter.dart';
+import 'package:zarvan_physics/zarvan_physics.dart';
 
 import 'physics/attack_system.dart';
 import 'physics/dash_system.dart';
@@ -76,7 +77,7 @@ void installPlatformerSystems(
     world.addSystem(PlatformerInputSystem(p));
   }
   if (behaviors != null) {
-    world.addSystem(AISystem(behaviors));
+    world.addSystem(AISystem(behaviors, lineOfSight: tileLineOfSight));
   }
   world.addSystem(GravitySystem());
   world.addSystem(MovementSystem());

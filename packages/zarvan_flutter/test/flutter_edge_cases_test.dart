@@ -1,7 +1,5 @@
 import 'package:zarvan_core/zarvan_core.dart';
 import 'package:zarvan_flutter/zarvan_flutter.dart';
-import 'package:zarvan_flutter/src/rendering/debug_memory_stub.dart'
-    as web_memory;
 import 'package:flutter_test/flutter_test.dart';
 
 class EmptyScene extends Scene {
@@ -125,7 +123,6 @@ void main() {
     scene.handleTap(world, controller, Offset.zero);
     expect(world.entities.count, 0);
     expect(EmptyGame().cameraFollowEntity(world), isNull);
-    expect(web_memory.currentMemoryUsageBytes(), isNull);
   });
 
   test('save version errors include both versions and migration guidance', () {

@@ -17,7 +17,7 @@ final id = world.spawn(); // EntityId
 
 ## مؤلفه (`Component`)
 
-یک مؤلفه داده‌ای ساده با `toJson`/`fromJson` است — مانند `Position`، `Velocity`، `Collider` (`packages/zarvan_core/lib/src/physics/`). هر نوع مؤلفه در `ComponentStore<T>` مخصوص به خود زندگی می‌کند. برای کار با یک موجودیت از فراخوانی‌های تک‌موجودیتی و هنگام پیمایش روی همهٔ آن‌ها از `world.componentsOf<T>()` استفاده کنید:
+یک مؤلفه داده‌ای ساده با `toJson`/`fromJson` است — مانند `Position`، `Velocity`، `Collider` (`packages/zarvan_core/lib/src/world/`). هر نوع مؤلفه در `ComponentStore<T>` مخصوص به خود زندگی می‌کند. برای کار با یک موجودیت از فراخوانی‌های تک‌موجودیتی و هنگام پیمایش روی همهٔ آن‌ها از `world.componentsOf<T>()` استفاده کنید:
 
 ```dart
 world.setComponent(id, Position(100, 100));          // اگر موجودیت مرده باشد خطا پرتاب می‌کند

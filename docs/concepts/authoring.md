@@ -8,15 +8,17 @@ this page is exercised by `packages/zarvan_core/test/doc_examples_authoring_test
 ## One call to start
 
 ```dart
+import 'package:zarvan_physics/zarvan_physics.dart';
+
 final game = GameBuilder.create(width: 320, height: 240, fixedStep: 1 / 60);
+installPhysicsSystems(game.world); // physics behavior is opt-in
 final ball = game.spawn([Position(10, 10), Velocity(60, 0)]);
 
 game.update(1 / 60);          // call once per frame; returns the steps it ran
 ```
 
 `GameBuilder.create` registers the core components, adds `SystemPresets.core`
-(timers, optional AI, movement, collision, pushing, tile animation, tweens,
-particles, in a verified order), seeds `world.random` and, with `fixedStep`,
+(timers, optional AI, tweens and particles), seeds `world.random` and, with `fixedStep`,
 simulates in whole steps whatever the frame rate. `game.pause()`, `resume()`
 and `stop()` do what they say; `game.world` is the world.
 
@@ -123,7 +125,10 @@ print(world.debug());                      // one-screen summary
 ## Testing your game
 
 ```dart
+import 'package:zarvan_physics/zarvan_physics.dart';
+
 final t = GameTester(width: 100, height: 100, seed: 1);
+installPhysicsSystems(t.world);
 final ball = t.world.spawnWith([Position(0, 0), Velocity(60, 0)]);
 t.advance(1);                                  // one simulated second
 expect(t.component<Position>(ball).x, closeTo(60, 1));

@@ -3,7 +3,7 @@ import 'dart:async' show FutureOr;
 import 'package:zarvan_core/zarvan_core.dart';
 import 'package:flutter/services.dart' show AssetBundle;
 
-import '../rendering/sprite_atlas.dart';
+import 'package:zarvan_rendering/zarvan_rendering.dart';
 import 'level_asset.dart';
 import 'scene.dart';
 

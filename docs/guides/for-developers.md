@@ -216,5 +216,5 @@ See [CONTRIBUTING](https://github.com/arashrasoulzadeh/zarvan/blob/main/CONTRIBU
 ## Next steps
 
 - Deepen your ECS mastery with [The ECS](../concepts/ecs.md) and [Custom component and system](../examples/custom-component-system.md).
-- Explore all 16 packages and their public import URIs in the [API reference](../api-reference.md).
+- Explore all 18 packages and their public import URIs in the [API reference](../api-reference.md).
 - Migrating older code? See [Migrating from `World.storeOf`](../migrating-from-storeof.md).

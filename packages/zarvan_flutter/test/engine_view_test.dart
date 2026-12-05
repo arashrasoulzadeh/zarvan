@@ -3,6 +3,7 @@ import 'package:zarvan_flutter/zarvan_flutter.dart' hide Text;
 import 'package:flutter/material.dart' hide Velocity;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:zarvan_physics/zarvan_physics.dart';
 
 void main() {
   testWidgets('EngineView renders and steps the world without error', (

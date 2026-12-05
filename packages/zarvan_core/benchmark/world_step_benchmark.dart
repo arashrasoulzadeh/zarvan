@@ -1,5 +1,6 @@
 import 'package:benchmark_harness/benchmark_harness.dart';
 import 'package:zarvan_core/zarvan_core.dart';
+import 'package:zarvan_physics/zarvan_physics.dart';
 
 /// Baseline cost of `World.step()` at a fixed entity count with only the
 /// cheapest built-in system (`MovementSystem`) registered — isolates raw

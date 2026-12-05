@@ -12,7 +12,7 @@ hide:
 
 # Where worlds begin.
 
-Build deterministic 2D games with a pure-Dart simulation, a Flutter rendering shell, desktop Studio, and 115+ validated operations for both humans and AI agents.
+Build deterministic 2D games with a pure-Dart simulation and physics package, a Flutter rendering shell, desktop Studio, and 115+ validated operations for both humans and AI agents.
 
 <div class="zv-landing__actions" markdown>
 [:material-arrow-right: **Get started**](getting-started.md){ .md-button .md-button--primary }
@@ -22,7 +22,7 @@ Build deterministic 2D games with a pure-Dart simulation, a Flutter rendering sh
 </div>
 <div class="zv-landing__showcase" markdown>
 <img src="img/studio-level-editor.png" alt="ZARVAN Studio level editor" loading="eager">
-<div class="zv-showcase__caption"><strong>Simulation first.</strong><span>Visual Studio, 16 packages, pure-Dart core.</span></div>
+<div class="zv-showcase__caption"><strong>Simulation first.</strong><span>Visual Studio, 18 packages, pure-Dart core.</span></div>
 </div>
 </div>
 
@@ -62,7 +62,7 @@ Query live schemas over MCP, REST, JSON-RPC, or CLI; preview diffs before file w
 ## From world to inspectable snapshot.
 Create entities, advance the simulation with a fixed step, and serialize the world (including RNG state) to plain JSON. The same core runs headlessly in CI, on a server, or inside Flutter.
 
-[:octicons-arrow-right-24: Read the architecture](concepts/architecture.md) · [:octicons-arrow-right-24: Browse all 16 packages](packages.md)
+[:octicons-arrow-right-24: Read the architecture](concepts/architecture.md) · [:octicons-arrow-right-24: Browse all 18 packages](packages.md)
 </div>
 <div class="zv-code-card" markdown>
 ```dart

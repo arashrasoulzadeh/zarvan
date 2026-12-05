@@ -296,7 +296,7 @@ of horizontal movement, holding the last facing while idle.
 
 ## Reacting to collisions (coins, hitting an enemy, ...)
 
-`zarvan_core` ships `onCollisionBetween`/`onCollisionInvolving`/
+`zarvan_physics` ships `onCollisionBetween`/`onCollisionInvolving`/
 `onCollisionWithAny` extension methods on `World`, replacing the manual
 "check both orderings of `CollisionEvent.a`/`.b`" boilerplate every
 handler otherwise repeats:

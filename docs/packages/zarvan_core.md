@@ -16,13 +16,12 @@ so a simulation can run headless in CI, in the CLI, or under an agent.
 | Area (`lib/src/`) | What it gives you |
 |---|---|
 | `ecs` | `World`, entities, `ComponentStore`, systems, the component registry, deterministic random, replay recording, `WorldView` and `Behavior`. |
-| `physics` | `Position`, `Collider`, `TileMap`, autotiling, tile animation, spatial hash. |
+| `world` | Shared `Position`, `Velocity`, `Collider`, `Pushable`, and `TileMap` data contracts. Physics behavior is in [`zarvan_physics`](zarvan_physics.md). |
 | `ai` | Behavior trees, state machines, steering, flee, hearing, pathfinding helpers. |
 | `content` | The content DSL (`Level`), dialogue, cinematics, inventory, animation clips, key-value stores, localized `StringTable`. |
 | `turn` | Turn-based strategy rules: turn clock, orders, grid navigation, combat, fog of war. |
 | `idle` | Idle/incremental rules: economy, prestige, offline progress, `BigNumber`, balance simulator. |
 | `quiz` | Quiz rules: bank, question factory, modes, scoring, progress, simulation. |
-| `rendering` | Renderer-independent particles, day/night cycle. |
 | `ui` | Renderer-independent button and hit-test data. |
 | `graph` | Node-graph model, validator, and compilers to behavior trees and dialogue. |
 | `command` | The undoable edit-command model Studio and the API share ([ADR 0002](../adr/0002-command-model-in-engine-core.md)). |
@@ -48,9 +47,11 @@ Genre and platform code is split into separate libraries so a game only imports 
 ## Quick example
 
 ```dart
+import 'package:zarvan_physics/zarvan_physics.dart';
+
 final world = World(width: 800, height: 480);
 registerCoreComponents(world); // Position, Velocity, Collider, AIState, TileMap
-world.addSystem(MovementSystem());
+installPhysicsSystems(world);
 world.step(1 / 60);
 
 final snapshot = world.toJson();   // full state as JSON

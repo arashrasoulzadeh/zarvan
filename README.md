@@ -16,7 +16,7 @@
 
 Working on this repository with an AI coding agent? Start with the [agent repository map](FOR_AGENTS.MD) and [contributor guide](AGENTS.md).
 
-ZARVAN keeps game rules in a **pure-Dart simulation** and uses Flutter as the cross-platform shell for rendering, input, audio, and app packaging. Fixed-step updates and seeded randomness make worlds reproducible. ECS state is serializable and can be inspected or changed through validated operations shared by the CLI and agent APIs.
+ZARVAN keeps game rules in a **pure-Dart simulation** and uses Flutter as the cross-platform shell for app lifecycle, input, audio, and packaging. Rendering and physics are separate engine packages. Fixed-step updates and seeded randomness make worlds reproducible. ECS state is serializable and can be inspected or changed through validated operations shared by the CLI and agent APIs.
 
 The engine is designed for trusted game code and cooperative agents. `WorldView` and `Behavior` provide a structured runtime-agent interface; they are not a security sandbox for arbitrary Dart code.
 
@@ -69,7 +69,9 @@ See [authoring with less code](docs/concepts/authoring.md) for systems, queries,
 | Package | Purpose |
 |---|---|
 | [`zarvan_core`](packages/zarvan_core/README.md) | Pure-Dart ECS, simulation, physics primitives, content DSL, and runtime-agent API. |
-| [`zarvan_flutter`](packages/zarvan_flutter/README.md) | Flutter game shell, rendering, input, camera, audio, saves, and reusable scene UI helpers. |
+| [`zarvan_physics`](packages/zarvan_physics/README.md) | Reusable deterministic 2D collision, movement, pathfinding, raycast, and spatial systems. |
+| `zarvan_rendering` | Render-facing components and systems, renderer, camera, passes, lighting, effects, shaders, and render assets. |
+| [`zarvan_flutter`](packages/zarvan_flutter/README.md) | Flutter game shell, scene lifecycle, input, audio, saves, and reusable scene UI helpers. |
 | [`zarvan_database`](packages/zarvan_database/README.md) | Structured JSON document database with stable IDs, indexes, transactions, migrations, and optional AES-GCM encryption. It is not SQLite. |
 | [`zarvan_schema`](packages/zarvan_schema/README.md) | Component schemas used by engine tools to validate authored data. |
 | [`zarvan_platformer`](packages/zarvan_platformer/README.md) | Platformer movement, collision, combat, and AI. |

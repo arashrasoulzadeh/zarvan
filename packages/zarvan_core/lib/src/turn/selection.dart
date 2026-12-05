@@ -1,7 +1,7 @@
 import '../ecs/entity.dart';
 import '../ecs/system.dart';
 import '../ecs/world.dart';
-import '../physics/position.dart';
+import '../world/position.dart';
 import 'formation.dart';
 import 'grid_navigation.dart';
 import 'order.dart';

@@ -3,6 +3,7 @@ import 'entity.dart';
 import 'entity_builder.dart';
 import 'fixed_stepper.dart';
 import 'system_presets.dart';
+import 'world_view.dart';
 import 'world.dart';
 import 'register_core_components.dart';
 
@@ -36,6 +37,7 @@ abstract final class GameBuilder {
     int seed = 0,
     double? fixedStep,
     BehaviorRegistry? behaviors,
+    LineOfSightCheck? lineOfSight,
     bool presets = true,
     List<void Function(World world)> register = const [],
   }) {
@@ -44,7 +46,13 @@ abstract final class GameBuilder {
     for (final registrar in register) {
       registrar(world);
     }
-    if (presets) SystemPresets.core(world, behaviors: behaviors);
+    if (presets) {
+      SystemPresets.core(
+        world,
+        behaviors: behaviors,
+        lineOfSight: lineOfSight,
+      );
+    }
     return GameLoop(
       world,
       stepper: fixedStep == null ? null : FixedStepper(fixedStep),

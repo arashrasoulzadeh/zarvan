@@ -5,7 +5,7 @@ description: خط لولهٔ رندرینگ از Game و Scene تا EngineView،
 
 # رندرینگ (`zarvan_flutter`)
 
-همهٔ بخش‌های زیر `packages/zarvan_flutter/lib/src/rendering/` و `logic/`. این بسته پوستهٔ Flutter پیرامون شبیه‌سازی `zarvan_core` است — آنچه را در `World` وجود دارد رسم می‌کند و هرگز خودِ منطق گیم‌پلی را در بر نمی‌گیرد.
+همهٔ بخش‌های زیر `packages/zarvan_rendering/lib/src/rendering/` و `logic/`. این بسته پوستهٔ Flutter پیرامون شبیه‌سازی `zarvan_core` است — آنچه را در `World` وجود دارد رسم می‌کند و هرگز خودِ منطق گیم‌پلی را در بر نمی‌گیرد.
 
 ## بخش مورد نیاز خود را پیدا کنید
 
@@ -123,7 +123,7 @@ Future<AtlasRegistry> loadAssets() async {
 
 ## نورپردازی: `Light2D` {#lighting-light2d}
 
-نورپردازی دوبعدی با افت تدریجی نرم، رنگ‌آمیزی، سایه‌اندازی واقعی (به‌طور پیش‌فرض raycast در CPU روی `TileMap`؛ و به‌صورت اختیاری سایه‌های شیدری GPU با `Light2D.useGpuShadows` که روی یک گوشی Android واقعی آزموده شده است)، حالت مخروطی/چراغ‌قوه، سوسوزدن و چرخهٔ نور محیطی شبانه‌روز (`DayNightCycle` در `zarvan_core`، چون دادهٔ خط زمانی عمومی برای همهٔ سبک‌هاست نه مختص رندرینگ). مقدار `GameConfig.ambientBrightness < 1.0` کل صحنه را تاریک می‌کند و از طریق هر موجودیت `Light2D` دوباره روشن می‌شود.
+نورپردازی دوبعدی با افت تدریجی نرم، رنگ‌آمیزی، سایه‌اندازی واقعی (به‌طور پیش‌فرض raycast در CPU روی `TileMap`؛ و به‌صورت اختیاری سایه‌های شیدری GPU با `Light2D.useGpuShadows` که روی یک گوشی Android واقعی آزموده شده است)، حالت مخروطی/چراغ‌قوه، سوسوزدن و چرخهٔ نور محیطی شبانه‌روز (`DayNightCycle` در `zarvan_rendering`، چون دادهٔ خط زمانی عمومی برای همهٔ سبک‌هاست نه مختص رندرینگ). مقدار `GameConfig.ambientBrightness < 1.0` کل صحنه را تاریک می‌کند و از طریق هر موجودیت `Light2D` دوباره روشن می‌شود.
 
 ## دنبال کردن هدف: ناحیهٔ مرده، پیش‌نگری، مرزها {#following-a-target-dead-zone-look-ahead-bounds}
 

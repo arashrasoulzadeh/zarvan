@@ -2,9 +2,7 @@ import 'dart:ui' show Offset, Rect, Size;
 
 import 'package:zarvan_core/zarvan_core.dart';
 
-import '../rendering/backdrop_blur.dart';
-import '../rendering/sprite.dart';
-import '../rendering/text.dart';
+import 'package:zarvan_rendering/zarvan_rendering.dart';
 import 'panel_frame.dart';
 import 'world_text.dart';
 

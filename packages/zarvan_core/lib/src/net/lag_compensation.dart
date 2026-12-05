@@ -1,7 +1,7 @@
 import '../ecs/entity.dart';
 import '../ecs/ring_buffer.dart';
 import '../ecs/world.dart';
-import '../physics/position.dart';
+import '../world/position.dart';
 import 'world_snapshot.dart';
 
 /// A short history of where every entity was, per tick -- what a server needs to

@@ -32,6 +32,16 @@ dependencies:
       url: https://github.com/arashrasoulzadeh/zarvan.git
       path: packages/zarvan_core
       ref: main
+  zarvan_physics:
+    git:
+      url: https://github.com/arashrasoulzadeh/zarvan.git
+      path: packages/zarvan_physics
+      ref: main
+  zarvan_rendering:
+    git:
+      url: https://github.com/arashrasoulzadeh/zarvan.git
+      path: packages/zarvan_rendering
+      ref: main
   zarvan_flutter:
     git:
       url: https://github.com/arashrasoulzadeh/zarvan.git

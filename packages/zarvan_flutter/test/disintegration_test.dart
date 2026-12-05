@@ -1,10 +1,13 @@
 import 'dart:async';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
+import 'package:zarvan_physics/zarvan_physics.dart';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:zarvan_core/zarvan_core.dart';
 import 'package:zarvan_flutter/zarvan_flutter.dart' as eng;
+import 'package:zarvan_rendering/zarvan_rendering.dart'
+    show Particle, ParticleSystem;
 
 Future<ui.Image> _solid(int w, int h, int r, int g, int b, int a) {
   final bytes = Uint8List(w * h * 4);

@@ -1,5 +1,5 @@
 import '../ecs/entity.dart';
-import '../physics/position.dart';
+import '../world/position.dart';
 import '../ecs/world.dart';
 import 'level.dart';
 import 'prefab.dart';

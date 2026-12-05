@@ -4,7 +4,7 @@ import 'package:zarvan_schema/zarvan_schema.dart'
     show spawnedBySchema, spawnerSchema;
 
 import '../content/prefab_registry.dart';
-import '../physics/position.dart';
+import '../world/position.dart';
 import 'entity.dart';
 import 'system.dart';
 import 'world.dart';

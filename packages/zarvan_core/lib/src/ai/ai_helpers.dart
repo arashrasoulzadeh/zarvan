@@ -6,7 +6,7 @@ import '../ecs/entity.dart';
 import '../ecs/name.dart';
 import '../ecs/world.dart';
 import '../ecs/world_view.dart';
-import '../physics/position.dart';
+import '../world/position.dart';
 import 'ai_state.dart';
 import 'behavior_tree.dart';
 

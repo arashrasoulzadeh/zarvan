@@ -12,10 +12,12 @@ It does not by itself imply an integrated hosted AI model or service.
 
 | Package | Responsibility | Internal dependencies |
 | --- | --- | --- |
-| [zarvan_core](packages/zarvan_core/README.md) | Entities, components, systems, world serialization, collision primitives, tile data, content loading, behavior API and shared database operations | `zarvan_schema`, `zarvan_database` |
+| [zarvan_core](packages/zarvan_core/README.md) | ECS primitives, world serialization, shared world/tile data, content loading, behavior API and shared database operations | `zarvan_schema`, `zarvan_database` |
+| `zarvan_physics` | Reusable collision, movement, pathfinding, raycast, and spatial systems | `zarvan_core`, `zarvan_schema` |
+| `zarvan_rendering` | Render-facing components and systems, renderer, camera, passes, lighting, effects, shaders, and render assets | `zarvan_core`, `zarvan_physics`, `zarvan_schema`, Flutter SDK |
 | [zarvan_schema](packages/zarvan_schema/README.md) | Component schema definitions and validation | None |
 | [zarvan_database](packages/zarvan_database/README.md) | Pure-Dart JSON document storage, transactions, indexes, migrations, and optional encryption | `cryptography` |
-| [zarvan_flutter](packages/zarvan_flutter/README.md) | Game/scene lifecycle, rendering, camera, input, audio, save/load integration | `zarvan_core`, `zarvan_assets` |
+| [zarvan_flutter](packages/zarvan_flutter/README.md) | Game/scene lifecycle, input, audio, save/load integration, and startup orchestration | `zarvan_core`, `zarvan_rendering`, `zarvan_assets` |
 | [zarvan_platformer](packages/zarvan_platformer/README.md) | Gravity, jumping, platform/tile resolution, combat, character helpers and animation | `zarvan_core`, `zarvan_flutter` |
 | [zarvan_achievements](packages/zarvan_achievements/README.md) | Validated, data-driven achievement catalogs, progress tracking, unlock notifications, and portable save state | None |
 | [zarvan_strategy](packages/zarvan_strategy/README.md) | One-call wiring and unit spawning for turn-based strategy (rules live in `zarvan_core/lib/src/turn/`) | `zarvan_core`, `zarvan_flutter` |
@@ -30,15 +32,17 @@ It does not by itself imply an integrated hosted AI model or service.
 | [zarvan_eye](packages/zarvan_eye/README.md) | Dart client for the Eye analytics collector | None |
 
 Core has no Flutter dependency. The shell must not depend on platformer
-gameplay. For example, `TileMap` data lives in core so the shell can draw
-it, while platformer tile collision logic lives in `zarvan_platformer`.
+gameplay. `TileMap` and other shared world data live in core; generic collision
+and movement algorithms live in `zarvan_physics`. `zarvan_rendering` owns the
+rendering implementation and can read core data. The Flutter shell composes
+that renderer with scene lifecycle, input, and audio.
 
 ## Runtime flow
 
 1. A game extends `Game`, supplies `GameConfig`, and returns its first
    `Scene` from `createInitialScene()`. `runGame` starts the Flutter shell.
-2. `GameRunner` creates a fresh `World` for the scene and registers core
-   and Flutter components. `Scene.populate` installs systems and entities;
+2. `GameRunner` creates a fresh `World` for the scene and registers core,
+   physics, rendering, and Flutter components. `Scene.populate` installs systems and entities;
    scene assets and camera are then prepared. Platformer content also needs
    its package's component registration.
 3. The world stores component data by entity. Systems advance simulation
@@ -48,9 +52,9 @@ it, while platformer tile collision logic lives in `zarvan_platformer`.
    through `WorldView` and applies returned `Action`s. The API separates
    observation from action; it is not a process-isolation boundary for
    executing arbitrary untrusted Dart code.
-5. The renderer reads world data to draw tiles, sprites, particles, text,
-   and lighting through Flutter. Camera, audio, and persistence integrate
-   with the application shell.
+5. `zarvan_rendering` reads world data to draw tiles, sprites, particles,
+   text, and lighting through Flutter. Camera, audio, and persistence
+   integrate with the application shell.
 6. Scene switches create another world. `GameState` persists across scene
    changes; scene-local entities and systems belong to their own world.
 

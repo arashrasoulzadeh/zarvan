@@ -1,6 +1,7 @@
 import 'package:zarvan_core/zarvan_core.dart';
 import 'package:zarvan_platformer/zarvan_platformer.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:zarvan_physics/zarvan_physics.dart';
 
 World _buildWorld() {
   // Large enough that even the double-jump group's big dt=1.0 steps

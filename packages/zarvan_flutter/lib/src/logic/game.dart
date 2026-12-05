@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:zarvan_core/zarvan_core.dart';
+import 'package:zarvan_physics/zarvan_physics.dart' show registerPhysicsComponents;
 import 'package:flutter/foundation.dart'
     show TargetPlatform, defaultTargetPlatform, kReleaseMode;
 import 'package:flutter/material.dart';
@@ -14,13 +15,7 @@ import 'loading_controller.dart';
 import 'game_network.dart';
 import 'loading_pipeline.dart';
 
-import '../rendering/camera.dart';
-import '../rendering/engine_warmup.dart';
-import '../rendering/engine_view.dart';
-import '../rendering/frame_stats.dart';
-import '../rendering/frame_timing_logger.dart';
-import '../rendering/shader_effect.dart' show EffectShader;
-import '../rendering/viewport.dart';
+import 'package:zarvan_rendering/zarvan_rendering.dart' hide Text;
 import 'game_config.dart';
 import '../input/input.dart';
 import '../ui/splash_screen.dart';
@@ -31,8 +26,7 @@ import 'scene.dart';
 import 'startup_timeline.dart';
 import 'scene_transition.dart';
 import 'snapshot_transition.dart';
-import '../rendering/shader_post_fx.dart';
-import '../rendering/sprite_atlas.dart';
+import 'localization_flutter.dart';
 
 /// The top-level entry point a game implements. Extend this instead of
 /// hand-wiring `World`/`Ticker`/`CustomPaint` yourself — `runGame` handles
@@ -666,10 +660,10 @@ class _GameRunnerState extends State<GameRunner> with WidgetsBindingObserver {
   }
 
   static Future<void> _loadDefaultFont() async {
-    final loader = FontLoader('packages/zarvan_flutter/EngineDefault')
+    final loader = FontLoader('packages/zarvan_rendering/EngineDefault')
       ..addFont(
         rootBundle.load(
-          'packages/zarvan_flutter/assets/fonts/EngineDefault-Regular.ttf',
+          'packages/zarvan_rendering/assets/fonts/EngineDefault-Regular.ttf',
         ),
       );
     await loader.load();
@@ -745,6 +739,7 @@ class _GameRunnerState extends State<GameRunner> with WidgetsBindingObserver {
       height: _worldHeightFor(widget.game),
     );
     registerCoreComponents(world);
+    registerPhysicsComponents(world);
     registerFlutterComponents(world);
     world.addSystem(SceneTransitionSystem());
     progress.report(0.16, 'Loading asset packs');
@@ -1003,6 +998,7 @@ class _GameRunnerState extends State<GameRunner> with WidgetsBindingObserver {
             camera: loaded.camera
               ..shakeIntensity = widget.game.screenShakeIntensity,
             inputController: loaded.inputController,
+            textDirection: LocalizationFlutter.textDirection,
             cameraFollowEntity: loaded.scene.cameraFollowEntity(loaded.world),
             backgroundColor: widget.game.config.backgroundColor,
             colorblindMode: widget.game.colorblindMode,
@@ -1101,6 +1097,7 @@ class _GameRunnerState extends State<GameRunner> with WidgetsBindingObserver {
               world: under.world,
               atlasRegistry: under.atlasRegistry,
               camera: under.camera,
+              textDirection: LocalizationFlutter.textDirection,
               paused: true,
               backgroundColor: const Color(0x99101018),
               maxFps: widget.game.config.maxFps,
@@ -1113,6 +1110,7 @@ class _GameRunnerState extends State<GameRunner> with WidgetsBindingObserver {
               world: overlay.world,
               atlasRegistry: overlay.atlasRegistry,
               camera: overlay.camera,
+              textDirection: LocalizationFlutter.textDirection,
               // No keyboard focus for the overlay -- it's tap-driven
               // only, so it never steals focus the base scene would
               // otherwise want back once resumed.

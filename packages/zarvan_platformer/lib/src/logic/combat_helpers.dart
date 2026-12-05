@@ -1,4 +1,5 @@
 import 'dart:math';
+import 'package:zarvan_physics/zarvan_physics.dart';
 
 import 'package:zarvan_core/zarvan_core.dart';
 import 'package:zarvan_flutter/zarvan_flutter.dart' show flashHit;

@@ -239,7 +239,7 @@ void main() {
             },
           ],
         },
-        'systems': ['particles', 'tween', 'tileAnimation', 'pushable'],
+        'systems': ['tween'],
       });
       final id = built['worldId']! as String;
       final all = await s.map('world.snapshot', {'worldId': id});

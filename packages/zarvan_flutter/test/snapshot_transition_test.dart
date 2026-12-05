@@ -345,9 +345,9 @@ void main() {
         expect(await covered(0.5), inInclusiveRange(0.4, 0.6));
         expect(await covered(1), lessThan(0.05));
         expect(SceneTransitionType.lanterns.usesSnapshot, isTrue);
-        expect(File('shaders/lanterns.frag').existsSync(), isTrue);
+        expect(File('../zarvan_rendering/shaders/lanterns.frag').existsSync(), isTrue);
         expect(
-          File('pubspec.yaml').readAsStringSync(),
+          File('../zarvan_rendering/pubspec.yaml').readAsStringSync(),
           contains('shaders/lanterns.frag'),
         );
       },
@@ -379,18 +379,18 @@ void main() {
           ).toJson(),
         );
         expect((cfg.originX, cfg.originY), (0.2, 0.8));
-        expect(File('shaders/ripple.frag').existsSync(), isTrue);
+        expect(File('../zarvan_rendering/shaders/ripple.frag').existsSync(), isTrue);
         expect(
-          File('pubspec.yaml').readAsStringSync(),
+          File('../zarvan_rendering/pubspec.yaml').readAsStringSync(),
           contains('shaders/ripple.frag'),
         );
       },
     );
 
     test('its shader is bundled and listed in the pubspec', () {
-      expect(File('shaders/pageturn.frag').existsSync(), isTrue);
+      expect(File('../zarvan_rendering/shaders/pageturn.frag').existsSync(), isTrue);
       expect(
-        File('pubspec.yaml').readAsStringSync(),
+        File('../zarvan_rendering/pubspec.yaml').readAsStringSync(),
         contains('shaders/pageturn.frag'),
       );
     });

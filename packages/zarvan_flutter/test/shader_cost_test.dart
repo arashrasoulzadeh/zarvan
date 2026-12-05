@@ -36,7 +36,7 @@ void main() {
 
   test('every shipped shader can be analysed', () {
     final files = Directory(
-      'shaders',
+      '../zarvan_rendering/shaders',
     ).listSync().whereType<File>().where((f) => f.path.endsWith('.frag'));
     expect(files, isNotEmpty);
     for (final f in files) {

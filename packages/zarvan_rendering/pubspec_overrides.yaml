@@ -1,0 +1,10 @@
+# Local monorepo development only.
+dependency_overrides:
+  zarvan_schema:
+    path: ../zarvan_schema
+  zarvan_core:
+    path: ../zarvan_core
+  zarvan_database:
+    path: ../zarvan_database
+  zarvan_physics:
+    path: ../zarvan_physics

@@ -2,9 +2,9 @@
 
 ## Recommendation
 
-The original 19-package layout created too many package-level choices and links for one engine. The current branch has 16 packages after the first Studio consolidation. Consolidate the remaining structure into **9 packages**, while keeping physics and rendering as explicit packages of their own.
+The original 19-package layout created too many package-level choices and links for one engine. The branch had 16 packages after the Studio consolidation; the Physics and Rendering extractions add `zarvan_physics` and `zarvan_rendering`, bringing the current package count to 18. Consolidate the remaining structure into **9 packages**, while keeping physics and rendering as explicit packages of their own.
 
-This is a target proposal, not a description of completed moves. The first Studio consolidation is underway; the remaining package moves are proposed and must be validated against package manifests and tests.
+This proposal describes the 9-package target. The Studio consolidation and the first Physics and Rendering extractions are implemented on this branch. The remaining package merges and renames are proposed and still need package, API, and downstream migration work.
 
 ## Before → after
 
@@ -12,15 +12,15 @@ This is a target proposal, not a description of completed moves. The first Studi
 |---|---|---|
 | `zarvan_core`, `zarvan_schema`, `zarvan_database`, `zarvan_assets` | `zarvan_core` | Merge engine runtime, component schemas, storage, content data, and asset archives into one pure-Dart package. Keep them as separate internal libraries. |
 | `zarvan_core/lib/src/physics/` | `zarvan_physics` | **Separate package.** Move generic collision, movement, tile, navigation, raycast, and physics code out of the engine runtime. Depends on `zarvan_core`. |
-| Rendering areas in `zarvan_flutter` | `zarvan_rendering` | **Separate package.** Own drawing, render pipelines, effects, and render-facing camera code. Depends on core and physics data; contains the Flutter rendering implementation. |
-| Remaining `zarvan_flutter` | `zarvan_flutter` | Keep scene/app lifecycle, input, audio, platform services, and orchestration. Depend on core, gameplay, and rendering. |
+| Rendering areas in `zarvan_core` and `zarvan_flutter` | `zarvan_rendering` | **Separate package.** Own all render-facing components and systems, cameras, drawing, render pipelines, effects, lighting, shaders, and render assets. Depends on core and physics data; contains the Flutter rendering implementation. |
+| Remaining `zarvan_flutter` | `zarvan_flutter` | Keep game/scene lifecycle, input, audio, platform services, and startup orchestration. Depend on core, gameplay, and rendering. It must not own renderers or rendering effects. |
 | `zarvan_platformer`, `zarvan_strategy`, `zarvan_idle`, `zarvan_quiz`, `zarvan_achievements` | `zarvan_gameplay` | Merge genre and progression rules into one pure-Dart package with focused feature libraries. Platformer-specific collision policy remains here; generic physics lives in `zarvan_physics`. |
 | `zarvan_api`, `zarvan_cli`, `zarvan_build` | `zarvan_tools` | Merge CLI, remote transports, operation handlers, and build orchestration into one pure-Dart tools package. Keep the `zarvan` executable. |
 | `zarvan_studio`, `zarvan_studio_api`, `zarvan_ui`, `zarvan_ads_studio` | `zarvan_studio` | **Merge all Studio packages.** Put the app, UI kit, extension contracts, and Ads settings screen in Studio libraries. Ads runtime remains in `zarvan_ads`. |
 | `zarvan_ads` | `zarvan_ads` | Keep as an optional game-service integration, separate from Studio configuration UI. |
 | `zarvan_eye` | `zarvan_eye` | Keep as a standalone analytics client without engine dependencies. |
 
-**Target count: 9 packages, down from 16 on this branch (19 before the Studio merge).** Packages correspond to real dependency/runtime boundaries: engine, physics, rendering, gameplay, Flutter shell, tools, Studio, ads, analytics.
+**Target count: 9 packages, down from 18 currently (19 before the Studio merge).** Packages correspond to real dependency/runtime boundaries: engine, physics, rendering, gameplay, Flutter shell, tools, Studio, ads, analytics.
 
 ## Target dependency graph
 
@@ -87,6 +87,9 @@ zarvan_rendering/lib/
   camera.dart
   effects.dart
   lighting.dart
+  src/components/...
+  src/systems/...
+  shaders/...
 
 zarvan_gameplay/lib/
   zarvan_gameplay.dart
@@ -136,7 +139,8 @@ Use focused public libraries for imports and keep `src/` private to each package
 
 ### Rendering and Flutter shell
 
-- `zarvan_rendering` owns renderers, render passes, effects, lighting, and render camera behavior. Keep the implementation Flutter-backed if required, but avoid putting scene lifecycle, audio, or input in this package.
+- `zarvan_rendering` owns all rendering-related components, systems, renderers, render passes, effects, lighting, shaders, render assets, and camera behavior. Keep the implementation Flutter-backed if required. `zarvan_core` must not retain rendering components or systems just because they are plain Dart; move them with their render responsibility and keep ECS primitives generic.
+- `zarvan_flutter` owns game/scene lifecycle, input, audio, platform adapters, persistence wiring, and game startup. It composes the renderer through public `zarvan_rendering` APIs; rendering code must not import Flutter-shell internals. Put narrow input or lifecycle ports at the composition seam when needed.
 - `zarvan_flutter` owns app/scene lifecycle, input, audio, platform adapters, persistence wiring, and game startup. It depends on rendering rather than owning rendering implementation.
 - Keep simulation and gameplay policy independent from both packages.
 
@@ -169,7 +173,7 @@ Use plain English domain names with the `zarvan_` prefix. This keeps package nam
 
 | Current package | Recommended name | What it would own | Naming note |
 |---|---|---|---|
-| `zarvan_core` | **`zarvan_world`** | ECS, entities, world state, content/data foundation | Clearer than `core`; keep physics in its own package. |
+| `zarvan_core` | `zarvan_core` | ECS, entities, world state, content/data foundation | Keep the established name; `zarvan_world` is a possible alternative but less clear for the engine's broader content and tool APIs. |
 | `zarvan_physics` | `zarvan_physics` | 2D movement, collision, spatial queries | Directly names the domain. |
 | `zarvan_rendering` | `zarvan_rendering` | Draw pipeline, effects, lighting | Directly names the rendering boundary. |
 | `zarvan_gameplay` | `zarvan_gameplay` | Platformer, strategy, idle, quiz, achievements | Clear umbrella for genre rules. |
@@ -179,15 +183,15 @@ Use plain English domain names with the `zarvan_` prefix. This keeps package nam
 | `zarvan_ads` | `zarvan_ads` | Optional ads integrations | Keep the service obvious to game developers. |
 | `zarvan_eye` | **`zarvan_analytics`** | Analytics client | More discoverable than the product-style name `eye`. |
 
-Recommended set: **`zarvan_world`, `zarvan_physics`, `zarvan_rendering`, `zarvan_gameplay`, `zarvan_flutter`, `zarvan_tools`, `zarvan_studio`, `zarvan_ads`, `zarvan_analytics`**. Keep the executable named `zarvan`.
+Recommended set: **`zarvan_core`, `zarvan_physics`, `zarvan_rendering`, `zarvan_gameplay`, `zarvan_flutter`, `zarvan_tools`, `zarvan_studio`, `zarvan_ads`, `zarvan_analytics`**. Keep the executable named `zarvan`.
 
 Use English domain terms only in package identifiers. The `zarvan_` prefix carries the brand; names should describe what a package does without requiring historical or mythological knowledge. Apply renames with the structural package changes, not as a separate rename-only migration.
 
 ## Migration order
 
 1. Inventory public exports, imports, generated projects, templates, tests, and package dependency edges. Record the current manifest graph before moving code.
-2. Extract physics from core into `zarvan_physics`; leave shared world/TileMap data in core where rendering and gameplay both need the contract.
-3. Extract renderers and effects from `zarvan_flutter` into `zarvan_rendering`; leave scene lifecycle, input, audio, and platform integration in `zarvan_flutter`.
+2. [x] Extract physics from core into `zarvan_physics`; leave shared world/TileMap data in core where rendering and gameplay both need the contract.
+3. [x] Extract render-facing components and systems from `zarvan_core`, then renderers, camera, effects, shaders, and render assets from `zarvan_flutter` into `zarvan_rendering`. Leave scene lifecycle, input, audio, and platform integration in `zarvan_flutter`; use public ports for any renderer-to-shell interaction.
 4. Consolidate genre packages into `zarvan_gameplay`. Keep genre libraries distinct and move Flutter-specific widgets to the Flutter/rendering packages.
 5. Consolidate API, CLI, operations, and build orchestration into `zarvan_tools` with focused public libraries.
 6. Merge the Studio app, Studio API, UI package, and Ads Studio page into `zarvan_studio`. Keep Ads runtime integrations in `zarvan_ads`.

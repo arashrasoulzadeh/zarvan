@@ -1,8 +1,8 @@
 import 'dart:math' as math;
 
 import '../ecs/deterministic_random.dart';
-import '../physics/velocity.dart';
-import '../physics/position.dart';
+import '../world/velocity.dart';
+import '../world/position.dart';
 
 /// Steering-behavior primitives — plain functions (not `Behavior` classes)
 /// that return a [Velocity]. Consumed by `Behavior` implementations

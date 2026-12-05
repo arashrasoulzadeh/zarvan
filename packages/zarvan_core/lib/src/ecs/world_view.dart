@@ -1,8 +1,15 @@
-import '../physics/position.dart';
-import '../physics/tile_map.dart';
+import '../world/position.dart';
 import 'entity.dart';
-import '../physics/raycast.dart';
 import 'world.dart';
+
+typedef LineOfSightCheck = bool Function(
+  World world,
+  double fromX,
+  double fromY,
+  double toX,
+  double toY, {
+  required bool blockOneWay,
+});
 
 /// Live observation interface for trusted runtime behaviors.
 /// Queries can return mutable components and [world] exposes the underlying
@@ -10,8 +17,9 @@ import 'world.dart';
 /// behavior memory; this is not a security sandbox for untrusted Dart.
 class WorldView {
   final World _world;
+  final LineOfSightCheck? lineOfSight;
 
-  WorldView(this._world);
+  WorldView(this._world, {this.lineOfSight});
 
   /// Access to the underlying World (for systems that need to apply actions).
   World get world => _world;
@@ -116,37 +124,22 @@ class WorldView {
     }
   }
 
-  /// Whether a straight line from ([fromX], [fromY]) to ([toX], [toY])
-  /// is unobstructed by any solid tile in any `TileMap` in this world —
-  /// built on `raycastTileMap`. The line-of-sight primitive AI
-  /// `Behavior`s read directly (e.g. `FollowBehavior`'s
-  /// `requireLineOfSight`) so "chasing" doesn't mean chasing through
-  /// walls. [blockOneWay] matches `raycastTileMap`'s own default (off)
-  /// — a one-way platform usually shouldn't block sight the way a real
-  /// wall does.
+  /// Whether the line between two world points is clear according to the
+  /// optional visibility provider. With no provider, visibility is
+  /// unobstructed. Physics-aware callers can supply tile raycasting from
+  /// `zarvan_physics` without making this core view depend on physics.
   bool hasLineOfSight(
     double fromX,
     double fromY,
     double toX,
     double toY, {
     bool blockOneWay = false,
-  }) {
-    for (final mapEntity in entitiesWith<TileMap>()) {
-      final map = component<TileMap>(mapEntity)!;
-      final origin = component<Position>(mapEntity) ?? Position(0, 0);
-      if (raycastTileMap(
-            map,
-            origin,
-            fromX,
-            fromY,
-            toX,
-            toY,
-            blockOneWay: blockOneWay,
-          ) !=
-          null) {
-        return false;
-      }
-    }
-    return true;
-  }
+  }) => lineOfSight?.call(
+    _world,
+    fromX,
+    fromY,
+    toX,
+    toY,
+    blockOneWay: blockOneWay,
+  ) ?? true;
 }

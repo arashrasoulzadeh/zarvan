@@ -88,7 +88,7 @@ a stationary light. With it off the radius stays put and `cacheShadowGeometry` c
 
 ## Day and night
 
-`DayNightCycle` (in `zarvan_core`, since a clock is not rendering) turns time of day and weather into an
+`DayNightCycle` (in `zarvan_rendering`) turns time of day and weather into an
 ambient brightness and colour:
 
 ```dart

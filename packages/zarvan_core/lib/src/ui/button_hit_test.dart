@@ -1,7 +1,7 @@
 import 'button.dart';
 import 'button_hit_box.dart';
-import '../physics/collider.dart';
-import '../physics/position.dart';
+import '../world/collider.dart';
+import '../world/position.dart';
 import '../ecs/entity.dart';
 import '../ecs/world.dart';
 

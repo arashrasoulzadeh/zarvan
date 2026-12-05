@@ -2,7 +2,7 @@ import '../content/level_document.dart';
 import 'package:zarvan_schema/zarvan_schema.dart';
 
 import '../ecs/component_registry.dart';
-import '../physics/tile_map.dart';
+import '../world/tile_map.dart';
 import 'reachability.dart';
 
 /// How serious a [LevelIssue] is. An error means the level will not run as

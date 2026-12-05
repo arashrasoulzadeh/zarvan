@@ -20,7 +20,7 @@ description: "چک‌لیست و دستورات قابل اجرای اعتبار
 3. آزمون `release_consistency_test.dart` را اجرا کنید تا یکسان بودن `version`، وجود `publish_to: none` و وجود فایل‌های `LICENSE`، `README.md` و `CHANGELOG.md` در همهٔ بسته‌ها (به‌جز برنامهٔ `zarvan_studio`) تأیید شود.
 4. بررسی سرتاسری (end-to-end) از [CLAUDE.md](../../CLAUDE.md) را اجرا کنید: اجرای `zarvan create` برای هر قالب (`default_game`، `topdown_game`، `strategy_game`، `idle_game`) در برابر مخزن pushشده، سپس اجرای analyze و test روی هر پروژهٔ ساخته‌شده.
 5. تگ `vX.Y.Z` را بزنید و تگ را push کنید. پروژه‌های ساخته‌شده `ref: main` را پین می‌کنند مگر اینکه با `--ref` ساخته شوند؛ اگر انتشار باید یک تگ را پین کند، همهٔ `ref:`های خودارجاع را **در همان کامیت** به آن به‌روزرسانی کنید (محدودیت شناخته‌شده در [CLAUDE.md](../../CLAUDE.md) را ببینید).
-6. وقتی انتشار روی pub.dev آغاز شد: `publish_to: none` را برای هر بسته بردارید، به ترتیب وابستگی منتشر کنید (`zarvan_schema`، `zarvan_core`، `zarvan_flutter`، سپس `zarvan_platformer`، `zarvan_strategy`، `zarvan_idle`، `zarvan_cli`، `zarvan_api` و سایر بسته‌های همراه/برگ)، و وابستگی‌های git را با محدودیت‌های نسخه (version constraints) جایگزین کنید.
+6. وقتی انتشار روی pub.dev آغاز شد: `publish_to: none` را برای هر بسته بردارید، به ترتیب وابستگی منتشر کنید (`zarvan_schema`، `zarvan_core`، `zarvan_physics`، `zarvan_rendering`، `zarvan_flutter`، سپس `zarvan_platformer`، `zarvan_strategy`، `zarvan_idle`، `zarvan_cli`، `zarvan_api` و سایر بسته‌های همراه/برگ)، و وابستگی‌های git را با محدودیت‌های نسخه (version constraints) جایگزین کنید.
 
 !!! warning
     بدون مجوز صریح، کامیت، تگ یا push انتشار انجام ندهید. همیشه قالب‌های تولیدشده را در برابر ref پوش‌شده آزمایش کنید و صرفاً به `pubspec_overrides.yaml` محلی تکیه نکنید.
@@ -42,7 +42,7 @@ description: "چک‌لیست و دستورات قابل اجرای اعتبار
 تمامی ۹ بستهٔ Dart خالص (Dart `^3.9.0`) را پوشش می‌دهد:
 
 ```bash
-for pkg in zarvan_schema zarvan_database zarvan_core zarvan_assets zarvan_achievements zarvan_eye zarvan_api zarvan_build zarvan_cli; do
+for pkg in zarvan_schema zarvan_database zarvan_core zarvan_physics zarvan_assets zarvan_achievements zarvan_eye zarvan_api zarvan_build zarvan_cli; do
   echo "=== $pkg ==="
   (cd packages/$pkg && dart pub get && dart analyze --fatal-infos && dart test) || exit 1
 done
@@ -53,7 +53,7 @@ done
 بسته‌های Flutter دارای دایرکتوری `test/` را پوشش می‌دهد:
 
 ```bash
-for pkg in zarvan_flutter zarvan_platformer zarvan_strategy zarvan_idle zarvan_quiz zarvan_ads zarvan_studio; do
+for pkg in zarvan_rendering zarvan_flutter zarvan_platformer zarvan_strategy zarvan_idle zarvan_quiz zarvan_ads zarvan_studio; do
   echo "=== $pkg ==="
   (cd packages/$pkg && flutter pub get && flutter analyze --fatal-infos && flutter test) || exit 1
 done

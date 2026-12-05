@@ -53,9 +53,11 @@ sections:
     en: Packages
     fa: بسته‌ها
     pages:
-      - { path: packages.md, en: Overview (16 packages), fa: نمای کلی ۱۶ بسته }
+      - { path: packages.md, en: Overview (18 packages), fa: نمای کلی ۱۸ بسته }
       - { path: desktop-apps.md, en: Desktop apps, fa: ابزارهای دسکتاپ }
       - { path: packages/zarvan_core.md, en: zarvan_core, fa: zarvan_core }
+      - { path: packages/zarvan_physics.md, en: zarvan_physics, fa: zarvan_physics }
+      - { path: packages/zarvan_rendering.md, en: zarvan_rendering, fa: zarvan_rendering }
       - { path: packages/zarvan_schema.md, en: zarvan_schema, fa: zarvan_schema }
       - { path: packages/zarvan_database.md, en: zarvan_database, fa: zarvan_database }
       - { path: packages/zarvan_flutter.md, en: zarvan_flutter, fa: zarvan_flutter }

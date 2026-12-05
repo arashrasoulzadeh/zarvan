@@ -1,4 +1,5 @@
 import 'package:zarvan_core/zarvan_core.dart';
+import 'package:zarvan_physics/zarvan_physics.dart';
 
 import 'combat_helpers.dart';
 import 'checkpoint.dart';

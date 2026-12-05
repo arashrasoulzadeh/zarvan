@@ -1,8 +1,8 @@
 import '../../content/level_document.dart';
 import '../../content/level_format.dart';
-import '../../physics/tile_map.dart';
-import '../../physics/tmx_export.dart';
-import '../../physics/tmx_import.dart';
+import '../../world/tile_map.dart';
+import '../../content/tmx_export.dart';
+import '../../content/tmx_import.dart';
 import '../operation.dart';
 import '../param.dart';
 import '../result.dart';

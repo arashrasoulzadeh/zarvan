@@ -12,7 +12,7 @@ description: "مرکز مستندات کامل فارسی موتور بازی د
 </div>
 
 <div class="zv-metrics">
-<div class="zv-metric-card"><strong>۱۶ بسته</strong><span>گراف وابستگی یک‌سویه؛ هستهٔ کاملاً Dart خالص</span></div>
+<div class="zv-metric-card"><strong>۱۸ بسته</strong><span>گراف وابستگی یک‌سویه؛ هستهٔ کاملاً Dart خالص</span></div>
 <div class="zv-metric-card"><strong>۱۱۵+ عملیات</strong><span>هم‌ارزی ۱:۱ در MCP، REST، JSON-RPC و CLI</span></div>
 <div class="zv-metric-card"><strong>برابری ۱۰۰٪</strong><span>تمامی ۱۱۰ صفحهٔ مستندات هم به فارسی و هم به انگلیسی</span></div>
 </div>
@@ -47,9 +47,9 @@ description: "مرکز مستندات کامل فارسی موتور بازی د
 
 <div class="zv-agent-card" markdown>
 ### عامل‌ها، بسته‌ها و مراجع
-بیش از ۱۱۵ عملیات MCP/REST/CLI، هر ۱۶ بستهٔ ماژولار و ۱۱۴ مؤلفهٔ استاندارد را بررسی کنید.
+بیش از ۱۱۵ عملیات MCP/REST/CLI، هر ۱۸ بستهٔ ماژولار و ۱۱۴ مؤلفهٔ استاندارد را بررسی کنید.
 
-[مرکز عامل‌ها ←](agents.md) · [همهٔ ۱۶ بسته ←](packages.md) · [مرجع عملیات ←](reference/operations.md)
+[مرکز عامل‌ها ←](agents.md) · [همهٔ ۱۸ بسته ←](packages.md) · [مرجع عملیات ←](reference/operations.md)
 </div>
 
 </div>
@@ -64,7 +64,7 @@ description: "مرکز مستندات کامل فارسی موتور بازی د
 | معماری لایه‌ها و جریان فریم را بفهمم | [معماری](concepts/architecture.md) |
 | یک عامل هوش مصنوعی را به موتور وصل کنم | [مرکز عامل‌ها و MCP](agents.md) |
 | با ZARVAN Studio و ویرایشگر دیتابیس کار کنم | [ابزارهای دسکتاپ و استودیو](desktop-apps.md) |
-| هر ۱۶ بستهٔ اکوسیستم را بشناسم | [بسته‌ها (۱۶ بسته)](packages.md) |
+| هر ۱۸ بستهٔ اکوسیستم را بشناسم | [بسته‌ها (۱۸ بسته)](packages.md) |
 | بنچمارک‌ها و کارایی پس‌پردازش را ببینم | [بنچمارک‌ها و کارایی](benchmarks.md) |
 | ۹ آموزش گام‌به‌گام را دنبال کنم | [آموزش‌ها](tutorials/README.md) |
 | مثال‌ها و الگوهای آماده را کپی کنم | [مثال‌ها](examples/README.md) |

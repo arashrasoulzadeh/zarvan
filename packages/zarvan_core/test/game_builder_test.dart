@@ -19,10 +19,10 @@ void main() {
     expect(p.y, inInclusiveRange(-5, 105));
   });
 
-  test('create registers components and installs the core preset', () {
+  test('create registers components and installs engine-level systems', () {
     final game = GameBuilder.create(width: 10, height: 10);
     expect(game.world.components.isRegistered('position'), isTrue);
-    expect(game.world.systemOrder, contains('movement'));
+    expect(game.world.systemOrder, ['countdownTimer', 'tween']);
     expect(game.world.validateSystemOrder(), isEmpty);
   });
 

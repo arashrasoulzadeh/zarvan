@@ -1,5 +1,6 @@
 import 'package:zarvan_core/zarvan_core.dart';
 import 'package:zarvan_flutter/zarvan_flutter.dart';
+import 'package:zarvan_physics/zarvan_physics.dart';
 
 import 'combat_helpers.dart';
 import 'projectile.dart';

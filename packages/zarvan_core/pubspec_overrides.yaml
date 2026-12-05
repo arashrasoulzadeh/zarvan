@@ -5,3 +5,5 @@ dependency_overrides:
     path: ../zarvan_schema
   zarvan_database:
     path: ../zarvan_database
+  zarvan_physics:
+    path: ../zarvan_physics

@@ -1,0 +1,25 @@
+name: zarvan_physics
+description: Reusable deterministic 2D collision, movement, tile, and spatial systems for ZARVAN.
+version: 0.1.0
+publish_to: none
+homepage: https://github.com/arashrasoulzadeh/zarvan
+repository: https://github.com/arashrasoulzadeh/zarvan
+
+environment:
+  sdk: ^3.9.0
+
+dependencies:
+  zarvan_core:
+    git:
+      url: https://github.com/arashrasoulzadeh/zarvan.git
+      path: packages/zarvan_core
+      ref: main
+  zarvan_schema:
+    git:
+      url: https://github.com/arashrasoulzadeh/zarvan.git
+      path: packages/zarvan_schema
+      ref: main
+
+dev_dependencies:
+  test: ^1.25.0
+  lints: ^5.0.0

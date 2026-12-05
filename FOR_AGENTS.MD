@@ -10,7 +10,7 @@ Use this page to find the authoritative docs, packages, systems, and source area
 | Change engine code | [AGENTS.md](AGENTS.md), [engineering conventions](CLAUDE.md), [contributing and validation](CONTRIBUTING.md) |
 | Find a public Dart API | [API reference](docs/api-reference.md), then the package README and public `lib/*.dart` exports |
 | Change ECS, simulation, physics, or shared gameplay rules | [Core package README](packages/zarvan_core/README.md), [ECS concept](docs/concepts/ecs.md), relevant `packages/zarvan_core/lib/src/` area and tests |
-| Change rendering, app shell, input, audio, or Flutter integration | [Flutter package README](packages/zarvan_flutter/README.md), [rendering concept](docs/concepts/rendering.md), `packages/zarvan_flutter/` |
+| Change rendering, app shell, input, audio, or Flutter integration | [rendering concept](docs/concepts/rendering.md), [Flutter package README](packages/zarvan_flutter/README.md), `packages/zarvan_rendering/`, `packages/zarvan_flutter/` |
 | Change a genre or feature package | Its package README, public exports, implementation, tests, and downstream dependents (see [package guide](docs/packages.md)) |
 | Change operations, agent transports, or tool discovery | [Agent hub](docs/agents.md), [operations](docs/reference/operations.md), [transports](docs/reference/transports.md), `zarvan_core` operations and `zarvan_api` |
 | Create or edit custom project code/configuration/assets through an agent | `project.read_file`, `project.write_file`, `project.write_binary`, `project.patch_file`, and `project.delete_file`; see the [agent hub](docs/agents.md) |
@@ -39,9 +39,11 @@ Each package's manifest defines its real dependencies. Public imports come from 
 | Package | Source / role | Main reference |
 |---|---|---|
 | `zarvan_core` | `packages/zarvan_core/lib/` — pure-Dart ECS, deterministic simulation, shared gameplay systems, content, schemas integration, and operation registry | [README](packages/zarvan_core/README.md), [package docs](docs/packages/zarvan_core.md) |
+| `zarvan_physics` | `packages/zarvan_physics/lib/` — reusable 2D collision, movement, pathfinding, raycast, spatial, and tile systems | [README](packages/zarvan_physics/README.md), [package docs](docs/packages/zarvan_physics.md) |
+| `zarvan_rendering` | `packages/zarvan_rendering/` — render-facing components and systems, renderer, camera, passes, lighting, effects, shaders, and render assets | [Rendering concept](docs/concepts/rendering.md) |
 | `zarvan_schema` | `packages/zarvan_schema/lib/` — component schemas and validation | [README](packages/zarvan_schema/README.md), [package docs](docs/packages/zarvan_schema.md) |
 | `zarvan_database` | `packages/zarvan_database/lib/` — JSON document storage, indexes, transactions, migrations, encryption | [README](packages/zarvan_database/README.md), [package docs](docs/packages/zarvan_database.md) |
-| `zarvan_flutter` | `packages/zarvan_flutter/lib/` — Flutter shell, scene lifecycle, rendering, input, audio, camera, persistence | [README](packages/zarvan_flutter/README.md), [package docs](docs/packages/zarvan_flutter.md) |
+| `zarvan_flutter` | `packages/zarvan_flutter/lib/` — Flutter shell, scene lifecycle, input, audio, persistence, and startup orchestration | [README](packages/zarvan_flutter/README.md), [package docs](docs/packages/zarvan_flutter.md) |
 | `zarvan_platformer` | `packages/zarvan_platformer/lib/` — platformer movement, collision, combat, and AI | [README](packages/zarvan_platformer/README.md), [package docs](docs/packages/zarvan_platformer.md) |
 | `zarvan_strategy` | `packages/zarvan_strategy/lib/` — turn-based strategy setup; shared rules are in core | [README](packages/zarvan_strategy/README.md), [package docs](docs/packages/zarvan_strategy.md) |
 | `zarvan_idle` | `packages/zarvan_idle/lib/` — idle-game app/runtime integration; shared simulation rules are in core | [README](packages/zarvan_idle/README.md), [package docs](docs/packages/zarvan_idle.md) |
@@ -64,7 +66,8 @@ Core public libraries are exported from `packages/zarvan_core/lib/zarvan_core*.d
 | Area | Source directory | Useful docs |
 |---|---|---|
 | ECS, world, entities, components, systems, deterministic random, replay | `src/ecs/` | [ECS](docs/concepts/ecs.md), [components reference](docs/reference/components.md), [events](docs/reference/events.md) |
-| Physics, movement, collision, tile maps, pathfinding, raycasting | `src/physics/` | [Architecture](docs/concepts/architecture.md), [platformer](docs/concepts/platformer.md) |
+| Shared world and tile data | `src/world/` | [Architecture](docs/concepts/architecture.md), [platformer](docs/concepts/platformer.md) |
+| Physics, movement, collision, pathfinding, raycasting, spatial systems | `packages/zarvan_physics/lib/src/physics/` | [Physics package](docs/packages/zarvan_physics.md), [platformer](docs/concepts/platformer.md) |
 | Turn-based strategy: turns, orders, combat, fog, navigation, economy | `src/turn/` | [Turn-based strategy](docs/concepts/turn-based-strategy.md), [real-time strategy](docs/concepts/realtime-strategy.md) |
 | AI behaviors and state machines | `src/ai/`, plus `Behavior` and `Action` APIs in `src/ecs/` | [AI](docs/concepts/ai.md), [agent API](docs/concepts/agent-api.md) |
 | Idle and quiz simulation/data rules | `src/idle/`, `src/quiz/` | [Idle games](docs/concepts/idle-games.md), [quiz games](docs/concepts/quiz-games.md) |
@@ -72,7 +75,7 @@ Core public libraries are exported from `packages/zarvan_core/lib/zarvan_core*.d
 | Operation registry, safety, file operations, generated docs | `src/ops/` | [Agent hub](docs/agents.md), [operations](docs/reference/operations.md), [operation extension guide](docs/guides/extending-operations.md) |
 | Networking and rollback | `src/net/` | [Networking](docs/concepts/networking.md) |
 | Atomic saves and file locking | `src/io/` | [Content as data](docs/concepts/content-as-data.md), [save/load examples](docs/examples/README.md) |
-| Core rendering-adjacent effects and timing helpers | `src/rendering/` | [Effects](docs/concepts/effects.md), [performance](docs/concepts/performance.md) |
+| Render-facing systems, effects, and shaders | `packages/zarvan_rendering/lib/` | [Rendering](docs/concepts/rendering.md), [effects](docs/concepts/effects.md), [performance](docs/concepts/performance.md) |
 | UI helpers and triggers | `src/ui/` | Package README and [API reference](docs/api-reference.md) |
 | Graph models and validation | `src/graph/` | [Dialogue](docs/concepts/dialogue.md), [Studio docs](docs/packages/zarvan_studio.md) |
 | Commands and shared command model | `src/command/` | [Command model ADR](docs/adr/0002-command-model-in-engine-core.md) |

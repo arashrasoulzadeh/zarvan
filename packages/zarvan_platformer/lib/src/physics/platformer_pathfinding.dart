@@ -1,4 +1,5 @@
 import 'package:zarvan_core/zarvan_core.dart';
+import 'package:zarvan_physics/zarvan_physics.dart';
 
 /// Configuration for platformer-aware pathfinding.
 class PlatformerPathfinderConfig {

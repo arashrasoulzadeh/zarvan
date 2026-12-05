@@ -1,6 +1,6 @@
 import 'package:zarvan_core/zarvan_core.dart';
 
-import '../rendering/animation.dart';
+import 'package:zarvan_rendering/zarvan_rendering.dart';
 import 'audio_manager.dart';
 
 /// Plays one-shots for [AnimationFrameEvent] cues with `type == 'sfx'`.

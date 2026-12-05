@@ -1,7 +1,6 @@
 import 'package:zarvan_core/zarvan_core.dart';
 
-import '../rendering/clip_shape.dart';
-import '../rendering/screen_tint.dart';
+import 'package:zarvan_rendering/zarvan_rendering.dart';
 
 /// The type of transition effect to apply when switching scenes.
 enum SceneTransitionType {

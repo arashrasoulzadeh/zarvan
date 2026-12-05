@@ -1,5 +1,3 @@
-import 'dart:math';
-
 import '../../../zarvan_core.dart';
 import '../context.dart';
 import '../operation.dart';
@@ -9,12 +7,7 @@ import 'level_ops.dart';
 
 /// Systems a sandbox world may run: the ones that need nothing but the world itself and behave the same each run.
 final Map<String, System Function()> _systems = {
-  'movement': MovementSystem.new,
-  'collision': CollisionSystem.new,
-  'pushable': PushableSystem.new,
-  'tileAnimation': TileAnimationSystem.new,
   'tween': TweenSystem.new,
-  'particles': () => ParticleSystem(random: Random(0)),
 };
 
 World _world(OpContext ctx, Map<String, Object?> a) =>
@@ -41,7 +34,7 @@ List<Operation> worldOperations() => [
     summary: 'Load a level into a headless in-memory world and return its id.',
     description:
         'Give `path` (a project level) or inline `json`. `systems` chooses what runs on each step '
-        '(${_systems.keys.join(', ')}); default movement and collision. At most 4 worlds exist at once and an unused one '
+        '(${_systems.keys.join(', ')}); physics systems are installed by `zarvan_physics`. At most 4 worlds exist at once and an unused one '
         'expires after 10 minutes. Nothing is written.',
     kind: OperationKind.read,
     scope: OperationScope.pure,
@@ -62,7 +55,7 @@ List<Operation> worldOperations() => [
     handler: (ctx, a) {
       final names =
           (a['systems'] as List?)?.cast<String>() ??
-          const ['movement', 'collision'];
+          const <String>[];
       for (final n in names) {
         if (!_systems.containsKey(n)) {
           throw OpError(

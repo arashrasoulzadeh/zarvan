@@ -72,7 +72,7 @@ world.componentsOf<Light2D>().set(
 
 ## شب و روز
 
-`DayNightCycle` (در `zarvan_core`، چون ساعت بخشی از رندر نیست) زمان روز و آب‌وهوا را به روشنایی و رنگ محیطی تبدیل می‌کند:
+`DayNightCycle` (در `zarvan_rendering`) زمان روز و آب‌وهوا را به روشنایی و رنگ محیطی تبدیل می‌کند:
 
 ```dart
 final sky = DayNightCycle(hour: 18, dayLengthSeconds: 600, weather: Weather.rain, weatherIntensity: 0.7);

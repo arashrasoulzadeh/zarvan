@@ -4,7 +4,7 @@ import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:flutter/widgets.dart';
 
 import 'input.dart';
-import '../rendering/sprite_atlas.dart';
+import 'package:zarvan_rendering/zarvan_rendering.dart' hide Text;
 
 /// One on-screen button: which logical action it sets while held, and
 /// what to show on it. Used by [OnScreenControls]/`Game.onScreenButtons`.

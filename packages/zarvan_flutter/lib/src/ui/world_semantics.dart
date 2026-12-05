@@ -3,8 +3,8 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 import 'package:zarvan_core/zarvan_core.dart';
 
-import '../rendering/camera.dart';
-import '../rendering/text.dart' as eng;
+import 'package:zarvan_rendering/zarvan_rendering.dart';
+import 'package:zarvan_rendering/zarvan_rendering.dart' as eng;
 
 /// One thing a screen reader can find: a button or a line of text, with its
 /// on-screen rectangle.

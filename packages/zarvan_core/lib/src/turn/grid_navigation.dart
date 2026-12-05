@@ -1,4 +1,4 @@
-import '../physics/tile_map.dart';
+import '../world/tile_map.dart';
 import 'order.dart';
 
 /// Rules for moving on a grid: bounds, per-cell terrain cost, and

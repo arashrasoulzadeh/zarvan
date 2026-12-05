@@ -8,9 +8,20 @@ title: Agent hub
 description: Entry points, permission boundaries and verified control loops for agents working with ZARVAN.
 ---
 
+<div class="zv-hero-panel" markdown>
+<p class="zv-kicker">AGENT-NATIVE INFRASTRUCTURE · 115+ OPERATIONS · 17 GROUPS</p>
+
 # Agent hub
 
-Choose the role before choosing an API. A repository coding agent, a game-content operator and a runtime NPC have different permissions and interfaces.
+Choose the role before choosing an API. A repository coding agent, a game-content operator, and a runtime NPC have distinct permissions, discovery endpoints, and control loops.
+</div>
+
+<div class="zv-pillars" markdown>
+<div markdown>**01 / Observe**Compact `WorldView`, JSON snapshots, or project file trees without mutating authority.</div>
+<div markdown>**02 / Validate**Check mutations with `dryRun: true`, `level.validate`, and diff previews before writes.</div>
+<div markdown>**03 / Act**Execute 115+ typed operations identically via MCP, HTTP REST, JSON-RPC, or CLI.</div>
+<div markdown>**04 / Replay**Record commands and seeded RNG to replay deterministically in CI.</div>
+</div>
 
 | Role | Start here | Contract |
 |---|---|---|
@@ -511,7 +522,7 @@ opponent, the [custom TurnAI recipe](../examples/custom-turn-ai.md).
 
 Every built-in component and the exact JSON shape it serializes to — what you see in `World.toJson()` and what `applyPatch` / `Level.loadInto` accept. This page is generated from `zarvan_schema`, the same schemas the studio and `zarvan lint` validate against, so it is always current.
 
-**106 components** across 4 packages. Jump to: [zarvan_core](#zarvan_core) · [zarvan_flutter](#zarvan_flutter) · [zarvan_platformer](#zarvan_platformer) · [zarvan_idle](#zarvan_idle)
+**114 components** across 4 packages. Jump to: [zarvan_core](#zarvan_core) · [zarvan_flutter](#zarvan_flutter) · [zarvan_platformer](#zarvan_platformer) · [zarvan_idle](#zarvan_idle)
 
 ## zarvan_core
 
@@ -582,16 +593,16 @@ Genre-general data. Registered by `registerCoreComponents`.
 | `slopeUpRightTileIds` | `list` |  |
 | `slopeUpLeftTileIds` | `list` |  |
 | `ladderTileIds` | `list` |  |
-| `conveyorSpeedByTileId` | `object` |  |
-| `frictionByTileId` | `object` |  |
+| `conveyorSpeedByTileId` | `object` | map values `double` |
+| `frictionByTileId` | `object` | map values `double` |
 | `atlasId` | `string` | may be null |
-| `regionByTileId` | `object` |  |
+| `regionByTileId` | `object` | map values `string` |
 | `zIndex` | `int` | default `0` |
 | `backgroundTiles` | `list` | may be null |
 | `foregroundTiles` | `list` | may be null |
-| `tileAnimations` | `object` | may be null |
+| `tileAnimations` | `object` | may be null; map values `list` |
 | `tileAnimationFps` | `double` | 0 to ∞; default `6` |
-| `collisionGroups` | `object` | may be null |
+| `collisionGroups` | `object` | may be null; map values `int` |
 
 ### `particle`
 
@@ -667,7 +678,7 @@ Genre-general data. Registered by `registerCoreComponents`.
 
 | Field | Type | Notes |
 |---|---|---|
-| `nodes` | `object` | required |
+| `nodes` | `object` | required; map values `object` |
 | `startNodeId` | `string` | required |
 | `metadata` | `object` | may be null |
 
@@ -682,7 +693,7 @@ Genre-general data. Registered by `registerCoreComponents`.
 
 | Field | Type | Notes |
 |---|---|---|
-| `items` | `object` |  |
+| `items` | `object` | map values `int` |
 
 ### `particleForces`
 
@@ -750,7 +761,7 @@ Genre-general data. Registered by `registerCoreComponents`.
 
 | Field | Type | Notes |
 |---|---|---|
-| `orders` | `list` |  |
+| `orders` | `list` | items use `type` variants: `move`: `col` (int, required), `row` (int, required); `attack`: `target` (int, required, min 0); `defend`; `overwatch` |
 
 ### `selected`
 
@@ -809,8 +820,8 @@ A marker: present or absent, no fields.
 |---|---|---|
 | `cols` | `int` | required; 1 to ∞ |
 | `rows` | `int` | required; 1 to ∞ |
-| `visible` | `object` |  |
-| `explored` | `object` |  |
+| `visible` | `object` | map values `list` |
+| `explored` | `object` | map values `list` |
 
 ### `attackProfile`
 
@@ -839,7 +850,7 @@ A marker: present or absent, no fields.
 | Field | Type | Notes |
 |---|---|---|
 | `holdTurnsToWin` | `int` | required; 1 to ∞ |
-| `holds` | `object` |  |
+| `holds` | `object` | map values `int` |
 
 ### `realtimeStats`
 
@@ -879,24 +890,24 @@ A marker: present or absent, no fields.
 | Field | Type | Notes |
 |---|---|---|
 | `capturesToWin` | `int` | required; 1 to ∞ |
-| `captures` | `object` |  |
+| `captures` | `object` | map values `int` |
 
 ### `treasury`
 
 | Field | Type | Notes |
 |---|---|---|
 | `team` | `string` | required |
-| `amounts` | `object` |  |
-| `incomePerSecond` | `object` |  |
-| `carry` | `object` |  |
+| `amounts` | `object` | map values `int` |
+| `incomePerSecond` | `object` | map values `double` |
+| `carry` | `object` | map values `double` |
 
 ### `producer`
 
 | Field | Type | Notes |
 |---|---|---|
-| `cost` | `object` |  |
+| `cost` | `object` | map values `int` |
 | `seconds` | `double` | required; 0 to ∞ |
-| `template` | `object` |  |
+| `template` | `object` | map values `object` |
 | `queued` | `int` | 0 to ∞ |
 | `progress` | `double` | 0 to ∞ |
 | `paid` | `bool` |  |
@@ -957,8 +968,8 @@ A marker: present or absent, no fields.
 
 | Field | Type | Notes |
 |---|---|---|
-| `amounts` | `object` |  |
-| `incomePerSecond` | `object` |  |
+| `amounts` | `object` | map values `string` |
+| `incomePerSecond` | `object` | map values `string` |
 
 ### `spawner`
 
@@ -1058,7 +1069,7 @@ Rendering and input data. Registered by `registerFlutterComponents` (called for 
 
 | Field | Type | Notes |
 |---|---|---|
-| `clips` | `object` | required |
+| `clips` | `object` | required; map values `object` |
 | `current` | `string` | default `idle` |
 | `restState` | `string` | default `idle` |
 | `holdStates` | `list` |  |
@@ -1072,7 +1083,7 @@ A marker: present or absent, no fields.
 | Field | Type | Notes |
 |---|---|---|
 | `pressed` | `list` |  |
-| `axes` | `object` |  |
+| `axes` | `object` | map values `double` |
 
 ### `parallaxLayer`
 
@@ -1241,9 +1252,9 @@ A marker: present or absent, no fields.
 | `musicVolume` | `double` | 0 to 1 |
 | `sfxVolume` | `double` | 0 to 1 |
 | `controlScheme` | `string` |  |
-| `keyboardBindings` | `object` |  |
-| `gamepadBindings` | `object` |  |
-| `touchBindings` | `object` |  |
+| `keyboardBindings` | `object` | map values `int` |
+| `gamepadBindings` | `object` | map values `int` |
+| `touchBindings` | `object` | map values `string` |
 | `textScale` | `double` | 0 to ∞ |
 | `highContrast` | `bool` |  |
 | `colorblindMode` | `string` |  |
@@ -1471,7 +1482,7 @@ Platformer gameplay data. Registered by `registerPlatformerComponents`.
 
 ## zarvan_idle
 
-Idle-game data. Registered by `registerIdleComponents`.
+Idle and wave-combat data. Registered by `registerIdleComponents` and `registerWaveCombatComponents`.
 
 ### `generator`
 
@@ -1483,8 +1494,8 @@ Idle-game data. Registered by `registerIdleComponents`.
 | `owned` | `int` | 0 to ∞ |
 | `maxOwned` | `int` | may be null; 1 to ∞ |
 | `costResource` | `string` |  |
-| `cost` | `object` | required |
-| `output` | `object` |  |
+| `cost` | `object` | required; `type` variants: `geometric`: `base` (string, required), `growth` (double, required, min 1); `linear`: `base` (string, required), `step` (string, required); `table`: `prices` (list, required, items string, min items 1), `tailGrowth` (double, may be null, min 1, default 1) |
+| `output` | `object` | map values `string` |
 | `requires` | `list` |  |
 | `milestones` | `list` |  |
 
@@ -1495,7 +1506,7 @@ Idle-game data. Registered by `registerIdleComponents`.
 | `id` | `string` | required |
 | `name` | `string` | may be null |
 | `nameKey` | `string` | may be null |
-| `cost` | `object` |  |
+| `cost` | `object` | map values `string` |
 | `target` | `string` |  |
 | `multiplier` | `string` |  |
 | `bonusPerOwned` | `string` | may be null |
@@ -1507,19 +1518,19 @@ Idle-game data. Registered by `registerIdleComponents`.
 
 | Field | Type | Notes |
 |---|---|---|
-| `additive` | `object` |  |
-| `multiplicative` | `object` |  |
+| `additive` | `object` | map values `string` |
+| `multiplicative` | `object` | map values `string` |
 
 ### `idleStats`
 
 | Field | Type | Notes |
 |---|---|---|
-| `runEarned` | `object` |  |
-| `lifetimeEarned` | `object` |  |
+| `runEarned` | `object` | map values `string` |
+| `lifetimeEarned` | `object` | map values `string` |
 | `prestigeCount` | `int` | 0 to ∞ |
 | `taps` | `int` | 0 to ∞ |
 | `secondsPlayed` | `double` | 0 to ∞ |
-| `eventCounts` | `object` |  |
+| `eventCounts` | `object` | map values `int` |
 
 ### `prestigeRule`
 
@@ -1530,7 +1541,7 @@ Idle-game data. Registered by `registerIdleComponents`.
 | `divisor` | `string` |  |
 | `exponent` | `double` | 0 to ∞ |
 | `bonusPerUnit` | `double` | 0 to ∞ |
-| `startingAmounts` | `object` |  |
+| `startingAmounts` | `object` | map values `string` |
 | `keepUpgrades` | `bool` |  |
 | `keepGenerators` | `list` |  |
 | `id` | `string` |  |
@@ -1555,7 +1566,7 @@ Idle-game data. Registered by `registerIdleComponents`.
 | `id` | `string` | required |
 | `name` | `string` | may be null |
 | `nameKey` | `string` | may be null |
-| `cost` | `object` |  |
+| `cost` | `object` | map values `string` |
 | `requires` | `list` |  |
 | `unlocks` | `list` |  |
 | `purchased` | `bool` |  |
@@ -1568,7 +1579,7 @@ Idle-game data. Registered by `registerIdleComponents`.
 | `name` | `string` | may be null |
 | `nameKey` | `string` | may be null |
 | `seconds` | `int` | required; 1 to ∞ |
-| `cost` | `object` |  |
+| `cost` | `object` | map values `string` |
 
 ### `seasonPass`
 
@@ -1622,6 +1633,89 @@ Idle-game data. Registered by `registerIdleComponents`.
 | `reward` | `string` |  |
 | `active` | `bool` |  |
 | `completed` | `bool` |  |
+
+### `combatRole`
+
+| Field | Type | Notes |
+|---|---|---|
+| `side` | `enumeration` | required; one of `hero`, `enemy` |
+
+### `enemyPowers`
+
+| Field | Type | Notes |
+|---|---|---|
+| `rageBelowHp` | `double` | 0 to 1; default `0` |
+| `rageAttackSpeed` | `double` | 0 to ∞; default `1` |
+| `rageAttack` | `double` | 0 to ∞; default `1` |
+| `dodge` | `double` | 0 to 1; default `0` |
+| `firstStrike` | `double` | 0 to ∞; default `1` |
+| `firstStrikeUsed` | `bool` | default `false` |
+| `bleedFraction` | `double` | 0 to ∞; default `0` |
+| `bleedSeconds` | `double` | 0 to ∞; default `0` |
+| `poisonFraction` | `double` | 0 to ∞; default `0` |
+| `poisonSeconds` | `double` | 0 to ∞; default `0` |
+| `poisonMaxStacks` | `int` | 1 to ∞; default `1` |
+| `stunChance` | `double` | 0 to 1; default `0` |
+| `stunSeconds` | `double` | 0 to ∞; default `0` |
+| `volleyEvery` | `int` | 0 to ∞; default `0` |
+| `volleyArrows` | `int` | 0 to ∞; default `0` |
+| `volleyDamage` | `double` | 0 to ∞; default `1` |
+| `attacksMade` | `int` | 0 to ∞; default `0` |
+
+### `combatStats`
+
+| Field | Type | Notes |
+|---|---|---|
+| `maxHp` | `double` | required; 0 to ∞ |
+| `attack` | `double` | required; 0 to ∞ |
+| `attackSpeed` | `double` | required; 0 to ∞ |
+| `armor` | `double` | required; 0 to ∞ |
+| `cooldown` | `double` | 0 to ∞; default `0` |
+| `critChance` | `double` | 0 to 1; default `0` |
+| `critMultiplier` | `double` | 0 to ∞; default `1.5` |
+
+### `conditions`
+
+| Field | Type | Notes |
+|---|---|---|
+| `active` | `list` |  |
+
+### `hitRecoil`
+
+| Field | Type | Notes |
+|---|---|---|
+| `direction` | `double` | required; -1 to 1 |
+| `amplitude` | `double` | required; 0 to ∞ |
+| `life` | `double` | required; 0 to ∞ |
+| `age` | `double` | 0 to ∞; default `0` |
+
+### `screenFlash`
+
+| Field | Type | Notes |
+|---|---|---|
+| `rgb` | `int` | required; 0 to 16777215 |
+| `peak` | `double` | required; 0 to 1 |
+| `life` | `double` | required; 0 to ∞ |
+| `age` | `double` | 0 to ∞; default `0` |
+
+### `windupTint`
+
+| Field | Type | Notes |
+|---|---|---|
+| `remaining` | `double` | required; 0 to ∞ |
+| `tintArgb` | `int` | required |
+
+### `damageNumber`
+
+| Field | Type | Notes |
+|---|---|---|
+| `life` | `double` | required; 0 to ∞ |
+| `riseSpeed` | `double` | required |
+| `colorArgb` | `int` | required |
+| `popScale` | `double` | 0 to ∞; default `1` |
+| `popSeconds` | `double` | 0 to ∞; default `0.15` |
+| `driftX` | `double` | default `0` |
+| `age` | `double` | 0 to ∞; default `0` |
 
 ''',
 
@@ -2805,7 +2899,7 @@ final id = world.spawn(); // EntityId
 ## Component
 
 A component is plain data with `toJson`/`fromJson` — e.g. `Position`,
-`Velocity`, `Collider` (`packages/zarvan_core/lib/src/physics/`). Each
+`Velocity`, `Collider` (`packages/zarvan_core/lib/src/world/`). Each
 component type lives in its own `ComponentStore<T>`. Use the per-entity calls
 for one entity and `world.componentsOf<T>()` when you loop over all of them:
 
@@ -5936,6 +6030,7 @@ cannot read or overwrite that key.
 | [`upgrade`](#upgrade) | Re-pin engine packages to a new git ref |
 | [`lint`](#lint) | Validate a level JSON file |
 | [`pack-assets`](#pack-assets) | Pack images into one atlas |
+| [`build`](#build) | Run a configured build pipeline |
 | [`build-release`](#build-release) | Signed Android AAB / iOS IPA |
 | [`studio`](#studio) | Edit and validate level data from the command line |
 
@@ -5955,6 +6050,49 @@ zarvan create my_game [--template strategy_game] [--org com.acme]
 
 Project names must be `lower_snake_case`. The command refuses to overwrite an
 existing directory.
+
+## build
+
+`zarvan build` reads `zarvan.build.yaml` from the project root and executes its
+dependency graph. The `command` step accepts an executable and argument array,
+so it does not parse shell operators. `build-release` uses the same runner for
+preflight, configured atlas preparation, and the selected platform builds.
+
+```bash
+zarvan build --project-dir path/to/game
+```
+
+Use `--json` to stream one JSON event per line to stdout for an agent or build
+panel. Interactive terminals show the overall pipeline percentage and active
+step on a single updating status line; redirected output stays plain text.
+
+```yaml
+version: 1
+pipeline:
+  maxParallel: 3
+  onFailure: stop
+  steps:
+    check_dart:
+      uses: command
+      with:
+        command: dart
+        args: [--version]
+    report:
+      uses: command
+      needs: [check_dart]
+      with:
+        command: dart
+        args: [--version]
+      onFailure: continue
+```
+
+`needs` names prerequisite step IDs. The runner schedules independent steps up
+to `maxParallel`. `onFailure` is `stop` or `continue`; failed dependencies are
+blocked, while independent work can continue under the latter policy.
+Steps that declare both `inputs` and `outputs` use the local content cache at
+`.zarvan/cache/build`. Run and step events are appended as JSON Lines to
+`.zarvan/build/runs.jsonl`; declared outputs are reported with size and SHA-256
+metadata.
 
 ## upgrade
 
@@ -6012,6 +6150,10 @@ including WebP quality, are cached; unchanged groups reuse their generated
 sheets and manifests.
 
 ## build-release
+
+The release command runs project preflight, configured atlas preparation, and
+the selected platform builds as tracked pipeline steps. Existing flags and
+release plans remain available.
 
 ```bash
 zarvan build-release --android --keystore-path release.jks --keystore-password "\$KS_PASS" \\

@@ -2,6 +2,7 @@ import 'package:zarvan_core/zarvan_core.dart';
 import 'package:zarvan_flutter/zarvan_flutter.dart' hide Text;
 import 'package:flutter/material.dart' hide Velocity;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:zarvan_physics/zarvan_physics.dart';
 
 void main() {
   testWidgets(

@@ -4,9 +4,8 @@ import 'package:zarvan_core/zarvan_core.dart';
 import 'package:flutter/painting.dart';
 
 import '../logic/localization_flutter.dart';
-import '../rendering/sprite.dart';
-import '../rendering/sprite_atlas.dart';
-import '../rendering/text.dart' as txt;
+import 'package:zarvan_rendering/zarvan_rendering.dart';
+import 'package:zarvan_rendering/zarvan_rendering.dart' as txt;
 
 /// Layout every engine-generated menu button shares — both
 /// `buildMenuButtonAtlas` (what's drawn) and `spawnMenuButton` (the

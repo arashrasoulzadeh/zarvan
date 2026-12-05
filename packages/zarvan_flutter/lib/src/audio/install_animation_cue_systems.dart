@@ -1,8 +1,6 @@
 import 'package:zarvan_core/zarvan_core.dart';
 
-import '../rendering/animation_particle_system.dart';
-import '../rendering/animation_shake_system.dart';
-import '../rendering/camera.dart';
+import 'package:zarvan_rendering/zarvan_rendering.dart';
 import 'animation_sfx_system.dart';
 import 'audio_manager.dart';
 import 'dialogue_sfx_system.dart';

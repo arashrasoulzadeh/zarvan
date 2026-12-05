@@ -1,5 +1,6 @@
 import 'package:benchmark_harness/benchmark_harness.dart';
 import 'package:zarvan_core/zarvan_core.dart';
+import 'package:zarvan_physics/zarvan_physics.dart';
 
 /// `CollisionSystem`'s cost scales with both entity count and density
 /// (entities per spatial-hash cell) — this benchmark packs entities

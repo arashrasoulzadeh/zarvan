@@ -11,6 +11,7 @@ import 'process_utils.dart';
 /// `templates/default_game/pubspec.yaml.tmpl`'s dependency block.
 const _enginePackageNames = [
   'zarvan_core',
+  'zarvan_physics',
   'zarvan_flutter',
   'zarvan_platformer',
   'zarvan_strategy',

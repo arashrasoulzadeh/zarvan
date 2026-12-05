@@ -32,7 +32,7 @@ void main() {
   });
 
   test('the shader compiles and takes exactly those uniforms', () async {
-    final program = await ui.FragmentProgram.fromAsset('shaders/post_fx.frag');
+    final program = await ui.FragmentProgram.fromAsset('packages/zarvan_rendering/shaders/post_fx.frag');
     final shader = program.fragmentShader();
     // uSize (2) + 12 floats, then one sampler: setting float 13 must fail.
     for (var i = 0; i < 14; i++) {

@@ -1,0 +1,71 @@
+name: zarvan_rendering
+description: Flutter backed 2D renderer, cameras, render components, effects, lighting, and render systems for ZARVAN.
+version: 0.1.0
+publish_to: none
+homepage: https://github.com/arashrasoulzadeh/zarvan
+repository: https://github.com/arashrasoulzadeh/zarvan
+
+environment:
+  sdk: ^3.9.0
+  flutter: ">=3.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  zarvan_schema:
+    git:
+      url: https://github.com/arashrasoulzadeh/zarvan.git
+      path: packages/zarvan_schema
+      ref: main
+  zarvan_core:
+    git:
+      url: https://github.com/arashrasoulzadeh/zarvan.git
+      path: packages/zarvan_core
+      ref: main
+  zarvan_physics:
+    git:
+      url: https://github.com/arashrasoulzadeh/zarvan.git
+      path: packages/zarvan_physics
+      ref: main
+
+dev_dependencies:
+  benchmark_harness: ^2.3.1
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+  test: ^1.25.0
+
+flutter:
+  shaders:
+    - shaders/light_shadow.frag
+    - shaders/ambient_lighting.frag
+    - shaders/normal_mapping.frag
+    - shaders/normal_mapping_combined.frag
+    - shaders/post_fx.frag
+    - shaders/portal.frag
+    - shaders/glow.frag
+    - shaders/shine.frag
+    - shaders/orb.frag
+    - shaders/aurora.frag
+    - shaders/pageturn.frag
+    - shaders/lanterns.frag
+    - shaders/ripple.frag
+    - shaders/dust.frag
+    - shaders/mark.frag
+    - shaders/emblem.frag
+    - shaders/ornate.frag
+    - shaders/portrait.frag
+    - shaders/veil.frag
+    - shaders/ink.frag
+    - shaders/kashi.frag
+    - shaders/seal.frag
+    - shaders/curtain.frag
+    - shaders/disc.frag
+    - shaders/cartouche.frag
+    - shaders/cloud.frag
+    - shaders/blossom.frag
+    - shaders/lapis.frag
+  fonts:
+    - family: EngineDefault
+      fonts:
+        - asset: assets/fonts/EngineDefault-Regular.ttf

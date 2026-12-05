@@ -1,6 +1,6 @@
 import 'package:zarvan_core/zarvan_core.dart';
 
-import '../rendering/text.dart';
+import 'package:zarvan_rendering/zarvan_rendering.dart';
 
 /// Spawns a centred text entity at world position ([x], [y]).
 ///

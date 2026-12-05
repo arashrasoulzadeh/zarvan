@@ -1,5 +1,5 @@
 name: zarvan_flutter
-description: Flutter rendering/input/camera shell for zarvan_core. No gameplay logic lives here.
+description: Flutter game lifecycle, input, audio, and platform shell composed with zarvan_rendering.
 version: 0.1.0
 publish_to: none
 homepage: https://github.com/arashrasoulzadeh/zarvan
@@ -39,6 +39,16 @@ dependencies:
       url: https://github.com/arashrasoulzadeh/zarvan.git
       path: packages/zarvan_core
       ref: main
+  zarvan_physics:
+    git:
+      url: https://github.com/arashrasoulzadeh/zarvan.git
+      path: packages/zarvan_physics
+      ref: main
+  zarvan_rendering:
+    git:
+      url: https://github.com/arashrasoulzadeh/zarvan.git
+      path: packages/zarvan_rendering
+      ref: main
   zarvan_assets:
     git:
       url: https://github.com/arashrasoulzadeh/zarvan.git
@@ -68,49 +78,3 @@ dev_dependencies:
 flutter:
   assets:
     - assets/branding/zarvan_logo.png
-  shaders:
-    - shaders/light_shadow.frag
-    - shaders/ambient_lighting.frag
-    - shaders/normal_mapping.frag
-    - shaders/normal_mapping_combined.frag
-    - shaders/post_fx.frag
-    - shaders/portal.frag
-    - shaders/glow.frag
-    - shaders/shine.frag
-    - shaders/orb.frag
-    - shaders/aurora.frag
-    - shaders/pageturn.frag
-    - shaders/lanterns.frag
-    - shaders/ripple.frag
-    - shaders/dust.frag
-    - shaders/mark.frag
-    - shaders/emblem.frag
-    - shaders/ornate.frag
-    - shaders/portrait.frag
-    - shaders/veil.frag
-    - shaders/ink.frag
-    - shaders/kashi.frag
-    - shaders/seal.frag
-    - shaders/curtain.frag
-    - shaders/disc.frag
-    - shaders/cartouche.frag
-    - shaders/cloud.frag
-    - shaders/blossom.frag
-    - shaders/lapis.frag
-  fonts:
-    # Bundled so `Text` has a default typeface it owns outright on every
-    # platform, instead of implicitly depending on whatever "no
-    # fontFamily" resolves to. That dependency is invisible on
-    # mobile/desktop (the OS always has *some* default system font) but
-    # not on web: Flutter Web's CanvasKit renderer has no typeface at
-    # all until either a custom font is bundled (this) or its own
-    # default-font fetch succeeds, and a page where that never resolves
-    # lays out `Text` with correct size/position (so nothing crashes or
-    # looks obviously broken) while painting zero visible glyphs — the
-    # exact "dialogue box renders, text never appears" bug this fixes.
-    # Roboto-Regular from the Flutter SDK's own bundled Material fonts
-    # (`bin/cache/artifacts/material_fonts/`) — Apache-2.0, already the
-    # implicit default for every Flutter app's Material widgets.
-    - family: EngineDefault
-      fonts:
-        - asset: assets/fonts/EngineDefault-Regular.ttf

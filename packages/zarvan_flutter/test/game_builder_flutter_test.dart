@@ -1,5 +1,6 @@
 import 'package:zarvan_core/zarvan_core.dart';
 import 'package:zarvan_flutter/zarvan_flutter.dart';
+import 'package:zarvan_physics/zarvan_physics.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -14,6 +15,7 @@ void main() {
       Velocity(60, 0),
       Sprite('atlas', 'ball'),
     ]);
+    installPhysicsSystems(game.world);
     for (var i = 0; i < 60; i++) {
       game.update(1 / 60);
     }

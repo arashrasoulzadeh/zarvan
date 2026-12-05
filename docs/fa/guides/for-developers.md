@@ -215,5 +215,5 @@ done
 ## گام‌های بعدی
 
 - تسلط خود بر ECS را با [ECS](../concepts/ecs.md) و [مؤلفه و سیستم سفارشی](../examples/custom-component-system.md) عمیق‌تر کنید.
-- همهٔ ۱۶ بسته و URI ایمپورت عمومی آن‌ها را در [مرجع API](../api-reference.md) ببینید.
+- همهٔ ۱۸ بسته و URI ایمپورت عمومی آن‌ها را در [مرجع API](../api-reference.md) ببینید.
 - در حال مهاجرت کد قدیمی هستید؟ [مهاجرت از `World.storeOf`](../migrating-from-storeof.md) را بخوانید.

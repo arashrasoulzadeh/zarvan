@@ -54,17 +54,6 @@ void main() {
     cinematic.update(world, 1);
     expect(calls, 1);
     expect(cinematic.isPlaying, isFalse);
-    expect(TileAnimationSystem().name, 'tileAnimation');
-    expect(PushableSystem().name, 'pushable');
-  });
-
-  test('out-of-range authored clock hours fall back to night values', () {
-    final midnight = DayNightCycle(hour: 24);
-    for (final hour in [-1.0, 25.0]) {
-      final cycle = DayNightCycle(hour: hour);
-      expect(cycle.timeOfDayBrightness, midnight.timeOfDayBrightness);
-      expect(cycle.ambientColorArgb, midnight.ambientColorArgb);
-    }
   });
 
   test('an empty ASCII level is rejected with an actionable error', () {

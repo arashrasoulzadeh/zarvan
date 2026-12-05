@@ -3,6 +3,7 @@ import 'dart:ui' show Size;
 import 'package:zarvan_core/zarvan_core.dart';
 import 'package:zarvan_flutter/zarvan_flutter.dart'
     show Camera, ScreenTint, Sprite;
+import 'package:zarvan_rendering/zarvan_rendering.dart' show ParticleEmitter;
 import 'package:zarvan_platformer/zarvan_platformer.dart' show Health;
 
 import '../combat/combat_components.dart';

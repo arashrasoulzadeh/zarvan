@@ -15,7 +15,7 @@ final id = world.spawn(); // EntityId
 ## Component
 
 A component is plain data with `toJson`/`fromJson` — e.g. `Position`,
-`Velocity`, `Collider` (`packages/zarvan_core/lib/src/physics/`). Each
+`Velocity`, `Collider` (`packages/zarvan_core/lib/src/world/`). Each
 component type lives in its own `ComponentStore<T>`. Use the per-entity calls
 for one entity and `world.componentsOf<T>()` when you loop over all of them:
 

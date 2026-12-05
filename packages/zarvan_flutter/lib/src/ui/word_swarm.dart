@@ -2,7 +2,7 @@ import 'dart:math' as math;
 
 import 'package:zarvan_core/zarvan_core.dart' show World;
 
-import '../rendering/text.dart';
+import 'package:zarvan_rendering/zarvan_rendering.dart';
 import 'ui_builder.dart';
 
 /// A page of words that swirls in from the edges of the screen and settles in

@@ -529,7 +529,7 @@ void main() {
   });
 
   test('the portrait and veil shaders are bundled and listed', () {
-    final pubspec = File('pubspec.yaml').readAsStringSync();
+    final pubspec = File('../zarvan_rendering/pubspec.yaml').readAsStringSync();
     for (final f in [
       'portrait',
       'veil',
@@ -542,23 +542,23 @@ void main() {
       'emblem',
       'disc',
     ]) {
-      expect(File('shaders/$f.frag').existsSync(), isTrue);
+      expect(File('../zarvan_rendering/shaders/$f.frag').existsSync(), isTrue);
       expect(pubspec, contains('shaders/$f.frag'));
     }
   });
 
   test('the ornate shader is bundled and listed in the pubspec', () {
-    expect(File('shaders/ornate.frag').existsSync(), isTrue);
+    expect(File('../zarvan_rendering/shaders/ornate.frag').existsSync(), isTrue);
     expect(
-      File('pubspec.yaml').readAsStringSync(),
+      File('../zarvan_rendering/pubspec.yaml').readAsStringSync(),
       contains('shaders/ornate.frag'),
     );
   });
 
   test('the aurora shader is bundled and listed in the pubspec', () {
-    expect(File('shaders/aurora.frag').existsSync(), isTrue);
+    expect(File('../zarvan_rendering/shaders/aurora.frag').existsSync(), isTrue);
     expect(
-      File('pubspec.yaml').readAsStringSync(),
+      File('../zarvan_rendering/pubspec.yaml').readAsStringSync(),
       contains('shaders/aurora.frag'),
     );
   });
@@ -580,9 +580,9 @@ void main() {
   });
 
   test('every shader file is listed in the pubspec so it ships', () {
-    final pubspec = File('pubspec.yaml').readAsStringSync();
+    final pubspec = File('../zarvan_rendering/pubspec.yaml').readAsStringSync();
     for (final f in ['cartouche', 'cloud', 'blossom', 'lapis']) {
-      expect(File('shaders/$f.frag').existsSync(), isTrue);
+      expect(File('../zarvan_rendering/shaders/$f.frag').existsSync(), isTrue);
       expect(pubspec, contains('shaders/$f.frag'));
     }
   });

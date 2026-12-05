@@ -1,4 +1,6 @@
 import 'package:zarvan_core/zarvan_core.dart' show ActionAliases;
+import 'package:zarvan_rendering/zarvan_rendering.dart'
+    show RenderingInputSource;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart' show KeyEventResult;
 
@@ -40,7 +42,7 @@ class InputState {
 /// configurable key-to-action binding. Mutates the state in place so
 /// whatever holds a reference (an ECS component store) sees updates
 /// immediately, with no per-frame sync step required.
-class InputController {
+class InputController implements RenderingInputSource {
   final InputState state;
   final Map<LogicalKeyboardKey, String> bindings;
 
@@ -108,6 +110,7 @@ class InputController {
   /// gameplay input unless something explicitly sets it.
   void Function(LogicalKeyboardKey key)? captureNextKeyDown;
 
+  @override
   KeyEventResult handleKeyEvent(KeyEvent event) {
     if (event is KeyDownEvent) {
       final capture = captureNextKeyDown;
@@ -128,6 +131,12 @@ class InputController {
     }
     return KeyEventResult.handled;
   }
+
+  @override
+  Set<String> get pressedActions => state.pressedActions;
+
+  @override
+  String labelFor(String action) => aliases.labelFor(action);
 
   /// Sets a logical action's pressed state directly — the touch-input
   /// counterpart to [handleKeyEvent], used by [VirtualJoystick]/

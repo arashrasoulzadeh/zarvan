@@ -3,7 +3,7 @@ import 'dart:math';
 import '../ecs/world_view.dart';
 import '../ecs/system.dart';
 import '../ecs/world.dart';
-import '../physics/position.dart';
+import '../world/position.dart';
 import '../ai/ai_state.dart';
 
 /// Represents a sound that propagates through the world and can be heard
@@ -77,6 +77,10 @@ class HearingComponent {
 /// to the entity's `AIState`, overwriting any previous heard sound. `age` (seconds since it was heard)
 /// starts at 0 and grows each update, so a behaviour can ignore a sound that is too old.
 class HearingSystem implements System {
+  final LineOfSightCheck? lineOfSight;
+
+  HearingSystem({this.lineOfSight});
+
   @override
   String get name => 'hearing';
 
@@ -113,7 +117,7 @@ class HearingSystem implements System {
     // Quick spatial filter: only check entities within sound.loudness of the sound origin
     // We can use WorldView's spatial queries if available, or just iterate.
     // For now, iterate all hearing entities - O(N) is fine for typical entity counts.
-    final view = WorldView(world);
+    final view = WorldView(world, lineOfSight: lineOfSight);
 
     for (var i = 0; i < hearings.length; i++) {
       final entity = hearings.entityAt(i);

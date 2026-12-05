@@ -11,7 +11,7 @@ class CreateCommand extends Command<int> {
   @override
   final name = 'create';
   @override
-  final description = 'Scaffold a new Flutter game wired to zarvan_core.';
+  final description = 'Scaffold a new Flutter game wired to ZARVAN packages.';
 
   final CommandProcessRunner _runProcess;
   final Directory Function(String) _findTemplate;
@@ -55,7 +55,7 @@ class CreateCommand extends Command<int> {
       ..addOption(
         'ref',
         defaultsTo: 'main',
-        help: 'Git ref (branch or tag) of zarvan_core to pin to.',
+        help: 'Git ref (branch or tag) of the ZARVAN packages to pin to.',
       );
   }
 
@@ -89,7 +89,7 @@ class CreateCommand extends Command<int> {
       projectName,
     ], workingDirectory: outputDir);
 
-    stdout.writeln('Wiring up zarvan_core...');
+    stdout.writeln('Wiring up ZARVAN packages...');
     copyTemplate(_findTemplate(args['template'] as String), projectDir, {
       'PROJECT_NAME': projectName,
       'ENGINE_REPO_URL': args['engine-repo'] as String,

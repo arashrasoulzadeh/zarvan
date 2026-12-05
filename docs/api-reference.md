@@ -1,17 +1,17 @@
 ---
 title: "API reference"
-description: "Complete public import URIs, runtime environments, and key entrypoints for all 16 ZARVAN packages, plus HTML docs and reference tables."
+description: "Complete public import URIs, runtime environments, and key entrypoints for all 18 ZARVAN packages, plus HTML docs and reference tables."
 ---
 
 <div class="zv-hero-panel" markdown>
-<p class="zv-kicker">API REFERENCE · ALL 16 PACKAGES · PUBLIC ENTRYPOINTS</p>
+<p class="zv-kicker">API REFERENCE · ALL 18 PACKAGES · PUBLIC ENTRYPOINTS</p>
 
 # API reference
 
-The authoritative reference is the **doc comments in the source** — every public class, field, and function explains *why*, not just *what*. Use this page to find the exact public `package:` import URI, runtime target, and primary entrypoints for all 16 ZARVAN packages.
+The authoritative reference is the **doc comments in the source** — every public class, field, and function explains *why*, not just *what*. Use this page to find the exact public `package:` import URI, runtime target, and primary entrypoints for all 18 ZARVAN packages.
 </div>
 
-## 1. All 16 packages and public import URIs
+## 1. All 18 packages and public import URIs
 
 Only symbols exported from each package's top-level `lib/<package>.dart` library (and explicitly documented companion barrels) are public API; anything under `lib/src/` is internal implementation detail.
 
@@ -24,6 +24,8 @@ Only symbols exported from each package's top-level `lib/<package>.dart` library
 | `zarvan_database` | `package:zarvan_database/zarvan_database.dart` | Pure Dart (`^3.9.0`) | `Database`, `DatabaseStorage`, `DatabaseSchema`, `DatabaseCipher`, `DatabaseMigration` | [Package](packages/zarvan_database.md) |
 | `zarvan_assets` | `package:zarvan_assets/zarvan_assets.dart` | Pure Dart (`^3.9.0`) | `ZarvanAssetArchive`, `ZarvanAssetArchiveFile`, `ZarvanAssetPackBuilder`, `ZarvanAssetManifest`, `RemotePackClient` | [Package](packages/zarvan_assets.md) |
 | `zarvan_achievements` | `package:zarvan_achievements/zarvan_achievements.dart` | Pure Dart (`^3.9.0`) | `Achievement`, `AchievementCatalog`, `AchievementTracker`, `AchievementUnlocked` | [Package](packages/zarvan_achievements.md) |
+| `zarvan_physics` | `package:zarvan_physics/zarvan_physics.dart` | Pure Dart (`^3.9.0`) | `CollisionSystem`, `MovementSystem`, `findPath`, `raycastTileMap`, `SpatialHash`, collision event helpers, `registerPhysicsComponents`, `installPhysicsSystems`, `tileLineOfSight` | [Package](packages/zarvan_physics.md) |
+| `zarvan_rendering` | `package:zarvan_rendering/zarvan_rendering.dart` | Flutter | `EngineView`, `Camera`, `Sprite`, `Light2D`, `ParticleSystem`, `registerRenderingComponents`, `installRenderingSystems` | [Package](packages/zarvan_rendering.md) |
 
 ### Shell, UI & Genres (Flutter)
 

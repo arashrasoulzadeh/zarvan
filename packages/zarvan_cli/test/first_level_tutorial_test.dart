@@ -43,19 +43,47 @@ void main() {
         'position',
         '--component',
         'tileMap',
+        '--values',
+        jsonEncode({
+          'tileMap': {
+            'cols': 8,
+            'rows': 3,
+            'tileWidth': 16,
+            'tileHeight': 16,
+            'solidTileIds': [1],
+            'tiles': [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+            ],
+            'backgroundTiles': List<int>.filled(24, 0),
+            'foregroundTiles': List<int>.filled(24, 0),
+          },
+        }),
       ]),
       0,
     );
-    for (final f in [
-      ['cols', '8'],
-      ['rows', '3'],
-      ['tileWidth', '16'],
-      ['tileHeight', '16'],
-      ['solidTileIds', '[1]'],
-      ['tiles', '[0,0,0,0,0,0,0,0, 0,0,0,0,0,0,0,0, 1,1,1,1,1,1,1,1]'],
-    ]) {
-      expect(await setField('ground', 'tileMap', f[0], f[1]), 0, reason: f[0]);
-    }
     expect(
       await runStudio([
         'paint-tile',

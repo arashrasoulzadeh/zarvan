@@ -1,9 +1,8 @@
-# Rendering (`zarvan_flutter`)
+# Rendering (`zarvan_rendering`)
 
-Everything under `packages/zarvan_flutter/lib/src/rendering/` and
-`logic/`. This package is the Flutter shell around `zarvan_core`'s
-simulation — it draws what the `World` contains; it never contains
-gameplay logic itself.
+The `zarvan_rendering` package owns the Flutter-backed renderer. It draws
+what the `World` contains and owns cameras, effects, lighting, shaders, and
+render-facing components; it does not own scene lifecycle or gameplay rules.
 
 ## Find the part you need
 
@@ -161,7 +160,7 @@ Wrapped lines (`maxWidth`) follow the component's `align` inside their box.
 raycast against `TileMap` by default; opt-in GPU-shader shadows via
 `Light2D.useGpuShadows`, verified on a real Android phone), cone/
 flashlight mode, flicker, and a day/night ambient cycle
-(`DayNightCycle` in `zarvan_core`, since it's genre-general timeline
+(`DayNightCycle` in `zarvan_rendering`, since it's genre-general timeline
 data, not rendering-specific). `GameConfig.ambientBrightness < 1.0`
 darkens the whole scene, revealed again through each `Light2D` entity.
 

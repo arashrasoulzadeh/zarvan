@@ -4,7 +4,7 @@ import 'package:flutter/material.dart' hide Velocity;
 import 'package:flutter_test/flutter_test.dart';
 
 // Use prefix for zarvan_flutter's Text to avoid conflict with Flutter's Text widget
-import 'package:zarvan_flutter/src/rendering/text.dart' as ef_text;
+import 'package:zarvan_rendering/zarvan_rendering.dart' as ef_text;
 
 class _TestDialogueBoxScene extends DialogueBoxScene {
   _TestDialogueBoxScene(

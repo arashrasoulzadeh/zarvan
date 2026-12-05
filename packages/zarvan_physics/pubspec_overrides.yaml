@@ -1,0 +1,9 @@
+# Local monorepo development only; consumers resolve the self-referencing Git
+# dependencies in pubspec.yaml.
+dependency_overrides:
+  zarvan_core:
+    path: ../zarvan_core
+  zarvan_schema:
+    path: ../zarvan_schema
+  zarvan_database:
+    path: ../zarvan_database

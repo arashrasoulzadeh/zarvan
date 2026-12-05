@@ -1,8 +1,7 @@
 import 'dart:ui' show Rect, Size;
 
 import 'package:zarvan_core/zarvan_core.dart';
-import '../rendering/sprite.dart';
-import '../rendering/sprite_atlas.dart';
+import 'package:zarvan_rendering/zarvan_rendering.dart';
 
 /// Spawns the nine sprites of a framed panel over [rect] (world units) from an
 /// atlas made by [panelFrameAtlas] (regions `f<row><col>`): corners of

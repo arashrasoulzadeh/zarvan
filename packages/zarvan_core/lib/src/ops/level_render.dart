@@ -1,6 +1,6 @@
 import 'dart:typed_data';
 
-import '../physics/tile_map.dart';
+import '../world/tile_map.dart';
 import 'image_codec.dart';
 
 /// Pixels per tile in a lint preview PNG — not the level's own `tileWidth`/`tileHeight`

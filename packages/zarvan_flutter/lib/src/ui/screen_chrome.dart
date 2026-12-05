@@ -1,8 +1,7 @@
 import 'dart:ui' show Offset, Rect, Size;
 
 import 'package:zarvan_core/zarvan_core.dart';
-import '../rendering/sprite.dart';
-import '../rendering/text.dart';
+import 'package:zarvan_rendering/zarvan_rendering.dart';
 import 'world_text.dart';
 
 /// One tab of the bottom navigation: [id] is what [ScreenChrome.hit] returns,

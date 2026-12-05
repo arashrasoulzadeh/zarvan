@@ -2,6 +2,7 @@ import 'package:zarvan_core/zarvan_core.dart';
 import 'package:zarvan_flutter/zarvan_flutter.dart';
 import 'package:zarvan_platformer/zarvan_platformer.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:zarvan_physics/zarvan_physics.dart';
 
 World _buildWorld() {
   final world = World(width: 1000, height: 1000);

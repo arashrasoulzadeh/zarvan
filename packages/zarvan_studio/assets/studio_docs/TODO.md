@@ -315,9 +315,9 @@ information architecture; use that work to refine the follow-up items below.
    play-test diagnostics share a presentation. Schema issues now scroll the
    inspector to the affected component and field. Diagnostics now include
    recognized unhandled exception and compiler error summaries even without a
-   source location. Kotlin Android, Java, and MSVC/clang-cl compiler locations
-   now link to their source files; native GCC/Clang/Swift fatal errors and
-   source-linked note lines are also recognized.
+   source location. Kotlin Android, Java, MSVC/clang-cl, and .NET compiler
+   locations now link to their source files; native GCC/Clang/Swift locations,
+   fatal-error summaries, and source-linked note lines are also recognized.
    CMake configuration diagnostics now link to the reported `CMakeLists.txt`
    or `.cmake` line. Gradle task failures and
    dependency-resolution, network, and cause lines remain visible as actionable

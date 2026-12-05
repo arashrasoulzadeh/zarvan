@@ -112,8 +112,8 @@ opens that file or the build guide.
 
 After a command reports compiler locations or structured build-step failures, the
 terminal shows a diagnostics button. Choose a file diagnostic to open that file at
-its reported line and column. Dart, Kotlin Android, Java, and MSVC/clang-cl
-compiler locations are linked when the tool reports a source position. Android
+its reported line and column. Dart, Kotlin Android, Java, MSVC/clang-cl, and
+.NET compiler locations are linked when the tool reports a source position. Android
 Gradle and CMake configuration errors open the reported build-script line;
 CMake's indented explanation is kept with the diagnostic.
 Gradle task failures and their dependency-resolution, network, or exception

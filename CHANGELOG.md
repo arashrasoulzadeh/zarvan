@@ -8,6 +8,8 @@
   keeping the wizard open so a corrected tool path can be retried immediately.
 - Project generation can now be stopped from its wizard; the CLI process is reaped
   while partial project files remain available for deliberate cleanup.
+- Build diagnostics now link MSBuild/Roslyn errors in C#, F#, and Visual Basic
+  source files to their reported line and column.
 - The Dart editor now selects syntax colors for the active light or dark theme,
   and its text starts at the top edge aligned with the line-number gutter.
   The gutter marks diagnostic lines and exposes the finding on hover; the code

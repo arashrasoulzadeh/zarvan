@@ -414,9 +414,9 @@ _compilerLocation(String text) {
     );
   }
 
-  // MSVC and clang-cl use `File.cpp(line,column): error C1234: ...`.
+  // MSVC, clang-cl, and Roslyn use `File.cpp(line,column): error C1234: ...`.
   final msvc = RegExp(
-    r'^(?<path>.+?\.(?:c|cc|cpp|cxx|h|hh|hpp|hxx|ixx|m|mm))\((?<line>\d+)(?:,(?<column>\d+))?\):\s*(?<severity>fatal error|error|warning|note)(?:\s+(?<code>[A-Za-z]+\d+))?:\s*(?<message>.*)$',
+    r'^(?<path>.+?\.(?:c|cc|cpp|cxx|h|hh|hpp|hxx|ixx|m|mm|cs|fs|vb))\((?<line>\d+)(?:,(?<column>\d+))?\):\s*(?<severity>fatal error|error|warning|note)(?:\s+(?<code>[A-Za-z]+\d+))?:\s*(?<message>.*)$',
     caseSensitive: false,
   ).firstMatch(text);
   if (msvc != null) {

@@ -128,7 +128,9 @@ Create Project wizard can work without a separate CLI install. It also searches
 cannot find the CLI, use
 **Copy install command** in the error panel to install it in a terminal. Set the
 executable path in **Settings → General**, then retry. The same section can point
-to the Flutter SDK folder; Studio uses it for project creation, Get Packages, and
+to the Flutter SDK folder; the error panel's **Configure CLI and Flutter paths**
+shortcut opens that section without closing the project wizard. Studio uses the
+SDK for project creation, Get Packages, and
 terminal commands when a desktop launch does not inherit your shell's `PATH`. If
 no SDK folder is set, Studio checks a project's `.fvm/flutter_sdk`, `FLUTTER_ROOT`,
 common Flutter installation folders, and `PATH` entries ending in `bin`. The

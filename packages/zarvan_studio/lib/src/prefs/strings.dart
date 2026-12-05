@@ -364,6 +364,8 @@ class StudioStrings {
     'project_open_screen.install_command_copied': 'Install command copied',
     'project_open_screen.copy_install_command': 'Copy install command',
     'project_open_screen.cli_guide': 'CLI guide',
+    'project_open_screen.configure_tool_paths':
+        'Configure CLI and Flutter paths',
     'studio_home.tools_title': 'Other Studio tools',
     'studio_home.asset_viewer': 'Asset Viewer',
     'studio_home.asset_viewer_help': 'Inspect .zarvanasset packs',

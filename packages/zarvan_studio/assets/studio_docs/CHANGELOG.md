@@ -4,6 +4,8 @@
 
 - Shared desktop tooltips now use a high-contrast inverse background, bold
   text, and consistent spacing, width, and display timing.
+- The Create Project error panel now opens CLI and Flutter path settings directly,
+  keeping the wizard open so a corrected tool path can be retried immediately.
 - The Dart editor now selects syntax colors for the active light or dark theme,
   and its text starts at the top edge aligned with the line-number gutter.
   The gutter marks diagnostic lines and exposes the finding on hover; the code

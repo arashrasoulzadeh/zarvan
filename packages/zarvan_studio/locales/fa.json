@@ -283,6 +283,7 @@
   "project_open_screen.install_command_copied": "فرمان نصب کپی شد",
   "project_open_screen.copy_install_command": "کپی فرمان نصب",
   "project_open_screen.cli_guide": "راهنمای CLI",
+  "project_open_screen.configure_tool_paths": "تنظیم مسیر CLI و Flutter",
   "studio_home.tools_title": "ابزارهای دیگر استودیو",
   "studio_home.asset_viewer": "نمایشگر دارایی‌ها",
   "studio_home.asset_viewer_help": "مشاهدهٔ بسته‌های .zarvanasset",

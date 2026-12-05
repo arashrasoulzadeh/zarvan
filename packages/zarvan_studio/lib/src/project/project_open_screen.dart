@@ -234,12 +234,14 @@ class _ProjectOpenScreenState extends State<ProjectOpenScreen> {
         context: context,
         barrierDismissible: false,
         builder: (context) => _CreateProjectDialog(
-          createProject: ({
-            required name,
-            required template,
-            required outputDirectory,
-            required organization,
-          }) => widget.createProject != null
+          onOpenToolSettings: () => _openSettings(initialSection: 'General'),
+          createProject:
+              ({
+                required name,
+                required template,
+                required outputDirectory,
+                required organization,
+              }) => widget.createProject != null
               ? widget.createProject!(
                   name: name,
                   template: template,
@@ -827,9 +829,11 @@ class _CreateProjectDialog extends StatefulWidget {
 
   final String? initialDirectory;
   final ValueNotifier<String>? progressOutput;
+  final VoidCallback onOpenToolSettings;
 
   const _CreateProjectDialog({
     required this.createProject,
+    required this.onOpenToolSettings,
     this.initialDirectory,
     this.progressOutput,
   });
@@ -1239,6 +1243,20 @@ class _CreateProjectDialogState extends State<_CreateProjectDialog> {
                         ],
                       ),
                     ],
+                    const SizedBox(height: 8),
+                    Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: ui.button(
+                        variant: ZarvanActionVariant.secondary,
+                        icon: Icons.settings_outlined,
+                        onPressed: widget.onOpenToolSettings,
+                        child: Text(
+                          StudioStrings.t(
+                            'project_open_screen.configure_tool_paths',
+                          ),
+                        ),
+                      ),
+                    ),
                   ],
                 ],
               ),

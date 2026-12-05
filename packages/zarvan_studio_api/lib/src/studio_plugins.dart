@@ -12,12 +12,18 @@ class FieldEditorContext {
     required this.component,
     required this.field,
     required this.value,
+    this.hasStoredValue = false,
     required this.set,
   });
 
   final String component;
   final FieldSchema field;
   final Object? value;
+
+  /// Whether the component JSON contains this field's key, including when its
+  /// stored value is `null`. Use this with [value] for optional fields, where
+  /// an omitted key and explicit `null` have different meanings.
+  final bool hasStoredValue;
 
   /// Applies [value] to the field. A value the schema rejects is refused and shown as the field's error.
   final void Function(Object? value) set;
@@ -36,20 +42,32 @@ class StudioProjectPageContext {
     required this.packageName,
     this.pageId = '',
     required this.projectRoot,
+    required this.projectManifestChanges,
     required this.openDocument,
     required this.openTerminalCommand,
     required this.openProblems,
+    required this.saveRequests,
     this.onDirtyChanged = _ignorePageDirtyState,
   });
 
+  /// Pub package that owns the active page.
   final String packageName;
 
   /// Stable identifier of the package-owned project page.
   final String pageId;
   final String projectRoot;
+
+  /// Increments when `pubspec.yaml` is saved in Studio or changed on disk.
+  /// Package pages can listen to refresh dependency-specific setup UI.
+  final ValueListenable<int> projectManifestChanges;
+
   final ValueChanged<String> openDocument;
   final ValueChanged<String> openTerminalCommand;
   final VoidCallback openProblems;
+
+  /// Increments when Studio's configured Save shortcut is pressed on this page.
+  /// The page owns the save operation and should listen while it is mounted.
+  final ValueListenable<int> saveRequests;
 
   /// Reports whether the package page has edits that have not been saved.
   /// Studio uses this state to protect page switches and project exit.
@@ -60,6 +78,13 @@ class StudioProjectPageContext {
 typedef StudioProjectPageBuilder =
     Widget Function(BuildContext context, StudioProjectPageContext project);
 
+/// Builds a package-owned page label from the active Studio context.
+typedef StudioProjectPageLabelBuilder = String Function(BuildContext context);
+
+/// Builds an optional package-owned page description from Studio context.
+typedef StudioProjectPageDescriptionBuilder =
+    String? Function(BuildContext context);
+
 /// An optional page contributed by a package to the open-project workspace.
 class StudioProjectPage {
   const StudioProjectPage({
@@ -67,19 +92,48 @@ class StudioProjectPage {
     required this.title,
     required this.icon,
     required this.builder,
+    this.ownerPackage,
     this.description,
+    this.titleBuilder,
+    this.descriptionBuilder,
     this.isAvailable,
+    this.showWhenDependencyMissing = false,
   });
 
   /// Stable page identifier, unique within the contributing plugin.
   final String id;
   final String title;
   final String? description;
+
+  /// Optional localized title. The static [title] remains the fallback.
+  final StudioProjectPageLabelBuilder? titleBuilder;
+
+  /// Optional localized description. The static [description] remains fallback.
+  final StudioProjectPageDescriptionBuilder? descriptionBuilder;
+
   final IconData icon;
   final StudioProjectPageBuilder builder;
 
+  /// Pub package that owns this page. Studio uses it to group the page and to
+  /// match the Engine shortcut to a declared dependency. Defaults to the
+  /// registering plugin's name when one plugin represents one package.
+  final String? ownerPackage;
+
   /// Return false when this package page does not apply to [projectRoot].
+  /// If this callback throws, Studio reports the error and hides this page.
   final bool Function(String projectRoot)? isAvailable;
+
+  /// Whether to show this page when [ownerPackage] is not declared by the
+  /// project. Use this for setup pages that help users add the dependency.
+  /// Availability remains limited by [isAvailable], when provided.
+  final bool showWhenDependencyMissing;
+
+  /// Returns the page title for the current host locale.
+  String titleFor(BuildContext context) => titleBuilder?.call(context) ?? title;
+
+  /// Returns the page description for the current host locale.
+  String? descriptionFor(BuildContext context) =>
+      descriptionBuilder?.call(context) ?? description;
 }
 
 /// One page paired with its owning plugin name.
@@ -87,6 +141,11 @@ typedef RegisteredStudioProjectPage = ({
   String pluginName,
   StudioProjectPage page,
 });
+
+/// The package name used to group and expose a registered project page.
+extension RegisteredStudioProjectPageOwner on RegisteredStudioProjectPage {
+  String get ownerPackage => page.ownerPackage ?? pluginName;
+}
 
 /// When a plugin's preview setup callback runs relative to level loading and
 /// the built-in platformer system pack.
@@ -237,6 +296,37 @@ class StudioPlugins {
 
   /// Adds [plugin]. Registering a second plugin with the same name replaces the first.
   static void register(StudioPlugin plugin) {
+    if (plugin.name.trim().isEmpty) {
+      throw ArgumentError.value(
+        plugin.name,
+        'plugin.name',
+        'Must not be empty.',
+      );
+    }
+    final pageIds = <String>{};
+    for (final page in plugin.projectPages) {
+      if (page.id.trim().isEmpty) {
+        throw ArgumentError.value(
+          page.id,
+          'projectPage.id',
+          'Must not be empty.',
+        );
+      }
+      if (!pageIds.add(page.id)) {
+        throw ArgumentError.value(
+          page.id,
+          'projectPage.id',
+          'Must be unique within plugin ${plugin.name}.',
+        );
+      }
+      if (page.ownerPackage != null && page.ownerPackage!.trim().isEmpty) {
+        throw ArgumentError.value(
+          page.ownerPackage,
+          'projectPage.ownerPackage',
+          'Must not be empty when provided.',
+        );
+      }
+    }
     _plugins.removeWhere((p) => p.name == plugin.name);
     _plugins.add(plugin);
   }

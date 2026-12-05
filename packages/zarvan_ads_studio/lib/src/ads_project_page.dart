@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
 import 'package:yaml/yaml.dart';
@@ -8,22 +9,55 @@ import 'package:zarvan_studio_api/zarvan_studio_api.dart';
 import 'package:zarvan_ui/zarvan_ui.dart';
 
 const _admobFields = <_EnvFieldDefinition>[
-  _EnvFieldDefinition('ADMOB_BANNER_ANDROID', 'Android banner unit ID'),
+  _EnvFieldDefinition(
+    'ADMOB_BANNER_ANDROID',
+    'Android banner unit ID',
+    'شناسهٔ واحد بنر اندروید',
+  ),
   _EnvFieldDefinition(
     'ADMOB_INTERSTITIAL_ANDROID',
     'Android interstitial unit ID',
+    'شناسهٔ واحد تبلیغ بینابینی اندروید',
   ),
-  _EnvFieldDefinition('ADMOB_REWARDED_ANDROID', 'Android rewarded unit ID'),
-  _EnvFieldDefinition('ADMOB_BANNER_IOS', 'iOS banner unit ID'),
-  _EnvFieldDefinition('ADMOB_INTERSTITIAL_IOS', 'iOS interstitial unit ID'),
-  _EnvFieldDefinition('ADMOB_REWARDED_IOS', 'iOS rewarded unit ID'),
+  _EnvFieldDefinition(
+    'ADMOB_REWARDED_ANDROID',
+    'Android rewarded unit ID',
+    'شناسهٔ واحد تبلیغ پاداشی اندروید',
+  ),
+  _EnvFieldDefinition(
+    'ADMOB_BANNER_IOS',
+    'iOS banner unit ID',
+    'شناسهٔ واحد بنر iOS',
+  ),
+  _EnvFieldDefinition(
+    'ADMOB_INTERSTITIAL_IOS',
+    'iOS interstitial unit ID',
+    'شناسهٔ واحد تبلیغ بینابینی iOS',
+  ),
+  _EnvFieldDefinition(
+    'ADMOB_REWARDED_IOS',
+    'iOS rewarded unit ID',
+    'شناسهٔ واحد تبلیغ پاداشی iOS',
+  ),
 ];
 
 const _tapsellFields = <_EnvFieldDefinition>[
-  _EnvFieldDefinition('TAPSELL_KEY', 'Tapsell app key'),
-  _EnvFieldDefinition('TAPSELL_BANNER_ZONE', 'Banner zone ID'),
-  _EnvFieldDefinition('TAPSELL_INTERSTITIAL_ZONE', 'Interstitial zone ID'),
-  _EnvFieldDefinition('TAPSELL_REWARDED_ZONE', 'Rewarded zone ID'),
+  _EnvFieldDefinition('TAPSELL_KEY', 'Tapsell app key', 'کلید اپلیکیشن تپسل'),
+  _EnvFieldDefinition(
+    'TAPSELL_BANNER_ZONE',
+    'Banner zone ID',
+    'شناسهٔ جایگاه بنر',
+  ),
+  _EnvFieldDefinition(
+    'TAPSELL_INTERSTITIAL_ZONE',
+    'Interstitial zone ID',
+    'شناسهٔ جایگاه تبلیغ بینابینی',
+  ),
+  _EnvFieldDefinition(
+    'TAPSELL_REWARDED_ZONE',
+    'Rewarded zone ID',
+    'شناسهٔ جایگاه تبلیغ پاداشی',
+  ),
 ];
 
 const _allFields = [..._admobFields, ..._tapsellFields];
@@ -35,17 +69,30 @@ const _allFields = [..._admobFields, ..._tapsellFields];
 void registerZarvanAdsStudio() {
   StudioPlugins.register(
     StudioPlugin(
-      name: 'zarvan_ads',
+      name: 'zarvan_ads_studio',
       projectPages: [
         StudioProjectPage(
           id: 'ads',
           title: 'Ads',
+          titleBuilder: (context) =>
+              Directionality.of(context) == TextDirection.rtl
+              ? 'تبلیغات'
+              : 'Ads',
+          ownerPackage: 'zarvan_ads',
           description: 'Configure AdMob units and Tapsell zones.',
+          descriptionBuilder: (context) =>
+              Directionality.of(context) == TextDirection.rtl
+              ? 'تنظیم شناسه‌های AdMob و جایگاه‌های تپسل برای این پروژه.'
+              : 'Configure AdMob units and Tapsell zones.',
           icon: Icons.campaign_outlined,
+          showWhenDependencyMissing: true,
           builder: (context, project) => _AdsProjectPage(
             projectRoot: project.projectRoot,
+            projectManifestChanges: project.projectManifestChanges,
             openDocument: project.openDocument,
+            openTerminalCommand: project.openTerminalCommand,
             onDirtyChanged: project.onDirtyChanged,
+            saveRequests: project.saveRequests,
           ),
         ),
       ],
@@ -56,13 +103,19 @@ void registerZarvanAdsStudio() {
 class _AdsProjectPage extends StatefulWidget {
   const _AdsProjectPage({
     required this.projectRoot,
+    required this.projectManifestChanges,
     required this.openDocument,
+    required this.openTerminalCommand,
     required this.onDirtyChanged,
+    required this.saveRequests,
   });
 
   final String projectRoot;
+  final ValueListenable<int> projectManifestChanges;
   final ValueChanged<String> openDocument;
+  final ValueChanged<String> openTerminalCommand;
   final ValueChanged<bool> onDirtyChanged;
+  final ValueListenable<int> saveRequests;
 
   @override
   State<_AdsProjectPage> createState() => _AdsProjectPageState();
@@ -78,25 +131,48 @@ class _AdsProjectPageState extends State<_AdsProjectPage> {
   bool _adsDependencyDeclared = false;
   bool _envAssetDeclared = false;
   bool _loadingFailed = false;
+  bool _messageIsError = false;
+  String? _loadFailure;
   Map<String, String> _initialValues = const {};
   bool _reportedDirty = false;
   bool _sourceConflict = false;
   String _sourceStamp = 'missing';
+  late int _lastSaveRequest;
 
   File get _envFile => File(p.join(widget.projectRoot, '.env'));
+
+  bool get _isRtl => Directionality.of(context) == TextDirection.rtl;
+
+  String _copy(String english, String persian) => _isRtl ? persian : english;
+
+  bool get _tapsellConfigured => _tapsellFields.every(
+    (field) => _controllers[field.key]!.text.trim().isNotEmpty,
+  );
 
   @override
   void initState() {
     super.initState();
+    _lastSaveRequest = widget.saveRequests.value;
+    widget.saveRequests.addListener(_onSaveRequested);
+    widget.projectManifestChanges.addListener(_onProjectManifestChanged);
     _readFiles();
   }
 
   @override
   void dispose() {
+    widget.saveRequests.removeListener(_onSaveRequested);
+    widget.projectManifestChanges.removeListener(_onProjectManifestChanged);
     for (final controller in _controllers.values) {
       controller.dispose();
     }
     super.dispose();
+  }
+
+  void _onSaveRequested() {
+    final request = widget.saveRequests.value;
+    if (request == _lastSaveRequest) return;
+    _lastSaveRequest = request;
+    _save();
   }
 
   void _readFiles() {
@@ -114,7 +190,8 @@ class _AdsProjectPageState extends State<_AdsProjectPage> {
       _envAssetDeclared = _pubspecDeclaresEnvAsset();
     } on Object catch (error) {
       _loadingFailed = true;
-      _message = 'Could not read the project Ads settings: $error';
+      _messageIsError = true;
+      _loadFailure = '$error';
     }
   }
 
@@ -157,10 +234,39 @@ class _AdsProjectPageState extends State<_AdsProjectPage> {
       setState(() {
         _adsDependencyDeclared = _pubspecDeclaresAds();
         _envAssetDeclared = _pubspecDeclaresEnvAsset();
-        _message = 'Project setup refreshed.';
+        _message = _copy(
+          'Project setup refreshed.',
+          'وضعیت پروژه تازه‌سازی شد.',
+        );
+        _messageIsError = false;
       });
     } on Object catch (error) {
-      setState(() => _message = 'Could not refresh project setup: $error');
+      setState(() {
+        _message = _copy(
+          'Could not refresh project setup: $error',
+          'تازه‌سازی وضعیت پروژه ممکن نشد: $error',
+        );
+        _messageIsError = true;
+      });
+    }
+  }
+
+  void _onProjectManifestChanged() {
+    if (!mounted) return;
+    try {
+      final adsDependencyDeclared = _pubspecDeclaresAds();
+      final envAssetDeclared = _pubspecDeclaresEnvAsset();
+      if (adsDependencyDeclared == _adsDependencyDeclared &&
+          envAssetDeclared == _envAssetDeclared) {
+        return;
+      }
+      setState(() {
+        _adsDependencyDeclared = adsDependencyDeclared;
+        _envAssetDeclared = envAssetDeclared;
+      });
+    } on Object {
+      // The Engine workspace reports malformed or missing manifest details.
+      // Leave the last valid setup state visible until the next manifest change.
     }
   }
 
@@ -226,20 +332,30 @@ class _AdsProjectPageState extends State<_AdsProjectPage> {
       final discard = await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
-          title: const Text('Reload .env and discard edits?'),
-          content: const Text(
-            'Reloading replaces the current form values with the contents on disk.',
+          title: Text(
+            _copy(
+              'Reload .env and discard edits?',
+              'بارگذاری دوبارهٔ .env و دور انداختن ویرایش‌ها؟',
+            ),
+          ),
+          content: Text(
+            _copy(
+              'Reloading replaces the current form values with the contents on disk.',
+              'بارگذاری دوباره، مقادیر فرم را با محتوای ذخیره‌شده روی دیسک جایگزین می‌کند.',
+            ),
           ),
           actions: [
             context.zarvanUi.button(
               variant: ZarvanActionVariant.quiet,
               onPressed: () => Navigator.of(context).pop(false),
-              child: const Text('Keep editing'),
+              child: Text(_copy('Keep editing', 'ادامهٔ ویرایش')),
             ),
             context.zarvanUi.button(
               variant: ZarvanActionVariant.destructive,
               onPressed: () => Navigator.of(context).pop(true),
-              child: const Text('Reload and discard'),
+              child: Text(
+                _copy('Reload and discard', 'بارگذاری دوباره و دور انداختن'),
+              ),
             ),
           ],
         ),
@@ -268,7 +384,8 @@ class _AdsProjectPageState extends State<_AdsProjectPage> {
           entry.value.text = values[entry.key] ?? '';
         }
         _reportedDirty = false;
-        _message = 'Reloaded .env';
+        _message = _copy('Reloaded .env', '.env دوباره بارگذاری شد.');
+        _messageIsError = false;
       });
       widget.onDirtyChanged(false);
     } on Object catch (error) {
@@ -276,27 +393,39 @@ class _AdsProjectPageState extends State<_AdsProjectPage> {
         setState(() {
           _sourceConflict = error is _EnvFileChanged;
           _message = error is _EnvFileChanged
-              ? '.env changed while reloading. Try again.'
-              : 'Could not reload .env: $error';
+              ? _copy(
+                  '.env changed while reloading. Try again.',
+                  '.env هنگام بارگذاری تغییر کرد. دوباره تلاش کنید.',
+                )
+              : _copy(
+                  'Could not reload .env: $error',
+                  'بارگذاری دوبارهٔ .env ممکن نشد: $error',
+                );
+          _messageIsError = true;
         });
       }
     }
   }
 
   Future<void> _save() async {
-    if (_saving || _loadingFailed) return;
+    if (_saving || _loadingFailed || !_hasChanges) return;
     if (_sourceConflict ||
         _sourceStamp == 'unavailable' ||
         _envFileStamp() != _sourceStamp) {
       setState(() {
         _sourceConflict = true;
-        _message = '.env changed outside Studio. Reload it before saving.';
+        _message = _copy(
+          '.env changed outside Studio. Reload it before saving.',
+          '.env بیرون از Studio تغییر کرده است. پیش از ذخیره دوباره بارگذاری‌اش کنید.',
+        );
+        _messageIsError = true;
       });
       return;
     }
     setState(() {
       _saving = true;
       _message = null;
+      _messageIsError = false;
     });
     final target = _envFile;
     try {
@@ -312,7 +441,8 @@ class _AdsProjectPageState extends State<_AdsProjectPage> {
         };
         _reportedDirty = false;
         _saving = false;
-        _message = 'Saved .env';
+        _message = _copy('.env saved.', '.env ذخیره شد.');
+        _messageIsError = false;
       });
       widget.onDirtyChanged(false);
     } on Object catch (error) {
@@ -321,8 +451,15 @@ class _AdsProjectPageState extends State<_AdsProjectPage> {
         _saving = false;
         _sourceConflict = error is _EnvFileChanged;
         _message = error is _EnvFileChanged
-            ? '.env changed outside Studio. Reload it before saving.'
-            : 'Could not save .env: $error';
+            ? _copy(
+                '.env changed outside Studio. Reload it before saving.',
+                '.env بیرون از Studio تغییر کرده است. پیش از ذخیره دوباره بارگذاری‌اش کنید.',
+              )
+            : _copy(
+                'Could not save .env: $error',
+                'ذخیرهٔ .env ممکن نشد: $error',
+              );
+        _messageIsError = true;
       });
     }
   }
@@ -376,7 +513,13 @@ class _AdsProjectPageState extends State<_AdsProjectPage> {
     _controllers['ADMOB_BANNER_$suffix']!.text = ids.banner;
     _controllers['ADMOB_INTERSTITIAL_$suffix']!.text = ids.interstitial;
     _controllers['ADMOB_REWARDED_$suffix']!.text = ids.rewarded;
-    setState(() => _message = 'Google test IDs are ready to save.');
+    setState(() {
+      _message = _copy(
+        'Google test IDs are ready to save.',
+        'شناسه‌های آزمایشی گوگل آمادهٔ ذخیره هستند.',
+      );
+      _messageIsError = false;
+    });
     _reportChanges();
   }
 
@@ -398,30 +541,49 @@ class _AdsProjectPageState extends State<_AdsProjectPage> {
           ),
         ),
         const SizedBox(height: 14),
-        for (final field in fields) ...[
-          context.zarvanUi.textField(
-            key: Key('ads-setting-${field.key}'),
-            controller: _controllers[field.key],
-            hintText: '',
-            labelText: field.label,
-            onChanged: (_) {
-              setState(() {});
-              _reportChanges();
-            },
-          ),
-          const SizedBox(height: 12),
-        ],
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final columns = constraints.maxWidth >= 640 ? 2 : 1;
+            const spacing = 12.0;
+            final fieldWidth = columns == 1
+                ? constraints.maxWidth
+                : (constraints.maxWidth - spacing) / 2;
+            return Wrap(
+              spacing: spacing,
+              runSpacing: spacing,
+              children: [
+                for (final field in fields)
+                  SizedBox(
+                    width: fieldWidth,
+                    child: context.zarvanUi.textField(
+                      key: Key('ads-setting-${field.key}'),
+                      controller: _controllers[field.key],
+                      hintText: '',
+                      labelText: field.labelFor(_isRtl),
+                      onChanged: (_) {
+                        setState(() {});
+                        _reportChanges();
+                      },
+                    ),
+                  ),
+              ],
+            );
+          },
+        ),
       ],
     ),
   );
 
   @override
   Widget build(BuildContext context) {
-    final tapsellConfigured = _controllers['TAPSELL_KEY']!.text
-        .trim()
-        .isNotEmpty;
-    final hasError =
-        _sourceConflict || (_message?.startsWith('Could not') ?? false);
+    final tapsellConfigured = _tapsellConfigured;
+    final hasError = _sourceConflict || _loadingFailed || _messageIsError;
+    final statusMessage = _loadingFailed
+        ? _copy(
+            'Could not read the project Ads settings: ${_loadFailure ?? ''}',
+            'خواندن تنظیمات تبلیغات پروژه ممکن نشد: ${_loadFailure ?? ''}',
+          )
+        : _message;
     return Align(
       alignment: Alignment.topCenter,
       child: ConstrainedBox(
@@ -442,11 +604,14 @@ class _AdsProjectPageState extends State<_AdsProjectPage> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Ads',
+                        _copy('Ads', 'تبلیغات'),
                         style: Theme.of(context).textTheme.headlineSmall,
                       ),
                       Text(
-                        'Project settings provided by zarvan_ads_studio',
+                        _copy(
+                          'Project settings provided by zarvan_ads_studio',
+                          'تنظیمات پروژه از پکیج zarvan_ads_studio',
+                        ),
                         style: Theme.of(context).textTheme.bodySmall?.copyWith(
                           color: Theme.of(context).colorScheme.onSurfaceVariant,
                         ),
@@ -459,7 +624,9 @@ class _AdsProjectPageState extends State<_AdsProjectPage> {
                   child: context.zarvanUi.button(
                     variant: ZarvanActionVariant.primary,
                     icon: _saving ? null : Icons.save_outlined,
-                    onPressed: _saving || _loadingFailed ? null : _save,
+                    onPressed: _saving || _loadingFailed || !_hasChanges
+                        ? null
+                        : _save,
                     child: _saving
                         ? Row(
                             mainAxisSize: MainAxisSize.min,
@@ -471,10 +638,10 @@ class _AdsProjectPageState extends State<_AdsProjectPage> {
                                 ),
                               ),
                               const SizedBox(width: 8),
-                              const Text('Saving…'),
+                              Text(_copy('Saving…', 'در حال ذخیره…')),
                             ],
                           )
-                        : const Text('Save .env'),
+                        : Text(_copy('Save .env', 'ذخیرهٔ .env')),
                   ),
                 ),
               ],
@@ -494,33 +661,55 @@ class _AdsProjectPageState extends State<_AdsProjectPage> {
                       if (!_adsDependencyDeclared)
                         _SetupNote(
                           icon: Icons.extension_outlined,
-                          text:
-                              'Add zarvan_ads to pubspec.yaml and run Get Packages to enable the Ads runtime integration.',
+                          text: _copy(
+                            'Add zarvan_ads to pubspec.yaml and run Get Packages to enable the Ads runtime integration.',
+                            'برای فعال‌کردن تبلیغات، zarvan_ads را به pubspec.yaml اضافه کنید و دریافت پکیج‌ها را اجرا کنید.',
+                          ),
                         ),
                       if (!_adsDependencyDeclared && !_envAssetDeclared)
                         const SizedBox(height: 10),
                       if (!_envAssetDeclared)
-                        const _SetupNote(
+                        _SetupNote(
                           icon: Icons.description_outlined,
-                          text:
-                              'List .env under flutter.assets so the game can load these settings.',
+                          text: _copy(
+                            'List .env under flutter.assets so the game can load these settings.',
+                            'برای بارگذاری این تنظیمات در بازی، .env را زیر flutter.assets فهرست کنید.',
+                          ),
                         ),
                       const SizedBox(height: 10),
                       Wrap(
                         spacing: 8,
                         runSpacing: 8,
                         children: [
+                          if (!_adsDependencyDeclared)
+                            context.zarvanUi.button(
+                              variant: ZarvanActionVariant.primary,
+                              icon: Icons.download_outlined,
+                              onPressed: () => widget.openTerminalCommand(
+                                'flutter pub add zarvan_ads',
+                              ),
+                              child: Text(
+                                _copy(
+                                  'Prepare install command',
+                                  'آماده‌کردن فرمان نصب',
+                                ),
+                              ),
+                            ),
                           context.zarvanUi.button(
                             variant: ZarvanActionVariant.quiet,
                             onPressed: () =>
                                 widget.openDocument('pubspec.yaml'),
-                            child: const Text('Open pubspec'),
+                            child: Text(
+                              _copy('Open pubspec', 'باز کردن pubspec'),
+                            ),
                           ),
-                          if (!_adsDependencyDeclared)
+                          if (!_adsDependencyDeclared || !_envAssetDeclared)
                             context.zarvanUi.button(
                               variant: ZarvanActionVariant.quiet,
                               onPressed: _refreshProjectSetup,
-                              child: const Text('Refresh status'),
+                              child: Text(
+                                _copy('Refresh status', 'تازه‌سازی وضعیت'),
+                              ),
                             ),
                         ],
                       ),
@@ -529,7 +718,7 @@ class _AdsProjectPageState extends State<_AdsProjectPage> {
                 ),
               ),
             ],
-            if (_message != null) ...[
+            if (statusMessage != null) ...[
               const SizedBox(height: 12),
               Wrap(
                 spacing: 10,
@@ -539,7 +728,7 @@ class _AdsProjectPageState extends State<_AdsProjectPage> {
                   KeyedSubtree(
                     key: const Key('ads-settings-status'),
                     child: context.zarvanUi.badge(
-                      label: _message!,
+                      label: statusMessage,
                       tone: hasError
                           ? ZarvanStatusTone.danger
                           : ZarvanStatusTone.success,
@@ -551,7 +740,9 @@ class _AdsProjectPageState extends State<_AdsProjectPage> {
                       variant: ZarvanActionVariant.primary,
                       icon: Icons.refresh,
                       onPressed: _saving ? null : _reloadEnv,
-                      child: const Text('Reload .env'),
+                      child: Text(
+                        _copy('Reload .env', 'بارگذاری دوبارهٔ .env'),
+                      ),
                     ),
                 ],
               ),
@@ -559,11 +750,14 @@ class _AdsProjectPageState extends State<_AdsProjectPage> {
             const SizedBox(height: 14),
             _section(
               'AdMob',
-              'Empty unit IDs use Google sample ads at runtime. You can fill test IDs below before adding live units.',
+              _copy(
+                'Empty unit IDs use Google sample ads at runtime. You can fill test IDs below before adding live units.',
+                'شناسه‌های خالی در زمان اجرا از تبلیغات نمونهٔ گوگل استفاده می‌کنند. پیش از شناسه‌های واقعی، می‌توانید شناسه‌های آزمایشی را وارد کنید.',
+              ),
               _admobFields,
             ),
             Align(
-              alignment: Alignment.centerRight,
+              alignment: AlignmentDirectional.centerEnd,
               child: Wrap(
                 spacing: 8,
                 children: [
@@ -571,13 +765,15 @@ class _AdsProjectPageState extends State<_AdsProjectPage> {
                     variant: ZarvanActionVariant.quiet,
                     icon: Icons.android,
                     onPressed: () => _useAdMobTestIds(ios: false),
-                    child: const Text('Android test IDs'),
+                    child: Text(
+                      _copy('Android test IDs', 'شناسه‌های آزمایشی اندروید'),
+                    ),
                   ),
                   context.zarvanUi.button(
                     variant: ZarvanActionVariant.quiet,
                     icon: Icons.phone_iphone_outlined,
                     onPressed: () => _useAdMobTestIds(ios: true),
-                    child: const Text('iOS test IDs'),
+                    child: Text(_copy('iOS test IDs', 'شناسه‌های آزمایشی iOS')),
                   ),
                 ],
               ),
@@ -585,13 +781,22 @@ class _AdsProjectPageState extends State<_AdsProjectPage> {
             _section(
               'Tapsell',
               tapsellConfigured
-                  ? 'Tapsell is configured. Keep the app key and zones aligned with the provider dashboard.'
-                  : 'Add the app key and zone IDs to enable Tapsell. Empty values leave it unconfigured.',
+                  ? _copy(
+                      'Tapsell is configured. Keep the app key and zones aligned with the provider dashboard.',
+                      'تپسل کامل تنظیم شده است. کلید و جایگاه‌ها را با پنل ارائه‌دهنده هماهنگ نگه دارید.',
+                    )
+                  : _copy(
+                      'Add the app key and zone IDs to enable Tapsell. Empty values leave it unconfigured.',
+                      'برای فعال‌کردن تپسل، کلید اپ و شناسهٔ همهٔ جایگاه‌ها را وارد کنید.',
+                    ),
               _tapsellFields,
             ),
             const SizedBox(height: 12),
             Text(
-              'Settings are written to .env. Keep .env listed as a Flutter asset, then rebuild or restart the game for its bundled configuration to refresh.',
+              _copy(
+                'Settings are written to .env. Keep .env listed as a Flutter asset, then rebuild or restart the game for its bundled configuration to refresh.',
+                'تنظیمات در .env ذخیره می‌شوند. .env را در دارایی‌های Flutter نگه دارید و برای بارگذاری تنظیمات، بازی را دوباره بسازید یا اجرا کنید.',
+              ),
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
                 color: Theme.of(context).colorScheme.onSurfaceVariant,
               ),
@@ -621,10 +826,13 @@ class _SetupNote extends StatelessWidget {
 }
 
 class _EnvFieldDefinition {
-  const _EnvFieldDefinition(this.key, this.label);
+  const _EnvFieldDefinition(this.key, this.label, this.labelFa);
 
   final String key;
   final String label;
+  final String labelFa;
+
+  String labelFor(bool isRtl) => isRtl ? labelFa : label;
 }
 
 class _EnvFileChanged implements Exception {

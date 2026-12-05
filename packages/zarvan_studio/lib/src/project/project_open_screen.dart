@@ -213,11 +213,13 @@ class _ProjectOpenScreenState extends State<ProjectOpenScreen> {
       required String template,
       required String outputDirectory,
       required String organization,
+      required CreateProjectCancellation cancellation,
     }) => runCreateProject(
       name: name,
       template: template,
       outputDirectory: outputDirectory,
       organization: organization,
+      cancellation: cancellation,
       executable: toolPaths.zarvanCli ?? 'zarvan',
       environment: toolPaths.processEnvironment,
       onOutput: (chunk) {
@@ -241,6 +243,7 @@ class _ProjectOpenScreenState extends State<ProjectOpenScreen> {
                 required template,
                 required outputDirectory,
                 required organization,
+                required CreateProjectCancellation cancellation,
               }) => widget.createProject != null
               ? widget.createProject!(
                   name: name,
@@ -252,6 +255,7 @@ class _ProjectOpenScreenState extends State<ProjectOpenScreen> {
                   template: template,
                   outputDirectory: outputDirectory,
                   organization: organization,
+                  cancellation: cancellation,
                 ),
           initialDirectory: _defaultProjectDirectory,
           progressOutput: widget.createProject == null ? progress : null,
@@ -824,6 +828,7 @@ class _CreateProjectDialog extends StatefulWidget {
     required String template,
     required String outputDirectory,
     required String organization,
+    required CreateProjectCancellation cancellation,
   })
   createProject;
 
@@ -851,6 +856,9 @@ class _CreateProjectDialogState extends State<_CreateProjectDialog> {
   String _template = 'default_game';
   String? _error;
   bool _creating = false;
+  bool _cancelling = false;
+  bool _cancelledError = false;
+  CreateProjectCancellation? _cancellation;
   bool _cliMissing = false;
   bool _installCommandCopied = false;
 
@@ -880,6 +888,12 @@ class _CreateProjectDialogState extends State<_CreateProjectDialog> {
     final directory = await getDirectoryPath();
     if (!mounted || directory == null) return;
     setState(() => _directory.text = directory);
+  }
+
+  void _cancelCreation() {
+    if (_cancelling) return;
+    setState(() => _cancelling = true);
+    _cancellation?.cancel();
   }
 
   Future<void> _create() async {
@@ -935,10 +949,14 @@ class _CreateProjectDialogState extends State<_CreateProjectDialog> {
     widget.progressOutput?.value = '';
     setState(() {
       _creating = true;
+      _cancelling = false;
+      _cancelledError = false;
       _error = null;
       _cliMissing = false;
       _installCommandCopied = false;
     });
+    final cancellation = CreateProjectCancellation();
+    _cancellation = cancellation;
     late final CreateProjectResult result;
     try {
       result = await widget.createProject(
@@ -946,11 +964,14 @@ class _CreateProjectDialogState extends State<_CreateProjectDialog> {
         template: _template,
         outputDirectory: outputDirectory,
         organization: organization,
+        cancellation: cancellation,
       );
     } on Object catch (error) {
       if (!mounted) return;
       setState(() {
         _creating = false;
+        _cancelling = false;
+        _cancellation = null;
         _error = StudioStrings.t('project_open_screen.creation_error', {
           'error': error,
         });
@@ -958,6 +979,18 @@ class _CreateProjectDialogState extends State<_CreateProjectDialog> {
       return;
     }
     if (!mounted) return;
+    _cancellation = null;
+    if (result.cancelled) {
+      setState(() {
+        _creating = false;
+        _cancelling = false;
+        _cancelledError = true;
+        _error = StudioStrings.t('project_open_screen.create_cancelled', {
+          'path': projectDirectory,
+        });
+      });
+      return;
+    }
     if (result.succeeded) {
       setState(() => _creating = false);
       await WidgetsBinding.instance.endOfFrame;
@@ -967,6 +1000,8 @@ class _CreateProjectDialogState extends State<_CreateProjectDialog> {
     }
     setState(() {
       _creating = false;
+      _cancelling = false;
+      _cancelledError = false;
       _cliMissing = result.cliNotFound;
       _error = result.output.isEmpty
           ? StudioStrings.t('project_open_screen.create_failed')
@@ -1188,7 +1223,9 @@ class _CreateProjectDialogState extends State<_CreateProjectDialog> {
                           _error!,
                           key: const Key('create-project-error'),
                           style: TextStyle(
-                            color: Theme.of(context).colorScheme.error,
+                            color: _cancelledError
+                                ? Theme.of(context).colorScheme.onSurfaceVariant
+                                : Theme.of(context).colorScheme.error,
                           ),
                         ),
                       ),
@@ -1243,20 +1280,22 @@ class _CreateProjectDialogState extends State<_CreateProjectDialog> {
                         ],
                       ),
                     ],
-                    const SizedBox(height: 8),
-                    Align(
-                      alignment: AlignmentDirectional.centerStart,
-                      child: ui.button(
-                        variant: ZarvanActionVariant.secondary,
-                        icon: Icons.settings_outlined,
-                        onPressed: widget.onOpenToolSettings,
-                        child: Text(
-                          StudioStrings.t(
-                            'project_open_screen.configure_tool_paths',
+                    if (!_cancelledError) ...[
+                      const SizedBox(height: 8),
+                      Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: ui.button(
+                          variant: ZarvanActionVariant.secondary,
+                          icon: Icons.settings_outlined,
+                          onPressed: widget.onOpenToolSettings,
+                          child: Text(
+                            StudioStrings.t(
+                              'project_open_screen.configure_tool_paths',
+                            ),
                           ),
                         ),
                       ),
-                    ),
+                    ],
                   ],
                 ],
               ),
@@ -1266,8 +1305,19 @@ class _CreateProjectDialogState extends State<_CreateProjectDialog> {
         actions: [
           ui.button(
             variant: ZarvanActionVariant.quiet,
-            onPressed: _creating ? null : () => Navigator.of(context).pop(),
-            child: Text(StudioStrings.t('common.cancel')),
+            icon: _creating ? Icons.stop_circle_outlined : null,
+            onPressed: _creating
+                ? (_cancelling ? null : _cancelCreation)
+                : () => Navigator.of(context).pop(),
+            child: Text(
+              _creating
+                  ? _cancelling
+                        ? StudioStrings.t(
+                            'project_open_screen.stopping_creation',
+                          )
+                        : StudioStrings.t('project_open_screen.cancel_creation')
+                  : StudioStrings.t('common.cancel'),
+            ),
           ),
           KeyedSubtree(
             key: const Key('confirm-create-project'),
@@ -1284,7 +1334,13 @@ class _CreateProjectDialogState extends State<_CreateProjectDialog> {
                           child: CircularProgressIndicator(strokeWidth: 2),
                         ),
                         const SizedBox(width: 8),
-                        Text(StudioStrings.t('project_open_screen.creating')),
+                        Text(
+                          _cancelling
+                              ? StudioStrings.t(
+                                  'project_open_screen.stopping_creation',
+                                )
+                              : StudioStrings.t('project_open_screen.creating'),
+                        ),
                       ],
                     )
                   : Text(StudioStrings.t('project_open_screen.create')),

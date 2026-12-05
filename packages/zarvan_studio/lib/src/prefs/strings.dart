@@ -325,6 +325,10 @@ class StudioStrings {
     'project_open_screen.invalid_directory':
         'Choose an existing folder where the new project can be created.',
     'project_open_screen.create_failed': 'Project creation failed.',
+    'project_open_screen.cancel_creation': 'Stop creation',
+    'project_open_screen.stopping_creation': 'Stopping…',
+    'project_open_screen.create_cancelled':
+        'Creation stopped. Files already created were kept at "{path}". Remove that folder before retrying.',
     'project_open_screen.recent': 'Recent projects',
     'project_open_screen.home': 'Home',
     'project_open_screen.projects': 'Projects',

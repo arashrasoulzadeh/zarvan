@@ -146,7 +146,9 @@ information architecture; use that work to refine the follow-up items below.
    searches a project FVM SDK, `FLUTTER_ROOT`, common install folders, and Flutter
    `bin` entries in `PATH`. Native folder-picker
    callbacks are safe if their screen closes, command output is decoded as UTF-8,
-   and unexpected generator errors return to the dialog. macOS, Windows, and Linux
+   unexpected generator errors return to the dialog, and a running generation can
+   be stopped while preserving its partial files for review or cleanup. macOS,
+   Windows, and Linux
    release scripts now bundle a self-contained ZARVAN CLI with its starter
    templates; the standalone app discovers it for creation and terminal commands.
    CLI discovery, launch, and timeout guidance now follows the active language

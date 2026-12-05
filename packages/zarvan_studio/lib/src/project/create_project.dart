@@ -18,14 +18,29 @@ class CreateProjectResult {
   final int exitCode;
   final String output;
   final bool cliNotFound;
+  final bool cancelled;
 
   const CreateProjectResult(
     this.exitCode,
     this.output, {
     this.cliNotFound = false,
+    this.cancelled = false,
   });
 
   bool get succeeded => exitCode == 0;
+}
+
+/// A cooperative stop signal for project-generation processes.
+class CreateProjectCancellation {
+  final Completer<void> _cancelled = Completer<void>();
+
+  bool get isCancelled => _cancelled.isCompleted;
+
+  Future<void> get whenCancelled => _cancelled.future;
+
+  void cancel() {
+    if (!_cancelled.isCompleted) _cancelled.complete();
+  }
 }
 
 /// Calls the same `zarvan create` command used by terminal workflows, keeping
@@ -37,6 +52,7 @@ Future<CreateProjectResult> runCreateProject({
   required String outputDirectory,
   String organization = 'com.example',
   String executable = 'zarvan',
+  CreateProjectCancellation? cancellation,
   Map<String, String>? environment,
   void Function(String chunk)? onOutput,
   Duration timeout = const Duration(minutes: 15),
@@ -57,6 +73,9 @@ Future<CreateProjectResult> runCreateProject({
       : [_invocationFor(executable)];
   final failures = <String>[];
   for (final candidate in candidates) {
+    if (cancellation?.isCancelled ?? false) {
+      return CreateProjectResult(-1, '', cancelled: true);
+    }
     final Process process;
     try {
       process = await Process.start(
@@ -85,7 +104,28 @@ Future<CreateProjectResult> runCreateProject({
           .listen(appendOutput),
     ];
     try {
-      final code = await process.exitCode.timeout(timeout);
+      final exitCode = process.exitCode;
+      final code = cancellation == null
+          ? await exitCode.timeout(timeout)
+          : await Future.any<int?>([
+              exitCode.timeout(timeout).then<int?>((code) => code),
+              cancellation.whenCancelled.then<int?>((_) => null),
+            ]);
+      if (code == null) {
+        process.kill();
+        try {
+          await exitCode.timeout(const Duration(seconds: 5));
+          await Future.wait([
+            for (final stream in streams)
+              stream.asFuture<void>().catchError((_) {}),
+          ]);
+        } on TimeoutException {
+          for (final stream in streams) {
+            await stream.cancel();
+          }
+        }
+        return CreateProjectResult(-1, output.toString(), cancelled: true);
+      }
       await Future.wait([
         for (final stream in streams)
           stream.asFuture<void>().catchError((_) {}),

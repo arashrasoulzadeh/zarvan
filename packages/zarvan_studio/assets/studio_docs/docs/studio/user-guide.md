@@ -140,7 +140,9 @@ and pickups, turn-based strategy, or an idle game. Studio stops before invoking
 the generator if a file or folder with the project name already exists in the
 selected parent directory. While the CLI runs, the dialog streams its latest
 output so long project creation does not look idle. The dialog keeps the latest
-8 KB visible and still shows the full output when creation fails. Set
+8 KB visible and still shows the full output when creation fails. Stop can cancel
+the generator; Studio preserves files already written and reports the partial
+project folder so you can remove it before retrying with the same name. Set
 **Organization / bundle ID** to the reverse-domain identifier for your game
 (for example, `com.example`); Studio passes it to `zarvan create --org` for
 mobile package identifiers.

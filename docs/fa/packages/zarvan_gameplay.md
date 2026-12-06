@@ -13,7 +13,7 @@ description: "کتابخانه‌های ویژگی برای گیم‌پلی پل
 | استراتژی | `package:zarvan_gameplay/strategy.dart` | [استراتژی](../gameplay/strategy.md) |
 | بازی Idle | `package:zarvan_gameplay/idle.dart` | [Idle](../gameplay/idle.md) |
 | آزمون | `package:zarvan_gameplay/quiz.dart` | [آزمون](../gameplay/quiz.md) |
-| معمای کارخانه | `package:zarvan_gameplay/factory_puzzle.dart` | سیستم‌های مسیریابی نوار نقاله و مونتاژ ربات |
+| معمای کارخانه | `package:zarvan_gameplay/factory_puzzle.dart` | [نوار نقاله، اختلال، موج سرعت و مونتاژ ربات](../gameplay/factory-puzzle.md) |
 | دستاوردها | `package:zarvan_gameplay/achievements.dart` | [دستاوردها](../gameplay/achievements.md) |
 
 این بسته در حال حاضر برای صفحه‌ها و سازگارکننده‌های ویژهٔ ژانر از Flutter استفاده می‌کند. API مؤلفه‌ها، نشست‌ها و قوانین بازی در کتابخانه‌های جداگانهٔ ویژگی سازمان‌دهی شده‌اند.

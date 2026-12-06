@@ -3,7 +3,8 @@
 ## Unreleased
 
 - Added serializable factory-puzzle routing, part spawning, robot recipe
-  assembly, wave scoring, and typed gameplay events.
+  assembly, wave scoring, timed glitches, seeded glitch scheduling, surge
+  bonuses, repair actions, between-wave upgrades, and typed gameplay events.
 - Added gameplay systems and UI features for platformer, strategy, idle, quiz,
   and achievement games.
 

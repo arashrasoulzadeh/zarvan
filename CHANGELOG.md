@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Expanded `zarvan_gameplay` factory puzzles with timed glitches, seeded glitch
+  scheduling, repair actions, surge windows, belt speed effects, scrap bonuses,
+  between-wave upgrades, focused behavior tests, and an English/Persian
+  gameplay guide.
+
 - Added the `zarvan_gameplay/factory_puzzle.dart` feature library with
   serializable conveyor nodes, route switches, timed part spawning, robot
   recipes, wave scoring state, typed events, and ordered routing/assembly

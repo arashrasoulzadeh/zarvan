@@ -67,6 +67,7 @@ sections:
       - { path: gameplay/strategy.md, en: Gameplay · Strategy, fa: گیم‌پلی · استراتژی }
       - { path: gameplay/idle.md, en: Gameplay · Idle, fa: گیم‌پلی · Idle }
       - { path: gameplay/quiz.md, en: Gameplay · Quiz, fa: گیم‌پلی · آزمون }
+      - { path: gameplay/factory-puzzle.md, en: Gameplay · Factory puzzle, fa: گیم‌پلی · معمای کارخانه }
       - { path: gameplay/achievements.md, en: Gameplay · Achievements, fa: گیم‌پلی · دستاوردها }
       - { path: packages/zarvan_tools.md, en: zarvan_tools, fa: zarvan_tools }
       - { path: tools/api.md, en: Tools · API, fa: ابزارها · API }

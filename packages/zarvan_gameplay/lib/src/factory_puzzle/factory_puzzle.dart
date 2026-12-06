@@ -1,5 +1,4 @@
 import 'package:zarvan_core/zarvan_core.dart';
-import 'package:zarvan_core/schemas.dart';
 
 /// Runtime role of a node in a directed factory track graph.
 enum FactoryNodeKind {
@@ -20,6 +19,95 @@ enum FactoryNodeKind {
 
   /// Sink that safely consumes unwanted parts.
   reject,
+}
+
+/// Temporary fault applied to a track node or assembly station.
+enum FactoryGlitchKind {
+  /// Stops parts while they occupy the affected conveyor node.
+  jammedRoller,
+
+  /// Drains efficiency faster while the affected node remains unsafe.
+  sparkingWire,
+
+  /// Pauses assembly at the affected station until repaired.
+  overheatedBot,
+}
+
+/// Between-wave workshop upgrade that improves one part of factory operation.
+enum FactoryUpgradeKind { glitchTolerance, switchSnapSpeed, surgeBonus }
+
+/// Balances one named upgrade's escalating cost and per-level effect.
+class FactoryUpgradeDefinition {
+  /// Creates an immutable data definition for [kind].
+  const FactoryUpgradeDefinition({
+    required this.kind,
+    required this.baseCost,
+    required this.effectPerLevel,
+  });
+
+  /// Upgrade affected by this definition.
+  final FactoryUpgradeKind kind;
+
+  /// Scrap cost at level zero; each later level costs twice as much.
+  final int baseCost;
+
+  /// Relative effect per purchased level, interpreted by the purchase helper.
+  final double effectPerLevel;
+
+  /// Converts the upgrade definition to plain content data.
+  Map<String, Object> toJson() => {
+    'kind': kind.name,
+    'baseCost': baseCost,
+    'effectPerLevel': effectPerLevel,
+  };
+}
+
+/// Built-in upgrade balance shared by factory-puzzle games.
+const factoryUpgradeDefinitions =
+    <FactoryUpgradeKind, FactoryUpgradeDefinition>{
+      FactoryUpgradeKind.glitchTolerance: FactoryUpgradeDefinition(
+        kind: FactoryUpgradeKind.glitchTolerance,
+        baseCost: 30,
+        effectPerLevel: 0.15,
+      ),
+      FactoryUpgradeKind.switchSnapSpeed: FactoryUpgradeDefinition(
+        kind: FactoryUpgradeKind.switchSnapSpeed,
+        baseCost: 25,
+        effectPerLevel: 0.2,
+      ),
+      FactoryUpgradeKind.surgeBonus: FactoryUpgradeDefinition(
+        kind: FactoryUpgradeKind.surgeBonus,
+        baseCost: 40,
+        effectPerLevel: 5,
+      ),
+    };
+
+/// Persistent scrap balance and purchased upgrade levels between waves.
+class FactoryUpgradeProgression {
+  /// Creates progression state for a player's workshop save.
+  FactoryUpgradeProgression({this.scrapBalance = 0, Map<String, int>? levels})
+    : levels = levels ?? <String, int>{};
+
+  /// Scrap available for upgrades.
+  int scrapBalance;
+
+  /// Purchased levels keyed by [FactoryUpgradeKind.name].
+  final Map<String, int> levels;
+
+  /// Converts the wallet and upgrade levels to world snapshot data.
+  Map<String, dynamic> toJson() => {
+    'scrapBalance': scrapBalance,
+    'levels': levels,
+  };
+
+  /// Restores persistent progression from level or world JSON.
+  factory FactoryUpgradeProgression.fromJson(Map<String, dynamic> json) =>
+      FactoryUpgradeProgression(
+        scrapBalance: json['scrapBalance'] as int? ?? 0,
+        levels: ((json['levels'] as Map?) ?? const {}).map(
+          (key, value) => MapEntry(key as String, value as int),
+        ),
+      );
 }
 
 extension on FactoryNodeKind {
@@ -312,6 +400,161 @@ class FactoryWaveState {
       );
 }
 
+/// A timed fault attached to the node or station that the player can repair.
+class FactoryGlitch {
+  /// Creates a glitch whose timer and drain are advanced by [FactoryGlitchSystem].
+  FactoryGlitch({
+    required this.kind,
+    required this.remainingSeconds,
+    this.efficiencyDrainPerSecond = 0,
+  });
+
+  /// Fault behavior used by routing and assembly.
+  final FactoryGlitchKind kind;
+
+  /// Seconds left before the unresolved fault expires.
+  double remainingSeconds;
+
+  /// Efficiency points removed per simulated second while active.
+  final double efficiencyDrainPerSecond;
+
+  /// Converts the active fault into world snapshot data.
+  Map<String, dynamic> toJson() => {
+    'kind': kind.name,
+    'remainingSeconds': remainingSeconds,
+    'efficiencyDrainPerSecond': efficiencyDrainPerSecond,
+  };
+
+  /// Restores an active fault from world or level JSON.
+  factory FactoryGlitch.fromJson(Map<String, dynamic> json) => FactoryGlitch(
+    kind: FactoryGlitchKind.values.byName(json['kind'] as String),
+    remainingSeconds: (json['remainingSeconds'] as num).toDouble(),
+    efficiencyDrainPerSecond:
+        (json['efficiencyDrainPerSecond'] as num?)?.toDouble() ?? 0,
+  );
+}
+
+/// Schedules seeded glitches across eligible track-node IDs.
+class FactoryGlitchDirector {
+  /// Creates a director that tries to spawn one glitch after each cooldown.
+  FactoryGlitchDirector({
+    required this.eligibleNodeIds,
+    this.maxConcurrent = 1,
+    this.cooldownSeconds = 12,
+    this.glitchDurationSeconds = 8,
+    this.efficiencyDrainPerSecond = 2,
+    this.elapsedSeconds = 0,
+    this.active = true,
+  });
+
+  /// Node IDs that may receive a dynamically scheduled glitch.
+  final List<String> eligibleNodeIds;
+
+  /// Upper bound on simultaneously active glitches in this world.
+  final int maxConcurrent;
+
+  /// Simulated time between spawn attempts.
+  final double cooldownSeconds;
+
+  /// Lifetime assigned to a newly spawned glitch.
+  final double glitchDurationSeconds;
+
+  /// Efficiency drain applied to each generated glitch.
+  final double efficiencyDrainPerSecond;
+
+  /// Simulated time accumulated toward the next attempt.
+  double elapsedSeconds;
+
+  /// Whether this director continues to schedule glitches.
+  bool active;
+
+  /// Converts scheduler state to JSON for deterministic save and replay.
+  Map<String, dynamic> toJson() => {
+    'eligibleNodeIds': eligibleNodeIds,
+    'maxConcurrent': maxConcurrent,
+    'cooldownSeconds': cooldownSeconds,
+    'glitchDurationSeconds': glitchDurationSeconds,
+    'efficiencyDrainPerSecond': efficiencyDrainPerSecond,
+    'elapsedSeconds': elapsedSeconds,
+    'active': active,
+  };
+
+  /// Restores a scheduler from level or world JSON.
+  factory FactoryGlitchDirector.fromJson(Map<String, dynamic> json) =>
+      FactoryGlitchDirector(
+        eligibleNodeIds: (json['eligibleNodeIds'] as List).cast<String>(),
+        maxConcurrent: json['maxConcurrent'] as int? ?? 1,
+        cooldownSeconds: (json['cooldownSeconds'] as num?)?.toDouble() ?? 12,
+        glitchDurationSeconds:
+            (json['glitchDurationSeconds'] as num?)?.toDouble() ?? 8,
+        efficiencyDrainPerSecond:
+            (json['efficiencyDrainPerSecond'] as num?)?.toDouble() ?? 2,
+        elapsedSeconds: (json['elapsedSeconds'] as num?)?.toDouble() ?? 0,
+        active: json['active'] as bool? ?? true,
+      );
+}
+
+/// Runs a recurring temporary speed and reward bonus during a wave.
+class FactorySurgeDirector {
+  /// Creates a repeating surge schedule; the first surge starts after [intervalSeconds].
+  FactorySurgeDirector({
+    this.intervalSeconds = 20,
+    this.durationSeconds = 6,
+    this.speedMultiplier = 1.5,
+    this.scrapBonusPerBot = 5,
+    double? secondsUntilSurge,
+    this.remainingSeconds = 0,
+    this.active = true,
+  }) : secondsUntilSurge = secondsUntilSurge ?? intervalSeconds;
+
+  /// Quiet time between the end of one surge and the next surge.
+  final double intervalSeconds;
+
+  /// Simulated lifetime of each surge.
+  final double durationSeconds;
+
+  /// Belt movement multiplier while the surge is active.
+  final double speedMultiplier;
+
+  /// Additional scrap paid for each robot completed during a surge.
+  final int scrapBonusPerBot;
+
+  /// Simulated time until the next surge begins.
+  double secondsUntilSurge;
+
+  /// Simulated time remaining in the current surge.
+  double remainingSeconds;
+
+  /// Whether future and current surges are enabled.
+  bool active;
+
+  /// Whether parts and stations currently receive surge effects.
+  bool get isSurging => remainingSeconds > 0;
+
+  /// Converts the surge schedule to JSON for world snapshots.
+  Map<String, dynamic> toJson() => {
+    'intervalSeconds': intervalSeconds,
+    'durationSeconds': durationSeconds,
+    'speedMultiplier': speedMultiplier,
+    'scrapBonusPerBot': scrapBonusPerBot,
+    'secondsUntilSurge': secondsUntilSurge,
+    'remainingSeconds': remainingSeconds,
+    'active': active,
+  };
+
+  /// Restores surge state from level or world JSON.
+  factory FactorySurgeDirector.fromJson(Map<String, dynamic> json) =>
+      FactorySurgeDirector(
+        intervalSeconds: (json['intervalSeconds'] as num?)?.toDouble() ?? 20,
+        durationSeconds: (json['durationSeconds'] as num?)?.toDouble() ?? 6,
+        speedMultiplier: (json['speedMultiplier'] as num?)?.toDouble() ?? 1.5,
+        scrapBonusPerBot: json['scrapBonusPerBot'] as int? ?? 5,
+        secondsUntilSurge: (json['secondsUntilSurge'] as num?)?.toDouble(),
+        remainingSeconds: (json['remainingSeconds'] as num?)?.toDouble() ?? 0,
+        active: json['active'] as bool? ?? true,
+      );
+}
+
 /// Validation schema for the serialized [FactoryTrackNode] component.
 const factoryTrackNodeSchema = ComponentSchema('factoryTrackNode', [
   FieldSchema('nodeId', FieldType.string, required: true),
@@ -408,6 +651,74 @@ const factoryWaveStateSchema = ComponentSchema('factoryWaveState', [
   FieldSchema('ended', FieldType.bool, defaultValue: false),
 ]);
 
+/// Validation schema for serialized active [FactoryGlitch] components.
+const factoryGlitchSchema = ComponentSchema('factoryGlitch', [
+  FieldSchema(
+    'kind',
+    FieldType.enumeration,
+    options: ['jammedRoller', 'sparkingWire', 'overheatedBot'],
+    required: true,
+  ),
+  FieldSchema('remainingSeconds', FieldType.double, min: 0, required: true),
+  FieldSchema(
+    'efficiencyDrainPerSecond',
+    FieldType.double,
+    min: 0,
+    defaultValue: 0,
+  ),
+]);
+
+/// Validation schema for the deterministic [FactoryGlitchDirector].
+const factoryGlitchDirectorSchema = ComponentSchema('factoryGlitchDirector', [
+  FieldSchema(
+    'eligibleNodeIds',
+    FieldType.list,
+    items: FieldSchema('nodeId', FieldType.string),
+    required: true,
+  ),
+  FieldSchema('maxConcurrent', FieldType.int, min: 0, defaultValue: 1),
+  FieldSchema('cooldownSeconds', FieldType.double, min: 0, defaultValue: 12),
+  FieldSchema(
+    'glitchDurationSeconds',
+    FieldType.double,
+    min: 0,
+    defaultValue: 8,
+  ),
+  FieldSchema(
+    'efficiencyDrainPerSecond',
+    FieldType.double,
+    min: 0,
+    defaultValue: 2,
+  ),
+  FieldSchema('elapsedSeconds', FieldType.double, min: 0, defaultValue: 0),
+  FieldSchema('active', FieldType.bool, defaultValue: true),
+]);
+
+/// Validation schema for serialized [FactorySurgeDirector] state.
+const factorySurgeDirectorSchema = ComponentSchema('factorySurgeDirector', [
+  FieldSchema('intervalSeconds', FieldType.double, min: 0, defaultValue: 20),
+  FieldSchema('durationSeconds', FieldType.double, min: 0, defaultValue: 6),
+  FieldSchema('speedMultiplier', FieldType.double, min: 0, defaultValue: 1.5),
+  FieldSchema('scrapBonusPerBot', FieldType.int, min: 0, defaultValue: 5),
+  FieldSchema('secondsUntilSurge', FieldType.double, min: 0, defaultValue: 20),
+  FieldSchema('remainingSeconds', FieldType.double, min: 0, defaultValue: 0),
+  FieldSchema('active', FieldType.bool, defaultValue: true),
+]);
+
+/// Validation schema for persistent [FactoryUpgradeProgression] state.
+const factoryUpgradeProgressionSchema = ComponentSchema(
+  'factoryUpgradeProgression',
+  [
+    FieldSchema('scrapBalance', FieldType.int, min: 0, defaultValue: 0),
+    FieldSchema(
+      'levels',
+      FieldType.object,
+      values: FieldSchema('level', FieldType.int, min: 0),
+      defaultValue: const <String, int>{},
+    ),
+  ],
+);
+
 /// Registers factory-puzzle components so level files and world snapshots can load them.
 void registerFactoryPuzzleComponents(World world) {
   world.components.register<FactoryTrackNode>(
@@ -445,6 +756,30 @@ void registerFactoryPuzzleComponents(World world) {
     (value) => value.toJson(),
     FactoryWaveState.fromJson,
     schema: factoryWaveStateSchema,
+  );
+  world.components.register<FactoryGlitch>(
+    'factoryGlitch',
+    (value) => value.toJson(),
+    FactoryGlitch.fromJson,
+    schema: factoryGlitchSchema,
+  );
+  world.components.register<FactoryGlitchDirector>(
+    'factoryGlitchDirector',
+    (value) => value.toJson(),
+    FactoryGlitchDirector.fromJson,
+    schema: factoryGlitchDirectorSchema,
+  );
+  world.components.register<FactorySurgeDirector>(
+    'factorySurgeDirector',
+    (value) => value.toJson(),
+    FactorySurgeDirector.fromJson,
+    schema: factorySurgeDirectorSchema,
+  );
+  world.components.register<FactoryUpgradeProgression>(
+    'factoryUpgradeProgression',
+    (value) => value.toJson(),
+    FactoryUpgradeProgression.fromJson,
+    schema: factoryUpgradeProgressionSchema,
   );
 }
 
@@ -575,6 +910,72 @@ class FactoryWaveEndedEvent {
   final int scrap;
 }
 
+/// Signals that a glitch director placed a fault on a track node or station.
+class FactoryGlitchSpawnedEvent {
+  /// Creates a notification for a newly active fault.
+  const FactoryGlitchSpawnedEvent(this.entity, this.kind, this.durationSeconds);
+
+  /// Entity that carries the active glitch component.
+  final EntityId entity;
+
+  /// Fault type that the game should present to the player.
+  final FactoryGlitchKind kind;
+
+  /// Initial repair time in simulated seconds.
+  final double durationSeconds;
+}
+
+/// Signals that a player repaired a fault before its timer expired.
+class FactoryGlitchResolvedEvent {
+  /// Creates a repair notification.
+  const FactoryGlitchResolvedEvent(this.entity, this.kind);
+
+  /// Repaired node or station entity.
+  final EntityId entity;
+
+  /// Fault type that was repaired.
+  final FactoryGlitchKind kind;
+}
+
+/// Signals that an unresolved glitch exhausted its timer.
+class FactoryGlitchExpiredEvent {
+  /// Creates an expiration notification.
+  const FactoryGlitchExpiredEvent(this.entity, this.kind);
+
+  /// Node or station entity where the fault expired.
+  final EntityId entity;
+
+  /// Fault type that expired.
+  final FactoryGlitchKind kind;
+}
+
+/// Signals the start or end of a temporary factory surge.
+class FactorySurgeEvent {
+  /// Creates a surge state notification.
+  const FactorySurgeEvent(this.started, this.speedMultiplier);
+
+  /// Whether the surge has started; `false` means it ended.
+  final bool started;
+
+  /// Belt speed multiplier while the surge is active.
+  final double speedMultiplier;
+}
+
+/// Signals that an upgrade level was purchased with workshop scrap.
+class FactoryUpgradePurchasedEvent {
+  /// Creates an upgrade purchase notification.
+  const FactoryUpgradePurchasedEvent(this.kind, this.level, this.scrapCost);
+
+  /// Upgrade that changed.
+  final FactoryUpgradeKind kind;
+
+  /// New purchased level.
+  final int level;
+
+  /// Scrap spent for this level.
+  final int scrapCost;
+}
+
 /// Advances switch input locks before route selection in each simulation tick.
 class FactorySwitchSystem implements System {
   /// Creates the route-switch cooldown system.
@@ -589,6 +990,119 @@ class FactorySwitchSystem implements System {
       routeSwitch.lockRemainingSeconds = (routeSwitch.lockRemainingSeconds - dt)
           .clamp(0, double.infinity)
           .toDouble();
+    }
+  }
+}
+
+/// Advances glitch timers, applies efficiency drain, and schedules new faults.
+class FactoryGlitchSystem implements System {
+  /// Creates the deterministic fault timer and director system.
+  const FactoryGlitchSystem();
+
+  @override
+  String get name => 'factoryGlitches';
+
+  @override
+  void update(World world, double dt) {
+    final wave = _firstWave(world);
+    final expired = <(EntityId, FactoryGlitchKind)>[];
+    for (final (entity, glitch) in world.query<FactoryGlitch>()) {
+      final activeSeconds = dt.clamp(0, glitch.remainingSeconds).toDouble();
+      glitch.remainingSeconds = (glitch.remainingSeconds - dt)
+          .clamp(0, double.infinity)
+          .toDouble();
+      if (wave != null && !wave.ended && activeSeconds > 0) {
+        wave.efficiency =
+            (wave.efficiency - glitch.efficiencyDrainPerSecond * activeSeconds)
+                .clamp(0, 100)
+                .toDouble();
+      }
+      if (glitch.remainingSeconds == 0) expired.add((entity, glitch.kind));
+    }
+    for (final (entity, kind) in expired) {
+      world.componentsOf<FactoryGlitch>().remove(entity);
+      world.events.emit(FactoryGlitchExpiredEvent(entity, kind));
+    }
+    _failIfNeeded(world, wave);
+
+    for (final (_, director) in world.query<FactoryGlitchDirector>()) {
+      if (!director.active || director.eligibleNodeIds.isEmpty) continue;
+      director.elapsedSeconds += dt;
+      if (director.elapsedSeconds < director.cooldownSeconds) continue;
+      director.elapsedSeconds = 0;
+      var activeCount = 0;
+      final occupied = <EntityId>{};
+      for (final (entity, _) in world.query<FactoryGlitch>()) {
+        activeCount++;
+        occupied.add(entity);
+      }
+      if (activeCount >= director.maxConcurrent || wave?.ended == true)
+        continue;
+      final eligible = <EntityId>[];
+      for (final (entity, node) in world.query<FactoryTrackNode>()) {
+        if (director.eligibleNodeIds.contains(node.nodeId) &&
+            !occupied.contains(entity)) {
+          eligible.add(entity);
+        }
+      }
+      if (eligible.isEmpty) continue;
+      final entity = eligible[world.random.nextInt(eligible.length)];
+      final kind = FactoryGlitchKind
+          .values[world.random.nextInt(FactoryGlitchKind.values.length)];
+      final duration =
+          director.glitchDurationSeconds *
+          (1 +
+              factoryUpgradeDefinitions[FactoryUpgradeKind.glitchTolerance]!
+                      .effectPerLevel *
+                  _upgradeLevel(world, FactoryUpgradeKind.glitchTolerance));
+      world.componentsOf<FactoryGlitch>().set(
+        entity,
+        FactoryGlitch(
+          kind: kind,
+          remainingSeconds: duration,
+          efficiencyDrainPerSecond: director.efficiencyDrainPerSecond,
+        ),
+      );
+      world.events.emit(FactoryGlitchSpawnedEvent(entity, kind, duration));
+    }
+  }
+}
+
+/// Starts recurring surge windows and expires their temporary effects.
+class FactorySurgeSystem implements System {
+  /// Creates the simulated-time surge scheduler.
+  const FactorySurgeSystem();
+
+  @override
+  String get name => 'factorySurges';
+
+  @override
+  void update(World world, double dt) {
+    for (final (_, surge) in world.query<FactorySurgeDirector>()) {
+      if (!surge.active) {
+        if (surge.isSurging) {
+          surge.remainingSeconds = 0;
+          world.events.emit(FactorySurgeEvent(false, surge.speedMultiplier));
+        }
+        continue;
+      }
+      if (surge.isSurging) {
+        surge.remainingSeconds = (surge.remainingSeconds - dt)
+            .clamp(0, double.infinity)
+            .toDouble();
+        if (!surge.isSurging) {
+          surge.secondsUntilSurge = surge.intervalSeconds;
+          world.events.emit(FactorySurgeEvent(false, surge.speedMultiplier));
+        }
+      } else {
+        surge.secondsUntilSurge = (surge.secondsUntilSurge - dt)
+            .clamp(0, double.infinity)
+            .toDouble();
+        if (surge.secondsUntilSurge == 0) {
+          surge.remainingSeconds = surge.durationSeconds;
+          world.events.emit(FactorySurgeEvent(true, surge.speedMultiplier));
+        }
+      }
     }
   }
 }
@@ -683,7 +1197,14 @@ class FactoryPartRoutingSystem implements System {
       }
       if (node.outgoingNodeIds.isEmpty) continue;
 
-      part.edgeProgressSeconds += dt * part.speedMultiplier;
+      final glitch = world.componentsOf<FactoryGlitch>().get(nodeEntity);
+      if (glitch?.kind == FactoryGlitchKind.jammedRoller) continue;
+
+      final surge = _firstSurge(world);
+      final surgeSpeed = surge?.isSurging == true
+          ? surge!.speedMultiplier
+          : 1.0;
+      part.edgeProgressSeconds += dt * part.speedMultiplier * surgeSpeed;
       part.selectedNextNodeId ??=
           node.outgoingNodeIds[_routeIndex(world, nodeEntity, node)];
       final destinationId = part.selectedNextNodeId!;
@@ -737,6 +1258,10 @@ class RobotAssemblySystem implements System {
     if (wave == null || wave.ended) return;
 
     for (final (stationId, station) in world.query<RobotAssemblyStation>()) {
+      if (world.componentsOf<FactoryGlitch>().get(stationId)?.kind ==
+          FactoryGlitchKind.overheatedBot) {
+        continue;
+      }
       if (!_recipeReady(station)) continue;
       station.assemblyProgressSeconds += dt;
       if (station.assemblyProgressSeconds < station.assemblySeconds) continue;
@@ -748,8 +1273,18 @@ class RobotAssemblySystem implements System {
       station.botsCompleted++;
       wave.botsAssembled++;
       wave.combo++;
-      final scrap = station.scrapPerBot * (1 + (wave.combo ~/ 3));
+      final surge = _firstSurge(world);
+      final surgeBonus = surge?.isSurging == true
+          ? surge!.scrapBonusPerBot +
+                factoryUpgradeDefinitions[FactoryUpgradeKind.surgeBonus]!
+                        .effectPerLevel
+                        .round() *
+                    _upgradeLevel(world, FactoryUpgradeKind.surgeBonus)
+          : 0;
+      final scrap = station.scrapPerBot * (1 + (wave.combo ~/ 3)) + surgeBonus;
       wave.scrap += scrap;
+      final progression = _firstUpgradeProgression(world);
+      if (progression != null) progression.scrapBalance += scrap;
       wave.efficiency = (wave.efficiency + 4).clamp(0, 100).toDouble();
       world.events.emit(
         FactoryBotAssembledEvent(
@@ -789,7 +1324,20 @@ bool flipFactoryRouteSwitch(World world, EntityId switchEntity) {
   }
   routeSwitch.routeIndex =
       (routeSwitch.routeIndex + 1) % node.outgoingNodeIds.length;
-  routeSwitch.lockRemainingSeconds = routeSwitch.lockSeconds;
+  var snapMultiplier = 1.0;
+  for (
+    var level = 0;
+    level < _upgradeLevel(world, FactoryUpgradeKind.switchSnapSpeed);
+    level++
+  ) {
+    snapMultiplier *=
+        1 -
+        factoryUpgradeDefinitions[FactoryUpgradeKind.switchSnapSpeed]!
+            .effectPerLevel;
+  }
+  routeSwitch.lockRemainingSeconds = (routeSwitch.lockSeconds * snapMultiplier)
+      .clamp(0.03, double.infinity)
+      .toDouble();
   world.events.emit(
     FactorySwitchFlippedEvent(
       switchEntity,
@@ -800,12 +1348,77 @@ bool flipFactoryRouteSwitch(World world, EntityId switchEntity) {
   return true;
 }
 
+/// Repairs a glitch immediately, restoring workshop efficiency and emitting an event.
+bool resolveFactoryGlitch(World world, EntityId glitchEntity) {
+  final glitch = world.componentsOf<FactoryGlitch>().get(glitchEntity);
+  if (glitch == null) return false;
+  world.componentsOf<FactoryGlitch>().remove(glitchEntity);
+  final wave = _firstWave(world);
+  if (wave != null && !wave.ended) {
+    wave.efficiency = (wave.efficiency + 6).clamp(0, 100).toDouble();
+  }
+  world.events.emit(FactoryGlitchResolvedEvent(glitchEntity, glitch.kind));
+  return true;
+}
+
+/// Returns the escalating scrap price for the next level of [kind].
+int factoryUpgradeCost(FactoryUpgradeKind kind, int currentLevel) {
+  final baseCost = factoryUpgradeDefinitions[kind]!.baseCost;
+  if (currentLevel >= 53) return 9007199254740991;
+  final cost = baseCost * (1 << currentLevel.clamp(0, 52).toInt());
+  return cost > 9007199254740991 ? 9007199254740991 : cost;
+}
+
+/// Purchases an upgrade only between waves and applies it to active systems.
+bool purchaseFactoryUpgrade(
+  World world,
+  EntityId progressionEntity,
+  FactoryUpgradeKind kind,
+) {
+  final progression = world.componentsOf<FactoryUpgradeProgression>().get(
+    progressionEntity,
+  );
+  if (progression == null) return false;
+  for (final (_, wave) in world.query<FactoryWaveState>()) {
+    if (!wave.ended) return false;
+  }
+
+  final currentLevel = progression.levels[kind.name] ?? 0;
+  final cost = factoryUpgradeCost(kind, currentLevel);
+  if (progression.scrapBalance < cost) return false;
+
+  progression.scrapBalance -= cost;
+  final nextLevel = currentLevel + 1;
+  progression.levels[kind.name] = nextLevel;
+  world.events.emit(FactoryUpgradePurchasedEvent(kind, nextLevel, cost));
+  return true;
+}
+
 FactoryWaveState? _firstWave(World world) {
   for (final (_, state) in world.query<FactoryWaveState>()) {
     return state;
   }
   return null;
 }
+
+FactorySurgeDirector? _firstSurge(World world) {
+  for (final (_, surge) in world.query<FactorySurgeDirector>()) {
+    return surge;
+  }
+  return null;
+}
+
+FactoryUpgradeProgression? _firstUpgradeProgression(World world) {
+  for (final (_, progression) in world.query<FactoryUpgradeProgression>()) {
+    return progression;
+  }
+  return null;
+}
+
+int _upgradeLevel(World world, FactoryUpgradeKind kind) =>
+    (_firstUpgradeProgression(world)?.levels[kind.name] ?? 0)
+        .clamp(0, 52)
+        .toInt();
 
 bool _recipeReady(RobotAssemblyStation station) => station.recipe.entries.every(
   (entry) => (station.inventory[entry.key] ?? 0) >= entry.value,

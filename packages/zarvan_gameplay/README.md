@@ -28,6 +28,8 @@ import 'package:zarvan_gameplay/factory_puzzle.dart';
 registerFactoryPuzzleComponents(world);
 final named = Level.loadInto(world, generatedLevelJson, strict: true);
 world.addSystem(const FactorySwitchSystem());
+world.addSystem(const FactoryGlitchSystem());
+world.addSystem(const FactorySurgeSystem());
 world.addSystem(const FactoryPartSpawnerSystem());
 world.addSystem(const FactoryPartRoutingSystem());
 world.addSystem(const RobotAssemblySystem());
@@ -39,12 +41,20 @@ flipFactoryRouteSwitch(world, named['switch_main']!);
 
 `FactoryTrackNode` stores stable directed node IDs, `FactoryPart` stores its
 current edge progress, and `FactoryRouteSwitch` chooses among the node's
-outgoing edges. `RobotAssemblyStation` buffers required parts and emits
-`FactoryBotAssembledEvent` after its recipe timer. `FactoryWaveState` tracks
-quota, efficiency, combo, and Scrap. A node with kind `reject` consumes parts
-through `FactoryPartRejectedEvent`; it has no station recipe.
+outgoing edges. `FactoryGlitchDirector` schedules bounded, seeded faults;
+`resolveFactoryGlitch` repairs them, restoring efficiency. Jammed rollers pause
+parts and overheated stations pause assembly. `FactorySurgeDirector` schedules
+temporary belt speed and scrap bonuses. `RobotAssemblyStation` buffers recipe
+parts and emits `FactoryBotAssembledEvent` after its recipe timer.
+`FactoryWaveState` tracks quota, efficiency, combo, and Scrap. A node with kind
+`reject` consumes parts through `FactoryPartRejectedEvent`; it has no station
+recipe. `FactoryUpgradeProgression` saves the cross-wave scrap balance and
+upgrade levels; `purchaseFactoryUpgrade` applies escalating-cost glitch
+tolerance, switch snap, and surge bonus upgrades only between waves.
 
 `FactoryPartSpawner` consumes its ordered part-kind list on simulated time.
 The first item spawns immediately; subsequent items follow `intervalSeconds`.
-All simulation uses `World.step(dt)` and `world.random`, so replaying a saved
-world preserves part, switch, and splitter state.
+All timers use `World.step(dt)` and splitters and glitch directors use
+`world.random`, so replaying a saved world preserves part, switch, glitch, and
+surge state. See the [factory puzzle gameplay guide](../../docs/gameplay/factory-puzzle.md)
+for typed events, system order, and simulation behavior.

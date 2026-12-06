@@ -333,14 +333,13 @@ class ZarvanDesktopComponents implements ZarvanUiComponents {
       Builder(
         builder: (context) {
           final palette = ZarvanDesktopPalette.of(context);
-          return Container(
-            padding: padding,
-            decoration: BoxDecoration(
-              color: palette.panel,
+          return Material(
+            color: palette.panel,
+            shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(_surfaceRadius),
-              border: Border.all(color: palette.border),
+              side: BorderSide(color: palette.border),
             ),
-            child: child,
+            child: Padding(padding: padding ?? EdgeInsets.zero, child: child),
           );
         },
       );

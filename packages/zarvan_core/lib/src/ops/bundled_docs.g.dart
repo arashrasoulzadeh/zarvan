@@ -522,7 +522,7 @@ opponent, the [custom TurnAI recipe](../examples/custom-turn-ai.md).
 
 Every built-in component and the exact JSON shape it serializes to — what you see in `World.toJson()` and what `applyPatch` / `Level.loadInto` accept. This page is generated from `zarvan_core/schemas.dart`, the same schemas the studio and `zarvan lint` validate against, so it is always current.
 
-**114 components** across 1 package. Jump to: [zarvan_core](#zarvan_core)
+**115 components** across 1 package. Jump to: [zarvan_core](#zarvan_core)
 
 ## zarvan_core
 
@@ -1231,6 +1231,13 @@ A marker: present or absent, no fields.
 | Field | Type | Notes |
 |---|---|---|
 | `colorArgb` | `int` | required |
+
+### `staticTileMapCache`
+
+| Field | Type | Notes |
+|---|---|---|
+| `chunkSizeCells` | `int` | 1 to 64; default `8` |
+| `revision` | `int` | 0 to ∞; default `0` |
 
 ### `clipShape`
 

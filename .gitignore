@@ -49,6 +49,8 @@ app.*.map.json
 # they live.
 packages/**/.dart_tool/
 packages/**/build/
+!packages/zarvan_tools/lib/src/build/
+!packages/zarvan_tools/lib/src/build/*.dart
 packages/**/.pub-cache/
 packages/**/pubspec.lock
 packages/**/coverage/

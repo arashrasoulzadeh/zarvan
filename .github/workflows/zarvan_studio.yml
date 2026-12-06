@@ -34,7 +34,6 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
-          flutter-version: 3.38.9
       - run: flutter pub get
       - run: flutter analyze --fatal-infos
       - run: flutter test
@@ -56,7 +55,6 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
-          flutter-version: 3.38.9
       - run: dart pub get
         working-directory: packages/zarvan_tools
       - run: flutter config --enable-macos-desktop

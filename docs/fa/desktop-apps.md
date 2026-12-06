@@ -70,13 +70,13 @@ flutter run -d windows
 flutter run -d linux
 ```
 
-برای ساخت نسخهٔ انتشار (release) یا بستهٔ قابل توزیع (هر اسکریپت انتشار، نسخهٔ خوداتکای `zarvan` CLI و قالب‌های آغازین را با `tool/bundle_zarvan_tools.sh` درون بسته قرار می‌دهد):
+برای ساخت نسخهٔ انتشار (release) یا بستهٔ قابل توزیع (هر اسکریپت انتشار، نسخهٔ خوداتکای `zarvan` CLI و قالب‌های آغازین را با `tool/bundle_zarvan_cli.sh` درون بسته قرار می‌دهد):
 
-| هدف | دستور انتشار Flutter | اسکریپت بسته‌بندی | خروجی‌های تولیدشده |
+| هدف | دستور انتشار ZARVAN | اسکریپت بسته‌بندی | خروجی‌های تولیدشده |
 |---|---|---|---|
-| macOS (12+) | `flutter build macos --release` | `./tool/package_macos.sh` | `build/dist/EngineStudio-<version>.dmg` (+ `.sha256`)، `build/macos/Build/Products/Release/zarvan_studio.app` |
-| Windows | `flutter build windows --release` | `./tool/package_windows.sh` | `build/dist/EngineStudio-<version>-windows.zip` (+ `.sha256` و `.msi` اختیاری با WiX) |
-| Linux | `flutter build linux --release` | `./tool/package_linux.sh` | `build/dist/EngineStudio-<version>.AppDir.tar.gz` (+ `.sha256` و `.AppImage` اختیاری با `appimagetool`) |
+| macOS (12+) | `zarvan build-flutter macos --project-dir packages/zarvan_studio --release` | `./tool/package_macos.sh` | `build/dist/EngineStudio-<version>.dmg` (+ `.sha256`)، `build/macos/Build/Products/Release/zarvan_studio.app` |
+| Windows | `zarvan build-flutter windows --project-dir packages/zarvan_studio --release` | `./tool/package_windows.sh` | `build/dist/EngineStudio-<version>-windows.zip` (+ `.sha256` و `.msi` اختیاری با WiX) |
+| Linux | `zarvan build-flutter linux --project-dir packages/zarvan_studio --release` | `./tool/package_linux.sh` | `build/dist/EngineStudio-<version>.AppDir.tar.gz` (+ `.sha256` و `.AppImage` اختیاری با `appimagetool`) |
 
 !!! note "کامپایل متقاطع دسکتاپ پشتیبانی نمی‌شود"
     Flutter ساخت باینری هر پلتفرم دسکتاپ را روی همان سیستم‌عامل با ابزارهای دسکتاپ فعال نیاز دارد. اسکریپت‌های انتشار در `packages/zarvan_studio/tool/` به‌صورت پیش‌فرض امضای کد (code-sign) یا notarize نشده‌اند.

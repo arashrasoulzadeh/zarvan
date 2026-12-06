@@ -132,22 +132,21 @@ flutter run -d macos
 
 ```sh
 cd packages/zarvan_studio
-flutter pub get
-flutter build macos --release
+zarvan build-flutter macos --project-dir . --release
 ```
 
 بستهٔ اپلیکیشن استودیو در مسیر
 `build/macos/Build/Products/Release/zarvan_studio.app` ساخته می‌شود؛ ویرایشگر
 پایگاه‌داده را از صفحهٔ اصلی آن باز کنید. برای بیلد توسعه (Development)، از
-`flutter build macos --debug` استفاده کنید؛ خروجی در مسیر
+`zarvan build-flutter macos --project-dir . --debug` استفاده کنید؛ خروجی در مسیر
 `build/macos/Build/Products/Debug/` قرار می‌گیرد.
 
 برای ساخت فایل اجرایی Windows یا بستهٔ Linux، دستور بیلد متناظر را روی همان
 سیستم‌عامل اجرا کنید:
 
 ```sh
-flutter build windows --release
-flutter build linux --release
+zarvan build-flutter windows --project-dir packages/zarvan_studio --release
+zarvan build-flutter linux --project-dir packages/zarvan_studio --release
 ```
 
 Flutter فایل‌های دسکتاپ را به‌صورت cross-compile نمی‌سازد: پس از فعال‌سازی

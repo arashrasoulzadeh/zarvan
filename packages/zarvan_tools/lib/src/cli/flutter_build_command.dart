@@ -161,19 +161,29 @@ class FlutterBuildCommand extends Command<int> {
       );
       final graphDependencies = root['dependencies'];
       if (graphDependencies is! List) return true;
-      final declaredDependencies = <String>{};
-      for (final section in ['dependencies', 'dev_dependencies']) {
-        final dependencies = pubspec[section];
-        if (dependencies is YamlMap) {
-          declaredDependencies.addAll(dependencies.keys.whereType<String>());
-        }
-      }
-      return declaredDependencies.length != graphDependencies.length ||
-          !declaredDependencies.containsAll(graphDependencies.cast<String>());
+      final declaredDependencies = _dependencyNames(pubspec['dependencies']);
+      final declaredDevDependencies = _dependencyNames(
+        pubspec['dev_dependencies'],
+      );
+      final graphDevDependencies = root['devDependencies'];
+      return !_sameNames(declaredDependencies, graphDependencies) ||
+          !_sameNames(
+            declaredDevDependencies,
+            graphDevDependencies is List ? graphDevDependencies : const [],
+          );
     } on Object {
       return true;
     }
   }
+
+  Set<String> _dependencyNames(Object? dependencies) => dependencies is YamlMap
+      ? dependencies.keys.whereType<String>().toSet()
+      : <String>{};
+
+  bool _sameNames(Set<String> expected, Object? actual) =>
+      actual is List &&
+      actual.length == expected.length &&
+      actual.whereType<String>().toSet().containsAll(expected);
 
   Future<int> _runFlutter(
     String workingDirectory,

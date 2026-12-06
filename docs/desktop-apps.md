@@ -70,13 +70,13 @@ flutter run -d windows
 flutter run -d linux
 ```
 
-To build a release binary or distributable package (each release script bundles a self-contained `zarvan` CLI and its starter templates via `tool/bundle_zarvan_tools.sh`):
+To build a release binary or distributable package (each release script bundles a self-contained `zarvan` CLI and its starter templates via `tool/bundle_zarvan_cli.sh`):
 
-| Target | Flutter release command | Packaging script | Output artifacts |
+| Target | ZARVAN release command | Packaging script | Output artifacts |
 |---|---|---|---|
-| macOS (12+) | `flutter build macos --release` | `./tool/package_macos.sh` | `build/dist/EngineStudio-<version>.dmg` (+ `.sha256`), `build/macos/Build/Products/Release/zarvan_studio.app` |
-| Windows | `flutter build windows --release` | `./tool/package_windows.sh` | `build/dist/EngineStudio-<version>-windows.zip` (+ `.sha256`, optional `.msi` with WiX) |
-| Linux | `flutter build linux --release` | `./tool/package_linux.sh` | `build/dist/EngineStudio-<version>.AppDir.tar.gz` (+ `.sha256`, optional `.AppImage` with `appimagetool`) |
+| macOS (12+) | `zarvan build-flutter macos --project-dir packages/zarvan_studio --release` | `./tool/package_macos.sh` | `build/dist/EngineStudio-<version>.dmg` (+ `.sha256`), `build/macos/Build/Products/Release/zarvan_studio.app` |
+| Windows | `zarvan build-flutter windows --project-dir packages/zarvan_studio --release` | `./tool/package_windows.sh` | `build/dist/EngineStudio-<version>-windows.zip` (+ `.sha256`, optional `.msi` with WiX) |
+| Linux | `zarvan build-flutter linux --project-dir packages/zarvan_studio --release` | `./tool/package_linux.sh` | `build/dist/EngineStudio-<version>.AppDir.tar.gz` (+ `.sha256`, optional `.AppImage` with `appimagetool`) |
 
 !!! note "Desktop cross-compilation is not supported"
     Flutter requires building each desktop binary on that operating system with its desktop toolchain enabled. Release scripts under `packages/zarvan_studio/tool/` are not code-signed or notarized by default.

@@ -41,7 +41,7 @@ class MyGame extends Game {
 پاورقی مقدار `ZARVAN_COMMIT` را نمایش می‌دهد که یک تعریف زمان کامپایل (compile-time define) است:
 
 - دستور `zarvan build-release` آن را به‌صورت خودکار ارسال می‌کند: کامیت موجود در `pubspec.lock` برای وابستگی Git، یا خروجی `git describe --tags --always --dirty` از مخزن موتور برای وابستگی محلی `path:`.
-- در غیر این صورت `--dart-define=ZARVAN_COMMIT=<value>` را به `flutter run` یا `flutter build` بدهید. بدون آن، پاورقی عبارت `ZARVAN engine · dev` را نشان می‌دهد.
+- در غیر این صورت `--dart-define=ZARVAN_COMMIT=<value>` را به `flutter run` یا `zarvan build-flutter <target>` بدهید. بدون آن، پاورقی عبارت `ZARVAN engine · dev` را نشان می‌دهد.
 
 پیشرفت توسط `GameRunner` گزارش می‌شود: آماده‌سازی (preparing)، جهان (world)، دارایی‌ها (به‌ازای هر دارایی هنگامی که صحنه `reportAssetProgress(done, total)` را صدا بزند)، گرم‌کردن (warming up) و آماده (ready).
 

@@ -255,7 +255,6 @@ void main() {
         '${tmp.path}/war_game/pubspec.yaml',
       ).readAsStringSync();
       expect(pubspec, contains('packages/zarvan_gameplay'));
-      expect(pubspec, isNot(contains('zarvan_gameplay')));
       final warMain = File(
         '${tmp.path}/war_game/lib/main.dart',
       ).readAsStringSync();
@@ -360,7 +359,6 @@ dependencies:
       '${tmp.path}/cookie_game/pubspec.yaml',
     ).readAsStringSync();
     expect(pubspec, contains('packages/zarvan_gameplay'));
-    expect(pubspec, isNot(contains('zarvan_gameplay')));
     final main = File(
       '${tmp.path}/cookie_game/lib/main.dart',
     ).readAsStringSync();

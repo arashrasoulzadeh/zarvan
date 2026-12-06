@@ -19,8 +19,23 @@ version="$(sed -n 's/^version: *\([0-9][^+ ]*\).*/\1/p' pubspec.yaml | head -n1)
 version="${version:-0.0.0}"
 
 if [[ "${SKIP_FLUTTER_BUILD:-}" != "1" ]]; then
-  # shellcheck disable=SC2086
-  flutter build linux --release ${FLUTTER_ARGS:-}
+  cli_args=()
+  if [[ -n "${FLUTTER_ARGS:-}" ]]; then
+    read -r -a flutter_args <<<"$FLUTTER_ARGS"
+    for arg in "${flutter_args[@]}"; do
+      if [[ "$arg" == "--no-pub" ]]; then
+        cli_args+=(--no-pub)
+      else
+        cli_args+=("--flutter-arg=$arg")
+      fi
+    done
+  fi
+  (
+    cd ../zarvan_tools
+    dart pub get
+    dart run bin/zarvan.dart build-flutter linux \
+      --project-dir ../zarvan_studio --release "${cli_args[@]}"
+  )
 
   products="build/linux/x64/release/bundle"
   [ -d "$products" ] || { echo "No Linux release bundle under $products" >&2; exit 1; }
@@ -56,7 +71,7 @@ else
 fi
 appdir="$(cd "$appdir" && pwd)"
 if [[ "${SKIP_FLUTTER_BUILD:-}" != "1" ]]; then
-  tool/bundle_zarvan_tools.sh "$appdir/usr/bin/zarvan" zarvan
+  tool/bundle_zarvan_cli.sh "$appdir/usr/bin/zarvan" zarvan
 fi
 
 mkdir -p "$out"

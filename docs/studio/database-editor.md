@@ -135,21 +135,20 @@ Build a release macOS app bundle:
 
 ```sh
 cd packages/zarvan_studio
-flutter pub get
-flutter build macos --release
+zarvan build-flutter macos --project-dir . --release
 ```
 
 The Studio app bundle is created at
 `build/macos/Build/Products/Release/zarvan_studio.app`; open Database Editor from
-its home screen. For a development build, use `flutter build macos --debug`; the
+its home screen. For a development build, use `zarvan build-flutter macos --project-dir . --debug`; the
 output is under `build/macos/Build/Products/Debug/`.
 
 To build a Windows executable or Linux bundle, run the matching build on that
 operating system:
 
 ```sh
-flutter build windows --release
-flutter build linux --release
+zarvan build-flutter windows --project-dir packages/zarvan_studio --release
+zarvan build-flutter linux --project-dir packages/zarvan_studio --release
 ```
 
 Flutter does not cross-compile desktop binaries: run each command on its target

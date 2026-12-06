@@ -17,9 +17,23 @@ version="$(sed -n 's/^version: *\([0-9][^+ ]*\).*/\1/p' pubspec.yaml | head -n1)
 version="${version:-0.0.0}"
 
 if [[ "${SKIP_FLUTTER_BUILD:-}" != "1" ]]; then
-  # FLUTTER_ARGS passes extra flags through, e.g. FLUTTER_ARGS=--no-pub when offline.
-  # shellcheck disable=SC2086
-  flutter build macos --release ${FLUTTER_ARGS:-}
+  cli_args=()
+  if [[ -n "${FLUTTER_ARGS:-}" ]]; then
+    read -r -a flutter_args <<<"$FLUTTER_ARGS"
+    for arg in "${flutter_args[@]}"; do
+      if [[ "$arg" == "--no-pub" ]]; then
+        cli_args+=(--no-pub)
+      else
+        cli_args+=("--flutter-arg=$arg")
+      fi
+    done
+  fi
+  (
+    cd ../zarvan_tools
+    dart pub get
+    dart run bin/zarvan.dart build-flutter macos \
+      --project-dir ../zarvan_studio --release "${cli_args[@]}"
+  )
 
   products="build/macos/Build/Products/Release"
   # The product name follows the Xcode project, so take whatever .app was built.
@@ -31,7 +45,7 @@ else
 fi
 app="$(cd "$(dirname "$app")" && pwd)/$(basename "$app")"
 if [[ "${SKIP_FLUTTER_BUILD:-}" != "1" ]]; then
-  tool/bundle_zarvan_tools.sh "$app/Contents/Resources/zarvan" zarvan
+  tool/bundle_zarvan_cli.sh "$app/Contents/Resources/zarvan" zarvan
 fi
 
 mkdir -p "$out"

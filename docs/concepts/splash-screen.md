@@ -46,7 +46,7 @@ The footer shows `ZARVAN_COMMIT`, a compile-time define:
   a git dependency, or `git describe --tags --always --dirty` of the engine
   checkout for a local `path:` dependency.
 - Otherwise pass `--dart-define=ZARVAN_COMMIT=<value>` to `flutter run` or
-  `flutter build`. Without it the footer reads `ZARVAN engine · dev`.
+  `zarvan build-flutter <target>`. Without it the footer reads `ZARVAN engine · dev`.
 
 Progress is reported by `GameRunner`: preparing, world, assets (per asset when
 the scene calls `reportAssetProgress(done, total)`), warming up, ready.

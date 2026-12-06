@@ -57,9 +57,11 @@ jobs:
         with:
           channel: stable
           flutter-version: 3.38.9
+      - run: dart pub get
+        working-directory: packages/zarvan_tools
       - run: flutter config --enable-macos-desktop
-      - run: flutter pub get
-      - run: flutter build macos --debug
+      - run: dart run bin/zarvan.dart build-flutter macos --project-dir ../zarvan_studio --debug
+        working-directory: packages/zarvan_tools
       # Packing step only (stand-in .app): catches diskutil/hdiutil regressions
       # without needing a release build or signing.
       - run: bash tool/verify_dmg_pack.sh

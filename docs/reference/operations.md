@@ -164,7 +164,7 @@ REST: `POST /v1/asset/index` · MCP tool: `asset.index` · JSON-RPC method: `ass
 
 Pack images into bounded sprite atlas pages and region manifests.
 
-Recursively loads images under `input`, MaxRects-packs them (with optional resolution tiers via `scales`), and proposes PNG sheet(s) plus JSON manifest(s) that `SpriteAtlas.fromManifest` reads. Set `maxAtlasSize` to split large inputs into numbered pages without resizing source images. The CLI and MCP API in `zarvan_tools` inject an [ImageCodec] on the context; without it the operation returns `unsupported`. Same behaviour as `zarvan pack-assets`.
+Recursively loads images under `input`, MaxRects-packs them (with optional resolution tiers via `scales`), and proposes PNG sheet(s) plus JSON manifest(s) that `SpriteAtlas.fromManifest` reads. Set `maxAtlasSize` to split large inputs into numbered pages without resizing source images. Needs an [ImageCodec] on the context (`zarvan_tools` / `zarvan_tools` inject one); without it returns `unsupported`. Same behaviour as `zarvan pack-assets`.
 
 *write*, needs an open project, idempotent.
 

@@ -1,3 +1,5 @@
+// ignore_for_file: prefer_initializing_formals
+
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -24,7 +26,6 @@ class LspClient {
 
   bool get isRunning => !_disposed && !_connectionEnded;
 
-  // ignore: prefer_initializing_formals
   LspClient({
     required Stream<List<int>> input,
     required void Function(List<int>) output,

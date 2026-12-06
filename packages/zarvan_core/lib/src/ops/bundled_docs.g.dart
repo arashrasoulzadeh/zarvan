@@ -161,7 +161,7 @@ Continue with [agent hub](../agents.md), [external strategy player tutorial](../
 - Operation declarations: `packages/zarvan_core/lib/src/ops/groups/`.
 - Registry assembly: [all_operations.dart](../../packages/zarvan_core/lib/src/ops/all_operations.dart).
 - Parameter and result types: [param.dart](../../packages/zarvan_core/lib/src/ops/param.dart), [result.dart](../../packages/zarvan_core/lib/src/ops/result.dart).
-- Transport adapters: `zarvan_tools` and `zarvan_tools`.
+- CLI and API transport adapters live in `zarvan_tools`; they reuse the shared operation registry and handlers.
 
 ## Example: a pure read
 
@@ -290,7 +290,7 @@ This updates an existing entity. It does not create missing entities or merge in
 
 ## Agent and Studio integration
 
-A game-local registration makes the component available in that world. It does **not** automatically add the schema to the engine-wide `allComponentSchemas` used by the stock CLI, MCP server and Studio. A reusable engine component requires an exported schema in `Core schema library`, registration in the correct runtime package, and regenerated component documentation. For a game-specific tool, supply the game\'s schemas explicitly to its validator.
+A game-local registration makes the component available in that world. It does **not** automatically add the schema to the engine-wide `allComponentSchemas` used by the stock CLI, MCP server and Studio. A reusable engine component requires an exported schema in `zarvan_core/schemas.dart`, registration in the correct runtime package, and regenerated component documentation. For a game-specific tool, supply the game\'s schemas explicitly to its validator.
 
 Do not put a game-specific component into core solely to make the stock tools accept it.
 
@@ -522,7 +522,7 @@ opponent, the [custom TurnAI recipe](../examples/custom-turn-ai.md).
 
 Every built-in component and the exact JSON shape it serializes to — what you see in `World.toJson()` and what `applyPatch` / `Level.loadInto` accept. This page is generated from `zarvan_core/schemas.dart`, the same schemas the studio and `zarvan lint` validate against, so it is always current.
 
-**114 components** across 1 packages. Jump to: [zarvan_core](#zarvan_core)
+**114 components** across 1 package. Jump to: [zarvan_core](#zarvan_core)
 
 ## zarvan_core
 
@@ -5854,7 +5854,7 @@ REST: `POST /v1/undo/undo` · MCP tool: `undo.undo` · JSON-RPC method: `undo.un
 
 Load a level into a headless in-memory world and return its id.
 
-Give `path` (a project level) or inline `json`. `systems` chooses what runs on each step (movement, collision, pushable, tileAnimation, tween, particles); default movement and collision. At most 4 worlds exist at once and an unused one expires after 10 minutes. Nothing is written.
+Give `path` (a project level) or inline `json`. `systems` chooses what runs on each step (tween); physics systems are installed by `zarvan_physics`. At most 4 worlds exist at once and an unused one expires after 10 minutes. Nothing is written.
 
 *read*.
 
@@ -5862,7 +5862,7 @@ Give `path` (a project level) or inline `json`. `systems` chooses what runs on e
 |---|---|---|
 | `path` | path | Project-relative level file; alternatively provide json. |
 | `json` | json | Inline level JSON instead of path. |
-| `systems` | array | Subset of: movement, collision, pushable, tileAnimation, tween, particles. |
+| `systems` | array | Subset of: tween. |
 
 Errors: `rate_limited`, `validation_failed`.
 
@@ -6022,6 +6022,8 @@ cannot read or overwrite that key.
 | [`lint`](#lint) | Validate a level JSON file |
 | [`pack-assets`](#pack-assets) | Pack images into one atlas |
 | [`build`](#build) | Run a configured build pipeline |
+| [`build-flutter`](#build-flutter) | Run the project pipeline, resolve dependencies, and build a target |
+| [`build-install`](#build-install) | Run the pipeline, build a mobile target, then install it |
 | [`build-release`](#build-release) | Signed Android AAB / iOS IPA |
 | [`studio`](#studio) | Edit and validate level data from the command line |
 
@@ -6093,10 +6095,9 @@ Run inside a generated project:
 zarvan upgrade --ref v0.2.0
 ```
 
-Rewrites the `ref:` of every engine dependency it finds (`zarvan_core`,
-`zarvan_flutter`, `zarvan_gameplay`, `zarvan_gameplay`, `zarvan_gameplay`) in `pubspec.yaml`,
-then runs `flutter pub upgrade`. Only dependencies your project actually has
-are touched.
+Rewrites the `ref:` of each supported ZARVAN engine dependency found in the
+project\'s `pubspec.yaml`, then runs `flutter pub upgrade`. Only dependencies
+your project actually has are touched.
 
 ## lint
 
@@ -6174,6 +6175,26 @@ refusal Flutter would sign with the debug key, which Google Play rejects. See [R
 !!! warning
     Passwords on the command line end up in shell history. Prefer environment
     variables (as above) or your CI\'s secret store.
+
+## build-flutter and build-install
+
+Use these commands for Flutter package and game builds so dependency resolution,
+build output, and failures are reported through the `zarvan` CLI:
+
+```bash
+zarvan build-flutter web --project-dir path/to/game --release
+zarvan build-install apk --project-dir path/to/game --device-id emulator-5554
+```
+
+Both commands resolve dependencies first. When `zarvan.build.yaml` exists, they
+then run that project pipeline (for example, to validate and pack declared
+assets) before compiling. Flutter includes shaders declared by resolved
+Flutter packages. `build-install` performs the same steps and then runs
+`flutter install`. Flutter selects a single connected
+device automatically; use `--device-id` when several are connected. Use
+`--no-pub` to reuse the current package resolution. `--base-href`, `--pwa-strategy`,
+`--target`, `--build-name`, `--build-number`, and repeated `--dart-define`
+options map to Flutter flags. Repeat `--flutter-arg` for additional flags.
 
 ## idle validate
 

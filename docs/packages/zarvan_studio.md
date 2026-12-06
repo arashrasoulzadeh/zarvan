@@ -17,6 +17,8 @@ archive reading uses `zarvan_core/assets.dart`. The macOS, Windows, and Linux re
 self-contained ZARVAN CLI and its starter templates. Studio discovers that copy
 for the project wizard and adds it to the project terminal's path.
 
+Studio uses Flutter's standalone `material_ui` widgets and requires Flutter 3.47 or newer with Dart 3.13 or newer. Hosts that combine Studio with older Flutter Material widgets should follow Flutter's `MaterialUiCompatibilityBridge` migration guidance.
+
 ## What's inside (`lib/src/`)
 
 | Area | What it does |
@@ -161,7 +163,7 @@ at each stage for each new preview world. Keep these settings aligned with the
 active game's `Scene.createCamera`, `dayNightCycle`, `handleTap`, and tick logic.
 
 ```dart
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:zarvan_studio/zarvan_studio.dart';
 
 void main() {

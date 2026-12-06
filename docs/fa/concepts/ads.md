@@ -59,7 +59,7 @@ description: "یکپارچه‌سازی تبلیغات بنری، میان‌ص�
 ```dart
 import 'dart:io' show Platform;
 import 'package:flutter/foundation.dart' show kIsWeb;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:zarvan_ads/zarvan_ads.dart';
 import 'package:zarvan_core/zarvan_core.dart';
 

@@ -4,7 +4,7 @@ import 'dart:io';
 import 'package:zarvan_studio/src/prefs/recent_projects.dart';
 import 'package:zarvan_studio/src/project/project_open_screen.dart';
 import 'package:zarvan_studio/src/project/studio_project.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'test_support/studio_ui_test_builder.dart';

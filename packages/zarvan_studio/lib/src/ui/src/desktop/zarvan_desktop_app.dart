@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../base/ui_scope.dart';
 import 'desktop_components.dart';

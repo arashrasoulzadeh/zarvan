@@ -3,7 +3,7 @@ import 'dart:ui' as ui;
 import 'package:zarvan_core/zarvan_core.dart';
 import 'package:zarvan_studio/src/level/level_canvas.dart';
 import 'package:zarvan_studio/src/level/level_editor.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// docs/studio/design.md 3.16: a 500x500 tile level should pan and paint at 60fps

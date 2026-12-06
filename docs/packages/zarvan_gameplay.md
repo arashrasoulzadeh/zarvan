@@ -16,3 +16,5 @@ description: "Feature libraries for platformer, strategy, idle, quiz, and achiev
 | Achievements | `package:zarvan_gameplay/achievements.dart` | [Achievements](../gameplay/achievements.md) |
 
 The package currently uses Flutter for its genre-specific screens and adapters. Its component, session, and game-rule APIs remain separated into focused feature libraries.
+
+Its Material widgets come from the standalone `material_ui` package. The package requires Flutter 3.47 or newer and Dart 3.13 or newer.

@@ -5,7 +5,7 @@ import 'package:zarvan_studio/src/bootstrap/bootstrap_screen.dart';
 import 'package:zarvan_studio/src/bootstrap/bootstrapper.dart';
 import 'package:zarvan_studio/src/bootstrap/update_config.dart';
 import 'package:zarvan_studio/src/project/project_open_screen.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support/fake_release_server.dart';

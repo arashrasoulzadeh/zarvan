@@ -18,7 +18,7 @@ Never change those git dependencies to `path:` by hand — see
 
 ### "'Text' is defined in both … zarvan_flutter and flutter/material.dart"
 `Text`, `Velocity` and `Action` collide with Flutter types by design. Hide one
-side: `import 'package:flutter/material.dart' hide Text, Velocity, Action;`.
+side: `import 'package:material_ui/material_ui.dart' hide Text, Velocity, Action;`.
 
 ## ECS and data
 

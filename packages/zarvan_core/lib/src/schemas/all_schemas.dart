@@ -96,6 +96,7 @@ const allComponentSchemas = <String, ComponentSchema>{
   'backdropBlur': backdropBlurSchema,
   'shaderEffect': shaderEffectSchema,
   'screenTint': screenTintSchema,
+  'staticTileMapCache': staticTileMapCacheSchema,
   'hitFlash': hitFlashSchema,
   'clipShape': clipShapeSchema,
   'playerOptions': playerOptionsSchema,

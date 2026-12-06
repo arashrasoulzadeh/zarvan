@@ -7,11 +7,13 @@ publish_to: 'none'
 version: 0.1.0
 
 environment:
-  sdk: ^3.10.8
+  sdk: ^3.13.0
+  flutter: ">=3.47.0"
 
 dependencies:
   flutter:
     sdk: flutter
+  material_ui: ^1.0.0
   desktop_multi_window: ^0.3.1
   # Self-referencing git dependencies, same pattern as the engine packages (see
   # zarvan_core/pubspec.yaml). Local development uses pubspec_overrides.yaml.

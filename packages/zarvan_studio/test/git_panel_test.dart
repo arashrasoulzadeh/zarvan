@@ -1,6 +1,6 @@
 import 'package:zarvan_studio/src/project/git_panel.dart';
 import 'package:zarvan_studio/src/project/git_status.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'test_support/studio_ui_test_builder.dart';
 

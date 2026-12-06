@@ -1,5 +1,5 @@
 import 'package:zarvan_flutter/zarvan_flutter.dart' show SpriteAtlas;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/scheduler.dart';
 
 import '../prefs/strings.dart';

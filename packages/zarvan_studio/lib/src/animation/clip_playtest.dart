@@ -9,7 +9,7 @@ import 'package:zarvan_flutter/zarvan_flutter.dart'
         EngineView,
         Sprite,
         registerFlutterComponents;
-import 'package:flutter/material.dart' hide Velocity;
+import 'package:material_ui/material_ui.dart' hide Velocity;
 
 import '../prefs/strings.dart';
 import '../textures/atlas_catalog.dart';

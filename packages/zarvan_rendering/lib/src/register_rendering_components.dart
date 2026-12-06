@@ -106,5 +106,6 @@ void registerRenderingComponents(World world) {
     'staticTileMapCache',
     (value) => value.toJson(),
     StaticTileMapCache.fromJson,
+    schema: staticTileMapCacheSchema,
   );
 }

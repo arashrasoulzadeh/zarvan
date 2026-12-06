@@ -105,7 +105,7 @@ StudioPlugins.register(gameEditorPlugin);
 `registerGameComponents`، `GameInputSystem`، `GameEncounterSystem`، `updateSceneState` و `handlePreviewTap` توسط بازی میزبان تأمین می‌شوند. افزونه را پیش از راه‌اندازی Studio ثبت کنید. پیش‌نمایش برای هر جهان پیش‌نمایش جدید، تابع setup را یک بار در هر مرحله فراخوانی می‌کند. این تنظیمات را با `Scene.createCamera`، `dayNightCycle`، `handleTap` و منطق تیک بازی فعال هم‌راستا نگه دارید.
 
 ```dart
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:zarvan_studio/zarvan_studio.dart';
 
 void main() {

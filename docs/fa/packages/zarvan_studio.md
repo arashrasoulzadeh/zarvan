@@ -9,6 +9,8 @@ description: میزکار دسکتاپ ZARVAN Studio برای ویرایش بص�
 
 میزکار دسکتاپ ZARVAN Studio برای ویرایش مراحل و محتوا. صفحهٔ خانهٔ (Home) آن ویرایشگر پروژهٔ بازی، ویرایشگر پایگاه‌داده (Database Editor) و نمایشگر دارایی `.zarvanasset` (Asset Viewer) را باز می‌کند. در اجراکنندهٔ دسکتاپ مستقل، صفحهٔ Home در پنجرهٔ اصلی باقی می‌ماند در حالی که هر پروژه در پنجرهٔ بومی خودش باز می‌شود؛ کنش Home در پروژه روی پنجرهٔ اصلی که هنوز باز است تمرکز می‌کند. هر پروژه صفحهٔ داخلی تنظیمات Ads را برای پیکربندی اختیاری `zarvan_ads` دریافت می‌کند. میزبان‌ها همچنین می‌توانند این بسته را به عنوان یک وابستگی Flutter اضافه کرده و ویجت عمومی `ZarvanStudioApp` را اجرا کنند؛ فایل اجرایی دسکتاپ Studio نیز از همین ویجت ریشه استفاده می‌کند. پشتیبانی چندپنجره‌ای از `desktop_multi_window` استفاده می‌کند. UI مشترک، API افزونه‌ها و صفحهٔ تنظیمات Ads در همین بسته هستند؛ خواندن آرشیوها از `zarvan_core/assets.dart` استفاده می‌کند. اسکریپت‌های انتشار macOS، Windows و Linux یک نسخهٔ خوداتکای ZARVAN CLI و قالب‌های آغازین آن را در بسته قرار می‌دهند. Studio آن کپی را برای ویزارد پروژه کشف کرده و به مسیر ترمینال پروژه اضافه می‌کند.
 
+Studio از ویجت‌های مستقل `material_ui` در Flutter استفاده می‌کند و به Flutter نسخهٔ 3.47 یا جدیدتر و Dart نسخهٔ 3.13 یا جدیدتر نیاز دارد. برای ترکیب Studio با ویجت‌های قدیمی Material در Flutter، راهنمای مهاجرت `MaterialUiCompatibilityBridge` را دنبال کنید.
+
 ## محتویات داخلی (`lib/src/`)
 
 | بخش | کارکرد |
@@ -105,7 +107,7 @@ StudioPlugins.register(gameEditorPlugin);
 `registerGameComponents`، `GameInputSystem`، `GameEncounterSystem`، `updateSceneState` و `handlePreviewTap` توسط بازی میزبان تأمین می‌شوند. افزونه را پیش از راه‌اندازی Studio ثبت کنید. پیش‌نمایش برای هر جهان پیش‌نمایش جدید، تابع setup را یک بار در هر مرحله فراخوانی می‌کند. این تنظیمات را با `Scene.createCamera`، `dayNightCycle`، `handleTap` و منطق تیک بازی فعال هم‌راستا نگه دارید.
 
 ```dart
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:zarvan_studio/zarvan_studio.dart';
 
 void main() {

@@ -15,7 +15,7 @@ description: پاسخ پرسش‌های رایج و راهکارهای عیب‌
 هرگز آن وابستگی‌های git را به‌صورت دستی به `path:` تغییر ندهید — [CLAUDE.md](https://github.com/arashrasoulzadeh/zarvan/blob/main/CLAUDE.md#non-obvious-constraints-dont-relitigate-these) را ببینید.
 
 ### «'Text' is defined in both … zarvan_flutter and flutter/material.dart»
-نام‌های `Text`، `Velocity` و `Action` به‌طور عمدی با تایپ‌های Flutter تداخل نام دارند. یک طرف را مخفی کنید: `import 'package:flutter/material.dart' hide Text, Velocity, Action;`.
+نام‌های `Text`، `Velocity` و `Action` به‌طور عمدی با تایپ‌های Flutter تداخل نام دارند. یک طرف را مخفی کنید: `import 'package:material_ui/material_ui.dart' hide Text, Velocity, Action;`.
 
 ## ECS و داده
 

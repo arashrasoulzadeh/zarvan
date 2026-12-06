@@ -1,7 +1,7 @@
 import 'package:zarvan_core/zarvan_core.dart';
 import 'package:zarvan_studio/src/inspector/inspector_panel.dart';
 import 'package:zarvan_studio/src/level/level_editor.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'test_support/studio_ui_test_builder.dart';
 

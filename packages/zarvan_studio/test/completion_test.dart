@@ -2,7 +2,7 @@ import 'dart:io';
 
 import 'package:zarvan_studio/src/code/completion.dart';
 import 'package:zarvan_studio/src/code/project_symbols.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

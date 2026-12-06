@@ -8,7 +8,7 @@ import 'package:zarvan_core/zarvan_core_io.dart'
     show FileLock, LockInfo, lockOwner;
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/gestures.dart'
     show PointerDeviceKind, PointerScrollEvent, PointerSignalEvent;
 import 'package:flutter/services.dart';

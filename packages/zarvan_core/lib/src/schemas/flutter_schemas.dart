@@ -320,6 +320,11 @@ const screenTintSchema = ComponentSchema('screenTint', [
   FieldSchema('colorArgb', FieldType.int, required: true),
 ]);
 
+const staticTileMapCacheSchema = ComponentSchema('staticTileMapCache', [
+  FieldSchema('chunkSizeCells', FieldType.int, min: 1, max: 64, defaultValue: 8),
+  FieldSchema('revision', FieldType.int, min: 0, defaultValue: 0),
+]);
+
 const clipShapeSchema = ComponentSchema('clipShape', [
   FieldSchema('isCircle', FieldType.bool, defaultValue: true),
   FieldSchema('radius', FieldType.double, min: 0, defaultValue: 100),

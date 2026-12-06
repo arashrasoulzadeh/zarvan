@@ -382,7 +382,7 @@ List<Operation> databaseOperations() => [
               .collection(args['collection']! as String)
               .insert((args['document']! as Map).cast<String, Object?>()),
         );
-        return _save(opened, {'inserted': true});
+        return await _save(opened, {'inserted': true});
       } catch (_) {
         await opened.db.close();
         rethrow;
@@ -424,7 +424,7 @@ List<Operation> databaseOperations() => [
               .collection(args['collection']! as String)
               .upsert((args['document']! as Map).cast<String, Object?>()),
         );
-        return _save(opened, {'saved': true});
+        return await _save(opened, {'saved': true});
       } catch (_) {
         await opened.db.close();
         rethrow;
@@ -488,7 +488,7 @@ List<Operation> databaseOperations() => [
           opened.storage.value = pending;
           ctx.pendingDatabaseSnapshots.remove(pendingKey);
         }
-        return _save(opened, {'deleted': old});
+        return await _save(opened, {'deleted': old});
       } catch (_) {
         await opened.db.close();
         rethrow;
@@ -537,7 +537,7 @@ List<Operation> databaseOperations() => [
             }
           }),
         );
-        return _save(opened, {'imported': documents.length});
+        return await _save(opened, {'imported': documents.length});
       } catch (_) {
         await opened.db.close();
         rethrow;

@@ -72,4 +72,4 @@ world.applyPatch({
 
 - [agent-api.md](agent-api.md) — رابط زمان اجرای `Behavior`/`WorldView` (برای هدایت یک موجودیت *در حین* شبیه‌سازی، در مقابل پچ کردن وضعیت از بیرون).
 - [`packages/zarvan_core/README.md`](../../../packages/zarvan_core/README.md) — API کامل `Level`/`World`، بارگذاری مجدد زنده (`LevelHandle`)، بومی‌سازی.
-- [`packages/zarvan_cli/README.md`](../../../packages/zarvan_cli/README.md) — `zarvan lint`.
+- [`packages/zarvan_tools/README.md`](../../../packages/zarvan_tools/README.md) — `zarvan lint`.

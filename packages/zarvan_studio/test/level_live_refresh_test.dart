@@ -51,6 +51,14 @@ void main() {
   }
 
   Future<void> addEntityLocally(WidgetTester tester) async {
+    await tester.tap(
+      find.descendant(
+        of: find.byKey(const Key('scene-add-entity')),
+        matching: find.byType(IconButton),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
     await tester.enterText(find.byKey(const Key('palette-search')), 'pushable');
     await tester.pump();
     await tester.tap(find.byKey(const Key('palette-pushable')));
@@ -108,7 +116,14 @@ void main() {
     await tester.pump();
     expect(find.byKey(const Key('level-changed-on-disk')), findsNothing);
     expect(
-      tester.widget<IconButton>(find.byKey(const Key('save'))).onPressed,
+      tester
+          .widget<IconButton>(
+            find.descendant(
+              of: find.byKey(const Key('save')),
+              matching: find.byType(IconButton),
+            ),
+          )
+          .onPressed,
       isNull,
       reason: 'the reloaded document is clean',
     );

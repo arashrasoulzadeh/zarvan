@@ -44,6 +44,9 @@ void main() {
   testWidgets('clicking a problem selects the entity it belongs to', (
     tester,
   ) async {
+    tester.view.physicalSize = const Size(1400, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     final path = '${dir.path}/level.json';
     File(path).writeAsStringSync(jsonEncode(_levelWithProblem()));
     await tester.pumpWidget(
@@ -55,10 +58,15 @@ void main() {
 
     await tester.tap(find.text('Problems: 1 error(s), 0 warning(s)'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('problem-0')));
+    final problem = find.byKey(const Key('problem-0'));
+    await tester.ensureVisible(problem);
+    await tester.tap(problem);
     await tester.pump();
 
-    expect(find.text('Selected: crate'), findsOneWidget);
+    expect(
+      tester.widget<Text>(find.byKey(const Key('selection-status'))).data,
+      contains('crate'),
+    );
   });
 
   testWidgets('a clean level says it has no problems', (tester) async {

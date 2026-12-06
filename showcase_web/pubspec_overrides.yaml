@@ -1,0 +1,10 @@
+# Local monorepo development only. Resolve engine Git dependencies from this checkout.
+dependency_overrides:
+  zarvan_core:
+    path: ../packages/zarvan_core
+  zarvan_flutter:
+    path: ../packages/zarvan_flutter
+  zarvan_physics:
+    path: ../packages/zarvan_physics
+  zarvan_rendering:
+    path: ../packages/zarvan_rendering

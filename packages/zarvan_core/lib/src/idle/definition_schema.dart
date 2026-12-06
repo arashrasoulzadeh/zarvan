@@ -1,6 +1,6 @@
 /// Whole-file JSON Schema (draft 2020-12) for `assets/idle_game.json`.
 ///
-/// Component-level schemas live in `zarvan_schema`; this describes the
+/// Component-level schemas live in `Core schema library`; this describes the
 /// definition document [validateIdleDefinition] / [loadIdleDefinition] accept.
 /// Exposed to agents as `schema.idle_game`.
 Map<String, Object?> idleGameDefinitionJsonSchema() => {

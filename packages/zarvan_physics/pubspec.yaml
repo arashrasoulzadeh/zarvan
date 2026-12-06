@@ -14,11 +14,6 @@ dependencies:
       url: https://github.com/arashrasoulzadeh/zarvan.git
       path: packages/zarvan_core
       ref: main
-  zarvan_schema:
-    git:
-      url: https://github.com/arashrasoulzadeh/zarvan.git
-      path: packages/zarvan_schema
-      ref: main
 
 dev_dependencies:
   test: ^1.25.0

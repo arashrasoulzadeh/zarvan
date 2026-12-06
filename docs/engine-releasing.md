@@ -1,6 +1,6 @@
 ---
 title: "Releasing the engine"
-description: "Checklist and runnable verification commands for cutting a unified ZARVAN engine release across all 18 packages, templates, and docs."
+description: "Checklist and runnable verification commands for cutting a unified ZARVAN engine release across 9 packages, templates, and docs."
 ---
 
 <div class="zv-hero-panel" markdown>
@@ -10,7 +10,7 @@ description: "Checklist and runnable verification commands for cutting a unified
 
 (Releasing a *game* to the stores is a different guide: [Releasing to the stores](releasing.md).)
 
-The engine ships as one unit. Every package under `packages/` carries the same `version`, and every one keeps `publish_to: none` until the pub.dev plan in `TODO.md` is carried out; `release_consistency_test.dart` in `zarvan_core` enforces both, so adding a package (like `zarvan_idle`) without them fails CI.
+The engine ships as one unit. Every package under `packages/` carries the same `version`, and every one keeps `publish_to: none` until the pub.dev plan in `TODO.md` is carried out; `release_consistency_test.dart` in `zarvan_core` enforces both, so adding a package (like `zarvan_gameplay`) without them fails CI.
 </div>
 
 ## Release checklist
@@ -20,7 +20,7 @@ The engine ships as one unit. Every package under `packages/` carries the same `
 3. Run `release_consistency_test.dart` to verify every package shares one `version`, sets `publish_to: none`, and ships `LICENSE`, `README.md`, and `CHANGELOG.md` (except `zarvan_studio`, which is an app).
 4. Run the end-to-end check from [CLAUDE.md](../CLAUDE.md): `zarvan create` for each template (`default_game`, `topdown_game`, `strategy_game`, `idle_game`) against the pushed repo, then analyze and test each generated project.
 5. Tag `vX.Y.Z` and push the tag. Generated projects pin `ref: main` unless created with `--ref`; if the release should pin a tag, update every self-referencing `ref:` to it **in the same commit** (see the known limitation in [CLAUDE.md](../CLAUDE.md)).
-6. When publishing to pub.dev starts: remove `publish_to: none` per package, publish in dependency order (`zarvan_schema`, `zarvan_core`, `zarvan_physics`, `zarvan_rendering`, `zarvan_flutter`, then `zarvan_platformer`, `zarvan_strategy`, `zarvan_idle`, `zarvan_cli`, `zarvan_api`, and remaining companion/leaf packages), and replace the git dependencies with version constraints.
+6. When publishing to pub.dev starts: remove `publish_to: none` per package, publish the nine packages in dependency order (`zarvan_core`, `zarvan_physics`, `zarvan_rendering`, `zarvan_flutter`, then `zarvan_gameplay`, `zarvan_tools`, `zarvan_studio`, and the independent `zarvan_ads` / `zarvan_analytics` packages), and replace Git dependencies with version constraints.
 
 !!! warning
     Do not commit, tag, or push a release without explicit authorization. Always verify generated templates against the pushed ref rather than relying solely on local `pubspec_overrides.yaml` overrides.
@@ -39,10 +39,10 @@ Verifies version unity, `publish_to: none`, and package metadata across `package
 
 ### 2. Pure-Dart test & analyze loop
 
-Covers all 9 pure-Dart packages (Dart `^3.9.0`):
+Covers all 4 pure-Dart packages (Dart `^3.9.0`):
 
 ```bash
-for pkg in zarvan_schema zarvan_database zarvan_core zarvan_physics zarvan_assets zarvan_achievements zarvan_eye zarvan_api zarvan_build zarvan_cli; do
+for pkg in zarvan_core zarvan_physics zarvan_tools zarvan_analytics; do
   echo "=== $pkg ==="
   (cd packages/$pkg && dart pub get && dart analyze --fatal-infos && dart test) || exit 1
 done
@@ -53,7 +53,7 @@ done
 Covers the Flutter packages with `test/` suites:
 
 ```bash
-for pkg in zarvan_rendering zarvan_flutter zarvan_platformer zarvan_strategy zarvan_idle zarvan_quiz zarvan_ads zarvan_studio; do
+for pkg in zarvan_rendering zarvan_flutter zarvan_gameplay zarvan_ads zarvan_studio; do
   echo "=== $pkg ==="
   (cd packages/$pkg && flutter pub get && flutter analyze --fatal-infos && flutter test) || exit 1
 done
@@ -71,7 +71,7 @@ Tests scaffolding against the pushed Git ref (replace `--ref main` if verifying 
 SMOKE_DIR=$(mktemp -d /tmp/zarvan_smoke.XXXXXX)
 for tpl in default_game topdown_game strategy_game idle_game; do
   echo "=== Smoke: $tpl ==="
-  dart run packages/zarvan_cli/bin/zarvan.dart create "smoke_$tpl" \
+  dart run packages/zarvan_tools/bin/zarvan.dart create "smoke_$tpl" \
     --template "$tpl" \
     --output-dir "$SMOKE_DIR" \
     --ref main || exit 1
@@ -91,13 +91,13 @@ test -s site/llms.txt && test -s site/llms-full.txt
 test -s site/agent-docs/manifest.json
 
 # Generated reference & bundled docs checks
-(cd packages/zarvan_api && dart test test/docs_test.dart)
+(cd packages/zarvan_tools && dart test test/docs_test.dart)
 (cd packages/zarvan_core && dart test test/ops/engine_docs_test.dart)
 ```
 
 ## Publishing readiness (checked)
 
-`dart pub publish --dry-run` on `zarvan_schema` (with `publish_to: none` removed in a scratch copy) reports **0 warnings**: it has a `LICENSE`, `README.md`, `CHANGELOG.md`, and valid metadata. The other packages cannot dry-run yet only because their dependency on `zarvan_schema`/`zarvan_core` is a git dependency; once those two are on pub.dev, replace the git blocks with `^0.1.0` constraints and re-run the dry run in dependency order.
+`dart pub publish --dry-run` on `zarvan_core` (with `publish_to: none` removed in a scratch copy) reports **0 warnings**: it has a `LICENSE`, `README.md`, `CHANGELOG.md`, and valid metadata. The remaining packages still use Git dependencies on packages from this repository; replace those Git blocks with version constraints when the dependencies are available on pub.dev, then re-run the dry run in dependency order.
 
 ## Next steps
 

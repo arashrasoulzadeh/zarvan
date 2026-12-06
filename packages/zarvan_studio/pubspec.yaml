@@ -21,31 +21,21 @@ dependencies:
       url: https://github.com/arashrasoulzadeh/zarvan.git
       path: packages/zarvan_core
       ref: main
-  zarvan_schema:
-    git:
-      url: https://github.com/arashrasoulzadeh/zarvan.git
-      path: packages/zarvan_schema
-      ref: main
   zarvan_flutter:
     git:
       url: https://github.com/arashrasoulzadeh/zarvan.git
       path: packages/zarvan_flutter
       ref: main
-  zarvan_platformer:
+  zarvan_gameplay:
     git:
       url: https://github.com/arashrasoulzadeh/zarvan.git
-      path: packages/zarvan_platformer
+      path: packages/zarvan_gameplay
       ref: main
   file_selector: ^1.1.0
   flutter_markdown_plus: ^1.0.12
   markdown: ^7.3.1
   url_launcher: ^6.3.2
   yaml: ^3.1.3
-  zarvan_assets:
-    git:
-      url: https://github.com/arashrasoulzadeh/zarvan.git
-      path: packages/zarvan_assets
-      ref: main
 
 dev_dependencies:
   crypto: ^3.0.3
@@ -63,6 +53,8 @@ flutter:
     - assets/studio_docs/docs/adr/
     - assets/studio_docs/docs/assets/
     - assets/studio_docs/docs/concepts/
+    - assets/studio_docs/docs/core/
+    - assets/studio_docs/docs/fa/core/
     - assets/studio_docs/docs/data/
     - assets/studio_docs/docs/examples/
     - assets/studio_docs/docs/fa/
@@ -75,20 +67,13 @@ flutter:
     - assets/studio_docs/docs/studio/
     - assets/studio_docs/docs/stylesheets/
     - assets/studio_docs/docs/tutorials/
+    - assets/studio_docs/docs/tools/
+    - assets/studio_docs/docs/gameplay/
     - assets/studio_docs/packages/
-    - assets/studio_docs/packages/zarvan_achievements/
     - assets/studio_docs/packages/zarvan_ads/
-    - assets/studio_docs/packages/zarvan_api/
-    - assets/studio_docs/packages/zarvan_assets/
-    - assets/studio_docs/packages/zarvan_build/
-    - assets/studio_docs/packages/zarvan_cli/
+    - assets/studio_docs/packages/zarvan_tools/
     - assets/studio_docs/packages/zarvan_core/
-    - assets/studio_docs/packages/zarvan_database/
-    - assets/studio_docs/packages/zarvan_eye/
+    - assets/studio_docs/packages/zarvan_gameplay/
+    - assets/studio_docs/packages/zarvan_analytics/
     - assets/studio_docs/packages/zarvan_flutter/
-    - assets/studio_docs/packages/zarvan_idle/
-    - assets/studio_docs/packages/zarvan_platformer/
-    - assets/studio_docs/packages/zarvan_quiz/
-    - assets/studio_docs/packages/zarvan_schema/
     - assets/studio_docs/packages/zarvan_studio/
-    - assets/studio_docs/packages/zarvan_strategy/

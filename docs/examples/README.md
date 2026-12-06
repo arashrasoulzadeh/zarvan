@@ -12,7 +12,7 @@ Focused, copy-pasteable recipes. Each solves one concrete problem, states what t
 </div>
 
 **How these are verified:** the *turn-based* recipes are executed by
-`packages/zarvan_strategy/test/doc_examples_test.dart`; the custom-component recipe has `packages/zarvan_core/test/custom_component_docs_test.dart`; core pickups/doors/waves and NPC dialogue have `packages/zarvan_core/test/doc_examples_pickups_test.dart` and `packages/zarvan_core/test/doc_examples_talk_to_npc_test.dart`; and the quiz app tutorial has `packages/zarvan_quiz/test/tutorial_app_docs_test.dart`. Other examples are checked against current signatures by hand. This repo ships no runnable sample app on purpose (see [CLAUDE.md](https://github.com/arashrasoulzadeh/zarvan/blob/main/CLAUDE.md)) — drop snippets into a `Scene.populate` in a project made by `zarvan create`.
+`packages/zarvan_gameplay/test/doc_examples_test.dart`; the custom-component recipe has `packages/zarvan_core/test/custom_component_docs_test.dart`; core pickups/doors/waves and NPC dialogue have `packages/zarvan_core/test/doc_examples_pickups_test.dart` and `packages/zarvan_core/test/doc_examples_talk_to_npc_test.dart`; and the quiz app tutorial has `packages/zarvan_gameplay/test/tutorial_app_docs_test.dart`. Other examples are checked against current signatures by hand. This repo ships no runnable sample app on purpose (see [CLAUDE.md](https://github.com/arashrasoulzadeh/zarvan/blob/main/CLAUDE.md)) — drop snippets into a `Scene.populate` in a project made by `zarvan create`.
 
 ## Gameplay &amp; Action
 
@@ -81,7 +81,7 @@ In a Flutter game created with `zarvan create`, `GameRunner` already registers c
 
 ## Next steps
 
-- [Getting started](../getting-started.md) — install `zarvan_cli` and generate a starter project
+- [Getting started](../getting-started.md) — install `zarvan_tools` and generate a starter project
 - [Tutorials](README.md) — end-to-end walkthroughs if you want a full game rather than a single snippet
 - [ECS concept](../concepts/ecs.md) — understand entity IDs, component stores, and deterministic system ordering
 - [Cheat sheet](../reference/cheatsheet.md) — the most common ZARVAN calls on one page

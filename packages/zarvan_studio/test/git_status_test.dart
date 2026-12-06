@@ -127,7 +127,8 @@ void main() {
           ),
         ),
       );
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
       expect(find.byKey(const Key('git-pubspec.yaml')), findsOneWidget);
       expect(
         tester.widget<Text>(find.byKey(const Key('git-pubspec.yaml'))).data,
@@ -140,9 +141,11 @@ void main() {
       );
 
       await tester.tap(find.byKey(const Key('file-assets')));
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
       await tester.tap(find.byKey(const Key('file-assets/levels')));
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
       expect(
         tester
             .widget<Text>(find.byKey(const Key('git-assets/levels/a.json')))
@@ -152,9 +155,11 @@ void main() {
 
       final before = calls;
       await tester.tap(find.byKey(const Key('project-tools')));
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
       await tester.tap(find.byKey(const Key('project-git-refresh')));
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
       expect(calls, greaterThan(before));
     },
   );

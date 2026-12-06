@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:crypto/crypto.dart' as crypto;
-import 'package:zarvan_database/zarvan_database.dart';
+import 'package:zarvan_core/database.dart';
 
 import '../context.dart';
 import '../operation.dart';

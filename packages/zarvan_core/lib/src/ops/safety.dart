@@ -9,7 +9,7 @@ import '../content/level_diff.dart';
 import '../content/level_document.dart';
 import '../io/file_lock.dart';
 import '../validation/level_validator.dart';
-import 'package:zarvan_schema/zarvan_schema.dart';
+import 'package:zarvan_core/schemas.dart';
 
 import 'context.dart';
 import 'files.dart';

@@ -193,7 +193,7 @@
   },
   {
     "path": "docs/concepts/platformer.md",
-    "title": "Platformer gameplay (`zarvan_platformer`)",
+    "title": "Platformer gameplay (`zarvan_gameplay`)",
     "group": "Concepts",
     "asset": "assets/studio_docs/docs/concepts/platformer.md"
   },
@@ -450,10 +450,10 @@
     "asset": "assets/studio_docs/docs/migrating-from-storeof.md"
   },
   {
-    "path": "docs/packages/zarvan_achievements.md",
-    "title": "zarvan_achievements",
+    "path": "docs/packages/zarvan_gameplay.md",
+    "title": "zarvan_gameplay",
     "group": "Packages",
-    "asset": "assets/studio_docs/docs/packages/zarvan_achievements.md"
+    "asset": "assets/studio_docs/docs/packages/zarvan_gameplay.md"
   },
   {
     "path": "docs/packages/zarvan_ads.md",
@@ -462,10 +462,10 @@
     "asset": "assets/studio_docs/docs/packages/zarvan_ads.md"
   },
   {
-    "path": "docs/packages/zarvan_api.md",
-    "title": "zarvan_api",
+    "path": "docs/packages/zarvan_tools.md",
+    "title": "zarvan_tools",
     "group": "Packages",
-    "asset": "assets/studio_docs/docs/packages/zarvan_api.md"
+    "asset": "assets/studio_docs/docs/packages/zarvan_tools.md"
   },
   {
     "path": "docs/packages/zarvan_asset_viewer.md",
@@ -474,22 +474,10 @@
     "asset": "assets/studio_docs/docs/packages/zarvan_asset_viewer.md"
   },
   {
-    "path": "docs/packages/zarvan_assets.md",
-    "title": "zarvan_assets",
+    "path": "docs/core/assets.md",
+    "title": "Core · Asset formats",
     "group": "Packages",
-    "asset": "assets/studio_docs/docs/packages/zarvan_assets.md"
-  },
-  {
-    "path": "docs/packages/zarvan_build.md",
-    "title": "zarvan_build",
-    "group": "Packages",
-    "asset": "assets/studio_docs/docs/packages/zarvan_build.md"
-  },
-  {
-    "path": "docs/packages/zarvan_cli.md",
-    "title": "zarvan_cli",
-    "group": "Packages",
-    "asset": "assets/studio_docs/docs/packages/zarvan_cli.md"
+    "asset": "assets/studio_docs/docs/core/assets.md"
   },
   {
     "path": "docs/packages/zarvan_core.md",
@@ -498,10 +486,10 @@
     "asset": "assets/studio_docs/docs/packages/zarvan_core.md"
   },
   {
-    "path": "docs/packages/zarvan_database.md",
-    "title": "zarvan_database",
+    "path": "docs/core/database.md",
+    "title": "Core · Document database",
     "group": "Packages",
-    "asset": "assets/studio_docs/docs/packages/zarvan_database.md"
+    "asset": "assets/studio_docs/docs/core/database.md"
   },
   {
     "path": "docs/packages/zarvan_db_editor.md",
@@ -510,10 +498,10 @@
     "asset": "assets/studio_docs/docs/packages/zarvan_db_editor.md"
   },
   {
-    "path": "docs/packages/zarvan_eye.md",
-    "title": "zarvan_eye",
+    "path": "docs/packages/zarvan_analytics.md",
+    "title": "zarvan_analytics",
     "group": "Packages",
-    "asset": "assets/studio_docs/docs/packages/zarvan_eye.md"
+    "asset": "assets/studio_docs/docs/packages/zarvan_analytics.md"
   },
   {
     "path": "docs/packages/zarvan_flutter.md",
@@ -522,34 +510,10 @@
     "asset": "assets/studio_docs/docs/packages/zarvan_flutter.md"
   },
   {
-    "path": "docs/packages/zarvan_idle.md",
-    "title": "zarvan_idle",
+    "path": "docs/core/schemas.md",
+    "title": "Core · Component schemas",
     "group": "Packages",
-    "asset": "assets/studio_docs/docs/packages/zarvan_idle.md"
-  },
-  {
-    "path": "docs/packages/zarvan_platformer.md",
-    "title": "zarvan_platformer",
-    "group": "Packages",
-    "asset": "assets/studio_docs/docs/packages/zarvan_platformer.md"
-  },
-  {
-    "path": "docs/packages/zarvan_quiz.md",
-    "title": "zarvan_quiz",
-    "group": "Packages",
-    "asset": "assets/studio_docs/docs/packages/zarvan_quiz.md"
-  },
-  {
-    "path": "docs/packages/zarvan_schema.md",
-    "title": "zarvan_schema",
-    "group": "Packages",
-    "asset": "assets/studio_docs/docs/packages/zarvan_schema.md"
-  },
-  {
-    "path": "docs/packages/zarvan_strategy.md",
-    "title": "zarvan_strategy",
-    "group": "Packages",
-    "asset": "assets/studio_docs/docs/packages/zarvan_strategy.md"
+    "asset": "assets/studio_docs/docs/core/schemas.md"
   },
   {
     "path": "docs/packages/zarvan_studio.md",
@@ -726,40 +690,10 @@
     "asset": "assets/studio_docs/docs/tutorials/README.md"
   },
   {
-    "path": "packages/zarvan_achievements/README.md",
-    "title": "zarvan_achievements",
-    "group": "Packages",
-    "asset": "assets/studio_docs/packages/zarvan_achievements/README.md"
-  },
-  {
     "path": "packages/zarvan_ads/README.md",
     "title": "zarvan_ads",
     "group": "Packages",
     "asset": "assets/studio_docs/packages/zarvan_ads/README.md"
-  },
-  {
-    "path": "packages/zarvan_api/README.md",
-    "title": "zarvan_api",
-    "group": "Packages",
-    "asset": "assets/studio_docs/packages/zarvan_api/README.md"
-  },
-  {
-    "path": "packages/zarvan_assets/README.md",
-    "title": "zarvan_assets",
-    "group": "Packages",
-    "asset": "assets/studio_docs/packages/zarvan_assets/README.md"
-  },
-  {
-    "path": "packages/zarvan_build/README.md",
-    "title": "zarvan_build",
-    "group": "Packages",
-    "asset": "assets/studio_docs/packages/zarvan_build/README.md"
-  },
-  {
-    "path": "packages/zarvan_cli/README.md",
-    "title": "zarvan_cli",
-    "group": "Packages",
-    "asset": "assets/studio_docs/packages/zarvan_cli/README.md"
   },
   {
     "path": "packages/zarvan_core/README.md",
@@ -768,16 +702,10 @@
     "asset": "assets/studio_docs/packages/zarvan_core/README.md"
   },
   {
-    "path": "packages/zarvan_database/README.md",
-    "title": "zarvan_database",
+    "path": "packages/zarvan_analytics/README.md",
+    "title": "zarvan_analytics",
     "group": "Packages",
-    "asset": "assets/studio_docs/packages/zarvan_database/README.md"
-  },
-  {
-    "path": "packages/zarvan_eye/README.md",
-    "title": "zarvan_eye",
-    "group": "Packages",
-    "asset": "assets/studio_docs/packages/zarvan_eye/README.md"
+    "asset": "assets/studio_docs/packages/zarvan_analytics/README.md"
   },
   {
     "path": "packages/zarvan_flutter/README.md",
@@ -786,39 +714,57 @@
     "asset": "assets/studio_docs/packages/zarvan_flutter/README.md"
   },
   {
-    "path": "packages/zarvan_idle/README.md",
-    "title": "zarvan_idle",
-    "group": "Packages",
-    "asset": "assets/studio_docs/packages/zarvan_idle/README.md"
-  },
-  {
-    "path": "packages/zarvan_platformer/README.md",
-    "title": "zarvan_platformer",
-    "group": "Packages",
-    "asset": "assets/studio_docs/packages/zarvan_platformer/README.md"
-  },
-  {
-    "path": "packages/zarvan_quiz/README.md",
-    "title": "zarvan_quiz",
-    "group": "Packages",
-    "asset": "assets/studio_docs/packages/zarvan_quiz/README.md"
-  },
-  {
-    "path": "packages/zarvan_schema/README.md",
-    "title": "zarvan_schema",
-    "group": "Packages",
-    "asset": "assets/studio_docs/packages/zarvan_schema/README.md"
-  },
-  {
-    "path": "packages/zarvan_strategy/README.md",
-    "title": "zarvan_strategy",
-    "group": "Packages",
-    "asset": "assets/studio_docs/packages/zarvan_strategy/README.md"
-  },
-  {
     "path": "packages/zarvan_studio/README.md",
     "title": "ZARVAN Studio",
     "group": "Packages",
     "asset": "assets/studio_docs/packages/zarvan_studio/README.md"
+  },
+  {
+    "path": "docs/tools/api.md",
+    "title": "Tools · API",
+    "group": "Packages",
+    "asset": "assets/studio_docs/docs/tools/api.md"
+  },
+  {
+    "path": "docs/tools/cli.md",
+    "title": "Tools · CLI",
+    "group": "Packages",
+    "asset": "assets/studio_docs/docs/tools/cli.md"
+  },
+  {
+    "path": "docs/tools/build.md",
+    "title": "Tools · Build",
+    "group": "Packages",
+    "asset": "assets/studio_docs/docs/tools/build.md"
+  },
+  {
+    "path": "docs/gameplay/platformer.md",
+    "title": "Gameplay · Platformer",
+    "group": "Packages",
+    "asset": "assets/studio_docs/docs/gameplay/platformer.md"
+  },
+  {
+    "path": "docs/gameplay/strategy.md",
+    "title": "Gameplay · Strategy",
+    "group": "Packages",
+    "asset": "assets/studio_docs/docs/gameplay/strategy.md"
+  },
+  {
+    "path": "docs/gameplay/idle.md",
+    "title": "Gameplay · Idle",
+    "group": "Packages",
+    "asset": "assets/studio_docs/docs/gameplay/idle.md"
+  },
+  {
+    "path": "docs/gameplay/quiz.md",
+    "title": "Gameplay · Quiz",
+    "group": "Packages",
+    "asset": "assets/studio_docs/docs/gameplay/quiz.md"
+  },
+  {
+    "path": "docs/gameplay/achievements.md",
+    "title": "Gameplay · Achievements",
+    "group": "Packages",
+    "asset": "assets/studio_docs/docs/gameplay/achievements.md"
   }
 ]

@@ -35,15 +35,21 @@ void main() {
   setUp(() => dir = Directory.systemTemp.createTempSync('inspector_panel'));
   tearDown(() => dir.deleteSync(recursive: true));
 
+  void useDesktopViewport(WidgetTester tester) {
+    tester.view.physicalSize = const Size(1400, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+  }
+
   Future<void> selectPlayer(WidgetTester tester) async {
-    final canvas = find.byKey(const Key('level-canvas'));
-    await tester.tapAt(tester.getTopLeft(canvas) + const Offset(24, 8));
+    await tester.tap(find.byKey(const Key('scene-entity-1')));
     await tester.pump();
   }
 
   testWidgets('selecting an entity shows its components and their fields', (
     tester,
   ) async {
+    useDesktopViewport(tester);
     final path = '${dir.path}/level.json';
     File(path).writeAsStringSync(jsonEncode(_level()));
     await tester.pumpWidget(
@@ -53,10 +59,7 @@ void main() {
       ),
     );
     await selectPlayer(tester);
-    await tester.ensureVisible(
-      find.byKey(const Key('field-pushable.pushSpeed')),
-    );
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 250));
 
     expect(find.byKey(const Key('component-position')), findsOneWidget);
     expect(find.byKey(const Key('field-position.x')), findsOneWidget);
@@ -64,6 +67,7 @@ void main() {
   });
 
   testWidgets('submitting a valid number changes the document', (tester) async {
+    useDesktopViewport(tester);
     final path = '${dir.path}/level.json';
     File(path).writeAsStringSync(jsonEncode(_level()));
     await tester.pumpWidget(
@@ -84,7 +88,12 @@ void main() {
       _level(),
       reason: 'nothing is saved until the save command exists',
     );
-    final undo = tester.widget<IconButton>(find.byKey(const Key('undo')));
+    final undo = tester.widget<IconButton>(
+      find.descendant(
+        of: find.byKey(const Key('undo')),
+        matching: find.byType(IconButton),
+      ),
+    );
     expect(
       undo.onPressed,
       isNotNull,
@@ -95,6 +104,7 @@ void main() {
   testWidgets(
     'an unparseable value shows its message under the field and changes nothing',
     (tester) async {
+      useDesktopViewport(tester);
       final path = '${dir.path}/level.json';
       File(path).writeAsStringSync(jsonEncode(_level()));
       await tester.pumpWidget(
@@ -110,8 +120,13 @@ void main() {
       await tester.pump();
 
       expect(find.byKey(const Key('error-position.x')), findsOneWidget);
-      expect(find.text('x must be a number'), findsOneWidget);
-      final undo = tester.widget<IconButton>(find.byKey(const Key('undo')));
+      expect(find.text('x must be a number.'), findsOneWidget);
+      final undo = tester.widget<IconButton>(
+        find.descendant(
+          of: find.byKey(const Key('undo')),
+          matching: find.byType(IconButton),
+        ),
+      );
       expect(
         undo.onPressed,
         isNull,

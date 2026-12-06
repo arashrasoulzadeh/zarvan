@@ -7,7 +7,7 @@
 - Operation declarations: `packages/zarvan_core/lib/src/ops/groups/`.
 - Registry assembly: [all_operations.dart](../../packages/zarvan_core/lib/src/ops/all_operations.dart).
 - Parameter and result types: [param.dart](../../packages/zarvan_core/lib/src/ops/param.dart), [result.dart](../../packages/zarvan_core/lib/src/ops/result.dart).
-- Transport adapters: `zarvan_api` and `zarvan_cli`.
+- CLI and API transport adapters live in `zarvan_tools`; they reuse the shared operation registry and handlers.
 
 ## Example: a pure read
 
@@ -44,10 +44,10 @@ Describe every parameter, default, unit and constraint. Return stable error code
 
 ```bash
 (cd packages/zarvan_core && dart analyze --fatal-infos && dart test)
-(cd packages/zarvan_api && dart run tool/gen_api_docs.dart > ../../docs/reference/operations.md)
-(cd packages/zarvan_api && dart run tool/gen_api_docs.dart --transports > ../../docs/reference/transports.md)
+(cd packages/zarvan_tools && dart run tool/gen_api_docs.dart > ../../docs/reference/operations.md)
+(cd packages/zarvan_tools && dart run tool/gen_api_docs.dart --transports > ../../docs/reference/transports.md)
 (cd packages/zarvan_core && dart run tool/gen_bundled_docs.dart)
-(cd packages/zarvan_api && dart test)
+(cd packages/zarvan_tools && dart test)
 mkdocs build --strict
 ```
 

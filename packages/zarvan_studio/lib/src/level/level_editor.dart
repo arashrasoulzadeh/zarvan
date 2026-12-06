@@ -729,7 +729,8 @@ class LevelEditor {
           ? spriteRegionSizes['$atlasId::$regionName']
           : null;
       var hit = false;
-      var layer = -0x7fffffff;
+      // Unspecified render layers default to zero, matching the renderer.
+      var layer = 0;
       if (sprite != null && size != null && !size.isEmpty) {
         final scaleX = _number(sprite['scaleX'], 1);
         final scaleY = _number(sprite['scaleY'], 1);
@@ -755,10 +756,7 @@ class LevelEditor {
         layer = map.zIndex;
       } else {
         hit = (position - point).distance <= 12;
-        layer = entity.components.values.fold<int>(-0x7fffffff, (
-          highest,
-          fields,
-        ) {
+        layer = entity.components.values.fold<int>(0, (highest, fields) {
           final value = fields['zIndex'];
           if (value is! num) return highest;
           final zIndex = value.toInt();
@@ -850,13 +848,7 @@ class LevelEditor {
     if (entity == null) return false;
     if (entity.components['tileMap']!.containsKey('legend')) {
       final command = FlattenTileMapCommand(entity);
-      final stroke = _stroke;
-      if (stroke == null) {
-        history.execute(command);
-      } else {
-        command.apply(document);
-        stroke.add(command);
-      }
+      history.execute(command);
     }
     return true;
   }
@@ -931,14 +923,24 @@ class LevelEditor {
   /// Undoes the latest command. Selection entries no longer in the document are
   /// dropped, so it never points at removed entities.
   void undo() {
+    final selectionBeforeUndo = _selectionSnapshot;
     history.undo();
     _dropMissingSelection();
+    if (selectionBeforeUndo.entities.any(document.entities.contains)) {
+      _restoreSelection(selectionBeforeUndo);
+    }
   }
 
   /// Re-applies the latest undone command, then prunes any missing selection entries.
   void redo() {
+    final selectionBeforeRedo = _selectionSnapshot;
     history.redo();
     _dropMissingSelection();
+    if (selectionBeforeRedo.entities.isEmpty) {
+      selected = null;
+    } else {
+      _restoreSelection(selectionBeforeRedo);
+    }
   }
 
   void _dropMissingSelection() {
@@ -1173,8 +1175,8 @@ class _SetEntitiesSceneStateCommand implements EditCommand {
   String get label {
     final state = visible != null
         ? visible!
-            ? 'Show'
-            : 'Hide'
+              ? 'Show'
+              : 'Hide'
         : locked!
         ? 'Lock'
         : 'Unlock';

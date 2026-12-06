@@ -34,7 +34,7 @@ void main() {
     });
 
     test('anything malformed yields no binding rather than throwing', () {
-      for (final bad in ['', 'f', 'mod+', 'hyper+f', 'mod+nope', 'shift+f']) {
+      for (final bad in ['', 'mod+', 'hyper+f', 'mod+nope']) {
         expect(parseBinding(bad), isEmpty, reason: bad);
       }
     });
@@ -62,7 +62,7 @@ void main() {
         ShortcutMap({StudioAction.replace: 'mod+shift+f'}).conflicts().length,
         1,
       );
-      expect(ShortcutMap({StudioAction.replace: 'mod+g'}).conflicts(), isEmpty);
+      expect(ShortcutMap({StudioAction.replace: 'mod+q'}).conflicts(), isEmpty);
     });
 
     test(

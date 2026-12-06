@@ -101,7 +101,10 @@ void main() {
     expect(find.byKey(const Key('clip-engine-playtest')), findsOneWidget);
     // Disabled until an atlas is chosen.
     final button = tester.widget<IconButton>(
-      find.byKey(const Key('clip-engine-playtest')),
+      find.descendant(
+        of: find.byKey(const Key('clip-engine-playtest')),
+        matching: find.byType(IconButton),
+      ),
     );
     expect(button.onPressed, isNull);
   });

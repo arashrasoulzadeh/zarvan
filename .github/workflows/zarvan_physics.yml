@@ -1,0 +1,27 @@
+name: zarvan_physics
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'packages/zarvan_physics/**'
+      - 'packages/zarvan_core/**'
+      - '.github/workflows/zarvan_physics.yml'
+  pull_request:
+    paths:
+      - 'packages/zarvan_physics/**'
+      - 'packages/zarvan_core/**'
+      - '.github/workflows/zarvan_physics.yml'
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: packages/zarvan_physics
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dart-lang/setup-dart@v1
+      - run: dart pub get
+      - run: dart analyze --fatal-infos
+      - run: dart test

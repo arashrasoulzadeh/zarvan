@@ -53,21 +53,21 @@ On every `git push` that touches `docs/`, `landing/`, `tool/`, or schema/API sou
 
 - Verify every Dart signature and CLI flag against actual package source (`packages/<pkg>/README.md` and `packages/<pkg>/lib/<pkg>.dart`).
 - Never use `const` with `Position`, `Velocity`, or `Collider` — their constructors are not const.
-- Turn-based samples are tested by `packages/zarvan_strategy/test/doc_examples_test.dart` and `packages/zarvan_core/test/agent_turn_based_test.dart`; custom-component samples by `packages/zarvan_core/test/custom_component_docs_test.dart`; quiz app tutorial by `packages/zarvan_quiz/test/tutorial_app_docs_test.dart`.
+- Turn-based samples are tested by `packages/zarvan_gameplay/test/doc_examples_test.dart` and `packages/zarvan_core/test/agent_turn_based_test.dart`; custom-component samples by `packages/zarvan_core/test/custom_component_docs_test.dart`; quiz app tutorial by `packages/zarvan_gameplay/test/tutorial_app_docs_test.dart`.
 
 ## Regenerating reference docs &amp; offline bundles
 
-After changing component schemas in `zarvan_schema`:
+After changing component schemas in `zarvan_core/schemas.dart`:
 
 ```bash
-cd packages/zarvan_schema
+cd packages/zarvan_core
 dart run tool/gen_component_docs.dart > ../../docs/reference/components.md
 ```
 
-After adding or changing an operation in `zarvan_api`:
+After adding or changing an operation in `zarvan_tools`:
 
 ```bash
-cd packages/zarvan_api
+cd packages/zarvan_tools
 dart run tool/gen_api_docs.dart > ../../docs/reference/operations.md
 dart run tool/gen_api_docs.dart --transports > ../../docs/reference/transports.md
 ```

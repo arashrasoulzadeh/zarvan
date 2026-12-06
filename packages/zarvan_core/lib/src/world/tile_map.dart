@@ -39,7 +39,7 @@ class TileMap {
   /// purely a marker `TileCollisionSystem` checks for overlap the same
   /// way it checks `solidTileIds`/`oneWayTileIds`. What climbing
   /// *does* (vertical movement, suspending gravity) is genre-specific
-  /// logic and lives in `zarvan_platformer`'s `LadderSystem` — this
+  /// logic and lives in `zarvan_gameplay`'s `LadderSystem` — this
   /// set is only the genre-general "which tiles are ladders" data,
   /// same reasoning as every other `*TileIds` set here.
   final Set<int> ladderTileIds;

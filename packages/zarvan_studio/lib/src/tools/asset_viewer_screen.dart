@@ -6,7 +6,7 @@ import 'dart:ui' as ui;
 
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
-import 'package:zarvan_assets/zarvan_assets.dart';
+import 'package:zarvan_core/assets.dart';
 import 'package:zarvan_studio/studio_ui.dart';
 
 import '../prefs/strings.dart';

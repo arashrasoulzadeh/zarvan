@@ -1,72 +1,75 @@
+---
+title: Packages
+description: The 9 ZARVAN Dart and Flutter packages and their directed dependency graph.
+---
+
+<div class="zv-hero-panel" markdown>
+<p class="zv-kicker">MODULAR ECOSYSTEM · 9 PACKAGES · ONE-WAY DAG</p>
+
 # Packages
 
-ZARVAN is a set of small Dart/Flutter packages on a **directed acyclic dependency graph**: packages may depend only on upstream packages. The diagram shows primary paths, not every direct manifest edge.
+ZARVAN groups its engine around nine dependency boundaries. Feature libraries keep platformer, strategy, idle, quiz, and achievement APIs easy to discover inside one gameplay package. Physics and rendering remain separate packages.
+</div>
+
+## Packages
+
+| Package | Purpose | Runtime |
+|---|---|---|
+| [`zarvan_core`](packages/zarvan_core.md) | ECS, world state, schemas, storage, content, and asset formats. | Pure Dart |
+| [`zarvan_physics`](packages/zarvan_physics.md) | Generic deterministic movement, collision, navigation, and spatial queries. | Pure Dart |
+| [`zarvan_rendering`](packages/zarvan_rendering.md) | Shared renderer, cameras, render systems, effects, lighting, and shaders. | Flutter |
+| [`zarvan_flutter`](packages/zarvan_flutter.md) | Scene lifecycle, input, audio, persistence, and platform services. | Flutter |
+| [`zarvan_gameplay`](packages/zarvan_gameplay.md) | Platformer, strategy, idle, quiz, and achievements feature libraries. Includes genre-specific screens and adapters. | Flutter |
+| [`zarvan_tools`](packages/zarvan_tools.md) | `zarvan` CLI, MCP/HTTP API, shared operations, and build pipelines. | Pure Dart |
+| [`zarvan_studio`](packages/zarvan_studio.md) | Desktop editor, UI, extensions, and project authoring. | Flutter desktop |
+| [`zarvan_ads`](packages/zarvan_ads.md) | Optional ads providers, consent, and pacing. | Flutter |
+| [`zarvan_analytics`](packages/zarvan_analytics.md) | Optional analytics collector client and offline queue. | Pure Dart |
+
+## Dependency graph
+
+An arrow points from a dependency to the package that uses it. Package-internal feature libraries do not add package edges.
 
 ```mermaid
-flowchart LR
-    schema[zarvan_schema] --> core[zarvan_core]
-    database[zarvan_database] --> core[zarvan_core]
-    core --> flutter[zarvan_flutter]
-    flutter --> platformer[zarvan_platformer]
-    flutter --> strategy[zarvan_strategy]
-    flutter --> idle[zarvan_idle]
-    core --> cli[zarvan_cli]
-    build[zarvan_build]
-    build --> cli
-    assets[zarvan_assets]
-    assets --> cli
-    assets --> flutter
-    core --> api[zarvan_api]
-    flutter --> quiz[zarvan_quiz]
-    ads[zarvan_ads]
-    eye[zarvan_eye]
-    achievements[zarvan_achievements]
-    platformer --> studio[zarvan_studio]
-    studio --> dbEditor[Database Editor tool]
-    studio --> assetViewer[Asset Viewer tool]
-    assets --> studio
+flowchart TD
+  core[zarvan_core] --> physics[zarvan_physics]
+  core --> rendering[zarvan_rendering]
+  physics --> rendering
+  core --> flutter[zarvan_flutter]
+  physics --> flutter
+  rendering --> flutter
+  core --> gameplay[zarvan_gameplay]
+  physics --> gameplay
+  rendering --> gameplay
+  flutter --> gameplay
+  core --> tools[zarvan_tools]
+  physics --> tools
+  core --> studio[zarvan_studio]
+  flutter --> studio
+  gameplay --> studio
+  ads[zarvan_ads]
+  analytics[zarvan_analytics]
 ```
 
-| Package | Audience | What it gives you | Runtime |
-|---|---|---|---|
-| [`zarvan_core`](packages/zarvan_core.md) | Developers, agents | The engine: ECS, physics primitives, `TileMap`, content DSL, the `WorldView`/`Behavior` agent API, the turn-based rules (turn clock, orders, navigation, combat, fog of war), idle-game rules, and the operation registry. | Pure Dart, no Flutter |
-| [`zarvan_database`](packages/zarvan_database.md) | Developers, game makers, agents | Portable JSON document collections, stable IDs, indexed exact-value queries, serialized transactions, schema migrations, injected storage adapters, and optional AES-GCM encryption. It does not use SQLite. | Pure Dart, no Flutter |
-| [`zarvan_schema`](packages/zarvan_schema.md) | Tool builders, agents | Hand-written component schemas used by the CLI and Studio to validate content. | Pure Dart |
-| [`zarvan_flutter`](packages/zarvan_flutter.md) | Developers | The Flutter shell plus reusable scene UI helpers for masked image cards, responsive world layout, smooth scrolling, tab transitions, and independent image carousels. No gameplay logic. | Flutter |
-| [`zarvan_platformer`](packages/zarvan_platformer.md) | Developers | Gravity, jump, tile/platform collision, combat, patrol/follow AI, animation. | Flutter |
-| [`zarvan_strategy`](packages/zarvan_strategy.md) | Developers | One-call wiring for turn-based strategy and unit spawning. | Flutter |
-| [`zarvan_idle`](packages/zarvan_idle.md) | Developers, game makers | Idle/incremental games: widgets, controller, session, saving. | Flutter |
-| [`zarvan_achievements`](packages/zarvan_achievements.md) | Developers, game makers | Validated JSON achievement catalogs, progress counters, all/any goals, unlock events, live catalog updates, and stable unlocked-first progress ordering. | Pure Dart |
-| [`zarvan_api`](packages/zarvan_api.md) | Agents, operators | MCP server and HTTP / JSON-RPC API over the operation registry. | Pure Dart |
-| [`zarvan_eye`](packages/zarvan_eye.md) | Game makers | Dart client for Eye analytics: launch sessions, installation identity, offline queues, lifecycle/game helpers, metadata and error reporting. | Pure Dart |
-| [`zarvan_quiz`](packages/zarvan_quiz.md) | Developers, game makers | Quiz / fill-in-the-blank games: session, progress, race clock and engine-drawn scenes. Rules live in `zarvan_core`. | Flutter |
-| [`zarvan_ads`](packages/zarvan_ads.md) | Game makers | AdMob/Tapsell service, consent and pacing for shipped games. | Flutter |
-| [`zarvan_cli`](packages/zarvan_cli.md) | Game makers, agents | The `zarvan` command: `create`, `upgrade`, `lint`, and every operation as a command. | Pure Dart |
-| [`zarvan_build`](packages/zarvan_build.md) | Tool builders | Configurable build-pipeline graphs, bounded parallel execution, command steps, content caching, artifact hashes, and JSONL run events. | Pure Dart |
-| [`zarvan_assets`](packages/zarvan_assets.md) | Game makers, build tools | Versioned `.zarvanasset` archives, scene/shared manifests, deterministic packs, and integrity-checked remote ranges. | Pure Dart |
-| [`zarvan_studio`](packages/zarvan_studio.md) | Game makers | Desktop workspace, shared UI, extension API, database tools, asset viewer, and Ads setup page. | Flutter desktop app |
+The graph has 15 direct package edges and no cycles. Ads and Analytics stay optional; neither is required by the engine, gameplay, tools, or Studio.
 
-## Desktop apps
+## Which package do I need?
 
-See [Desktop apps](desktop-apps.md) for the ZARVAN Studio workspace and its integrated project editor, Database Editor, and Asset Viewer.
-
-Every package has its own page: click its name in the table.
-
-## Which one do I need?
-
-| I am building… | Depend on |
+| I need… | Use |
 |---|---|
-| A headless simulation or test harness | `zarvan_core` |
-| Game catalogs, save documents, or local structured data | `zarvan_database` |
-| A platformer | `zarvan_platformer` (brings core and flutter) |
-| A turn-based strategy game | `zarvan_strategy` |
-| An idle game | `zarvan_idle` |
-| Data-driven achievements for any game | `zarvan_achievements` |
-| A quiz game | `zarvan_quiz` |
-| Ads or analytics in a shipped game | `zarvan_ads`, `zarvan_eye` |
-| A tool or agent that drives worlds | `zarvan_api` or the `zarvan` CLI |
-| A build service or custom pipeline host | `zarvan_build` |
+| Engine entities, systems, world state, or content data | `zarvan_core` |
+| General collision, movement, or pathfinding | `zarvan_physics` |
+| The shared 2D rendering implementation | `zarvan_rendering` |
+| App lifecycle, input, audio, or platform integration | `zarvan_flutter` |
+| Platformer, strategy, idle, quiz, or achievement features | `zarvan_gameplay` and its focused feature library |
+| CLI, MCP/HTTP API, operation handlers, or build pipeline | `zarvan_tools` |
+| Desktop authoring or extension UI | `zarvan_studio` |
+| Ads or analytics integrations | `zarvan_ads` or `zarvan_analytics` |
 
-Not published to pub.dev yet (pre-1.0): generated projects depend on the
-packages through a self-referencing git dependency. See
-[Getting started](getting-started.md#why-a-git-dependency).
+Feature imports stay explicit:
+
+```dart
+import 'package:zarvan_gameplay/platformer.dart';
+import 'package:zarvan_gameplay/quiz.dart';
+```
+
+See the [API reference](api-reference.md), [architecture](concepts/architecture.md), and [developer guide](guides/for-developers.md).

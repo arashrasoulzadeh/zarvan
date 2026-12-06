@@ -20,7 +20,7 @@
 /// [value]/[maxValue] drive the filled fraction (`value / maxValue`,
 /// clamped to `[0, 1]`); nothing here updates them — a game syncs
 /// `value` from wherever the real number lives (e.g. a `Health`
-/// component in `zarvan_platformer`) each tick, the same way it would
+/// component in `zarvan_gameplay`) each tick, the same way it would
 /// update a `Text.text` string. `maxValue <= 0` renders an empty bar
 /// rather than dividing by zero.
 class HudBar {

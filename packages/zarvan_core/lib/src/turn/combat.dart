@@ -7,7 +7,7 @@ import 'status.dart';
 import 'turn_components.dart';
 
 /// Hit points and combat numbers for a turn-based unit. Lives in
-/// `zarvan_core` rather than reusing `zarvan_platformer`'s `Health`
+/// `zarvan_core` rather than reusing `zarvan_gameplay`'s `Health`
 /// because a strategy package can't depend on the platformer one (DAG),
 /// and these stats are plain data any genre can use.
 class UnitStats {

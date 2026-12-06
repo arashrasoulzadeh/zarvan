@@ -12,7 +12,7 @@ description: راهنمای مشارکت‌کنندگان موتور برای ا
 - اعلان عملیات: `packages/zarvan_core/lib/src/ops/groups/`.
 - اسمبل رجیستری: [all_operations.dart](../../../packages/zarvan_core/lib/src/ops/all_operations.dart).
 - نوع‌های پارامتر و نتیجه: [param.dart](../../../packages/zarvan_core/lib/src/ops/param.dart)، [result.dart](../../../packages/zarvan_core/lib/src/ops/result.dart).
-- آداپتورهای انتقال (Transport): `zarvan_api` و `zarvan_cli`.
+- آداپتورهای انتقال (Transport): کتابخانهٔ API در `zarvan_tools`.
 
 ## مثال: یک عملیات خواندن خالص
 
@@ -49,10 +49,10 @@ Operation(
 
 ```bash
 (cd packages/zarvan_core && dart analyze --fatal-infos && dart test)
-(cd packages/zarvan_api && dart run tool/gen_api_docs.dart > ../../docs/reference/operations.md)
-(cd packages/zarvan_api && dart run tool/gen_api_docs.dart --transports > ../../docs/reference/transports.md)
+(cd packages/zarvan_tools && dart run tool/gen_api_docs.dart > ../../docs/reference/operations.md)
+(cd packages/zarvan_tools && dart run tool/gen_api_docs.dart --transports > ../../docs/reference/transports.md)
 (cd packages/zarvan_core && dart run tool/gen_bundled_docs.dart)
-(cd packages/zarvan_api && dart test)
+(cd packages/zarvan_tools && dart test)
 mkdocs build --strict
 ```
 

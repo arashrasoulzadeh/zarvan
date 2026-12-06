@@ -64,6 +64,7 @@ packages/**/coverage/
 
 # mkdocs build output
 /site/
+/venv/
 showcase_web/build/
 mobarez/
 gravity/

@@ -1392,7 +1392,7 @@
           <span class="tele-sub" data-i18n="tele.1s">Zero Flutter in simulation</span>
         </div>
         <div class="tele-item">
-          <span class="tele-val" data-i18n="tele.2v">18 packages</span>
+          <span class="tele-val" data-i18n="tele.2v">9 packages</span>
           <span class="tele-sub" data-i18n="tele.2s">Strict one-way dependency DAG</span>
         </div>
         <div class="tele-item">
@@ -1591,14 +1591,14 @@ game.update(<span class="t">1</span> / <span class="t">60</span>);
             <p data-i18n="engine.c1d">Fixed timesteps, seeded random streams, ordered systems, event bus, and golden replay tests. Run the exact same world on a phone, a server, or CI.</p>
           </article>
           <article class="card reveal">
-            <span class="idx" data-i18n="engine.c2k">02 / SHELL</span>
-            <h3 data-i18n="engine.c2t">Flutter game and platform shell</h3>
-            <p data-i18n="engine.c2d">Sprites, grouped WebP/PNG atlases, lighting, post-processing presets, camera, input, and audio live at the edge. Gameplay never imports Flutter.</p>
+            <span class="idx" data-i18n="engine.c2k">02 / RENDERING &amp; SHELL</span>
+            <h3 data-i18n="engine.c2t">Separate rendering and platform packages</h3>
+            <p data-i18n="engine.c2d"><code>zarvan_rendering</code> owns sprites, cameras, lighting, and effects. <code>zarvan_flutter</code> owns game lifecycle, input, audio, and platform services; generic physics stays in its own package.</p>
           </article>
           <article class="card reveal">
             <span class="idx" data-i18n="engine.c3k">03 / DATA</span>
             <h3 data-i18n="engine.c3t">Content, saves &amp; packs as data</h3>
-            <p data-i18n-html="engine.c3d">Author levels, dialogue graphs, and catalogs as validated JSON. Store structured game data in encrypted <code>zarvan_database</code> and ship <code>.zarvanasset</code> packs.</p>
+            <p data-i18n-html="engine.c3d">Author levels, dialogue graphs, and catalogs as validated JSON. Store structured game data through Core’s encrypted database library and ship <code>.zarvanasset</code> packs.</p>
           </article>
         </div>
 
@@ -1652,7 +1652,7 @@ game.update(<span class="t">1</span> / <span class="t">60</span>);
                 <p data-i18n="studio.i1d">Paint tiles, place entities with atlas sprite &amp; parallax previews, group &amp; lock layers, edit dialogue graphs and animation clips, and play-test live.</p>
               </div>
               <div class="studio-item">
-                <strong><span data-i18n="studio.i2t">Database Editor</span> <em>zarvan_database</em></strong>
+                <strong><span data-i18n="studio.i2t">Database Editor</span> <em>zarvan_core/database.dart</em></strong>
                 <p data-i18n="studio.i2d">Open JSON database snapshots, browse collections, filter records, edit fields safely with backup-protected writes, and manage quiz or game catalogs.</p>
               </div>
               <div class="studio-item">
@@ -1671,12 +1671,12 @@ game.update(<span class="t">1</span> / <span class="t">60</span>);
       </div>
     </section>
 
-    <!-- Interactive 19-Package Ecosystem -->
+    <!-- Interactive 9-Package Ecosystem -->
     <section id="packages">
       <div class="wrap">
         <div class="head-row reveal">
           <div class="head">
-            <span class="eyebrow" data-i18n="pkgs.eyebrow">19 modular packages</span>
+            <span class="eyebrow" data-i18n="pkgs.eyebrow">9 modular packages</span>
             <h2 data-i18n="pkgs.title">Start small. Add only what your game needs.</h2>
             <p data-i18n="pkgs.lead">Every package has a single job and sits on a verified one-way dependency DAG — pure Dart wherever Flutter isn't needed.</p>
           </div>
@@ -1812,7 +1812,7 @@ game.update(<span class="t">1</span> / <span class="t">60</span>);
         </div>
         <div class="foot-col">
           <h4 data-i18n="foot.c2">Engine &amp; Tools</h4>
-          <a href="packages/" data-href-en="packages/" data-href-fa="fa/packages/" data-i18n="foot.e1">All 18 packages</a>
+          <a href="packages/" data-href-en="packages/" data-href-fa="fa/packages/" data-i18n="foot.e1">All 9 packages</a>
           <a href="desktop-apps/" data-href-en="desktop-apps/" data-href-fa="fa/desktop-apps/" data-i18n="foot.e2">ZARVAN Studio</a>
           <a href="showcase/" data-href-en="showcase/" data-href-fa="fa/showcase/" data-i18n="foot.e3">Live showcase</a>
           <a href="benchmarks/" data-href-en="benchmarks/" data-href-fa="fa/benchmarks/" data-i18n="foot.e4">Benchmarks</a>
@@ -2048,54 +2048,30 @@ game.update(<span class="t">1</span> / <span class="t">60</span>);
       };
     });
 
-    /* 8. Filterable 16-package explorer */
+    /* 8. Filterable 9-package explorer */
     var PKGS = [
       ['zarvan_core', 'dart', 'core',
-        'Pure-Dart ECS, deterministic simulation, physics primitives, turn/idle/quiz rules & operation registry.',
-        'هستهٔ Dart خالص: ECS، شبیه‌سازی قطعی، فیزیک پایه، قوانین نوبتی/idle/آزمون و رجیستری عملیات.'],
-      ['zarvan_schema', 'dart', 'core',
-        'Hand-written component schemas and JSON validation used by the CLI and Studio.',
-        'طرح‌واره‌های دست‌نویس مؤلفه‌ها و اعتبارسنجی JSON مورد استفاده در CLI و Studio.'],
-      ['zarvan_database', 'dart', 'core',
-        'Portable JSON document store with indexes, transactions, migrations & AES-GCM encryption.',
-        'پایگاه‌دادهٔ سندمحور JSON با ایندکس، تراکنش، مهاجرت طرح‌واره و رمزنگاری AES-GCM (بدون SQLite).'],
-      ['zarvan_assets', 'dart', 'core',
-        'Indexed .zarvanasset packs, scene manifests, deterministic builder & remote range cache.',
-        'بسته‌های ایندکس‌شدهٔ ‎.zarvanasset، مانیفست صحنه، سازندهٔ قطعی و کشِ بازه‌ای از راه دور.'],
-      ['zarvan_achievements', 'dart', 'core',
-        'Validated JSON achievement catalogs, progress counters, unlock events & portable saves.',
-        'کاتالوگ‌های معتبر دستاوردهای JSON، شمارنده‌های پیشرفت، رویدادهای بازشدن و ذخیرهٔ قابل‌حمل.'],
+        'Pure-Dart ECS, simulation data, schemas, JSON database, asset formats & operation registry.',
+        'هستهٔ Dart خالص: ECS، داده‌های شبیه‌سازی، طرح‌واره، پایگاه‌دادهٔ JSON، قالب‌های دارایی و رجیستری عملیات.'],
+      ['zarvan_physics', 'dart', 'core',
+        'Reusable 2D collision, movement, navigation, raycast & spatial query systems.',
+        'سیستم‌های عمومی دوبعدی برای برخورد، حرکت، مسیریابی، raycast و پرس‌وجوی فضایی.'],
       ['zarvan_flutter', 'flutter', 'shell',
         'Game and scene lifecycle, input, audio, persistence, platform services & startup.',
         'چرخهٔ بازی و صحنه، ورودی، صدا، ذخیره‌سازی، سرویس‌های پلتفرم و راه‌اندازی.'],
       ['zarvan_rendering', 'flutter', 'rendering',
         '2D renderer, cameras, sprites, lighting, shaders, effects & render components.',
         'رندرر دوبعدی، دوربین، اسپرایت، نورپردازی، شیدر، افکت و مؤلفه‌های رندر.'],
-      ['zarvan_platformer', 'flutter', 'genres',
-        'Gravity, jumping, tile/platform collision, combat helpers, patrol/follow AI & animation.',
-        'گرانش، پرش، برخورد کاشی و سکو، مبارزه، هوش مصنوعی گشت‌زنی و تعقیب، و انیمیشن حرکت.'],
-      ['zarvan_strategy', 'flutter', 'genres',
-        'Turn-based strategy setup and unit spawning over core turns, fog of war & navigation.',
-        'راه‌اندازی سریع استراتژی نوبتی و ساخت نیروها بر پایهٔ نوبت، مه‌جنگ و مسیریابی هسته.'],
-      ['zarvan_idle', 'flutter', 'genres',
-        'Idle/incremental game widgets, controller, offline earnings & session persistence.',
-        'ویجت‌ها، کنترلر، درآمد آفلاین و ذخیرهٔ نشست برای بازی‌های idle و افزایشی.'],
-      ['zarvan_quiz', 'flutter', 'genres',
-        'Quiz & fill-in-the-blank sessions, race clock, progress tracking & engine-drawn scenes.',
-        'نشست‌های آزمون و جای‌خالی، زمان‌سنج مسابقه‌ای، پیشرفت و صحنه‌های رسم‌شده توسط موتور.'],
-      ['zarvan_api', 'dart', 'tooling',
-        'MCP server, HTTP REST & JSON-RPC transports exposing 115+ validated operations.',
-        'سرور MCP، وب‌سرویس REST و JSON-RPC با بیش از ۱۱۵ عملیات معتبر و یکپارچه.'],
-      ['zarvan_cli', 'dart', 'tooling',
-        'Project scaffolding, upgrades, linting, database commands, asset packing & 1:1 ops.',
-        'ساخت پروژه، ارتقا، بررسی خطا، فرمان‌های پایگاه‌داده، بسته‌بندی دارایی و هم‌ارزی ۱:۱ عملیات.'],
-      ['zarvan_build', 'dart', 'tooling',
-        'Pure-Dart build pipeline graph, bounded parallel scheduler, caching & JSONL run events.',
-        'گراف خط‌لولهٔ بیلد با Dart خالص، زمان‌بند موازی، کش محتوا و رویدادهای ساخت‌یافتهٔ JSONL.'],
+      ['zarvan_gameplay', 'flutter', 'genres',
+        'Platformer, strategy, idle, quiz & achievement features, with genre rules, screens and adapters.',
+        'ویژگی‌های پلتفرمر، استراتژی، Idle، آزمون و دستاورد؛ همراه قوانین، صفحه‌ها و سازگارکننده‌های هر ژانر.'],
+      ['zarvan_tools', 'dart', 'tooling',
+        'The zarvan CLI, MCP/HTTP API, shared operation handlers & build pipelines.',
+        'CLI زروان، APIهای MCP/HTTP، گرداننده‌های مشترک عملیات و خط‌لوله‌های ساخت.'],
       ['zarvan_studio', 'flutter', 'studio',
         'Desktop workspace with shared UI, extensions, project editors, data tools & Ads setup.',
         'میزکار دسکتاپ با UI و افزونه‌ها، ویرایشگرهای پروژه، ابزارهای داده و تنظیمات Ads.'],
-      ['zarvan_eye', 'dart', 'services',
+      ['zarvan_analytics', 'dart', 'services',
         'Flutter-free Dart analytics client with sessions, offline queues & error reporting.',
         'کلاینت تحلیلی Dart بدون نیاز به Flutter با نشست‌ها، صف آفلاین و گزارش خطا.'],
       ['zarvan_ads', 'flutter', 'services',
@@ -2103,12 +2079,12 @@ game.update(<span class="t">1</span> / <span class="t">60</span>);
         'تبلیغات بنری، میان‌صفحه‌ای و جایزه‌دار موبایل پشت یک AdService با کنترل نرخ نمایش.']
     ];
     var CATS = [
-      ['all', 'All (18)', 'همه (۱۸)'],
-      ['core', 'Core & Data (5)', 'هسته و داده (۵)'],
+      ['all', 'All (9)', 'همه (۹)'],
+      ['core', 'Core & Physics (2)', 'هسته و فیزیک (۲)'],
       ['shell', 'Shell & UI (1)', 'پوسته و UI (۱)'],
       ['rendering', 'Rendering (1)', 'رندرینگ (۱)'],
-      ['genres', 'Genres (4)', 'ژانرها (۴)'],
-      ['tooling', 'Agent & Build (3)', 'عامل و بیلد (۳)'],
+      ['genres', 'Gameplay (1)', 'گیم‌پلی (۱)'],
+      ['tooling', 'Tools (1)', 'ابزارها (۱)'],
       ['studio', 'Studio (1)', 'استودیو (۱)'],
       ['services', 'Services (2)', 'سرویس‌ها (۲)']
     ];
@@ -2175,7 +2151,7 @@ game.update(<span class="t">1</span> / <span class="t">60</span>);
       'cli.install': 'نصب CLI ←',
       'tele.1v': 'هستهٔ Dart خالص',
       'tele.1s': 'بدون وابستگی به Flutter در شبیه‌سازی',
-      'tele.2v': '۱۸ بستهٔ ماژولار',
+      'tele.2v': '۹ بستهٔ ماژولار',
       'tele.2s': 'گراف وابستگی یک‌سویه و شفاف',
       'tele.3v': 'بیش از ۱۱۵ عملیات',
       'tele.3s': 'هم‌ارزی ۱:۱ در MCP، REST، RPC و CLI',
@@ -2224,12 +2200,12 @@ game.update(<span class="t">1</span> / <span class="t">60</span>);
       'engine.c1k': '۰۱ / هسته',
       'engine.c1t': 'ECS قطعی با Dart خالص',
       'engine.c1d': 'گام زمانی ثابت، اعداد تصادفی دانه‌دار، سیستم‌های مرتب، گذرگاه رویداد و آزمون‌های بازپخش. اجرای یکسان روی گوشی، سرور یا CI.',
-      'engine.c2k': '۰۲ / پوسته',
-      'engine.c2t': 'پوستهٔ سبک رندر در Flutter',
-      'engine.c2d': 'اسپرایت‌ها، اطلس‌های گروهی WebP/PNG، نورپردازی، افکت‌های پس‌پردازش، دوربین، ورودی و صدا در لایهٔ بیرونی‌اند. منطق بازی هرگز به Flutter وابسته نیست.',
+      'engine.c2k': '۰۲ / رندرینگ و پوسته',
+      'engine.c2t': 'بسته‌های جدا برای رندر و پلتفرم',
+      'engine.c2d': '<code>zarvan_rendering</code> مالک اسپرایت، دوربین، نورپردازی و افکت‌هاست. <code>zarvan_flutter</code> چرخهٔ بازی، ورودی، صدا و سرویس‌های پلتفرم را مدیریت می‌کند؛ فیزیک عمومی نیز بستهٔ جداگانهٔ خود را دارد.',
       'engine.c3k': '۰۳ / داده',
       'engine.c3t': 'محتوا، ذخیره‌ها و بسته‌ها به‌صورت داده',
-      'engine.c3d': 'طراحی مراحل، گراف‌های دیالوگ و کاتالوگ‌ها در قالب JSON معتبر. ذخیرهٔ داده‌های ساخت‌یافته در <code>zarvan_database</code> رمزنگاری‌شده و بسته‌های <code>.zarvanasset</code>.',
+      'engine.c3d': 'طراحی مراحل، گراف‌های دیالوگ و کاتالوگ‌ها در قالب JSON معتبر. ذخیرهٔ داده‌های ساخت‌یافته در <code>Core database library</code> رمزنگاری‌شده و بسته‌های <code>.zarvanasset</code>.',
       'engine.pipeTitle': 'یک فریم در سه گام شفاف',
       'engine.pipeSub': 'مرز روشن میان ورودی، قوانین قطعی و نمایش گرافیکی',
       'engine.s1k': 'گام ۰۱',
@@ -2240,7 +2216,7 @@ game.update(<span class="t">1</span> / <span class="t">60</span>);
       'engine.s2d': 'اجرای منظم سیستم‌های ECS با گام زمانی ثابت، RNG دانه‌دار و کنش‌های اعتبارسنجی‌شده.',
       'engine.s3k': 'گام ۰۳',
       'engine.s3t': 'نمایش (Present)',
-      'engine.s3d': 'درون‌یابی و رندر کاشی‌ها، اسپرایت‌ها، ذرات، نورپردازی و صدا از طریق Flutter.',
+      'engine.s3d': 'درون‌یابی و رسم کاشی‌ها، اسپرایت‌ها، ذرات و نور با بستهٔ رندر Flutter؛ پخش صدا از پوستهٔ پلتفرم.',
       'studio.eyebrow': 'میزکار دسکتاپ',
       'studio.title': 'طراحی بصری با ZARVAN Studio.',
       'studio.lead': 'یک محیط کار دسکتاپ بومی با Flutter، دارای UI مشترک و <code>zarvan</code> CLI داخلی — ترکیب طراحی بصری، ویرایش داده و پیش‌نمایش زنده در یک پوسته.',
@@ -2253,7 +2229,7 @@ game.update(<span class="t">1</span> / <span class="t">60</span>);
       'studio.ctaExplore': 'آشنایی با استودیو ←',
       'studio.ctaGuide': 'راهنمای کاربری',
       'studio.ctaDb': 'ویرایشگر دیتابیس',
-      'pkgs.eyebrow': '۱۸ بستهٔ ماژولار',
+      'pkgs.eyebrow': '۹ بستهٔ ماژولار',
       'pkgs.title': 'کوچک شروع کنید. فقط آنچه نیاز دارید اضافه کنید.',
       'pkgs.lead': 'هر بسته یک مسئولیت روشن دارد و روی یک گراف وابستگی یک‌سویهٔ تاییدشده قرار می‌گیرد — Dart خالص هر جا Flutter لازم نباشد.',
       'pkgs.cta': 'مشاهدهٔ نمودار وابستگی ←',
@@ -2298,7 +2274,7 @@ game.update(<span class="t">1</span> / <span class="t">60</span>);
       'foot.l3': 'مثال‌ها',
       'foot.l4': 'مفهوم زروان',
       'foot.c2': 'موتور و ابزارها',
-      'foot.e1': 'همهٔ ۱۸ بسته',
+      'foot.e1': 'همهٔ ۹ بسته',
       'foot.e2': 'استودیوی زروان',
       'foot.e3': 'نمایشگاه زنده',
       'foot.e4': 'بنچمارک‌ها',

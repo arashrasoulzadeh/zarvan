@@ -1,4 +1,4 @@
-# zarvan_achievements
+# zarvan_gameplay
 
 **Runtime:** pure Dart · **Audience:** game makers · **Depends on:** nothing
 
@@ -22,7 +22,7 @@ save, and decides how to present unlocks or grant rewards.
 ```dart
 import 'dart:convert';
 
-import 'package:zarvan_achievements/zarvan_achievements.dart';
+import 'package:zarvan_gameplay/achievements.dart';
 
 const catalogJson = '{"version":1,"achievements":[{"id":"first_coin","title":"First coin","description":"Collect your first coin.","requirements":[{"metric":"coins_collected","target":1}]}]}';
 final saveData = <String, dynamic>{};
@@ -102,15 +102,15 @@ source:
 
 ```yaml
 dependencies:
-  zarvan_achievements:
+  zarvan_gameplay:
     git:
       url: https://github.com/arashrasoulzadeh/zarvan.git
-      path: packages/zarvan_achievements
+      path: packages/zarvan_gameplay
       ref: main
 ```
 
-See the [package README](../../packages/zarvan_achievements/README.md) for
-additional examples and the [changelog](https://github.com/arashrasoulzadeh/zarvan/blob/main/packages/zarvan_achievements/CHANGELOG.md)
+See the [package README](../../packages/zarvan_gameplay/README.md) for
+additional examples and the [changelog](https://github.com/arashrasoulzadeh/zarvan/blob/main/packages/zarvan_gameplay/CHANGELOG.md)
 for changes.
 
 ## Achievement display ordering

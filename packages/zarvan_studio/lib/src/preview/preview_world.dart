@@ -1,6 +1,6 @@
 import 'package:zarvan_core/zarvan_core.dart';
 import 'package:zarvan_flutter/zarvan_flutter.dart';
-import 'package:zarvan_platformer/zarvan_platformer.dart';
+import 'package:zarvan_gameplay/platformer.dart';
 
 import '../plugins/studio_plugins.dart';
 

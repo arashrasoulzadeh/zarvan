@@ -4,7 +4,7 @@ import 'dart:io';
 import 'package:zarvan_core/zarvan_core.dart';
 import 'package:test/test.dart';
 
-/// A copy of the default game's level template (zarvan_cli/templates). It uses
+/// A copy of the default game's level template (zarvan_tools/templates). It uses
 /// the legend-authored `tileMap` form, which `TileMap.fromJson` rewrites as
 /// flat ids. The round-trip must not go through `TileMap`, or the designer's
 /// ASCII art would be lost on save.

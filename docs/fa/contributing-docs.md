@@ -54,17 +54,17 @@ bash tool/install_hooks.sh
 
 ## بازتولید مراجع خودکار
 
-پس از تغییر طرح‌وارهٔ مؤلفه‌ها در `zarvan_schema`:
+پس از تغییر طرح‌وارهٔ مؤلفه‌ها در `zarvan_core/schemas.dart`:
 
 ```bash
-cd packages/zarvan_schema
+cd packages/zarvan_core
 dart run tool/gen_component_docs.dart > ../../docs/reference/components.md
 ```
 
-پس از افزودن یا تغییر عملیات در `zarvan_api`:
+پس از افزودن یا تغییر عملیات در `zarvan_tools`:
 
 ```bash
-cd packages/zarvan_api
+cd packages/zarvan_tools
 dart run tool/gen_api_docs.dart > ../../docs/reference/operations.md
 dart run tool/gen_api_docs.dart --transports > ../../docs/reference/transports.md
 ```

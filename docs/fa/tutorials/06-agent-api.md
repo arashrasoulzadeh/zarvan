@@ -10,7 +10,7 @@ description: اتصال عامل‌های هوش مصنوعی و سرویس‌ه
 | درگاه | کاربرد |
 |---|---|
 | `zarvan <group> <verb>` | اسکریپت‌ها، CI، و کاربران انسانی در ترمینال |
-| ابزارهای MCP (`zarvan_api`، از طریق stdio یا HTTP) | Claude Desktop، Claude Code و سایر کلاینت‌های MCP |
+| ابزارهای MCP (`zarvan_tools`، از طریق stdio یا HTTP) | Claude Desktop، Claude Code و سایر کلاینت‌های MCP |
 | REST `POST /v1/<group>/<verb>` | سرویس‌های اختصاصی خودتان |
 | JSON-RPC `POST /rpc` | فراخوانی‌های دسته‌ای و کلاینت‌های دارای نوع ایستا |
 
@@ -21,8 +21,8 @@ description: اتصال عامل‌های هوش مصنوعی و سرویس‌ه
 از داخل یک کلون مخزن موتور:
 
 ```bash
-cd packages/zarvan_api
-dart run bin/zarvan_api.dart --project /path/to/your/game
+cd packages/zarvan_tools
+dart run bin/zarvan_tools.dart --project /path/to/your/game
 ```
 
 این دستور MCP را روی stdio اجرا می‌کند که روش استاندارد کلاینت‌های MCP است. برای استفاده از آن در Claude Desktop، این پیکربندی را به فهرست سرورهای MCP کلاینت اضافه کنید:
@@ -32,7 +32,7 @@ dart run bin/zarvan_api.dart --project /path/to/your/game
   "mcpServers": {
     "game-engine": {
       "command": "dart",
-      "args": ["run", "/path/to/engine/packages/zarvan_api/bin/zarvan_api.dart", "--project", "/path/to/your/game"]
+      "args": ["run", "/path/to/engine/packages/zarvan_tools/bin/zarvan_tools.dart", "--project", "/path/to/your/game"]
     }
   }
 }
@@ -68,13 +68,13 @@ zarvan --read-only level list --json     # پوشش دقیق نتیجه (envelop
 ## ۴. از طریق HTTP
 
 ```bash
-dart run bin/zarvan_api.dart --http --project /path/to/your/game
+dart run bin/zarvan_tools.dart --http --project /path/to/your/game
 TOKEN=$(cat /path/to/your/game/.studio/api-token)
 curl -H "Authorization: Bearer $TOKEN" -X POST localhost:7421/v1/level/list
 curl -H "Authorization: Bearer $TOKEN" localhost:7421/v1/openapi.json
 ```
 
-سرور به‌صورت پیش‌فرض روی localhost گوش می‌دهد، برای همه‌چیز به‌جز `GET /v1/health` به توکن نیاز دارد، اندازهٔ درخواست و پاسخ و همچنین نرخ درخواست‌ها را محدود می‌کند و هر فراخوانی را (بدون آرگومان‌ها و بدون نتایج) در `.studio/api-requests.jsonl` ثبت می‌کند. برای امن کردن تلاش‌های مجدد (retries)، همراه درخواست‌های نوشتنی هدر `Idempotency-Key` بفرستید. پیکربندی سرور می‌تواند در فایل `zarvan_api.yaml` داخل پروژه قرار بگیرد.
+سرور به‌صورت پیش‌فرض روی localhost گوش می‌دهد، برای همه‌چیز به‌جز `GET /v1/health` به توکن نیاز دارد، اندازهٔ درخواست و پاسخ و همچنین نرخ درخواست‌ها را محدود می‌کند و هر فراخوانی را (بدون آرگومان‌ها و بدون نتایج) در `.studio/api-requests.jsonl` ثبت می‌کند. برای امن کردن تلاش‌های مجدد (retries)، همراه درخواست‌های نوشتنی هدر `Idempotency-Key` بفرستید. پیکربندی سرور می‌تواند در فایل `zarvan_tools.yaml` داخل پروژه قرار بگیرد.
 
 ## ۵. یک گردش‌کار کامل با جهان سندباکس
 

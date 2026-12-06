@@ -221,11 +221,13 @@ class PlayTest {
         _discardOutput(process);
         _requestStop(process);
         if (_runId == runId + 1 && _phase == PlayTestPhase.stopping) {
-          process.exitCode.then((_) {
-            if (_runId == runId + 1 && _phase == PlayTestPhase.stopping) {
-              _setPhase(PlayTestPhase.stopped, runId);
-            }
-          }).catchError((Object _) {});
+          process.exitCode
+              .then((_) {
+                if (_runId == runId + 1 && _phase == PlayTestPhase.stopping) {
+                  _setPhase(PlayTestPhase.stopped, runId);
+                }
+              })
+              .catchError((Object _) {});
         }
         return process;
       }
@@ -246,8 +248,7 @@ class PlayTest {
           runId,
           text: '[failed to start: $error]\n',
         );
-      } else if (_runId == runId + 1 &&
-          _phase == PlayTestPhase.stopping) {
+      } else if (_runId == runId + 1 && _phase == PlayTestPhase.stopping) {
         _setPhase(PlayTestPhase.stopped, runId);
       }
       rethrow;
@@ -323,7 +324,9 @@ class PlayTest {
     try {
       process.stdin.writeln('q');
     } on Object {
-      // The process may already have closed stdin; the timeout still reaps it.
+      // Without stdin there is no graceful shutdown path, so terminate now.
+      process.kill();
+      return;
     }
     late final Timer timeout;
     timeout = Timer(const Duration(seconds: 3), process.kill);

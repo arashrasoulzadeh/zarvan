@@ -29,7 +29,7 @@ Git اهمیت دارد چون پروژه‌ها از طریق یک وابستگ
 ```bash
 dart pub global activate --source git \
   https://github.com/arashrasoulzadeh/zarvan.git \
-  --git-path packages/zarvan_cli
+  --git-path packages/zarvan_tools
 ```
 
 اکنون دستور `zarvan` در `PATH` شما قرار دارد (اگر دستور هشداری چاپ کرد، `~/.pub-cache/bin` را اضافه کنید).
@@ -68,7 +68,7 @@ dart pub global activate --source git \
 
     مولدها، ارتقاها، پرستیژ، چالش‌ها، پیشنهادهای طلایی و جبران آفلاین — کل اقتصاد بازی در یک فایل JSON است. با [آموزش ۵](tutorials/05-idle-game.md) ادامه دهید.
 
-برای محتوای آزمون (Quiz) هنوز قالب شروع اختصاصی وجود ندارد؛ از [آموزش ۸](tutorials/08-quiz-game.md) و `zarvan_quiz` استفاده کنید.
+برای محتوای آزمون (Quiz) هنوز قالب شروع اختصاصی وجود ندارد؛ از [آموزش ۸](tutorials/08-quiz-game.md) و `zarvan_gameplay` استفاده کنید.
 
 سپس، برای پروژهٔ ساخته‌شده اجرا کنید:
 
@@ -153,7 +153,7 @@ zarvan pack-assets --input art --output-image assets/packed/atlas.png
 
 ## چرا وابستگی git؟ {#why-a-git-dependency}
 
-بسته‌ها هنوز روی pub.dev نیستند (پیش از نسخهٔ ۱.۰). یک پروژهٔ ساخته‌شده از طریق یک **وابستگی git خودارجاع** — همان نشانی مخزن و `ref` یکسان برای هر کدام — به `zarvan_core`، `zarvan_flutter` و بستهٔ ژانر (`zarvan_platformer` یا `zarvan_strategy`) وابسته است، نه از طریق مسیرهای محلی `path:`. ابزار Pub یک کامیت حل‌شده و `ref: main` مصرف‌کننده را به‌عنوان دو توصیف متفاوت از یک بسته در نظر می‌گیرد و در صورت ترکیب شدن آن‌ها از حل وابستگی سر باز می‌زند؛ شکل خودارجاع از این مشکل جلوگیری می‌کند. این موارد را به‌صورت دستی به `path:` تغییر ندهید؛ از `zarvan upgrade` استفاده کنید.
+بسته‌ها هنوز روی pub.dev نیستند (پیش از نسخهٔ ۱.۰). یک پروژهٔ ساخته‌شده از طریق یک **وابستگی git خودارجاع** — همان نشانی مخزن و `ref` یکسان برای هر کدام — به `zarvan_core`، `zarvan_flutter` و `zarvan_gameplay` وابسته است، نه از طریق مسیرهای محلی `path:`. بستهٔ Gameplay کتابخانه‌های پلتفرمر، استراتژی، Idle، آزمون و دستاورد را کنار هم ارائه می‌دهد. ابزار Pub یک کامیت حل‌شده و `ref: main` مصرف‌کننده را به‌عنوان دو توصیف متفاوت از یک بسته در نظر می‌گیرد و در صورت ترکیب شدن آن‌ها از حل وابستگی سر باز می‌زند؛ شکل خودارجاع از این مشکل جلوگیری می‌کند. این موارد را به‌صورت دستی به `path:` تغییر ندهید؛ از `zarvan upgrade` استفاده کنید.
 جزئیات بیشتر: بخش «Non-obvious constraints» در [CLAUDE.md](https://github.com/arashrasoulzadeh/zarvan/blob/main/CLAUDE.md).
 
 ## کار روی خود موتور

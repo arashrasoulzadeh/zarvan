@@ -99,9 +99,9 @@ void main() {
 
 در هر تیک یک بار برای هر موجودیت دارای برچسب `AIState` اجرا می‌شود: `behaviorId` آن را از طریق رجیستری پیدا می‌کند، `decide` را صدا می‌زند و `Action` بازگشتی را اعمال می‌کند. در هر تیک یک `WorldView` می‌سازد و سپس هر رفتار را به‌ترتیب فراخوانی و اعمال می‌کند. این یک نمای زنده است، نه یک اسنپ‌شات تغییرناپذیر: کنش‌های قبلی می‌توانند بر مشاهدات بعدی اثر بگذارند. `AISystem` به‌صورت مستقل پیاده‌سازی‌های دلخواه و سفارشی `Action.apply` را اعتبارسنجی نمی‌کند.
 
-## رفتارهای آماده در `zarvan_platformer`
+## رفتارهای آماده در `zarvan_gameplay`
 
-`PatrolBehavior`، `FollowBehavior`، `AvoidanceBehavior` و `PathFollowBehavior` (`packages/zarvan_platformer/lib/src/ai/`) پیاده‌سازی‌های واقعی `Behavior` برای هوش مصنوعی رایج دشمنان هستند — یکی از آن‌ها را به‌عنوان نمونهٔ عملی برای نوشتن رفتار خودتان بخوانید.
+`PatrolBehavior`، `FollowBehavior`، `AvoidanceBehavior` و `PathFollowBehavior` (`packages/zarvan_gameplay/lib/src/ai/`) پیاده‌سازی‌های واقعی `Behavior` برای هوش مصنوعی رایج دشمنان هستند — یکی از آن‌ها را به‌عنوان نمونهٔ عملی برای نوشتن رفتار خودتان بخوانید.
 
 ## همچنین ببینید
 

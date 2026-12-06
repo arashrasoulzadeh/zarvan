@@ -1,0 +1,6 @@
+# Local monorepo development only; keep Git dependencies in pubspec.yaml.
+dependency_overrides:
+  zarvan_core:
+    path: ../zarvan_core
+  zarvan_physics:
+    path: ../zarvan_physics

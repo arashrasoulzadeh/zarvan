@@ -128,7 +128,7 @@ world.events.emit(const SoundEvent(x: 150, y: 100, loudness: 120, tag: 'footstep
 - It records the *latest* heard sound only, overwriting the last. Clear it when handled.
 - Emit `SoundEvent` from your gameplay code (a gunshot, a thrown rock, a footstep system).
 
-`InvestigateBehavior` (in `zarvan_platformer`) walks toward `lastHeardSound` along x, avoids ledges, and
+`InvestigateBehavior` (in `zarvan_gameplay`) walks toward `lastHeardSound` along x, avoids ledges, and
 clears the memory on arrival. Set `timeout` to the maximum age in seconds for a sound; once its `age`
 reaches that limit, the behavior clears the memory and stops. `HearingSystem` ages remembered sounds each
 update. If `timeout` is `null` (the default), the behavior keeps investigating until it arrives or the
@@ -146,4 +146,4 @@ with `requireLineOfSight: true` only flees what it can see.
   [turn-based](turn-based-strategy.md) and [real-time](realtime-strategy.md) guides.
 - **Off the main isolate:** `PathfindingJob` runs four-way A* over a tile grid on a worker; see
   [Performance](performance.md#background-work-jobsystem).
-- Platformer-aware paths that know about jumps and ladders live in `zarvan_platformer`'s pathfinding.
+- Platformer-aware paths that know about jumps and ladders live in `zarvan_gameplay`'s pathfinding.

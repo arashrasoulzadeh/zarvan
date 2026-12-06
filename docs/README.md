@@ -22,12 +22,12 @@ Build deterministic 2D games with a pure-Dart simulation and physics package, a 
 </div>
 <div class="zv-landing__showcase" markdown>
 <img src="img/studio-level-editor.png" alt="ZARVAN Studio level editor" loading="eager">
-<div class="zv-showcase__caption"><strong>Simulation first.</strong><span>Visual Studio, 18 packages, pure-Dart core.</span></div>
+<div class="zv-showcase__caption"><strong>Simulation first.</strong><span>Visual Studio, 9 packages, pure-Dart core.</span></div>
 </div>
 </div>
 
 <div class="zv-landing__proof" markdown>
-<span>Pure Dart core</span><span>19 modular packages</span><span>115+ MCP · REST · CLI ops</span><span>Fixed-timestep ECS</span><span>Android · iOS · Web · Desktop</span>
+<span>Pure Dart core</span><span>9 modular packages</span><span>115+ MCP · REST · CLI ops</span><span>Fixed-timestep ECS</span><span>Android · iOS · Web · Desktop</span>
 </div>
 
 <div class="zv-landing__section-head" markdown>
@@ -44,7 +44,7 @@ Scaffold games with `zarvan create`, build levels and dialogue graphs in [ZARVAN
 </div>
 <div markdown><span class="zv-number">02 / DART DEVELOPERS</span>
 ### Deterministic pure-Dart ECS
-Write fixed-timestep systems, seeded randomness, and headless tests in `zarvan_core`; render through `zarvan_flutter` on mobile, web, and desktop.
+Write fixed-timestep systems, seeded randomness, and headless tests in `zarvan_core`; use `zarvan_physics` for generic movement and collision, `zarvan_rendering` for drawing, and `zarvan_flutter` for lifecycle and platform services on mobile, web, and desktop.
 
 [Guide for developers →](guides/for-developers.md)
 </div>
@@ -62,7 +62,7 @@ Query live schemas over MCP, REST, JSON-RPC, or CLI; preview diffs before file w
 ## From world to inspectable snapshot.
 Create entities, advance the simulation with a fixed step, and serialize the world (including RNG state) to plain JSON. The same core runs headlessly in CI, on a server, or inside Flutter.
 
-[:octicons-arrow-right-24: Read the architecture](concepts/architecture.md) · [:octicons-arrow-right-24: Browse all 18 packages](packages.md)
+[:octicons-arrow-right-24: Read the architecture](concepts/architecture.md) · [:octicons-arrow-right-24: Browse 9 packages](packages.md)
 </div>
 <div class="zv-code-card" markdown>
 ```dart

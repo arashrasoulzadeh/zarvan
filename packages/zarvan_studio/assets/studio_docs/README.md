@@ -6,8 +6,7 @@
 
 [![zarvan_core](https://github.com/arashrasoulzadeh/zarvan/actions/workflows/zarvan_core.yml/badge.svg)](https://github.com/arashrasoulzadeh/zarvan/actions/workflows/zarvan_core.yml)
 [![zarvan_flutter](https://github.com/arashrasoulzadeh/zarvan/actions/workflows/zarvan_flutter.yml/badge.svg)](https://github.com/arashrasoulzadeh/zarvan/actions/workflows/zarvan_flutter.yml)
-[![zarvan_cli](https://github.com/arashrasoulzadeh/zarvan/actions/workflows/zarvan_cli.yml/badge.svg)](https://github.com/arashrasoulzadeh/zarvan/actions/workflows/zarvan_cli.yml)
-[![zarvan_api](https://github.com/arashrasoulzadeh/zarvan/actions/workflows/zarvan_api.yml/badge.svg)](https://github.com/arashrasoulzadeh/zarvan/actions/workflows/zarvan_api.yml)
+[![zarvan_tools](https://github.com/arashrasoulzadeh/zarvan/actions/workflows/zarvan_tools.yml/badge.svg)](https://github.com/arashrasoulzadeh/zarvan/actions/workflows/zarvan_tools.yml)
 [![zarvan_studio](https://github.com/arashrasoulzadeh/zarvan/actions/workflows/zarvan_studio.yml/badge.svg)](https://github.com/arashrasoulzadeh/zarvan/actions/workflows/zarvan_studio.yml)
 [![docs](https://github.com/arashrasoulzadeh/zarvan/actions/workflows/docs.yml/badge.svg)](https://github.com/arashrasoulzadeh/zarvan/actions/workflows/docs.yml)
 [![license](https://img.shields.io/badge/license-MIT-green)](LICENSE)
@@ -29,7 +28,7 @@ Install the CLI:
 ```bash
 dart pub global activate --source git \
   https://github.com/arashrasoulzadeh/zarvan.git \
-  --git-path packages/zarvan_cli
+  --git-path packages/zarvan_tools
 ```
 
 Create a starter and run it:
@@ -68,20 +67,15 @@ See [authoring with less code](docs/concepts/authoring.md) for systems, queries,
 
 | Package | Purpose |
 |---|---|
-| [`zarvan_core`](packages/zarvan_core/README.md) | Pure-Dart ECS, simulation, physics primitives, content DSL, and runtime-agent API. |
-| [`zarvan_flutter`](packages/zarvan_flutter/README.md) | Flutter game shell, rendering, input, camera, audio, saves, and reusable scene UI helpers. |
-| [`zarvan_database`](packages/zarvan_database/README.md) | Structured JSON document database with stable IDs, indexes, transactions, migrations, and optional AES-GCM encryption. It is not SQLite. |
-| [`zarvan_schema`](packages/zarvan_schema/README.md) | Component schemas used by engine tools to validate authored data. |
-| [`zarvan_platformer`](packages/zarvan_platformer/README.md) | Platformer movement, collision, combat, and AI. |
-| [`zarvan_strategy`](packages/zarvan_strategy/README.md) | Turn-based strategy systems and unit setup. |
-| [`zarvan_idle`](packages/zarvan_idle/README.md) | Data-driven idle and incremental-game runtime. |
-| [`zarvan_quiz`](packages/zarvan_quiz/README.md) | Quiz sessions, scoring, progress, and engine-drawn quiz scenes. |
-| [`zarvan_achievements`](packages/zarvan_achievements/README.md) | Validated achievement catalogs, progress tracking, unlock events, and stable display ordering. |
-| [`zarvan_api`](packages/zarvan_api/README.md) | MCP, HTTP, and JSON-RPC access to the engine operation registry. |
-| [`zarvan_cli`](packages/zarvan_cli/README.md) | Game scaffolding, upgrades, content checks, database commands, asset packing, and engine operations. |
-| [`zarvan_build`](packages/zarvan_build/README.md) | Configurable game build pipelines with dependency-aware parallel steps and structured events. |
-| [`zarvan_studio`](docs/packages/zarvan_studio.md) | Desktop workspace for game projects, database editing, and `.zarvanasset` inspection. |
-| [`zarvan_eye`](packages/zarvan_eye/README.md) · [`zarvan_ads`](packages/zarvan_ads/README.md) | Optional analytics, error reporting, and mobile ads integrations. |
+| [`zarvan_core`](packages/zarvan_core/README.md) | Pure-Dart ECS, simulation, content, schemas, database, and asset formats. |
+| [`zarvan_physics`](packages/zarvan_physics/README.md) | Reusable collision, movement, navigation, and spatial queries. |
+| [`zarvan_rendering`](packages/zarvan_rendering/README.md) | Renderer, cameras, effects, lighting, render components, and shaders. |
+| [`zarvan_flutter`](packages/zarvan_flutter/README.md) | Flutter game shell, scenes, input, audio, and platform services. |
+| [`zarvan_gameplay`](packages/zarvan_gameplay/README.md) | Platformer, strategy, idle, quiz, and achievement features. |
+| [`zarvan_tools`](packages/zarvan_tools/README.md) | CLI, agent/API transports, scaffolding, and build pipelines. |
+| [`zarvan_studio`](docs/packages/zarvan_studio.md) | Desktop authoring app, shared UI, and extension APIs. |
+| [`zarvan_ads`](packages/zarvan_ads/README.md) | Optional mobile advertising integrations. |
+| [`zarvan_analytics`](packages/zarvan_analytics/README.md) | Optional analytics and error reporting client. |
 
 See [the package guide](docs/packages.md) for package boundaries and dependency direction.
 
@@ -99,7 +93,7 @@ zarvan db collection-names
 zarvan db list --collection questions
 ```
 
-The CLI keeps the development key in the project's ignored `.env`; shipped games should use the platform's secure key storage. See the [database guide](docs/packages/zarvan_database.md) and [database CLI guide](packages/zarvan_cli/README.md#work-with-the-game-database) for formats, options, and encryption details.
+The CLI keeps the development key in the project's ignored `.env`; shipped games should use the platform's secure key storage. See the [database guide](docs/core/database.md) and [database CLI guide](packages/zarvan_tools/README.md#work-with-the-game-database) for formats, options, and encryption details.
 
 ## Agents and authoring tools
 

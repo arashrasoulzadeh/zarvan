@@ -26,6 +26,9 @@ import '../project/atomic_file.dart';
 import 'folding.dart';
 import '../project/document_recovery.dart';
 
+Future<ProjectSymbols> _scanProjectSymbolsInIsolate(String root) =>
+    Isolate.run(() => ProjectSymbols.scan(root));
+
 /// A request from the project workspace to move an already-mounted editor caret.
 @immutable
 class CodeEditorNavigationRequest {
@@ -261,7 +264,7 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
   Future<void> _loadProjectSymbols(String root) async {
     final request = ++_symbolScanRequest;
     try {
-      final symbols = await Isolate.run(() => ProjectSymbols.scan(root));
+      final symbols = await _scanProjectSymbolsInIsolate(root);
       if (!mounted || request != _symbolScanRequest) return;
       setState(() => _symbols = symbols);
     } on Object {
@@ -2071,7 +2074,7 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
 
   Widget _ideHeader(BuildContext context) {
     final theme = Theme.of(context);
-    final compact = MediaQuery.sizeOf(context).width < 760;
+    final compact = MediaQuery.sizeOf(context).width < 900;
     final name = p.basename(widget.filePath);
     final relativePath = widget.projectRoot == null
         ? name
@@ -2121,7 +2124,7 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
                             color: theme.colorScheme.onSurfaceVariant,
                           ),
                         ),
-                      Flexible(
+                      Expanded(
                         child: Text(
                           folders[index],
                           maxLines: 1,
@@ -2196,7 +2199,7 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
               icon: Icons.search,
               onPressed: _openFind,
             ),
-          if (widget.projectRoot != null && !compact)
+          if (widget.projectRoot != null)
             _ideToolButton(
               context,
               key: const Key('code-analyze'),
@@ -2206,7 +2209,7 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
                   : Icons.fact_check_outlined,
               onPressed: _analyzing ? null : _analyze,
             ),
-          if (_readySession != null && !compact)
+          if (_readySession != null)
             _ideToolButton(
               context,
               key: const Key('code-outline'),
@@ -2215,7 +2218,7 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
               selected: _outlineSidebarVisible,
               onPressed: _toggleOutline,
             ),
-          if (widget.projectRoot != null && !compact)
+          if (widget.projectRoot != null)
             _ideToolButton(
               context,
               key: const Key('code-settings'),

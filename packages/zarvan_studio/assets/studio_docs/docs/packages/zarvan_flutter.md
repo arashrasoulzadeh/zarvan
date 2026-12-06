@@ -2,8 +2,9 @@
 
 **Runtime:** Flutter · **Audience:** developers · **Depends on:** `zarvan_core`
 
-The Flutter shell: rendering, input, camera, audio and save/load. It contains
-**no gameplay logic**. Gameplay, physics and AI belong in `zarvan_core`.
+The Flutter shell: game and scene lifecycle, input, audio, persistence, and
+startup orchestration. Rendering belongs in `zarvan_rendering`; gameplay and
+AI rules belong in `zarvan_core`, and reusable physics belongs in `zarvan_physics`.
 
 ## What's inside
 
@@ -13,7 +14,7 @@ The Flutter shell: rendering, input, camera, audio and save/load. It contains
 | Loading pipeline | Game and scene preparation steps declare dependencies, run in parallel when possible, report weighted progress, and stop loading on failure. |
 | Shared networking | `Game.network` / `Scene.network` provide a shared `package:http` client and opt-in loading tracking for requests and SDK operations. |
 | `GameConfig` | Atlases, audio, startup splash hand-off and per-game settings. |
-| Rendering | Sprites and atlases, tile renderer, parallax, particles, lighting (`Light2D`), z-index draw order, `ClipShape` masking, flat shapes, post-processing, image capture. |
+| Renderer integration | `zarvan_rendering` is composed with the shell and re-exported by the Flutter public library. |
 | Input | Keyboard, pointer, mobile touch controls, joystick, haptics. |
 | Camera | Follow, bounds, shake. |
 | Audio | `AudioManager` and sound events. |

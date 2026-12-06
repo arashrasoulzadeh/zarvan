@@ -11,12 +11,12 @@ and you may not want to write much Dart. This page is your map.
 | Top-down (four-direction movement, pickups) | `topdown_game` | [Tutorial 7](../tutorials/07-top-down-game.md) |
 | Turn-based strategy | `strategy_game` | [Tutorial 2](../tutorials/02-turn-based-strategy.md) |
 | Idle / incremental | `idle_game` | [Tutorial 5](../tutorials/05-idle-game.md) |
-| Quiz | No dedicated starter; use `zarvan_quiz` | [Tutorial 8](../tutorials/08-quiz-game.md) |
+| Quiz | No dedicated starter; use `zarvan_gameplay` | [Tutorial 8](../tutorials/08-quiz-game.md) |
 
 ## Your first five minutes
 
 ```bash
-dart pub global activate --source git https://github.com/arashrasoulzadeh/zarvan.git --git-path packages/zarvan_cli
+dart pub global activate --source git https://github.com/arashrasoulzadeh/zarvan.git --git-path packages/zarvan_tools
 zarvan create my_game
 cd my_game
 flutter run

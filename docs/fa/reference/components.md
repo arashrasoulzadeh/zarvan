@@ -5,11 +5,11 @@ description: مرجع کامل تمام ۱۱۴ مؤلفهٔ داخلی ZARVAN و
 
 # مرجع مؤلفه‌ها
 
-<!-- تولیدشده از روی docs/reference/components.md (۱۱۴ مؤلفه در ۴ بسته). -->
+<!-- ترجمهٔ مرجع تولیدشده از روی docs/reference/components.md. -->
 
-تمامی مؤلفه‌های داخلی موتور و دقیقاً همان ساختار JSON که در `World.toJson()` تولید می‌شود و توسط `applyPatch` و `Level.loadInto` پذیرفته می‌شود. این مرجع مستقیماً از روی طرح‌واره‌های `zarvan_schema` ساخته شده است — همان طرح‌واره‌هایی که Studio و `zarvan lint` برای اعتبارسنجی استفاده می‌کنند.
+تمامی مؤلفه‌های داخلی موتور و دقیقاً همان ساختار JSON که در `World.toJson()` تولید می‌شود و توسط `applyPatch` و `Level.loadInto` پذیرفته می‌شود. این مرجع مستقیماً از روی طرح‌واره‌های `zarvan_core/schemas.dart` ساخته شده است — همان طرح‌واره‌هایی که Studio و `zarvan lint` برای اعتبارسنجی استفاده می‌کنند.
 
-**۱۱۴ مؤلفه** در ۴ بسته. پرش سریع به: [zarvan_core](#zarvan_core) · [zarvan_flutter](#zarvan_flutter) · [zarvan_platformer](#zarvan_platformer) · [zarvan_idle](#zarvan_idle)
+**۱۱۴ مؤلفه**، گروه‌بندی‌شده بر پایهٔ دامنهٔ داده. طرح‌واره‌ها در Core نگهداری می‌شوند و کتابخانه‌های مالک، مؤلفه‌های خود را ثبت می‌کنند. پرش سریع به: [Core](#zarvan_core) · [رندرینگ و پوسته](#renderer-and-shell) · [گیم‌پلی · پلتفرمر](#gameplay-platformer) · [گیم‌پلی · Idle و نبرد موجی](#gameplay-idle)
 
 ## zarvan_core
 
@@ -515,7 +515,7 @@ description: مرجع کامل تمام ۱۱۴ مؤلفهٔ داخلی ZARVAN و
 | `targetEntity` | `int` | may be null |
 | `cooldown` | `double` | 0 تا ∞; پیش‌فرض `0.5` |
 
-## zarvan_flutter
+## رندرینگ و پوسته {#renderer-and-shell}
 
 داده‌های رندرینگ و ورودی. ثبت‌شده توسط `registerFlutterComponents` (به‌طور خودکار توسط `GameRunner` فراخوانی می‌شود).
 
@@ -768,7 +768,7 @@ description: مرجع کامل تمام ۱۱۴ مؤلفهٔ داخلی ZARVAN و
 |---|---|---|
 | `owner` | `int` | الزامی; 0 تا ∞ |
 
-## zarvan_platformer
+## گیم‌پلی · پلتفرمر {#gameplay-platformer}
 
 داده‌های گیم‌پلی پلتفرمر. ثبت‌شده توسط `registerPlatformerComponents`.
 
@@ -967,7 +967,7 @@ description: مرجع کامل تمام ۱۱۴ مؤلفهٔ داخلی ZARVAN و
 | `parryStunSeconds` | `double` | 0 تا ∞ |
 | `parryCooldownSeconds` | `double` | 0 تا ∞ |
 
-## zarvan_idle
+## گیم‌پلی · Idle و نبرد موجی {#gameplay-idle}
 
 داده‌های بازی‌های Idle و نبرد موجی. ثبت‌شده توسط `registerIdleComponents` و `registerWaveCombatComponents`.
 

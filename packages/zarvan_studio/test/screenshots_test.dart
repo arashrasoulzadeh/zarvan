@@ -138,19 +138,24 @@ void main() {
         ),
       ),
     );
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
     await tester.tap(find.byKey(const Key('file-assets')));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
     await tester.tap(find.byKey(const Key('file-assets/levels')));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
     await tester.tap(find.byKey(const Key('file-assets/levels/level1.json')));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
     expect(find.byKey(const Key('level-canvas')), findsOneWidget);
 
     // Select the player so the inspector shows its components.
     final canvas = find.byKey(const Key('level-canvas'));
     await tester.tapAt(tester.getTopLeft(canvas) + const Offset(48, 190));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
 
     final png = await tester.runAsync(() async {
       final ro = tester.renderObject<RenderRepaintBoundary>(

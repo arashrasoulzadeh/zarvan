@@ -16,6 +16,6 @@
 | **Fixed timestep (گام ثابت)** | پیشروی شبیه‌سازی در گام‌های مساوی، مستقل از نرخ فریم. |
 | **Fog of war (مه جنگ)** | دید جداگانه‌ی هر تیم؛ دشمنِ دیده‌نشده پنهان است. |
 | **Content as data (محتوا به‌صورت داده)** | نوشتن سطح و موجودیت به‌صورت JSON به‌جای Dart. |
-| **Schema (طرح‌واره)** | توصیف دست‌نویس فیلدهای JSON یک component (`zarvan_schema`). |
+| **Schema (طرح‌واره)** | توصیف دست‌نویس فیلدهای JSON یک component (`zarvan_core/schemas.dart`). |
 
 فهرست کامل (انگلیسی): [Glossary](../reference/glossary.md)

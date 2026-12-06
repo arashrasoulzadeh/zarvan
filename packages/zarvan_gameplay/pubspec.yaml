@@ -1,0 +1,48 @@
+name: zarvan_gameplay
+description: "Flutter game genres and progression features: platformer, strategy, idle, quiz, and achievements."
+version: 0.1.0
+homepage: https://github.com/arashrasoulzadeh/zarvan
+repository: https://github.com/arashrasoulzadeh/zarvan
+publish_to: none
+
+environment:
+  sdk: ^3.9.0
+  flutter: ">=3.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  shared_preferences: ^2.3.0
+  zarvan_core:
+    git:
+      url: https://github.com/arashrasoulzadeh/zarvan.git
+      path: packages/zarvan_core
+      ref: main
+  zarvan_physics:
+    git:
+      url: https://github.com/arashrasoulzadeh/zarvan.git
+      path: packages/zarvan_physics
+      ref: main
+  zarvan_rendering:
+    git:
+      url: https://github.com/arashrasoulzadeh/zarvan.git
+      path: packages/zarvan_rendering
+      ref: main
+  zarvan_flutter:
+    git:
+      url: https://github.com/arashrasoulzadeh/zarvan.git
+      path: packages/zarvan_flutter
+      ref: main
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  integration_test:
+    sdk: flutter
+  test: ^1.25.0
+  flutter_lints: ^6.0.0
+  benchmark_harness: ^2.3.1
+
+flutter:
+  shaders:
+    - shaders/quiz/brand_logo.frag

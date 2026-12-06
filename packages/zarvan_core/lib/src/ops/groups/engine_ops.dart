@@ -191,7 +191,7 @@ List<Operation> engineOperations(OperationRegistry Function() registry) => [
     name: 'engine.docs',
     summary: 'List documentation pages, or return one page as markdown.',
     description:
-        'With a docs root (`zarvan_api --docs-root` / `OpContext.docsRoot`) reads the local `docs/` tree: '
+        'With a docs root (`zarvan_tools --docs-root` / `OpContext.docsRoot`) reads the local `docs/` tree: '
         'omit `page` to list readable `.md` files (drafts under `proposals/` and the studio QA checklist '
         'excluded); with `page` returns `{page, markdown, source: local}`. '
         'Without a docs root, serves the curated package bundle (`source: bundled`, markdown bodies for '

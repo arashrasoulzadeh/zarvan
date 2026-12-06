@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:isolate';
 import 'dart:typed_data';
 
-import 'package:zarvan_assets/zarvan_assets_runtime.dart';
+import 'package:zarvan_core/assets_runtime.dart';
 
 /// Native worker backed by a short-lived Dart isolate per work item.
 class IsolateZarvanAssetWorker implements ZarvanAssetWorker {

@@ -29,25 +29,24 @@ void main() {
     );
 
     expect(find.text('void main() {}\n'), findsOneWidget);
-    expect(find.byKey(const Key('code-dirty')), findsNothing);
+    expect(find.byKey(const Key('code-document-state')), findsOneWidget);
+    expect(find.byTooltip('Saved'), findsOneWidget);
 
     await tester.enterText(
       find.byKey(const Key('code-text')),
       'void main() { print(1); }\n',
     );
     await tester.pump();
-    expect(find.byKey(const Key('code-dirty')), findsOneWidget);
+    expect(find.byTooltip('Unsaved changes'), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('code-save')));
     await tester.pump();
-    expect(find.byKey(const Key('code-dirty')), findsNothing);
+    expect(find.byTooltip('Saved'), findsOneWidget);
     expect(File(path).readAsStringSync(), 'void main() { print(1); }\n');
     expect(File('$path.tmp').existsSync(), isFalse);
   });
 
-  testWidgets('a file that cannot be written reports the error and stays dirty', (
-    tester,
-  ) async {
+  testWidgets('saving recreates a removed project path', (tester) async {
     final path = '${root.path}/lib/main.dart';
     File(path).writeAsStringSync('a');
     await tester.pumpWidget(
@@ -64,8 +63,9 @@ void main() {
     await tester.tap(find.byKey(const Key('code-save')));
     await tester.pump();
 
-    expect(find.byKey(const Key('code-error')), findsOneWidget);
-    expect(find.byKey(const Key('code-dirty')), findsOneWidget);
+    expect(find.byKey(const Key('code-error')), findsNothing);
+    expect(find.byTooltip('Saved'), findsOneWidget);
+    expect(File(path).readAsStringSync(), 'b');
     root = Directory.systemTemp.createTempSync('code_editor_again');
   });
 

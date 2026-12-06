@@ -1,11 +1,11 @@
-# zarvan_strategy
+# zarvan_gameplay
 
 **Runtime:** Flutter · **Audience:** developers · **Depends on:** `zarvan_core`, `zarvan_flutter`
 
 Turn-based strategy assembly. The rules (turn clock, orders, grid navigation,
 combat, fog of war, selection) live in `zarvan_core` under `lib/src/turn/`
 because they are genre-general. This package wires them together in the correct
-order, the way `zarvan_platformer` does for platformers.
+order, the way `zarvan_gameplay` does for platformers.
 
 ## What's inside
 
@@ -47,16 +47,16 @@ Not on pub.dev yet (pre-1.0). Depend on it through git, the same way `zarvan cre
 
 ```yaml
 dependencies:
-  zarvan_strategy:
+  zarvan_gameplay:
     git:
       url: https://github.com/arashrasoulzadeh/zarvan.git
-      path: packages/zarvan_strategy
+      path: packages/zarvan_gameplay
       ref: main
 ```
 
 ## Links
 
-- [Source and README](https://github.com/arashrasoulzadeh/zarvan/tree/main/packages/zarvan_strategy)
-- [Changelog](https://github.com/arashrasoulzadeh/zarvan/blob/main/packages/zarvan_strategy/CHANGELOG.md)
-- [Generated API reference](https://meetarash.ir/zarvan/api/zarvan_strategy/)
+- [Source and README](https://github.com/arashrasoulzadeh/zarvan/tree/main/packages/zarvan_gameplay)
+- [Changelog](https://github.com/arashrasoulzadeh/zarvan/blob/main/packages/zarvan_gameplay/CHANGELOG.md)
+- [Generated API reference](https://meetarash.ir/zarvan/api/zarvan_gameplay/)
 - [All packages](../packages.md)

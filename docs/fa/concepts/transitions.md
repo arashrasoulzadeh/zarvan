@@ -213,7 +213,7 @@ SceneTransitionConfig(
 
 ## در بازی‌های معمایی (Quiz)
 
-بستهٔ `zarvan_quiz` یک گذار را از طریق `QuizKit` با نام انتخاب می‌کند:
+بستهٔ `zarvan_gameplay` یک گذار را از طریق `QuizKit` با نام انتخاب می‌کند:
 
 | نوع | ظاهر |
 |---|---|
@@ -236,4 +236,4 @@ QuizKit(
 
 - [سینماتیک‌ها و گذارهای صحنه](cinematics.md): توالی‌های اسکریپت‌شده درون یک صحنه.
 - [پس‌پردازش](post-processing.md) و [رندرینگ](rendering.md): خط لولهٔ شیدری که افکت‌های اسنپ‌شات از آن استفاده می‌کنند.
-- [`zarvan_flutter`](../packages/zarvan_flutter.md)، [`zarvan_quiz`](../packages/zarvan_quiz.md).
+- [`zarvan_flutter`](../packages/zarvan_flutter.md)، [`zarvan_gameplay`](../packages/zarvan_gameplay.md).

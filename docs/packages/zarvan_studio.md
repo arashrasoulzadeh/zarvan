@@ -13,7 +13,7 @@ also add the package as a Flutter dependency and launch the public
 `ZarvanStudioApp`; Studio's desktop
 executable uses that same root widget. Multi-window support uses
 `desktop_multi_window`. The app exports its UI library and extension API;
-archive reading uses `zarvan_assets`. The macOS, Windows, and Linux release scripts bundle a
+archive reading uses `zarvan_core/assets.dart`. The macOS, Windows, and Linux release scripts bundle a
 self-contained ZARVAN CLI and its starter templates. Studio discovers that copy
 for the project wizard and adds it to the project terminal's path.
 
@@ -25,7 +25,7 @@ for the project wizard and adds it to the project terminal's path.
 | `graph` | Node-graph editing for behavior trees and dialogue. |
 | `animation`, `textures`, `assets` | Animation and asset tooling. |
 | `preview`, `playtest` | Embedded preview and the separate-process play-test ([ADR 0003](../adr/0003-play-test-as-separate-process.md), [ADR 0005](../adr/0005-embedded-preview.md)). |
-| `validation`, `diff`, `code`, `lsp` | Validation against `zarvan_schema`, diffs, code view and language-server support. |
+| `validation`, `diff`, `code`, `lsp` | Validation against `zarvan_core/schemas.dart`, diffs, code view and language-server support. |
 | `project`, `prefs`, `plugins`, `bootstrap` | Project handling, preferences and plugins. |
 | `tools` | Integrated Asset Viewer and Database Editor desktop screens. |
 
@@ -65,7 +65,7 @@ For example, a game package can give a trigger payload a concrete shape while
 leaving the rest of the engine's `triggerZone` schema intact:
 
 ```dart
-import 'package:zarvan_schema/zarvan_schema.dart';
+import 'package:zarvan_core/schemas.dart';
 import 'package:zarvan_studio/zarvan_studio.dart';
 
 StudioPlugins.register(

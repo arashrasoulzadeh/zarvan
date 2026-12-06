@@ -220,7 +220,7 @@ The config round-trips as JSON, so a level or scene file can name its own transi
 
 ## In a quiz game
 
-`zarvan_quiz` picks a transition by name through `QuizKit`:
+`zarvan_gameplay` picks a transition by name through `QuizKit`:
 
 | Kind | Look |
 |---|---|
@@ -243,4 +243,4 @@ Set `transitions: false` to turn them all off.
 
 - [Cinematics and scene transitions](cinematics.md): scripted sequences inside a scene.
 - [Post-processing](post-processing.md) and [Rendering](rendering.md): the shader pipeline the snapshot effects use.
-- [`zarvan_flutter`](../packages/zarvan_flutter.md), [`zarvan_quiz`](../packages/zarvan_quiz.md).
+- [`zarvan_flutter`](../packages/zarvan_flutter.md), [`zarvan_gameplay`](../packages/zarvan_gameplay.md).

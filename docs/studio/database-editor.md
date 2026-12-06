@@ -10,7 +10,7 @@ description: "Desktop GUI and CLI workflow for ZARVAN JSON database snapshots, q
 
 ZARVAN DB Editor is the desktop GUI inside ZARVAN Studio for browsing,
 filtering, and editing the JSON document snapshots used by
-[`zarvan_database`](../packages/zarvan_database.md), as well as unencrypted quiz
+[`zarvan_core/database.dart`](../core/database.md), as well as unencrypted quiz
 content JSON files (`schemaVersion`, `categories`, and `questions`).
 </div>
 
@@ -21,7 +21,7 @@ loaded file's original structure when saving:
 
 ### 1. Generic ZARVAN database snapshot (`formatVersion: 1`)
 
-This is the snapshot shape serialized by `Database` in `zarvan_database` when
+This is the snapshot shape serialized by `Database` in `zarvan_core/database.dart` when
 unencrypted:
 
 ```json
@@ -89,7 +89,7 @@ writes:
 
 ## CLI (`zarvan db`) + Studio workflow
 
-Use `zarvan db` (from [`zarvan_cli`](../packages/zarvan_cli.md) and the shared
+Use `zarvan db` (from [`zarvan_tools`](../packages/zarvan_tools.md) and the shared
 operation registry) for encrypted project databases under `.zarvan/databases/`
 and scripted/agent workflows, and ZARVAN Studio DB Editor for visual editing of
 unencrypted JSON snapshots and quiz banks:
@@ -157,7 +157,7 @@ platform after enabling desktop support for that platform.
 
 ## Next steps
 
-- [`zarvan_database` package guide](../packages/zarvan_database.md)
+- [`zarvan_core/database.dart` package guide](../core/database.md)
 - [Quiz games concept](../concepts/quiz-games.md)
 - [Studio user guide](user-guide.md)
 - [Desktop apps overview](../desktop-apps.md)

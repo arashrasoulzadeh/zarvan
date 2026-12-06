@@ -1,6 +1,6 @@
 # 8 · Build and test a quiz bank
 
-**You will build:** a small quiz content bank, generate deterministic questions, run a round and simulate its difficulty with the CLI. This is a headless workflow; a Flutter game can use the same bank and rules through `zarvan_quiz`. There is no dedicated quiz starter in the current CLI.
+**You will build:** a small quiz content bank, generate deterministic questions, run a round and simulate its difficulty with the CLI. This is a headless workflow; a Flutter game can use the same bank and rules through `zarvan_gameplay`. There is no dedicated quiz starter in the current CLI.
 
 ## 1. Create a bank
 
@@ -56,7 +56,7 @@ Use a realistic bank for meaningful balance results. The engine's fixed-seed pol
 
 Continue with [Tutorial 9: Build a Flutter quiz app](09-flutter-quiz-app.md) for a complete application entry point and integration smoke test.
 
-Use [zarvan_quiz](../packages/zarvan_quiz.md) for the session, content repository, `QuizKit` and engine-drawn screens. A game supplies its bank, stop words, localized strings, themes, settings and persistence. See the [package README](../../packages/zarvan_quiz/README.md) for its screen integration contract and [Quiz games](../concepts/quiz-games.md) for modes and rules.
+Use [zarvan_gameplay](../packages/zarvan_gameplay.md) for the session, content repository, `QuizKit` and engine-drawn screens. A game supplies its bank, stop words, localized strings, themes, settings and persistence. See the [package README](../../packages/zarvan_gameplay/README.md) for its screen integration contract and [Quiz games](../concepts/quiz-games.md) for modes and rules.
 
 ## Checkpoint
 

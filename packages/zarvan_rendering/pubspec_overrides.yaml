@@ -1,10 +1,7 @@
-# Local monorepo development only.
+# Local monorepo development only. Resolve self-referencing Git dependencies
+# from this checkout; external consumers ignore this file.
 dependency_overrides:
-  zarvan_schema:
-    path: ../zarvan_schema
   zarvan_core:
     path: ../zarvan_core
-  zarvan_database:
-    path: ../zarvan_database
   zarvan_physics:
     path: ../zarvan_physics

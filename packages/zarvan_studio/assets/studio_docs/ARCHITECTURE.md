@@ -12,26 +12,26 @@ It does not by itself imply an integrated hosted AI model or service.
 
 | Package | Responsibility | Internal dependencies |
 | --- | --- | --- |
-| [zarvan_core](packages/zarvan_core/README.md) | Entities, components, systems, world serialization, collision primitives, tile data, content loading, behavior API and shared database operations | `zarvan_schema`, `zarvan_database` |
-| [zarvan_schema](packages/zarvan_schema/README.md) | Component schema definitions and validation | None |
-| [zarvan_database](packages/zarvan_database/README.md) | Pure-Dart JSON document storage, transactions, indexes, migrations, and optional encryption | `cryptography` |
-| [zarvan_flutter](packages/zarvan_flutter/README.md) | Game/scene lifecycle, rendering, camera, input, audio, save/load integration | `zarvan_core`, `zarvan_assets` |
-| [zarvan_platformer](packages/zarvan_platformer/README.md) | Gravity, jumping, platform/tile resolution, combat, character helpers and animation | `zarvan_core`, `zarvan_flutter` |
-| [zarvan_achievements](packages/zarvan_achievements/README.md) | Validated, data-driven achievement catalogs, progress tracking, unlock notifications, and portable save state | None |
-| [zarvan_strategy](packages/zarvan_strategy/README.md) | One-call wiring and unit spawning for turn-based strategy (rules live in `zarvan_core/lib/src/turn/`) | `zarvan_core`, `zarvan_flutter` |
-| [zarvan_cli](packages/zarvan_cli/README.md) | Game scaffolding, dependency upgrades, content validation, asset packing, and build-pipeline host | `zarvan_core`, `zarvan_schema`, `zarvan_build`, `zarvan_assets` |
-| [zarvan_build](packages/zarvan_build/README.md) | Pure-Dart configurable build graph, scheduler, content cache, artifact metadata, and run events for game-project builds | `crypto`, `path`, `yaml` |
-| [zarvan_assets](packages/zarvan_assets/README.md) | Indexed `.zarvanasset` archives, scene/shared manifests, deterministic builder, remote range manifests and caches | `archive`, `crypto`, `path`, `yaml` |
-| [zarvan_idle](packages/zarvan_idle/README.md) | Idle game widgets and session | `zarvan_core`, `zarvan_flutter` |
-| [zarvan_quiz](packages/zarvan_quiz/README.md) | Quiz scenes and session | `zarvan_core`, `zarvan_flutter` |
+| [zarvan_core](packages/zarvan_core/README.md) | Entities, components, systems, world serialization, collision primitives, tile data, content loading, behavior API and shared database operations | `zarvan_core/schemas.dart`, `zarvan_core/database.dart` |
+| [`zarvan_core/schemas.dart`](packages/zarvan_core/README.md#core-modules) | Component schema definitions and validation | None |
+| [`zarvan_core/database.dart`](packages/zarvan_core/README.md#core-modules) | Pure-Dart JSON document storage, transactions, indexes, migrations, and optional encryption | `cryptography` |
+| [zarvan_flutter](packages/zarvan_flutter/README.md) | Game/scene lifecycle, rendering, camera, input, audio, save/load integration | `zarvan_core`, `zarvan_core/assets.dart` |
+| [zarvan_gameplay](packages/zarvan_gameplay/README.md) | Gravity, jumping, platform/tile resolution, combat, character helpers and animation | `zarvan_core`, `zarvan_flutter` |
+| [zarvan_gameplay](packages/zarvan_gameplay/README.md) | Validated, data-driven achievement catalogs, progress tracking, unlock notifications, and portable save state | None |
+| [zarvan_gameplay](packages/zarvan_gameplay/README.md) | One-call wiring and unit spawning for turn-based strategy (rules live in `zarvan_core/lib/src/turn/`) | `zarvan_core`, `zarvan_flutter` |
+| [zarvan_tools](packages/zarvan_tools/README.md) | Game scaffolding, dependency upgrades, content validation, asset packing, and build-pipeline host | `zarvan_core`, `zarvan_core/schemas.dart`, `zarvan_tools`, `zarvan_core/assets.dart` |
+| [zarvan_tools](packages/zarvan_tools/README.md) | Pure-Dart configurable build graph, scheduler, content cache, artifact metadata, and run events for game-project builds | `crypto`, `path`, `yaml` |
+| [`zarvan_core/assets.dart`](packages/zarvan_core/README.md#core-modules) | Indexed `.zarvanasset` archives, scene/shared manifests, deterministic builder, remote range manifests and caches | `archive`, `crypto`, `path`, `yaml` |
+| [zarvan_gameplay](packages/zarvan_gameplay/README.md) | Idle game widgets and session | `zarvan_core`, `zarvan_flutter` |
+| [zarvan_gameplay](packages/zarvan_gameplay/README.md) | Quiz scenes and session | `zarvan_core`, `zarvan_flutter` |
 | [zarvan_ads](packages/zarvan_ads/README.md) | Optional mobile ads integration | None |
-| [zarvan_api](packages/zarvan_api/README.md) | MCP, REST and JSON-RPC over the registry | `zarvan_core`, `zarvan_schema` |
-| [zarvan_studio](docs/packages/zarvan_studio.md) | Desktop workspace, shared UI, extension API, database tools, `.zarvanasset` viewer, and Ads setup | `zarvan_core`, `zarvan_schema`, `zarvan_flutter`, `zarvan_platformer`, `zarvan_assets` |
-| [zarvan_eye](packages/zarvan_eye/README.md) | Dart client for the Eye analytics collector | None |
+| [zarvan_tools](packages/zarvan_tools/README.md) | MCP, REST and JSON-RPC over the registry | `zarvan_core`, `zarvan_core/schemas.dart` |
+| [zarvan_studio](docs/packages/zarvan_studio.md) | Desktop workspace, shared UI, extension API, database tools, `.zarvanasset` viewer, and Ads setup | `zarvan_core`, `zarvan_core/schemas.dart`, `zarvan_flutter`, `zarvan_gameplay`, `zarvan_core/assets.dart` |
+| [zarvan_analytics](packages/zarvan_analytics/README.md) | Dart client for the Eye analytics collector | None |
 
 Core has no Flutter dependency. The shell must not depend on platformer
 gameplay. For example, `TileMap` data lives in core so the shell can draw
-it, while platformer tile collision logic lives in `zarvan_platformer`.
+it, while platformer tile collision logic lives in `zarvan_gameplay`.
 
 ## Runtime flow
 
@@ -72,7 +72,7 @@ Extend gameplay with components, systems, helpers, and behaviors. Public
 library exports and package READMEs describe the supported entry points;
 files under `lib/src/` contain implementation details.
 
-`zarvan_achievements` is a standalone Dart package. Games provide trusted
+`zarvan_gameplay` is a standalone Dart package. Games provide trusted
 metric updates and save its JSON state alongside their own progression; its
 catalog format never evaluates executable content. Online rewards still need
 server-side validation because client-held save data is not an authority.

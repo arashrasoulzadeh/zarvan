@@ -1,6 +1,6 @@
 ---
 title: "ویرایشگر پایگاه‌داده زروان (ZARVAN Database Editor)"
-description: "راهنمای ویرایشگر گرافیکی دسکتاپ و گردش‌کار CLI برای اسنپ‌شات‌های سند JSON در zarvan_database، فایل‌های محتوای آزمون و ذخیره‌سازی اتمیک همراه با پشتیبان."
+description: "راهنمای ویرایشگر گرافیکی دسکتاپ و گردش‌کار CLI برای اسنپ‌شات‌های سند JSON در `zarvan_core/database.dart`، فایل‌های محتوای آزمون و ذخیره‌سازی اتمیک همراه با پشتیبان."
 ---
 
 <div class="zv-hero-panel" markdown>
@@ -10,7 +10,7 @@ description: "راهنمای ویرایشگر گرافیکی دسکتاپ و گ�
 
 ویرایشگر پایگاه‌داده زروان (ZARVAN DB Editor) ابزار گرافیکی دسکتاپ درون
 ZARVAN Studio برای مرور، فیلتر کردن و ویرایش اسنپ‌شات‌های سند JSON مورد استفاده
-در [`zarvan_database`](../packages/zarvan_database.md) و همچنین فایل‌های JSON
+در [`zarvan_core/database.dart`](../core/database.md) و همچنین فایل‌های JSON
 رمزنگاری‌نشدهٔ محتوای آزمون (`schemaVersion`، `categories` و `questions`) است.
 </div>
 
@@ -21,7 +21,7 @@ ZARVAN Studio برای مرور، فیلتر کردن و ویرایش اسنپ�
 
 ### ۱. اسنپ‌شات عمومی پایگاه‌داده زروان (`formatVersion: 1`)
 
-این ساختار خروجی سریال‌سازی‌شدهٔ کلاس `Database` در بستهٔ `zarvan_database` در
+این ساختار خروجی سریال‌سازی‌شدهٔ کلاس `Database` در بستهٔ `zarvan_core/database.dart` در
 حالت بدون رمزنگاری است:
 
 ```json
@@ -88,7 +88,7 @@ ZARVAN Studio برای مرور، فیلتر کردن و ویرایش اسنپ�
 
 ## گردش‌کار CLI (`zarvan db`) و استودیو
 
-برای پایگاه‌داده‌های رمزنگاری‌شدهٔ پروژه زیر `.zarvan/databases/` و کارهای اسکریپتی/عاملی از `zarvan db` (در [`zarvan_cli`](../packages/zarvan_cli.md) و رجیستری مشترک عملیات) و برای ویرایش بصری اسنپ‌شات‌های JSON ساده و بانک‌های آزمون از ویرایشگر استودیو استفاده کنید:
+برای پایگاه‌داده‌های رمزنگاری‌شدهٔ پروژه زیر `.zarvan/databases/` و کارهای اسکریپتی/عاملی از `zarvan db` (در [`zarvan_tools`](../packages/zarvan_tools.md) و رجیستری مشترک عملیات) و برای ویرایش بصری اسنپ‌شات‌های JSON ساده و بانک‌های آزمون از ویرایشگر استودیو استفاده کنید:
 
 | کار | ویرایشگر استودیو (DB Editor) | خط فرمان (`zarvan db`) / MCP |
 |---|---|---|
@@ -155,7 +155,7 @@ Flutter فایل‌های دسکتاپ را به‌صورت cross-compile نمی
 
 ## گام‌های بعدی
 
-- [راهنمای بستهٔ `zarvan_database`](../packages/zarvan_database.md)
+- [راهنمای بستهٔ `zarvan_core/database.dart`](../core/database.md)
 - [مفهوم بازی‌های آزمون](../concepts/quiz-games.md)
 - [راهنمای کاربری استودیو](user-guide.md)
 - [نمای کلی برنامه‌های دسکتاپ](../desktop-apps.md)

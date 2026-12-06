@@ -5,6 +5,7 @@ import 'package:zarvan_core/zarvan_core.dart';
 import 'package:zarvan_studio/src/diff/level_diff_view.dart';
 import 'package:zarvan_studio/src/level/level_screen.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'test_support/studio_ui_test_builder.dart';
 
@@ -97,13 +98,28 @@ void main() {
             home: LevelScreen(levelPath: path, autosaveInterval: null),
           ),
         );
+        await tester.ensureVisible(find.byKey(const Key('level-more-actions')));
+        await tester.tap(find.byKey(const Key('level-more-actions')));
+        await tester.pumpAndSettle();
         expect(
           tester
-              .widget<IconButton>(find.byKey(const Key('show-changes')))
-              .onPressed,
-          isNull,
+              .widget<PopupMenuItem<String>>(
+                find.byKey(const Key('show-changes')),
+              )
+              .enabled,
+          isFalse,
         );
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await tester.pumpAndSettle();
 
+        await tester.ensureVisible(find.byKey(const Key('scene-add-entity')));
+        await tester.tap(
+          find.descendant(
+            of: find.byKey(const Key('scene-add-entity')),
+            matching: find.byType(IconButton),
+          ),
+        );
+        await tester.pumpAndSettle();
         await tester.enterText(
           find.byKey(const Key('palette-search')),
           'pushable',
@@ -115,6 +131,9 @@ void main() {
         await tester.tapAt(tester.getTopLeft(canvas) + const Offset(40, 30));
         await tester.pump();
 
+        await tester.ensureVisible(find.byKey(const Key('level-more-actions')));
+        await tester.tap(find.byKey(const Key('level-more-actions')));
+        await tester.pumpAndSettle();
         await tester.tap(find.byKey(const Key('show-changes')));
         await tester.pumpAndSettle();
         expect(find.byKey(const Key('changes-dialog')), findsOneWidget);

@@ -1,11 +1,11 @@
-# Platformer gameplay (`zarvan_platformer`)
+# Platformer gameplay (`zarvan_gameplay`)
 
 Genre-specific gameplay logic built on `zarvan_core` + `zarvan_flutter`:
 gravity, jump, tile/platform collision, patrol/follow AI, combat,
 health/respawn, inventory, HUD wiring, movement-driven animation. Kept
 out of `zarvan_core` on purpose — a non-platformer 2D game (top-down,
 puzzle) shouldn't be forced to depend on gravity/jump concepts. See
-`packages/zarvan_platformer/lib/src/system_pack.dart` and
+`packages/zarvan_gameplay/lib/src/system_pack.dart` and
 `spawn_helpers.dart` for the two entry points below.
 
 ## Register components
@@ -18,7 +18,7 @@ registerPlatformerComponents(world); // Gravity, PlatformBody, PlatformerControl
 ```
 
 `Scene`/`GameRunner` already do the first two for you; you add the
-third yourself if you're using `zarvan_platformer`.
+third yourself if you're using `zarvan_gameplay`.
 
 ## Spawning: `spawnPlayer` / spawn helpers
 
@@ -116,7 +116,7 @@ attach like any `Behavior` — see [agent-api.md](agent-api.md).
 `JumpAnimationSet` (finer jump-phase clips — rise/peak/fall — via
 `JumpAnimationSystem`, a no-op if an entity has no `JumpAnimationSet`,
 so it costs nothing for a game only using the plain single-clip jump
-in `MovementAnimationSet`). Both are `zarvan_platformer`'s decision
+in `MovementAnimationSet`). Both are `zarvan_gameplay`'s decision
 layer on top of `zarvan_flutter`'s generic `AnimationSystem` — see
 [rendering.md](rendering.md).
 
@@ -132,4 +132,4 @@ final bar = spawnHealthHudBar(world, source: player, x: 20, y: 20, width: 200, h
 
 - [rendering.md](rendering.md) — the `zarvan_flutter` primitives this package builds on.
 - [agent-api.md](agent-api.md) — writing a custom `Behavior` for a new enemy type.
-- [`packages/zarvan_platformer/README.md`](../../packages/zarvan_platformer/README.md) — full API reference (boss phases, ladders, water physics, dash, wall jump, one-way/slope tiles).
+- [`packages/zarvan_gameplay/README.md`](../../packages/zarvan_gameplay/README.md) — full API reference (boss phases, ladders, water physics, dash, wall jump, one-way/slope tiles).

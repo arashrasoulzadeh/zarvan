@@ -1,6 +1,5 @@
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:zarvan_core/zarvan_core.dart';
 import 'package:zarvan_studio/src/assets/asset_browser.dart';
@@ -14,6 +13,7 @@ import 'package:zarvan_studio/src/level/level_screen.dart';
 import 'package:zarvan_studio/src/project/project_screen.dart';
 import 'package:zarvan_studio/src/project/studio_project.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'test_support/studio_ui_test_builder.dart';
 
@@ -24,6 +24,11 @@ final Uint8List _pngBytes = base64Decode(
 );
 
 /// A project with a declared 2-sprite atlas (a real PNG so it decodes) and one level.
+Future<void> _pumpUi(WidgetTester tester) async {
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 300));
+}
+
 Future<Directory> _project({Map<String, dynamic>? level}) async {
   final root = Directory.systemTemp.createTempSync('assets_ui');
   File('${root.path}/pubspec.yaml').writeAsStringSync('name: g\n');
@@ -293,6 +298,8 @@ void main() {
           );
           await tester.tap(find.byKey(const Key('project-assets')));
           await tester.pump();
+          await Future<void>.delayed(const Duration(milliseconds: 100));
+          await tester.pump();
           expect(find.byKey(const Key('asset-browser')), findsOneWidget);
           await tester.tap(find.byKey(const Key('asset-atlas-hero')));
           await tester.pump();
@@ -322,6 +329,10 @@ void main() {
       await tester.tap(find.byKey(const Key('project-problems')));
       await tester.pump();
       await tester.tap(find.byKey(const Key('project-assets')));
+      await tester.pump();
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 100)),
+      );
       await tester.pump();
       expect(find.byKey(const Key('project-problems-panel')), findsNothing);
       expect(find.byKey(const Key('asset-browser')), findsOneWidget);
@@ -474,6 +485,15 @@ void main() {
           ),
         );
 
+    Future<void> openBrushPanel(WidgetTester tester) async {
+      await tester.tap(find.byKey(const Key('brushes-open')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.tap(find.byType(Tab).last);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+
     Future<void> revealBrush(WidgetTester tester, String name) =>
         tester.scrollUntilVisible(
           find.byKey(Key('brush-$name')),
@@ -495,34 +515,39 @@ void main() {
         final root = await _project();
         addTearDown(() => root.deleteSync(recursive: true));
         await openLevel(tester, root);
+        await openBrushPanel(tester);
         expect(find.byKey(const Key('brush-panel')), findsOneWidget);
         expect(find.byKey(const Key('brush-empty')), findsOneWidget);
 
         await tester.tap(find.byKey(const Key('brush-new-tiles')));
-        await tester.pumpAndSettle();
+        await _pumpUi(tester);
         await tester.enterText(find.byKey(const Key('prompt-field')), 'ledge');
         await tester.tap(find.byKey(const Key('prompt-ok')));
-        await tester.pumpAndSettle();
+        await _pumpUi(tester);
         await tester.enterText(
           find.byKey(const Key('prompt-field')),
           '1 1\n_ 2',
         );
         await tester.tap(find.byKey(const Key('prompt-ok')));
-        await tester.pumpAndSettle();
+        await _pumpUi(tester);
 
         expect(find.byKey(const Key('brush-ledge')), findsOneWidget);
         expect(BrushStore(root.path).load().named('ledge'), isA<TileBrush>());
 
         await revealBrush(tester, 'ledge');
-        await tester.pumpAndSettle();
+        await _pumpUi(tester);
         await tester.tap(find.byKey(const Key('brush-ledge')));
         await tester.pump();
         final canvas = tester.getTopLeft(find.byKey(const Key('level-canvas')));
         await tester.tapAt(canvas + const Offset(20, 20));
         await tester.pump();
-        await tester.tap(find.byKey(const Key('brush-ledge')));
-        await tester.pump();
+        expect(find.text('Unsaved changes'), findsOneWidget);
         expect(find.byKey(const Key('brush-ledge')), findsOneWidget);
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+        await tester.sendKeyEvent(LogicalKeyboardKey.keyZ);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+        await tester.pump();
+        expect(find.text('Saved'), findsOneWidget);
       },
     );
 
@@ -535,14 +560,15 @@ void main() {
         final root = await _project();
         addTearDown(() => root.deleteSync(recursive: true));
         await openLevel(tester, root);
+        await openBrushPanel(tester);
         await tester.tap(find.byKey(const Key('brush-new-tiles')));
-        await tester.pumpAndSettle();
+        await _pumpUi(tester);
         await tester.enterText(find.byKey(const Key('prompt-field')), 'bad');
         await tester.tap(find.byKey(const Key('prompt-ok')));
-        await tester.pumpAndSettle();
+        await _pumpUi(tester);
         await tester.enterText(find.byKey(const Key('prompt-field')), '1 oops');
         await tester.tap(find.byKey(const Key('prompt-ok')));
-        await tester.pumpAndSettle();
+        await _pumpUi(tester);
         expect(find.textContaining('"oops" is not a tile id'), findsOneWidget);
         expect(BrushStore(root.path).load().brushes, isEmpty);
       },
@@ -557,23 +583,27 @@ void main() {
         final root = await _project();
         addTearDown(() => root.deleteSync(recursive: true));
         await openLevel(tester, root);
+        await openBrushPanel(tester);
 
         await tester.tap(find.byKey(const Key('brush-save-prefab')));
         await tester.pump();
-        expect(find.text('Select an entity first.'), findsOneWidget);
+        expect(find.text('Select one or more objects first.'), findsOneWidget);
 
-        // Select the player by tapping it on the canvas (select is the default tool).
-        final canvas = tester.getTopLeft(find.byKey(const Key('level-canvas')));
-        await tester.tapAt(canvas + const Offset(8, 8));
+        await tester.tap(find.byTooltip('Close').last);
+        await _pumpUi(tester);
+        // Select the player from the scene list.
+        await tester.tap(find.byKey(const Key('scene-entity-0')));
         await tester.pump();
+        await tester.tap(find.byKey(const Key('brushes-open')));
+        await _pumpUi(tester);
         await tester.tap(find.byKey(const Key('brush-save-prefab')));
-        await tester.pumpAndSettle();
+        await _pumpUi(tester);
         await tester.enterText(
           find.byKey(const Key('prompt-field')),
           'hero guy',
         );
         await tester.tap(find.byKey(const Key('prompt-ok')));
-        await tester.pumpAndSettle();
+        await _pumpUi(tester);
         expect(
           find.textContaining('use letters').evaluate().isNotEmpty ||
               find.textContaining('may only use').evaluate().isNotEmpty,
@@ -582,12 +612,12 @@ void main() {
         expect(Directory('${root.path}/prefabs').existsSync(), isFalse);
 
         await tester.tap(find.byKey(const Key('brush-save-prefab')));
-        await tester.pumpAndSettle();
+        await _pumpUi(tester);
         await tester.enterText(find.byKey(const Key('prompt-field')), 'hero');
         await tester.tap(find.byKey(const Key('prompt-ok')));
-        await tester.pumpAndSettle();
+        await _pumpUi(tester);
         await revealBrush(tester, 'hero');
-        await tester.pumpAndSettle();
+        await _pumpUi(tester);
         expect(File('${root.path}/prefabs/hero.json').existsSync(), isTrue);
         expect(find.byKey(const Key('brush-hero')), findsOneWidget);
         expect(BrushStore(root.path).load().named('hero'), isA<PrefabBrush>());
@@ -613,6 +643,7 @@ void main() {
         ),
       );
       await openLevel(tester, root);
+      await openBrushPanel(tester);
       expect(find.byKey(const Key('brush-old')), findsOneWidget);
       await tester.scrollUntilVisible(
         find.byKey(const Key('brush-delete-old')),
@@ -624,7 +655,7 @@ void main() {
             )
             .first,
       );
-      await tester.pumpAndSettle();
+      await _pumpUi(tester);
       await tester.tap(find.byKey(const Key('brush-delete-old')));
       await tester.pump();
       expect(find.byKey(const Key('brush-old')), findsNothing);
@@ -651,11 +682,25 @@ void main() {
           },
         );
         addTearDown(() => root.deleteSync(recursive: true));
-        await openLevel(tester, root);
+        await tester.runAsync(() => openLevel(tester, root));
         await tester.tap(find.byKey(const Key('validation-panel')));
-        await tester.pumpAndSettle();
-        expect(find.textContaining('no sprite named "runn"'), findsOneWidget);
-        await tester.tap(find.byKey(const Key('problem-0')));
+        await _pumpUi(tester);
+        final missingSprite = find.textContaining('no sprite named "runn"');
+        for (
+          var attempt = 0;
+          attempt < 50 && missingSprite.evaluate().isEmpty;
+          attempt++
+        ) {
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 100)),
+          );
+          await tester.pump();
+        }
+        expect(missingSprite, findsOneWidget);
+        final missingSpriteProblem = find.byKey(const Key('problem-0'));
+        await tester.ensureVisible(missingSpriteProblem);
+        await _pumpUi(tester);
+        await tester.tap(missingSpriteProblem);
         await tester.pump();
         expect(find.textContaining('typo'), findsWidgets);
       },

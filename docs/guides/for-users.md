@@ -17,14 +17,14 @@ You want to build and ship a 2D game with ZARVAN using the `zarvan` CLI and **ZA
 |---|---|---|
 | Flutter SDK (includes Dart) | Dart `^3.9.0` (`^3.10.8` to build Studio from source) | `flutter --version` |
 | Git | Any recent version | `git --version` |
-| `zarvan` CLI | Installed globally from `packages/zarvan_cli` | `zarvan --help` |
+| `zarvan` CLI | Installed globally from `packages/zarvan_tools` | `zarvan --help` |
 
 Install (or update) the `zarvan` CLI once:
 
 ```bash
 dart pub global activate --source git \
   https://github.com/arashrasoulzadeh/zarvan.git \
-  --git-path packages/zarvan_cli
+  --git-path packages/zarvan_tools
 ```
 
 !!! note
@@ -38,7 +38,7 @@ dart pub global activate --source git \
 | Top-down (four-direction movement, pickups) | `topdown_game` | Level JSON + core/Flutter scenes | [Tutorial 7](../tutorials/07-top-down-game.md) |
 | Turn-based strategy | `strategy_game` | `assets/levels/skirmish.level.json` | [Tutorial 2](../tutorials/02-turn-based-strategy.md) |
 | Idle / incremental | `idle_game` | `assets/idle_game.json` | [Tutorial 5](../tutorials/05-idle-game.md) |
-| Quiz | No dedicated starter; use `zarvan_quiz` | JSON question collections / bank | [Tutorial 8](../tutorials/08-quiz-game.md) |
+| Quiz | No dedicated starter; use `zarvan_gameplay` | JSON question collections / bank | [Tutorial 8](../tutorials/08-quiz-game.md) |
 
 ## End-to-end workflow
 
@@ -95,10 +95,10 @@ cd packages/zarvan_studio && flutter run -d macos
 Inside [ZARVAN Studio](../desktop-apps.md), you have three integrated tools:
 
 - **Project & level editor**: paint `TileMap` layers, place entities with schema-checked fields, preview sprites/parallax, edit dialogue graphs and animation clips, and play-test live. See the [Studio user guide](../studio/user-guide.md) and [Build your first level](../studio/first-level.md).
-- **Database Editor**: browse collections, filter documents, edit JSON entries with backup-protected writes, and save portable `zarvan_database` snapshots or quiz content JSON. See the [Database Editor guide](../studio/database-editor.md).
+- **Database Editor**: browse collections, filter documents, edit JSON entries with backup-protected writes, and save portable `zarvan_core/database.dart` snapshots or quiz content JSON. See the [Database Editor guide](../studio/database-editor.md).
 - **Asset Viewer**: open `.zarvanasset` packs to inspect archived files, atlas crop rectangles, and integrity hashes. See [Asset packs](../concepts/zarvan-assets.md).
 
-If your game uses an encrypted local database (`zarvan_database`), generate a project key and seed collections from the CLI before editing in Studio:
+If your game uses an encrypted local database (`zarvan_core/database.dart`), generate a project key and seed collections from the CLI before editing in Studio:
 
 ```bash
 cd my_game

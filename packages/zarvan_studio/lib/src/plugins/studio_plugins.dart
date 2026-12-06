@@ -1,9 +1,15 @@
 import 'package:zarvan_core/zarvan_core.dart';
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/widgets.dart';
-import 'package:zarvan_schema/zarvan_schema.dart' show allComponentSchemas;
+import 'package:zarvan_core/schemas.dart' show allComponentSchemas;
 import 'package:zarvan_flutter/zarvan_flutter.dart'
-    show Camera, CameraRig, InputController, ShaderPostFx, ViewportConfig;
+    show
+        Camera,
+        CameraRig,
+        DayNightCycle,
+        InputController,
+        ShaderPostFx,
+        ViewportConfig;
 
 /// What a field editor is given: which field of which component it edits, its current value, and the
 /// function that writes a new value (through the studio's normal, undoable, schema-checked edit path).

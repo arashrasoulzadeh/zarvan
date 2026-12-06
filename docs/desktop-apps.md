@@ -70,7 +70,7 @@ flutter run -d windows
 flutter run -d linux
 ```
 
-To build a release binary or distributable package (each release script bundles a self-contained `zarvan` CLI and its starter templates via `tool/bundle_zarvan_cli.sh`):
+To build a release binary or distributable package (each release script bundles a self-contained `zarvan` CLI and its starter templates via `tool/bundle_zarvan_tools.sh`):
 
 | Target | Flutter release command | Packaging script | Output artifacts |
 |---|---|---|---|
@@ -83,7 +83,7 @@ To build a release binary or distributable package (each release script bundles 
 
 ## `.zarvanasset` &amp; asset CLI workflows
 
-While Studio's **Asset Viewer** inspects `.zarvanasset` archives visually (entries, image previews, atlas crop rectangles, JSON/text, binary previews, and SHA-256 hashes), `zarvan_cli` handles manifest migration, packing, and atlas inspection from the terminal:
+While Studio's **Asset Viewer** inspects `.zarvanasset` archives visually (entries, image previews, atlas crop rectangles, JSON/text, binary previews, and SHA-256 hashes), `zarvan_tools` handles manifest migration, packing, and atlas inspection from the terminal:
 
 ```bash
 # 1. Dry-run inventory of loose assets, then write zarvan.assets.yaml
@@ -105,7 +105,7 @@ zarvan pack-configured-assets
 
 ## Database CLI workflows
 
-Studio's **Database Editor** edits unencrypted `zarvan_database` JSON snapshots and quiz content JSON visually. For encrypted game databases protected with AES-256-GCM under `.zarvan/databases/`, use the matching `zarvan db` CLI commands:
+Studio's **Database Editor** edits unencrypted `zarvan_core/database.dart` JSON snapshots and quiz content JSON visually. For encrypted game databases protected with AES-256-GCM under `.zarvan/databases/`, use the matching `zarvan db` CLI commands:
 
 ```bash
 # Generate a per-project 256-bit ZARVAN_DB_KEY in .env (owner-only, gitignored)

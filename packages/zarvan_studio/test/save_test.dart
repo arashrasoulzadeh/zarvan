@@ -100,6 +100,9 @@ void main() {
     testWidgets(
       'Save writes the edit to the level file and clears the dirty marker',
       (tester) async {
+        tester.view.physicalSize = const Size(1400, 900);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
         writeLevel();
         await tester.pumpWidget(
           MaterialApp(
@@ -108,18 +111,20 @@ void main() {
           ),
         );
 
-        expect(find.byKey(const Key('dirty-marker')), findsNothing);
-        await tester.tap(find.text('Place'));
-        await tester.pump();
+        expect(find.text('Saved'), findsOneWidget);
+        await tester.tap(find.byKey(const Key('scene-add-entity')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('palette-empty')));
+        await tester.pumpAndSettle();
         final canvas = find.byKey(const Key('level-canvas'));
         await tester.tapAt(tester.getTopLeft(canvas) + const Offset(40, 30));
         await tester.pump();
-        expect(find.byKey(const Key('dirty-marker')), findsOneWidget);
+        expect(find.text('Unsaved changes'), findsOneWidget);
 
         await tester.tap(find.byKey(const Key('save')));
         await tester.pump();
 
-        expect(find.byKey(const Key('dirty-marker')), findsNothing);
+        expect(find.text('Saved'), findsOneWidget);
         final saved =
             jsonDecode(File(levelPath()).readAsStringSync())
                 as Map<String, dynamic>;
@@ -139,7 +144,12 @@ void main() {
           home: LevelScreen(levelPath: levelPath(), autosaveInterval: null),
         ),
       );
-      final save = tester.widget<IconButton>(find.byKey(const Key('save')));
+      final save = tester.widget<IconButton>(
+        find.descendant(
+          of: find.byKey(const Key('save')),
+          matching: find.byType(IconButton),
+        ),
+      );
       expect(save.onPressed, isNull);
     });
   });

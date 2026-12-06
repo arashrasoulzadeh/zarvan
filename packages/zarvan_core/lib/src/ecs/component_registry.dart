@@ -1,4 +1,4 @@
-import 'package:zarvan_schema/zarvan_schema.dart';
+import 'package:zarvan_core/schemas.dart';
 
 import 'dev_warnings.dart';
 import 'engine_error.dart';

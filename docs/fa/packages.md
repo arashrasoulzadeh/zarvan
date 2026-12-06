@@ -1,64 +1,73 @@
 ---
-title: بسته‌های زروان (۱۸ بسته)
-description: معرفی هر ۱۸ بستهٔ ماژولار Dart و Flutter در اکوسیستم ZARVAN با فیلتر دسته‌بندی.
+title: بسته‌ها
+description: ۹ بستهٔ Dart و Flutter زروان و گراف جهت‌دار وابستگی آن‌ها.
 ---
 
 <div class="zv-hero-panel" markdown>
-<p class="zv-kicker">اکوسیستم ماژولار · ۱۸ بسته · گراف یک‌سویه</p>
+<p class="zv-kicker">زیست‌بوم ماژولار · ۹ بسته · گراف یک‌طرفه</p>
 
-# بسته‌های زروان
+# بسته‌ها
 
-زروان از **۱۸ بستهٔ متمرکز** روی یک گراف وابستگی یک‌سویه (DAG) ساخته شده است. شبیه‌سازی، فیزیک، پایگاه‌داده، طرح‌واره‌ها و ابزارهای عامل به صورت **Dart خالص** هستند و هیچ وابستگی به Flutter ندارند.
+زروان موتور خود را بر اساس ۹ مرز وابستگی سازمان‌دهی می‌کند. کتابخانه‌های ویژگی، APIهای پلتفرمر، استراتژی، Idle، آزمون و دستاوردها را در یک بستهٔ گیم‌پلیِ قابل کشف نگه می‌دارند. فیزیک و رندرینگ بسته‌های جداگانه هستند.
 </div>
 
-## کاوش بر اساس دسته
+## بسته‌ها
 
-<div class="zv-filter-bar" data-zv-pkg-filter="zv-fa-pkg-grid" role="tablist" aria-label="فیلتر بسته‌ها">
-<button type="button" class="is-active" data-cat="all">همه (۱۸)</button>
-<button type="button" data-cat="core">هسته و داده (۵)</button>
-<button type="button" data-cat="physics">فیزیک (۱)</button>
-<button type="button" data-cat="rendering">رندرینگ (۱)</button>
-<button type="button" data-cat="shell">پوسته و UI (۱)</button>
-<button type="button" data-cat="genres">ژانرها (۴)</button>
-<button type="button" data-cat="tooling">عامل و بیلد (۳)</button>
-<button type="button" data-cat="studio">استودیو (۱)</button>
-<button type="button" data-cat="services">سرویس‌ها (۲)</button>
-</div>
+| بسته | مسئولیت | زمان اجرا |
+|---|---|---|
+| [`zarvan_core`](packages/zarvan_core.md) | ECS، وضعیت جهان، طرح‌واره، ذخیره‌سازی، محتوا و قالب دارایی. | Dart خالص |
+| [`zarvan_physics`](packages/zarvan_physics.md) | حرکت قطعی، برخورد، مسیریابی و پرس‌وجوهای فضایی عمومی. | Dart خالص |
+| [`zarvan_rendering`](packages/zarvan_rendering.md) | رندرر مشترک، دوربین، سیستم‌های رسم، جلوه‌ها، نورپردازی و shaderها. | Flutter |
+| [`zarvan_flutter`](packages/zarvan_flutter.md) | چرخهٔ عمر صحنه، ورودی، صدا، ماندگاری و سرویس‌های پلتفرم. | Flutter |
+| [`zarvan_gameplay`](packages/zarvan_gameplay.md) | کتابخانه‌های پلتفرمر، استراتژی، Idle، آزمون و دستاوردها؛ همراه صفحه‌ها و سازگارکننده‌های ویژهٔ ژانر. | Flutter |
+| [`zarvan_tools`](packages/zarvan_tools.md) | CLI `zarvan`، APIهای MCP/HTTP، عملیات مشترک و خط‌لوله‌های ساخت. | Dart خالص |
+| [`zarvan_studio`](packages/zarvan_studio.md) | ویرایشگر دسکتاپ، UI، افزونه‌ها و تألیف پروژه. | Flutter دسکتاپ |
+| [`zarvan_ads`](packages/zarvan_ads.md) | ارائه‌دهندگان تبلیغ، رضایت و زمان‌بندی اختیاری. | Flutter |
+| [`zarvan_analytics`](packages/zarvan_analytics.md) | کلاینت تحلیل‌گر و صف آفلاین اختیاری. | Dart خالص |
 
-<div class="zv-pkg-grid" id="zv-fa-pkg-grid">
-<a class="zv-pkg-card" data-cat="core" href="zarvan_core/"><div class="zv-pkg-card__top"><code>zarvan_core</code><span class="zv-rt zv-rt--dart">Dart خالص</span></div><p>هستهٔ موتور: ECS، داده‌های مشترک جهان و TileMap، API عامل، قوانین نوبتی/idle/آزمون و رجیستری عملیات.</p></a>
-<a class="zv-pkg-card" data-cat="physics" href="zarvan_physics/"><div class="zv-pkg-card__top"><code>zarvan_physics</code><span class="zv-rt zv-rt--dart">Dart خالص</span></div><p>برخورد، حرکت، مسیریابی، raycast، جست‌وجوی فضایی و سیستم‌های قطعی فیزیک دوبعدی.</p></a>
-<a class="zv-pkg-card" data-cat="rendering" href="zarvan_rendering/"><div class="zv-pkg-card__top"><code>zarvan_rendering</code><span class="zv-rt zv-rt--flutter">Flutter</span></div><p>رندرر، دوربین، اسپرایت، نورپردازی، شیدر، افکت‌های بصری و مؤلفه‌های رندر.</p></a>
-<a class="zv-pkg-card" data-cat="core" href="zarvan_schema/"><div class="zv-pkg-card__top"><code>zarvan_schema</code><span class="zv-rt zv-rt--dart">Dart خالص</span></div><p>طرح‌واره‌های دست‌نویس مؤلفه‌ها و اعتبارسنجی JSON مورد استفادهٔ CLI و Studio.</p></a>
-<a class="zv-pkg-card" data-cat="core" href="zarvan_database/"><div class="zv-pkg-card__top"><code>zarvan_database</code><span class="zv-rt zv-rt--dart">Dart خالص</span></div><p>پایگاه‌دادهٔ سندمحور JSON با ایندکس، تراکنش، مهاجرت طرح‌واره و رمزنگاری AES-GCM (بدون SQLite).</p></a>
-<a class="zv-pkg-card" data-cat="core" href="zarvan_assets/"><div class="zv-pkg-card__top"><code>zarvan_assets</code><span class="zv-rt zv-rt--dart">Dart خالص</span></div><p>آرشیوهای نسخه‌بندی‌شدهٔ ‎.zarvanasset، مانیفست صحنه، سازندهٔ قطعی و کش بازه‌ای از راه دور.</p></a>
-<a class="zv-pkg-card" data-cat="core" href="zarvan_achievements/"><div class="zv-pkg-card__top"><code>zarvan_achievements</code><span class="zv-rt zv-rt--dart">Dart خالص</span></div><p>کاتالوگ‌های معتبر دستاوردهای JSON، پیگیری پیشرفت، رویدادهای بازشدن و ذخیرهٔ قابل‌حمل.</p></a>
-<a class="zv-pkg-card" data-cat="shell" href="zarvan_flutter/"><div class="zv-pkg-card__top"><code>zarvan_flutter</code><span class="zv-rt zv-rt--flutter">Flutter</span></div><p>پوستهٔ بازی Flutter، چرخهٔ صحنه، ورودی، صدا، دوربین و ابزارهای UI صحنه.</p></a>
-<a class="zv-pkg-card" data-cat="genres" href="zarvan_platformer/"><div class="zv-pkg-card__top"><code>zarvan_platformer</code><span class="zv-rt zv-rt--flutter">Flutter</span></div><p>گرانش، پرش، برخورد کاشی و سکو، مبارزه، هوش مصنوعی گشت‌زنی و تعقیب، و انیمیشن حرکت.</p></a>
-<a class="zv-pkg-card" data-cat="genres" href="zarvan_strategy/"><div class="zv-pkg-card__top"><code>zarvan_strategy</code><span class="zv-rt zv-rt--flutter">Flutter</span></div><p>راه‌اندازی یک‌خطی استراتژی نوبتی و ساخت نیروها روی قوانین نوبت و مه‌جنگ هسته.</p></a>
-<a class="zv-pkg-card" data-cat="genres" href="zarvan_idle/"><div class="zv-pkg-card__top"><code>zarvan_idle</code><span class="zv-rt zv-rt--flutter">Flutter</span></div><p>بازی‌های idle و افزایشی: ویجت‌ها، کنترلر، درآمد آفلاین، پرستیژ و ذخیرهٔ نشست.</p></a>
-<a class="zv-pkg-card" data-cat="genres" href="zarvan_quiz/"><div class="zv-pkg-card__top"><code>zarvan_quiz</code><span class="zv-rt zv-rt--flutter">Flutter</span></div><p>بازی‌های آزمون و جای‌خالی: نشست، زمان‌سنج مسابقه‌ای، پیشرفت و صحنه‌های رسم‌شده توسط موتور.</p></a>
-<a class="zv-pkg-card" data-cat="tooling" href="zarvan_api/"><div class="zv-pkg-card__top"><code>zarvan_api</code><span class="zv-rt zv-rt--dart">Dart خالص</span></div><p>سرور MCP و APIهای HTTP REST و JSON-RPC برای دسترسی به بیش از ۱۱۵ عملیات معتبر.</p></a>
-<a class="zv-pkg-card" data-cat="tooling" href="zarvan_cli/"><div class="zv-pkg-card__top"><code>zarvan_cli</code><span class="zv-rt zv-rt--dart">Dart خالص</span></div><p>دستور zarvan: ساخت پروژه، ارتقا، lint، پایگاه‌داده، بسته‌بندی دارایی و هم‌ارزی ۱:۱ عملیات.</p></a>
-<a class="zv-pkg-card" data-cat="tooling" href="zarvan_build/"><div class="zv-pkg-card__top"><code>zarvan_build</code><span class="zv-rt zv-rt--dart">Dart خالص</span></div><p>گراف قابل‌پیکربندی خط‌لولهٔ بیلد، اجرای موازی محدود، کش محتوا و رویدادهای JSONL.</p></a>
-<a class="zv-pkg-card" data-cat="studio" href="zarvan_studio/"><div class="zv-pkg-card__top"><code>zarvan_studio</code><span class="zv-rt zv-rt--flutter">Flutter</span></div><p>میزکار دسکتاپ با UI و API افزونه‌ها، ویرایش پروژه، پایگاه‌داده، دارایی و تنظیمات Ads.</p></a>
-<a class="zv-pkg-card" data-cat="services" href="zarvan_eye/"><div class="zv-pkg-card__top"><code>zarvan_eye</code><span class="zv-rt zv-rt--dart">Dart خالص</span></div><p>کلاینت تحلیلی Eye بدون نیاز به Flutter با نشست‌ها، صف آفلاین و گزارش خطا.</p></a>
-<a class="zv-pkg-card" data-cat="services" href="zarvan_ads/"><div class="zv-pkg-card__top"><code>zarvan_ads</code><span class="zv-rt zv-rt--flutter">Flutter</span></div><p>تبلیغات بنری، میان‌صفحه‌ای و جایزه‌دار پشت یک AdService یکپارچه با کنترل نرخ نمایش.</p></a>
-</div>
+## گراف وابستگی
 
-## کدام بسته را نیاز دارم؟
+پیکان از بستهٔ وابستگی به بستهٔ استفاده‌کننده می‌رود. کتابخانه‌های داخلی ویژگی، یال بسته‌ای اضافه نمی‌کنند.
 
-| چه می‌سازم؟ | بستهٔ پیشنهادی |
+```mermaid
+flowchart TD
+  core[zarvan_core] --> physics[zarvan_physics]
+  core --> rendering[zarvan_rendering]
+  physics --> rendering
+  core --> flutter[zarvan_flutter]
+  physics --> flutter
+  rendering --> flutter
+  core --> gameplay[zarvan_gameplay]
+  physics --> gameplay
+  rendering --> gameplay
+  flutter --> gameplay
+  core --> tools[zarvan_tools]
+  physics --> tools
+  core --> studio[zarvan_studio]
+  flutter --> studio
+  gameplay --> studio
+  ads[zarvan_ads]
+  analytics[zarvan_analytics]
+```
+
+این گراف ۱۵ یال مستقیم و هیچ چرخه‌ای ندارد. Ads و Analytics اختیاری هستند و وابستگی اجباری موتور، گیم‌پلی، ابزارها یا Studio نیستند.
+
+## به چه بسته‌ای نیاز دارم؟
+
+| نیاز من | بسته |
 |---|---|
-| شبیه‌سازی بی‌صفحه یا محیط تست | `zarvan_core` |
-| کاتالوگ بازی، اسناد ذخیره یا دادهٔ محلی رمزنگاری‌شده | `zarvan_database` |
-| بازی پلتفرمر | `zarvan_platformer` (شامل core و flutter) |
-| استراتژی نوبتی | `zarvan_strategy` |
-| بازی idle / افزایشی | `zarvan_idle` |
-| دستاوردهای داده‌محور برای هر بازی | `zarvan_achievements` |
-| بازی پرسش و پاسخ (Quiz) | `zarvan_quiz` |
-| تبلیغات یا آنالیتیکس در بازی منتشرشده | `zarvan_ads`، `zarvan_eye` |
-| ابزار یا عامل هوش مصنوعی برای هدایت جهان‌ها | `zarvan_api` یا `zarvan_cli` |
-| سرویس بیلد یا خط‌لولهٔ سفارشی | `zarvan_build` |
+| موجودیت، سیستم، وضعیت جهان یا دادهٔ محتوا | `zarvan_core` |
+| برخورد، حرکت یا مسیریابی عمومی | `zarvan_physics` |
+| پیاده‌سازی رندر دوبعدی مشترک | `zarvan_rendering` |
+| چرخهٔ عمر برنامه، ورودی، صدا یا یکپارچگی پلتفرم | `zarvan_flutter` |
+| ویژگی پلتفرمر، استراتژی، Idle، آزمون یا دستاورد | `zarvan_gameplay` و کتابخانهٔ مربوطه |
+| CLI، APIهای MCP/HTTP، گردانندهٔ عملیات یا خط‌لولهٔ ساخت | `zarvan_tools` |
+| تألیف پروژهٔ دسکتاپ یا UI افزونه | `zarvan_studio` |
+| یکپارچگی تبلیغ یا تحلیل‌گر | `zarvan_ads` یا `zarvan_analytics` |
 
-نمودار وابستگی و جزئیات کامل هر بسته (انگلیسی): [Packages](../packages.md)
+واردسازی ویژگی‌ها صریح باقی می‌ماند:
+
+```dart
+import 'package:zarvan_gameplay/platformer.dart';
+import 'package:zarvan_gameplay/quiz.dart';
+```

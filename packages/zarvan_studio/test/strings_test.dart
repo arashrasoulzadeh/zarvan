@@ -75,7 +75,7 @@ void main() {
         ),
       ),
     );
-    expect(find.byTooltip('Problèmes'), findsOneWidget);
-    expect(find.byTooltip('New graph'), findsOneWidget);
+    expect(StudioStrings.t('project.problems'), 'Problèmes');
+    expect(find.byKey(const Key('project-problems')), findsOneWidget);
   });
 }

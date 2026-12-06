@@ -1,4 +1,4 @@
-# zarvan_quiz
+# zarvan_gameplay
 
 **Runtime:** Flutter · **Audience:** developers, game makers · **Depends on:** `zarvan_core`, `zarvan_flutter`
 
@@ -30,7 +30,7 @@ session.begin(QuizRound.stage(factory, const StageMode(),
 // The game supplies a QuizKit and uses the exported engine Scenes.
 ```
 
-Screens are drawn with the engine's own shapes and text, not Flutter widgets. See the [package README](../../packages/zarvan_quiz/README.md) for a `QuizKit` integration example and [Tutorial 8](../tutorials/08-quiz-game.md) for headless validation.
+Screens are drawn with the engine's own shapes and text, not Flutter widgets. See the [package README](../../packages/zarvan_gameplay/README.md) for a `QuizKit` integration example and [Tutorial 8](../tutorials/08-quiz-game.md) for headless validation.
 
 A hint costs 20 coins and is not offered in a race. A daily already played on
 its date cannot be started again. See [Quiz games](../concepts/quiz-games.md).
@@ -43,16 +43,16 @@ Not on pub.dev yet (pre-1.0). Depend on it through git, the same way `zarvan cre
 
 ```yaml
 dependencies:
-  zarvan_quiz:
+  zarvan_gameplay:
     git:
       url: https://github.com/arashrasoulzadeh/zarvan.git
-      path: packages/zarvan_quiz
+      path: packages/zarvan_gameplay
       ref: main
 ```
 
 ## Links
 
-- [Source and README](https://github.com/arashrasoulzadeh/zarvan/tree/main/packages/zarvan_quiz)
-- [Changelog](https://github.com/arashrasoulzadeh/zarvan/blob/main/packages/zarvan_quiz/CHANGELOG.md)
+- [Source and README](https://github.com/arashrasoulzadeh/zarvan/tree/main/packages/zarvan_gameplay)
+- [Changelog](https://github.com/arashrasoulzadeh/zarvan/blob/main/packages/zarvan_gameplay/CHANGELOG.md)
 
 - [All packages](../packages.md)

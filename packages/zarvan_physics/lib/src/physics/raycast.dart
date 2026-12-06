@@ -35,7 +35,7 @@ class RaycastHit {
 /// check, since a one-way platform is meant to be seen/shot through
 /// from below — off by default for that reason). Slope tiles never
 /// block a raycast — they're a walkable-surface concept (see
-/// `zarvan_platformer`'s `resolveSlopeCircleAabb`), not a wall.
+/// `zarvan_gameplay`'s `resolveSlopeCircleAabb`), not a wall.
 RaycastHit? raycastTileMap(
   TileMap map,
   Position origin,

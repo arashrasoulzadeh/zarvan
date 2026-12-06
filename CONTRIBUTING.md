@@ -13,11 +13,11 @@ From the repository root:
 
 ```bash
 # Pure Dart packages
-for pkg in zarvan_schema zarvan_core zarvan_eye zarvan_api zarvan_cli zarvan_build; do
+for pkg in zarvan_core zarvan_physics zarvan_tools zarvan_analytics; do
   (cd packages/$pkg && dart pub get) || exit 1
 done
 # Flutter packages
-for pkg in zarvan_flutter zarvan_platformer zarvan_strategy zarvan_idle zarvan_quiz zarvan_ads zarvan_studio; do
+for pkg in zarvan_rendering zarvan_flutter zarvan_gameplay zarvan_ads zarvan_studio; do
   (cd packages/$pkg && flutter pub get) || exit 1
 done
 ```
@@ -36,10 +36,10 @@ including downstream packages when a shared API changes:
 
 ```bash
 # Run only affected packages and their downstream dependents, or all:
-for pkg in zarvan_schema zarvan_core zarvan_eye zarvan_api zarvan_build zarvan_cli; do
+for pkg in zarvan_core zarvan_physics zarvan_tools zarvan_analytics; do
   (cd packages/$pkg && dart analyze --fatal-infos && dart test) || exit 1
 done
-for pkg in zarvan_flutter zarvan_platformer zarvan_strategy zarvan_idle zarvan_quiz zarvan_ads zarvan_studio; do
+for pkg in zarvan_rendering zarvan_flutter zarvan_gameplay zarvan_ads zarvan_studio; do
   (cd packages/$pkg && flutter analyze --fatal-infos && flutter test) || exit 1
 done
 # Documentation
@@ -54,7 +54,7 @@ The workflows in [.github/workflows](.github/workflows) define the package
 CI checks and their path filters.
 
 For hot-path changes, also run the relevant benchmarks under
-`packages/zarvan_core/benchmark/` and `packages/zarvan_platformer/benchmark/`.
+`packages/zarvan_core/benchmark/` and `packages/zarvan_gameplay/benchmark/`.
 For CLI or dependency changes, verify a generated game resolves dependencies
 and builds against the intended published Git ref; local package tests alone
 do not cover that integration. Publishing or pushing requires authorization.
@@ -64,11 +64,11 @@ do not cover that integration. Publishing or pushing requires authorization.
 Run the local CLI from its package directory:
 
 ```bash
-cd packages/zarvan_cli
+cd packages/zarvan_tools
 dart run bin/zarvan.dart --help
 ```
 
-See [the CLI guide](packages/zarvan_cli/README.md) for `create`, `upgrade`,
+See [the CLI guide](packages/zarvan_tools/README.md) for `create`, `upgrade`,
 `lint`, and `pack-assets`. Generated games are separate Flutter projects.
 The ignored `test_game/` directory may exist in a developer checkout but
 is not supplied by a fresh clone. Keep local sample games out of commits.

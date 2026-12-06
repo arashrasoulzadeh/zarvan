@@ -74,8 +74,13 @@ void main() {
         const Key('field-particleEmitter.emissionShape'),
       );
       expect(dropdownFinder, findsOneWidget);
-      final dropdown = tester.widget<DropdownButton<String>>(dropdownFinder);
-      expect(dropdown.value, 'point');
+      final dropdown = tester.widget<DropdownButtonFormField<String?>>(
+        find.descendant(
+          of: dropdownFinder,
+          matching: find.byType(DropdownButtonFormField<String?>),
+        ),
+      );
+      expect(dropdown.initialValue, 'point');
 
       // Driven directly rather than through the real overlay menu: the
       // dropdown's popup renders outside the test surface's small default
@@ -120,7 +125,7 @@ void main() {
   );
 
   testWidgets(
-    'a list/object field is shown read-only, not an editable control',
+    'a list/object field is shown through its structured editor action',
     (tester) async {
       final entity = LevelEntity(
         name: 'player',
@@ -142,7 +147,10 @@ void main() {
 
       final fieldFinder = find.byKey(const Key('field-inventory.items'));
       expect(fieldFinder, findsOneWidget);
-      expect(tester.widget(fieldFinder), isA<SelectableText>());
+      expect(
+        find.descendant(of: fieldFinder, matching: find.text('Edit 1 keys')),
+        findsOneWidget,
+      );
     },
   );
 }

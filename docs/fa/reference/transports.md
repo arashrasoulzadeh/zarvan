@@ -5,7 +5,7 @@ description: نحوه فراخوانی عملیات موتور زروان (ZARVA
 
 # فراخوانی عملیات (CLI · MCP · REST · JSON-RPC)
 
-<!-- تولیدشده توسط `dart run tool/gen_api_docs.dart --transports` در packages/zarvan_api. به‌صورت دستی ویرایش نکنید. -->
+<!-- تولیدشده توسط `dart run tool/gen_api_docs.dart --transports` در packages/zarvan_tools. به‌صورت دستی ویرایش نکنید. -->
 
 عملیات زمانی که زمان اجرای مورد نیاز آن‌ها در دسترس باشد، از چهار طریق قابل دسترس هستند. عملیات وابسته به Flutter از فرایند فرزند پیکربندی‌شدهٔ `zarvan` CLI استفاده می‌کنند. جدول کامل پارامترها: [مرجع عملیات](operations.md). راهنمای گام‌به‌گام: [آموزش ۶](../tutorials/06-agent-api.md).
 

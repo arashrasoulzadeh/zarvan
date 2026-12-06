@@ -8,7 +8,7 @@ happen in. If you would rather build first and read later, jump to
     Data and rules: `packages/zarvan_core/lib/src/turn/` (pure Dart).
     Tap input and selection markers: `packages/zarvan_flutter`
     (`GridTapController`, `SelectionMarkerSystem`).
-    One-call wiring: `packages/zarvan_strategy`
+    One-call wiring: `packages/zarvan_gameplay`
     (`installStrategySystems`, `spawnStrategyUnit`).
 
 ## The mental model

@@ -1,13 +1,13 @@
-# Local monorepo development only: resolve the engine packages from this
-# checkout. Ignored when zarvan_studio is built from a git checkout elsewhere.
+# Local monorepo development only. Resolve self-referencing Git dependencies
+# from this checkout; external consumers ignore this file.
 dependency_overrides:
   zarvan_core:
     path: ../zarvan_core
-  zarvan_schema:
-    path: ../zarvan_schema
   zarvan_flutter:
     path: ../zarvan_flutter
-  zarvan_platformer:
-    path: ../zarvan_platformer
-  zarvan_assets:
-    path: ../zarvan_assets
+  zarvan_physics:
+    path: ../zarvan_physics
+  zarvan_gameplay:
+    path: ../zarvan_gameplay
+  zarvan_rendering:
+    path: ../zarvan_rendering

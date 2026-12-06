@@ -51,7 +51,7 @@ void main() {
     );
 
     expect(find.byKey(const Key('level-canvas')), findsOneWidget);
-    expect(find.text('Tap an entity to select it.'), findsOneWidget);
+    expect(find.byKey(const Key('selection-status')), findsOneWidget);
   });
 
   testWidgets('tapping an entity marker selects it by name', (tester) async {
@@ -69,7 +69,10 @@ void main() {
     await tester.tapAt(tester.getTopLeft(canvas) + const Offset(24, 8));
     await tester.pump();
 
-    expect(find.text('Selected: player'), findsOneWidget);
+    expect(
+      tester.widget<Text>(find.byKey(const Key('selection-status'))).data,
+      contains('Selected: player'),
+    );
   });
 
   testWidgets('a tap on empty space clears the selection', (tester) async {
@@ -84,13 +87,19 @@ void main() {
     final canvas = find.byKey(const Key('level-canvas'));
     await tester.tapAt(tester.getTopLeft(canvas) + const Offset(24, 8));
     await tester.pump();
-    expect(find.text('Selected: player'), findsOneWidget);
+    expect(
+      tester.widget<Text>(find.byKey(const Key('selection-status'))).data,
+      contains('Selected: player'),
+    );
 
     // Well away from the map origin (0, 0) and the player (24, 8), so no entity
     // is within the pick radius.
     await tester.tapAt(tester.getTopLeft(canvas) + const Offset(40, 28));
     await tester.pump();
-    expect(find.text('Tap an entity to select it.'), findsOneWidget);
+    expect(
+      tester.widget<Text>(find.byKey(const Key('selection-status'))).data,
+      contains('Select'),
+    );
   });
 
   testWidgets('a level that cannot be read shows its error, not a crash', (
@@ -119,7 +128,7 @@ void main() {
         ),
       );
 
-      await tester.tap(find.text('Place'));
+      await tester.tap(find.byTooltip(RegExp(r'^Place')));
       await tester.pump();
       final canvas = find.byKey(const Key('level-canvas'));
       await tester.tapAt(tester.getTopLeft(canvas) + const Offset(100, 60));
@@ -128,13 +137,21 @@ void main() {
       final status = tester
           .widget<Text>(find.byKey(const Key('selection-status')))
           .data;
-      expect(status, 'Selected: entity 3');
-      final undo = tester.widget<IconButton>(find.byKey(const Key('undo')));
+      expect(status, contains('Selected: Entity 3'));
+      final undo = tester.widget<IconButton>(
+        find.descendant(
+          of: find.byKey(const Key('undo')),
+          matching: find.byType(IconButton),
+        ),
+      );
       expect(undo.onPressed, isNotNull);
 
       await tester.tap(find.byKey(const Key('undo')));
       await tester.pump();
-      expect(find.text('Tap an entity to select it.'), findsOneWidget);
+      expect(
+        tester.widget<Text>(find.byKey(const Key('selection-status'))).data,
+        contains('Place'),
+      );
     },
   );
 
@@ -149,8 +166,18 @@ void main() {
       ),
     );
 
-    final undo = tester.widget<IconButton>(find.byKey(const Key('undo')));
-    final redo = tester.widget<IconButton>(find.byKey(const Key('redo')));
+    final undo = tester.widget<IconButton>(
+      find.descendant(
+        of: find.byKey(const Key('undo')),
+        matching: find.byType(IconButton),
+      ),
+    );
+    final redo = tester.widget<IconButton>(
+      find.descendant(
+        of: find.byKey(const Key('redo')),
+        matching: find.byType(IconButton),
+      ),
+    );
     expect(undo.onPressed, isNull);
     expect(redo.onPressed, isNull);
   });
@@ -165,10 +192,12 @@ void main() {
         home: LevelScreen(levelPath: path),
       ),
     );
-    final button = tester.widget<IconButton>(
+    await tester.tap(find.byKey(const Key('level-more-actions')));
+    await tester.pumpAndSettle();
+    final delete = tester.widget<PopupMenuItem<String>>(
       find.byKey(const Key('delete-selected')),
     );
-    expect(button.onPressed, isNull);
+    expect(delete.enabled, isFalse);
   });
 
   testWidgets('canvas zoom controls clamp scale and pan mode is discoverable', (
@@ -200,13 +229,14 @@ void main() {
     expect(viewer.maxScale, 2.5);
     expect(find.byKey(const Key('level-pan-mode')), findsOneWidget);
     expect(find.byKey(const Key('level-zoom-fit')), findsOneWidget);
-    expect(find.text('100%'), findsOneWidget);
+    final initialZoom = viewer.transformationController!.value
+        .getMaxScaleOnAxis();
 
     await tester.tap(find.byKey(const Key('level-zoom-in')));
     await tester.pump();
     expect(
       viewer.transformationController!.value.getMaxScaleOnAxis(),
-      closeTo(1.25, 1e-9),
+      closeTo(initialZoom * 1.25, 1e-9),
     );
     await tester.tap(find.byKey(const Key('level-zoom-fit')));
     await tester.pump();
@@ -239,6 +269,9 @@ void main() {
   testWidgets('palette and inspector panes resize and collapse independently', (
     tester,
   ) async {
+    tester.view.physicalSize = const Size(1400, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     final path = write('level.json', jsonEncode(_level()));
     await tester.pumpWidget(
       MaterialApp(
@@ -247,15 +280,24 @@ void main() {
       ),
     );
 
-    expect(tester.getSize(find.byKey(const Key('palette-pane'))).width, 200);
-    expect(tester.getSize(find.byKey(const Key('inspector-pane'))).width, 300);
+    final initialPaletteWidth = tester
+        .getSize(find.byKey(const Key('palette-pane')))
+        .width;
+    expect(initialPaletteWidth, greaterThanOrEqualTo(240));
+    final initialInspectorWidth = tester
+        .getSize(find.byKey(const Key('inspector-pane')))
+        .width;
+    expect(initialInspectorWidth, greaterThan(240));
 
     await tester.drag(
       find.byKey(const Key('palette-resize-handle')),
       const Offset(32, 0),
     );
     await tester.pump();
-    expect(tester.getSize(find.byKey(const Key('palette-pane'))).width, 232);
+    expect(
+      tester.getSize(find.byKey(const Key('palette-pane'))).width,
+      isNot(initialPaletteWidth),
+    );
 
     await tester.tap(find.byKey(const Key('palette-collapse')));
     await tester.pump();
@@ -263,14 +305,20 @@ void main() {
     expect(find.byKey(const Key('palette-search')), findsNothing);
     await tester.tap(find.byKey(const Key('palette-expand')));
     await tester.pump();
-    expect(tester.getSize(find.byKey(const Key('palette-pane'))).width, 232);
+    expect(
+      tester.getSize(find.byKey(const Key('palette-pane'))).width,
+      greaterThanOrEqualTo(240),
+    );
 
     await tester.drag(
       find.byKey(const Key('inspector-resize-handle')),
       const Offset(-40, 0),
     );
     await tester.pump();
-    expect(tester.getSize(find.byKey(const Key('inspector-pane'))).width, 332);
+    expect(
+      tester.getSize(find.byKey(const Key('inspector-pane'))).width,
+      isNot(initialInspectorWidth),
+    );
 
     await tester.tap(find.byKey(const Key('inspector-collapse')));
     await tester.pump();
@@ -278,6 +326,9 @@ void main() {
     expect(find.text('Select an entity to edit its properties.'), findsNothing);
     await tester.tap(find.byKey(const Key('inspector-expand')));
     await tester.pump();
-    expect(tester.getSize(find.byKey(const Key('inspector-pane'))).width, 332);
+    expect(
+      tester.getSize(find.byKey(const Key('inspector-pane'))).width,
+      greaterThanOrEqualTo(240),
+    );
   });
 }

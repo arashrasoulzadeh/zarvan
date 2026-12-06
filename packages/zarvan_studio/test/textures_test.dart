@@ -90,10 +90,14 @@ void main() {
         ),
       ),
     );
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 300)),
-    );
-    await tester.pump();
+    for (var attempt = 0; attempt < 20; attempt++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 100)),
+      );
+      await tester.pump();
+      final current = tester.widget<Switch>(find.byKey(const Key('textures')));
+      if (current.onChanged != null) break;
+    }
 
     final switcher = tester.widget<Switch>(find.byKey(const Key('textures')));
     expect(switcher.onChanged, isNotNull);

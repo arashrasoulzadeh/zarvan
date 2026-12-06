@@ -5,18 +5,18 @@ them by hand, and your source art is never modified.
 
 ## PNG to lossless WebP
 
-`zarvan_cli` is a Flutter [asset transformer](https://docs.flutter.dev/ui/assets/asset-transformation).
+`zarvan_tools` is a Flutter [asset transformer](https://docs.flutter.dev/ui/assets/asset-transformation).
 Add it to the assets you want shrunk:
 
 ```yaml
 dev_dependencies:
-  zarvan_cli: ...        # same dependency as the CLI
+  zarvan_tools: ...        # same dependency as the CLI
 
 flutter:
   assets:
     - path: assets/art/
       transformers:
-        - package: zarvan_cli
+        - package: zarvan_tools
 ```
 
 Every `.png` in that entry is re-encoded as lossless WebP while Flutter bundles

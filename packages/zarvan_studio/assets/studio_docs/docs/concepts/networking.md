@@ -151,7 +151,7 @@ checks before accepting orders.
 
 ## A ready-made client screen
 
-`OnlineStrategyView` (in `zarvan_strategy`) does the client side for a grid-based game: pass it the open endpoint,
+`OnlineStrategyView` (in `zarvan_gameplay`) does the client side for a grid-based game: pass it the open endpoint,
 your atlas registry and the grid size, and it mirrors the host, draws it, lets the player tap a unit and then a
 cell (move) or an enemy (attack), and sends those as orders. Nothing is applied locally; the result arrives in the
 host's state, and a refused order reaches `onRejected`.

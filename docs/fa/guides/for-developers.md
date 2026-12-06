@@ -15,7 +15,7 @@ description: "مدل ذهنی، مرز یک‌سویهٔ بسته‌ها، نم�
 
 - یک **`World`** نگه‌دارندهٔ **موجودیت‌ها** (شناسه‌های `EntityId` عددی صحیح)، **مؤلفه‌ها (Components)** (کلاس‌های دادهٔ ساده و تغییرپذیر در مخزن‌های sparse-set از نوع `ComponentStore<T>`) و **سیستم‌ها** (قوانین کوچکی که به ترتیب قطعیِ فاز و ثبت اجرا می‌شوند) است.
 - سیستم‌ها از طریق مؤلفه‌ها و **`EventBus`** با هم ارتباط می‌گیرند و هرگز مستقیماً یکدیگر را صدا نمی‌زنند.
-- شبیه‌سازی کاملاً از ارائه (Presentation) جداست: `zarvan_core` کاملاً Dart خالص است؛ `zarvan_flutter` برای رندر، پخش صدا و خواندن ورودی وضعیت جهان را می‌خواند.
+- شبیه‌سازی از ارائه جداست: `zarvan_core` و `zarvan_physics` Dart خالص هستند؛ `zarvan_rendering` جهان را رسم می‌کند و `zarvan_flutter` چرخهٔ بازی، ورودی، صدا و سرویس‌های پلتفرم را فراهم می‌کند.
 - هر شبیه‌سازی با `dt` مشخص، `world.random` (`WorldRandom`) بذرگذاری‌شده و ترتیب صریح `world.systemOrder` اجرا می‌شود — هیچ خواندن ساعت واقعی (wall-clock) درون قوانین شبیه‌سازی مجاز نیست.
 
 بخوانید: [مفهوم](../concepts/concept.md) ← [معماری](../concepts/architecture.md) ← [ECS](../concepts/ecs.md) ← [نوشتن بازی با کد کمتر](../concepts/authoring.md).
@@ -26,20 +26,31 @@ description: "مدل ذهنی، مرز یک‌سویهٔ بسته‌ها، نم�
 
 ```mermaid
 flowchart LR
-    schema["zarvan_schema\n(Dart خالص)"] --> core["zarvan_core\n(Dart خالص)"]
-    db["zarvan_database\n(Dart خالص)"] --> core
-    core --> flutter["zarvan_flutter\n(پوسته Flutter)"]
-    assets["zarvan_assets\n(Dart خالص)"] --> flutter
-    flutter --> genres["zarvan_platformer\nzarvan_strategy\nzarvan_idle · zarvan_quiz"]
-    core --> tooling["zarvan_api · zarvan_cli\n(Dart خالص)"]
+    core[zarvan_core<br/>ECS + data libraries] --> physics[zarvan_physics]
+    core --> rendering[zarvan_rendering]
+    physics --> rendering
+    core --> flutter[zarvan_flutter]
+    physics --> flutter
+    rendering --> flutter
+    core --> gameplay[zarvan_gameplay]
+    physics --> gameplay
+    rendering --> gameplay
+    flutter --> gameplay
+    core --> tools[zarvan_tools]
+    physics --> tools
+    flutter --> studio[zarvan_studio]
+    gameplay --> studio
+    ads[zarvan_ads]
+    eye[zarvan_analytics]
 ```
 
 | لایه | بسته‌ها | قانون مرزی |
 |---|---|---|
-| هسته و داده (Dart خالص) | `zarvan_schema`، `zarvan_database`، `zarvan_core`، `zarvan_assets`، `zarvan_achievements` | بدون هیچ ایمپورت Flutter. داده‌های عمومی بین ژانرها (مانند `TileMap`) و قوانین بی‌صفحه اینجا قرار می‌گیرند تا CI، CLI و عامل‌ها بدون Flutter اجرا شوند. |
-| پوستهٔ Flutter و UI دسکتاپ | `zarvan_flutter`، UI داخلی `zarvan_studio` | رندرینگ، ورودی، صدا، دوربین، ذخیره/بارگذاری و ویجت‌های دسکتاپ. وضعیت جهان را می‌خواند و هرگز مالک قوانین شبیه‌سازی نیست. |
-| لایه‌های ژانر | `zarvan_platformer`، `zarvan_strategy`، `zarvan_idle`، `zarvan_quiz` | سیستم‌ها، مؤلفه‌ها و اتصال Flutter مختص هر ژانر (`installPlatformerSystems`، `installStrategySystems` و غیره). |
-| ابزارها، Studio و سرویس‌ها | `zarvan_api`، `zarvan_cli`، `zarvan_build`، `zarvan_studio`، `zarvan_eye`، `zarvan_ads` | انتقال‌های عملیات، خط‌لولهٔ بیلد، Studio دسکتاپ، آنالیتیکس و تبلیغات. |
+| داده و فیزیک موتور | `zarvan_core`، `zarvan_physics` | شبیه‌سازی قطعی، دادهٔ جهان، برخورد و حرکت عمومی؛ بدون وابستگی Flutter. |
+| رندرینگ و پوسته | `zarvan_rendering`، `zarvan_flutter` | رندر مشترک در Rendering؛ چرخهٔ بازی و صحنه، ورودی، صدا و سرویس‌های پلتفرم در پوسته. |
+| ویژگی‌های بازی | `zarvan_gameplay` | کتابخانه‌های پلتفرمر، استراتژی، Idle، آزمون و دستاورد، همراه صفحه‌ها و سازگارکننده‌های مختص هر ژانر. |
+| ابزارها و Studio | `zarvan_tools`، `zarvan_studio` | CLI و ابزارهای عامل از عملیات مشترک استفاده می‌کنند؛ Studio لایه‌ها را برای تألیف پروژه ترکیب می‌کند. |
+| سرویس‌های اختیاری | `zarvan_ads`، `zarvan_analytics` | یکپارچه‌سازی تبلیغ و تحلیل‌گر اختیاری است. |
 
 !!! warning
     همیشه کتابخانه‌های عمومی بسته‌ها (`package:zarvan_core/zarvan_core.dart`، `package:zarvan_core/zarvan_core_testing.dart` و غیره) را ایمپورت کنید. هر چیزی زیر `lib/src/` جزئیات پیاده‌سازی داخلی برای مصرف‌کنندگان است.
@@ -189,12 +200,12 @@ void main() {
 git clone https://github.com/arashrasoulzadeh/zarvan.git && cd zarvan
 
 # بسته‌های Dart خالص (Dart ^3.9.0)
-for pkg in zarvan_schema zarvan_database zarvan_core zarvan_assets zarvan_achievements zarvan_eye zarvan_api zarvan_build zarvan_cli; do
+for pkg in zarvan_core zarvan_physics zarvan_tools zarvan_analytics; do
   (cd packages/$pkg && dart analyze --fatal-infos && dart test) || exit 1
 done
 
 # بسته‌های Flutter دارای دایرکتوری test/ (Dart ^3.9.0، و ^3.10.8 برای zarvan_studio)
-for pkg in zarvan_flutter zarvan_platformer zarvan_strategy zarvan_idle zarvan_quiz zarvan_ads zarvan_studio; do
+for pkg in zarvan_rendering zarvan_flutter zarvan_gameplay zarvan_ads zarvan_studio; do
   (cd packages/$pkg && flutter analyze --fatal-infos && flutter test) || exit 1
 done
 
@@ -215,5 +226,5 @@ done
 ## گام‌های بعدی
 
 - تسلط خود بر ECS را با [ECS](../concepts/ecs.md) و [مؤلفه و سیستم سفارشی](../examples/custom-component-system.md) عمیق‌تر کنید.
-- همهٔ ۱۸ بسته و URI ایمپورت عمومی آن‌ها را در [مرجع API](../api-reference.md) ببینید.
+- همهٔ ۹ بسته و URI ایمپورت عمومی آن‌ها را در [مرجع API](../api-reference.md) ببینید.
 - در حال مهاجرت کد قدیمی هستید؟ [مهاجرت از `World.storeOf`](../migrating-from-storeof.md) را بخوانید.

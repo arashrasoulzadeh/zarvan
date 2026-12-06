@@ -12,11 +12,6 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  zarvan_schema:
-    git:
-      url: https://github.com/arashrasoulzadeh/zarvan.git
-      path: packages/zarvan_schema
-      ref: main
   zarvan_core:
     git:
       url: https://github.com/arashrasoulzadeh/zarvan.git

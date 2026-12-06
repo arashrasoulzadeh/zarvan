@@ -25,7 +25,7 @@ not pub.dev ([why](#why-a-git-dependency)).
 ```bash
 dart pub global activate --source git \
   https://github.com/arashrasoulzadeh/zarvan.git \
-  --git-path packages/zarvan_cli
+  --git-path packages/zarvan_tools
 ```
 
 `zarvan` is now on your `PATH` (add `~/.pub-cache/bin` if the command
@@ -71,7 +71,7 @@ prints a warning).
     catch-up — the economy is one JSON file. Continue with
     [Tutorial 5](tutorials/05-idle-game.md).
 
-For quiz content there is no dedicated starter yet; use [Tutorial 8](tutorials/08-quiz-game.md) and `zarvan_quiz`.
+For quiz content there is no dedicated starter yet; use [Tutorial 8](tutorials/08-quiz-game.md) and `zarvan_gameplay`.
 
 Then, for a generated starter:
 
@@ -157,8 +157,8 @@ Published docs (when `engine.docs` has no local `docs/`):
 ## Why a git dependency?
 
 The packages aren't on pub.dev yet (pre-1.0). A generated project depends on
-`zarvan_core`, `zarvan_flutter` and the genre package (`zarvan_platformer` or
-`zarvan_strategy`) through a **self-referencing git dependency** — same repo
+`zarvan_core`, `zarvan_flutter` and the genre package (`zarvan_gameplay` or
+`zarvan_gameplay`) through a **self-referencing git dependency** — same repo
 URL and `ref` for each — rather than local `path:` entries. Pub treats a
 resolved commit and a consumer's `ref: main` as different descriptions of the
 same package and refuses to solve if they're mixed; the self-referencing form

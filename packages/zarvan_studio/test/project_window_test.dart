@@ -108,6 +108,9 @@ void main() {
   testWidgets(
     'custom assets/levels JSON without entities opens in the code editor',
     (tester) async {
+      tester.view.physicalSize = const Size(1400, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
       File('${root.path}/assets/levels/wave.json').writeAsStringSync(
         jsonEncode({
           'id': 'a1',
@@ -129,7 +132,16 @@ void main() {
       await tester.tap(find.byKey(const Key('file-assets/levels')));
       await tester.pump();
       await tester.tap(find.byKey(const Key('file-assets/levels/wave.json')));
-      await tester.pump();
+      for (
+        var attempt = 0;
+        attempt < 10 && find.byKey(const Key('code-text')).evaluate().isEmpty;
+        attempt++
+      ) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 100)),
+        );
+        await tester.pump();
+      }
       expect(find.byKey(const Key('code-text')), findsOneWidget);
       expect(find.byType(LevelScreen), findsNothing);
     },

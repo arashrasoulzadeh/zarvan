@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Compiles the sibling zarvan_cli package and copies its project templates into
+# Compiles the sibling zarvan_tools package and copies its project templates into
 # a desktop app bundle. The CLI discovers templates beside its own executable.
 set -euo pipefail
 
@@ -9,7 +9,7 @@ if [[ $# -lt 1 || $# -gt 2 ]]; then
 fi
 
 studio_root="$(cd "$(dirname "$0")/.." && pwd)"
-cli_root="$(cd "$studio_root/../zarvan_cli" && pwd)"
+cli_root="$(cd "$studio_root/../zarvan_tools" && pwd)"
 bundle_root="$(mkdir -p "$1" && cd "$1" && pwd)"
 executable_name="${2:-zarvan}"
 

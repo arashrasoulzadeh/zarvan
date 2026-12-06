@@ -239,7 +239,7 @@ expect(replay.snapshot, expected);
 <article class="zv-showcase-card" markdown>
 <div class="zv-output zv-output--json"><span>AES-GCM</span><span>_id</span><span>findBy</span><span>transaction</span></div>
 
-### Encrypted JSON document database (`zarvan_database`)
+### Encrypted JSON document database (`zarvan_core/database.dart`)
 
 Pure-Dart collections of JSON documents with stable string `_id` values, declared equality indexes, explicit one-step migrations, serialized rollback-safe transactions, and optional `AesGcmDatabaseCipher` encryption — no SQL or SQLite.
 
@@ -259,13 +259,13 @@ await database.transaction((tx) async {
 final planets = database.collection('questions').findBy('categoryId', 'space');
 ```
 
-[Package guide · `zarvan_database`](packages/zarvan_database.md){ .md-button }
+[Package guide · `zarvan_core/database.dart`](packages/../core/database.md){ .md-button }
 </article>
 
 <article class="zv-showcase-card" markdown>
 <div class="zv-output zv-output--ecs"><b>AchievementCatalog</b><span>metric</span><span>target</span><span>toJson()</span></div>
 
-### Data-driven achievements (`zarvan_achievements`)
+### Data-driven achievements (`zarvan_gameplay`)
 
 Zero-dependency, declarative JSON catalogs with `all`/`any` requirement modes, bounded inputs, runtime catalog swapping (`replaceCatalog`), unlock event streams, and portable JSON save state.
 
@@ -280,7 +280,7 @@ tracker.record('coins_collected');
 saveData['achievements'] = tracker.toJson();
 ```
 
-[Package guide · `zarvan_achievements`](packages/zarvan_achievements.md){ .md-button }
+[Package guide · `zarvan_gameplay`](packages/zarvan_gameplay.md){ .md-button }
 </article>
 
 </div>
@@ -292,7 +292,7 @@ saveData['achievements'] = tracker.toJson();
 
 ## Next steps
 
-- [Getting started](getting-started.md) — install `zarvan_cli` and scaffold a starter in five minutes
+- [Getting started](getting-started.md) — install `zarvan_tools` and scaffold a starter in five minutes
 - [Tutorials](tutorials/README.md) — step-by-step walkthroughs across platformers, strategy, idle, quiz, multiplayer, and agents
 - [Examples](examples/README.md) — copyable gameplay, AI, ECS, and save/replay recipes
 - [Benchmarks](benchmarks.md) — checked-in post-processing and simulation measurements

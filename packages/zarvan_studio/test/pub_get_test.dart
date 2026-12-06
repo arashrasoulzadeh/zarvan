@@ -112,12 +112,23 @@ void main() {
       ),
     );
     await tester.tap(find.byKey(const Key('project-tools')));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
     await tester.tap(find.byKey(const Key('project-pub-get')));
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 100)),
     );
-    await tester.pumpAndSettle();
+    for (
+      var attempt = 0;
+      attempt < 30 &&
+          find.byKey(const Key('pub-get-result')).evaluate().isEmpty;
+      attempt++
+    ) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 100)),
+      );
+      await tester.pump();
+    }
     expect(runs, 1);
     expect(find.byKey(const Key('pub-get-result')), findsOneWidget);
     expect(find.text('Got dependencies!'), findsOneWidget);

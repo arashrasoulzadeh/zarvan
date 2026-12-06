@@ -17,8 +17,8 @@ snapshot is just `World.toJson()`.
 | Requirement | Details |
 |---|---|
 | **Goal** | Serialize a turn-based strategy match (`TurnState`, units, `OrderQueue`, `FogOfWar`) and restore it into a fresh `World` |
-| **Packages** | `zarvan_core`, `zarvan_flutter`, `zarvan_strategy` |
-| **Imports** | `package:zarvan_core/zarvan_core.dart`, `package:zarvan_flutter/zarvan_flutter.dart`, `package:zarvan_strategy/zarvan_strategy.dart` |
+| **Packages** | `zarvan_core`, `zarvan_flutter`, `zarvan_gameplay` |
+| **Imports** | `package:zarvan_core/zarvan_core.dart`, `package:zarvan_flutter/zarvan_flutter.dart`, `package:zarvan_gameplay/strategy.dart` |
 | **Registrations** | `registerCoreComponents(restored)`, `registerFlutterComponents(restored)` |
 
 ## Capture and restore a snapshot
@@ -87,13 +87,13 @@ For the player-facing save UI (slots, versioning, migration), see the
 
 ## Expected result & headless testing
 
-This recipe is verified by `packages/zarvan_strategy/test/doc_examples_test.dart`:
+This recipe is verified by `packages/zarvan_gameplay/test/doc_examples_test.dart`:
 
 ```dart
 import 'package:flutter_test/flutter_test.dart';
 import 'package:zarvan_core/zarvan_core.dart';
 import 'package:zarvan_flutter/zarvan_flutter.dart' hide Text;
-import 'package:zarvan_strategy/zarvan_strategy.dart';
+import 'package:zarvan_gameplay/strategy.dart';
 
 void main() {
   test('save and restore a turn-based game', () {
@@ -130,7 +130,7 @@ void main() {
 Run the test suite:
 
 ```bash
-cd packages/zarvan_strategy
+cd packages/zarvan_gameplay
 flutter test test/doc_examples_test.dart
 ```
 

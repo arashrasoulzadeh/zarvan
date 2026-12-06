@@ -1,6 +1,6 @@
 import 'package:zarvan_core/zarvan_core.dart';
 import 'package:zarvan_core/zarvan_core_ops.dart';
-import 'package:zarvan_schema/zarvan_schema.dart';
+import 'package:zarvan_core/schemas.dart';
 import 'package:test/test.dart';
 
 void main() {

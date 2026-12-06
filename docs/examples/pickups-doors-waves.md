@@ -190,7 +190,7 @@ dart test test/doc_examples_pickups_test.dart
 
 !!! tip "When you need saves, prefabs, or platformer inventory"
     - **Waves that survive save/load:** `world.sequence` holds Dart closures, so it is runtime-only and is not included in `world.toJson()`. For data-driven waves that save and restore mid-schedule, use the `Spawner` component (`SpawnWave`) together with `SpawnerSystem`.
-    - **Platformer pickups:** If you are already using `zarvan_platformer`, `dealPickupOnTouch(world, {coinId}, 'coin')` and `collectItem(world, player, 'coin')` integrate directly with `Inventory` and `ItemCollectedEvent`.
+    - **Platformer pickups:** If you are already using `zarvan_gameplay`, `dealPickupOnTouch(world, {coinId}, 'coin')` and `collectItem(world, player, 'coin')` integrate directly with `Inventory` and `ItemCollectedEvent`.
     - **Large entity counts:** `world.findNear` performs a linear scan over `Position` components; for hundreds of colliding entities per frame, let `CollisionSystem` (via `SpatialHash`) emit `CollisionEvent`s and subscribe with `world.onCollisionWithAny`.
 
 ## Related recipes & tutorials

@@ -13,28 +13,28 @@ description: "راهنماهای گام‌به‌گام و خطی زروان (ZA
 
 ## مسیرهای یادگیری
 
-**تازه با موتور آشنا شده‌اید؟** ابتدا [شروع سریع](../getting-started.md) را برای نصب `zarvan_cli` و بررسی Flutter (`Dart ^3.9.0`) انجام دهید و سپس مسیر متناسب با بازی یا ابزار خود را انتخاب کنید. اگر می‌خواهید یک عامل هوش مصنوعی، ربات یا مدل زبانی بزرگ (LLM) بازی شما را بازی یا آزمایش کند، آموزش ۳ را دنبال کنید.
+**تازه با موتور آشنا شده‌اید؟** ابتدا [شروع سریع](../getting-started.md) را برای نصب `zarvan_tools` و بررسی Flutter (`Dart ^3.9.0`) انجام دهید و سپس مسیر متناسب با بازی یا ابزار خود را انتخاب کنید. اگر می‌خواهید یک عامل هوش مصنوعی، ربات یا مدل زبانی بزرگ (LLM) بازی شما را بازی یا آزمایش کند، آموزش ۳ را دنبال کنید.
 
 | شماره | سبک / تمرکز | آموزش | بسته‌های استفاده‌شده | آنچه می‌سازید | پیش‌نیازها | زمان |
 |---|---|---|---|---|---|---|
-| 1 | پلتفرمر | [یک پلتفرمر کوچک](01-hello-world.md) | `zarvan_core`، `zarvan_flutter`، `zarvan_platformer` | بازیکن، زمین صلب، دشمن گشت‌زن، سکه، نوار سلامتی | [شروع سریع](../getting-started.md) | ~۳۰ دقیقه |
-| 2 | استراتژی نوبتی | [استراتژی نوبتی](02-turn-based-strategy.md) | `zarvan_core`، `zarvan_flutter`، `zarvan_strategy` | نبرد ۸×۸ روی شبکه در برابر `AggressiveAI`، هزینهٔ زمین، مه‌جنگ و رویداد پیروزی | [شروع سریع](../getting-started.md) | ~۳۰ دقیقه |
-| 3 | بازی عامل‌محور | [یک بازی عامل‌محور](03-agent-driven-game.md) | `zarvan_core`، `zarvan_strategy` | عامل صرفاً مبتنی بر JSON که `FogOfWar` و وضعیت جهان را می‌خواند، فرمان ارسال می‌کند و AI داخلی را می‌برد | [مفاهیم استراتژی نوبتی](../concepts/turn-based-strategy.md)، آموزش ۲ | ~۲۰ دقیقه |
+| 1 | پلتفرمر | [یک پلتفرمر کوچک](01-hello-world.md) | `zarvan_core`، `zarvan_flutter`، `zarvan_gameplay` | بازیکن، زمین صلب، دشمن گشت‌زن، سکه، نوار سلامتی | [شروع سریع](../getting-started.md) | ~۳۰ دقیقه |
+| 2 | استراتژی نوبتی | [استراتژی نوبتی](02-turn-based-strategy.md) | `zarvan_core`، `zarvan_flutter`، `zarvan_gameplay` | نبرد ۸×۸ روی شبکه در برابر `AggressiveAI`، هزینهٔ زمین، مه‌جنگ و رویداد پیروزی | [شروع سریع](../getting-started.md) | ~۳۰ دقیقه |
+| 3 | بازی عامل‌محور | [یک بازی عامل‌محور](03-agent-driven-game.md) | `zarvan_core`، `zarvan_gameplay` | عامل صرفاً مبتنی بر JSON که `FogOfWar` و وضعیت جهان را می‌خواند، فرمان ارسال می‌کند و AI داخلی را می‌برد | [مفاهیم استراتژی نوبتی](../concepts/turn-based-strategy.md)، آموزش ۲ | ~۲۰ دقیقه |
 | 4 | چندنفره | [چندنفره (Multiplayer)](04-multiplayer.md) | `zarvan_core` | میزبان مرجع به زبان Dart خالص و دو کلاینت WebSocket، هرکدام در تیم خودشان | [آموزش ۲](02-turn-based-strategy.md)، [مفاهیم شبکه](../concepts/networking.md) | ~۲۵ دقیقه |
-| 5 | Idle / افزایشی | [یک بازی Idle](05-idle-game.md) | `zarvan_core`، `zarvan_idle`، `zarvan_cli` | اقتصاد داده‌محور در `assets/idle_game.json`، اعتبارسنجی CLI و شبیه‌سازی تعادل | [شروع سریع](../getting-started.md) | ~۳۰ دقیقه |
-| 6 | API عامل و ابزار | [هدایت موتور از طریق یک عامل](06-agent-api.md) | `zarvan_api`، `zarvan_cli` | راه‌اندازی عملیات MCP / REST / CLI، ساخت و lint یک مرحله و بازگردانی (undo) تمیز | [شروع سریع](../getting-started.md) | ~۱۵ دقیقه |
+| 5 | Idle / افزایشی | [یک بازی Idle](05-idle-game.md) | `zarvan_core`، `zarvan_gameplay`، `zarvan_tools` | اقتصاد داده‌محور در `assets/idle_game.json`، اعتبارسنجی CLI و شبیه‌سازی تعادل | [شروع سریع](../getting-started.md) | ~۳۰ دقیقه |
+| 6 | API عامل و ابزار | [هدایت موتور از طریق یک عامل](06-agent-api.md) | `zarvan_tools` | راه‌اندازی عملیات MCP / REST / CLI، ساخت و lint یک مرحله و بازگردانی (undo) تمیز | [شروع سریع](../getting-started.md) | ~۱۵ دقیقه |
 | 7 | اکشن از نمای بالا | [یک بازی جمع‌آوری از نمای بالا](07-top-down-game.md) | `zarvan_core`، `zarvan_flutter` | حرکت چهارجهته و آیتم‌های برچسب‌دار بدون گرانش پلتفرمر | [شروع سریع](../getting-started.md) | ~۲۰ دقیقه |
-| 8 | بانک پرسش headless | [ساخت و تست یک بانک پرسش](08-quiz-game.md) | `zarvan_core`، `zarvan_quiz`، `zarvan_cli` | بانک پرسش قطعی، JSON دورها و شبیه‌سازی تعادل از طریق CLI | [شروع سریع](../getting-started.md) | ~۲۰ دقیقه |
-| 9 | اپلیکیشن آزمون Flutter | [ساخت یک اپلیکیشن آزمون با Flutter](09-flutter-quiz-app.md) | `zarvan_core`، `zarvan_flutter`، `zarvan_quiz` | اپلیکیشن عمودی کامل، صفحه‌های رندرشده با موتور و ذخیرهٔ پایدار پیشرفت | [آموزش ۸](08-quiz-game.md) | ~۳۰ دقیقه |
+| 8 | بانک پرسش headless | [ساخت و تست یک بانک پرسش](08-quiz-game.md) | `zarvan_core`، `zarvan_gameplay`، `zarvan_tools` | بانک پرسش قطعی، JSON دورها و شبیه‌سازی تعادل از طریق CLI | [شروع سریع](../getting-started.md) | ~۲۰ دقیقه |
+| 9 | اپلیکیشن آزمون Flutter | [ساخت یک اپلیکیشن آزمون با Flutter](09-flutter-quiz-app.md) | `zarvan_core`، `zarvan_flutter`، `zarvan_gameplay` | اپلیکیشن عمودی کامل، صفحه‌های رندرشده با موتور و ذخیرهٔ پایدار پیشرفت | [آموزش ۸](08-quiz-game.md) | ~۳۰ دقیقه |
 
 ## راه‌اندازی سریع با CLI
 
-ابزار `zarvan_cli` را یک بار نصب کنید و قالب آغازین متناسب با آموزش خود را بسازید:
+ابزار `zarvan_tools` را یک بار نصب کنید و قالب آغازین متناسب با آموزش خود را بسازید:
 
 ```bash
 dart pub global activate --source git \
   https://github.com/arashrasoulzadeh/zarvan.git \
-  --git-path packages/zarvan_cli
+  --git-path packages/zarvan_tools
 
 zarvan create my_game                          # پلتفرمر (default_game)
 zarvan create my_topdown --template topdown_game

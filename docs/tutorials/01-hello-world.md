@@ -6,14 +6,14 @@ enemy, one collectible, a health bar — using only public API. Follow
 `my_game`; this tutorial edits `lib/main.dart`.
 
 Every snippet below is checked against current signatures in
-`packages/zarvan_core/lib/src/` and `packages/zarvan_platformer/lib/src/`.
+`packages/zarvan_core/lib/src/` and `packages/zarvan_gameplay/lib/src/`.
 
 ## Step 1 — a `Game` and a `Scene`
 
 ```dart
 import 'package:zarvan_core/zarvan_core.dart';
 import 'package:zarvan_flutter/zarvan_flutter.dart' hide Text;
-import 'package:zarvan_platformer/zarvan_platformer.dart';
+import 'package:zarvan_gameplay/platformer.dart';
 
 class MyGame extends Game {
   final input = InputController();
@@ -145,7 +145,7 @@ dealPickupOnTouch(world, {coinId}, 'coin');
 
 Give the enemy a `Weapon` or let the player attack it — see
 [concepts/platformer.md](../concepts/platformer.md)'s Combat section
-and `packages/zarvan_platformer/README.md` for `Weapon`/`AttackSystem`
+and `packages/zarvan_gameplay/README.md` for `Weapon`/`AttackSystem`
 setup; it's deliberately left out of this base tutorial to keep it
 focused, but every helper it needs (`damageEntity`,
 `installProjectileDamage`) is already covered there.

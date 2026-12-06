@@ -45,9 +45,9 @@ Consent defaults to **on**, since analytics only acts once you register a provid
 ask first calls `setConsent(false)` before `initialize` and `setConsent(true)` when the player
 agrees. Keep personal data out of event payloads and `userId`; payloads go to every provider.
 
-## Eye analytics client (`zarvan_eye`)
+## Eye analytics client (`zarvan_analytics`)
 
-[`zarvan_eye`](../packages/zarvan_eye.md) is a Flutter-free client for the Eye
+[`zarvan_analytics`](../packages/zarvan_analytics.md) is a Flutter-free client for the Eye
 collector, independent of `AnalyticsManager`. Use it when you want sessions, a
 stable anonymous installation id and an offline retry queue.
 

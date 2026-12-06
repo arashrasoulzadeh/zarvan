@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:zarvan_schema/zarvan_schema.dart';
+import 'package:zarvan_core/schemas.dart';
 import 'package:path/path.dart' as p;
 
 import '../../content/level_document.dart';

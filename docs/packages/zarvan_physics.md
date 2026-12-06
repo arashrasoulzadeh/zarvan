@@ -1,6 +1,6 @@
 # zarvan_physics
 
-**Runtime:** pure Dart, no Flutter · **Audience:** developers and game makers · **Depends on:** `zarvan_core`, `zarvan_schema`
+**Runtime:** pure Dart, no Flutter · **Audience:** developers and game makers · **Depends on:** `zarvan_core`
 
 `zarvan_physics` owns reusable deterministic 2D physics behavior. `zarvan_core`
 keeps the shared ECS and serializable world data (`Position`, `Velocity`,
@@ -69,7 +69,7 @@ into tile occlusion explicitly.
 - `TileMap` and TMX document conversion remain core content contracts. Generic
   movement, collision resolution, raycasting, and pathfinding live here.
 - Platformer policy (gravity tuning, jumps, ladders, character controls) stays
-  in `zarvan_platformer`.
+  in `zarvan_gameplay`.
 
 ## Links
 

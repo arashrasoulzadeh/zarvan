@@ -39,7 +39,11 @@ class ZarvanDesktopComponents implements ZarvanUiComponents {
           ? child
           : Row(
               mainAxisSize: MainAxisSize.min,
-              children: [Icon(icon, size: 17), const SizedBox(width: 8), child],
+              children: [
+                Icon(icon, size: 17),
+                const SizedBox(width: 8),
+                Flexible(child: child),
+              ],
             );
       switch (variant) {
         case ZarvanActionVariant.primary:
@@ -109,36 +113,34 @@ class ZarvanDesktopComponents implements ZarvanUiComponents {
     builder: (context) {
       final palette = ZarvanDesktopPalette.of(context);
       final dimension = switch (size) {
-        ZarvanActionSize.compact => 40.0,
+        ZarvanActionSize.compact => 48.0,
         ZarvanActionSize.regular => 48.0,
         ZarvanActionSize.large => 56.0,
       };
-      return Tooltip(
-        message: tooltip,
-        child: IconButton(
-          onPressed: onPressed,
-          icon: badgeLabel == null
-              ? Icon(icon)
-              : Badge(label: Text(badgeLabel), child: Icon(icon)),
-          isSelected: selected,
-          visualDensity: VisualDensity.standard,
-          constraints: BoxConstraints.tightFor(
-            width: dimension,
-            height: dimension,
-          ),
-          padding: EdgeInsets.zero,
-          style: IconButton.styleFrom(
-            foregroundColor: variant == ZarvanActionVariant.destructive
-                ? palette.danger
-                : selected
-                ? palette.accent
-                : null,
-            backgroundColor: selected
-                ? palette.accent.withValues(alpha: .16)
-                : variant == ZarvanActionVariant.secondary
-                ? palette.elevated
-                : null,
-          ),
+      return IconButton(
+        tooltip: tooltip,
+        onPressed: onPressed,
+        icon: badgeLabel == null
+            ? Icon(icon)
+            : Badge(label: Text(badgeLabel), child: Icon(icon)),
+        isSelected: selected,
+        visualDensity: VisualDensity.standard,
+        constraints: BoxConstraints.tightFor(
+          width: dimension,
+          height: dimension,
+        ),
+        padding: EdgeInsets.zero,
+        style: IconButton.styleFrom(
+          foregroundColor: variant == ZarvanActionVariant.destructive
+              ? palette.danger
+              : selected
+              ? palette.accent
+              : null,
+          backgroundColor: selected
+              ? palette.accent.withValues(alpha: .16)
+              : variant == ZarvanActionVariant.secondary
+              ? palette.elevated
+              : null,
         ),
       );
     },

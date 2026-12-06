@@ -64,7 +64,7 @@ world.events.emit(MyEvent());      // queued; delivered at the end of the step
 | `AnimationFrameEvent` | `entity`, `clipName`, `type`, `data`, `frameIndex` | `AnimationSystem` (one per cue when playback enters a frame whose `frameEvents` list one; `installAnimationCueSystems` turns `shake` / `particle` / `sfx` cues into camera shake, particle bursts and sound) |
 | `AnimationEvent` | `type`, `data` | **Not** a `world.events` event: the authored cue data in `AnimationClip.frameEvents` / `SpriteClip.frameEvents`. Listed because of its name. |
 
-## zarvan_platformer
+## zarvan_gameplay
 
 | Event | Fields | Emitted by |
 |---|---|---|
@@ -79,7 +79,7 @@ world.events.emit(MyEvent());      // queued; delivered at the end of the step
 | `EnemyTelegraphEvent` | `enemy`, `previousState`, `telegraphDuration` | `EnemyCombatBehavior` |
 | `EnemyAttackEvent` | `enemy`, `attackDuration` | `EnemyCombatBehavior` |
 
-## zarvan_idle
+## zarvan_gameplay
 
 | Event | Fields | Emitted by |
 |---|---|---|
@@ -87,7 +87,7 @@ world.events.emit(MyEvent());      // queued; delivered at the end of the step
 | `GoldenOfferedEvent` | `lifetime` | `GoldenEventSystem` |
 | `ChallengeCompletedEvent` | `id` | `checkChallenges` |
 
-## zarvan_quiz
+## zarvan_gameplay
 
 Not world events: `QuizSession.events` is a stream, so an app can record what happened (for example as analytics).
 
@@ -100,7 +100,7 @@ Not world events: `QuizSession.events` is a stream, so an app can record what ha
 | `ContinueOffered` / `ContinueResolved` | — | endless mode |
 | `RoundEnded` | — | `QuizSession` |
 
-## zarvan_eye
+## zarvan_analytics
 
 | Event | Fields | Emitted by |
 |---|---|---|

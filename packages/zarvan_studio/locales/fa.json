@@ -262,7 +262,7 @@
   "project_open_screen.template_idle": "بازی افزایشی",
   "project_open_screen.template_platformer_help": "قالب سکوبازی با یک مرحلهٔ آمادهٔ بازی و سیستم‌های سکوبازی.",
   "project_open_screen.template_topdown_help": "قالب حرکت از نمای بالا و جمع‌آوری آیتم، با پکیج‌های اصلی و Flutter.",
-  "project_open_screen.template_strategy_help": "قالب نبرد نوبتی با حریف هوش مصنوعی و پکیج zarvan_strategy.",
+  "project_open_screen.template_strategy_help": "قالب نبرد نوبتی با حریف هوش مصنوعی و پکیج zarvan_gameplay.",
   "project_open_screen.template_idle_help": "قالب بازی افزایشی که از یک فایل دادهٔ بازی پیکربندی می‌شود.",
   "project_open_screen.inspect_location_failed": "بررسی مسیر انتخاب‌شده ممکن نشد: {message}",
   "project_open_screen.project_name_exists": "فایل یا پوشه‌ای با نام «{name}» از قبل در این مسیر وجود دارد.",

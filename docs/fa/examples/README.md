@@ -11,7 +11,7 @@ description: "دستورالعمل‌های کوتاه، متمرکز و قاب�
 دستورالعمل‌های متمرکز و قابل کپی. هر کدام یک مسئلهٔ مشخص را حل می‌کند، هشدارهای کلیدی را یادآوری می‌نماید و مستقیماً از APIهای عمومی بسته‌های ZARVAN استفاده می‌کند.
 </div>
 
-**نحوهٔ راستی‌آزمایی این مثال‌ها:** دستورالعمل‌های *نوبتی* توسط `packages/zarvan_strategy/test/doc_examples_test.dart` اجرا می‌شوند؛ دستورالعمل مؤلفهٔ سفارشی تست `packages/zarvan_core/test/custom_component_docs_test.dart` را دارد؛ دستورالعمل‌های آیتم‌ها/درها/موج‌ها و گفت‌وگو با NPC دارای `packages/zarvan_core/test/doc_examples_pickups_test.dart` و `packages/zarvan_core/test/doc_examples_talk_to_npc_test.dart` هستند؛ و آموزش اپلیکیشن آزمون تست `packages/zarvan_quiz/test/tutorial_app_docs_test.dart` را دارد. سایر مثال‌ها به‌صورت دستی با امضای فعلی توابع بررسی شده‌اند. این مخزن عمداً هیچ اپلیکیشن نمونهٔ قابل اجرایی ارائه نمی‌کند (ببینید: [CLAUDE.md](https://github.com/arashrasoulzadeh/zarvan/blob/main/CLAUDE.md)) — قطعه‌کدها را در `Scene.populate` پروژه‌ای که با `zarvan create` ساخته شده است قرار دهید.
+**نحوهٔ راستی‌آزمایی این مثال‌ها:** دستورالعمل‌های *نوبتی* توسط `packages/zarvan_gameplay/test/doc_examples_test.dart` اجرا می‌شوند؛ دستورالعمل مؤلفهٔ سفارشی تست `packages/zarvan_core/test/custom_component_docs_test.dart` را دارد؛ دستورالعمل‌های آیتم‌ها/درها/موج‌ها و گفت‌وگو با NPC دارای `packages/zarvan_core/test/doc_examples_pickups_test.dart` و `packages/zarvan_core/test/doc_examples_talk_to_npc_test.dart` هستند؛ و آموزش اپلیکیشن آزمون تست `packages/zarvan_gameplay/test/tutorial_app_docs_test.dart` را دارد. سایر مثال‌ها به‌صورت دستی با امضای فعلی توابع بررسی شده‌اند. این مخزن عمداً هیچ اپلیکیشن نمونهٔ قابل اجرایی ارائه نمی‌کند (ببینید: [CLAUDE.md](https://github.com/arashrasoulzadeh/zarvan/blob/main/CLAUDE.md)) — قطعه‌کدها را در `Scene.populate` پروژه‌ای که با `zarvan create` ساخته شده است قرار دهید.
 
 ## گیم‌پلی و اکشن
 
@@ -80,7 +80,7 @@ void main() {
 
 ## گام‌های بعدی
 
-- [شروع سریع](../getting-started.md) — نصب `zarvan_cli` و ساخت یک پروژهٔ آغازین
+- [شروع سریع](../getting-started.md) — نصب `zarvan_tools` و ساخت یک پروژهٔ آغازین
 - [آموزش‌ها](../tutorials/README.md) — راهنماهای گام‌به‌گام برای ساخت یک بازی کامل به جای یک دستورالعمل تکی
 - [مفهوم ECS](../concepts/ecs.md) — آشنایی با شناسه‌های موجودیت، انبارهای مؤلفه و ترتیب قطعی سیستم‌ها
 - [برگهٔ تقلب](../reference/cheatsheet.md) — پرکاربردترین فراخوانی‌های ZARVAN در یک صفحه

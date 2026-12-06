@@ -94,4 +94,4 @@ isn't showing up in a snapshot, check it's registered (see
 
 - [agent-api.md](agent-api.md) — the runtime `Behavior`/`WorldView` interface (for driving an entity *during* simulation, as opposed to patching state from outside it).
 - [`packages/zarvan_core/README.md`](../../packages/zarvan_core/README.md) — full `Level`/`World` API, hot-reload (`LevelHandle`), localization.
-- [`packages/zarvan_cli/README.md`](../../packages/zarvan_cli/README.md) — `zarvan lint`.
+- [`packages/zarvan_tools/README.md`](../../packages/zarvan_tools/README.md) — `zarvan lint`.

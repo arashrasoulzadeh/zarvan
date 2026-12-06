@@ -13,23 +13,28 @@ description: بسته‌های زروان (ZARVAN) چگونه کنار هم قر
 
 ```mermaid
 flowchart LR
-    schema[zarvan_schema] --> core[zarvan_core]
+    core[zarvan_core] --> physics[zarvan_physics]
+    core --> rendering[zarvan_rendering]
+    physics --> rendering
     core --> flutter[zarvan_flutter]
-    flutter --> platformer[zarvan_platformer]
-    flutter --> strategy[zarvan_strategy]
-    flutter --> idle[zarvan_idle]
-    flutter --> quiz[zarvan_quiz]
-    core --> cli[zarvan_cli]
-    core --> api[zarvan_api]
-    platformer --> studio[zarvan_studio]
-    assets[zarvan_assets] --> studioTools["نمایشگر دارایی در zarvan_studio"]
+    physics --> flutter
+    rendering --> flutter
+    core --> gameplay[zarvan_gameplay]
+    physics --> gameplay
+    rendering --> gameplay
+    flutter --> gameplay
+    core --> tools[zarvan_tools]
+    physics --> tools
+    core --> studio[zarvan_studio]
+    flutter --> studio
+    gameplay --> studio
     ads[zarvan_ads]
-    eye[zarvan_eye]
+    analytics[zarvan_analytics]
 ```
 
-این نمودار مسیرهای اصلی وابستگی را نشان می‌دهد، نه تک‌تک یال‌های مستقیم مانیفست را. برای وابستگی‌های دقیق، [نقشهٔ بسته‌ها](../packages.md) و فایل‌های مانیفست را ببینید.
+این نمودار ۱۵ یال مستقیم مانیفست را نشان می‌دهد. Ads و Analytics برگ‌های اختیاری و مستقل هستند. مسئولیت بسته‌ها را در [نقشهٔ بسته‌ها](../packages.md) ببینید.
 
-قاعده‌ای که این ساختار را سالم نگه می‌دارد: **داده‌های عمومی ژانر به `zarvan_core` تعلق دارند، حتی اگر امروز فقط یک ژانر از آن‌ها استفاده کند؛ تنها منطق مخصوص ژانر به سمت راست‌تر می‌رود.** `TileMap` مثال هشداردهنده است — در ظاهر مخصوص پلتفرمر به نظر می‌رسد، اما رندرکنندهٔ کاشی Flutter به این نوع نیاز دارد و `zarvan_flutter` نمی‌تواند به `zarvan_platformer` وابسته باشد. همین استدلال ساعت نوبت، دستورها و مه‌جنگ را در `zarvan_core` (`lib/src/turn/`) و تنها سرهم‌بندی نهایی را در `zarvan_strategy` قرار داد.
+قاعده‌ای که این ساختار را سالم نگه می‌دارد: **داده‌های عمومی جهان به `zarvan_core` تعلق دارند، حتی اگر امروز فقط یک ژانر از آن‌ها استفاده کند؛ منطق عمومی حرکت و برخورد در `zarvan_physics` است و قوانین ویژهٔ ژانر در `zarvan_gameplay` می‌ماند.** `TileMap` نمونهٔ مهمی است: دادهٔ آن در Core قرار دارد تا هم سیستم فیزیک و هم `zarvan_rendering` بتوانند از آن استفاده کنند. رندرینگ از چرخهٔ عمر برنامه و صحنه در `zarvan_flutter` جداست. همین تفکیک اجازه می‌دهد Flutter shell و بازی‌ها به لایه‌های پایین‌تر وابسته باشند، بدون آنکه Core یا Physics به Flutter وابسته شوند.
 
 ## یک فریم
 
@@ -94,7 +99,7 @@ flowchart TB
       TAP[GridTapController]
       MARK[SelectionMarkerSystem]
     end
-    subgraph strategy["zarvan_strategy"]
+    subgraph strategy["zarvan_gameplay"]
       INST[installStrategySystems]
       SPAWN[spawnStrategyUnit]
     end

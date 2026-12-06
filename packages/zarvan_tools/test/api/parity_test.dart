@@ -1,0 +1,85 @@
+import 'package:zarvan_tools/api.dart';
+import 'package:zarvan_core/zarvan_core_ops.dart';
+import 'package:test/test.dart';
+
+/// The 1:1 rule: every served operation is an MCP tool, a REST path and a JSON-RPC method; the CLI side of the
+/// rule is asserted in zarvan_tools's ops_cli_test, which walks the same registry.
+void main() {
+  final registry = buildApiRegistry();
+  final served = registry.all;
+
+  test('every served operation is an MCP tool and nothing else is', () async {
+    final session = McpSession(registry, OpContext());
+    final tools = <String>[];
+    String? cursor;
+    do {
+      final r =
+          await session.dispatch('tools/list', {
+                if (cursor != null) 'cursor': cursor,
+              })
+              as Map;
+      tools.addAll([
+        for (final t in r['tools'] as List) (t as Map)['name'] as String,
+      ]);
+      cursor = r['nextCursor'] as String?;
+    } while (cursor != null);
+    expect(tools..sort(), [for (final o in served) o.name]..sort());
+  });
+
+  test('database operations expose discoverable MCP schemas', () async {
+    final session = McpSession(registry, OpContext());
+    final tools = <String, Map>{};
+    String? cursor;
+    do {
+      final page =
+          await session.dispatch('tools/list', {
+                if (cursor != null) 'cursor': cursor,
+              })
+              as Map;
+      for (final item in (page['tools'] as List).cast<Map>()) {
+        tools[item['name'] as String] = item;
+      }
+      cursor = page['nextCursor'] as String?;
+    } while (cursor != null);
+    expect(
+      tools.keys,
+      containsAll(['db.key_status', 'db.get', 'db.find', 'db.upsert']),
+    );
+    expect(
+      (tools['db.insert']!['inputSchema'] as Map)['required'],
+      containsAll(['collection', 'document']),
+    );
+  });
+
+  test('every served operation has a REST path in the OpenAPI document', () {
+    final paths = (openApiFor(served)['paths'] as Map).keys.toSet();
+    expect(paths, {for (final o in served) '/v1/${o.group}/${o.verb}'});
+  });
+
+  test('API registry serves Flutter operations through the CLI adapter', () {
+    final hidden = registry.all
+        .where((o) => o.requiresFlutter)
+        .map((o) => o.name)
+        .toSet();
+    expect(hidden, isEmpty);
+    expect(
+      served.map((o) => o.name),
+      containsAll(['project.create', 'project.upgrade', 'release.build']),
+    );
+  });
+
+  test(
+    'every tool has a description with its kind and an input schema that forbids unknown keys',
+    () {
+      for (final o in served) {
+        final tool = toolFor(o);
+        expect(tool['description'], contains('Kind:'), reason: o.name);
+        expect(
+          (tool['inputSchema'] as Map)['additionalProperties'],
+          false,
+          reason: o.name,
+        );
+      }
+    },
+  );
+}

@@ -33,7 +33,11 @@ void main() {
         ),
       );
 
-      expect(find.text('step 3.00 ms · 42 entities'), findsOneWidget);
+      expect(find.byKey(const Key('profiler-summary')), findsOneWidget);
+      expect(
+        tester.widget<Text>(find.byKey(const Key('profiler-summary'))).data,
+        contains('3.00'),
+      );
       expect(find.byKey(const Key('profiler-row-collision')), findsOneWidget);
       expect(find.byKey(const Key('profiler-row-gravity')), findsOneWidget);
       expect(
@@ -122,6 +126,10 @@ void main() {
     await show(PaintTimer());
     expect(find.byKey(const Key('profiler-paint')), findsNothing);
     await show(PaintTimer()..record(3.5));
-    expect(find.text('paint 3.50 ms (avg 3.50)'), findsOneWidget);
+    expect(find.byKey(const Key('profiler-paint')), findsOneWidget);
+    expect(
+      tester.widget<Text>(find.byKey(const Key('profiler-paint'))).data,
+      contains('3.50'),
+    );
   });
 }

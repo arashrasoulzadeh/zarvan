@@ -88,7 +88,10 @@ void main() {
     setUp(() => dir = Directory.systemTemp.createTempSync('grid_test'));
     tearDown(() => dir.deleteSync(recursive: true));
 
-    testWidgets('the grid and snap toggles switch their state', (tester) async {
+    testWidgets('the grid toggle switches its state', (tester) async {
+      tester.view.physicalSize = const Size(1400, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
       final path = '${dir.path}/level.json';
       File(path).writeAsStringSync(jsonEncode(_level().toJson()));
       await tester.pumpWidget(
@@ -98,26 +101,19 @@ void main() {
         ),
       );
 
-      IconButton button(String key) =>
-          tester.widget<IconButton>(find.byKey(Key(key)));
-      expect(
-        button('toggle-grid').isSelected,
-        isTrue,
-        reason: 'the grid starts shown',
+      IconButton button() => tester.widget<IconButton>(
+        find.ancestor(
+          of: find.descendant(
+            of: find.byKey(const Key('toggle-grid')),
+            matching: find.byIcon(Icons.grid_on),
+          ),
+          matching: find.byType(IconButton),
+        ),
       );
-      expect(
-        button('toggle-snap').isSelected,
-        isFalse,
-        reason: 'snapping starts off',
-      );
-
-      await tester.tap(find.byKey(const Key('toggle-snap')));
-      await tester.pump();
-      expect(button('toggle-snap').isSelected, isTrue);
-
+      expect(button().isSelected, isTrue, reason: 'the grid starts shown');
       await tester.tap(find.byKey(const Key('toggle-grid')));
       await tester.pump();
-      expect(button('toggle-grid').isSelected, isFalse);
+      expect(button().isSelected, isFalse);
     });
   });
 }

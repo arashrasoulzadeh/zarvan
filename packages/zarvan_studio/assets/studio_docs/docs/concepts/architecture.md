@@ -9,29 +9,34 @@ anything to its right.
 
 ```mermaid
 flowchart LR
-    schema[zarvan_schema] --> core[zarvan_core]
+    core[zarvan_core] --> physics[zarvan_physics]
+    core --> rendering[zarvan_rendering]
+    physics --> rendering
     core --> flutter[zarvan_flutter]
-    flutter --> platformer[zarvan_platformer]
-    flutter --> strategy[zarvan_strategy]
-    flutter --> idle[zarvan_idle]
-    flutter --> quiz[zarvan_quiz]
-    core --> cli[zarvan_cli]
-    core --> api[zarvan_api]
-    platformer --> studio[zarvan_studio]
-    assets[zarvan_assets] --> studioTools[Asset Viewer in zarvan_studio]
+    physics --> flutter
+    rendering --> flutter
+    core --> gameplay[zarvan_gameplay]
+    physics --> gameplay
+    rendering --> gameplay
+    flutter --> gameplay
+    core --> tools[zarvan_tools]
+    physics --> tools
+    core --> studio[zarvan_studio]
+    flutter --> studio
+    gameplay --> studio
     ads[zarvan_ads]
-    eye[zarvan_eye]
+    analytics[zarvan_analytics]
 ```
 
-This diagram shows the main dependency paths, not every direct manifest edge. See the [package map](../packages.md) and manifests for exact dependencies.
+This diagram shows the 15 direct manifest edges. Ads and Analytics stay independent optional leaves. See the [package map](../packages.md) for package responsibilities.
 
-The rule that keeps this honest: **genre-general _data_ belongs in
+The boundary rule: **genre-general _data_ belongs in
 `zarvan_core` even if only one genre uses it today; only genre-specific
 _logic_ belongs further right.** `TileMap` is the cautionary example — it
 looks platformer-specific, but the Flutter tile renderer needs the type, and
-`zarvan_flutter` cannot depend on `zarvan_platformer`. The same reasoning
+`zarvan_flutter` does not depend on `zarvan_gameplay`; the game feature package can depend on the shell. The same reasoning
 put the turn clock, orders and fog of war in `zarvan_core`
-(`lib/src/turn/`) and only the assembly in `zarvan_strategy`.
+(`lib/src/turn/`) and only the assembly in `zarvan_gameplay`.
 
 ## One frame
 
@@ -106,7 +111,7 @@ flowchart TB
       TAP[GridTapController]
       MARK[SelectionMarkerSystem]
     end
-    subgraph strategy["zarvan_strategy"]
+    subgraph strategy["zarvan_gameplay"]
       INST[installStrategySystems]
       SPAWN[spawnStrategyUnit]
     end

@@ -1,5 +1,5 @@
 import '../../zarvan_core.dart';
-import 'package:zarvan_schema/zarvan_schema.dart';
+import 'package:zarvan_core/schemas.dart';
 
 import 'active_play.dart';
 import 'auto_buyer.dart';
@@ -15,7 +15,7 @@ import 'time_warp.dart';
 /// `applyPatch()` and level loading like any other component. Call it after
 /// `registerCoreComponents`. Safe to call more than once.
 ///
-/// Every component here has a schema (`zarvan_schema`'s `idle_schemas.dart`); an unregistered
+/// Every component here has a schema (`Core schema library`'s `idle_schemas.dart`); an unregistered
 /// component silently cannot be serialized, so a new one must be added in both places.
 void registerIdleComponents(World world) {
   if (world.components.isRegistered('generator')) return;

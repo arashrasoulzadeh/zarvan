@@ -44,7 +44,7 @@ world.addSystemFn('coin-pickup', (world, dt) {
 });
 ```
 
-[کد مرجع قالب اصلی](../../../packages/zarvan_cli/templates/topdown_game/lib/main.dart.tmpl) را ببینید. این قطعه فقط بخشی از کد است و به‌تنهایی یک برنامهٔ کامل نیست.
+[کد مرجع قالب اصلی](../../../packages/zarvan_tools/templates/topdown_game/lib/main.dart.tmpl) را ببینید. این قطعه فقط بخشی از کد است و به‌تنهایی یک برنامهٔ کامل نیست.
 
 ## ۳. ایجاد یک تغییر
 

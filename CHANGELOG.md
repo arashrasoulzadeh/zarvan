@@ -347,7 +347,7 @@
   decompression into Dart isolates.
 - Added a per-game `Game.network` / `Scene.network` service that exposes a
   standard `package:http` client and opt-in loading tracking for SDK calls.
-- Added the `zarvan_assets` format package, shared/per-scene `.zarvanasset`
+- Added the `Core asset library` format package, shared/per-scene `.zarvanasset`
   packs, integrity-checked local and remote runtime loading with loose-asset
   fallback, ranged content-addressed caching, asset pipeline steps, and a
   dry-run migration proposal.
@@ -384,7 +384,7 @@
   regions from manifest dimensions.
 - Atlas tier selection keeps the catalog's original tier key, so Web retains
   keys such as `1.0` instead of reconstructing them as `1` and failing lookup.
-- `zarvan_schema` now describes all eight serialized `zarvan_idle` wave-combat
+- `Core schema library` now describes all eight serialized `zarvan_gameplay` wave-combat
   components with typed fields, nested status effects, defaults, and ranges; the
   generated component reference is refreshed in both the repository docs and
   Studio's bundled manual.
@@ -437,7 +437,7 @@ pubspec.yaml.
 
 ## [Unreleased]
 
-### Added (zarvan_quiz)
+### Added (zarvan_gameplay)
 - `QuizAnalyticsObserver` maps quiz session events to provider-neutral analytics callbacks. `QuizContentRepository` loads a quiz bank and game-supplied stop words from assets.
 - `QuizHomeScreen` now draws the Persian game branding procedurally in a fragment shader, with no logo image asset.
 
@@ -485,10 +485,10 @@ pubspec.yaml.
 - Studio Settings can now configure the ZARVAN CLI executable and Flutter SDK folder; project creation, Get Packages, and the project terminal use those paths for desktop launches.
 
 ### Added (engine)
-- Added `zarvan_achievements`, a standalone data-driven package with bounded catalog validation, safe progress restoration, and one-time unlock events.
+- Added `zarvan_gameplay`, a standalone data-driven package with bounded catalog validation, safe progress restoration, and one-time unlock events.
 - Platformer projectiles now use swept circle hits between ticks, so fast shots
   cannot pass through a damageable target between discrete collision checks.
-- `zarvan_quiz` rebuilt on the Shaer types (phase 07): `QuizSession`, `QuizLifecycleHost`, `QuizQuestionCard`, `QuizOptions`, `QuizFeedback`, `QuizHud`; `QuizRound.bank`.
+- `zarvan_gameplay` rebuilt on the Shaer types (phase 07): `QuizSession`, `QuizLifecycleHost`, `QuizQuestionCard`, `QuizOptions`, `QuizFeedback`, `QuizHud`; `QuizRound.bank`.
 - Quiz agent operations for Shaer phase 06: `quiz.validate_bank` (R-VAL report, exits 1 on errors), `quiz.generate`, `quiz.start`/`answer`/`state` over `QuizRound.resume`, and `quiz.simulate` with answer policies; each has a `zarvan quiz` command.
 - Quiz progress for Shaer phase 05: `QuizProgress` (stage stars and unlocks, records, daily history and streak, coins with the R-PROG rules), `applyRun(QuizRound)`, and `QuizProgressStore` over `KeyValueStore`. The earlier `QuizProgress` is renamed `SimpleQuizProgress`.
 - Quiz game modes for Shaer phase 04: data-defined `StageMode`, `EndlessMode`, `RaceMode`, `DailyMode` (`GameMode.fromJson`) and `QuizRound`, which plays a round in a mode over an immutable `QuizRun`.
@@ -497,7 +497,7 @@ pubspec.yaml.
 - Quiz genre foundations for Shaer phase 01: `SeededRandom` and `seedOf` (mulberry32 and FNV-1a, identical on the VM and in Chrome), `QuizText` (normalize, tokenize, render with a blank), `QuizBank`/`QuizTier`/`QuizAuthor` for the generic bank JSON, and `WordIndex`.
 - Added `LoginStreak` and `DailyQuests` to the idle rules (`zarvan_core_idle.dart`): date-keyed login rewards and a seeded daily quest set.
 - Added `WaveAutomation` for the wave-combat scene: auto-buy, auto-cast, auto-retry and auto-ascend toggles (`WaveCombatConfig.automation`).
-- Added the quiz genre: Flutter-free rules in `zarvan_core` (`zarvan_core_quiz.dart`), the `quiz.*` operations, and the `zarvan_quiz` package.
+- Added the quiz genre: Flutter-free rules in `zarvan_core` (`zarvan_core_quiz.dart`), the `quiz.*` operations, and the `zarvan_gameplay` package.
 - Added Flutter widgets for the UI toolkit models in `zarvan_flutter`: `ModelScrollList`, `ModelTextField`, `GameTabs`, `showGamePopup`, `GameTooltip`.
 - Added `zarvan_eye`, a Flutter-free Eye analytics client with session creation, identity enrichment, bounded batching, retries and periodic flushing.
 - Wave combat layout and feel: `UpgradeLayout.menu` (all buttons in a paused, framed, fading dialog behind one Upgrades button) and `iconOnly` buttons, `WaveCombatConfig.enemyScale`, `meleeLunge` (`LungeSystem`: melee enemies dash to the hero and back, random stopping distance), `fightDelaySeconds`, and one-at-a-time attacks within a squad.
@@ -510,16 +510,16 @@ pubspec.yaml.
 - Level mechanics: `ConveyorZone`, `Teleporter` (with `Teleported` event) and `DestructibleTiles` (hits, rubble, blast radius), with schemas for the studio.
 - `PostProcessed` with `ColorGrade` (brightness/contrast/saturation/tint, composed into one filter layer), `Vignette` and `Scanlines`.
 - `DevConsole` (pure Dart: commands, history, did-you-mean, completion; built-ins for time scale, spawn, inspect, set, teleport, kill) and the `DevConsoleOverlay` widget in `zarvan_flutter`.
-- `Joint` (spring, rope, rod; to an entity or a fixed point; breakable) with `JointSystem` and `JointBroken`; schema in `zarvan_schema`.
+- `Joint` (spring, rope, rod; to an entity or a fixed point; breakable) with `JointSystem` and `JointBroken`; schema in `Core schema library`.
 - `CameraRig` (dead-zone, velocity look-ahead, easing, level bounds) via `EngineView(cameraRig:)` and `Camera.clampTo`.
-- `World.timeScale`, `World.hitStop` and `RealTimeSystem` (slow motion, pause, hit-stop); `EntityPool` for recycling short-lived entities' components; data-driven `Spawner`/`SpawnedBy` components with `SpawnerSystem` (periodic or wave spawns, caps, totals, scatter radius; schemas in `zarvan_schema`). `zarvan_idle`'s `HitStop` now uses the world's.
+- `World.timeScale`, `World.hitStop` and `RealTimeSystem` (slow motion, pause, hit-stop); `EntityPool` for recycling short-lived entities' components; data-driven `Spawner`/`SpawnedBy` components with `SpawnerSystem` (periodic or wave spawns, caps, totals, scatter radius; schemas in `Core schema library`). `zarvan_gameplay`'s `HitStop` now uses the world's.
 
 - Wave combat: icon buttons (`WaveUiArt.iconsStem`, `HeroUpgrade.icon`, `HeroSkill.icon`) and an optional looping `walk` clip (`FighterMeta.optionalStates`) the hero plays while `WalkPhase` walks; a fighter without a walk sheet is unchanged and no longer probes for one with a failed request.
 
 ### Added (wave combat as an idle game)
 - Save and offline earnings (`HeroProgressStore`, `PrefsSaveStore`, `OfflineRule`), checkpoints and prestige (`checkpointEvery`, `prestigeBonusPerStar`, an Ascend button), hero skills (`HeroSkill`, `SkillRunner`), loot and gear (`LootTable`, `Gear`), bleed/poison/stun/volley conditions from enemy powers (`Conditions`, `ConditionSystem`), translatable text (`WaveStrings`), run summary and one-time hints. `AutoCombatSystem.damageModifiers` replaces the single `damageMultiplier`. `WaveCombatScene(metaLoader:)` makes whole-scene tests possible; scene-flow tests now cover coin rewards, mid-fight purchases, Retry, checkpoints, Ascend, skills, conditions, loot, hints and offline messages.
 
-### Changed (zarvan_idle refactor, behaviour-preserving)
+### Changed (zarvan_gameplay refactor, behaviour-preserving)
 - `WaveCombatScene` shed its inline logic: `HeroLoadout` (hero stats and mid-fight upgrades), `ComboTracker`, `installSceneLights`, `WaveKind` stats and one `registerWaveCombatComponents`. `hit_feedback.dart` is split into components, `HitStop` and the system, and the wind-up tint now stores its own colour instead of a static map. One `spawnWorldText` replaces four copies of text spawning. `CombatStats.copyWith` replaces rebuilding stats by hand (which had dropped the crit fields once). `RandomWaves` has its own file.
 - The idle panels each have their own file under `ui/` (`idle_screens.dart` is now a barrel), and `session.dart` is split into `save_store.dart`, `cloud_save_store.dart` and `return_notifier.dart` (still exported from `session.dart`). Public imports are unchanged.
 
@@ -597,16 +597,16 @@ pubspec.yaml.
   the letterboxed rectangle.
 - `Text.rtl` — per-text right-to-left override for Persian/Arabic lines.
 - `ViewportConfig.fittingWorld(w, h)` — the config for a fixed-size world.
-- `zarvan_idle`: `WaveUiArt`, `SpriteHealthBar`, `WavePath` (generated UI art for bars, a wave progress path and a
+- `zarvan_gameplay`: `WaveUiArt`, `SpriteHealthBar`, `WavePath` (generated UI art for bars, a wave progress path and a
   caption backdrop) and `DialogueCaption` (typewriter caption on `DialogueRunner`). `HudLayout` is now world units.
-- `zarvan_idle`: `WaveCombatGame.load` (config + level -> `Game`), `HudLayout`
+- `zarvan_gameplay`: `WaveCombatGame.load` (config + level -> `Game`), `HudLayout`
   (configurable HUD positions/colours), `WaveCombatScene` / `WaveCombatConfig`, `WalkPhase`,
   `AutoCombatSystem`, `FighterDeathSystem`, `spawnFighter`, `installCombatFx`,
   `LevelData` (waves, balance, parallax, cues) — a portrait walk-and-fight run
   from data; the Mobarez sample is now a config plus a JSON level.
 
 ### Changed
-- `zarvan_idle`: `MobarezStats` renamed `FighterStats`.
+- `zarvan_gameplay`: `MobarezStats` renamed `FighterStats`.
 - `Text` wrapped lines follow the component's `align` inside their box
   (previously only the box was aligned).
 
@@ -827,7 +827,7 @@ pubspec.yaml.
 - Studio plugin API: `StudioPlugin` + `StudioPlugins.register` add graph node kinds (shown in the add-node menu, validated, with inspector params) and replace the inspector control for any `component.field`, with edits still going through the undoable, schema-checked path.
 - Studio profiler: shows the preview's own paint time (smoothed) next to the simulation cost.
 - Studio "Run game": pick the device from `flutter devices`, a stop button while it runs, a relaunch stops the previous game, and closing the level editor stops it (it used to leave games running).
-- `OnlineStrategyView` (`zarvan_strategy`): a multiplayer client screen. Give it an open `NetEndpoint`; it mirrors the host into a local world, draws it with `EngineView`, selects your units on tap and sends move/attack orders (refusals reach `onRejected`; connecting/disconnected states are builders).
+- `OnlineStrategyView` (`zarvan_gameplay`): a multiplayer client screen. Give it an open `NetEndpoint`; it mirrors the host into a local world, draws it with `EngineView`, selects your units on tap and sends move/attack orders (refusals reach `onRejected`; connecting/disconnected states are builders).
 - Networking: a browser transport, `connectBrowserWebSocket` in `package:zarvan_core/zarvan_core_web.dart` (a `NetEndpoint` over the page's `WebSocket`, no new dependency), plus `decodeNetFrame`/`encodeNetFrame` shared with the `dart:io` transport. Guide section on browser clients and `wss://`.
 - Docs: Cinematics and transitions guide (the engine already had `CinematicSystem`, scene transitions and `VideoPlayer`; none was documented); samples run by tests. Running them showed `addStep` only extends a cinematic that is still playing, which the guide now says.
 - Strategy: `GridFootprint(size)` gives a unit an NxN body. It blocks (and is blocked by) every cell it covers, turn-based routing keeps a big unit out of gaps it cannot fit, and attack range is measured edge to edge (`footprintDistance`). `occupiedBy` gained `footprints:`/`navigator:`.
@@ -840,19 +840,19 @@ pubspec.yaml.
 - Studio: a first non-English catalog, Persian (`packages/zarvan_studio/locales/fa.json`), with a test that it only uses real keys and covers >85% of the studio's text.
 - Studio: the level screen, entity palette and inspector panel now take their text from `StudioStrings` (translatable); a test guards that every looked-up key exists in the English catalog.
 - `EngineView(colorblindMode:)`: protanopia, deuteranopia and tritanopia simulation over the whole view (the old `_drawColorblind` placeholder drew nothing). `colorblindMatrix` / `colorblindFiltered` are exported and tested.
-- `zarvan idle simulate <game.json> [--days N] [--prestige-at X]`. To make it possible the Flutter-free idle rules (components, economy, progression, golden events, definition loader, simulator) moved from `zarvan_idle` into `zarvan_core`, behind a separate `package:zarvan_core/zarvan_core_idle.dart` entry point; `zarvan_idle` re-exports it, so existing imports keep working.
+- `zarvan idle simulate <game.json> [--days N] [--prestige-at X]`. To make it possible the Flutter-free idle rules (components, economy, progression, golden events, definition loader, simulator) moved from `zarvan_gameplay` into `zarvan_core`, behind a separate `package:zarvan_core/zarvan_core_idle.dart` entry point; `zarvan_gameplay` re-exports it, so existing imports keep working.
 - `NumberStyle.grouped` and `groupSeparator`: exact digits with thousands separators (`1,234,567`, `1.234.567` in comma locales), scientific past 1e15; offered in `IdleSettingsPanel`.
 - `IdleController.decimalSeparator`: every idle widget writes numbers with the locale's decimal mark (`1,23M`).
-- `zarvan_idle` golden events ("golden cookie"): `GoldenEvents` component, `GoldenEventSystem(DeterministicRandom)` and `claimGolden`: timed random offers whose reward is a boost or an instant payout; reproducible from the seed, saved mid-wait, announced by `GoldenOfferedEvent`.
+- `zarvan_gameplay` golden events ("golden cookie"): `GoldenEvents` component, `GoldenEventSystem(DeterministicRandom)` and `claimGolden`: timed random offers whose reward is a boost or an instant payout; reproducible from the seed, saved mid-wait, announced by `GoldenOfferedEvent`.
 - Event-aware offline catch-up for changing rates (auto-buyers): `OfflineProgress.applyInSlices` and `IdleSession(whileAway:, awaySlices:)` pay the absence in slices and let game code buy/recompute between them.
-- `zarvan_idle` `IdleSettingsPanel` and `IdleController.setStyle`: switch the number format everywhere at once and state the offline cap/efficiency to the player.
-- `zarvan_idle` `IdleAnalytics`: `idle_purchase`, `idle_prestige` and `idle_offline_return` events, sent through `AnalyticsManager` (consent respected) by `IdleController(analytics:)` and `IdleSession`.
-- `zarvan_idle` `PrestigePanel` (gain preview, held bonus, confirm-before-reset) and `AchievementList` (progress bars, done state).
+- `zarvan_gameplay` `IdleSettingsPanel` and `IdleController.setStyle`: switch the number format everywhere at once and state the offline cap/efficiency to the player.
+- `zarvan_gameplay` `IdleAnalytics`: `idle_purchase`, `idle_prestige` and `idle_offline_return` events, sent through `AnalyticsManager` (consent respected) by `IdleController(analytics:)` and `IdleSession`.
+- `zarvan_gameplay` `PrestigePanel` (gain preview, held bonus, confirm-before-reset) and `AchievementList` (progress bars, done state).
 - `OfflineSummaryDialog(onDouble:)` and `IdleSession.doubleOffline`: an optional "Double it" button for a rewarded-ad flow (the game supplies the ad; the dialog pops `true` when earned). The dialog now pops `false` on Collect.
-- `zarvan_idle` `ReturnNotifier` interface (+ `RecordingNotifier` for tests): `IdleSession` schedules a "generators are full" reminder at the offline cap when the app pauses and cancels it on resume.
+- `zarvan_gameplay` `ReturnNotifier` interface (+ `RecordingNotifier` for tests): `IdleSession` schedules a "generators are full" reminder at the offline cap when the app pauses and cancels it on resume.
 - `TableCost` cost curve (`{"type": "table", "prices": [...], "tailGrowth": 1.5}`): exact hand-authored prices with a growth rule past the table, closed-form `totalCost` and bisecting `maxAffordable`; accepted by idle definitions and validated with paths.
-- `zarvan_idle` generator milestones: `milestones: [{"owned": 25, "multiplier": "2"}]` multiplies a generator's output once enough copies are owned; reached milestones stack, and the definition validator reports bad ones with their path.
-- `zarvan create --template idle_game`: a playable idle game driven by `assets/idle_game.json` (tap, generators, upgrades, save, offline catch-up) with a widget test. `zarvan upgrade` now repins `zarvan_idle` too; the CLI CI template matrix builds it.
+- `zarvan_gameplay` generator milestones: `milestones: [{"owned": 25, "multiplier": "2"}]` multiplies a generator's output once enough copies are owned; reached milestones stack, and the definition validator reports bad ones with their path.
+- `zarvan create --template idle_game`: a playable idle game driven by `assets/idle_game.json` (tap, generators, upgrades, save, offline catch-up) with a widget test. `zarvan upgrade` now repins `zarvan_gameplay` too; the CLI CI template matrix builds it.
 
 ### Fixed
 - `InvestigateBehavior.timeout` was accepted but ignored. `HearingSystem` now keeps an `age` (seconds) on `memory['lastHeardSound']`, and the behaviour forgets a sound older than the timeout.
@@ -865,18 +865,18 @@ pubspec.yaml.
 - Error reporting no longer uses `dart:io` `Platform` (it throws on the web): `CapturedError.platform` and the Sentry device context use `currentPlatformName()`.
 
 ### Added
-- `zarvan_idle` balance simulator: `simulateIdle` (deterministic greedy play, milestones, stall reasons) and `dart run tool/simulate.dart <game.json>`; sample game `example/cookie_clicker.json`; the idle guide now covers definitions, saving, screens and tuning.
-- `zarvan_idle` data-driven games: `validateIdleDefinition` / `loadIdleDefinition` build a whole idle game (resources, generators, upgrades, achievements, prestige, offline rules) from one JSON file and report every problem with its path; `package:zarvan_idle/zarvan_idle_logic.dart` is the Flutter-free entry point for tools.
-- `zarvan_idle` persistence: `IdleSession` (save/load of the whole world with migration and offline catch-up, autosave, pause/resume, export/import codes), `SaveStore` (`MemorySaveStore`, `FileSaveStore`), `IdleLifecycleHost` widget. `IdleController.wallet` is now looked up from the world, so restoring a save never leaves it stale.
-- `zarvan_idle` UI: `IdleController` (real-time stepping at 10 Hz, number-style switch, buy/tap/prestige entry points), `ResourceHeader`, `GeneratorList` / `GeneratorRow` (×1/×10/×100/Max), `UpgradeList`, `OfflineSummaryDialog`.
-- `zarvan_idle` active play: `tapEarn` and timed `Boost` / `activateBoost` / `BoostSystem`.
-- `zarvan_idle` progression: `IdleStats` (run/lifetime earnings, taps, play time), `PrestigeRule` + `performPrestige` (square-root-style gain, permanent currency as a multiplier, reset scope), `Achievement` + `checkAchievements` (stat goals with multiplier rewards). `IdleSystem` records earnings.
+- `zarvan_gameplay` balance simulator: `simulateIdle` (deterministic greedy play, milestones, stall reasons) and `dart run tool/simulate.dart <game.json>`; sample game `example/cookie_clicker.json`; the idle guide now covers definitions, saving, screens and tuning.
+- `zarvan_gameplay` data-driven games: `validateIdleDefinition` / `loadIdleDefinition` build a whole idle game (resources, generators, upgrades, achievements, prestige, offline rules) from one JSON file and report every problem with its path; `package:zarvan_gameplay/idle_logic.dart` is the Flutter-free entry point for tools.
+- `zarvan_gameplay` persistence: `IdleSession` (save/load of the whole world with migration and offline catch-up, autosave, pause/resume, export/import codes), `SaveStore` (`MemorySaveStore`, `FileSaveStore`), `IdleLifecycleHost` widget. `IdleController.wallet` is now looked up from the world, so restoring a save never leaves it stale.
+- `zarvan_gameplay` UI: `IdleController` (real-time stepping at 10 Hz, number-style switch, buy/tap/prestige entry points), `ResourceHeader`, `GeneratorList` / `GeneratorRow` (×1/×10/×100/Max), `UpgradeList`, `OfflineSummaryDialog`.
+- `zarvan_gameplay` active play: `tapEarn` and timed `Boost` / `activateBoost` / `BoostSystem`.
+- `zarvan_gameplay` progression: `IdleStats` (run/lifetime earnings, taps, play time), `PrestigeRule` + `performPrestige` (square-root-style gain, permanent currency as a multiplier, reset scope), `Achievement` + `checkAchievements` (stat goals with multiplier rewards). `IdleSystem` records earnings.
 - Saving for long-lived games: `SaveMigrator` (versioned migration, refuses newer saves), `SaveCodec` (copyable `GSAVE1.<payload>.<checksum>` export/import with clear errors) in `zarvan_core`, and `AtomicSave` (crash-safe write with backup fallback) in `zarvan_core_io`.
-- `zarvan_idle` (scaffold + first features): `Generator`, `Upgrade`, `IdleModifiers` components with schemas, `computeIncome` / `recomputeIncome`, `buyGenerator` (×1/×N/max, ownership cap, tech locks), `buyUpgrade`, `IdleSystem`.
+- `zarvan_gameplay` (scaffold + first features): `Generator`, `Upgrade`, `IdleModifiers` components with schemas, `computeIncome` / `recomputeIncome`, `buyGenerator` (×1/×N/max, ownership cap, tech locks), `buyUpgrade`, `IdleSystem`.
 - `CostCurve` (`GeometricCost`, `LinearCost`) with closed-form bulk `totalCost` and loop-free `maxAffordable`, and `ModifierStack` (named additive/multiplicative bonuses with a breakdown) in `zarvan_core`, for idle-game pacing.
 - `OfflineProgress` / `OfflineConfig` (`zarvan_core`): cap, efficiency and minimum-away rules, clock-went-backwards safety, `catchUp` onto a `BigTreasury` with a gains summary, `untilCap` for reminders. Guide: `docs/concepts/idle-games.md`.
 - `BigTreasury` (`zarvan_core`): named resources and per-second income as `BigNumber`s, all-or-nothing `spend`, `accrue` correct for any step size; registered as the `bigTreasury` component. The int `Treasury` is unchanged.
-- `BigNumber` (mantissa/exponent, ~15 digits, range ~1e±9e15, immutable, JSON as `1.5e300`) and `formatBigNumber` (`1.23K` / `1.23e45` / engineering styles with rounding carry) for idle-game scale numbers. New package scaffold `zarvan_idle`.
+- `BigNumber` (mantissa/exponent, ~15 digits, range ~1e±9e15, immutable, JSON as `1.5e300`) and `formatBigNumber` (`1.23K` / `1.23e45` / engineering styles with rounding carry) for idle-game scale numbers. New package scaffold `zarvan_gameplay`.
 - `Camera.shakeIntensity`: multiplies every camera shake (accessibility; bind it to `PlayerOptions.screenShakeIntensity`).
 - Real-time strategy builder units: `BuildWorker`, `assignBuild`, `BuildSystem`, `placeBuilding(needsBuilder: true)`; construction only progresses while assigned team builders stand next to the site (more builders, faster). `installRealtimeStrategySystems(building: true)`. Shared `queueMoveNextTo` helper.
 - Real-time strategy tech trees: `Producer.requires`, `Provides` (finished buildings unlock tech) and `TechState` / `grantTech` (unlock by name); `availableTech`, `missingTech`; `ProductionLockedEvent`.
@@ -974,7 +974,7 @@ pubspec.yaml.
   input actions, shown by the keyboard and gamepad remap menus.
 - Turn-based strategy support (see the [turn-based guide](docs/concepts/turn-based-strategy.md)): turn clock, JSON orders,
   weighted 8-way grid navigation, combat and victory, per-team fog of war,
-  selection and tap input, an AI turn driver, the `zarvan_strategy` package and
+  selection and tap input, an AI turn driver, the `zarvan_gameplay` package and
   `zarvan create --template strategy_game`.
 - Documentation site (MkDocs Material) published to GitHub Pages: new
   architecture and turn-based concept guides, tutorials 2 and 3, tested recipes,
@@ -983,7 +983,7 @@ pubspec.yaml.
   `assets/levels` against the engine's component schemas and exits non-zero on
   errors (`--strict` also fails on warnings, such as an exit the player cannot
   reach).
-- `zarvan_schema`: a pure-Dart package holding every component's schema, so the
+- `Core schema library`: a pure-Dart package holding every component's schema, so the
   CLI and the studio validate levels without importing Flutter.
 - `zarvan studio export-levels`: re-writes levels in one canonical format,
   validating each first (invalid levels are left unchanged).
@@ -1091,12 +1091,12 @@ pubspec.yaml.
   `float`, rounded on read (`shaders/colorblind.frag`).
 - Extracted `setVelocityX` (`ai/velocity_helpers.dart`): the "set `vx`,
   preserve `vy`" pattern was independently duplicated across every AI
-  `Action` in `zarvan_platformer` (`FollowBehavior`, `PatrolBehavior`,
+  `Action` in `zarvan_gameplay` (`FollowBehavior`, `PatrolBehavior`,
   `PathFollowBehavior`, `InvestigateBehavior` — 8 call sites, 5 files),
   which is exactly how the `PatrolBehavior` vy-clobbering bug above got
   introduced in the first place.
 - Fixed several stale/broken test fixtures surfaced while getting
-  `zarvan_platformer`'s suite green: `behaviors_test.dart` and
+  `zarvan_gameplay`'s suite green: `behaviors_test.dart` and
   `platformer_edge_cases_test.dart` still constructed the removed core
   `PathPoint` instead of `PlatformerPathPoint`;
   `investigate_behavior_test.dart`'s `HearingSystem`-integration tests
@@ -1136,7 +1136,7 @@ pubspec.yaml.
   against every `HearingComponent`-bearing entity's range and tile
   occlusion (reusing `raycastTileMap`'s traversal) and writes a heard
   position into that entity's `AIState.memory` blackboard.
-  `InvestigateBehavior` (`zarvan_platformer`) consumes it to walk the
+  `InvestigateBehavior` (`zarvan_gameplay`) consumes it to walk the
   NPC toward the last-heard sound.
 - TileMap collision layers/groups: `Collider.collisionGroup`/
   `collisionMask` and a matching per-tile-id `TileMap.collisionGroups`
@@ -1181,7 +1181,7 @@ pubspec.yaml.
   and links into the new `docs/` tree.
 - Fixed stale `Game.populateWorld`/single-scene quickstart examples in
   `packages/zarvan_flutter/README.md` and
-  `packages/zarvan_platformer/README.md` — that API was replaced by
+  `packages/zarvan_gameplay/README.md` — that API was replaced by
   `Game.createInitialScene()` + `Scene.populate(world, scenes, state)`
   a while ago (see `Scene`'s doc comment, which already referenced the
   old name only to explain the rename), but both READMEs' quick-start
@@ -1655,12 +1655,12 @@ item at a time.
   frames over time, resolved via `TileMap.currentTileId`) — collision
   always keys off the base id regardless of which frame is showing.
 - **Swimming / water physics**: new `WaterZone` component +
-  `WaterPhysicsSystem` (`zarvan_platformer`) — a `PlatformerController`
+  `WaterPhysicsSystem` (`zarvan_gameplay`) — a `PlatformerController`
   entity overlapping a water zone gets `controller.inWater = true`,
   buoyancy-capped `Velocity.y`, and a repeatable upward "stroke" on
   `jumpRequested` instead of a single jump arc.
 - **Boss/enemy phase framework**: new `BossPhase`/`BossPhaseSystem`
-  (`zarvan_platformer`) ties `CinematicSystem` and `Health` together —
+  (`zarvan_gameplay`) ties `CinematicSystem` and `Health` together —
   watches an entity's health fraction and, the tick it crosses a
   configured threshold, emits `BossPhaseChangedEvent` (a game's cue to
   switch attack pattern) and optionally plays a one-shot cinematic beat.
@@ -1732,13 +1732,13 @@ items in that section.
 - **Ladders, conveyors, per-tile friction**: `TileMap` gained
   `ladderTileIds`, `conveyorSpeedByTileId`, and `frictionByTileId`
   (all opt-in, empty by default, unchanged behavior for untagged
-  tiles); new `zarvan_platformer` `LadderSystem` (opt-in via
+  tiles); new `zarvan_gameplay` `LadderSystem` (opt-in via
   `PlatformerController.climbSpeed`) turns up/down input into vertical
   climb movement while overlapping a ladder tile;
   `PlatformerInputSystem` slides instead of snapping grounded velocity
   when standing on a low-friction (icy) tile; `TileCollisionSystem`
   nudges `Position.x` for an entity grounded on a conveyor tile. First
-  item of the "Platformer (`zarvan_platformer`)" group of "New engine
+  item of the "Platformer (`zarvan_gameplay`)" group of "New engine
   features (round 2)" — see TODO.md for the rest.
 - **AI steering/avoidance**: new `AvoidanceBehavior`, a decorator
   around any `Behavior` (`AvoidanceBehavior(PatrolBehavior(...))`) that
@@ -1751,7 +1751,7 @@ items in that section.
   (opt-in) + new `LedgeGrabSystem` — an airborne entity touching a
   wall right at its top edge grabs on instead of sliding/falling past
   it, freezing in place until the player mantles up (hold up/jump) or
-  drops (hold down). `zarvan_platformer`'s `README.md` also brought up
+  drops (hold down). `zarvan_gameplay`'s `README.md` also brought up
   to date in the same pass: a new "Movement feel" section documents
   every `PlatformerController` field (several previously undocumented
   entirely), a new "Tile-based terrain features" section covers
@@ -1829,17 +1829,17 @@ a time.
   over a `TileMap`. `WorldView.hasLineOfSight`, built on
   `raycastTileMap`. `FollowBehavior.requireLineOfSight` (opt-in, off by
   default) stops a chase blocked by a wall instead of following through
-  it. New `PathFollowBehavior` (`zarvan_platformer`) walks a `findPath`
+  it. New `PathFollowBehavior` (`zarvan_gameplay`) walks a `findPath`
   route one waypoint at a time.
 - **HUD/UI framework**: `HudBar` component (`zarvan_flutter`) — a
   screen-space filled-rect bar (health/stamina/boss meters). New
   `HealthHudLink`/`HealthHudSystem`/`spawnHealthHudBar`
-  (`zarvan_platformer`) wire a `HudBar` to an entity's `Health`,
+  (`zarvan_gameplay`) wire a `HudBar` to an entity's `Health`,
   kept in sync every tick.
 - **`lib/src/` restructured by concern** in all three packages
   (`ecs`/`physics`/`ai`/`rendering`/`ui`/`content` in `zarvan_core`;
   `rendering`/`audio`/`input`/`logic`/`ui` in `zarvan_flutter`;
-  `physics`/`ai`/`logic`/`rendering`/`ui` in `zarvan_platformer`)
+  `physics`/`ai`/`logic`/`rendering`/`ui` in `zarvan_gameplay`)
   instead of the flat `components/`/`systems/` split. Pure file moves
   plus import-path fixups, zero behavior change — every public export
   path is unchanged, only its internal `src/...` target moved.
@@ -1885,7 +1885,7 @@ This closes out every item added under "New engine features" above.
   normal `System`, built on `Tween`'s own easing math. `skip()` jumps
   straight to `CinematicCompleteEvent`.
 
-### Platformer & gameplay helpers (`zarvan_platformer`)
+### Platformer & gameplay helpers (`zarvan_gameplay`)
 
 - Damage/health/combat and checkpoint/respawn helpers
   (`damageEntity`/`healEntity`, `Checkpoint`/`LastCheckpoint`,
@@ -1933,8 +1933,8 @@ This closes out every item added under "New engine features" above.
   or crash once a recycled entity id collided with it under sustained
   spawn/destroy churn.
 - A performance benchmark suite (`benchmark/` in `zarvan_core`/
-  `zarvan_platformer`) and a full pass to 100% test coverage across
-  `zarvan_core`/`zarvan_flutter`/`zarvan_platformer`.
+  `zarvan_gameplay`) and a full pass to 100% test coverage across
+  `zarvan_core`/`zarvan_flutter`/`zarvan_gameplay`.
 
 ### Tooling
 
@@ -1942,7 +1942,7 @@ This closes out every item added under "New engine features" above.
   `upgrade` (repin an existing game's engine version), `lint` (validate
   a level/content file without running the game).
 - `create`'s generated starter project rewritten to a real
-  `zarvan_platformer` starting point (a small data-driven tile level +
+  `zarvan_gameplay` starting point (a small data-driven tile level +
   player, `installPlatformerSystems`) instead of the original
   bouncing-circle stress-test demo. `upgrade` now rewrites every
   self-referencing engine package's git ref in a project's
@@ -1954,7 +1954,7 @@ This closes out every item added under "New engine features" above.
   systems, spatial hash.
 - `zarvan_flutter`: the Flutter shell — sprites, animation, camera,
   input, `EngineView`.
-- `zarvan_platformer` split out from `zarvan_core` so a non-platformer
+- `zarvan_gameplay` split out from `zarvan_core` so a non-platformer
   2D game isn't forced to depend on gravity/jump concepts.
 - The content DSL (`Level`) and the agent-facing runtime API
   (`WorldView`/`Behavior`/`AISystem`) — world state as data an agent

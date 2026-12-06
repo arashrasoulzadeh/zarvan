@@ -53,7 +53,17 @@ void main() {
   }
 
   Future<void> dirty(WidgetTester tester) async {
-    await tester.tap(find.text('Place'));
+    await tester.ensureVisible(find.byKey(const Key('scene-add-entity')));
+    await tester.tap(
+      find.descendant(
+        of: find.byKey(const Key('scene-add-entity')),
+        matching: find.byType(IconButton),
+      ),
+    );
+    await tester.pump();
+    await tester.enterText(find.byKey(const Key('palette-search')), 'pushable');
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('palette-pushable')));
     await tester.pump();
     await tester.tapAt(
       tester.getTopLeft(find.byKey(const Key('level-canvas'))) +
@@ -84,7 +94,12 @@ void main() {
 
       final before = File(level).readAsStringSync();
       await dirty(tester);
-      final save = tester.widget<IconButton>(find.byKey(const Key('save')));
+      final save = tester.widget<IconButton>(
+        find.descendant(
+          of: find.byKey(const Key('save')),
+          matching: find.byType(IconButton),
+        ),
+      );
       expect(save.onPressed, isNull, reason: 'dirty, but saving is off');
       expect(File(level).readAsStringSync(), before);
 
@@ -109,7 +124,12 @@ void main() {
 
     expect(find.byKey(const Key('level-locked')), findsNothing);
     expect(FileLock(level).inspect()!.owner, 'ann@laptop');
-    final save = tester.widget<IconButton>(find.byKey(const Key('save')));
+    final save = tester.widget<IconButton>(
+      find.descendant(
+        of: find.byKey(const Key('save')),
+        matching: find.byType(IconButton),
+      ),
+    );
     expect(save.onPressed, isNotNull);
 
     await tester.pumpWidget(const SizedBox());

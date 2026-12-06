@@ -1,78 +1,78 @@
-# Working on the docs
+---
+title: "Working on the docs & unified website"
+description: "How ZARVAN builds its unified bilingual (English + Persian) AI-native website without MkDocs, enforces 100% parity on push, and regenerates reference docs."
+---
 
-The site is [MkDocs Material](https://squidfunk.github.io/mkdocs-material/)
-built from this folder and published to GitHub Pages by
-`.github/workflows/docs.yml` on every push to `main` that touches `docs/`,
-`mkdocs.yml` or the generated-reference inputs.
+<div class="zv-hero-panel" markdown>
+<p class="zv-kicker">UNIFIED WEBSITE · ZERO MKDOCS · 100% EN/FA PARITY</p>
 
-## Preview locally
+# Working on the docs &amp; website
+
+The ZARVAN website at `https://meetarash.ir/zarvan/` is built by a single unified, AI-native static site generator — [`tool/build_site.py`](../tool/build_site.py) — combining [`landing/index.html`](../landing/index.html), all English docs (`docs/`), and all 1:1 Persian mirrors (`docs/fa/`) into one cohesive Obsidian &amp; Ancient Gold design system. It is published automatically to GitHub Pages by `.github/workflows/docs.yml` on every push to `main`.
+</div>
+
+## Build &amp; preview locally
 
 ```bash
 python3 -m venv .venv && . .venv/bin/activate
-pip install -r docs/requirements.txt
-mkdocs serve            # http://127.0.0.1:8000, live reload
-mkdocs build --strict   # what CI runs: fails on broken links
+pip install -r tool/site_requirements.txt
+
+# Run builder unit tests + strict full-site build (what CI and pre-push run)
+python3 -m unittest discover -s tool -p 'test_build_site.py'
+python3 tool/build_site.py --strict --out site
+
+# Preview locally
+python3 -m http.server 8765 --directory site
 ```
+
+## Automatic pre-push hook (keeps style &amp; EN/FA parity in sync)
+
+Install the versioned Git pre-push hook once per clone:
+
+```bash
+bash tool/install_hooks.sh
+```
+
+On every `git push` that touches `docs/`, `landing/`, `tool/`, or schema/API source files, `.githooks/pre-push` runs `python3 tool/build_site.py --strict --check`, verifying:
+
+- **100% English ↔ Persian 1:1 parity** for every route in `tool/site_nav.yaml`
+- **Valid YAML frontmatter** (double-quoted `title` and `description`)
+- **Zero broken internal links or missing images**
+- **Unified ZARVAN styling &amp; complete AI outputs** (`llms.txt`, `llms-full.txt`, `agent-docs/manifest.json`, `search-index.json`, `sitemap.xml`)
 
 ## Conventions
 
-- One idea per page. State the audience, prerequisites, public import, expected result and limitations where applicable. Mark incomplete extracts as such. Concepts explain *why*; tutorials are linear; recipes are
-  standalone; reference pages are tables.
-- Prefer a table or diagram to a paragraph when you're listing or comparing.
-- Diagrams are [Mermaid](https://mermaid.js.org/) fenced blocks — they render on
-  GitHub and on the site.
-- Link to other docs with relative `.md` paths. Links that leave `docs/`
-  (to source files or package READMEs) are rewritten to GitHub URLs
-  at build time by `hooks/repo_links.py`, so they work in both places.
-- Callouts use `!!! note|tip|warning` admonitions.
+- One idea per page. State the audience, prerequisites, public import, expected result, and limitations where applicable.
+- **Keep English and Persian in lockstep**: when you add or update `docs/<path>.md`, add or update `docs/fa/<path>.md` in the same change and register it in `tool/site_nav.yaml`.
+- Quote YAML frontmatter values (`title: "..."`, `description: "..."`) so colons never break parsing.
+- Link to other docs with relative `.md` paths. Links leaving `docs/` (to source files or package READMEs) are rewritten automatically to GitHub URLs by `tool/build_site.py`.
+- Diagrams are Mermaid fenced blocks (` ```mermaid `) — automatically themed for Dark and Light mode.
+- Callouts use `!!! note|tip|warning|info` admonitions.
 
 ## Code samples must be real
 
-- Turn-based samples are executed by
-  `packages/zarvan_strategy/test/doc_examples_test.dart` and
-  `packages/zarvan_core/test/agent_turn_based_test.dart`. When you change a
-  sample, change the test in the same commit (and vice versa).
-- For other samples, check the signature against the source before committing; add executable tests for new behavior-oriented examples. Do not present CLI placeholders as runnable commands.
-- Distinguish trusted Dart behaviors from external agents, file writes from in-memory changes, and public exports from implementation paths. Use the actual registry schema for operation parameters.
-- The custom-component recipe has `packages/zarvan_core/test/custom_component_docs_test.dart`; the quiz app tutorial has `packages/zarvan_quiz/test/tutorial_app_docs_test.dart`. Update each test alongside its sample.
-- Never use `const` with `Position`, `Velocity` or `Collider` — their
-  constructors aren't const.
+- Verify every Dart signature and CLI flag against actual package source (`packages/<pkg>/README.md` and `packages/<pkg>/lib/<pkg>.dart`).
+- Never use `const` with `Position`, `Velocity`, or `Collider` — their constructors are not const.
+- Turn-based samples are tested by `packages/zarvan_gameplay/test/doc_examples_test.dart` and `packages/zarvan_core/test/agent_turn_based_test.dart`; custom-component samples by `packages/zarvan_core/test/custom_component_docs_test.dart`; quiz app tutorial by `packages/zarvan_gameplay/test/tutorial_app_docs_test.dart`.
 
-## Regenerating the component reference
+## Regenerating reference docs &amp; offline bundles
 
-`docs/reference/components.md` is generated from `zarvan_schema`:
+After changing component schemas in `zarvan_core/schemas.dart`:
 
 ```bash
-cd packages/zarvan_schema
+cd packages/zarvan_core
 dart run tool/gen_component_docs.dart > ../../docs/reference/components.md
 ```
 
-A test fails if the committed file is stale.
-
-`docs/reference/operations.md` is generated from the operation registry (every CLI command, MCP tool, REST route and
-JSON-RPC method). After adding or changing an operation:
+After adding or changing an operation in `zarvan_tools`:
 
 ```bash
-cd packages/zarvan_api
+cd packages/zarvan_tools
 dart run tool/gen_api_docs.dart > ../../docs/reference/operations.md
 dart run tool/gen_api_docs.dart --transports > ../../docs/reference/transports.md
 ```
 
-`packages/zarvan_api/test/docs_test.dart` fails when either committed page is stale or a public operation parameter has no description.
-When changing operation availability or API transport behavior, also review the API package docs, [agent API tutorial](tutorials/06-agent-api.md), [agent hub](agents.md), `engine_mcp.md`, and any matching landing-page copy. Flutter-dependent operations are API-backed through the configured CLI adapter; they are not CLI-only.
-
-## Agent discovery and offline documentation
-
-MkDocs generates `llms.txt`, `llms-full.txt` and `agent-docs/manifest.json` from navigation using the real page URLs. Each technical page has a raw Markdown copy under `agent-docs/pages/`, and each generated operation group has a focused reference under `agent-docs/operations/`. The versioned manifest records source paths, canonical URLs, Markdown URLs, language and content hashes. The standalone landing page is excluded. Do not edit the generated site outputs. Test the hook from the repository root:
-
-```bash
-python -m unittest discover -s hooks -p 'test_*.py'
-mkdocs build --strict
-test -s site/llms.txt && test -s site/llms-full.txt
-test -s site/agent-docs/manifest.json
-```
-
-When a curated page listed in `kRemoteDocsPages` changes, regenerate the offline Markdown bundle after regenerating references:
+When a curated page listed in `kRemoteDocsPages` changes, regenerate the offline core Markdown bundle:
 
 ```bash
 cd packages/zarvan_core
@@ -80,4 +80,12 @@ dart run tool/gen_bundled_docs.dart
 dart test test/ops/engine_docs_test.dart
 ```
 
-The bundle is generated, not hand-authored. API parameter descriptions belong in the operation declarations, not the generated Markdown. Use `engine.operation` to check machine-readable schemas and examples.
+## Agent discovery outputs
+
+`tool/build_site.py` generates all AI/LLM discovery assets automatically into `site/`:
+
+- `llms.txt` — curated Markdown index of all EN &amp; FA pages and operation groups
+- `llms-full.txt` — complete technical documentation corpus in one Markdown stream
+- `agent-docs/manifest.json` — versioned JSON manifest with canonical URLs, raw Markdown URLs, language, and SHA-256 hashes
+- `agent-docs/pages/<src_uri>` — raw Markdown copy of every page (also linked from every HTML page's `<link rel="alternate" type="text/markdown">` header and `Copy Markdown` button)
+- `agent-docs/operations/<group>.md` — focused Markdown references for all 17 operation groups

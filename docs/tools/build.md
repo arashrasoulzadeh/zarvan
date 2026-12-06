@@ -1,0 +1,186 @@
+---
+title: "zarvan_tools"
+description: "Pure-Dart configurable build pipeline runner with dependency graph validation, bounded parallelism, content-addressed caching, and JSONL events."
+---
+
+<div class="zv-hero-panel" markdown>
+<p class="zv-kicker">PURE DART · ZERO FLUTTER · BUILD DAG RUNNER</p>
+
+# Build pipeline
+
+`zarvan_tools` is ZARVAN's pure-Dart declarative build-pipeline engine. It parses versioned `zarvan.build.yaml` graphs, validates step IDs, dependencies, and cycles before running, schedules independent ready steps up to `maxParallel`, restores unchanged outputs from a content-addressed cache, and emits structured JSONL progress, log, and artifact events.
+
+**Runtime:** Pure Dart (`sdk: ^3.9.0`) · **Audience:** tool builders, CLI/CI hosts · **Internal dependencies:** none (`crypto`, `path`, `yaml` only)
+</div>
+
+## Install and import
+
+Not published on pub.dev yet (pre-1.0). Depend on it via Git in `pubspec.yaml`:
+
+```yaml
+dependencies:
+  zarvan_tools:
+    git:
+      url: https://github.com/arashrasoulzadeh/zarvan.git
+      path: packages/zarvan_tools
+      ref: main
+```
+
+```dart
+import 'package:zarvan_tools/build.dart';
+```
+
+## Quick start: run a pipeline in Dart
+
+```dart
+import 'package:zarvan_tools/build.dart';
+
+const configYaml = '''
+version: 1
+pipeline:
+  maxParallel: 3
+  onFailure: stop
+  steps:
+    validate:
+      uses: command
+      with:
+        command: dart
+        args: [--version]
+    report:
+      uses: command
+      needs: [validate]
+      with:
+        command: dart
+        args: [--version]
+      onFailure: continue
+''';
+
+Future<void> main() async {
+  final config = PipelineConfig.fromYaml(configYaml);
+  final result = await PipelineRunner(
+    projectDirectory: '.',
+    handlers: const [CommandStepHandler()],
+    cache: FilePipelineCache(projectDirectory: '.'),
+    eventLogFile: '.zarvan/build/runs.jsonl',
+  ).run(
+    config,
+    onEvent: (event) {
+      print('${event.kind.name} (${event.stepId ?? 'pipeline'})');
+    },
+  );
+
+  print('Run ${result.runId} succeeded: ${result.succeeded}');
+}
+```
+
+## Pipeline YAML schema (`zarvan.build.yaml`)
+
+```yaml
+version: 1
+pipeline:
+  maxParallel: 4
+  onFailure: stop        # "stop" (default) or "continue"
+  steps:
+    validate_assets:
+      uses: zarvan.assets.validate
+      with:
+        manifest: zarvan.assets.yaml
+    pack_assets:
+      uses: zarvan.assets.pack
+      needs: [validate_assets]
+      inputs:
+        - zarvan.assets.yaml
+        - assets/i18n/en.json
+      outputs:
+        - assets/packs
+      with:
+        manifest: zarvan.assets.yaml
+        outputDirectory: assets/packs
+    analyze_code:
+      uses: command
+      with:
+        command: dart
+        args: [analyze, --fatal-infos]
+        cwd: .
+        env:
+          CI: "true"
+      onFailure: continue
+```
+
+| Field | Scope | Meaning |
+|---|---|---|
+| `version` | Top level | Must be `1` (defaults to `1` if omitted). |
+| `pipeline.maxParallel` | Pipeline | Positive integer cap on concurrently running ready steps (default `4`). |
+| `pipeline.onFailure` | Pipeline / Step | `stop` (halt new scheduling on failure) or `continue` (run independent branches while blocking dependents). |
+| `steps.<id>.uses` | Step | Registered `PipelineStepHandler.type` (e.g. `command`, or host-registered handlers). |
+| `steps.<id>.needs` | Step | List of prerequisite step IDs that must reach `succeeded`. |
+| `steps.<id>.inputs` | Step | Project-relative files or directories hashed for `FilePipelineCache`. |
+| `steps.<id>.outputs` | Step | Project-relative files or directories cached, restored on hit, and emitted as `artifactPublished` events. |
+| `steps.<id>.with` | Step | Arbitrary YAML mapping passed to the handler via `context.step.options`. |
+
+!!! note "Host-specific step handlers"
+    `zarvan_tools` itself ships `CommandStepHandler` (`uses: command`) with no Flutter or `zarvan_core` dependency. The `zarvan build` CLI host registers `zarvan.assets.validate`, `zarvan.assets.pack`, and `zarvan.assets.remote-manifest` alongside `command`; `zarvan build-release` routes `release.preflight`, `release.assets`, and platform builds through the same `PipelineRunner`.
+
+## Extending with a custom `PipelineStepHandler`
+
+Custom hosts or build servers implement `PipelineStepHandler` and pass it to `PipelineRunner`:
+
+```dart
+class PrintSummaryHandler implements PipelineStepHandler {
+  const PrintSummaryHandler();
+
+  @override
+  String get type => 'custom.summary';
+
+  @override
+  Future<StepResult> run(PipelineStepContext context) async {
+    context.reportProgress(0.5, 'Reading dependency outputs');
+    final upstream = context.dependencyOutputs['validate'];
+    context.log('Upstream outputs: $upstream');
+    context.reportProgress(1.0, 'Done');
+    return const StepResult(outputs: {'summaryReady': true});
+  }
+}
+```
+
+## Key exported APIs
+
+| Symbol | Role | Key members |
+|---|---|---|
+| `PipelineConfig` | Parsed version-1 pipeline definition | `version`, `maxParallel`, `onFailure`, `steps`, `PipelineConfig.fromYaml(source)` |
+| `PipelineStepConfig` | Single DAG node configuration | `id`, `uses`, `needs`, `inputs`, `outputs`, `options`, `onFailure`, `PipelineStepConfig.fromMap(id, map)` |
+| `FailurePolicy` | Failure handling policy enum | `stop`, `continueOnError` (maps to YAML `'continue'`) |
+| `PipelineRunner` | Validates DAG, schedules ready steps, writes JSONL | `run(config, {runId, onEvent})`, `handlers`, `projectDirectory`, `cache`, `eventLogFile` |
+| `PipelineStepHandler` | Contract for step executors | `type`, `run(PipelineStepContext context)` |
+| `PipelineStepContext` | Runtime context handed to a step | `projectDirectory`, `step`, `dependencyOutputs`, `emit`, `log(message)`, `reportProgress(fraction, [message])` |
+| `CommandStepHandler` | Built-in `command` step executor (`runInShell: false`) | Supports `with.command`, `with.args`, `with.cwd`, `with.env`; streams `stdout`/`stderr` separately |
+| `PipelineCache` / `FilePipelineCache` | Content-addressed step cache interface & local implementation | `keyFor(step, dependencyOutputs)`, `restore(step, key)`, `store(step, key, outputs)` (default `.zarvan/cache/build`) |
+| `PipelineEvent` | Structured run/step event with `overallProgress` | `runId`, `kind`, `stepId`, `timestamp`, `message`, `progress`, `exitCode`, `stream`, `artifactPath`, `artifactSize`, `artifactSha256`, `cacheKey`, `overallProgress`, `toJson()` |
+| `PipelineEventKind` | Lifecycle and output event kinds | `pipelineStarted`, `pipelineSucceeded`, `pipelineFailed`, `stepStarted`, `stepProgress`, `stepLog`, `stepSucceeded`, `stepCacheHit`, `artifactPublished`, `stepFailed`, `stepBlocked` |
+| `PipelineResult` / `PipelineStepResult` | Final execution status and outputs | `runId`, `steps`, `succeeded`, `state` (`PipelineStepState`), `outputs`, `error`, `exitCode` |
+
+## Content caching and JSONL event stream
+
+When a step declares **both** non-empty `inputs` and non-empty `outputs`, `FilePipelineCache` hashes:
+
+- Step `id`, `uses`, sorted `options` (`with`), and `outputs`
+- Direct `dependencyOutputs`
+- Every input file or directory tree under `projectDirectory`
+
+On a cache hit, `PipelineRunner` restores the cached files/directories, skips execution, and emits `stepCacheHit` plus `artifactPublished` events. Every run appends one JSON object per line to `eventLogFile` (`.zarvan/build/runs.jsonl` under `zarvan build`):
+
+```json
+{"runId":"local-1733356800","kind":"pipelineStarted","stepId":null,"timestamp":"2026-12-05T00:00:00.000Z","overallProgress":0.0}
+{"runId":"local-1733356800","kind":"stepStarted","stepId":"pack_assets","timestamp":"2026-12-05T00:00:00.010Z","overallProgress":0.0}
+{"runId":"local-1733356800","kind":"artifactPublished","stepId":"pack_assets","timestamp":"2026-12-05T00:00:00.120Z","artifactPath":"assets/packs/shared.zarvanasset","artifactSize":2048,"artifactSha256":"...","overallProgress":0.5}
+{"runId":"local-1733356800","kind":"pipelineSucceeded","stepId":null,"timestamp":"2026-12-05T00:00:00.125Z","overallProgress":1.0}
+```
+
+!!! warning "No shell interpolation in `command` steps"
+    `CommandStepHandler` spawns processes with `runInShell: false`. Pass the executable in `with.command` and each argument as a separate string in `with.args`; shell operators like `&&`, pipes, or globs are not parsed by a shell.
+
+## Next steps
+
+- [`zarvan_tools`](../packages/zarvan_tools.md) and [CLI reference (`build`)](../reference/cli.md#build) — running `zarvan build --json` and `zarvan build-release`
+- [`zarvan_core/assets.dart`](../core/assets.md) and [ZARVAN asset packs](../concepts/zarvan-assets.md) — configuring `zarvan.assets.*` steps
+- [Package README](../../packages/zarvan_tools/README.md) and [build-pipeline roadmap](../../todo_builder.md)

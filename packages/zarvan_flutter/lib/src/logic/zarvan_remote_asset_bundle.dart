@@ -1,6 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
-import 'package:zarvan_assets/zarvan_assets_runtime.dart';
+import 'package:zarvan_core/assets_runtime.dart';
 
 import 'asset_worker.dart';
 import 'loading_controller.dart';

@@ -230,7 +230,7 @@ expect(replay.snapshot, expected);
 <article class="zv-showcase-card" markdown>
 <div class="zv-output zv-output--json"><span>AES-GCM</span><span>_id</span><span>findBy</span><span>transaction</span></div>
 
-### پایگاه‌دادهٔ سند JSON رمزنگاری‌شده (`zarvan_database`)
+### پایگاه‌دادهٔ سند JSON رمزنگاری‌شده (`zarvan_core/database.dart`)
 
 مجموعه‌های Dart خالص از سندهای JSON با شناسه‌های رشته‌ای پایدار `_id`، ایندکس‌های مقدار-دقیق، مهاجرت‌های تک‌نسخه‌ای صریح، تراکنش‌های سریال‌شده با بازگردانی خودکار و رمزنگاری اختیاری `AesGcmDatabaseCipher` — بدون SQL یا SQLite.
 
@@ -250,13 +250,13 @@ await database.transaction((tx) async {
 final planets = database.collection('questions').findBy('categoryId', 'space');
 ```
 
-[راهنمای بسته · `zarvan_database`](packages/zarvan_database.md){ .md-button }
+[راهنمای بسته · `zarvan_core/database.dart`](packages/../core/database.md){ .md-button }
 </article>
 
 <article class="zv-showcase-card" markdown>
 <div class="zv-output zv-output--ecs"><b>AchievementCatalog</b><span>metric</span><span>target</span><span>toJson()</span></div>
 
-### دستاوردهای داده‌محور (`zarvan_achievements`)
+### دستاوردهای داده‌محور (`zarvan_gameplay`)
 
 کاتالوگ‌های JSON اعلانی بدون هیچ وابستگی خارجی، همراه با حالت‌های `all` و `any`، ورودی‌های کران‌دار، جایگزینی زمان اجرای کاتالوگ (`replaceCatalog`)، جریان رویدادهای بازشدن و وضعیت ذخیرهٔ JSON قابل‌حمل.
 
@@ -271,7 +271,7 @@ tracker.record('coins_collected');
 saveData['achievements'] = tracker.toJson();
 ```
 
-[راهنمای بسته · `zarvan_achievements`](packages/zarvan_achievements.md){ .md-button }
+[راهنمای بسته · `zarvan_gameplay`](packages/zarvan_gameplay.md){ .md-button }
 </article>
 
 </div>
@@ -281,7 +281,7 @@ saveData['achievements'] = tracker.toJson();
 
 ## گام‌های بعدی
 
-- [شروع سریع](getting-started.md) — نصب `zarvan_cli` و ساخت یک پروژهٔ آغازین در پنج دقیقه
+- [شروع سریع](getting-started.md) — نصب `zarvan_tools` و ساخت یک پروژهٔ آغازین در پنج دقیقه
 - [آموزش‌ها](tutorials/README.md) — راهنماهای گام‌به‌گام برای پلتفرمر، استراتژی، بازی Idle، آزمون، چندنفره و عامل‌ها
 - [مثال‌ها](examples/README.md) — دستورالعمل‌های قابل کپی برای گیم‌پلی، هوش مصنوعی، ECS و ذخیره/بازپخش
 - [بنچمارک‌ها](benchmarks.md) — داده‌های ثبت‌شدهٔ پس‌پردازش و کارایی شبیه‌سازی

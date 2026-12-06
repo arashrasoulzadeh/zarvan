@@ -117,7 +117,7 @@ Future<AtlasRegistry> loadAssets() async {
 
 ## `Text` و `HudBar` {#text-and-hudbar}
 
-`Text` (در فضای جهان یا صفحه، تک‌خطی یا چندخطی) و `HudBar` (یک نوار مستطیلی پرشونده — نوارهای سلامت/استقامت/رئیس) در هر فریم از روی داده‌های مؤلفهٔ خود به‌تازگی رسم می‌شوند — نخستین‌اصولِ «نحوهٔ کار را پنهان نمی‌کند»، با همان فلسفهٔ `Sprite`. هیچ‌کدام `value`/`text` خود را خودکار به‌روزرسانی نمی‌کنند — خودتان در هر گام آن‌ها را از جایی که عدد واقعی قرار دارد همگام‌سازی کنید (برای نمونه `Health` در `zarvan_platformer` از طریق `HealthHudSystem`/`HealthHudLink`؛ ببینید: [platformer.md](platformer.md)).
+`Text` (در فضای جهان یا صفحه، تک‌خطی یا چندخطی) و `HudBar` (یک نوار مستطیلی پرشونده — نوارهای سلامت/استقامت/رئیس) در هر فریم از روی داده‌های مؤلفهٔ خود به‌تازگی رسم می‌شوند — نخستین‌اصولِ «نحوهٔ کار را پنهان نمی‌کند»، با همان فلسفهٔ `Sprite`. هیچ‌کدام `value`/`text` خود را خودکار به‌روزرسانی نمی‌کنند — خودتان در هر گام آن‌ها را از جایی که عدد واقعی قرار دارد همگام‌سازی کنید (برای نمونه `Health` در `zarvan_gameplay` از طریق `HealthHudSystem`/`HealthHudLink`؛ ببینید: [platformer.md](platformer.md)).
 
 متن راست‌به‌چپ (فارسی، عربی): `Text` از جهت زبان (locale) فعال پیروی می‌کند؛ برای اجبار جهت برای یک خط، `Text.rtl` (`true` / `false`، پیش‌فرض `null` = پیروی از locale) را تنظیم کنید — مثلاً برای یک سطر داستان فارسی درون یک رابط کاربری انگلیسی. سطرهای پیچیده‌شده (`maxWidth`) درون جعبهٔ خود از `align` مؤلفه پیروی می‌کنند.
 
@@ -171,7 +171,7 @@ EngineView(
 
 ## انیمیشن {#animation}
 
-`AnimationClip`/`AnimationState` + `AnimationSystem` پخش فریم‌های اسپرایت را از روی داده‌های مؤلفه هدایت می‌کنند؛ `AnimationTransitionSystem` بین کلیپ‌ها محوگذر (crossfade) می‌سازد. `MovementAnimationSet` و `JumpAnimationSet` در `zarvan_platformer` (ببینید: [platformer.md](platformer.md)) لایهٔ مخصوص سبک پلتفرمر هستند که بر اساس وضعیت حرکت تصمیم می‌گیرند *کدام* کلیپ پخش شود — این بسته فقط هر کلیپی را که به آن گفته شود پخش می‌کند.
+`AnimationClip`/`AnimationState` + `AnimationSystem` پخش فریم‌های اسپرایت را از روی داده‌های مؤلفه هدایت می‌کنند؛ `AnimationTransitionSystem` بین کلیپ‌ها محوگذر (crossfade) می‌سازد. `MovementAnimationSet` و `JumpAnimationSet` در `zarvan_gameplay` (ببینید: [platformer.md](platformer.md)) لایهٔ مخصوص سبک پلتفرمر هستند که بر اساس وضعیت حرکت تصمیم می‌گیرند *کدام* کلیپ پخش شود — این بسته فقط هر کلیپی را که به آن گفته شود پخش می‌کند.
 
 ### شیت‌ها با فایل جانبی (Sidecar)
 

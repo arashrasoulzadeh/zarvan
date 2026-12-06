@@ -64,7 +64,9 @@ void main() {
     expect(find.byKey(const Key('clip-timeline')), findsOneWidget);
 
     await tester.enterText(find.byKey(const Key('clip-event-type')), 'shake');
-    await tester.tap(find.byKey(const Key('clip-timeline-add-1')));
+    final addEvent = find.byKey(const Key('clip-timeline-add-1'));
+    await tester.ensureVisible(addEvent);
+    await tester.tap(addEvent);
     await tester.pump();
 
     expect(find.byKey(const Key('clip-dirty')), findsOneWidget);

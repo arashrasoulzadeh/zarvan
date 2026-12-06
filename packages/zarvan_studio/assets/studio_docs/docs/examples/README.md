@@ -4,7 +4,7 @@ Focused, copy-pasteable recipes. Each solves one problem and says what to
 watch out for.
 
 **How these are verified:** the *turn-based* recipes are executed by
-`packages/zarvan_strategy/test/doc_examples_test.dart`; the custom-component recipe and the quiz app tutorial have dedicated package tests. Other examples are checked against current signatures by hand. This repo ships no runnable sample app on
+`packages/zarvan_gameplay/test/doc_examples_test.dart`; the custom-component recipe and the quiz app tutorial have dedicated package tests. Other examples are checked against current signatures by hand. This repo ships no runnable sample app on
 purpose (see [CLAUDE.md](https://github.com/arashrasoulzadeh/zarvan/blob/main/CLAUDE.md)) —
 drop snippets into a `Scene.populate` in a project made by `zarvan create`.
 

@@ -31,7 +31,7 @@ else
 fi
 appdir="$(cd "$appdir" && pwd)"
 if [[ "${SKIP_FLUTTER_BUILD:-}" != "1" ]]; then
-  tool/bundle_zarvan_cli.sh "$appdir/zarvan" zarvan.exe
+  tool/bundle_zarvan_tools.sh "$appdir/zarvan" zarvan.exe
 fi
 
 mkdir -p "$out"

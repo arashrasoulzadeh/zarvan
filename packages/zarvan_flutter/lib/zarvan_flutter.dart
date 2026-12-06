@@ -1,5 +1,5 @@
 export 'dart:ui' show Offset;
-export 'package:zarvan_assets/zarvan_assets_runtime.dart';
+export 'package:zarvan_core/assets_runtime.dart';
 export 'package:zarvan_rendering/zarvan_rendering.dart';
 
 export 'src/audio/audio_manager.dart';

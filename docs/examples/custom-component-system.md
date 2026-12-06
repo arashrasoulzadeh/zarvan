@@ -80,7 +80,7 @@ This updates an existing entity. It does not create missing entities or merge in
 
 ## Agent and Studio integration
 
-A game-local registration makes the component available in that world. It does **not** automatically add the schema to the engine-wide `allComponentSchemas` used by the stock CLI, MCP server and Studio. A reusable engine component requires an exported schema in `zarvan_schema`, registration in the correct runtime package, and regenerated component documentation. For a game-specific tool, supply the game's schemas explicitly to its validator.
+A game-local registration makes the component available in that world. It does **not** automatically add the schema to the engine-wide `allComponentSchemas` used by the stock CLI, MCP server and Studio. A reusable engine component requires an exported schema in `zarvan_core/schemas.dart`, registration in the correct runtime package, and regenerated component documentation. For a game-specific tool, supply the game's schemas explicitly to its validator.
 
 Do not put a game-specific component into core solely to make the stock tools accept it.
 

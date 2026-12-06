@@ -80,7 +80,18 @@ void main() {
       find.byKey(const Key('code-text')),
       'final class Her',
     );
-    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    for (
+      var attempt = 0;
+      attempt < 30 &&
+          find.byKey(const Key('completion-Hero')).evaluate().isEmpty;
+      attempt++
+    ) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 100)),
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+    }
 
     await tester.tap(find.byKey(const Key('completion-Hero')));
     await tester.pump();

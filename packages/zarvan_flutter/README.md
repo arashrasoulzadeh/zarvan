@@ -1,11 +1,13 @@
 # zarvan_flutter
 
-The Flutter shell for [zarvan_core](../zarvan_core/README.md): rendering,
-input, camera, audio, and save/load. Contains **no gameplay logic** —
-it reads `World` component state and renders it, converts raw Flutter
-input into engine-readable state, and provides the platform services
-(storage, audio) a real game needs. Everything else (physics, AI,
-content) lives in `zarvan_core`, which stays Flutter-free.
+The Flutter app and platform shell for ZARVAN. It owns scene and game
+lifecycle, input, audio, persistence, and platform services. Rendering
+components, cameras, effects, and drawing systems are implemented by
+[`zarvan_rendering`](../zarvan_rendering/README.md) and re-exported here for
+convenient game imports. Shared engine data lives in
+[`zarvan_core`](../zarvan_core/README.md), while generic collision and
+movement behavior lives in [`zarvan_physics`](../zarvan_physics/README.md).
+This package contains no genre-specific gameplay rules.
 
 ## Contents
 
@@ -41,7 +43,7 @@ dependencies:
 ```
 
 (Normally you don't add this directly — `zarvan create` wires it up
-for you. See [zarvan_cli](../zarvan_cli/README.md).)
+for you. See [zarvan_tools](../zarvan_tools/README.md).)
 
 ## Quick start: `Game` + `Scene`
 
@@ -254,7 +256,7 @@ Default bindings: arrow keys → `"left"`/`"right"`/`"up"`/`"down"`,
 space → `"jump"`. Pass a custom `bindings` map to `InputController` for
 your own scheme. To let a system read input, attach the *same*
 `InputState` instance (`controller.state`) as a component on the
-player entity in `Scene.populate` (`zarvan_platformer`'s `spawnPlayer`
+player entity in `Scene.populate` (`zarvan_gameplay`'s `spawnPlayer`
 does this for you — see its README).
 
 ### Mobile touch controls

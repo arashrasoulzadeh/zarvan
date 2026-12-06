@@ -17,14 +17,14 @@ description: "گردش کار کامل بازی‌سازی در ZARVAN: ساخت
 |---|---|---|
 | Flutter SDK (شامل Dart) | Dart `^3.9.0` (برای اجرای Studio از سورس: `^3.10.8`) | `flutter --version` |
 | Git | هر نسخهٔ اخیر | `git --version` |
-| ابزار خط فرمان `zarvan` | نصب سراسری از `packages/zarvan_cli` | `zarvan --help` |
+| ابزار خط فرمان `zarvan` | نصب سراسری از `packages/zarvan_tools` | `zarvan --help` |
 
 نصب (یا به‌روزرسانی) یک‌بارهٔ ابزار خط فرمان `zarvan`:
 
 ```bash
 dart pub global activate --source git \
   https://github.com/arashrasoulzadeh/zarvan.git \
-  --git-path packages/zarvan_cli
+  --git-path packages/zarvan_tools
 ```
 
 !!! note
@@ -38,7 +38,7 @@ dart pub global activate --source git \
 | بالا-به-پایین (حرکت چهارجهته، آیتم‌های برداشتی) | `topdown_game` | فایل JSON مرحله + صحنه‌های هسته/Flutter | [آموزش ۷](../tutorials/07-top-down-game.md) |
 | استراتژی نوبتی | `strategy_game` | `assets/levels/skirmish.level.json` | [آموزش ۲](../tutorials/02-turn-based-strategy.md) |
 | Idle / افزایشی | `idle_game` | `assets/idle_game.json` | [آموزش ۵](../tutorials/05-idle-game.md) |
-| آزمون و معما (Quiz) | بدون الگوی اختصاصی؛ از `zarvan_quiz` استفاده کنید | مجموعه‌های JSON پرسش / بانک سوال | [آموزش ۸](../tutorials/08-quiz-game.md) |
+| آزمون و معما (Quiz) | بدون الگوی اختصاصی؛ از `zarvan_gameplay` استفاده کنید | مجموعه‌های JSON پرسش / بانک سوال | [آموزش ۸](../tutorials/08-quiz-game.md) |
 
 ## گردش کار سرتاسری
 
@@ -95,10 +95,10 @@ cd packages/zarvan_studio && flutter run -d macos
 درون [ZARVAN Studio](../desktop-apps.md) سه ابزار یکپارچه در اختیار دارید:
 
 - **ویرایشگر پروژه و مرحله**: رنگ‌آمیزی لایه‌های `TileMap`، قرار دادن موجودیت‌ها با فیلدهای کنترل‌شده توسط طرح‌واره، پیش‌نمایش اسپرایت و پارالاکس، ویرایش گراف دیالوگ و کلیپ‌های انیمیشن، و تست زنده. ببینید: [راهنمای کاربر استودیو](../studio/user-guide.md) و [ساخت اولین مرحله](../studio/first-level.md).
-- **ویرایشگر پایگاه‌داده (Database Editor)**: مرور مجموعه‌ها (collections)، فیلتر کردن اسناد، ویرایش فیلدهای JSON با پشتیبان‌گیری خودکار هنگام نوشتن، و ذخیرهٔ اسنپ‌شات‌های `zarvan_database` یا محتوای آزمون. ببینید: [راهنمای Database Editor](../studio/database-editor.md).
+- **ویرایشگر پایگاه‌داده (Database Editor)**: مرور مجموعه‌ها (collections)، فیلتر کردن اسناد، ویرایش فیلدهای JSON با پشتیبان‌گیری خودکار هنگام نوشتن، و ذخیرهٔ اسنپ‌شات‌های `zarvan_core/database.dart` یا محتوای آزمون. ببینید: [راهنمای Database Editor](../studio/database-editor.md).
 - **نمایشگر دارایی (Asset Viewer)**: باز کردن بسته‌های `.zarvanasset` برای بررسی فایل‌های آرشیو، نواحی برش اطلس و هش‌های یکپارچگی. ببینید: [بسته‌های دارایی](../concepts/zarvan-assets.md).
 
-اگر بازی شما از پایگاه‌دادهٔ محلی رمزنگاری‌شده (`zarvan_database`) استفاده می‌کند، پیش از ویرایش در Studio یک کلید پروژه بسازید و داده‌های اولیه را وارد کنید:
+اگر بازی شما از پایگاه‌دادهٔ محلی رمزنگاری‌شده (`zarvan_core/database.dart`) استفاده می‌کند، پیش از ویرایش در Studio یک کلید پروژه بسازید و داده‌های اولیه را وارد کنید:
 
 ```bash
 cd my_game

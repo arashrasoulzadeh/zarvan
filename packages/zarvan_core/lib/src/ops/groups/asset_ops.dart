@@ -109,7 +109,7 @@ List<Operation> assetOperations() => [
         'Recursively loads images under `input`, MaxRects-packs them (with optional resolution tiers via '
         '`scales`), and proposes PNG sheet(s) plus JSON manifest(s) that `SpriteAtlas.fromManifest` reads. '
         'Set `maxAtlasSize` to split large inputs into numbered pages without resizing source images. '
-        'Needs an [ImageCodec] on the context (`zarvan_cli` / `zarvan_api` inject one); without it returns '
+        'Needs an [ImageCodec] on the context (`zarvan_tools` / `zarvan_tools` inject one); without it returns '
         '`unsupported`. Same behaviour as `zarvan pack-assets`.',
     kind: OperationKind.write,
     scope: OperationScope.project,

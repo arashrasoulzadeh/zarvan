@@ -25,12 +25,17 @@ void main() {
 
   tearDown(() => dir.deleteSync(recursive: true));
 
-  Future<void> open(WidgetTester tester) => tester.pumpWidget(
-    MaterialApp(
-      builder: studioUiTestBuilder,
-      home: Scaffold(body: ClipEditorScreen(filePath: path)),
-    ),
-  );
+  Future<void> open(WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1200, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        builder: studioUiTestBuilder,
+        home: Scaffold(body: ClipEditorScreen(filePath: path)),
+      ),
+    );
+  }
 
   test('looksLikeAnimationClipFile accepts clip JSON only', () {
     expect(looksLikeAnimationClipFile(path), isTrue);

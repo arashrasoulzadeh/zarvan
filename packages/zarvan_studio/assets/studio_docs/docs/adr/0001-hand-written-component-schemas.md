@@ -37,7 +37,7 @@ Use explicit schema descriptors (`ComponentSchema` / `FieldSchema` in
   guard against that:
   - each package's drift test round-trips a real sample through `fromJson`
     and `toJson` and checks the keys match the schema;
-  - `component_schema_coverage_test.dart` (in `zarvan_platformer`, the only
+  - `component_schema_coverage_test.dart` (in `zarvan_gameplay`, the only
     package that sees all three registries) asserts every registered
     component has a schema;
   - the same file asserts every field default is valid for its own field.

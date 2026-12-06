@@ -11,23 +11,9 @@ on:
       - "tool/test_build_site.py"
       - "tool/site_nav.yaml"
       - "tool/site_assets/**"
-      - "packages/zarvan_core/lib/**"
-      - "packages/zarvan_schema/lib/**"
-      - "packages/zarvan_database/lib/**"
-      - "packages/zarvan_flutter/lib/**"
-      - "packages/zarvan_ui/lib/**"
-      - "packages/zarvan_platformer/lib/**"
-      - "packages/zarvan_strategy/lib/**"
-      - "packages/zarvan_idle/lib/**"
-      - "packages/zarvan_achievements/lib/**"
-      - "packages/zarvan_api/lib/**"
-      - "packages/zarvan_quiz/lib/**"
-      - "packages/zarvan_ads/lib/**"
-      - "packages/zarvan_eye/lib/**"
-      - "packages/zarvan_cli/lib/**"
-      - "packages/zarvan_build/lib/**"
-      - "packages/zarvan_assets/lib/**"
-      - "packages/zarvan_assets/README.md"
+      - "packages/**/lib/**"
+      - "packages/**/pubspec.yaml"
+      - "packages/zarvan_studio/assets/studio_docs/**"
       - ".github/workflows/docs.yml"
   pull_request:
     paths:
@@ -40,6 +26,7 @@ on:
       - "tool/site_assets/**"
       - "packages/**/lib/**"
       - "packages/**/pubspec.yaml"
+      - "packages/zarvan_studio/assets/studio_docs/**"
       - ".github/workflows/docs.yml"
   workflow_dispatch:
 
@@ -103,7 +90,7 @@ jobs:
 
       - name: Generate API docs
         run: |
-          for pkg in zarvan_schema zarvan_database zarvan_core zarvan_assets zarvan_achievements zarvan_flutter zarvan_ui zarvan_platformer zarvan_strategy zarvan_idle zarvan_quiz zarvan_ads zarvan_eye zarvan_api zarvan_cli zarvan_build; do
+          for pkg in zarvan_core zarvan_physics zarvan_rendering zarvan_flutter zarvan_gameplay zarvan_tools zarvan_studio zarvan_ads zarvan_analytics; do
             if (cd packages/$pkg && flutter pub get && dart doc . ); then
               mkdir -p site/api/$pkg
               cp -r packages/$pkg/doc/api/. site/api/$pkg/

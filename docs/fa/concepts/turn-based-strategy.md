@@ -11,7 +11,7 @@ description: نحوهٔ کارکرد لایهٔ استراتژی نوبتی در
     داده‌ها و قوانین: `packages/zarvan_core/lib/src/turn/` (Dart خالص).
     ورودی لمس و نشانگرهای انتخاب: `packages/zarvan_flutter`
     (`GridTapController`، `SelectionMarkerSystem`).
-    اتصال یک‌باره: `packages/zarvan_strategy`
+    اتصال یک‌باره: `packages/zarvan_gameplay`
     (`installStrategySystems`، `spawnStrategyUnit`).
 
 ## مدل ذهنی

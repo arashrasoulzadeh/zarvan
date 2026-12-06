@@ -6,7 +6,7 @@ it, step the world, undo a mistake. One registry, four doors:
 | Door | Use it for |
 |---|---|
 | `zarvan <group> <verb>` | scripts, CI, humans in a terminal |
-| MCP tools (`zarvan_api`, stdio or HTTP) | Claude Desktop, Claude Code and other MCP clients |
+| MCP tools (`zarvan_tools`, stdio or HTTP) | Claude Desktop, Claude Code and other MCP clients |
 | REST `POST /v1/<group>/<verb>` | your own services |
 | JSON-RPC `POST /rpc` | batches, typed clients |
 
@@ -17,8 +17,8 @@ The full list, with every parameter, is the generated [operations reference](../
 From a checkout of the engine repo:
 
 ```bash
-cd packages/zarvan_api
-dart run bin/zarvan_api.dart --project /path/to/your/game
+cd packages/zarvan_tools
+dart run bin/zarvan_tools.dart --project /path/to/your/game
 ```
 
 That speaks MCP over stdio, which is what MCP clients launch. To use it from Claude Desktop add it to the client's MCP
@@ -29,7 +29,7 @@ server list:
   "mcpServers": {
     "game-engine": {
       "command": "dart",
-      "args": ["run", "/path/to/engine/packages/zarvan_api/bin/zarvan_api.dart", "--project", "/path/to/your/game"]
+      "args": ["run", "/path/to/engine/packages/zarvan_tools/bin/zarvan_tools.dart", "--project", "/path/to/your/game"]
     }
   }
 }
@@ -68,7 +68,7 @@ Registry-backed commands take `--json` (print the envelope), `--stdin` or `--arg
 ## 4. Over HTTP
 
 ```bash
-dart run bin/zarvan_api.dart --http --project /path/to/your/game
+dart run bin/zarvan_tools.dart --http --project /path/to/your/game
 TOKEN=$(cat /path/to/your/game/.studio/api-token)
 curl -H "Authorization: Bearer $TOKEN" -X POST localhost:7421/v1/level/list
 curl -H "Authorization: Bearer $TOKEN" localhost:7421/v1/openapi.json
@@ -76,7 +76,7 @@ curl -H "Authorization: Bearer $TOKEN" localhost:7421/v1/openapi.json
 
 The server listens on localhost by default, needs the token for everything except `GET /v1/health`, limits request and result
 sizes and rate, and logs each call (no arguments, no results) to `.studio/api-requests.jsonl`. Send an
-`Idempotency-Key` header with a write to make retries safe. Configuration can live in `zarvan_api.yaml` in the project.
+`Idempotency-Key` header with a write to make retries safe. Configuration can live in `zarvan_tools.yaml` in the project.
 
 
 ## 5. A complete sandbox-world workflow

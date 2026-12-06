@@ -17,8 +17,8 @@ function a tap uses. Those orders are subject to turn and gameplay rules. A cust
 | Requirement | Details |
 |---|---|
 | **Goal** | Write a custom `TurnAI` policy (`FocusFireAI`), wire it into `installStrategySystems`, and let `AITurnSystem` execute and end the AI's turn |
-| **Packages** | `zarvan_core`, `zarvan_flutter`, `zarvan_strategy` |
-| **Imports** | `package:zarvan_core/zarvan_core.dart`, `package:zarvan_flutter/zarvan_flutter.dart`, `package:zarvan_strategy/zarvan_strategy.dart` |
+| **Packages** | `zarvan_core`, `zarvan_flutter`, `zarvan_gameplay` |
+| **Imports** | `package:zarvan_core/zarvan_core.dart`, `package:zarvan_flutter/zarvan_flutter.dart`, `package:zarvan_gameplay/strategy.dart` |
 | **Registrations** | `registerCoreComponents(world)`, `registerFlutterComponents(world)` |
 
 ## Implementing `TurnAI`
@@ -87,7 +87,7 @@ round.
 ```dart
 import 'package:zarvan_core/zarvan_core.dart';
 import 'package:zarvan_flutter/zarvan_flutter.dart';
-import 'package:zarvan_strategy/zarvan_strategy.dart';
+import 'package:zarvan_gameplay/strategy.dart';
 
 void setupSkirmish(World world) {
   registerCoreComponents(world);
@@ -127,7 +127,7 @@ Verify `FocusFireAI` queues an `AttackOrder` targeting the weakest visible enemy
 import 'package:flutter_test/flutter_test.dart';
 import 'package:zarvan_core/zarvan_core.dart';
 import 'package:zarvan_flutter/zarvan_flutter.dart' hide Text;
-import 'package:zarvan_strategy/zarvan_strategy.dart';
+import 'package:zarvan_gameplay/strategy.dart';
 
 void main() {
   test('custom TurnAI: focus fire on the weakest visible enemy', () {
@@ -158,7 +158,7 @@ void main() {
 Run the test suite:
 
 ```bash
-cd packages/zarvan_strategy
+cd packages/zarvan_gameplay
 flutter test test/doc_examples_test.dart
 ```
 

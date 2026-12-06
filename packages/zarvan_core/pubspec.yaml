@@ -1,5 +1,5 @@
 name: zarvan_core
-description: Pure-Dart 2D game engine core (ECS, scheduler, spatial hash). No Flutter dependency.
+description: Pure-Dart ZARVAN engine foundation, component schemas, storage, and asset formats.
 version: 0.1.0
 publish_to: none
 homepage: https://github.com/arashrasoulzadeh/zarvan
@@ -9,23 +9,6 @@ environment:
   sdk: ^3.9.0
 
 dependencies:
-  # Self-referencing git dependency for the component schemas (pure Dart, no
-  # Flutter). Same pattern as zarvan_flutter's dependency on zarvan_core: see
-  # that pubspec.yaml's comment. Local monorepo development uses
-  # pubspec_overrides.yaml.
-  zarvan_schema:
-    git:
-      url: https://github.com/arashrasoulzadeh/zarvan.git
-      path: packages/zarvan_schema
-      ref: main
-  # Self-referencing upstream package for the shared db.* operation group.
-  # Keep the Git ref aligned with generated games; pubspec_overrides.yaml
-  # resolves this to the local sibling during monorepo development.
-  zarvan_database:
-    git:
-      url: https://github.com/arashrasoulzadeh/zarvan.git
-      path: packages/zarvan_database
-      ref: main
   path: ^1.9.0
   # For TmxImport (Tiled .tmx/.tsx -> TileMap) -- a standard, minimal
   # XML parser rather than hand-rolling one for a real interchange
@@ -38,6 +21,8 @@ dependencies:
   cryptography: ^2.7.0
   # For the manifest's per-item checksums (SHA-256).
   crypto: ^3.0.3
+  archive: ^4.7.1
+  yaml: ^3.1.2
 
 dev_dependencies:
   test: ^1.25.0

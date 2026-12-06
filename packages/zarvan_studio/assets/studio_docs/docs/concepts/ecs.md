@@ -48,10 +48,10 @@ abstract class System {
 
 Add one with `world.addSystem(YourSystem())`. **System phase and registration order
 matter** — a system that reads state another system produces this
-tick must run after it. `zarvan_platformer`'s `installPlatformerSystems`
+tick must run after it. `zarvan_gameplay`'s `installPlatformerSystems`
 exists specifically because getting this order right by hand is a real,
 easy-to-get-wrong problem (see its own doc comment in
-`packages/zarvan_platformer/lib/src/system_pack.dart` for the concrete
+`packages/zarvan_gameplay/lib/src/system_pack.dart` for the concrete
 bug this caused once: jump consumption running before tile-based
 grounding was resolved).
 

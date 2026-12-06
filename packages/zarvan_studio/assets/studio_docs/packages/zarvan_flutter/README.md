@@ -41,7 +41,7 @@ dependencies:
 ```
 
 (Normally you don't add this directly — `zarvan create` wires it up
-for you. See [zarvan_cli](../zarvan_cli/README.md).)
+for you. See [zarvan_tools](../zarvan_tools/README.md).)
 
 ## Quick start: `Game` + `Scene`
 
@@ -247,7 +247,7 @@ Default bindings: arrow keys → `"left"`/`"right"`/`"up"`/`"down"`,
 space → `"jump"`. Pass a custom `bindings` map to `InputController` for
 your own scheme. To let a system read input, attach the *same*
 `InputState` instance (`controller.state`) as a component on the
-player entity in `Scene.populate` (`zarvan_platformer`'s `spawnPlayer`
+player entity in `Scene.populate` (`zarvan_gameplay`'s `spawnPlayer`
 does this for you — see its README).
 
 ### Mobile touch controls

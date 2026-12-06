@@ -33,6 +33,14 @@ void main() {
           home: LevelScreen(levelPath: path, autosaveInterval: null),
         ),
       );
+      await tester.ensureVisible(find.byKey(const Key('scene-add-entity')));
+      await tester.tap(
+        find.descendant(
+          of: find.byKey(const Key('scene-add-entity')),
+          matching: find.byType(IconButton),
+        ),
+      );
+      await tester.pumpAndSettle();
 
       await tester.enterText(
         find.byKey(const Key('palette-search')),
@@ -44,19 +52,21 @@ void main() {
       final canvas = find.byKey(const Key('level-canvas'));
       await tester.tapAt(tester.getTopLeft(canvas) + const Offset(40, 30));
       await tester.pump();
+      await tester.tap(find.byKey(const Key('inspector-open-drawer')));
+      await tester.pumpAndSettle();
       await tester.ensureVisible(
         find.byKey(const Key('field-pushable.pushSpeed')),
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Selected: entity 2'), findsOneWidget);
+      expect(find.textContaining('Selected: Entity 2'), findsOneWidget);
       expect(find.byKey(const Key('component-pushable')), findsOneWidget);
       expect(find.byKey(const Key('field-pushable.pushSpeed')), findsOneWidget);
     },
   );
 
   testWidgets(
-    'zarvan_idle components are offered and templated with no studio-side code',
+    'zarvan_gameplay components are offered and templated with no studio-side code',
     (tester) async {
       final path = '${dir.path}/level.json';
       File(path).writeAsStringSync(jsonEncode(_level()));
@@ -66,6 +76,14 @@ void main() {
           home: LevelScreen(levelPath: path, autosaveInterval: null),
         ),
       );
+      await tester.ensureVisible(find.byKey(const Key('scene-add-entity')));
+      await tester.tap(
+        find.descendant(
+          of: find.byKey(const Key('scene-add-entity')),
+          matching: find.byType(IconButton),
+        ),
+      );
+      await tester.pumpAndSettle();
       await tester.enterText(
         find.byKey(const Key('palette-search')),
         'generator',
@@ -76,6 +94,8 @@ void main() {
       final canvas = find.byKey(const Key('level-canvas'));
       await tester.tapAt(tester.getTopLeft(canvas) + const Offset(40, 30));
       await tester.pump();
+      await tester.tap(find.byKey(const Key('inspector-open-drawer')));
+      await tester.pumpAndSettle();
 
       expect(find.byKey(const Key('component-generator')), findsOneWidget);
       expect(find.byKey(const Key('field-generator.id')), findsOneWidget);
@@ -91,6 +111,14 @@ void main() {
         home: LevelScreen(levelPath: path, autosaveInterval: null),
       ),
     );
+    await tester.ensureVisible(find.byKey(const Key('scene-add-entity')));
+    await tester.tap(
+      find.descendant(
+        of: find.byKey(const Key('scene-add-entity')),
+        matching: find.byType(IconButton),
+      ),
+    );
+    await tester.pumpAndSettle();
 
     await tester.enterText(find.byKey(const Key('palette-search')), 'pushable');
     await tester.pump();

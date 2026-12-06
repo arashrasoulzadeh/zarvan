@@ -20,7 +20,7 @@ dependencies:
   # local monorepo development.
   #
   # KNOWN LIMITATION: this ref must exactly match whatever ref
-  # zarvan_cli's `--ref` pins a generated project's zarvan_core/
+  # zarvan_tools's `--ref` pins a generated project's zarvan_core/
   # zarvan_flutter dependencies to, or the same "forbidden" conflict
   # reappears. Since this ref is baked into committed code (not
   # templated per-consumer), the practical rule is: `main` always works;
@@ -29,11 +29,6 @@ dependencies:
   # publishing removes this constraint entirely via normal semver.
   # Self-referencing git dependency for the component schemas (see
   # zarvan_core/pubspec.yaml).
-  zarvan_schema:
-    git:
-      url: https://github.com/arashrasoulzadeh/zarvan.git
-      path: packages/zarvan_schema
-      ref: main
   zarvan_core:
     git:
       url: https://github.com/arashrasoulzadeh/zarvan.git
@@ -48,11 +43,6 @@ dependencies:
     git:
       url: https://github.com/arashrasoulzadeh/zarvan.git
       path: packages/zarvan_rendering
-      ref: main
-  zarvan_assets:
-    git:
-      url: https://github.com/arashrasoulzadeh/zarvan.git
-      path: packages/zarvan_assets
       ref: main
   # For SaveGame: shared_preferences works identically on
   # Android/iOS/web/desktop, unlike raw File I/O (path_provider's File

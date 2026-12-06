@@ -39,7 +39,7 @@ world.addSystemFn('coin-pickup', (world, dt) {
 });
 ```
 
-See the [canonical template source](../../packages/zarvan_cli/templates/topdown_game/lib/main.dart.tmpl). This is an extract, not a standalone program.
+See the [canonical template source](../../packages/zarvan_tools/templates/topdown_game/lib/main.dart.tmpl). This is an extract, not a standalone program.
 
 ## 3. Make a change
 

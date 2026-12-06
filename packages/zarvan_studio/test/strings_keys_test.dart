@@ -6,7 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   test('every key the studio looks up exists in the English catalog', () {
     final used = <String, String>{};
-    final pattern = RegExp(r"StudioStrings\.t\(\s*'([^']+)'");
+    final pattern = RegExp(r"StudioStrings\.t\(\s*'((?![^']*\$\{)[^']+)'");
     for (final f
         in Directory('lib')
             .listSync(recursive: true)

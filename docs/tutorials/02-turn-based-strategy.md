@@ -17,7 +17,7 @@ Background reading, if you want it:
     `lib/main.dart`. This tutorial shows the same pieces so you can change them.
 
 Every code block below is executed by
-`packages/zarvan_strategy/test/doc_examples_test.dart`, so what you read is
+`packages/zarvan_gameplay/test/doc_examples_test.dart`, so what you read is
 what runs.
 
 ## What you are making

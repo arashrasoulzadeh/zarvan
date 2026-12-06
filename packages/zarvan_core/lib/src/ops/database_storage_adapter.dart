@@ -1,4 +1,4 @@
-import 'package:zarvan_database/zarvan_database.dart';
+import 'package:zarvan_core/database.dart';
 
 import '../content/key_value_store.dart';
 

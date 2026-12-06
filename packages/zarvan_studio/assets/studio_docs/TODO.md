@@ -53,7 +53,7 @@ information architecture; use that work to refine the follow-up items below.
    and texture status, brush prompts, diagnostic dialogs, and level-difference
    summaries also follow the selected language. Home actions,
    Settings selectors, level actions, and the Explorer Files/Packages selector
-   now use the shared `zarvan_ui` renderer rather than separate button styling.
+   now use the shared Studio UI rather than separate button styling.
    Settings keeps a full-width section picker on compact project windows instead
    of squeezing the preferences form beside a narrow navigation rail, and settings
    writes now recover from interrupted file replacement.
@@ -128,7 +128,7 @@ information architecture; use that work to refine the follow-up items below.
    Preview switches, Inspector booleans, Engine actions, Bootstrap decisions,
    and compact project actions now use the shared renderer. The Inspector also
    exposes editable entity names and the selected renderable's draw order.
-   Scene/Assets, canvas, Inspector, and lower-dock frames now share the `zarvan_ui`
+   Scene/Assets, canvas, Inspector, and lower-dock frames now share the Studio UI
    surface renderer; dock height and preview-tile width adapt to the project
    window so smaller windows retain more canvas and console space.
    Level Editor commands and tool bindings now use the user-configurable Settings

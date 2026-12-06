@@ -11,14 +11,14 @@ description: "ساخت یک بازی پلتفرمر واقعی و حداقلی �
 کنید؛ این آموزش فایل `lib/main.dart` را ویرایش می‌کند.
 
 تمامی قطعات کد زیر در برابر امضاهای فعلی در
-`packages/zarvan_core/lib/src/` و `packages/zarvan_platformer/lib/src/` بررسی شده‌اند.
+`packages/zarvan_core/lib/src/` و `packages/zarvan_gameplay/lib/src/` بررسی شده‌اند.
 
 ## گام ۱ — یک `Game` و یک `Scene`
 
 ```dart
 import 'package:zarvan_core/zarvan_core.dart';
 import 'package:zarvan_flutter/zarvan_flutter.dart' hide Text;
-import 'package:zarvan_platformer/zarvan_platformer.dart';
+import 'package:zarvan_gameplay/platformer.dart';
 
 class MyGame extends Game {
   final input = InputController();
@@ -147,7 +147,7 @@ dealPickupOnTouch(world, {coinId}, 'coin');
 
 به دشمن یک `Weapon` بدهید یا اجازه دهید بازیکن به آن حمله کند — بخش
 Combat در [concepts/platformer.md](../concepts/platformer.md)
-و فایل `packages/zarvan_platformer/README.md` را برای راه‌اندازی `Weapon`/`AttackSystem`
+و فایل `packages/zarvan_gameplay/README.md` را برای راه‌اندازی `Weapon`/`AttackSystem`
 ببینید؛ این بخش عمداً از این آموزش پایه حذف شده تا تمرکز آن حفظ شود،
 اما هر ابزار کمکی که نیاز دارد (`damageEntity`،
 `installProjectileDamage`) در آنجا پوشش داده شده است.

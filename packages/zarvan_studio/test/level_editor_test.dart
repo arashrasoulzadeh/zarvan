@@ -1,7 +1,7 @@
 import 'dart:convert';
 
 import 'package:zarvan_core/zarvan_core.dart';
-import 'package:zarvan_schema/zarvan_schema.dart';
+import 'package:zarvan_core/schemas.dart';
 import 'package:zarvan_studio/src/level/level_editor.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -39,7 +39,13 @@ LevelDocument _level() => LevelDocument.fromJson({
 String _snapshot(LevelDocument doc) => jsonEncode(doc.toJson());
 
 List<int> _tiles(LevelDocument doc) =>
-    ((doc.entities.first.components['tileMap']!['tiles']) as List).cast<int>();
+    ((doc.entities
+                .firstWhere(
+                  (entity) => entity.components.containsKey('tileMap'),
+                )
+                .components['tileMap']!['tiles'])
+            as List)
+        .cast<int>();
 
 void main() {
   _paletteTests();
@@ -100,7 +106,7 @@ void main() {
 
       editor.dragEnd(const Offset(60, 40));
       expect(player.components['position'], {'x': 60.0, 'y': 40.0});
-      expect(editor.history.undoLabel, 'Move player');
+      expect(editor.history.undoLabel, 'Move entity');
     });
 
     test('moving and then undoing restores the original position', () {

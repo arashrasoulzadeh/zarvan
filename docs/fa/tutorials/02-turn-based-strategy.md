@@ -22,7 +22,7 @@ description: "ساخت یک میدان نبرد ۸×۸ نوبتی با دو ار
     `lib/main.dart`. این آموزش همان اجزا را نشان می‌دهد تا بتوانید آن‌ها را تغییر دهید.
 
 هر بلوک کد زیر توسط
-`packages/zarvan_strategy/test/doc_examples_test.dart` اجرا می‌شود، بنابراین آنچه می‌خوانید
+`packages/zarvan_gameplay/test/doc_examples_test.dart` اجرا می‌شود، بنابراین آنچه می‌خوانید
 همان چیزی است که اجرا می‌شود.
 
 ## آنچه می‌سازید

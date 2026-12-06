@@ -22,7 +22,7 @@ await ads.initialize();
 
 // Grant the reward exactly when this returns true.
 if (ads.isRewardedReady && await ads.showRewarded()) {
-  session.doubleOffline(summary); // zarvan_idle
+  session.doubleOffline(summary); // zarvan_gameplay
 }
 
 ads.pacing.recordMoment();      // a level finished

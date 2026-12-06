@@ -5,7 +5,7 @@ description: "نحوهٔ پیاده‌سازی Behavior سفارشی، نگهد�
 
 # دستورالعمل: تعریف یک `Behavior` سفارشی
 
-رفتارهای آمادهٔ `PatrolBehavior`، `FollowBehavior`، `AvoidanceBehavior` و `PathFollowBehavior` (در بستهٔ `zarvan_platformer`) موارد رایج را پوشش می‌دهند؛ برای هر چیز دیگر — باس‌فایتی با فازهای حمله، یک NPC متصل به LLM، یا بازیگری در یک کات‌سین اسکریپت‌شده — مستقیماً `Behavior` را پیاده‌سازی کنید. برای آشنایی کامل با مدل سندباکسی که این ساختار در آن جای می‌گیرد،
+رفتارهای آمادهٔ `PatrolBehavior`، `FollowBehavior`، `AvoidanceBehavior` و `PathFollowBehavior` (در بستهٔ `zarvan_gameplay`) موارد رایج را پوشش می‌دهند؛ برای هر چیز دیگر — باس‌فایتی با فازهای حمله، یک NPC متصل به LLM، یا بازیگری در یک کات‌سین اسکریپت‌شده — مستقیماً `Behavior` را پیاده‌سازی کنید. برای آشنایی کامل با مدل سندباکسی که این ساختار در آن جای می‌گیرد،
 [concepts/agent-api.md](../concepts/agent-api.md) را ببینید.
 
 ## یک رفتار سادهٔ «فرار هنگام کم‌بودن جان»

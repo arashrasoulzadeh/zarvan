@@ -7,7 +7,7 @@
 /// `PushableSystem` only ever decides "is this being pushed, and which
 /// way," writing that to `Velocity.x`. For a pushable that should stop
 /// at a wall instead of being shoved through it, also give the entity a
-/// `PlatformerController` (+ typically `Gravity`) from `zarvan_platformer`
+/// `PlatformerController` (+ typically `Gravity`) from `zarvan_gameplay`
 /// and register it with `installPlatformerSystems`/`TileCollisionSystem`
 /// like any other physics entity — wall-blocking then comes for free
 /// from systems that already exist, rather than `PushableSystem`

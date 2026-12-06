@@ -16,7 +16,7 @@ Git لازم است چون پروژه‌ها از طریق وابستگی git ب
 ```bash
 dart pub global activate --source git \
   https://github.com/arashrasoulzadeh/zarvan.git \
-  --git-path packages/zarvan_cli
+  --git-path packages/zarvan_tools
 ```
 
 اگر هشدار PATH دیدید، `~/.pub-cache/bin` را به `PATH` اضافه کنید.

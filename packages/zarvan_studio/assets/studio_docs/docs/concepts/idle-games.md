@@ -3,12 +3,12 @@
 The idle / incremental genre layer is **shipped**: create a game with
 `zarvan create my_game --template idle_game`, edit `assets/idle_game.json`,
 and tune pacing with `zarvan idle simulate` / `idle validate`. Genre UI and
-session code live in `zarvan_idle`; numbers, offline catch-up, economy rules and
+session code live in `zarvan_gameplay`; numbers, offline catch-up, economy rules and
 the balance simulator live in `zarvan_core` (`zarvan_core_idle.dart`) so CLI and
 agents can use them without Flutter.
 
 Samples are executed by `packages/zarvan_core/test/doc_examples_idle_test.dart` and
-`packages/zarvan_idle/test/doc_examples_test.dart`. Remaining idle work (device bench,
+`packages/zarvan_gameplay/test/doc_examples_test.dart`. Remaining idle work (device bench,
 cloud-save walkthrough, localisation, research UI, …) lives under Idle polish in
 [`TODO.md`](https://github.com/arashrasoulzadeh/zarvan/blob/main/TODO.md).
 
@@ -140,7 +140,7 @@ grants nothing. `OfflineProgress.untilCap` tells you when the cap will be reache
 
 ## Describing a whole game as data
 
-`zarvan_idle` loads an idle game from one JSON file: resources, **generators** (things you buy copies of that
+`zarvan_gameplay` loads an idle game from one JSON file: resources, **generators** (things you buy copies of that
 make resources every second), **upgrades** (one-time multipliers), **achievements** and a **prestige** rule.
 
 ```json
@@ -167,7 +167,7 @@ buyGenerator(world, game.wallet, cursor, count: null);     // as many as afforda
 
 `validateIdleDefinition(json)` returns the problems without throwing, each with its path
 (`generators[1].cost.growth must be a number >= 1`), so an editor or an agent can fix them all at once. The full
-example is `packages/zarvan_idle/example/cookie_clicker.json`.
+example is `packages/zarvan_gameplay/example/cookie_clicker.json`.
 
 - **Cost curves:** `geometric` (`base * growth^owned`, growth 1.07-1.15 is typical) and `linear`. Buying ×10 or
   "max" uses closed forms, so a budget of 1e200 is answered instantly.
@@ -312,7 +312,7 @@ The engine makes a deliberate, simple choice: **a single-player idle game trusts
 
 ## Wave combat (portrait auto-fighter)
 
-`zarvan_idle` also carries the genre's combat layer, which sits on `zarvan_platformer` and needs no Flutter code in
+`zarvan_gameplay` also carries the genre's combat layer, which sits on `zarvan_gameplay` and needs no Flutter code in
 the game. `WaveCombatGame.load(levelAsset: ..., combat: ...)` builds the whole game (engine config + level JSON, letterboxed
 and scaled to the window), so a game's `main` is `runGame(await WaveCombatGame.load(...))`. Its scene,
 `WaveCombatScene(level: ..., config: ...)`, is a whole portrait run: the hero walks (scenery scrolling in
@@ -396,7 +396,7 @@ zarvan idle simulate path/to/bakery/assets/idle_game.json --days 3 --prestige-at
 
 From an engine checkout you can also run
 `dart run tool/simulate.dart example/cookie_clicker.json --days 3 --prestige-at 1.0` inside
-`packages/zarvan_idle`. Use it to check that the early game is not a wall and that prestige pays at a sensible
+`packages/zarvan_gameplay`. Use it to check that the early game is not a wall and that prestige pays at a sensible
 time; it is a fair baseline, not an optimal player.
 
 

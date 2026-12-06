@@ -34,22 +34,22 @@ import '../ui/button.dart';
 import '../ui/button_hit_box.dart';
 import '../ui/room_exit.dart';
 import '../ui/trigger_zone.dart';
-import 'package:zarvan_schema/zarvan_schema.dart';
+import 'package:zarvan_core/schemas.dart';
 import 'spawner.dart';
 
 /// Registers the engine's built-in components on [world]. Games/agents
 /// register their own additional component types the same way via
 /// `world.components.register<T>(...)`.
 ///
-/// `TileMap` lives here (not `zarvan_platformer`) even though it was
+/// `TileMap` lives here (not `zarvan_gameplay`) even though it was
 /// briefly moved there — it's genre-general (RPGs, puzzle games, etc.
 /// all use tile grids too, and `zarvan_flutter`'s renderer needs the
 /// type to draw tiles at all); only the *platformer collision logic*
 /// against it (`TileCollisionSystem`, which cares about
 /// `PlatformerController.grounded`) is platformer-specific and lives in
-/// `zarvan_platformer`. Moving the data type there too would have made
-/// `zarvan_flutter` depend on `zarvan_platformer` to render it, which
-/// is circular since `zarvan_platformer` depends on `zarvan_flutter`
+/// `zarvan_gameplay`. Moving the data type there too would have made
+/// `zarvan_flutter` depend on `zarvan_gameplay` to render it, which
+/// is circular since `zarvan_gameplay` depends on `zarvan_flutter`
 /// for sprites/animation — caught by `flutter test` immediately
 /// failing to compile across all three packages.
 void registerCoreComponents(World world) {

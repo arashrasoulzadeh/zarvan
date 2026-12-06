@@ -12,7 +12,7 @@ A level is a JSON file of entities, each with components. In this walkthrough
 you make a small one: a ground made of tiles, one step to jump onto, and a
 player standing on it. You do it twice, once in the studio and once with the
 command line; both produce the same file, and every CLI command below is
-verified by `packages/zarvan_cli/test/first_level_tutorial_test.dart`.
+verified by `packages/zarvan_tools/test/first_level_tutorial_test.dart`.
 </div>
 
 ## Prerequisites
@@ -139,7 +139,7 @@ zarvan lint assets/levels/level1.json --playable --render preview.png
 
 | Command | Checks / Outputs | Exit code |
 |---|---|---|
-| `zarvan studio validate .` | Validates all `assets/levels/*.json` files against `zarvan_schema` component schemas. | `0` if 0 errors (or `--strict` with 0 warnings) |
+| `zarvan studio validate .` | Validates all `assets/levels/*.json` files against `zarvan_core/schemas.dart` component schemas. | `0` if 0 errors (or `--strict` with 0 warnings) |
 | `zarvan lint <file>` | Checks JSON syntax, component schemas, and loadability (`Level.validate`). | `0` when loadable and valid |
 | `zarvan lint <file> --playable` | Adds a conservative walk/fall/jump reachability check from the `player`/`spawn` entity over the `TileMap`. | `1` if any positioned entity is unreachable |
 | `zarvan lint <file> --render <png>` | Rasterizes the `TileMap` and entity markers to a PNG image without running Flutter. | `0` on valid render |

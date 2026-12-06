@@ -8,12 +8,12 @@ description: "لایهٔ سبک بازی‌های Idle و افزایشی در م
 لایهٔ سبک Idle / افزایشی **منتشر شده است**: یک بازی را با
 `zarvan create my_game --template idle_game` بسازید، `assets/idle_game.json` را ویرایش کنید،
 و ریتم پیشرفت آن را با `zarvan idle simulate` / `idle validate` تنظیم کنید. کد رابط کاربری سبک و
-کد نشست (Session) در `zarvan_idle` قرار دارد؛ اعداد، محاسبهٔ جبران آفلاین، قوانین اقتصاد و
+کد نشست (Session) در `zarvan_gameplay` قرار دارد؛ اعداد، محاسبهٔ جبران آفلاین، قوانین اقتصاد و
 شبیه‌ساز تعادل در `zarvan_core` (`zarvan_core_idle.dart`) قرار دارند تا خط فرمان (CLI) و
 عامل‌ها بتوانند بدون Flutter از آن‌ها استفاده کنند.
 
 نمونه‌ها توسط `packages/zarvan_core/test/doc_examples_idle_test.dart` و
-`packages/zarvan_idle/test/doc_examples_test.dart` اجرا می‌شوند. کارهای باقی‌ماندهٔ بخش Idle (محک‌زنی روی دستگاه،
+`packages/zarvan_gameplay/test/doc_examples_test.dart` اجرا می‌شوند. کارهای باقی‌ماندهٔ بخش Idle (محک‌زنی روی دستگاه،
 راهنمای کامل ذخیرهٔ ابری، بومی‌سازی، رابط کاربری پژوهش و …) در بخش Idle polish درون
 [`TODO.md`](https://github.com/arashrasoulzadeh/zarvan/blob/main/TODO.md) قرار دارند.
 
@@ -144,7 +144,7 @@ summary.credit.capped;        // true اگر غیبت به سقف تعیین‌�
 
 ## توصیف یک بازی کامل به‌صورت داده {#describing-a-whole-game-as-data}
 
-`zarvan_idle` یک بازی Idle را از روی یک فایل JSON بارگذاری می‌کند: منابع، **تولیدکننده‌ها (Generators)** (چیزهایی که نسخه‌هایی از آن‌ها می‌خرید تا
+`zarvan_gameplay` یک بازی Idle را از روی یک فایل JSON بارگذاری می‌کند: منابع، **تولیدکننده‌ها (Generators)** (چیزهایی که نسخه‌هایی از آن‌ها می‌خرید تا
 هر ثانیه منابع بسازند)، **ارتقاها (Upgrades)** (ضرایب یک‌باره)، **دستاوردها (Achievements)** و یک قانون **پرستیژ (Prestige)**.
 
 ```json
@@ -171,7 +171,7 @@ buyGenerator(world, game.wallet, cursor, count: null);     // به بیشتری�
 
 `validateIdleDefinition(json)` مشکل‌ها را بدون پرتاب استثنا برمی‌گرداند که هرکدام مسیر خود را دارند
 (`generators[1].cost.growth must be a number >= 1`) تا یک ویرایشگر یا عامل بتواند همهٔ آن‌ها را یک‌جا اصلاح کند. نمونهٔ کامل
-در `packages/zarvan_idle/example/cookie_clicker.json` قرار دارد.
+در `packages/zarvan_gameplay/example/cookie_clicker.json` قرار دارد.
 
 - **منحنی‌های هزینه:** `geometric` (`base * growth^owned`، رشد ۱.۰۷ تا ۱.۱۵ معمول است) و `linear`. خرید ×۱۰ یا
   «حداکثر (max)» از فرمول‌های بسته استفاده می‌کند؛ بنابراین بودجهٔ `1e200` به‌صورت آنی محاسبه می‌شود.
@@ -312,7 +312,7 @@ Game Center / Play Games: APIهای ذخیرهٔ ابری باینری آن‌ه
 
 ## نبرد موجی (نبرد خودکار عمودی) {#wave-combat-portrait-auto-fighter}
 
-`zarvan_idle` لایهٔ نبرد این سبک را نیز در بر دارد که بر پایهٔ `zarvan_platformer` قرار می‌گیرد و در بازی به هیچ کد Flutter نیاز ندارد.
+`zarvan_gameplay` لایهٔ نبرد این سبک را نیز در بر دارد که بر پایهٔ `zarvan_gameplay` قرار می‌گیرد و در بازی به هیچ کد Flutter نیاز ندارد.
 `WaveCombatGame.load(levelAsset: ..., combat: ...)` کل بازی را می‌سازد (پیکربندی موتور + JSON مرحله، همراه با letterbox
 و مقیاس‌پذیری متناسب با پنجره)؛ بنابراین `main` یک بازی تنها `runGame(await WaveCombatGame.load(...))` است. صحنهٔ آن،
 `WaveCombatScene(level: ..., config: ...)`، یک اجرای کامل عمودی است: قهرمان راه می‌رود (پس‌زمینه با اختلاف منظر اسکرول می‌شود)،
@@ -391,7 +391,7 @@ zarvan idle simulate path/to/bakery/assets/idle_game.json --days 3 --prestige-at
 ```
 
 از درون مخزن موتور نیز می‌توانید این دستور را در
-`packages/zarvan_idle` اجرا کنید:
+`packages/zarvan_gameplay` اجرا کنید:
 `dart run tool/simulate.dart example/cookie_clicker.json --days 3 --prestige-at 1.0`. از آن برای بررسی این موضوع استفاده کنید که آغاز بازی به دیوار نخورد و پرستیژ در زمان معقولی
 به‌صرفه باشد؛ این شبیه‌ساز یک خط پایهٔ منصفانه است، نه یک بازیکن بهینه.
 

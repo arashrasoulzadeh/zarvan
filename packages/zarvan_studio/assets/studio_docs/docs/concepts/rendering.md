@@ -146,7 +146,7 @@ filled rectangle meter — health/stamina/boss bars) are drawn fresh
 every frame from their component data — "doesn't hide how it works"
 primitives, same philosophy as `Sprite`. Neither updates its own
 `value`/`text` — sync them yourself each tick from wherever the real
-number lives (e.g. `zarvan_platformer`'s `Health` via
+number lives (e.g. `zarvan_gameplay`'s `Health` via
 `HealthHudSystem`/`HealthHudLink`, see
 [platformer.md](platformer.md)).
 
@@ -224,7 +224,7 @@ ignoring system insets) and needs no zoom maths of its own. Fullscreen/immersive
 
 `AnimationClip`/`AnimationState` + `AnimationSystem` drive sprite-frame
 playback from component data; `AnimationTransitionSystem` crossfades
-between clips. `zarvan_platformer`'s `MovementAnimationSet`/
+between clips. `zarvan_gameplay`'s `MovementAnimationSet`/
 `JumpAnimationSet` (see [platformer.md](platformer.md)) are the
 platformer-specific layer that decides *which* clip should be playing
 from movement state — this package only plays whatever clip it's told.

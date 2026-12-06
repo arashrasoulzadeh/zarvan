@@ -81,7 +81,7 @@ if (events != null) {
 
 This keeps `AnimationSystem` genre-general (it doesn't know what
 "sfx" or "hitbox_on" *mean* — it just emits a typed event) and lets
-`zarvan_platformer`/`zarvan_flutter`/game code subscribe:
+`zarvan_gameplay`/`zarvan_flutter`/game code subscribe:
 
 - A **new, small `zarvan_flutter` system** (e.g. `AnimationSfxSystem`)
   subscribes to `AnimationFrameEvent` where `type == 'sfx'` and calls
@@ -89,7 +89,7 @@ This keeps `AnimationSystem` genre-general (it doesn't know what
   the entity's `Position`, mirroring `playPositionalSound`). This
   finally makes "sfx and their play times on frame index" (your
   phrase) a data-driven feature instead of scene code.
-- `zarvan_platformer`'s combat code subscribes to `hitbox_on`/
+- `zarvan_gameplay`'s combat code subscribes to `hitbox_on`/
   `hitbox_off` to gate `AttackSystem`'s existing melee-range check
   instead of the current fixed `meleeDurationSeconds` window —
   this is a genuine improvement (frame-accurate hit windows instead

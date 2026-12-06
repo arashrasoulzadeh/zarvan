@@ -1,4 +1,4 @@
-# zarvan_api
+# zarvan_tools
 
 An MCP server and an HTTP / JSON-RPC API for the engine. Every operation (every studio command, engine function and project
 function) is declared once in a registry in `zarvan_core`. Operations are available via CLI, MCP, REST and JSON-RPC. The three Flutter-dependent operations are delegated by the API to the configured `zarvan` CLI child process. The full specification is [engine_mcp.md](../../engine_mcp.md).
@@ -8,13 +8,13 @@ function) is declared once in a registry in `zarvan_core`. Operations are availa
 MCP over stdio (what Claude Desktop, Claude Code and other MCP clients launch):
 
 ```bash
-dart run bin/zarvan_api.dart --project /path/to/game
+dart run bin/zarvan_tools.dart --project /path/to/game
 ```
 
 REST, JSON-RPC and MCP over HTTP on one localhost port:
 
 ```bash
-dart run bin/zarvan_api.dart --http --project /path/to/game   # token in <project>/.studio/api-token
+dart run bin/zarvan_tools.dart --http --project /path/to/game   # token in <project>/.studio/api-token
 curl -H "Authorization: Bearer $(cat /path/to/game/.studio/api-token)" -X POST localhost:7421/v1/level/list
 ```
 
@@ -37,7 +37,7 @@ Flags: `--read-only`, `--allow <glob>`, `--deny <glob>`, `--underscore-tool-name
   Operation failures are `isError` MCP results; the `error.code` is stable (`not_found`, `validation_failed`, `read_only`, ...).
 - Operations that need the Flutter SDK (`release.build`, `project.create`, `project.upgrade`) run through the installed
   `zarvan` CLI child process. The API server defaults to `zarvan` on `PATH`; configure another executable with
-  `--cli-executable /path/to/zarvan` or `cliExecutable` in `zarvan_api.yaml`.
+  `--cli-executable /path/to/zarvan` or `cliExecutable` in `zarvan_tools.yaml`.
 - These process operations return a command preview unless called with `apply:true`. Applied commands return their
   exit code and captured output; their file changes are outside the API undo journal. Release signing passwords are
   passed to the child process through `ZARVAN_KEYSTORE_PASSWORD` and `ZARVAN_KEY_PASSWORD` environment variables.

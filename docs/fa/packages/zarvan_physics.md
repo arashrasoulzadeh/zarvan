@@ -1,6 +1,6 @@
 # zarvan_physics
 
-**محیط اجرا:** Dart خالص و بدون Flutter · **مخاطب:** توسعه‌دهندگان و بازی‌سازها · **وابستگی‌ها:** `zarvan_core` و `zarvan_schema`
+**محیط اجرا:** Dart خالص و بدون Flutter · **مخاطب:** توسعه‌دهندگان و بازی‌سازها · **وابستگی‌ها:** `zarvan_core` و `zarvan_core/schemas.dart`
 
 بستهٔ `zarvan_physics` رفتارهای عمومی و قطعی فیزیک دوبعدی را نگه می‌دارد.
 `zarvan_core` همچنان ECS و داده‌های مشترک جهان (`Position`، `Velocity`،
@@ -65,7 +65,7 @@ world.addSystem(AISystem(behaviors, lineOfSight: tileLineOfSight));
 - `TileMap` و تبدیل سند TMX در core می‌مانند؛ حرکت، حل برخورد، پرتوپیمایی و
   مسیریابی عمومی در این بسته‌اند.
 - سیاست پلتفرمر مانند تنظیم گرانش، پرش، نردبان و کنترل شخصیت در
-  `zarvan_platformer` می‌ماند.
+  `zarvan_gameplay` می‌ماند.
 
 ## پیوندها
 

@@ -948,7 +948,7 @@ signatures to reuse, ready-to-paste skeletons for the new code, and the reposito
 | Save codes | `SaveCodec.export/import`, `SaveMigrator` (`content/save_codec.dart`) | |
 | Idle | everything via `package:zarvan_core/zarvan_core_idle.dart` (`validateIdleDefinition`, `loadIdleDefinition`, `simulateIdle`, `describeSimulation`, `bestPurchase`, `computeIncome`, ...) | |
 | Numbers | `BigNumber`, `formatBigNumber(value,{style,decimals,decimalSeparator,groupSeparator})` | |
-| Schemas | `allComponentSchemas` (`Map<String, ComponentSchema>`), `ComponentSchema(name, fields)` `.template` (default JSON), `FieldSchema(name,type,{min,max,options,defaultValue,required,optional})`, `FieldType {int,double,bool,string,enumeration,vector2,list,object}` (package `zarvan_schema`, re-exported through core; **import `package:zarvan_schema/zarvan_schema.dart` explicitly** as the CLI does) | |
+| Schemas | `allComponentSchemas` (`Map<String, ComponentSchema>`), `ComponentSchema(name, fields)` `.template` (default JSON), `FieldSchema(name,type,{min,max,options,defaultValue,required,optional})`, `FieldType {int,double,bool,string,enumeration,vector2,list,object}` (package `zarvan_schema`, re-exported through core; **import `package:zarvan_core/schemas.dart` explicitly** as the CLI does) | |
 | World | `World(width:, height:)`, `registerCoreComponents(world)`, `WorldSnapshot.capture/.toJson/.fromJson/.restoreInto`, `world.applyPatch`, `world.toJson()`, `world.components.register`, `world.componentsOf<T>()`, `world.step(dt)`, `world.events.on/emit/flush` | for `world.*` ops |
 | Graphs | `Graph`, `GraphNode`, `GraphEdge`, `GraphType {dialogue, behaviorTree, stateMachine}` (`.registry`), `NodeKind`, `GraphPort`, `PortType`, `validateGraph(graph,{registry})`, `GraphIssue`, `compile*` (`graph/*.dart`) | |
 | Turn/strategy | `OrderSystem`, `TurnSystem`, `startTurnBasedGame`, `submitOrder`, `HostSession` etc. (`turn/*`, `net/*`) | |
@@ -1184,7 +1184,7 @@ signatures to reuse, ready-to-paste skeletons for the new code, and the reposito
 | Save codes | `SaveCodec.export/import`, `SaveMigrator` (`content/save_codec.dart`) | |
 | Idle | everything via `package:zarvan_core/zarvan_core_idle.dart` (`validateIdleDefinition`, `loadIdleDefinition`, `simulateIdle`, `describeSimulation`, `bestPurchase`, `computeIncome`, ...) | |
 | Numbers | `BigNumber`, `formatBigNumber(value,{style,decimals,decimalSeparator,groupSeparator})` | |
-| Schemas | `allComponentSchemas` (`Map<String, ComponentSchema>`), `ComponentSchema(name, fields)` `.template` (default JSON), `FieldSchema(name,type,{min,max,options,defaultValue,required,optional})`, `FieldType {int,double,bool,string,enumeration,vector2,list,object}` (package `zarvan_schema`, re-exported through core; **import `package:zarvan_schema/zarvan_schema.dart` explicitly** as the CLI does) | |
+| Schemas | `allComponentSchemas` (`Map<String, ComponentSchema>`), `ComponentSchema(name, fields)` `.template` (default JSON), `FieldSchema(name,type,{min,max,options,defaultValue,required,optional})`, `FieldType {int,double,bool,string,enumeration,vector2,list,object}` (package `zarvan_schema`, re-exported through core; **import `package:zarvan_core/schemas.dart` explicitly** as the CLI does) | |
 | World | `World(width:, height:)`, `registerCoreComponents(world)`, `WorldSnapshot.capture/.toJson/.fromJson/.restoreInto`, `world.applyPatch`, `world.toJson()`, `world.components.register`, `world.componentsOf<T>()`, `world.step(dt)`, `world.events.on/emit/flush` | for `world.*` ops |
 | Graphs | `Graph`, `GraphNode`, `GraphEdge`, `GraphType {dialogue, behaviorTree, stateMachine}` (`.registry`), `NodeKind`, `GraphPort`, `PortType`, `validateGraph(graph,{registry})`, `GraphIssue`, `compile*` (`graph/*.dart`) | |
 | Turn/strategy | `OrderSystem`, `TurnSystem`, `startTurnBasedGame`, `submitOrder`, `HostSession` etc. (`turn/*`, `net/*`) | |
@@ -1527,7 +1527,7 @@ assets/levels/empty.json          # {"entities": []}
 assets/prefabs/                   # empty
 graphs/graph1.json                # tiny dialogue graph (say -> end)
 lib/main.dart                     # class Hero {}
-assets/idle_game.json             # copy of packages/zarvan_idle/example/cookie_clicker.json
+assets/idle_game.json             # copy of packages/zarvan_gameplay/example/cookie_clicker.json
 ```
 
 Helper `Future<OpContext> scratchContext({bool readOnly = false, FakeClock? clock})` copies the fixture into `Directory.systemTemp`, returns a

@@ -190,7 +190,7 @@ dart test test/doc_examples_pickups_test.dart
 
 !!! tip "وقتی به ذخیره/بارگذاری، Prefab یا انبار پلتفرمر نیاز دارید"
     - **موج‌هایی که در ذخیره و بارگذاری حفظ شوند:** متد `world.sequence` شامل closureهای Dart است و در زمان اجرا می‌ماند، بنابراین درون `world.toJson()` ذخیره نمی‌شود. برای موج‌های داده‌محور که در میانهٔ زمان‌بندی ذخیره و بازیابی شوند، از مؤلفهٔ `Spawner` (`SpawnWave`) همراه با `SpawnerSystem` استفاده کنید.
-    - **جمع‌آوری آیتم‌ها در پلتفرمر:** اگر از `zarvan_platformer` استفاده می‌کنید، توابع `dealPickupOnTouch(world, {coinId}, 'coin')` و `collectItem(world, player, 'coin')` مستقیماً با `Inventory` و `ItemCollectedEvent` یکپارچه هستند.
+    - **جمع‌آوری آیتم‌ها در پلتفرمر:** اگر از `zarvan_gameplay` استفاده می‌کنید، توابع `dealPickupOnTouch(world, {coinId}, 'coin')` و `collectItem(world, player, 'coin')` مستقیماً با `Inventory` و `ItemCollectedEvent` یکپارچه هستند.
     - **تعداد زیاد موجودیت‌ها:** `world.findNear` روی مؤلفه‌های `Position` یک پیمایش خطی انجام می‌دهد؛ برای صدها موجودیت برخوردکننده در هر فریم، اجازه دهید `CollisionSystem` (با `SpatialHash`) رویداد `CollisionEvent` تولید کند و با `world.onCollisionWithAny` به آن مشترک شوید.
 
 ## دستورالعمل‌ها و آموزش‌های مرتبط

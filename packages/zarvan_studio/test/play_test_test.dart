@@ -164,14 +164,12 @@ void main() {
             ),
           ),
         );
-        await tester.tap(find.byKey(const Key('playtest')));
+        await tester.ensureVisible(find.byKey(const Key('dock-run-preview')));
+        await tester.tap(find.byKey(const Key('dock-run-preview')));
         await tester.pump();
 
         expect(find.byKey(const Key('preview-canvas')), findsOneWidget);
-        final switcher = tester.widget<SegmentedButton<bool>>(
-          find.byKey(const Key('mode-switch')),
-        );
-        expect(switcher.selected, {true});
+        expect(find.byKey(const Key('dock-tab-preview')), findsOneWidget);
       },
     );
 
@@ -185,13 +183,19 @@ void main() {
           home: LevelScreen(levelPath: path, autosaveInterval: null),
         ),
       );
-      await tester.tap(find.byKey(const Key('playtest')));
+      await tester.ensureVisible(find.byKey(const Key('dock-run-preview')));
+      await tester.tap(find.byKey(const Key('dock-run-preview')));
       await tester.pump();
-      await tester.tap(find.text('Edit'));
+      await tester.tap(
+        find.descendant(
+          of: find.byKey(const Key('dock-tab-console')),
+          matching: find.byType(IconButton),
+        ),
+      );
       await tester.pump();
 
       expect(find.byKey(const Key('level-canvas')), findsOneWidget);
-      expect(find.byKey(const Key('preview-canvas')), findsNothing);
+      expect(find.byKey(const Key('preview-canvas')), findsOneWidget);
     });
   });
 
@@ -349,20 +353,28 @@ void main() {
         );
         await open(tester, path, pt, projectRoot: root.path);
 
+        await tester.ensureVisible(find.byKey(const Key('level-more-actions')));
+        await tester.tap(find.byKey(const Key('level-more-actions')));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
         await tester.tap(find.byKey(const Key('game-device')));
         await tester.runAsync(
           () => Future<void>.delayed(const Duration(milliseconds: 50)),
         );
-        await tester.pumpAndSettle();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
         await tester.tap(find.byKey(const Key('device-chrome')));
-        await tester.pumpAndSettle();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
         expect(pt.device, 'chrome');
 
+        await tester.ensureVisible(find.byKey(const Key('run-game')));
         await tester.tap(find.byKey(const Key('run-game')));
         await tester.runAsync(
           () => Future<void>.delayed(const Duration(milliseconds: 100)),
         );
         await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
         expect(find.byKey(const Key('stop-game')), findsOneWidget);
         expect(find.byKey(const Key('run-game')), findsNothing);
 
@@ -401,6 +413,7 @@ void main() {
       );
       await open(tester, path, broken, projectRoot: root.path);
 
+      await tester.ensureVisible(find.byKey(const Key('run-game')));
       await tester.tap(find.byKey(const Key('run-game')));
       await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 100)),
@@ -408,7 +421,7 @@ void main() {
       await tester.pump();
 
       expect(find.byKey(const Key('run-game-failed')), findsOneWidget);
-      expect(find.textContaining('not found'), findsOneWidget);
+      expect(find.textContaining('not found').first, findsOneWidget);
     });
 
     testWidgets('a level outside any project has no Run game button', (

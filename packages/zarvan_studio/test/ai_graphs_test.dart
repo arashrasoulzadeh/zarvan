@@ -380,10 +380,11 @@ void main() {
             ),
           ),
         );
-        await tester.tap(find.byKey(const Key('project-new-graph')));
-        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('project-new-menu')));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
         await tester.tap(find.byKey(const Key('new-graph-behaviorTree')));
-        await tester.pumpAndSettle();
+        await tester.pump();
 
         expect(find.byType(GraphCanvasScreen), findsOneWidget);
         expect(find.byKey(const Key('graph-export')), findsOneWidget);

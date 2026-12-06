@@ -11,7 +11,7 @@ import 'studio_tool_paths.dart';
 const zarvanCliInstallCommand =
     'dart pub global activate --source git '
     'https://github.com/arashrasoulzadeh/zarvan.git '
-    '--git-path packages/zarvan_cli';
+    '--git-path packages/zarvan_tools';
 
 /// Result from invoking the engine CLI's project generator.
 class CreateProjectResult {

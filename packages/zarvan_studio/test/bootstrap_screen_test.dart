@@ -38,7 +38,10 @@ void main() {
       expect(find.textContaining('New · 2.0 KB'), findsOneWidget);
       expect(find.textContaining('New · 1 B'), findsOneWidget);
       final install = tester.widget<FilledButton>(
-        find.byKey(const Key('bootstrap-install')),
+        find.descendant(
+          of: find.byKey(const Key('bootstrap-install')),
+          matching: find.byType(FilledButton),
+        ),
       );
       expect(install.onPressed, isNull, reason: 'nothing accepted yet');
       expect(r.server.downloads, isEmpty);
@@ -200,7 +203,7 @@ void main() {
       await tester.tap(find.byKey(const Key('open-updates')));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('updates-not-configured')), findsOneWidget);
-      expect(find.textContaining('publicKey'), findsOneWidget);
+      expect(find.textContaining('public key'), findsOneWidget);
     },
   );
 

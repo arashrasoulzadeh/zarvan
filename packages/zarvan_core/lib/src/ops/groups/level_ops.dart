@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import 'package:zarvan_schema/zarvan_schema.dart';
+import 'package:zarvan_core/schemas.dart';
 
 import '../../content/level_diff.dart';
 import '../../content/level_document.dart';

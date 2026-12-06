@@ -8,8 +8,8 @@ import 'world.dart';
 /// Ready-made groups of systems, added in a verified order with one call.
 ///
 /// Genre-specific presets already exist where the genre's code lives:
-/// `installPlatformerSystems` (zarvan_platformer) and `installStrategySystems`
-/// (zarvan_strategy); their orders are pinned by golden tests. Core cannot
+/// `installPlatformerSystems` (zarvan_gameplay) and `installStrategySystems`
+/// (zarvan_gameplay); their orders are pinned by golden tests. Core cannot
 /// depend on them, so this class covers only what is genre-general.
 abstract final class SystemPresets {
   /// Adds engine-level systems: timers, optional AI and generic tweens.

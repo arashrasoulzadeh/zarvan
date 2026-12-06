@@ -1,7 +1,7 @@
 # ZARVAN Database Editor
 
 ZARVAN DB Editor is a desktop GUI for the JSON document snapshots used by
-[`zarvan_database`](../packages/zarvan_database.md), including the quiz content
+[`zarvan_core/database.dart`](../core/database.md), including the quiz content
 JSON format (`schemaVersion`, `categories`, and `questions`). It is a tool available from the ZARVAN Studio workspace.
 
 ## Features

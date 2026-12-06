@@ -1,13 +1,13 @@
 ---
-title: گیم‌پلی پلتفرمر (zarvan_platformer)
+title: گیم‌پلی پلتفرمر (zarvan_gameplay)
 description: منطق گیم‌پلی سبک پلتفرمر روی zarvan_core و zarvan_flutter شامل گرانش، پرش، برخورد کاشی و سکو، هوش مصنوعی، مبارزه، نقاط چک‌پوینت و HUD.
 ---
 
-# گیم‌پلی پلتفرمر (`zarvan_platformer`)
+# گیم‌پلی پلتفرمر (`zarvan_gameplay`)
 
 منطق گیم‌پلی مختص این سبک که بر پایهٔ `zarvan_core` و `zarvan_flutter` ساخته شده است:
 گرانش، پرش، برخورد با کاشی/سکو، هوش مصنوعی گشت‌زنی و تعقیب، مبارزه،
-سلامت/بازآفرینی (respawn)، موجودی (inventory)، اتصال HUD و انیمیشن مبتنی بر حرکت. این بخش به‌عمد بیرون از `zarvan_core` نگه داشته شده است — یک بازی دوبعدی غیرپلتفرمر (نمای بالا به پایین یا پازل) نباید مجبور باشد به مفاهیم گرانش و پرش وابسته شود. برای دو نقطهٔ ورود زیر، فایل‌های `packages/zarvan_platformer/lib/src/system_pack.dart` و `spawn_helpers.dart` را ببینید.
+سلامت/بازآفرینی (respawn)، موجودی (inventory)، اتصال HUD و انیمیشن مبتنی بر حرکت. این بخش به‌عمد بیرون از `zarvan_core` نگه داشته شده است — یک بازی دوبعدی غیرپلتفرمر (نمای بالا به پایین یا پازل) نباید مجبور باشد به مفاهیم گرانش و پرش وابسته شود. برای دو نقطهٔ ورود زیر، فایل‌های `packages/zarvan_gameplay/lib/src/system_pack.dart` و `spawn_helpers.dart` را ببینید.
 
 ## ثبت مؤلفه‌ها
 
@@ -18,7 +18,7 @@ registerPlatformerComponents(world); // Gravity, PlatformBody, PlatformerControl
                                       // Health, Inventory, Weapon, Projectile و غیره.
 ```
 
-`Scene` و `GameRunner` دو مورد اول را از قبل برای شما انجام می‌دهند؛ اگر از `zarvan_platformer` استفاده می‌کنید، مورد سوم را خودتان اضافه می‌کنید.
+`Scene` و `GameRunner` دو مورد اول را از قبل برای شما انجام می‌دهند؛ اگر از `zarvan_gameplay` استفاده می‌کنید، مورد سوم را خودتان اضافه می‌کنید.
 
 ## تولید موجودیت: `spawnPlayer` / توابع کمکی spawn
 
@@ -88,7 +88,7 @@ respawnOnDeath(world, player, fallbackX: 100, fallbackY: 100); // هنگام Dea
 
 ## انیمیشن
 
-`MovementAnimationSet` (کلیپ‌های idle/walk/jump که توسط `MovementAnimationSystem` بر اساس `Velocity` و وضعیت زمین جابه‌جا می‌شوند) و `JumpAnimationSet` (کلیپ‌های دقیق‌تر مراحل پرش — اوج‌گیری/قله/سقوط — از طریق `JumpAnimationSystem` که اگر موجودیتی `JumpAnimationSet` نداشته باشد هیچ کاری نمی‌کند، بنابراین برای بازی‌ای که فقط از کلیپ سادهٔ تکیِ پرش در `MovementAnimationSet` استفاده می‌کند هزینه‌ای ندارد). هر دو، لایهٔ تصمیم‌گیری `zarvan_platformer` روی `AnimationSystem` عمومی در `zarvan_flutter` هستند — ببینید: [rendering.md](rendering.md).
+`MovementAnimationSet` (کلیپ‌های idle/walk/jump که توسط `MovementAnimationSystem` بر اساس `Velocity` و وضعیت زمین جابه‌جا می‌شوند) و `JumpAnimationSet` (کلیپ‌های دقیق‌تر مراحل پرش — اوج‌گیری/قله/سقوط — از طریق `JumpAnimationSystem` که اگر موجودیتی `JumpAnimationSet` نداشته باشد هیچ کاری نمی‌کند، بنابراین برای بازی‌ای که فقط از کلیپ سادهٔ تکیِ پرش در `MovementAnimationSet` استفاده می‌کند هزینه‌ای ندارد). هر دو، لایهٔ تصمیم‌گیری `zarvan_gameplay` روی `AnimationSystem` عمومی در `zarvan_flutter` هستند — ببینید: [rendering.md](rendering.md).
 
 ## HUD
 
@@ -102,4 +102,4 @@ final bar = spawnHealthHudBar(world, source: player, x: 20, y: 20, width: 200, h
 
 - [rendering.md](rendering.md) — اجزای پایهٔ `zarvan_flutter` که این بسته بر روی آن‌ها ساخته شده است.
 - [agent-api.md](agent-api.md) — نوشتن یک `Behavior` سفارشی برای نوع جدیدی از دشمن.
-- [`packages/zarvan_platformer/README.md`](../../../packages/zarvan_platformer/README.md) — مرجع کامل API (فازهای باس، نردبان‌ها، فیزیک آب، دش، پرش از دیوار، کاشی‌های یک‌طرفه و شیب‌دار).
+- [`packages/zarvan_gameplay/README.md`](../../../packages/zarvan_gameplay/README.md) — مرجع کامل API (فازهای باس، نردبان‌ها، فیزیک آب، دش، پرش از دیوار، کاشی‌های یک‌طرفه و شیب‌دار).

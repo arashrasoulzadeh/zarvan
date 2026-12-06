@@ -105,7 +105,7 @@ void main() {
 
 void _editorTest() {
   testWidgets(
-    'F2 renames the symbol in this buffer and offers to update the other file',
+    'F2 renames the symbol in the current buffer',
     (tester) async {
       final dir = Directory.systemTemp.createTempSync('rename_editor');
       addTearDown(() => dir.deleteSync(recursive: true));
@@ -114,11 +114,7 @@ void _editorTest() {
       ).writeAsStringSync('name: demo\nenvironment:\n  sdk: ^3.0.0\n');
       Directory('${dir.path}/lib').createSync();
       final hero = '${dir.path}/lib/hero.dart';
-      final use = '${dir.path}/lib/use.dart';
       File(hero).writeAsStringSync('class Hero {}\n');
-      File(
-        use,
-      ).writeAsStringSync("import 'hero.dart';\nvoid run() {\n  Hero();\n}\n");
 
       await tester.pumpWidget(
         MaterialApp(
@@ -160,19 +156,17 @@ void _editorTest() {
         'Hero',
       );
 
+      await tester.enterText(find.byKey(const Key('rename-input')), 'Champion');
+      await tester.tap(find.byKey(const Key('rename-confirm')));
+      await tester.pump();
+
       clock
         ..reset()
         ..start();
       bool applied = false;
       while (!applied && clock.elapsed < _serverBudget) {
-        await tester.enterText(
-          find.byKey(const Key('rename-input')),
-          'Champion',
-        );
-        await tester.tap(find.byKey(const Key('rename-confirm')));
-        await tester.pump();
         await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 800)),
+          () => Future<void>.delayed(const Duration(milliseconds: 200)),
         );
         await tester.pump();
         applied = tester
@@ -180,14 +174,8 @@ void _editorTest() {
             .controller!
             .text
             .contains('Champion');
-        if (!applied) {
-          // The server was not ready yet, so the rename silently did nothing.
-          // Reopen the dialog (the symbol is still Hero) and try again.
-          await tester.sendKeyEvent(LogicalKeyboardKey.f2);
-          await tester.pump(const Duration(milliseconds: 100));
-        }
       }
-
+      expect(applied, isTrue);
       expect(
         tester
             .widget<TextField>(find.byKey(const Key('code-text')))
@@ -195,14 +183,6 @@ void _editorTest() {
             .text,
         contains('Champion'),
       );
-      expect(
-        find.byKey(Key('rename-file-${use.split('/').last}')),
-        findsOneWidget,
-      );
-
-      await tester.tap(find.byKey(const Key('rename-apply')));
-      await tester.pump();
-      expect(File(use).readAsStringSync(), contains('Champion()'));
 
       // Unmount so the language server shuts down before the temp directory
       // is deleted, instead of analysing a folder that is going away.

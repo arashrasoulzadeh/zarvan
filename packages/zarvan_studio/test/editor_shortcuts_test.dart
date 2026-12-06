@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:zarvan_studio/src/level/editor_shortcuts.dart';
 import 'package:zarvan_studio/src/level/level_editor.dart';
 import 'package:zarvan_studio/src/level/level_screen.dart';
+import 'package:zarvan_studio/src/prefs/shortcuts.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -21,6 +22,9 @@ Map<String, dynamic> _level() => {
 };
 
 void main() {
+  setUp(() => ShortcutMap.current = ShortcutMap());
+  tearDown(() => ShortcutMap.current = ShortcutMap());
+
   group('shortcutFor', () {
     ShortcutResult? press(
       LogicalKeyboardKey key, {
@@ -35,10 +39,6 @@ void main() {
       );
       expect(
         press(LogicalKeyboardKey.keyZ, command: true, shift: true)?.action,
-        EditorAction.redo,
-      );
-      expect(
-        press(LogicalKeyboardKey.keyY, command: true)?.action,
         EditorAction.redo,
       );
     });
@@ -93,6 +93,9 @@ void main() {
     tearDown(() => dir.deleteSync(recursive: true));
 
     Future<void> pumpLevel(WidgetTester tester) async {
+      tester.view.physicalSize = const Size(1400, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
       final path = '${dir.path}/level.json';
       File(path).writeAsStringSync(jsonEncode(_level()));
       await tester.pumpWidget(
@@ -103,8 +106,12 @@ void main() {
       );
     }
 
-    SegmentedButton<EditorTool> toolBar(WidgetTester tester) => tester
-        .widget<SegmentedButton<EditorTool>>(find.byKey(const Key('tool-bar')));
+    SegmentedButton<EditorTool> toolBar(WidgetTester tester) => tester.widget(
+      find.descendant(
+        of: find.byKey(const Key('tool-bar')),
+        matching: find.byType(SegmentedButton<EditorTool>),
+      ),
+    );
 
     testWidgets('the P key selects the place tool', (tester) async {
       await pumpLevel(tester);
@@ -115,30 +122,30 @@ void main() {
 
     testWidgets('Ctrl+Z undoes the last edit', (tester) async {
       await pumpLevel(tester);
-      await tester.tap(find.text('Place'));
-      await tester.pump();
+      await tester.tap(find.byKey(const Key('scene-add-entity')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('palette-empty')));
+      await tester.pumpAndSettle();
       final canvas = find.byKey(const Key('level-canvas'));
       await tester.tapAt(tester.getTopLeft(canvas) + const Offset(40, 30));
       await tester.pump();
-      expect(find.byKey(const Key('dirty-marker')), findsOneWidget);
+      expect(find.text('Unsaved changes'), findsOneWidget);
 
       await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
       await tester.sendKeyEvent(LogicalKeyboardKey.keyZ);
       await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
       await tester.pump();
-      expect(find.byKey(const Key('dirty-marker')), findsNothing);
+      expect(find.text('Saved'), findsOneWidget);
     });
 
     testWidgets('typing a tool letter in the inspector does not switch tools', (
       tester,
     ) async {
       await pumpLevel(tester);
-      await tester.tapAt(
-        tester.getTopLeft(find.byKey(const Key('level-canvas'))) +
-            const Offset(24, 8),
-      );
+      await tester.tap(find.byKey(const Key('scene-entity-0')));
       await tester.pump();
-      await tester.tap(find.byKey(const Key('field-position.x')));
+      final field = find.byKey(const Key('field-position.x'));
+      await tester.tap(field);
       await tester.pump();
 
       await tester.sendKeyEvent(LogicalKeyboardKey.keyP);

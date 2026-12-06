@@ -15,7 +15,5 @@ dependency_overrides:
     path: ../packages/zarvan_core
   zarvan_flutter:
     path: ../packages/zarvan_flutter
-  zarvan_schema:
-    path: ../packages/zarvan_schema
 flutter:
   uses-material-design: true

@@ -23,6 +23,9 @@ void main() {
   );
 
   testWidgets('starts empty when the file does not exist yet', (tester) async {
+    tester.view.physicalSize = const Size(1400, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     await openScreen(tester);
     expect(find.byKey(const Key('graph-no-selection')), findsOneWidget);
     expect(find.textContaining('graph-node-'), findsNothing);

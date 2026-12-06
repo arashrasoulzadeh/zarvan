@@ -1,6 +1,6 @@
 ---
 title: تحلیل‌گر و گزارش خطا
-description: سیستم‌های اختیاری تحلیل‌گر (AnalyticsManager و zarvan_eye) و گزارش خطا (ErrorReportingManager) همراه با چک‌لیست حریم خصوصی در زروان.
+description: سیستم‌های اختیاری تحلیل‌گر (AnalyticsManager و zarvan_analytics) و گزارش خطا (ErrorReportingManager) همراه با چک‌لیست حریم خصوصی در زروان.
 ---
 
 # تحلیل‌گر و گزارش خطا
@@ -43,9 +43,9 @@ analytics.hasConsent;
 
 رضایت به‌صورت پیش‌فرض **روشن** است، زیرا تحلیل‌گر تنها زمانی عمل می‌کند که شما یک provider ثبت کرده باشید. بازی‌ای که باید ابتدا اجازه بگیرد، پیش از `initialize` متد `setConsent(false)` را صدا می‌زند و وقتی بازیکن موافقت کرد `setConsent(true)` را فراخوانی می‌کند. داده‌های شخصی را از payload رویدادها و `userId` دور نگه دارید؛ payloadها به هر provider ارسال می‌شوند.
 
-## کلاینت تحلیل‌گر Eye (`zarvan_eye`)
+## کلاینت تحلیل‌گر Eye (`zarvan_analytics`)
 
-[`zarvan_eye`](../packages/zarvan_eye.md) یک کلاینت مستقل از Flutter برای جمع‌آوری‌کنندهٔ Eye و مستقل از `AnalyticsManager` است. زمانی از آن استفاده کنید که نشست‌ها، یک شناسهٔ نصب ناشناس پایدار و یک صف تلاش مجدد آفلاین می‌خواهید.
+[`zarvan_analytics`](../packages/zarvan_analytics.md) یک کلاینت مستقل از Flutter برای جمع‌آوری‌کنندهٔ Eye و مستقل از `AnalyticsManager` است. زمانی از آن استفاده کنید که نشست‌ها، یک شناسهٔ نصب ناشناس پایدار و یک صف تلاش مجدد آفلاین می‌خواهید.
 
 ```dart
 final eye = await EyeClient.init(EyeOptions(

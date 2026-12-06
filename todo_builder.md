@@ -10,7 +10,7 @@
 
 ## Phase 1 — Pipeline foundation (complete)
 
-- [x] Add a pure-Dart `zarvan_build` package, independent of Flutter and game runtime packages.
+- [x] Add a pure-Dart `zarvan_tools` package, independent of Flutter and game runtime packages.
 - [x] Define a versioned YAML configuration model for pipelines, steps, dependencies, concurrency, and failure policy.
 - [x] Validate unique step IDs, registered step types, missing dependencies, and dependency cycles before execution.
 - [x] Implement a bounded-concurrency DAG scheduler. A step becomes ready only after its dependencies succeed.

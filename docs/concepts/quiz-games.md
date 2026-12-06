@@ -2,7 +2,7 @@
 
 The quiz genre (multiple choice and fill-in-the-blank) is split the same way as
 idle games: Flutter-free rules in `zarvan_core`, session and engine-drawn screens in
-[`zarvan_quiz`](../packages/zarvan_quiz.md). Nothing language-specific is in the
+[`zarvan_gameplay`](../packages/zarvan_gameplay.md). Nothing language-specific is in the
 engine. The tokenizer's stop words and the question bank are **data you pass in**.
 
 ## The rules (`zarvan_core_quiz.dart`)
@@ -51,4 +51,4 @@ session.begin(QuizRound.stage(factory, const StageMode(),
 ```
 
 `QuizSession` owns the round and progress, runs the race clock, saves after every
-answer and books a finished round. Create a `QuizKit` with the game's session, factory, strings, themes and settings, then return an exported `QuizHomeScreen` or `QuizTutorialScreen` from `Game.createInitialScene`. `QuizScreen` draws with engine shapes and text; these are not Flutter widgets. The game supplies optional ad and analytics integration. See the [package README](../../packages/zarvan_quiz/README.md).
+answer and books a finished round. Create a `QuizKit` with the game's session, factory, strings, themes and settings, then return an exported `QuizHomeScreen` or `QuizTutorialScreen` from `Game.createInitialScene`. `QuizScreen` draws with engine shapes and text; these are not Flutter widgets. The game supplies optional ad and analytics integration. See the [package README](../../packages/zarvan_gameplay/README.md).

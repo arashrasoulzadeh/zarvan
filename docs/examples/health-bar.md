@@ -16,8 +16,8 @@ Attach a `HudBar` to any entity with a `Health` component and let `HealthHudSyst
 | Requirement | Details |
 |---|---|
 | **Goal** | Display a live health bar for a player (screen-space HUD) or an enemy (world-space) with automatic value sync |
-| **Packages** | `zarvan_core`, `zarvan_flutter`, `zarvan_platformer` |
-| **Imports** | `package:zarvan_core/zarvan_core.dart`, `package:zarvan_flutter/zarvan_flutter.dart`, `package:zarvan_platformer/zarvan_platformer.dart` |
+| **Packages** | `zarvan_core`, `zarvan_flutter`, `zarvan_gameplay` |
+| **Imports** | `package:zarvan_core/zarvan_core.dart`, `package:zarvan_flutter/zarvan_flutter.dart`, `package:zarvan_gameplay/platformer.dart` |
 | **Registrations** | `registerCoreComponents(world)`, `registerFlutterComponents(world)`, `registerPlatformerComponents(world)` |
 
 !!! note
@@ -64,7 +64,7 @@ In a game scene, wire `registerPlatformerComponents`, `spawnPlayer`, `installPla
 ```dart
 import 'package:zarvan_core/zarvan_core.dart';
 import 'package:zarvan_flutter/zarvan_flutter.dart';
-import 'package:zarvan_platformer/zarvan_platformer.dart';
+import 'package:zarvan_gameplay/platformer.dart';
 
 class LevelScene extends Scene {
   LevelScene(this.input);
@@ -167,7 +167,7 @@ You can verify `spawnHealthHudBar`, `HealthHudSystem`, and manual world-space tr
 import 'package:flutter_test/flutter_test.dart';
 import 'package:zarvan_core/zarvan_core.dart';
 import 'package:zarvan_flutter/zarvan_flutter.dart' hide Text;
-import 'package:zarvan_platformer/zarvan_platformer.dart';
+import 'package:zarvan_gameplay/platformer.dart';
 
 void main() {
   test('HealthHudSystem keeps the bar synced with Health', () {
@@ -205,10 +205,10 @@ void main() {
 }
 ```
 
-Run the platformer recipe suite from `packages/zarvan_platformer`:
+Run the platformer recipe suite from `packages/zarvan_gameplay`:
 
 ```bash
-cd packages/zarvan_platformer
+cd packages/zarvan_gameplay
 flutter test test/doc_examples_recipes_test.dart
 ```
 

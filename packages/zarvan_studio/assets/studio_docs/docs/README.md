@@ -49,7 +49,7 @@ JSON: easy to inspect, replay, evaluate, and patch.
 <div markdown><span class="zv-number">03</span>
 ### Modular at the edges
 Keep simulation in `zarvan_core`; add rendering, genres, schemas, CLI tooling,
-agent APIs, or data-driven progression as focused packages. `zarvan_achievements`
+agent APIs, or data-driven progression as focused packages. `zarvan_gameplay`
 adds validated catalogs and live-updatable goals without depending on Flutter.
 </div>
 </div>
@@ -83,7 +83,7 @@ final state = game.world.toJson();
 [:material-robot-outline: **For agents**](agents.md){ .md-button }
 [:material-map-outline: **Repository map for coding agents**](https://github.com/arashrasoulzadeh/zarvan/blob/main/FOR_AGENTS.MD){ .md-button }
 [:material-code-tags: **Examples**](examples/README.md){ .md-button }
-[:material-trophy: **Achievements**](packages/zarvan_achievements.md){ .md-button }
+[:material-trophy: **Achievements**](packages/zarvan_gameplay.md){ .md-button }
 [:material-translate: **فارسی**](fa/index.md){ .md-button }
 </div>
 </div>

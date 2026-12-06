@@ -1,4 +1,4 @@
-# zarvan_platformer
+# zarvan_gameplay
 
 **Runtime:** Flutter · **Audience:** developers · **Depends on:** `zarvan_core`, `zarvan_flutter`
 
@@ -40,16 +40,16 @@ Not on pub.dev yet (pre-1.0). Depend on it through git, the same way `zarvan cre
 
 ```yaml
 dependencies:
-  zarvan_platformer:
+  zarvan_gameplay:
     git:
       url: https://github.com/arashrasoulzadeh/zarvan.git
-      path: packages/zarvan_platformer
+      path: packages/zarvan_gameplay
       ref: main
 ```
 
 ## Links
 
-- [Source and README](https://github.com/arashrasoulzadeh/zarvan/tree/main/packages/zarvan_platformer)
-- [Changelog](https://github.com/arashrasoulzadeh/zarvan/blob/main/packages/zarvan_platformer/CHANGELOG.md)
-- [Generated API reference](https://meetarash.ir/zarvan/api/zarvan_platformer/)
+- [Source and README](https://github.com/arashrasoulzadeh/zarvan/tree/main/packages/zarvan_gameplay)
+- [Changelog](https://github.com/arashrasoulzadeh/zarvan/blob/main/packages/zarvan_gameplay/CHANGELOG.md)
+- [Generated API reference](https://meetarash.ir/zarvan/api/zarvan_gameplay/)
 - [All packages](../packages.md)

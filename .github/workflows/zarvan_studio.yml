@@ -7,20 +7,20 @@ on:
       - 'packages/zarvan_studio/**'
       - 'packages/zarvan_core/**'
       - 'packages/zarvan_flutter/**'
-      - 'packages/zarvan_platformer/**'
-      - 'packages/zarvan_schema/**'
-      - 'packages/zarvan_studio_api/**'
-      - 'packages/zarvan_ads_studio/**'
+      - 'packages/zarvan_gameplay/**'
+      - 'packages/zarvan_physics/**'
+      - 'packages/zarvan_rendering/**'
+      - 'packages/zarvan_tools/**'
       - '.github/workflows/zarvan_studio.yml'
   pull_request:
     paths:
       - 'packages/zarvan_studio/**'
       - 'packages/zarvan_core/**'
       - 'packages/zarvan_flutter/**'
-      - 'packages/zarvan_platformer/**'
-      - 'packages/zarvan_schema/**'
-      - 'packages/zarvan_studio_api/**'
-      - 'packages/zarvan_ads_studio/**'
+      - 'packages/zarvan_gameplay/**'
+      - 'packages/zarvan_physics/**'
+      - 'packages/zarvan_rendering/**'
+      - 'packages/zarvan_tools/**'
       - '.github/workflows/zarvan_studio.yml'
 
 jobs:

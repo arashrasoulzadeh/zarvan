@@ -1,6 +1,6 @@
 ---
 title: بهینه‌سازی دارایی‌ها در زمان ساخت
-description: تبدیل خودکار PNG به WebP بی‌افت و بسته‌بندی اطلس اسپرایت در زمان ساخت با zarvan_cli و zarvan pack-assets.
+description: تبدیل خودکار PNG به WebP بی‌افت و بسته‌بندی اطلس اسپرایت در زمان ساخت با zarvan_tools و zarvan pack-assets.
 ---
 
 # بهینه‌سازی دارایی‌ها در زمان ساخت
@@ -9,18 +9,18 @@ description: تبدیل خودکار PNG به WebP بی‌افت و بسته‌�
 
 ## تبدیل PNG به WebP بی‌افت (lossless)
 
-`zarvan_cli` یک [تبدیل‌گر دارایی (asset transformer)](https://docs.flutter.dev/ui/assets/asset-transformation) برای Flutter است.
+`zarvan_tools` یک [تبدیل‌گر دارایی (asset transformer)](https://docs.flutter.dev/ui/assets/asset-transformation) برای Flutter است.
 آن را به دارایی‌هایی که می‌خواهید کوچک‌تر شوند اضافه کنید:
 
 ```yaml
 dev_dependencies:
-  zarvan_cli: ...        # همان وابستگی CLI
+  zarvan_tools: ...        # همان وابستگی CLI
 
 flutter:
   assets:
     - path: assets/art/
       transformers:
-        - package: zarvan_cli
+        - package: zarvan_tools
 ```
 
 هر فایل `.png` در آن ورودی هنگام بسته‌بندی برنامه توسط Flutter دوباره به فرمت WebP بی‌افت کدگذاری می‌شود. دارایی نام `.png` خود را حفظ می‌کند: Flutter فرمت تصویر را از روی بایت‌ها تشخیص می‌دهد، بنابراین نیازی به تغییر کد یا مانیفست نیست. هنگامی که فایلی PNG نباشد، `cwebp` نصب نباشد یا WebP کوچک‌تر از نسخهٔ اصلی نشود، فایل دست‌نخورده باقی می‌ماند؛ بنابراین این مرحله هرگز ساخت را خراب نمی‌کند و حجم را بیشتر نمی‌کند. کدگذار را با `brew install webp` یا `apt install webp` نصب کنید.

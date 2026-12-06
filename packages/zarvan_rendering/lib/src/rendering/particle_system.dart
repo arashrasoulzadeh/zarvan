@@ -16,7 +16,7 @@ import 'package:zarvan_core/zarvan_core.dart';
 /// - Multiple emission shapes (point, circle, rect, edge)
 /// - Force fields (attractors/repellers, wind)
 /// - Particles that follow their emitter entity
-/// - TileMap collision (via zarvan_platformer's extension)
+/// - TileMap collision (via zarvan_gameplay's extension)
 ///
 /// Defaults to a fixed seed so two runs of the same world produce identical
 /// particles (replays, snapshots and headless tests agree). Pass a differently

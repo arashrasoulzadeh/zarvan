@@ -124,7 +124,7 @@ void main() {
       expect(parseFieldText(field(FieldType.int), ' 42 ').value, 42);
       expect(
         parseFieldText(field(FieldType.int), '2.5').error,
-        'f must be a whole number',
+        'f must be a whole number.',
       );
     });
 
@@ -132,7 +132,7 @@ void main() {
       expect(parseFieldText(field(FieldType.double), '2.5').value, 2.5);
       expect(
         parseFieldText(field(FieldType.double), 'fast').error,
-        'f must be a number',
+        'f must be a number.',
       );
     });
 

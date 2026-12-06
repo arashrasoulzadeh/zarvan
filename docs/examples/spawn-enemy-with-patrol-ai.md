@@ -16,8 +16,8 @@ Register a `PatrolBehavior` in `BehaviorRegistry`, attach it to an enemy via `sp
 | Requirement | Details |
 |---|---|
 | **Goal** | Spawn a platformer enemy that patrols between bounds, avoids walking off ledges, or chases the player |
-| **Packages** | `zarvan_core`, `zarvan_flutter`, `zarvan_platformer` |
-| **Imports** | `package:zarvan_core/zarvan_core.dart`, `package:zarvan_flutter/zarvan_flutter.dart`, `package:zarvan_platformer/zarvan_platformer.dart` |
+| **Packages** | `zarvan_core`, `zarvan_flutter`, `zarvan_gameplay` |
+| **Imports** | `package:zarvan_core/zarvan_core.dart`, `package:zarvan_flutter/zarvan_flutter.dart`, `package:zarvan_gameplay/platformer.dart` |
 | **Registrations** | `registerCoreComponents(world)`, `registerFlutterComponents(world)`, `registerPlatformerComponents(world)` |
 
 ## Patrolling between bounds
@@ -75,7 +75,7 @@ Inside `Scene.populate`, register `behaviors`, call `installPlatformerSystems`, 
 ```dart
 import 'package:zarvan_core/zarvan_core.dart';
 import 'package:zarvan_flutter/zarvan_flutter.dart';
-import 'package:zarvan_platformer/zarvan_platformer.dart';
+import 'package:zarvan_gameplay/platformer.dart';
 
 class PatrolScene extends Scene {
   PatrolScene(this.input);
@@ -142,7 +142,7 @@ behaviors.register('chase', FollowBehavior(target: player, speed: 80, maxDistanc
 from; `stopDistance` (default `4`) is how close it stops approaching;
 `requireLineOfSight` (default `false`) additionally requires a clear
 raycast to the target before following — see
-[follow_behavior.dart](../../packages/zarvan_platformer/lib/src/ai/follow_behavior.dart).
+[follow_behavior.dart](../../packages/zarvan_gameplay/lib/src/ai/follow_behavior.dart).
 
 ## Expected result & headless testing
 
@@ -152,7 +152,7 @@ Verify patrol movement, component attachment, and behavior registration headless
 import 'package:flutter_test/flutter_test.dart';
 import 'package:zarvan_core/zarvan_core.dart';
 import 'package:zarvan_flutter/zarvan_flutter.dart' hide Text;
-import 'package:zarvan_platformer/zarvan_platformer.dart';
+import 'package:zarvan_gameplay/platformer.dart';
 
 void main() {
   test('patrolling guard moves within its range once AISystem runs', () {
@@ -192,7 +192,7 @@ void main() {
 Run the verified recipe suite:
 
 ```bash
-cd packages/zarvan_platformer
+cd packages/zarvan_gameplay
 flutter test test/doc_examples_recipes_test.dart
 ```
 

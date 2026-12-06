@@ -1,4 +1,4 @@
-import 'package:zarvan_schema/zarvan_schema.dart';
+import 'package:zarvan_core/schemas.dart';
 
 import 'operation.dart';
 import 'param.dart';

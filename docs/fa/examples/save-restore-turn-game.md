@@ -16,8 +16,8 @@ description: "نحوهٔ گرفتن اسنپ‌شات JSON از وضعیت جه�
 | مورد | جزئیات |
 |---|---|
 | **هدف** | سریال‌سازی وضعیت یک مسابقه استراتژی نوبتی (`TurnState`، واحدها، `OrderQueue`، `FogOfWar`) و بازیابی آن در یک `World` تازه |
-| **بسته‌ها** | `zarvan_core`، `zarvan_flutter`، `zarvan_strategy` |
-| **Importها** | `package:zarvan_core/zarvan_core.dart`، `package:zarvan_flutter/zarvan_flutter.dart`، `package:zarvan_strategy/zarvan_strategy.dart` |
+| **بسته‌ها** | `zarvan_core`، `zarvan_flutter`، `zarvan_gameplay` |
+| **Importها** | `package:zarvan_core/zarvan_core.dart`، `package:zarvan_flutter/zarvan_flutter.dart`، `package:zarvan_gameplay/strategy.dart` |
 | **ثبت مؤلفه‌ها** | `registerCoreComponents(restored)`، `registerFlutterComponents(restored)` |
 
 ## گرفتن و بازیابی اسنپ‌شات
@@ -84,13 +84,13 @@ void restoreFromSnapshotJson(World restored, Map<String, dynamic> snapshot) {
 
 ## نتیجهٔ مورد انتظار و تست بدون رابط گرافیکی
 
-این دستورالعمل توسط `packages/zarvan_strategy/test/doc_examples_test.dart` بررسی و تأیید می‌شود:
+این دستورالعمل توسط `packages/zarvan_gameplay/test/doc_examples_test.dart` بررسی و تأیید می‌شود:
 
 ```dart
 import 'package:flutter_test/flutter_test.dart';
 import 'package:zarvan_core/zarvan_core.dart';
 import 'package:zarvan_flutter/zarvan_flutter.dart' hide Text;
-import 'package:zarvan_strategy/zarvan_strategy.dart';
+import 'package:zarvan_gameplay/strategy.dart';
 
 void main() {
   test('save and restore a turn-based game', () {
@@ -127,7 +127,7 @@ void main() {
 اجرای مجموعه تست:
 
 ```bash
-cd packages/zarvan_strategy
+cd packages/zarvan_gameplay
 flutter test test/doc_examples_test.dart
 ```
 

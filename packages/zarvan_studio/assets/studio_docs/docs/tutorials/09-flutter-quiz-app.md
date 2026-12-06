@@ -24,10 +24,10 @@ Add the three engine dependencies under the existing `dependencies:` section of 
       url: https://github.com/arashrasoulzadeh/zarvan.git
       path: packages/zarvan_flutter
       ref: main
-  zarvan_quiz:
+  zarvan_gameplay:
     git:
       url: https://github.com/arashrasoulzadeh/zarvan.git
-      path: packages/zarvan_quiz
+      path: packages/zarvan_gameplay
       ref: main
 ```
 
@@ -39,7 +39,7 @@ Replace `lib/main.dart` with the following complete demo. The bank contains shor
 import 'package:flutter/widgets.dart' show WidgetsFlutterBinding;
 import 'package:zarvan_core/zarvan_core.dart' show KeyValueStore;
 import 'package:zarvan_flutter/zarvan_flutter.dart';
-import 'package:zarvan_quiz/zarvan_quiz.dart';
+import 'package:zarvan_gameplay/quiz.dart';
 
 Future<QuizKit> createKit(KeyValueStore store) async {
   final bank = QuizBank.fromJson({
@@ -234,6 +234,6 @@ For a real asset-backed game, declare bank and stop-word files under `flutter.as
 
 ## Verification
 
-The exact demo is also checked by a package-level smoke test (see [tutorial_app_docs_test.dart](../../packages/zarvan_quiz/test/tutorial_app_docs_test.dart)). It constructs the kit with an in-memory store and starts a short stage, without launching a device or testing platform persistence. Run `flutter test test/tutorial_app_docs_test.dart` from `packages/zarvan_quiz`.
+The exact demo is also checked by a package-level smoke test (see [tutorial_app_docs_test.dart](../../packages/zarvan_gameplay/test/tutorial_app_docs_test.dart)). It constructs the kit with an in-memory store and starts a short stage, without launching a device or testing platform persistence. Run `flutter test test/tutorial_app_docs_test.dart` from `packages/zarvan_gameplay`.
 
-Related: [Quiz package](../packages/zarvan_quiz.md), [quiz rules](../concepts/quiz-games.md), [agent operations](../reference/operations.md#quiz).
+Related: [Quiz package](../packages/zarvan_gameplay.md), [quiz rules](../concepts/quiz-games.md), [agent operations](../reference/operations.md#quiz).

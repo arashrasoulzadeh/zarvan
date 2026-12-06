@@ -16,8 +16,8 @@ description: "نحوهٔ ثبت PatrolBehavior، FollowBehavior و AvoidanceBeha
 | مورد | جزئیات |
 |---|---|
 | **هدف** | ایجاد دشمن پلتفرمر که بین دو مرز گشت بزند، از سقوط در پرتگاه جلوگیری کند یا بازیکن را تعقیب نماید |
-| **بسته‌ها** | `zarvan_core`، `zarvan_flutter`، `zarvan_platformer` |
-| **Importها** | `package:zarvan_core/zarvan_core.dart`، `package:zarvan_flutter/zarvan_flutter.dart`، `package:zarvan_platformer/zarvan_platformer.dart` |
+| **بسته‌ها** | `zarvan_core`، `zarvan_flutter`، `zarvan_gameplay` |
+| **Importها** | `package:zarvan_core/zarvan_core.dart`، `package:zarvan_flutter/zarvan_flutter.dart`، `package:zarvan_gameplay/platformer.dart` |
 | **ثبت مؤلفه‌ها** | `registerCoreComponents(world)`، `registerFlutterComponents(world)`، `registerPlatformerComponents(world)` |
 
 ## گشت‌زنی بین دو مرز
@@ -71,7 +71,7 @@ final guard = spawnEnemy(
 ```dart
 import 'package:zarvan_core/zarvan_core.dart';
 import 'package:zarvan_flutter/zarvan_flutter.dart';
-import 'package:zarvan_platformer/zarvan_platformer.dart';
+import 'package:zarvan_gameplay/platformer.dart';
 
 class PatrolScene extends Scene {
   PatrolScene(this.input);
@@ -137,7 +137,7 @@ behaviors.register('chase', FollowBehavior(target: player, speed: 80, maxDistanc
 پارامتر `maxDistance` (پیش‌فرض: نامحدود) حداکثر فاصله‌ای را که تعقیب‌کننده درگیر می‌شود محدود می‌کند؛
 `stopDistance` (پیش‌فرض `4`) فاصله‌ای است که پس از رسیدن به آن از نزدیک‌تر شدن متوقف می‌شود؛
 و `requireLineOfSight` (پیش‌فرض `false`) پیش از شروع تعقیب، وجود خط دید مستقیم (raycast بدون مانع) به هدف را نیز الزامی می‌کند —
-برای جزئیات، [follow_behavior.dart](../../../packages/zarvan_platformer/lib/src/ai/follow_behavior.dart) را ببینید.
+برای جزئیات، [follow_behavior.dart](../../../packages/zarvan_gameplay/lib/src/ai/follow_behavior.dart) را ببینید.
 
 ## نتیجهٔ مورد انتظار و تست بدون رابط گرافیکی
 
@@ -147,7 +147,7 @@ behaviors.register('chase', FollowBehavior(target: player, speed: 80, maxDistanc
 import 'package:flutter_test/flutter_test.dart';
 import 'package:zarvan_core/zarvan_core.dart';
 import 'package:zarvan_flutter/zarvan_flutter.dart' hide Text;
-import 'package:zarvan_platformer/zarvan_platformer.dart';
+import 'package:zarvan_gameplay/platformer.dart';
 
 void main() {
   test('patrolling guard moves within its range once AISystem runs', () {
@@ -187,7 +187,7 @@ void main() {
 اجرای مجموعه تست تأییدشده:
 
 ```bash
-cd packages/zarvan_platformer
+cd packages/zarvan_gameplay
 flutter test test/doc_examples_recipes_test.dart
 ```
 

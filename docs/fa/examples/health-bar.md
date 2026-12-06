@@ -16,8 +16,8 @@ description: "نحوهٔ افزودن نوار جان ثابت روی صفحه (
 | مورد | جزئیات |
 |---|---|
 | **هدف** | نمایش نوار جان زنده برای بازیکن (HUD فضای صفحه) یا دشمن (فضای جهان) با همگام‌سازی خودکار مقدار |
-| **بسته‌ها** | `zarvan_core`، `zarvan_flutter`، `zarvan_platformer` |
-| **Importها** | `package:zarvan_core/zarvan_core.dart`، `package:zarvan_flutter/zarvan_flutter.dart`، `package:zarvan_platformer/zarvan_platformer.dart` |
+| **بسته‌ها** | `zarvan_core`، `zarvan_flutter`، `zarvan_gameplay` |
+| **Importها** | `package:zarvan_core/zarvan_core.dart`، `package:zarvan_flutter/zarvan_flutter.dart`، `package:zarvan_gameplay/platformer.dart` |
 | **ثبت مؤلفه‌ها** | `registerCoreComponents(world)`، `registerFlutterComponents(world)`، `registerPlatformerComponents(world)` |
 
 !!! note
@@ -62,7 +62,7 @@ spawnHealthHudBar(
 ```dart
 import 'package:zarvan_core/zarvan_core.dart';
 import 'package:zarvan_flutter/zarvan_flutter.dart';
-import 'package:zarvan_platformer/zarvan_platformer.dart';
+import 'package:zarvan_gameplay/platformer.dart';
 
 class LevelScene extends Scene {
   LevelScene(this.input);
@@ -164,7 +164,7 @@ world.events.on<DeathEvent>((e) {
 import 'package:flutter_test/flutter_test.dart';
 import 'package:zarvan_core/zarvan_core.dart';
 import 'package:zarvan_flutter/zarvan_flutter.dart' hide Text;
-import 'package:zarvan_platformer/zarvan_platformer.dart';
+import 'package:zarvan_gameplay/platformer.dart';
 
 void main() {
   test('HealthHudSystem keeps the bar synced with Health', () {
@@ -202,10 +202,10 @@ void main() {
 }
 ```
 
-اجرای مجموعه تست دستورالعمل‌های پلتفرمر از پوشهٔ `packages/zarvan_platformer`:
+اجرای مجموعه تست دستورالعمل‌های پلتفرمر از پوشهٔ `packages/zarvan_gameplay`:
 
 ```bash
-cd packages/zarvan_platformer
+cd packages/zarvan_gameplay
 flutter test test/doc_examples_recipes_test.dart
 ```
 

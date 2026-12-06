@@ -1,5 +1,5 @@
 import 'package:zarvan_core/zarvan_core.dart';
-import 'package:zarvan_schema/zarvan_schema.dart';
+import 'package:zarvan_core/schemas.dart';
 import 'package:test/test.dart';
 
 LevelDocument _doc(String component) => LevelDocument.fromJson({

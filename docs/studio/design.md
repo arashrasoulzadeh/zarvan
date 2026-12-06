@@ -22,7 +22,7 @@ This is a historical design record, not a current API reference. Requirements an
 
 ### 1.1 Problem
 
-Games built on `zarvan_core`/`zarvan_flutter`/`zarvan_platformer` are
+Games built on `zarvan_core`/`zarvan_flutter`/`zarvan_gameplay` are
 authored today by hand-writing JSON (`Level`, `TileMap`, `World` patches)
 and Dart (`Scene.populate`, behaviors). That works for an AI agent and
 for a developer who knows the format, but it is slow for level design,
@@ -104,7 +104,7 @@ CI. Web is optional and view-only; it is not a substitute for a desktop build.
 ### 1.7 Constraints
 
 - Dependency DAG stays one-way: `zarvan_core` → `zarvan_flutter` →
-  `zarvan_platformer` → `studio`. Nothing in the engine may import the
+  `zarvan_gameplay` → `studio`. Nothing in the engine may import the
   studio.
 - Studio UI logic lives in the studio package; reusable data logic
   (schema, command model, graph model) lives in `zarvan_core` so the CLI
@@ -122,8 +122,8 @@ CI. Web is optional and view-only; it is not a substitute for a desktop build.
 |---|---|---|
 | `zarvan_core` | `schema/` (component field metadata), `command/` (undo model), `graph/` (node graph data + validator), `project/` (project manifest) | — |
 | `zarvan_flutter` | `editor_runtime/` (render a level without running systems), play-test launcher hooks | `zarvan_core` |
-| `zarvan_platformer` | Platformer component schemas, platformer graph nodes | `zarvan_core`, `zarvan_flutter` |
-| `zarvan_cli` | `studio validate`, `studio export`, `studio import-tmx` | `zarvan_core` |
+| `zarvan_gameplay` | Platformer component schemas, platformer graph nodes | `zarvan_core`, `zarvan_flutter` |
+| `zarvan_tools` | `studio validate`, `studio export`, `studio import-tmx` | `zarvan_core` |
 | `zarvan_studio` (new, Flutter app, separately installable) | Editor UI, inspector, graph canvas, asset browser | all of the above |
 
 `bt_editor_web` was a standalone app. Its node-canvas features now live in
@@ -440,7 +440,7 @@ game runs.
 
 Goal: an agent or CI can do everything a designer can, without a UI.
 
-- [x] **2.1** `zarvan_cli` command `studio validate <project>` — runs
+- [x] **2.1** `zarvan_tools` command `studio validate <project>` — runs
   `LevelValidator` over all levels, exits non-zero on errors.
 - [x] **2.2** `studio export-levels` — writes levels in engine JSON
   (no-op for native files; reserved for Tiled export in phase 5).
@@ -461,7 +461,7 @@ Goal: an agent or CI can do everything a designer can, without a UI.
   real `studio` subcommands → validate → `World`/`Level.loadInto`/60
   ticks, no Flutter involved — "headless" here means no `GameRunner`/
   rendering at all, not a specific headless mode of it. Wired into a new
-  `e2e` job in `zarvan_cli.yml`, separate from `test` since it needs
+  `e2e` job in `zarvan_tools.yml`, separate from `test` since it needs
   Flutter, not just Dart) End-to-end script: create project → apply commands → save
   → validate → load in headless `GameRunner`. Added to CI.
 - [x] **2.8** `zarvan lint --playable` runs its own flood-fill, separate
@@ -475,7 +475,7 @@ Goal: an agent or CI can do everything a designer can, without a UI.
 Goal: a designer builds, saves, and play-tests a level.
 
 - [x] **3.1** Create `packages/zarvan_studio` (Flutter app, depends on
-  `zarvan_core`, `zarvan_flutter`, `zarvan_platformer`). Builds on macOS, Windows, Linux. Add to CI.
+  `zarvan_core`, `zarvan_flutter`, `zarvan_gameplay`). Builds on macOS, Windows, Linux. Add to CI.
 - [x] **3.2** Project open screen: a native folder picker (Browse) or a typed path, validated (pubspec.yaml, assets/levels), then opens the first level. Reading `project.json` is deferred to the 2.4 manifest, which the screen does not need yet.
 - [x] **3.3** Static level view: draws `LevelDocument` (tiles by collision kind, entity markers and names) without running systems. Deviation: drawn directly, not through `EngineView`, which needs sprite atlases that arrive with the asset browser (5.1).
   with no systems installed (see 2.5).

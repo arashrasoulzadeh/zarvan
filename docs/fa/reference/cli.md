@@ -10,7 +10,7 @@ description: مرجع کامل دستورها، گزینه‌ها، ساخت، �
 ```bash
 dart pub global activate --source git \
   https://github.com/arashrasoulzadeh/zarvan.git \
-  --git-path packages/zarvan_cli
+  --git-path packages/zarvan_tools
 ```
 
 هر زمان نیاز بود `zarvan help <command>` را اجرا کنید؛ جدول‌های زیر همان خروجی را بازتاب می‌دهند.
@@ -36,7 +36,7 @@ zarvan create my_game [--template strategy_game] [--org com.acme]
 
 | گزینه | پیش‌فرض | معنا |
 |---|---|---|
-| `--template` | `default_game` | `default_game` — شروع‌کنندهٔ پلتفرمر. `topdown_game` — حرکت چهارجهته و برداشتنی‌ها فقط با هسته و `zarvan_flutter`. `strategy_game` — نبرد نوبتی در برابر هوش مصنوعی (با استفاده از `zarvan_strategy`). `idle_game` — یک بازی قابل بازی کلیکی/بیکار هدایت‌شده با `assets/idle_game.json` (با استفاده از `zarvan_idle`). |
+| `--template` | `default_game` | `default_game` — شروع‌کنندهٔ پلتفرمر. `topdown_game` — حرکت چهارجهته و برداشتنی‌ها فقط با هسته و `zarvan_flutter`. `strategy_game` — نبرد نوبتی در برابر هوش مصنوعی (با استفاده از `zarvan_gameplay`). `idle_game` — یک بازی قابل بازی کلیکی/بیکار هدایت‌شده با `assets/idle_game.json` (با استفاده از `zarvan_gameplay`). |
 | `--org` | `com.example` | شناسهٔ دامنهٔ معکوس برای باندل‌های Android/iOS. |
 | `--output-dir` | `.` | دایرکتوری والد برای پروژهٔ جدید. |
 | `--engine-repo` | نشانی این مخزن | نشانی Git که `pubspec.yaml` تولیدشده به آن وابسته است. |
@@ -85,7 +85,7 @@ pipeline:
 zarvan upgrade --ref v0.2.0
 ```
 
-فیلد `ref:` هر وابستگی موتور که پیدا کند (`zarvan_core`، `zarvan_flutter`، `zarvan_platformer`، `zarvan_strategy`، `zarvan_idle`) را در `pubspec.yaml` بازنویسی می‌کند و سپس `flutter pub upgrade` را اجرا می‌نماید. فقط وابستگی‌هایی که پروژهٔ شما واقعاً دارد تغییر داده می‌شوند.
+فیلد `ref:` هر وابستگی پشتیبانی‌شدهٔ موتور زروان را که در `pubspec.yaml` پروژه پیدا کند بازنویسی می‌کند و سپس `flutter pub upgrade` را اجرا می‌نماید. فقط وابستگی‌هایی که پروژهٔ شما واقعاً دارد تغییر داده می‌شوند.
 
 ## lint
 

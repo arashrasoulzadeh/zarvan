@@ -9,10 +9,10 @@ Use this page to find the authoritative docs, packages, systems, and source area
 | Understand the engine shape and dependency boundaries | [Architecture](ARCHITECTURE.md), [package guide](docs/packages.md), then the affected `pubspec.yaml` files |
 | Change engine code | [AGENTS.md](AGENTS.md), [engineering conventions](CLAUDE.md), [contributing and validation](CONTRIBUTING.md) |
 | Find a public Dart API | [API reference](docs/api-reference.md), then the package README and public `lib/*.dart` exports |
-| Change ECS, simulation, physics, or shared gameplay rules | [Core package README](packages/zarvan_core/README.md), [ECS concept](docs/concepts/ecs.md), relevant `packages/zarvan_core/lib/src/` area and tests |
+| Change ECS, simulation, physics, or shared gameplay rules | [Core](packages/zarvan_core/README.md) for shared systems, [Gameplay](packages/zarvan_gameplay/README.md) for genre rules, [ECS concept](docs/concepts/ecs.md), relevant source and tests |
 | Change rendering, app shell, input, audio, or Flutter integration | [rendering concept](docs/concepts/rendering.md), [Flutter package README](packages/zarvan_flutter/README.md), `packages/zarvan_rendering/`, `packages/zarvan_flutter/` |
 | Change a genre or feature package | Its package README, public exports, implementation, tests, and downstream dependents (see [package guide](docs/packages.md)) |
-| Change operations, agent transports, or tool discovery | [Agent hub](docs/agents.md), [operations](docs/reference/operations.md), [transports](docs/reference/transports.md), `zarvan_core` operations and `zarvan_api` |
+| Change operations, agent transports, or tool discovery | [Agent hub](docs/agents.md), [operations](docs/reference/operations.md), [transports](docs/reference/transports.md), `zarvan_core` operations and `zarvan_tools` |
 | Create or edit custom project code/configuration/assets through an agent | `project.read_file`, `project.write_file`, `project.write_binary`, `project.patch_file`, and `project.delete_file`; see the [agent hub](docs/agents.md) |
 | Change Studio | [Studio documentation](docs/packages/zarvan_studio.md), [Studio README](packages/zarvan_studio/README.md), then `packages/zarvan_studio/` |
 | Update docs or examples | [Documentation conventions](docs/contributing-docs.md), [MkDocs nav](mkdocs.yml), relevant page and source examples |
@@ -34,34 +34,25 @@ Use this page to find the authoritative docs, packages, systems, and source area
 
 ### Packages and source roots
 
-Each package's manifest defines its real dependencies. Public imports come from `lib/<package>.dart`; `lib/src/` is implementation detail for consumers.
+Each package's manifest defines its real dependencies. Public imports use the documented library entrypoints; `lib/src/` is implementation detail for consumers.
 
 | Package | Source / role | Main reference |
 |---|---|---|
-| `zarvan_core` | `packages/zarvan_core/lib/` — pure-Dart ECS, deterministic simulation, shared gameplay systems, content, schemas integration, and operation registry | [README](packages/zarvan_core/README.md), [package docs](docs/packages/zarvan_core.md) |
-| `zarvan_physics` | `packages/zarvan_physics/lib/` — reusable 2D collision, movement, pathfinding, raycast, spatial, and tile systems | [README](packages/zarvan_physics/README.md), [package docs](docs/packages/zarvan_physics.md) |
-| `zarvan_rendering` | `packages/zarvan_rendering/` — render-facing components and systems, renderer, camera, passes, lighting, effects, shaders, and render assets | [Rendering concept](docs/concepts/rendering.md) |
-| `zarvan_schema` | `packages/zarvan_schema/lib/` — component schemas and validation | [README](packages/zarvan_schema/README.md), [package docs](docs/packages/zarvan_schema.md) |
-| `zarvan_database` | `packages/zarvan_database/lib/` — JSON document storage, indexes, transactions, migrations, encryption | [README](packages/zarvan_database/README.md), [package docs](docs/packages/zarvan_database.md) |
-| `zarvan_flutter` | `packages/zarvan_flutter/lib/` — Flutter shell, scene lifecycle, input, audio, persistence, and startup orchestration | [README](packages/zarvan_flutter/README.md), [package docs](docs/packages/zarvan_flutter.md) |
-| `zarvan_platformer` | `packages/zarvan_platformer/lib/` — platformer movement, collision, combat, and AI | [README](packages/zarvan_platformer/README.md), [package docs](docs/packages/zarvan_platformer.md) |
-| `zarvan_strategy` | `packages/zarvan_strategy/lib/` — turn-based strategy setup; shared rules are in core | [README](packages/zarvan_strategy/README.md), [package docs](docs/packages/zarvan_strategy.md) |
-| `zarvan_idle` | `packages/zarvan_idle/lib/` — idle-game app/runtime integration; shared simulation rules are in core | [README](packages/zarvan_idle/README.md), [package docs](docs/packages/zarvan_idle.md) |
-| `zarvan_quiz` | `packages/zarvan_quiz/lib/` — quiz game integration; shared rules are in core | [README](packages/zarvan_quiz/README.md), [package docs](docs/packages/zarvan_quiz.md) |
-| `zarvan_achievements` | `packages/zarvan_achievements/lib/` — validated catalogs and progression tracking | [README](packages/zarvan_achievements/README.md), [package docs](docs/packages/zarvan_achievements.md) |
-| `zarvan_api` | `packages/zarvan_api/lib/` — MCP, HTTP, and JSON-RPC surfaces for engine operations | [README](packages/zarvan_api/README.md), [package docs](docs/packages/zarvan_api.md) |
-| `zarvan_cli` | `packages/zarvan_cli/` — `zarvan` CLI, scaffolding, validation, packing, and operation commands | [README](packages/zarvan_cli/README.md), [package docs](docs/packages/zarvan_cli.md) |
-| `zarvan_build` | `packages/zarvan_build/lib/` — pure-Dart build graph, scheduler, command step, and run events | [README](packages/zarvan_build/README.md), [package docs](docs/packages/zarvan_build.md) |
-| `zarvan_assets` | `packages/zarvan_assets/lib/` — pure-Dart indexed asset containers, manifests, and deterministic pack builder | [README](packages/zarvan_assets/README.md), [asset packs](docs/concepts/zarvan-assets.md) |
-| `zarvan_studio` | `packages/zarvan_studio/` — Flutter desktop authoring app, shared UI, extension API, and built-in Ads setup page; public entrypoints are `lib/zarvan_studio.dart`, `lib/studio_ui.dart`, and `lib/studio_extensions.dart` | [README](packages/zarvan_studio/README.md), [package docs](docs/packages/zarvan_studio.md) |
-| `zarvan_eye` | `packages/zarvan_eye/lib/` — analytics client | [README](packages/zarvan_eye/README.md), [package docs](docs/packages/zarvan_eye.md) |
-| `zarvan_ads` | `packages/zarvan_ads/lib/` — optional mobile ads runtime integration | [README](packages/zarvan_ads/README.md), [package docs](docs/packages/zarvan_ads.md) |
+| `zarvan_core` | `packages/zarvan_core/lib/` — pure-Dart ECS, simulation, content, schemas, storage, assets, operation registry | [README](packages/zarvan_core/README.md), [guide](docs/packages/zarvan_core.md) |
+| `zarvan_physics` | `packages/zarvan_physics/lib/` — reusable 2D collision, movement, navigation, and spatial queries | [README](packages/zarvan_physics/README.md), [guide](docs/packages/zarvan_physics.md) |
+| `zarvan_rendering` | `packages/zarvan_rendering/lib/` — renderer, cameras, render systems, effects, lighting, and shaders | [Rendering concept](docs/concepts/rendering.md) |
+| `zarvan_flutter` | `packages/zarvan_flutter/lib/` — Flutter shell, scene lifecycle, input, audio, persistence, and platform services | [README](packages/zarvan_flutter/README.md), [guide](docs/packages/zarvan_flutter.md) |
+| `zarvan_gameplay` | `packages/zarvan_gameplay/lib/` — feature libraries for platformer, strategy, idle, quiz, and achievements | [README](packages/zarvan_gameplay/README.md), [guide](docs/packages/zarvan_gameplay.md) |
+| `zarvan_tools` | `packages/zarvan_tools/` — CLI, API transports, shared operation handlers, and build pipeline | [README](packages/zarvan_tools/README.md), [guide](docs/packages/zarvan_tools.md) |
+| `zarvan_studio` | `packages/zarvan_studio/` — desktop editor, UI, extensions, and project tools | [README](packages/zarvan_studio/README.md), [guide](docs/packages/zarvan_studio.md) |
+| `zarvan_ads` | `packages/zarvan_ads/lib/` — optional ads runtime integration | [README](packages/zarvan_ads/README.md), [guide](docs/packages/zarvan_ads.md) |
+| `zarvan_analytics` | `packages/zarvan_analytics/lib/` — optional analytics client | [README](packages/zarvan_analytics/README.md), [guide](docs/packages/zarvan_analytics.md) |
 
 The [package guide](docs/packages.md) includes the dependency diagram. Check actual manifests before editing dependency edges. Do not infer dependencies from this summary.
 
 ### Core systems and libraries
 
-Core public libraries are exported from `packages/zarvan_core/lib/zarvan_core*.dart`. Feature libraries are grouped under `packages/zarvan_core/lib/src/`; inspect the relevant public barrel before importing or changing an internal file.
+Core public libraries are exported from `packages/zarvan_core/lib/zarvan_core*.dart`. Gameplay feature libraries are exported from `packages/zarvan_gameplay/lib/*.dart`. Inspect the relevant public barrel before importing or changing an internal file.
 
 | Area | Source directory | Useful docs |
 |---|---|---|

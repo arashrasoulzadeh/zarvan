@@ -354,7 +354,7 @@ class StudioStrings {
     'project_open_screen.template_topdown_help':
         'A top-down movement and pickup starter using only the core and Flutter packages.',
     'project_open_screen.template_strategy_help':
-        'A turn-based skirmish starter with an AI opponent and zarvan_strategy.',
+        'A turn-based skirmish starter with an AI opponent and zarvan_gameplay.',
     'project_open_screen.template_idle_help':
         'An incremental game starter configured from a single idle-game data file.',
     'project_open_screen.inspect_location_failed':

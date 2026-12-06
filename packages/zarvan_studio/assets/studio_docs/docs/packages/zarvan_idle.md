@@ -1,4 +1,4 @@
-# zarvan_idle
+# zarvan_gameplay
 
 **Runtime:** Flutter · **Audience:** developers, game makers · **Depends on:** `zarvan_core`, `zarvan_flutter`
 
@@ -20,7 +20,7 @@ can use them. This package re-exports them and adds what needs Flutter.
 | Widgets | `ResourceHeader`, `GeneratorList`, `UpgradeList`, `PrestigePanel`, `AchievementList`, `ChallengePanel`, `StatsPanel`, `GoldenOffer`, `SaveCodePanel`, and more. |
 | `IdleSfx`, `IdleAnalytics` | Sound hooks and consent-aware analytics events. |
 | Menu scenes | `HomeScene` and `LevelSelectScene`, driven by data. |
-| Wave combat | `WaveCombatScene`, `WaveCombatConfig`, `AutoCombatSystem` and friends, on top of `zarvan_platformer`. |
+| Wave combat | `WaveCombatScene`, `WaveCombatConfig`, `AutoCombatSystem` and friends, on top of `zarvan_gameplay`. |
 
 ## Quick start
 
@@ -45,16 +45,16 @@ Not on pub.dev yet (pre-1.0). Depend on it through git, the same way `zarvan cre
 
 ```yaml
 dependencies:
-  zarvan_idle:
+  zarvan_gameplay:
     git:
       url: https://github.com/arashrasoulzadeh/zarvan.git
-      path: packages/zarvan_idle
+      path: packages/zarvan_gameplay
       ref: main
 ```
 
 ## Links
 
-- [Source and README](https://github.com/arashrasoulzadeh/zarvan/tree/main/packages/zarvan_idle)
-- [Changelog](https://github.com/arashrasoulzadeh/zarvan/blob/main/packages/zarvan_idle/CHANGELOG.md)
-- [Generated API reference](https://meetarash.ir/zarvan/api/zarvan_idle/)
+- [Source and README](https://github.com/arashrasoulzadeh/zarvan/tree/main/packages/zarvan_gameplay)
+- [Changelog](https://github.com/arashrasoulzadeh/zarvan/blob/main/packages/zarvan_gameplay/CHANGELOG.md)
+- [Generated API reference](https://meetarash.ir/zarvan/api/zarvan_gameplay/)
 - [All packages](../packages.md)

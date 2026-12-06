@@ -17,7 +17,7 @@ export 'src/content/dialogue.dart';
 export 'src/content/play_sound_event.dart';
 export 'src/content/animation_clip_json.dart';
 export 'src/ecs/component_registry.dart';
-export 'package:zarvan_schema/zarvan_schema.dart'
+export 'schemas.dart'
     show FieldSchema, FieldType, ComponentSchema;
 export 'src/ecs/component_store.dart';
 export 'src/ecs/deterministic_random.dart';

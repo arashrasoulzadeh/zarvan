@@ -9,7 +9,7 @@ ADR 0001 put each component's schema next to its registration, in the package
 that owns the component. That works for the engine and the studio, which can
 import the Flutter packages. It does not work for `zarvan studio validate`,
 which is pure Dart and only depends on `zarvan_core`: it cannot import
-`zarvan_flutter` or `zarvan_platformer` to learn their components.
+`zarvan_flutter` or `zarvan_gameplay` to learn their components.
 
 ## Decision
 

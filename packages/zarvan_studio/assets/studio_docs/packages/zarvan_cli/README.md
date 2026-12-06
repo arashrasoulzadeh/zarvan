@@ -1,11 +1,11 @@
-# zarvan_cli
+# zarvan_tools
 
 CLI for scaffolding and updating Flutter games built on `zarvan_core`.
 
 ## Install
 
 ```bash
-dart pub global activate --source git https://github.com/arashrasoulzadeh/zarvan.git --git-path packages/zarvan_cli
+dart pub global activate --source git https://github.com/arashrasoulzadeh/zarvan.git --git-path packages/zarvan_tools
 ```
 
 ## Create a new game
@@ -16,7 +16,7 @@ cd my_game
 flutter run
 ```
 
-Choose a starter with `--template default_game` (platformer, the default) or `--template topdown_game` (top-down movement and pickups, no genre package) or `--template strategy_game` (turn-based skirmish against an AI, using `zarvan_strategy`) or `--template idle_game` (an idle/incremental game defined by one JSON file, using `zarvan_idle`).
+Choose a starter with `--template default_game` (platformer, the default) or `--template topdown_game` (top-down movement and pickups, no genre package) or `--template strategy_game` (turn-based skirmish against an AI, using `zarvan_gameplay`) or `--template idle_game` (an idle/incremental game defined by one JSON file, using `zarvan_gameplay`).
 
 Options: `--template`, `--org com.yourcompany`, `--output-dir path/to/parent`, `--ref <branch-or-tag>` to pin `zarvan_core` to something other than `main`.
 

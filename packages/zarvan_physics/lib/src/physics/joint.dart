@@ -1,7 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:zarvan_core/zarvan_core.dart';
-import 'package:zarvan_schema/zarvan_schema.dart' show jointSchema;
+import 'package:zarvan_core/schemas.dart' show jointSchema;
 
 
 /// How a [Joint] ties two points together.

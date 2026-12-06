@@ -18,7 +18,7 @@ here" overlay needs.
 | Requirement | Details |
 |---|---|
 | **Goal** | Compute reachable grid cells for a selected unit and draw them over the board without blocking pointer taps |
-| **Packages** | `zarvan_core`, `zarvan_flutter` (plus `zarvan_strategy` if using `MoveRangeHighlightSystem`) |
+| **Packages** | `zarvan_core`, `zarvan_flutter` (plus `zarvan_gameplay` if using `MoveRangeHighlightSystem`) |
 | **Imports** | `package:flutter/widgets.dart hide Velocity`, `package:zarvan_core/zarvan_core.dart`, `package:zarvan_flutter/zarvan_flutter.dart hide Text` |
 | **Registrations** | `registerCoreComponents(world)`, `registerFlutterComponents(world)` |
 
@@ -97,7 +97,7 @@ when the selection changes or a unit moves — not every frame.
 
 ## Built-in sprite alternative: `MoveRangeHighlightSystem`
 
-If you prefer an atlas sprite tile per reachable cell instead of a Flutter `CustomPainter`, `zarvan_strategy` includes `MoveRangeHighlightSystem`. Pass `moveHighlight` to `installStrategySystems`:
+If you prefer an atlas sprite tile per reachable cell instead of a Flutter `CustomPainter`, `zarvan_gameplay` includes `MoveRangeHighlightSystem`. Pass `moveHighlight` to `installStrategySystems`:
 
 ```dart
 installStrategySystems(
@@ -170,7 +170,7 @@ Widget buildBoardWithOverlay({
 
 ## Expected result & headless testing
 
-Both the Dijkstra reachability map and the `MoveRangePainter` canvas draw are verified in `packages/zarvan_strategy/test/doc_examples_test.dart`:
+Both the Dijkstra reachability map and the `MoveRangePainter` canvas draw are verified in `packages/zarvan_gameplay/test/doc_examples_test.dart`:
 
 ```dart
 import 'dart:ui';
@@ -206,7 +206,7 @@ void main() {
 Run the test suite:
 
 ```bash
-cd packages/zarvan_strategy
+cd packages/zarvan_gameplay
 flutter test test/doc_examples_test.dart
 ```
 

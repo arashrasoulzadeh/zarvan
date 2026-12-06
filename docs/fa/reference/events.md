@@ -68,7 +68,7 @@ world.events.emit(MyEvent());      // در صف قرار می‌گیرد؛ در 
 | `AnimationFrameEvent` | `entity`، `clipName`، `type`، `data`، `frameIndex` | `AnimationSystem` (به‌ازای هر نشانه هنگامی که پخش وارد فریمی می‌شود که `frameEvents` آن نشانه‌ای دارد؛ `installAnimationCueSystems` نشانه‌های `shake` / `particle` / `sfx` را به لرزش دوربین، انفجار ذرات و صدا تبدیل می‌کند) |
 | `AnimationEvent` | `type`، `data` | یک رویداد `world.events` **نیست**: دادهٔ نشانهٔ تألیف‌شده در `AnimationClip.frameEvents` / `SpriteClip.frameEvents`. به‌خاطر نامش اینجا فهرست شده است. |
 
-## `zarvan_platformer`
+## `zarvan_gameplay`
 
 | رویداد | فیلدها | منتشرکننده |
 |---|---|---|
@@ -83,7 +83,7 @@ world.events.emit(MyEvent());      // در صف قرار می‌گیرد؛ در 
 | `EnemyTelegraphEvent` | `enemy`، `previousState`، `telegraphDuration` | `EnemyCombatBehavior` |
 | `EnemyAttackEvent` | `enemy`، `attackDuration` | `EnemyCombatBehavior` |
 
-## `zarvan_idle`
+## `zarvan_gameplay`
 
 | رویداد | فیلدها | منتشرکننده |
 |---|---|---|
@@ -91,7 +91,7 @@ world.events.emit(MyEvent());      // در صف قرار می‌گیرد؛ در 
 | `GoldenOfferedEvent` | `lifetime` | `GoldenEventSystem` |
 | `ChallengeCompletedEvent` | `id` | `checkChallenges` |
 
-## `zarvan_quiz`
+## `zarvan_gameplay`
 
 این‌ها رویداد جهان نیستند: `QuizSession.events` یک جریان (stream) است تا برنامه بتواند اتفاقات رخ‌داده را ثبت کند (برای مثال به‌عنوان تحلیل‌داده).
 
@@ -104,7 +104,7 @@ world.events.emit(MyEvent());      // در صف قرار می‌گیرد؛ در 
 | `ContinueOffered` / `ContinueResolved` | — | حالت بی‌پایان |
 | `RoundEnded` | — | `QuizSession` |
 
-## `zarvan_eye`
+## `zarvan_analytics`
 
 | رویداد | فیلدها | منتشرکننده |
 |---|---|---|

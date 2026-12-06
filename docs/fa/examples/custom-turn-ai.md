@@ -16,8 +16,8 @@ description: "پیاده‌سازی TurnAI برای بازی‌های استرا
 | مورد | جزئیات |
 |---|---|
 | **هدف** | نوشتن یک سیاست `TurnAI` سفارشی (`FocusFireAI`)، اتصال آن در `installStrategySystems` و واگذاری اجرا و پایان نوبت به `AITurnSystem` |
-| **بسته‌ها** | `zarvan_core`، `zarvan_flutter`، `zarvan_strategy` |
-| **Importها** | `package:zarvan_core/zarvan_core.dart`، `package:zarvan_flutter/zarvan_flutter.dart`، `package:zarvan_strategy/zarvan_strategy.dart` |
+| **بسته‌ها** | `zarvan_core`، `zarvan_flutter`، `zarvan_gameplay` |
+| **Importها** | `package:zarvan_core/zarvan_core.dart`، `package:zarvan_flutter/zarvan_flutter.dart`، `package:zarvan_gameplay/strategy.dart` |
 | **ثبت مؤلفه‌ها** | `registerCoreComponents(world)`، `registerFlutterComponents(world)` |
 
 ## پیاده‌سازی `TurnAI`
@@ -83,7 +83,7 @@ installStrategySystems(world, navigator: nav, cellSize: 48,
 ```dart
 import 'package:zarvan_core/zarvan_core.dart';
 import 'package:zarvan_flutter/zarvan_flutter.dart';
-import 'package:zarvan_strategy/zarvan_strategy.dart';
+import 'package:zarvan_gameplay/strategy.dart';
 
 void setupSkirmish(World world) {
   registerCoreComponents(world);
@@ -123,7 +123,7 @@ void setupSkirmish(World world) {
 import 'package:flutter_test/flutter_test.dart';
 import 'package:zarvan_core/zarvan_core.dart';
 import 'package:zarvan_flutter/zarvan_flutter.dart' hide Text;
-import 'package:zarvan_strategy/zarvan_strategy.dart';
+import 'package:zarvan_gameplay/strategy.dart';
 
 void main() {
   test('custom TurnAI: focus fire on the weakest visible enemy', () {
@@ -154,7 +154,7 @@ void main() {
 اجرای مجموعه تست:
 
 ```bash
-cd packages/zarvan_strategy
+cd packages/zarvan_gameplay
 flutter test test/doc_examples_test.dart
 ```
 

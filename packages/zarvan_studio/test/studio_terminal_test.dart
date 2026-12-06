@@ -53,6 +53,9 @@ void main() {
   testWidgets('project terminal button opens the panel and runs a command', (
     tester,
   ) async {
+    tester.view.physicalSize = const Size(1400, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     final root = Directory.systemTemp.createTempSync('studio_term');
     addTearDown(() => root.deleteSync(recursive: true));
     File('${root.path}/pubspec.yaml').writeAsStringSync('name: g\n');
@@ -76,7 +79,8 @@ void main() {
 
     expect(find.byKey(const Key('studio-terminal')), findsNothing);
     await tester.tap(find.byKey(const Key('project-tools')));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
     await tester.tap(find.byKey(const Key('project-terminal')));
     await tester.pump();
     expect(find.byKey(const Key('studio-terminal')), findsOneWidget);

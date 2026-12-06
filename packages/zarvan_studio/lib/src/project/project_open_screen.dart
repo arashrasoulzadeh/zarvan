@@ -484,10 +484,15 @@ class _ProjectOpenScreenState extends State<ProjectOpenScreen> {
             onPressed: _openFolderPicker,
           ),
           const Spacer(),
-          ui.iconButton(
-            icon: Icons.system_update_alt,
-            tooltip: StudioStrings.t('bootstrap_screen.updates_and_downloads'),
-            onPressed: _openUpdates,
+          KeyedSubtree(
+            key: const Key('open-updates'),
+            child: ui.iconButton(
+              icon: Icons.system_update_alt,
+              tooltip: StudioStrings.t(
+                'bootstrap_screen.updates_and_downloads',
+              ),
+              onPressed: _openUpdates,
+            ),
           ),
           const SizedBox(width: 10),
           PopupMenuButton<String>(
@@ -1267,7 +1272,7 @@ class _CreateProjectDialogState extends State<_CreateProjectDialog> {
                             onPressed: () => Navigator.of(context).push(
                               MaterialPageRoute<void>(
                                 builder: (_) => const DocumentationScreen(
-                                  initialPage: 'docs/packages/zarvan_cli.md',
+                                  initialPage: 'docs/packages/zarvan_tools.md',
                                 ),
                               ),
                             ),

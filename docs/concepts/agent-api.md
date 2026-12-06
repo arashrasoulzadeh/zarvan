@@ -117,10 +117,10 @@ Runs every `AIState`-tagged entity once per tick: resolves its
 `behaviorId` via the registry, calls `decide`, applies the returned
 `Action`. Builds one `WorldView` per tick, then calls and applies each behavior in sequence. It is a live view, not an immutable snapshot: earlier actions can affect later observations. `AISystem` does not independently validate arbitrary custom `Action.apply` implementations.
 
-## `zarvan_platformer`'s ready-made behaviors
+## `zarvan_gameplay`'s ready-made behaviors
 
 `PatrolBehavior`, `FollowBehavior`, `AvoidanceBehavior`,
-`PathFollowBehavior` (`packages/zarvan_platformer/lib/src/ai/`) are
+`PathFollowBehavior` (`packages/zarvan_gameplay/lib/src/ai/`) are
 concrete `Behavior` implementations for common enemy AI — read one of
 these as a worked example of writing your own.
 

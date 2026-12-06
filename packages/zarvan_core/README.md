@@ -19,7 +19,7 @@ dependencies:
 ```
 
 (Normally you don't add this directly — `zarvan create` wires it up
-for you. See [zarvan_cli](../zarvan_cli/README.md).)
+for you. See [zarvan_tools](../zarvan_tools/README.md).)
 
 ## Core concepts
 
@@ -72,7 +72,7 @@ come from `zarvan_physics`; import that package and install its systems
 explicitly. Rendering components and systems, including particles, live in [`zarvan_rendering`](../zarvan_rendering/README.md). Generic tween values and `TweenSystem` remain in Core. Gravity,
 jump, and platform/tile *collision* logic (which needs `TileMap` data
 but adds platformer-specific semantics like `grounded`) live in
-[`zarvan_platformer`](../zarvan_platformer/README.md), including the
+[`zarvan_gameplay`](../zarvan_gameplay/README.md), including the
 system-ordering rules for a platformer (`GravitySystem` →
 `MovementSystem` → `PlatformerSystem`/`TileCollisionSystem` →
 `JumpSystem` — order matters, see that package's README).
@@ -84,7 +84,7 @@ system-ordering rules for a platformer (`GravitySystem` →
 | `Position(x, y)` | World-space position |
 | `Velocity(x, y)` | Per-second velocity, integrated by `MovementSystem` |
 | `Collider(radius)` | Circle collider for entity-vs-entity collision |
-| `TileMap(cols, rows, tileWidth, tileHeight, tiles, solidTileIds, oneWayTileIds)` | A tile grid for level geometry; attach to an entity with a `Position` (the grid's origin). The data type is genre-general (RPGs/puzzle games use tile grids too); only platformer *collision* against it lives in `zarvan_platformer` |
+| `TileMap(cols, rows, tileWidth, tileHeight, tiles, solidTileIds, oneWayTileIds)` | A tile grid for level geometry; attach to an entity with a `Position` (the grid's origin). The data type is genre-general (RPGs/puzzle games use tile grids too); only platformer *collision* against it lives in `zarvan_gameplay` |
 | `AIState(behaviorId, memory)` | Marks an entity as driven by a registered `Behavior` |
 | `Tween(from, to, duration, ...)` | Interpolates one `double`; advanced by `TweenSystem`, read via `.value` — see Tweening/easing below |
 
@@ -152,7 +152,7 @@ Genre-general turn data and rules, usable headless (no Flutter): `TurnState`
 8-way A*, `reachable`); `UnitStats`, `installCombat`, `WinConditionSystem`;
 `Vision`, `FogOfWar`, `VisionSystem`, `canSee`; selection helpers
 (`selectAtCell`, `selectInBox`, `commandSelected`); and `TurnAI` /
-`AggressiveAI` / `AITurnSystem`. `zarvan_strategy` wires these together in the
+`AggressiveAI` / `AITurnSystem`. `zarvan_gameplay` wires these together in the
 correct order.
 
 Guide: <https://meetarash.ir/zarvan/concepts/turn-based-strategy/> · Tutorial:
@@ -224,7 +224,7 @@ world.componentsOf<AIState>().set(enemyId, AIState('chase'));
 A `Behavior` receives a live `WorldView` and returns an `Action` for `AISystem` to apply. Trusted behaviors should observe rather than mutate the world directly (except documented state such as `AIState.memory`). The view exposes `WorldView.world` and mutable components; it is not a security sandbox for untrusted Dart. Actions are applied sequentially. See [the agent API](../../docs/concepts/agent-api.md).
 
 Define your own `Action` subclasses for game-specific effects — see
-`zarvan_platformer`'s `PatrolBehavior` for one that writes into the
+`zarvan_gameplay`'s `PatrolBehavior` for one that writes into the
 entity's own `AIState.memory` blackboard through its `Action`.
 
 `WorldView` also has query helpers beyond `nearestWithPosition` above:
@@ -243,7 +243,7 @@ area of effect) — both this and `nearestWithPosition` are a linear scan,
 fine at the entity counts a single query needs; reach for `SpatialHash`
 directly in a `System` for scale across many simultaneous queriers per
 tick. `hasLineOfSight` is built on `raycastTileMap` — the primitive
-`zarvan_platformer`'s `FollowBehavior.requireLineOfSight` reads directly
+`zarvan_gameplay`'s `FollowBehavior.requireLineOfSight` reads directly
 so "chasing" doesn't mean chasing through walls.
 
 ### Built-in Behaviors
@@ -320,7 +320,7 @@ serializable, composable structure:
 
 Register the tree in `AIState.memory['_bt_root']` and add `BehaviorTreeSystem()` to your world (or call `BehaviorTreeBehavior(root, registry).decide(...)` manually for single-entity control).
 
-Additional platformer-specific behaviors (`PatrolBehavior`, `FollowBehavior`, `PathFollowBehavior`, `AvoidanceBehavior`) live in `zarvan_platformer`.
+Additional platformer-specific behaviors (`PatrolBehavior`, `FollowBehavior`, `PathFollowBehavior`, `AvoidanceBehavior`) live in `zarvan_gameplay`.
 
 ### Pathfinding
 
@@ -396,3 +396,19 @@ regression test (`component_store_test.dart`) — worth remembering as a
 case for keeping benchmarks around even when nothing is actively being
 optimized: they're also just more code paths a fuzzing-adjacent stress
 test walks that unit tests might not think to.
+
+
+## Core modules
+
+Schemas, structured document storage, and asset formats are separate public
+libraries inside this package, so consumers share one engine dependency:
+
+| Import | Responsibility |
+|---|---|
+| `package:zarvan_core/schemas.dart` | Component field definitions, editor metadata, and JSON validation. |
+| `package:zarvan_core/database.dart` | Portable JSON collections, transactions, migrations, and optional AES-GCM snapshots. |
+| `package:zarvan_core/assets.dart` | `.zarvanasset` archive inspection and deterministic pack builders. |
+| `package:zarvan_core/assets_runtime.dart` | Web-safe runtime catalogs, remote pack loading, and worker helpers. |
+
+All four libraries are pure Dart. Detailed guides live in
+[`docs/core`](../../docs/core/).

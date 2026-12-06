@@ -53,28 +53,30 @@ sections:
     en: Packages
     fa: بسته‌ها
     pages:
-      - { path: packages.md, en: Overview (18 packages), fa: نمای کلی ۱۸ بسته }
+      - { path: packages.md, en: Overview (9 packages), fa: نمای کلی ۹ بسته }
       - { path: desktop-apps.md, en: Desktop apps, fa: ابزارهای دسکتاپ }
       - { path: packages/zarvan_core.md, en: zarvan_core, fa: zarvan_core }
+      - { path: core/schemas.md, en: Core · Component schemas, fa: هسته · طرح‌واره‌های مؤلفه }
+      - { path: core/database.md, en: Core · Document database, fa: هسته · پایگاه‌دادهٔ سندی }
+      - { path: core/assets.md, en: Core · Asset formats, fa: هسته · قالب‌های دارایی }
       - { path: packages/zarvan_physics.md, en: zarvan_physics, fa: zarvan_physics }
       - { path: packages/zarvan_rendering.md, en: zarvan_rendering, fa: zarvan_rendering }
-      - { path: packages/zarvan_schema.md, en: zarvan_schema, fa: zarvan_schema }
-      - { path: packages/zarvan_database.md, en: zarvan_database, fa: zarvan_database }
       - { path: packages/zarvan_flutter.md, en: zarvan_flutter, fa: zarvan_flutter }
-      - { path: packages/zarvan_platformer.md, en: zarvan_platformer, fa: zarvan_platformer }
-      - { path: packages/zarvan_strategy.md, en: zarvan_strategy, fa: zarvan_strategy }
-      - { path: packages/zarvan_idle.md, en: zarvan_idle, fa: zarvan_idle }
-      - { path: packages/zarvan_achievements.md, en: zarvan_achievements, fa: zarvan_achievements }
-      - { path: packages/zarvan_quiz.md, en: zarvan_quiz, fa: zarvan_quiz }
-      - { path: packages/zarvan_ads.md, en: zarvan_ads, fa: zarvan_ads }
-      - { path: packages/zarvan_eye.md, en: zarvan_eye, fa: zarvan_eye }
-      - { path: packages/zarvan_api.md, en: zarvan_api, fa: zarvan_api }
-      - { path: packages/zarvan_cli.md, en: zarvan_cli, fa: zarvan_cli }
-      - { path: packages/zarvan_build.md, en: zarvan_build, fa: zarvan_build }
-      - { path: packages/zarvan_assets.md, en: zarvan_assets, fa: zarvan_assets }
+      - { path: packages/zarvan_gameplay.md, en: zarvan_gameplay, fa: zarvan_gameplay }
+      - { path: gameplay/platformer.md, en: Gameplay · Platformer, fa: گیم‌پلی · پلتفرمر }
+      - { path: gameplay/strategy.md, en: Gameplay · Strategy, fa: گیم‌پلی · استراتژی }
+      - { path: gameplay/idle.md, en: Gameplay · Idle, fa: گیم‌پلی · Idle }
+      - { path: gameplay/quiz.md, en: Gameplay · Quiz, fa: گیم‌پلی · آزمون }
+      - { path: gameplay/achievements.md, en: Gameplay · Achievements, fa: گیم‌پلی · دستاوردها }
+      - { path: packages/zarvan_tools.md, en: zarvan_tools, fa: zarvan_tools }
+      - { path: tools/api.md, en: Tools · API, fa: ابزارها · API }
+      - { path: tools/cli.md, en: Tools · CLI, fa: ابزارها · CLI }
+      - { path: tools/build.md, en: Tools · Build, fa: ابزارها · ساخت }
       - { path: packages/zarvan_studio.md, en: zarvan_studio, fa: zarvan_studio }
       - { path: packages/zarvan_asset_viewer.md, en: Asset Viewer, fa: نمایشگر دارایی }
       - { path: packages/zarvan_db_editor.md, en: Database Editor, fa: ویرایشگر پایگاه‌داده }
+      - { path: packages/zarvan_ads.md, en: zarvan_ads, fa: zarvan_ads }
+      - { path: packages/zarvan_analytics.md, en: zarvan_analytics, fa: zarvan_analytics }
 
   - id: studio
     en: Studio
@@ -156,7 +158,7 @@ sections:
       - { path: adr/0001-hand-written-component-schemas.md, en: ADR 0001 · Schemas, fa: ADR 0001 · طرح‌واره‌ها }
       - { path: adr/0002-command-model-in-engine-core.md, en: ADR 0002 · Command model, fa: ADR 0002 · مدل فرمان }
       - { path: adr/0003-play-test-as-separate-process.md, en: ADR 0003 · Play-test, fa: ADR 0003 · تست بازی }
-      - { path: adr/0004-schemas-in-engine-schema.md, en: ADR 0004 · zarvan_schema, fa: ADR 0004 · zarvan_schema }
+      - { path: adr/0004-schemas-in-engine-schema.md, en: ADR 0004 · Core schema library, fa: ADR 0004 · Core schema library }
       - { path: adr/0005-embedded-preview.md, en: ADR 0005 · Embedded preview, fa: ADR 0005 · پیش‌نمایش توکار }
       - { path: contributing-docs.md, en: Working on the docs, fa: مشارکت در مستندات }
 

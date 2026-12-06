@@ -9,7 +9,7 @@ await ads.initialize();
 
 // Rewarded: grant the bonus exactly when this returns true.
 if (ads.isRewardedReady && await ads.showRewarded()) {
-  session.doubleOffline(summary); // zarvan_idle
+  session.doubleOffline(summary); // zarvan_gameplay
 }
 
 // Interstitial at a natural break, paced so it never nags.

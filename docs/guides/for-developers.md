@@ -15,34 +15,46 @@ You write Dart gameplay systems on top of ZARVAN or contribute directly to the e
 
 - A **`World`** holds entities (integer `EntityId`s), **components** (plain mutable data classes in sparse-set `ComponentStore<T>`s), and **systems** (small rules run in deterministic phase and insertion order).
 - Systems talk through components and the **`EventBus`**, never by calling each other directly.
-- Simulation is completely separate from presentation: `zarvan_core` is pure Dart; `zarvan_flutter` reads the world to render, play audio, and sample input.
+- Simulation is separate from presentation: `zarvan_core` and `zarvan_physics` are pure Dart; `zarvan_rendering` draws the world, while `zarvan_flutter` provides game lifecycle, input, audio, and platform services.
 - Every simulation runs with an explicit `dt`, seeded `world.random` (`WorldRandom`), and ordered `world.systemOrder` — no wall-clock reads inside rules.
 
 Read: [Concept](../concepts/concept.md) → [Architecture](../concepts/architecture.md) → [The ECS](../concepts/ecs.md) → [Writing games with less code](../concepts/authoring.md).
 
 ## Package boundary guide
 
-Dependencies flow in a strict **one-way directed acyclic graph (DAG)** — see [Packages](../packages.md) and each package's `pubspec.yaml` for exact edges:
+Dependencies flow through an acyclic graph; arrows point from a dependency to its consumer. See the [package map](../packages.md) and `pubspec.yaml` files for details.
 
 ```mermaid
 flowchart LR
-    schema["zarvan_schema\n(pure Dart)"] --> core["zarvan_core\n(pure Dart)"]
-    db["zarvan_database\n(pure Dart)"] --> core
-    core --> flutter["zarvan_flutter\n(Flutter shell)"]
-    assets["zarvan_assets\n(pure Dart)"] --> flutter
-    flutter --> genres["zarvan_platformer\nzarvan_strategy\nzarvan_idle · zarvan_quiz"]
-    core --> tooling["zarvan_api · zarvan_cli\n(pure Dart)"]
+    core[zarvan_core] --> physics[zarvan_physics]
+    core --> rendering[zarvan_rendering]
+    physics --> rendering
+    core --> flutter[zarvan_flutter]
+    physics --> flutter
+    rendering --> flutter
+    core --> gameplay[zarvan_gameplay]
+    physics --> gameplay
+    rendering --> gameplay
+    flutter --> gameplay
+    core --> tools[zarvan_tools]
+    physics --> tools
+    core --> studio[zarvan_studio]
+    flutter --> studio
+    gameplay --> studio
+    ads[zarvan_ads]
+    analytics[zarvan_analytics]
 ```
 
-| Layer | Packages | Rule |
+| Layer | Packages | Responsibility |
 |---|---|---|
-| Pure-Dart core & data | `zarvan_schema`, `zarvan_database`, `zarvan_core`, `zarvan_assets`, `zarvan_achievements` | Zero Flutter imports. Genre-general data (like `TileMap`) and headless rules live here so CI, CLI, and agents can run them without Flutter. |
-| Flutter shell & desktop UI | `zarvan_flutter`, Studio's internal UI library | Rendering, input, audio, camera, save/load, and desktop widgets. Reads world state; never owns simulation rules. |
-| Genre layers | `zarvan_platformer`, `zarvan_strategy`, `zarvan_idle`, `zarvan_quiz` | Genre-specific systems, components, and Flutter wiring (`installPlatformerSystems`, `installStrategySystems`, etc.). |
-| Tooling, Studio & services | `zarvan_api`, `zarvan_cli`, `zarvan_build`, `zarvan_studio`, `zarvan_eye`, `zarvan_ads` | Operation transports, build pipeline, desktop Studio, analytics, and ads. |
+| Engine data and physics | `zarvan_core`, `zarvan_physics` | Deterministic simulation, world data, and reusable collision/movement; no Flutter dependency. |
+| Rendering and shell | `zarvan_rendering`, `zarvan_flutter` | Shared drawing in Rendering; scene lifecycle, input, and audio in the Flutter shell. |
+| Game features | `zarvan_gameplay` | Focused platformer, strategy, idle, quiz, and achievement libraries, including feature-specific screens and adapters. |
+| Tools and Studio | `zarvan_tools`, `zarvan_studio` | CLI/agent tools reuse shared operations; Studio composes the layers for authoring. |
+| Optional services | `zarvan_ads`, `zarvan_analytics` | Ads and analytics integrations stay optional. |
 
 !!! warning
-    Always import public package libraries (`package:zarvan_core/zarvan_core.dart`, `package:zarvan_core/zarvan_core_testing.dart`, etc.). Anything under `lib/src/` is internal implementation detail for consumers.
+    Import documented public libraries. Anything under `lib/src/` is implementation detail.
 
 ## Complete headless simulation and test example
 
@@ -190,12 +202,12 @@ There is no root `pubspec.yaml` — always run Dart and Flutter tools inside eac
 git clone https://github.com/arashrasoulzadeh/zarvan.git && cd zarvan
 
 # Pure-Dart packages (Dart ^3.9.0)
-for pkg in zarvan_schema zarvan_database zarvan_core zarvan_assets zarvan_achievements zarvan_eye zarvan_api zarvan_build zarvan_cli; do
+for pkg in zarvan_core zarvan_physics zarvan_tools zarvan_analytics; do
   (cd packages/$pkg && dart analyze --fatal-infos && dart test) || exit 1
 done
 
 # Flutter packages with tests (Dart ^3.9.0, plus ^3.10.8 for zarvan_studio)
-for pkg in zarvan_flutter zarvan_platformer zarvan_strategy zarvan_idle zarvan_quiz zarvan_ads zarvan_studio; do
+for pkg in zarvan_rendering zarvan_flutter zarvan_gameplay zarvan_ads zarvan_studio; do
   (cd packages/$pkg && flutter analyze --fatal-infos && flutter test) || exit 1
 done
 
@@ -216,5 +228,5 @@ See [CONTRIBUTING](https://github.com/arashrasoulzadeh/zarvan/blob/main/CONTRIBU
 ## Next steps
 
 - Deepen your ECS mastery with [The ECS](../concepts/ecs.md) and [Custom component and system](../examples/custom-component-system.md).
-- Explore all 18 packages and their public import URIs in the [API reference](../api-reference.md).
+- Explore 9 packages and their public import URIs in the [API reference](../api-reference.md).
 - Migrating older code? See [Migrating from `World.storeOf`](../migrating-from-storeof.md).

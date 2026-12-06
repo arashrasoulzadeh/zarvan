@@ -8,18 +8,23 @@
 
 ```mermaid
 flowchart LR
-    schema[zarvan_schema] --> core[zarvan_core]
+    core[zarvan_core] --> physics[zarvan_physics]
+    core --> rendering[zarvan_rendering]
+    physics --> rendering
     core --> flutter[zarvan_flutter]
-    flutter --> platformer[zarvan_platformer]
-    flutter --> strategy[zarvan_strategy]
-    flutter --> idle[zarvan_idle]
-    flutter --> quiz[zarvan_quiz]
-    core --> cli[zarvan_cli]
-    core --> api[zarvan_api]
-    platformer --> studio[zarvan_studio]
-    assets[zarvan_assets] --> studioTools[Asset Viewer in zarvan_studio]
+    physics --> flutter
+    rendering --> flutter
+    core --> gameplay[zarvan_gameplay]
+    physics --> gameplay
+    rendering --> gameplay
+    flutter --> gameplay
+    core --> tools[zarvan_tools]
+    physics --> tools
+    core --> studio[zarvan_studio]
+    flutter --> studio
+    gameplay --> studio
     ads[zarvan_ads]
-    eye[zarvan_eye]
+    analytics[zarvan_analytics]
 ```
 
 قاعده: **داده‌ی عمومی ژانر در `zarvan_core` می‌ماند حتی اگر فقط یک ژانر امروز از آن استفاده کند؛ فقط منطق مخصوص ژانر به راست می‌رود.**

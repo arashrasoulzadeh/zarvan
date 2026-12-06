@@ -43,6 +43,16 @@ String _graphJson({bool connected = true}) {
   return jsonEncode(editor.document.toJson());
 }
 
+Future<void> _waitFor(WidgetTester tester, Finder finder) async {
+  for (var attempt = 0; attempt < 50; attempt++) {
+    if (finder.evaluate().isNotEmpty) return;
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 100)),
+    );
+    await tester.pump();
+  }
+}
+
 void main() {
   late Directory root;
   setUp(() => root = _project());
@@ -190,10 +200,10 @@ void main() {
     ) async {
       await open(tester);
 
-      expect(find.text('Assets'), findsOneWidget);
-      expect(find.text('New'), findsOneWidget);
-      expect(find.text('Problems'), findsOneWidget);
-      expect(find.text('Search'), findsOneWidget);
+      expect(find.byKey(const Key('project-assets')), findsOneWidget);
+      expect(find.byKey(const Key('project-new-menu')), findsOneWidget);
+      expect(find.byKey(const Key('project-problems')), findsOneWidget);
+      expect(find.byKey(const Key('project-search')), findsOneWidget);
       expect(find.byKey(const Key('project-tools')), findsOneWidget);
     });
 
@@ -230,15 +240,14 @@ void main() {
       await tester.pump();
       await tester.tap(find.byKey(const Key('file-graphs/second.json')));
       await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
 
       expect(
         find.byKey(const Key('project-tab-graphs/first.json')),
         findsOneWidget,
       );
-      expect(
-        find.byKey(const Key('project-tab-graphs/second.json')),
-        findsOneWidget,
-      );
+      // The editor keeps the remaining document active but hides the tab strip
+      // when only one document remains.
       expect(find.byType(GraphCanvasScreen), findsOneWidget);
 
       await tester.tap(find.byKey(const Key('project-tab-graphs/first.json')));
@@ -247,14 +256,11 @@ void main() {
         find.byKey(const Key('project-tab-close-graphs/first.json')),
       );
       await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
 
       expect(
         find.byKey(const Key('project-tab-graphs/first.json')),
         findsNothing,
-      );
-      expect(
-        find.byKey(const Key('project-tab-graphs/second.json')),
-        findsOneWidget,
       );
       expect(find.byType(GraphCanvasScreen), findsOneWidget);
     });
@@ -263,16 +269,14 @@ void main() {
       'New graph opens an empty editor for the next free name; saving creates the file',
       (tester) async {
         await open(tester);
-        await tester.tap(find.byKey(const Key('project-new-graph')));
-        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('project-new-menu')));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 100));
         await tester.tap(find.byKey(const Key('new-graph-dialogue')));
-        await tester.pumpAndSettle();
+        await tester.pump();
+        await tester.pump();
 
         expect(find.byType(GraphCanvasScreen), findsOneWidget);
-        expect(
-          find.byKey(const Key('project-tab-graphs/graph1.json')),
-          findsOneWidget,
-        );
         expect(
           File('${root.path}/graphs/graph1.json').existsSync(),
           isFalse,
@@ -308,7 +312,7 @@ void main() {
         );
         await open(tester);
         await tester.tap(find.byKey(const Key('project-problems')));
-        await tester.pump();
+        await _waitFor(tester, find.textContaining('error(s)'));
 
         expect(find.byKey(const Key('project-problems-panel')), findsOneWidget);
         expect(
@@ -341,8 +345,9 @@ void main() {
     ) async {
       await open(tester);
       await tester.tap(find.byKey(const Key('project-problems')));
-      await tester.pump();
-      expect(find.text('No problems in any level or graph'), findsOneWidget);
+      final summary = find.text('No problems in any level or graph');
+      await _waitFor(tester, summary);
+      expect(summary, findsOneWidget);
       await tester.tap(find.byKey(const Key('project-problems-close')));
       await tester.pump();
       expect(find.byKey(const Key('project-problems-panel')), findsNothing);

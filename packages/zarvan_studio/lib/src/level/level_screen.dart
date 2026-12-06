@@ -334,7 +334,7 @@ class _LevelScreenState extends State<LevelScreen> {
       _assetIndexError = null;
     });
     try {
-      final index = await Isolate.run(() => AssetIndex.scan(projectRoot));
+      final index = await _scanProjectAssets(projectRoot);
       if (!mounted || request != _assetIndexRequest) return;
       setState(() {
         _assets = index;
@@ -1973,6 +1973,9 @@ class _LevelScreenState extends State<LevelScreen> {
   }
 }
 
+Future<AssetIndex> _scanProjectAssets(String projectRoot) =>
+    Isolate.run(() => AssetIndex.scan(projectRoot));
+
 class _AssetTray extends StatefulWidget {
   const _AssetTray({
     required this.index,
@@ -2227,76 +2230,110 @@ class _EditorDock extends StatelessWidget {
               ),
               SizedBox(
                 height: 34,
-                child: Row(
-                  children: [
-                    for (final item in _DockTab.values)
-                      Padding(
-                        padding: const EdgeInsetsDirectional.only(start: 6),
-                        child: KeyedSubtree(
-                          key: Key('dock-tab-${item.name}'),
-                          child: context.zarvanUi.button(
-                            variant: tab == item
-                                ? ZarvanActionVariant.primary
-                                : ZarvanActionVariant.quiet,
-                            size: ZarvanActionSize.compact,
-                            onPressed: () => onTabChanged(item),
-                            icon: switch (item) {
-                              _DockTab.console => Icons.terminal,
-                              _DockTab.events => Icons.bolt_outlined,
-                              _DockTab.preview =>
-                                Icons.desktop_windows_outlined,
-                            },
-                            child: Text(switch (item) {
-                              _DockTab.console => StudioStrings.t(
-                                'level.console',
-                              ),
-                              _DockTab.events => StudioStrings.t(
-                                'level.events',
-                              ),
-                              _DockTab.preview => StudioStrings.t(
-                                'level.preview',
-                              ),
-                            }),
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    final compact = constraints.maxWidth < 600;
+                    String label(_DockTab item) =>
+                        StudioStrings.t(switch (item) {
+                          _DockTab.console => 'level.console',
+                          _DockTab.events => 'level.events',
+                          _DockTab.preview => 'level.preview',
+                        });
+                    IconData icon(_DockTab item) => switch (item) {
+                      _DockTab.console => Icons.terminal,
+                      _DockTab.events => Icons.bolt_outlined,
+                      _DockTab.preview => Icons.desktop_windows_outlined,
+                    };
+                    return Row(
+                      children: [
+                        for (final item in _DockTab.values)
+                          Padding(
+                            padding: const EdgeInsetsDirectional.only(start: 6),
+                            child: KeyedSubtree(
+                              key: Key('dock-tab-${item.name}'),
+                              child: compact
+                                  ? context.zarvanUi.iconButton(
+                                      tooltip: label(item),
+                                      onPressed: () => onTabChanged(item),
+                                      icon: icon(item),
+                                      selected: tab == item,
+                                    )
+                                  : context.zarvanUi.button(
+                                      variant: tab == item
+                                          ? ZarvanActionVariant.primary
+                                          : ZarvanActionVariant.quiet,
+                                      size: ZarvanActionSize.compact,
+                                      onPressed: () => onTabChanged(item),
+                                      icon: icon(item),
+                                      child: Text(label(item)),
+                                    ),
+                            ),
                           ),
-                        ),
-                      ),
-                    const Spacer(),
-                    Flexible(
-                      child: Text(
-                        saveError ?? statusText,
-                        key: const Key('selection-status'),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: saveError == null
-                              ? colors.onSurfaceVariant
-                              : colors.error,
-                          fontSize: 11,
-                        ),
-                      ),
-                    ),
-                    if (!running)
-                      KeyedSubtree(
-                        key: const Key('dock-run-preview'),
-                        child: context.zarvanUi.button(
-                          variant: ZarvanActionVariant.secondary,
-                          size: ZarvanActionSize.compact,
-                          icon: Icons.play_arrow,
-                          onPressed: onStartPreview,
-                          child: Text(StudioStrings.t('level.previewStart')),
-                        ),
-                      )
-                    else
-                      KeyedSubtree(
-                        key: const Key('dock-preview-pause'),
-                        child: context.zarvanUi.iconButton(
-                          tooltip: StudioStrings.t('level.pausePreview'),
-                          onPressed: () => onTogglePreview(false),
-                          icon: Icons.pause_circle_outline,
-                        ),
-                      ),
-                    const SizedBox(width: 10),
-                  ],
+                        if (!compact) ...[
+                          const Spacer(),
+                          Flexible(
+                            child: Text(
+                              saveError ?? statusText,
+                              key: const Key('selection-status'),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: saveError == null
+                                    ? colors.onSurfaceVariant
+                                    : colors.error,
+                                fontSize: 11,
+                              ),
+                            ),
+                          ),
+                        ] else
+                          Flexible(
+                            child: Text(
+                              saveError ?? statusText,
+                              key: const Key('selection-status'),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: saveError == null
+                                    ? colors.onSurfaceVariant
+                                    : colors.error,
+                                fontSize: 11,
+                              ),
+                            ),
+                          ),
+                        if (!running)
+                          KeyedSubtree(
+                            key: const Key('dock-run-preview'),
+                            child: compact
+                                ? context.zarvanUi.iconButton(
+                                    tooltip: StudioStrings.t(
+                                      'level.previewStart',
+                                    ),
+                                    onPressed: onStartPreview,
+                                    icon: Icons.play_arrow,
+                                  )
+                                : context.zarvanUi.button(
+                                    variant: ZarvanActionVariant.secondary,
+                                    size: ZarvanActionSize.compact,
+                                    icon: Icons.play_arrow,
+                                    onPressed: onStartPreview,
+                                    child: Text(
+                                      StudioStrings.t('level.previewStart'),
+                                    ),
+                                  ),
+                          )
+                        else
+                          KeyedSubtree(
+                            key: const Key('dock-preview-pause'),
+                            child: context.zarvanUi.iconButton(
+                              tooltip: StudioStrings.t('level.pausePreview'),
+                              onPressed: () => onTogglePreview(false),
+                              icon: Icons.pause_circle_outline,
+                            ),
+                          ),
+                        const SizedBox(width: 10),
+                      ],
+                    );
+                  },
                 ),
               ),
               const Divider(height: 1),
@@ -2627,6 +2664,7 @@ class _LevelActionBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final compact = MediaQuery.sizeOf(context).width < 1000;
     final starting = gamePhase == PlayTestPhase.starting;
     final stopping = gamePhase == PlayTestPhase.stopping;
     final active = starting || gamePhase == PlayTestPhase.running || stopping;
@@ -2637,10 +2675,10 @@ class _LevelActionBar extends StatelessWidget {
       PlayTestPhase.failed => StudioStrings.t('level.retryGame'),
       _ => StudioStrings.t('level.runGame'),
     };
-    final toolbar = Row(
-      mainAxisSize: inline ? MainAxisSize.min : MainAxisSize.max,
+    final toolbarContent = Row(
+      mainAxisSize: inline || compact ? MainAxisSize.min : MainAxisSize.max,
       children: [
-        const VerticalDivider(width: 18, indent: 8, endIndent: 8),
+        const VerticalDivider(width: 8, indent: 8, endIndent: 8),
         _actionIcon(
           context,
           keyName: 'undo',
@@ -2670,39 +2708,60 @@ class _LevelActionBar extends StatelessWidget {
               : null,
         ),
         const SizedBox(width: 4),
-        const VerticalDivider(width: 18, indent: 8, endIndent: 8),
-        if (inline) const SizedBox(width: 8) else const Spacer(),
+        const VerticalDivider(width: 8, indent: 8, endIndent: 8),
+        if (inline || compact) const SizedBox(width: 8) else const Spacer(),
         if (projectRoot != null) ...[
-          _actionButton(
-            context,
-            keyName: starting
-                ? 'cancel-game-launch'
-                : active
-                ? 'stop-game'
-                : 'run-game',
-            variant: active
-                ? ZarvanActionVariant.destructive
-                : ZarvanActionVariant.primary,
-            icon: starting || stopping
-                ? null
-                : active
-                ? Icons.stop
-                : Icons.rocket_launch_outlined,
-            onPressed: stopping
-                ? null
-                : active
-                ? stopGame
-                : runGame,
-            label: gameLabel,
-            leading: starting || stopping
-                ? const SizedBox.square(
-                    dimension: 14,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : null,
-          ),
+          if (compact)
+            _actionIcon(
+              context,
+              keyName: starting
+                  ? 'cancel-game-launch'
+                  : active
+                  ? 'stop-game'
+                  : 'run-game',
+              icon: starting || stopping
+                  ? Icons.hourglass_top
+                  : active
+                  ? Icons.stop
+                  : Icons.rocket_launch_outlined,
+              tooltip: gameLabel,
+              onPressed: stopping
+                  ? null
+                  : active
+                  ? stopGame
+                  : runGame,
+            )
+          else
+            _actionButton(
+              context,
+              keyName: starting
+                  ? 'cancel-game-launch'
+                  : active
+                  ? 'stop-game'
+                  : 'run-game',
+              variant: active
+                  ? ZarvanActionVariant.destructive
+                  : ZarvanActionVariant.primary,
+              icon: starting || stopping
+                  ? null
+                  : active
+                  ? Icons.stop
+                  : Icons.rocket_launch_outlined,
+              onPressed: stopping
+                  ? null
+                  : active
+                  ? stopGame
+                  : runGame,
+              label: gameLabel,
+              leading: starting || stopping
+                  ? const SizedBox.square(
+                      dimension: 14,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : null,
+            ),
         ],
-        if (inline) const SizedBox(width: 8) else const Spacer(),
+        if (inline || compact) const SizedBox(width: 8) else const Spacer(),
         _CanvasNavigationControls(
           panMode: panMode,
           zoom: zoom,
@@ -2712,7 +2771,7 @@ class _LevelActionBar extends StatelessWidget {
           onZoomIn: zoomIn,
           onFit: fitCanvas,
         ),
-        const VerticalDivider(width: 18, indent: 8, endIndent: 8),
+        const VerticalDivider(width: 8, indent: 8, endIndent: 8),
         _ToggleIcon(
           keyName: 'toggle-grid',
           tooltip:
@@ -2741,21 +2800,23 @@ class _LevelActionBar extends StatelessWidget {
           ],
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 6),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  StudioStrings.t('level.grid'),
-                  style: Theme.of(context).textTheme.labelSmall,
-                ),
-                const SizedBox(width: 5),
-                Text(
-                  '${editor.gridSize.toInt()} px',
-                  style: Theme.of(context).textTheme.labelMedium,
-                ),
-                const Icon(Icons.arrow_drop_down, size: 17),
-              ],
-            ),
+            child: compact
+                ? const Icon(Icons.grid_3x3, size: 18)
+                : Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        StudioStrings.t('level.grid'),
+                        style: Theme.of(context).textTheme.labelSmall,
+                      ),
+                      const SizedBox(width: 5),
+                      Text(
+                        '${editor.gridSize.toInt()} px',
+                        style: Theme.of(context).textTheme.labelMedium,
+                      ),
+                      const Icon(Icons.arrow_drop_down, size: 17),
+                    ],
+                  ),
           ),
         ),
         _actionIcon(
@@ -2767,6 +2828,7 @@ class _LevelActionBar extends StatelessWidget {
           onPressed: editor.isDirty && !locked && !diskChanged ? save : null,
         ),
         PopupMenuButton<String>(
+          key: const Key('level-more-actions'),
           tooltip: StudioStrings.t('level.moreActions'),
           onSelected: (action) {
             switch (action) {
@@ -2817,17 +2879,20 @@ class _LevelActionBar extends StatelessWidget {
               ),
             if (projectRoot != null)
               PopupMenuItem(
+                key: const Key('game-device'),
                 value: 'device',
                 child: Text(
                   StudioStrings.t('level.deviceNamed', {'device': device}),
                 ),
               ),
             PopupMenuItem(
+              key: const Key('show-changes'),
               value: 'changes',
               enabled: editor.isDirty,
               child: Text(StudioStrings.t('level.changes')),
             ),
             PopupMenuItem(
+              key: const Key('toggle-snap'),
               value: 'snap',
               child: Text(
                 StudioStrings.t(
@@ -2863,6 +2928,7 @@ class _LevelActionBar extends StatelessWidget {
               ),
             ),
             PopupMenuItem(
+              key: const Key('delete-selected'),
               value: 'delete',
               enabled: editor.hasDeletableSelection,
               child: Text(
@@ -2877,7 +2943,8 @@ class _LevelActionBar extends StatelessWidget {
         const SizedBox(width: 8),
       ],
     );
-    if (inline) return SizedBox(height: 48, child: toolbar);
+    final toolbar = toolbarContent;
+    if (inline || compact) return SizedBox(height: 48, child: toolbar);
     return Material(
       color: Theme.of(context).colorScheme.surfaceContainerLow,
       child: SizedBox(height: 48, child: toolbar),

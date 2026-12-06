@@ -24,6 +24,9 @@ void main() {
   tearDown(() => root.deleteSync(recursive: true));
 
   Future<void> openProject(WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1400, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     await tester.pumpWidget(
       MaterialApp(
         builder: studioUiTestBuilder,
@@ -33,6 +36,28 @@ void main() {
         ),
       ),
     );
+  }
+
+  Future<void> waitForSearch(
+    WidgetTester tester, {
+    required String expectedCount,
+  }) async {
+    String? countText;
+    // Advance the fake clock through the search debounce before waiting for
+    // the isolate on the real async clock.
+    await tester.pump(const Duration(milliseconds: 250));
+    for (var attempt = 0; attempt < 30; attempt++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 100)),
+      );
+      await tester.pump();
+      final count = tester.widget<Text>(
+        find.byKey(const Key('project-search-count')),
+      );
+      countText = count.data;
+      if (countText == expectedCount) return;
+    }
+    fail('Search did not complete with "$expectedCount"; got "$countText".');
   }
 
   testWidgets('the search icon opens the find-in-project panel', (
@@ -66,8 +91,8 @@ void main() {
       find.byKey(const Key('project-search-input')),
       'jump',
     );
-    await tester.pump();
-    expect(find.text('2 match(es)'), findsOneWidget);
+    await waitForSearch(tester, expectedCount: '2 matches');
+    expect(find.text('2 matches'), findsOneWidget);
   });
 
   testWidgets('tapping a result opens that file in the code editor', (
@@ -80,7 +105,7 @@ void main() {
       find.byKey(const Key('project-search-input')),
       'Enemy',
     );
-    await tester.pump();
+    await waitForSearch(tester, expectedCount: '1 matches');
     await tester.tap(find.byKey(const Key('project-match-lib/enemy.dart-0-6')));
     await tester.pump();
     expect(find.byKey(const Key('code-text')), findsOneWidget);

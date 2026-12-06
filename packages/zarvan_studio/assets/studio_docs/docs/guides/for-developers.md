@@ -16,7 +16,7 @@ Read: [Concept](../concepts/concept.md) → [Architecture](../concepts/architect
 ## Which package do I depend on?
 
 See [Packages](../packages.md). Dependencies run one way:
-`zarvan_schema` → `zarvan_core` → `zarvan_flutter` → `zarvan_platformer` / `zarvan_strategy` / `zarvan_idle` / `zarvan_quiz`. See manifests and the package map for the full graph.
+`zarvan_core/schemas.dart` → `zarvan_core` → `zarvan_flutter` → `zarvan_gameplay` / `zarvan_gameplay` / `zarvan_gameplay` / `zarvan_gameplay`. See manifests and the package map for the full graph.
 
 ## Everyday recipes
 

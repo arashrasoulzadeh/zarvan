@@ -22,41 +22,17 @@ made explicitly (see the "Remove root sample app" commit).
 
 | Package | What | Depends on |
 |---|---|---|
-| `packages/zarvan_core` | Genre-general ECS, `TileMap` data, content DSL, agent API, and shared database operations. Pure Dart, no Flutter. | `zarvan_schema`, `zarvan_database` |
-| `packages/zarvan_schema` | Shared component schemas and validation. Pure Dart. | none |
-| `packages/zarvan_database` | Portable JSON document database: injected storage, indexed exact-value queries, transactions, schema migrations, and optional AES-GCM encryption. Pure Dart. | `cryptography` |
-| `packages/zarvan_flutter` | Rendering, input, camera, audio, save/load. | `zarvan_core` |
-| `packages/zarvan_platformer` | Platformer-genre gameplay: gravity, jump, tile/platform collision, spawn helpers, patrol/follow behaviors, movement animation. | `zarvan_core`, `zarvan_flutter` |
-| `packages/zarvan_strategy` | Turn-based strategy assembly: `installStrategySystems`, `spawnStrategyUnit`. Rules/data live in `zarvan_core/lib/src/turn/`. | `zarvan_core`, `zarvan_flutter` |
-| `packages/zarvan_idle` | Idle / incremental-game layer: widgets, `IdleController`, `IdleSession` (lifecycle/saving). The Flutter-free idle rules live in `zarvan_core` (`zarvan_core_idle.dart`) so the CLI can use them; see the idle section of `TODO.md`. | `zarvan_core`, `zarvan_flutter` |
-| `packages/zarvan_quiz` | Quiz / fill-in-the-blank layer: `QuizSession` (round, progress, race clock, saving) and engine-drawn quiz scenes. The Flutter-free rules (bank, question factory, rounds and modes, scoring, progress, validation, simulation) live in `zarvan_core` (`zarvan_core_quiz.dart`) so the CLI/MCP can use them (`quiz.*` operations). | `zarvan_core`, `zarvan_flutter` |
-| `packages/zarvan_ads` | Ads: `AdService` over AdMob (banner, interstitial, rewarded), `InterstitialPacing`, `NoAdsService`/`FakeAdService`. Leaf package, depends on no engine package; the game wires rewards (e.g. `IdleSession.doubleOffline`) itself. | `google_mobile_ads` |
-| `packages/zarvan_api` | MCP server + HTTP/JSON-RPC API over the operation registry in `zarvan_core` (spec: `engine_mcp.md`; adding an operation: see the checklist in `TODO.md`'s agent-API section and regenerate `docs/reference/operations.md`). Every operation also exists as a `zarvan` command (1:1 rule). | `zarvan_core`, `zarvan_schema` |
-| `packages/zarvan_cli` | `zarvan` CLI: `create`/`upgrade`/`lint` plus local pipeline execution. | `zarvan_core`, `zarvan_schema`, `zarvan_build` |
-| `packages/zarvan_build` | Pure-Dart configurable build graph, scheduler, process step, content cache, artifact metadata, and structured run events. | `crypto`, `yaml`, `path` |
-| `packages/zarvan_studio` | Desktop editor for levels, graphs and assets. | `zarvan_core`, `zarvan_schema`, `zarvan_flutter`, `zarvan_platformer` |
-| `packages/zarvan_eye` | Flutter-free Dart client for Eye analytics: sessions, identity, batching and retries. | none |
+| `packages/zarvan_core` | ECS, world state, content, schemas, database, assets, and operation contracts. Pure Dart. | `archive`, `crypto`, `cryptography`, `path`, `xml`, `yaml` |
+| `packages/zarvan_physics` | Reusable collision, movement, tile queries, pathfinding, and physics systems. Pure Dart. | `zarvan_core` |
+| `packages/zarvan_rendering` | Renderer, cameras, render systems, lighting, effects, shaders, and render assets. | `zarvan_core`, `zarvan_physics`, Flutter SDK |
+| `packages/zarvan_flutter` | Scene lifecycle, input, audio, persistence, and platform services. | `zarvan_core`, `zarvan_physics`, `zarvan_rendering` |
+| `packages/zarvan_gameplay` | Focused platformer, strategy, idle, quiz, and achievement feature libraries. | `zarvan_core`, `zarvan_physics`, `zarvan_rendering`, `zarvan_flutter` |
+| `packages/zarvan_tools` | `zarvan` CLI, MCP/HTTP API, shared operation handlers, and build pipeline. Pure Dart. | `zarvan_core`, `zarvan_physics` |
+| `packages/zarvan_studio` | Desktop editor, shared UI, extension contracts, and project tools. | `zarvan_core`, `zarvan_flutter`, `zarvan_gameplay` |
+| `packages/zarvan_ads` | Optional ads providers, consent, and pacing. | `google_mobile_ads` |
+| `packages/zarvan_analytics` | Optional Flutter-free analytics client. | `http` |
 
-**Dependency direction is a one-way DAG:** `zarvan_schema` and
-`zarvan_database` are foundational; `zarvan_core` depends on them, and the
-Flutter shell and genre packages depend only on the packages they assemble.
-Nothing may depend "backward" up this graph.
-This bit us once already: `TileMap` was briefly moved into
-`zarvan_platformer` (it looked platformer-specific), but
-`zarvan_flutter`'s tile *renderer* needs the type to draw tiles at all —
-making `zarvan_flutter` depend on `zarvan_platformer` would be
-circular, since `zarvan_platformer` depends on `zarvan_flutter` for
-sprites/animation. `flutter test` caught it immediately (compile
-error across all three packages). The resolution, and the general
-rule: a type earlier in the chain can't depend on something defined
-later in it, no matter how "specific" that something's *use* seems —
-genre-general **data** (like `TileMap`) belongs in `zarvan_core` even
-when only one genre currently uses it seriously; only the genre-specific
-**logic** operating on that data (like `TileCollisionSystem`) belongs
-in `zarvan_platformer`.
-
-Read each package's own README for its API — this file is about
-*working in the repo*, not the engine's API surface.
+**Dependency direction is a one-way DAG:** Core feeds physics, rendering, Flutter, gameplay, and tools. Gameplay can use the Flutter shell and renderer; the shell does not depend on genre packages. Studio composes core, Flutter, and gameplay. Ads and analytics remain optional leaves.
 
 ## Non-obvious constraints (don't relitigate these)
 
@@ -77,7 +53,7 @@ Read each package's own README for its API — this file is about
   since it's ignored when the package is fetched as a git dependency)
   restores local `path:` resolution for monorepo development only.
 - **KNOWN LIMITATION**: the hardcoded `ref: main` in those
-  self-referencing dependencies must match whatever ref `zarvan_cli`'s
+  self-referencing dependencies must match whatever ref `zarvan_tools`'s
   `--ref` flag pins a generated project to, or the same conflict
   reappears. `main` always works; a tag only works if these pubspecs
   are updated to that tag as part of cutting the release. Publishing to
@@ -162,7 +138,7 @@ Read each package's own README for its API — this file is about
   toward this bar, keep the change behavior-preserving, keep 100% test
   coverage passing (see Validation in TODO.md), and re-run the
   benchmark suite for anything on a hot path (`packages/zarvan_core/benchmark/`,
-  `packages/zarvan_platformer/benchmark/`) to confirm a "cleaner"
+  `packages/zarvan_gameplay/benchmark/`) to confirm a "cleaner"
   version didn't regress performance.
 
 ## TODO.md
@@ -176,7 +152,7 @@ rather than letting it go untracked.
 
 - New built-in component → register it in `registerCoreComponents`
   (zarvan_core), `registerFlutterComponents` (zarvan_flutter), or
-  `registerPlatformerComponents` (zarvan_platformer) as appropriate,
+  `registerPlatformerComponents` (zarvan_gameplay) as appropriate,
   with `toJson`/`fromJson`, so it participates in `World.toJson()`/
   `applyPatch()`/`Level.loadInto()` like everything else. An
   unregistered component silently can't be serialized — that's a

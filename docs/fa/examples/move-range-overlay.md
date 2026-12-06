@@ -16,7 +16,7 @@ description: "محاسبهٔ خانه‌های قابل دسترس با GridNavi
 | مورد | جزئیات |
 |---|---|
 | **هدف** | محاسبهٔ خانه‌های قابل دسترس یک واحد انتخاب‌شده و رسم آن‌ها روی صفحه بدون مسدود کردن لمس‌های بازی |
-| **بسته‌ها** | `zarvan_core`، `zarvan_flutter` (و `zarvan_strategy` در صورت استفاده از `MoveRangeHighlightSystem`) |
+| **بسته‌ها** | `zarvan_core`، `zarvan_flutter` (و `zarvan_gameplay` در صورت استفاده از `MoveRangeHighlightSystem`) |
 | **Importها** | `package:flutter/widgets.dart hide Velocity`، `package:zarvan_core/zarvan_core.dart`، `package:zarvan_flutter/zarvan_flutter.dart hide Text` |
 | **ثبت مؤلفه‌ها** | `registerCoreComponents(world)`، `registerFlutterComponents(world)` |
 
@@ -93,7 +93,7 @@ Stack(children: [
 
 ## جایگزین آماده با اسپرایت: `MoveRangeHighlightSystem`
 
-اگر به‌جای `CustomPainter` در Flutter ترجیح می‌دهید از یک کاشی اسپرایتِ اطلس برای هر خانهٔ قابل دسترس استفاده کنید، بستهٔ `zarvan_strategy` سیستم `MoveRangeHighlightSystem` را دارد. کافی است `moveHighlight` را به `installStrategySystems` بدهید:
+اگر به‌جای `CustomPainter` در Flutter ترجیح می‌دهید از یک کاشی اسپرایتِ اطلس برای هر خانهٔ قابل دسترس استفاده کنید، بستهٔ `zarvan_gameplay` سیستم `MoveRangeHighlightSystem` را دارد. کافی است `moveHighlight` را به `installStrategySystems` بدهید:
 
 ```dart
 installStrategySystems(
@@ -166,7 +166,7 @@ Widget buildBoardWithOverlay({
 
 ## نتیجهٔ مورد انتظار و تست بدون رابط گرافیکی
 
-هم نقشهٔ دسترسی Dijkstra و هم رسم بوم در `MoveRangePainter` در `packages/zarvan_strategy/test/doc_examples_test.dart` آزمایش می‌شوند:
+هم نقشهٔ دسترسی Dijkstra و هم رسم بوم در `MoveRangePainter` در `packages/zarvan_gameplay/test/doc_examples_test.dart` آزمایش می‌شوند:
 
 ```dart
 import 'dart:ui';
@@ -202,7 +202,7 @@ void main() {
 اجرای مجموعه تست:
 
 ```bash
-cd packages/zarvan_strategy
+cd packages/zarvan_gameplay
 flutter test test/doc_examples_test.dart
 ```
 

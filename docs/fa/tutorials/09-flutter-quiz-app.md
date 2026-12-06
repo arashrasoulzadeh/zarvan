@@ -29,10 +29,10 @@ cd word_garden
       url: https://github.com/arashrasoulzadeh/zarvan.git
       path: packages/zarvan_flutter
       ref: main
-  zarvan_quiz:
+  zarvan_gameplay:
     git:
       url: https://github.com/arashrasoulzadeh/zarvan.git
-      path: packages/zarvan_quiz
+      path: packages/zarvan_gameplay
       ref: main
 ```
 
@@ -44,7 +44,7 @@ cd word_garden
 import 'package:flutter/widgets.dart' show WidgetsFlutterBinding;
 import 'package:zarvan_core/zarvan_core.dart' show KeyValueStore;
 import 'package:zarvan_flutter/zarvan_flutter.dart';
-import 'package:zarvan_quiz/zarvan_quiz.dart';
+import 'package:zarvan_gameplay/quiz.dart';
 
 Future<QuizKit> createKit(KeyValueStore store) async {
   final bank = QuizBank.fromJson({
@@ -239,6 +239,6 @@ flutter run
 
 ## راستی‌آزمایی
 
-همین دمو به‌طور دقیق توسط یک تست دود (Smoke test) در سطح بسته نیز بررسی می‌شود (ببینید: [tutorial_app_docs_test.dart](../../../packages/zarvan_quiz/test/tutorial_app_docs_test.dart)). این تست کیت را با یک مخزن درون‌حافظه‌ای می‌سازد و یک مرحلهٔ کوتاه را آغاز می‌کند، بدون آنکه دستگاهی را راه‌اندازی کند یا ذخیره‌سازی پایدار پلتفرم را بیازماید. دستور `flutter test test/tutorial_app_docs_test.dart` را از مسیر `packages/zarvan_quiz` اجرا کنید.
+همین دمو به‌طور دقیق توسط یک تست دود (Smoke test) در سطح بسته نیز بررسی می‌شود (ببینید: [tutorial_app_docs_test.dart](../../../packages/zarvan_gameplay/test/tutorial_app_docs_test.dart)). این تست کیت را با یک مخزن درون‌حافظه‌ای می‌سازد و یک مرحلهٔ کوتاه را آغاز می‌کند، بدون آنکه دستگاهی را راه‌اندازی کند یا ذخیره‌سازی پایدار پلتفرم را بیازماید. دستور `flutter test test/tutorial_app_docs_test.dart` را از مسیر `packages/zarvan_gameplay` اجرا کنید.
 
-مرتبط: [بستهٔ آزمون](../packages/zarvan_quiz.md)، [قوانین آزمون](../concepts/quiz-games.md)، [عملیات عامل](../reference/operations.md#quiz).
+مرتبط: [بستهٔ آزمون](../packages/zarvan_gameplay.md)، [قوانین آزمون](../concepts/quiz-games.md)، [عملیات عامل](../reference/operations.md#quiz).

@@ -31,7 +31,7 @@ void main() {
 
   test('the create-template idle_game.json passes validateIdleDefinition', () {
     final path = File(
-      '../zarvan_cli/templates/idle_game/assets/idle_game.json',
+      '../zarvan_tools/templates/idle_game/assets/idle_game.json',
     );
     final json =
         jsonDecode(path.readAsStringSync()) as Map<String, dynamic>;

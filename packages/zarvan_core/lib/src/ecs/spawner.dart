@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 
-import 'package:zarvan_schema/zarvan_schema.dart'
+import 'package:zarvan_core/schemas.dart'
     show spawnedBySchema, spawnerSchema;
 
 import '../content/prefab_registry.dart';

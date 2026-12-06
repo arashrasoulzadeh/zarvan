@@ -1,6 +1,6 @@
 /// The idle / incremental-game rules, free of Flutter: components, economy, progression, saving-independent
 /// logic, golden events, the data-driven game definition and the balance simulator. Command-line tools
-/// (`zarvan`), servers and tests import this; `package:zarvan_idle/zarvan_idle.dart` re-exports it and
+/// (`zarvan`), servers and tests import this; `package:zarvan_gameplay/idle.dart` re-exports it and
 /// adds the widgets and the app-lifecycle session.
 ///
 /// A separate entry point, not part of `zarvan_core.dart`, because these names (`Generator`, `Upgrade`,

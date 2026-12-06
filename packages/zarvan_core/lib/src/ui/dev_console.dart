@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import 'package:zarvan_schema/zarvan_schema.dart' show didYouMean;
+import 'package:zarvan_core/schemas.dart' show didYouMean;
 
 import '../content/prefab_registry.dart';
 import '../ecs/world.dart';

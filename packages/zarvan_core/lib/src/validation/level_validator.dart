@@ -1,5 +1,5 @@
 import '../content/level_document.dart';
-import 'package:zarvan_schema/zarvan_schema.dart';
+import 'package:zarvan_core/schemas.dart';
 
 import '../ecs/component_registry.dart';
 import '../world/tile_map.dart';
@@ -228,7 +228,7 @@ class LevelValidator {
   /// `EntityId?` field in `lib/src/` and keeping only the ones that belong to
   /// a *registered, serialized* component (most `EntityId` fields are
   /// runtime-only: AI/event/action types that never appear in a level's JSON
-  /// at all). `zarvan_flutter`/`zarvan_platformer` components are checked
+  /// at all). `zarvan_flutter`/`zarvan_gameplay` components are checked
   /// against their own `allComponentSchemas` entries as those packages gain
   /// entity-reference fields of their own — this file can't name them without
   /// breaking the one-way package DAG (CLAUDE.md).

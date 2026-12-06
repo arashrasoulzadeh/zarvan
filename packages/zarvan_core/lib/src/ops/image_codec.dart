@@ -16,7 +16,7 @@ class EngineColor {
 }
 
 /// Decode / resize / encode / draw for operations that need pixels (`asset.pack`,
-/// `level.lint` render). `zarvan_cli` and `zarvan_api` each supply a thin wrapper over
+/// `level.lint` render). `zarvan_tools` and `zarvan_tools` each supply a thin wrapper over
 /// `package:image`; without one those ops return [ErrorCode.unsupported].
 abstract class ImageCodec {
   /// Decodes [bytes], or null when the bytes are not a recognised image.

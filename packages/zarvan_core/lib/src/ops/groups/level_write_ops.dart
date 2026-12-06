@@ -1,4 +1,4 @@
-import 'package:zarvan_schema/zarvan_schema.dart';
+import 'package:zarvan_core/schemas.dart';
 
 import '../../command/edit_command.dart';
 import '../../command/entity_commands.dart';

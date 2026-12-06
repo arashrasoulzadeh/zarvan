@@ -81,7 +81,7 @@ class EngineView extends StatefulWidget {
   /// "does my hitbox actually match what's drawn," the question this
   /// session's own physics debugging kept answering by hand-deriving
   /// coordinates instead. Doesn't draw `PlatformBody` rectangles —
-  /// that's an `zarvan_platformer` concept `EngineView` (`zarvan_core`
+  /// that's an `zarvan_gameplay` concept `EngineView` (`zarvan_core`
   /// + Flutter only) can't reference without a backward dependency; a
   /// game using `PlatformBody` walls would need its own overlay for
   /// those specifically.
@@ -220,7 +220,7 @@ class EngineView extends StatefulWidget {
   /// disables both the visual buffer and the caching (recomputes every
   /// frame using just the existing 1-tile margin, the original
   /// behavior). Real ingredients benchmarked together in
-  /// `zarvan_platformer/benchmark/render_pipeline_benchmark_test.dart`.
+  /// `zarvan_gameplay/benchmark/render_pipeline_benchmark_test.dart`.
   final double cullBufferPx;
 
   /// `false` (default) uses the legacy multi-pass ambient lighting

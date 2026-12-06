@@ -1,0 +1,32 @@
+name: zarvan_rendering
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'packages/zarvan_rendering/**'
+      - 'packages/zarvan_core/**'
+      - 'packages/zarvan_physics/**'
+      - '.github/workflows/zarvan_rendering.yml'
+  pull_request:
+    paths:
+      - 'packages/zarvan_rendering/**'
+      - 'packages/zarvan_core/**'
+      - 'packages/zarvan_physics/**'
+      - '.github/workflows/zarvan_rendering.yml'
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: packages/zarvan_rendering
+    steps:
+      - uses: actions/checkout@v7
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.38.9
+      - run: flutter pub get
+      - run: flutter analyze --fatal-infos
+      - run: flutter test

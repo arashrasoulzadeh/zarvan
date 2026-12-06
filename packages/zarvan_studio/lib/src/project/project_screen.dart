@@ -5,6 +5,7 @@ import 'dart:isolate';
 
 import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
+import 'package:zarvan_core/schemas.dart' show ComponentSchema;
 import 'package:yaml/yaml.dart';
 import 'package:zarvan_core/zarvan_core.dart' show GraphType, Level;
 import 'package:zarvan_studio/studio_ui.dart';
@@ -71,6 +72,11 @@ List<(String, int, int, String)> _searchProjectInWorker(
       (match.relativePath, match.line, match.character, match.lineText),
   ];
 }
+
+Future<List<(String, int, int, String)>> _searchProjectInIsolate(
+  String root,
+  String query,
+) => Isolate.run(() => _searchProjectInWorker((root, query)));
 
 class _OpenDocument {
   final String path;
@@ -199,13 +205,7 @@ class _ProjectScreenState extends State<ProjectScreen> {
   final Set<String> _reportedPackageAvailabilityErrors = {};
 
   /// Folders the designer has expanded. Empty at start, so the tree opens closed.
-  final Set<String> _expanded = {
-    'assets',
-    'assets/levels',
-    'lib',
-    'graphs',
-    'prefabs',
-  };
+  final Set<String> _expanded = {};
   List<ProjectEntry>? _projectTree;
   Future<AssetIndex>? _assetIndexFuture;
   int _projectExplorerRefreshKey = 0;
@@ -506,16 +506,10 @@ class _ProjectScreenState extends State<ProjectScreen> {
   }
 
   Future<ProjectAudit> _readProjectAudit() {
-    final project = widget.project;
+    final projectRoot = widget.project.root;
     final schemas = StudioPlugins.schemas;
     final graphKinds = snapshotProjectGraphKinds();
-    return Isolate.run(
-      () => collectProjectAudit(
-        project,
-        schemas: schemas,
-        graphKinds: graphKinds,
-      ),
-    );
+    return _scanProjectAudit(projectRoot, schemas, graphKinds);
   }
 
   void _openProblemsFromEngine() {
@@ -1045,9 +1039,7 @@ class _ProjectScreenState extends State<ProjectScreen> {
     });
     _searchDebounce = Timer(const Duration(milliseconds: 220), () async {
       try {
-        final records = await Isolate.run(
-          () => _searchProjectInWorker((root, query)),
-        );
+        final records = await _searchProjectInIsolate(root, query);
         if (!mounted || generation != _searchGeneration) return;
         setState(() {
           _searchResults = [
@@ -1887,7 +1879,7 @@ class _ProjectScreenState extends State<ProjectScreen> {
                                             child: Column(
                                               children: [
                                                 SizedBox(
-                                                  height: 42,
+                                                  height: 48,
                                                   child: KeyedSubtree(
                                                     key: const Key(
                                                       'project-tree-expand',
@@ -2022,7 +2014,7 @@ class _ProjectScreenState extends State<ProjectScreen> {
     return Column(
       children: [
         SizedBox(
-          height: 42,
+          height: 48,
           child: Padding(
             padding: const EdgeInsetsDirectional.only(start: 14, end: 8),
             child: Row(
@@ -2090,7 +2082,7 @@ class _ProjectScreenState extends State<ProjectScreen> {
             ),
           ),
         ),
-        if (!_showPackagePages && !_showExplorer)
+        if (!_showPackagePages)
           _FilterBar(
             selected: _filter,
             onChanged: (kind) => setState(() => _filter = kind),
@@ -2885,7 +2877,7 @@ class _ProjectScreenState extends State<ProjectScreen> {
 
   Future<AssetIndex> _readProjectAssetIndex() {
     final root = widget.project.root;
-    return Isolate.run(() => AssetIndex.scan(root));
+    return _scanProjectAssets(root);
   }
 
   Widget _documentTabs() => SizedBox(
@@ -3335,6 +3327,21 @@ class _ProjectScreenState extends State<ProjectScreen> {
     return Icons.insert_drive_file_outlined;
   }
 }
+
+Future<AssetIndex> _scanProjectAssets(String root) =>
+    Isolate.run(() => AssetIndex.scan(root));
+
+Future<ProjectAudit> _scanProjectAudit(
+  String root,
+  Map<String, ComponentSchema> schemas,
+  dynamic graphKinds,
+) => Isolate.run(
+  () => collectProjectAudit(
+    StudioProject.open(root),
+    schemas: schemas,
+    graphKinds: graphKinds,
+  ),
+);
 
 class _ExplorerResizeHandle extends StatelessWidget {
   final ValueChanged<double> onDelta;

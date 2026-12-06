@@ -100,7 +100,7 @@ jobs:
           flutter pub get
           dart doc .
           test -s doc/api/index.html
-          rg -l 'StaticTileMapCache' doc/api
+          grep -R -l --include='*.html' 'StaticTileMapCache' doc/api
           mkdir -p ../../site/api/zarvan_rendering
           cp -r doc/api/. ../../site/api/zarvan_rendering/
 

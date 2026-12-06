@@ -49,7 +49,7 @@ flowchart LR
 |---|---|---|
 | Engine data and physics | `zarvan_core`, `zarvan_physics` | Deterministic simulation, world data, and reusable collision/movement; no Flutter dependency. |
 | Rendering and shell | `zarvan_rendering`, `zarvan_flutter` | Shared drawing in Rendering; scene lifecycle, input, and audio in the Flutter shell. |
-| Game features | `zarvan_gameplay` | Focused platformer, strategy, idle, quiz, and achievement libraries, including feature-specific screens and adapters. |
+| Game features | `zarvan_gameplay` | Focused platformer, strategy, idle, quiz, factory-puzzle, and achievement libraries, including feature-specific systems, screens, and adapters. |
 | Tools and Studio | `zarvan_tools`, `zarvan_studio` | CLI/agent tools reuse shared operations; Studio composes the layers for authoring. |
 | Optional services | `zarvan_ads`, `zarvan_analytics` | Ads and analytics integrations stay optional. |
 

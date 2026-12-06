@@ -16,7 +16,7 @@ It does not by itself imply an integrated hosted AI model or service.
 | [zarvan_physics](packages/zarvan_physics/README.md) | Reusable collision, movement, navigation, raycast, and spatial systems | `zarvan_core` |
 | [zarvan_rendering](packages/zarvan_rendering/README.md) | Shared renderer, cameras, render systems, lighting, effects, shaders, and render assets | `zarvan_core`, `zarvan_physics`, Flutter SDK |
 | [zarvan_flutter](packages/zarvan_flutter/README.md) | Scene lifecycle, input, audio, persistence, and platform services | `zarvan_core`, `zarvan_physics`, `zarvan_rendering` |
-| [zarvan_gameplay](packages/zarvan_gameplay/README.md) | Platformer, strategy, idle, quiz, and achievement feature libraries | `zarvan_core`, `zarvan_physics`, `zarvan_rendering`, `zarvan_flutter` |
+| [zarvan_gameplay](packages/zarvan_gameplay/README.md) | Platformer, strategy, idle, quiz, factory-puzzle, and achievement feature libraries | `zarvan_core`, `zarvan_physics`, `zarvan_rendering`, `zarvan_flutter` |
 | [zarvan_tools](packages/zarvan_tools/README.md) | CLI, MCP/HTTP API, shared operations, and build pipelines | `zarvan_core`, `zarvan_physics` |
 | [zarvan_studio](docs/packages/zarvan_studio.md) | Desktop authoring app, shared UI, extensions, database and asset tools | `zarvan_core`, `zarvan_flutter`, `zarvan_gameplay` |
 | [zarvan_ads](packages/zarvan_ads/README.md) | Optional mobile ads integrations | none |

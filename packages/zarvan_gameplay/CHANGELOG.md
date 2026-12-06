@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added serializable factory-puzzle routing, part spawning, robot recipe
+  assembly, wave scoring, and typed gameplay events.
 - Added gameplay systems and UI features for platformer, strategy, idle, quiz,
   and achievement games.
 

@@ -42,7 +42,7 @@ Each package's manifest defines its real dependencies. Public imports use the do
 | `zarvan_physics` | `packages/zarvan_physics/lib/` — reusable 2D collision, movement, navigation, and spatial queries | [README](packages/zarvan_physics/README.md), [guide](docs/packages/zarvan_physics.md) |
 | `zarvan_rendering` | `packages/zarvan_rendering/lib/` — renderer, cameras, render systems, effects, lighting, and shaders | [Rendering concept](docs/concepts/rendering.md) |
 | `zarvan_flutter` | `packages/zarvan_flutter/lib/` — Flutter shell, scene lifecycle, input, audio, persistence, and platform services | [README](packages/zarvan_flutter/README.md), [guide](docs/packages/zarvan_flutter.md) |
-| `zarvan_gameplay` | `packages/zarvan_gameplay/lib/` — feature libraries for platformer, strategy, idle, quiz, and achievements | [README](packages/zarvan_gameplay/README.md), [guide](docs/packages/zarvan_gameplay.md) |
+| `zarvan_gameplay` | `packages/zarvan_gameplay/lib/` — feature libraries for platformer, strategy, idle, quiz, factory puzzles, and achievements | [README](packages/zarvan_gameplay/README.md), [guide](docs/packages/zarvan_gameplay.md) |
 | `zarvan_tools` | `packages/zarvan_tools/` — CLI, API transports, shared operation handlers, and build pipeline | [README](packages/zarvan_tools/README.md), [guide](docs/packages/zarvan_tools.md) |
 | `zarvan_studio` | `packages/zarvan_studio/` — desktop editor, UI, extensions, and project tools | [README](packages/zarvan_studio/README.md), [guide](docs/packages/zarvan_studio.md) |
 | `zarvan_ads` | `packages/zarvan_ads/lib/` — optional ads runtime integration | [README](packages/zarvan_ads/README.md), [guide](docs/packages/zarvan_ads.md) |

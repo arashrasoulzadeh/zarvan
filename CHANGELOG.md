@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Added the `zarvan_gameplay/factory_puzzle.dart` feature library with
+  serializable conveyor nodes, route switches, timed part spawning, robot
+  recipes, wave scoring state, typed events, and ordered routing/assembly
+  systems for casual factory-puzzle games.
 - Added `zarvan build-flutter` and `zarvan build-install` for streamed Flutter
   builds across engine packages and game projects; CI now routes compiled web
   and desktop targets through the CLI.

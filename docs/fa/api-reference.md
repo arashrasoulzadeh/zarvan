@@ -35,6 +35,7 @@ description: "فهرست کامل URIهای ایمپورت عمومی، محیط
 | `zarvan_gameplay` | `package:zarvan_gameplay/strategy.dart` | Flutter (`^3.9.0`) | `installStrategySystems`، `spawnStrategyUnit`، `TurnGame`، `MoveRangeHighlightSystem`، `FogShadeSystem` | [بسته](packages/zarvan_gameplay.md) · [HTML API](https://meetarash.ir/zarvan/api/zarvan_gameplay/) |
 | `zarvan_gameplay` | `package:zarvan_gameplay/idle.dart` | Flutter (`^3.9.0`) | `IdleController`، `IdleSession`، صفحات و ویجت‌های idle، به همراه خروجی `zarvan_core_idle.dart` از طریق `idle_logic.dart` | [بسته](packages/zarvan_gameplay.md) · [HTML API](https://meetarash.ir/zarvan/api/zarvan_gameplay/) |
 | `zarvan_gameplay` | `package:zarvan_gameplay/quiz.dart` | Flutter (`^3.9.0`) | `QuizSession`، `QuizEvent`، `QuizContentRepository`، `QuizContentDatabase`، صفحات آزمون رسم‌شده توسط موتور، و `zarvan_core_quiz.dart` | [بسته](packages/zarvan_gameplay.md) · [HTML API](https://meetarash.ir/zarvan/api/zarvan_gameplay/) |
+| `zarvan_gameplay` | `package:zarvan_gameplay/factory_puzzle.dart` | Flutter (`^3.13.0`) | `FactoryTrackNode`، `FactoryPartSpawnerSystem`، `FactoryPartRoutingSystem`، `FactoryRouteSwitch`، `RobotAssemblyStation` و رویدادهای معمای کارخانه | [بسته](packages/zarvan_gameplay.md) · [HTML API](https://meetarash.ir/zarvan/api/zarvan_gameplay/) |
 | `zarvan_gameplay` | `package:zarvan_gameplay/achievements.dart` | Flutter (`^3.9.0`) | `Achievement`، `AchievementCatalog`، `AchievementTracker`، `AchievementUnlocked` | [بسته](packages/zarvan_gameplay.md) |
 
 ### ابزارهای عامل، بیلد و خط فرمان (Dart خالص)

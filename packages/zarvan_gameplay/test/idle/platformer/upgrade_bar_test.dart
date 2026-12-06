@@ -10,7 +10,7 @@ import 'package:zarvan_gameplay/idle.dart';
 World _world() {
   final w = World(width: 180, height: 320);
   registerCoreComponents(w);
-  registerFlutterComponents(w);
+  eng.registerFlutterComponents(w);
   return w;
 }
 

@@ -5,7 +5,7 @@ import 'package:integration_test/integration_test.dart';
 import 'package:zarvan_core/zarvan_core.dart';
 import 'package:zarvan_flutter/zarvan_flutter.dart' hide Text;
 import 'package:zarvan_gameplay/platformer.dart';
-import 'package:flutter/material.dart' hide Velocity;
+import 'package:material_ui/material_ui.dart' hide Velocity;
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();

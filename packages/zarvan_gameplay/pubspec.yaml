@@ -7,11 +7,12 @@ publish_to: none
 
 environment:
   sdk: ^3.9.0
-  flutter: ">=3.0.0"
+  flutter: ">=3.47.0"
 
 dependencies:
   flutter:
     sdk: flutter
+  material_ui: ^1.0.0
   shared_preferences: ^2.3.0
   zarvan_core:
     git:

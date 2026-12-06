@@ -1,6 +1,6 @@
 import 'package:zarvan_core/zarvan_core.dart';
 import 'package:zarvan_gameplay/idle.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 BigNumber n(String s) => BigNumber.parse(s);

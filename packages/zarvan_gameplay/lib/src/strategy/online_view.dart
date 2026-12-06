@@ -1,6 +1,6 @@
 import 'package:zarvan_core/zarvan_core.dart';
 import 'package:zarvan_flutter/zarvan_flutter.dart' hide Text;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// A multiplayer client screen: mirrors a host's world, draws it, and turns taps into orders.
 ///

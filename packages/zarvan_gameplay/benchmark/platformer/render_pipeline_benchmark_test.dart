@@ -1,7 +1,7 @@
 import 'package:zarvan_core/zarvan_core.dart';
 import 'package:zarvan_flutter/zarvan_flutter.dart' hide Text;
 import 'package:zarvan_gameplay/platformer.dart';
-import 'package:flutter/material.dart' hide Velocity;
+import 'package:material_ui/material_ui.dart' hide Velocity;
 import 'package:flutter_test/flutter_test.dart';
 
 /// Real, on-device diagnostics (`FrameStats`, this project's own

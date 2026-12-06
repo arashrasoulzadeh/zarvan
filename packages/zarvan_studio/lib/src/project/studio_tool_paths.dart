@@ -7,6 +7,7 @@ import '../prefs/studio_preferences.dart';
 /// Executable locations configured for commands that Studio starts on behalf of
 /// the user. These paths are stored in user preferences, outside game projects.
 class StudioToolPaths {
+  // ignore: prefer_initializing_formals
   StudioToolPaths({
     this.zarvanCli,
     this.flutterSdk,

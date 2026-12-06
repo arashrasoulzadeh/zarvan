@@ -608,7 +608,8 @@ class _DocumentationScreenState extends State<DocumentationScreen> {
                         ),
                       );
                     },
-                    styleSheet: MarkdownStyleSheet.fromTheme(theme).copyWith(
+                    styleSheet: MarkdownStyleSheet(
+                      a: TextStyle(color: theme.colorScheme.primary),
                       p: theme.textTheme.bodyLarge?.copyWith(height: 1.65),
                       h1: theme.textTheme.headlineMedium?.copyWith(
                         fontWeight: FontWeight.w800,
@@ -619,6 +620,9 @@ class _DocumentationScreenState extends State<DocumentationScreen> {
                       h3: theme.textTheme.titleLarge?.copyWith(
                         fontWeight: FontWeight.w700,
                       ),
+                      h4: theme.textTheme.titleMedium,
+                      h5: theme.textTheme.titleSmall,
+                      h6: theme.textTheme.bodyLarge,
                       code: theme.textTheme.bodyMedium?.copyWith(
                         fontFamily: 'monospace',
                       ),

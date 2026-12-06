@@ -13,13 +13,14 @@ import 'package:zarvan_tools/src/cli/pack_configured_assets_command.dart';
 import 'package:zarvan_tools/src/cli/upgrade_command.dart';
 import 'package:zarvan_tools/src/cli/build_release_command.dart';
 import 'package:zarvan_tools/src/cli/build_command.dart';
+import 'package:zarvan_tools/src/cli/flutter_build_command.dart';
 import 'package:zarvan_tools/src/cli/studio_command.dart';
 
 Future<void> main(List<String> arguments) async {
   final runner =
       CommandRunner<int>(
           'zarvan',
-          'CLI for ZARVAN: scaffold and update Flutter games.',
+          'CLI for ZARVAN: scaffold, build, and manage Flutter games.',
         )
         ..addCommand(CreateCommand())
         ..addCommand(UpgradeCommand())
@@ -28,6 +29,8 @@ Future<void> main(List<String> arguments) async {
         ..addCommand(PackConfiguredAssetsCommand())
         ..addCommand(BuildReleaseCommand())
         ..addCommand(BuildCommand())
+        ..addCommand(FlutterBuildCommand())
+        ..addCommand(FlutterBuildCommand(installAfterBuild: true))
         ..addCommand(AssetsCommand())
         ..addCommand(IdleCommand())
         ..addCommand(StudioCommand());

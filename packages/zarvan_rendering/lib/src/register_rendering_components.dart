@@ -19,6 +19,7 @@ import 'rendering/shader_effect.dart';
 import 'rendering/shape.dart';
 import 'rendering/sprite.dart';
 import 'rendering/sprite_states.dart';
+import 'rendering/static_tile_map_cache.dart';
 import 'rendering/text.dart';
 
 /// Registers render-facing component types used by [EngineView].
@@ -100,5 +101,10 @@ void registerRenderingComponents(World world) {
   world.components.register<ClipShape>(
     'clipShape', (value) => value.toJson(), ClipShape.fromJson,
     schema: clipShapeSchema,
+  );
+  world.components.register<StaticTileMapCache>(
+    'staticTileMapCache',
+    (value) => value.toJson(),
+    StaticTileMapCache.fromJson,
   );
 }

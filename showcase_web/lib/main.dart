@@ -4,7 +4,8 @@ import 'package:flutter/material.dart' hide Text, Action, Velocity;
 import 'package:flutter/services.dart';
 import 'package:zarvan_core/zarvan_core.dart';
 import 'package:zarvan_flutter/zarvan_flutter.dart' hide Text;
-import 'package:zarvan_flutter/src/rendering/text.dart' as ztext;
+import 'package:zarvan_flutter/zarvan_flutter.dart' as ztext
+    show Text, TextAlignment;
 
 void main() =>
     runGame(ShowcaseGame(Uri.base.queryParameters['demo'] ?? 'pong'));

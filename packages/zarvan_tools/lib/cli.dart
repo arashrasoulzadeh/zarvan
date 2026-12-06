@@ -1,5 +1,6 @@
 export 'src/cli/asset_pipeline_steps.dart';
 export 'src/cli/build_command.dart';
+export 'src/cli/flutter_build_command.dart';
 export 'src/cli/build_pack.dart';
 export 'src/cli/build_release_command.dart';
 export 'src/cli/create_command.dart';

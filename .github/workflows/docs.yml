@@ -78,19 +78,35 @@ jobs:
           channel: stable
           flutter-version: 3.38.9
 
+      - name: Resolve ZARVAN CLI dependencies
+        run: cd packages/zarvan_tools && dart pub get
+
       - name: Build the live Showcase runtime
         run: |
-          cd showcase_web
+          cd packages/zarvan_tools
+          dart run bin/zarvan.dart build-flutter web \
+            --project-dir ../../showcase_web \
+            --release \
+            --pwa-strategy none \
+            --base-href /zarvan/showcase/app/
+          sed -i "s#main\.dart\.js#main.dart.js?v=${GITHUB_SHA::8}#g" ../../showcase_web/build/web/flutter_bootstrap.js
+          sed -i "s#flutter_bootstrap\.js#flutter_bootstrap.js?v=${GITHUB_SHA::8}#" ../../showcase_web/build/web/index.html
+          mkdir -p ../../site/showcase/app
+          cp -r ../../showcase_web/build/web/. ../../site/showcase/app/
+
+      - name: Build rendering API docs
+        run: |
+          cd packages/zarvan_rendering
           flutter pub get
-          flutter build web --release --pwa-strategy=none --base-href /zarvan/showcase/app/
-          sed -i "s#main\.dart\.js#main.dart.js?v=${GITHUB_SHA::8}#g" build/web/flutter_bootstrap.js
-          sed -i "s#flutter_bootstrap\.js#flutter_bootstrap.js?v=${GITHUB_SHA::8}#" build/web/index.html
-          mkdir -p ../site/showcase/app
-          cp -r build/web/. ../site/showcase/app/
+          dart doc .
+          test -s doc/api/index.html
+          rg -l 'StaticTileMapCache' doc/api
+          mkdir -p ../../site/api/zarvan_rendering
+          cp -r doc/api/. ../../site/api/zarvan_rendering/
 
       - name: Generate API docs
         run: |
-          for pkg in zarvan_core zarvan_physics zarvan_rendering zarvan_flutter zarvan_gameplay zarvan_tools zarvan_studio zarvan_ads zarvan_analytics; do
+          for pkg in zarvan_core zarvan_physics zarvan_flutter zarvan_gameplay zarvan_tools zarvan_studio zarvan_ads zarvan_analytics; do
             if (cd packages/$pkg && flutter pub get && dart doc . ); then
               mkdir -p site/api/$pkg
               cp -r packages/$pkg/doc/api/. site/api/$pkg/

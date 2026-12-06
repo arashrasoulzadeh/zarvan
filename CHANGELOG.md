@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Added `zarvan build-flutter` and `zarvan build-install` for streamed Flutter
+  builds across engine packages and game projects; CI now routes compiled web
+  and desktop targets through the CLI.
+- Updated the Showcase to import text components through the public Flutter
+  package API, fixing the docs deployment after the package migration.
 - Consolidated the Studio UI toolkit, extension contracts, and Ads setup page
   into `zarvan_studio`. `zarvan_ads` remains an optional runtime integration.
 - Updated package maps, API references, bundled Studio help, and both website

@@ -46,6 +46,25 @@ class BuildCommand extends Command<int> {
     final projectDirectory = p.absolute(argResults!['project-dir'] as String);
     _jsonOutput = argResults!['json'] as bool;
     final configPath = argResults!['config'] as String;
+    return runForProject(
+      projectDirectory,
+      configPath: configPath,
+      jsonOutput: _jsonOutput,
+    );
+  }
+
+  /// Runs the configured project pipeline without starting another CLI process.
+  ///
+  /// Flutter builds call this when a project has [configPath], so generated
+  /// assets and other declared build inputs are prepared before Flutter
+  /// resolves packages and compiles the target.
+  Future<int> runForProject(
+    String projectDirectory, {
+    String configPath = 'zarvan.build.yaml',
+    bool jsonOutput = false,
+  }) async {
+    projectDirectory = p.absolute(projectDirectory);
+    _jsonOutput = jsonOutput;
     final configFile = File(
       p.isAbsolute(configPath)
           ? configPath

@@ -1,5 +1,5 @@
 import 'dart:async' show Timer;
-import 'dart:math' show cos, exp, sin, pi, sqrt, max;
+import 'dart:math' show cos, exp, sin, pi, sqrt, max, min;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 import 'package:zarvan_core/zarvan_core.dart';
@@ -42,6 +42,7 @@ import 'text.dart' as txt;
 import 'colorblind_filter.dart';
 import 'debug_memory.dart';
 import 'sprite_atlas.dart';
+import 'static_tile_map_cache.dart';
 import '../rendering_input_source.dart';
 
 /// The Flutter shell: owns the game loop (Ticker -> `world.step(dt)`),
@@ -318,6 +319,8 @@ class _EngineViewState extends State<EngineView>
 
   final _EffectShaderCache _effectShaders = _EffectShaderCache();
   final TextPainterCache _textPainters = TextPainterCache();
+  final _StaticTileMapChunkCache _staticTileMapChunkCache =
+      _StaticTileMapChunkCache();
 
   late final Ticker _ticker;
   Duration _lastTick = Duration.zero;
@@ -673,6 +676,7 @@ class _EngineViewState extends State<EngineView>
     _focusNode.dispose();
     _effectShaders.dispose();
     _textPainters.dispose();
+    _staticTileMapChunkCache.dispose();
     super.dispose();
   }
 
@@ -724,6 +728,7 @@ class _EngineViewState extends State<EngineView>
       cameraVelocityX: _cameraVelocityX,
       cameraVelocityY: _cameraVelocityY,
       tileCullCache: _tileCullCache,
+      staticTileMapChunkCache: _staticTileMapChunkCache,
       singlePassLighting: widget.singlePassLighting,
       autoGpuShadows: widget.autoGpuShadows,
       showAutoTileBitmask: widget.showAutoTileBitmask,
@@ -1088,6 +1093,8 @@ class _EnginePainter extends CustomPainter {
   /// see `EngineView.cullBufferPx`'s doc comment and `_TileCullCache`.
   final Map<EntityId, _TileCullCache> tileCullCache;
 
+  final _StaticTileMapChunkCache? staticTileMapChunkCache;
+
   /// `true` enables the single-pass shader approach for ambient lighting
   /// (see `EngineView.singlePassLighting`). When enabled, the legacy
   /// multi-pass approach is skipped and `ambient_lighting.frag` computes
@@ -1128,6 +1135,7 @@ class _EnginePainter extends CustomPainter {
     this.cameraVelocityX = 0,
     this.cameraVelocityY = 0,
     required this.tileCullCache,
+    this.staticTileMapChunkCache,
     this.singlePassLighting = false,
     this.autoGpuShadows = true,
     this.showAutoTileBitmask = false,
@@ -3430,9 +3438,20 @@ class _EnginePainter extends CustomPainter {
     ComponentStore<Position> positions,
   ) {
     final tileMaps = world.componentsOf<TileMap>();
+    final staticCache = staticTileMapChunkCache;
+    final liveStaticMaps = <EntityId>{};
     for (var m = 0; m < tileMaps.length; m++) {
       final mapEntity = tileMaps.entityAt(m);
       final map = tileMaps.denseAt(m);
+      final cacheConfig = world.componentsOf<StaticTileMapCache>().get(
+        mapEntity,
+      );
+      if (cacheConfig != null &&
+          map.tileAnimations.isEmpty &&
+          !showAutoTileBitmask &&
+          staticCache != null) {
+        liveStaticMaps.add(mapEntity);
+      }
 
       items.add(
         _DrawItem(map.zIndex, order++, (canvas) {
@@ -3525,6 +3544,115 @@ class _EnginePainter extends CustomPainter {
           final atlas = map.atlasId != null && atlasRegistry.has(map.atlasId!)
               ? atlasRegistry.resolve(map.atlasId!)
               : null;
+
+          final cacheConfig = world.componentsOf<StaticTileMapCache>().get(
+            mapEntity,
+          );
+          final rasterScale =
+              camera.zoom *
+              (ui.PlatformDispatcher.instance.implicitView?.devicePixelRatio ??
+                  1.0);
+          final cacheable =
+              cacheConfig != null &&
+              map.tileAnimations.isEmpty &&
+              !showAutoTileBitmask &&
+              staticCache != null &&
+              rasterScale > 0 &&
+              staticCache.canCache(
+                map.tileWidth * cacheConfig.chunkSizeCells * rasterScale,
+                map.tileHeight * cacheConfig.chunkSizeCells * rasterScale,
+              );
+
+          if (cacheable) {
+            final config = cacheConfig;
+            final cache = staticCache;
+            // Keep the map's original layer-major compositing order. Combining
+            // all three layers into each chunk would let a later chunk's
+            // background cover a translucent foreground tile in an earlier
+            // chunk.
+            for (var layer = 0; layer < 3; layer++) {
+              for (
+                var chunkRow = minRow ~/ config.chunkSizeCells;
+                chunkRow <= maxRow ~/ config.chunkSizeCells;
+                chunkRow++
+              ) {
+                for (
+                  var chunkCol = minCol ~/ config.chunkSizeCells;
+                  chunkCol <= maxCol ~/ config.chunkSizeCells;
+                  chunkCol++
+                ) {
+                  final startCol = chunkCol * config.chunkSizeCells;
+                  final startRow = chunkRow * config.chunkSizeCells;
+                  final endCol = min(
+                    startCol + config.chunkSizeCells,
+                    map.cols,
+                  );
+                  final endRow = min(
+                    startRow + config.chunkSizeCells,
+                    map.rows,
+                  );
+                  final chunkWidth = (endCol - startCol) * map.tileWidth;
+                  final chunkHeight = (endRow - startRow) * map.tileHeight;
+                  final pixelWidth = max(1, (chunkWidth * rasterScale).ceil());
+                  final pixelHeight = max(
+                    1,
+                    (chunkHeight * rasterScale).ceil(),
+                  );
+                  final image = cache.imageFor(
+                    entity: mapEntity,
+                    map: map,
+                    revision: config.revision,
+                    chunkSizeCells: config.chunkSizeCells,
+                    atlasImage: atlas?.image,
+                    rasterScale: rasterScale,
+                    chunkCol: chunkCol,
+                    chunkRow: chunkRow,
+                    layer: layer,
+                    pixelWidth: pixelWidth,
+                    pixelHeight: pixelHeight,
+                    build: () => _rasterizeTileMapChunk(
+                      map,
+                      atlas,
+                      startCol: startCol,
+                      startRow: startRow,
+                      endCol: endCol,
+                      endRow: endRow,
+                      layer: layer,
+                      pixelWidth: pixelWidth,
+                      pixelHeight: pixelHeight,
+                      rasterScale: rasterScale,
+                    ),
+                  );
+                  if (image == null) continue;
+                  final worldLeft = origin.x + startCol * map.tileWidth;
+                  final worldTop = origin.y + startRow * map.tileHeight;
+                  final screen = camera.worldToScreen(
+                    worldLeft,
+                    worldTop,
+                    size,
+                    zIndex: map.zIndex,
+                  );
+                  canvas.drawImageRect(
+                    image,
+                    Rect.fromLTWH(
+                      0,
+                      0,
+                      image.width.toDouble(),
+                      image.height.toDouble(),
+                    ),
+                    Rect.fromLTWH(
+                      screen.dx,
+                      screen.dy,
+                      chunkWidth * camera.zoom,
+                      chunkHeight * camera.zoom,
+                    ),
+                    Paint(),
+                  );
+                }
+              }
+            }
+            return;
+          }
 
           // Draws one tile face at [col]/[row] for raw (pre-animation) id
           // [rawTileId] -- shared by the background/main/foreground
@@ -3628,7 +3756,96 @@ class _EnginePainter extends CustomPainter {
         }),
       );
     }
+    staticCache?.retainOnly(liveStaticMaps);
     return order;
+  }
+
+  ui.Image? _rasterizeTileMapChunk(
+    TileMap map,
+    SpriteAtlas? atlas, {
+    required int startCol,
+    required int startRow,
+    required int endCol,
+    required int endRow,
+    required int layer,
+    required int pixelWidth,
+    required int pixelHeight,
+    required double rasterScale,
+  }) {
+    final recorder = ui.PictureRecorder();
+    final chunkCanvas = Canvas(recorder)..scale(rasterScale);
+    var hasPixels = false;
+
+    void drawTile(
+      int rawTileId,
+      int col,
+      int row,
+      Color Function() colorFallback,
+    ) {
+      if (rawTileId == 0) return;
+      hasPixels = true;
+      final tileId = map.currentTileId(rawTileId);
+      final destRect = Rect.fromLTWH(
+        (col - startCol) * map.tileWidth,
+        (row - startRow) * map.tileHeight,
+        map.tileWidth,
+        map.tileHeight,
+      );
+      final regionName = map.regionByTileId[tileId];
+      final region = atlas != null && regionName != null
+          ? atlas.regions[regionName]
+          : null;
+      if (region != null) {
+        chunkCanvas.drawImageRect(atlas!.image, region, destRect, Paint());
+      } else {
+        chunkCanvas.drawRect(destRect, Paint()..color = colorFallback());
+      }
+    }
+
+    const backgroundForegroundFallback = Color(0xFF4A4A4A);
+    for (var row = startRow; row < endRow; row++) {
+      for (var col = startCol; col < endCol; col++) {
+        switch (layer) {
+          case 0:
+            drawTile(
+              map.backgroundTileAt(col, row),
+              col,
+              row,
+              () => backgroundForegroundFallback,
+            );
+          case 1:
+            final tileId = map.tileAt(col, row);
+            drawTile(tileId, col, row, () {
+              return map.oneWayTileIds.contains(tileId)
+                  ? const Color(0x8899CCFF)
+                  : (map.slopeUpRightTileIds.contains(tileId) ||
+                        map.slopeUpLeftTileIds.contains(tileId))
+                  ? const Color(0xFFC08040)
+                  : map.ladderTileIds.contains(tileId)
+                  ? const Color(0x88C09050)
+                  : const Color(0xFF4A4A4A);
+            });
+          case 2:
+            drawTile(
+              map.foregroundTileAt(col, row),
+              col,
+              row,
+              () => backgroundForegroundFallback,
+            );
+        }
+      }
+    }
+
+    final picture = recorder.endRecording();
+    if (!hasPixels) {
+      picture.dispose();
+      return null;
+    }
+    try {
+      return picture.toImageSync(pixelWidth, pixelHeight);
+    } finally {
+      picture.dispose();
+    }
   }
 
   /// Collects one `_DrawItem` per `Text` — drawn fresh every frame via
@@ -4143,6 +4360,147 @@ class _TileCullCache {
     this.minRow,
     this.maxRow,
   );
+}
+
+class _StaticTileMapChunkCache {
+  static const _maxBytes = 32 * 1024 * 1024;
+  static const _maxDimension = 4096;
+
+  final Map<EntityId, _StaticTileMapState> _maps = {};
+  int _bytes = 0;
+  int _clock = 0;
+
+  bool canCache(double pixelWidth, double pixelHeight) {
+    if (!pixelWidth.isFinite || !pixelHeight.isFinite) return false;
+    if (pixelWidth <= 0 || pixelHeight <= 0) return false;
+    final rasterWidth = pixelWidth.ceil();
+    final rasterHeight = pixelHeight.ceil();
+    if (rasterWidth > _maxDimension || rasterHeight > _maxDimension) {
+      return false;
+    }
+    return rasterWidth * rasterHeight * 4 <= _maxBytes;
+  }
+
+  ui.Image? imageFor({
+    required EntityId entity,
+    required TileMap map,
+    required int revision,
+    required int chunkSizeCells,
+    required ui.Image? atlasImage,
+    required double rasterScale,
+    required int chunkCol,
+    required int chunkRow,
+    required int layer,
+    required int pixelWidth,
+    required int pixelHeight,
+    required ui.Image? Function() build,
+  }) {
+    var state = _maps[entity];
+    if (state == null ||
+        !identical(state.map, map) ||
+        state.revision != revision ||
+        state.chunkSizeCells != chunkSizeCells ||
+        !identical(state.atlasImage, atlasImage) ||
+        state.rasterScale != rasterScale) {
+      _removeMap(entity);
+      state = _StaticTileMapState(
+        map,
+        revision,
+        chunkSizeCells,
+        atlasImage,
+        rasterScale,
+      );
+      _maps[entity] = state;
+    }
+
+    final columns = (map.cols + chunkSizeCells - 1) ~/ chunkSizeCells;
+    final key = (chunkRow * columns + chunkCol) * 3 + layer;
+    final cached = state.chunks[key];
+    if (cached != null) {
+      cached.lastUsed = ++_clock;
+      return cached.image;
+    }
+
+    final image = build();
+    if (image == null) return null;
+    final bytes = image.width * image.height * 4;
+    while (_bytes + bytes > _maxBytes) {
+      if (!_evictLeastRecentlyUsed()) {
+        image.dispose();
+        return null;
+      }
+    }
+    state.chunks[key] = _CachedStaticTileChunk(image, bytes, ++_clock);
+    _bytes += bytes;
+    return image;
+  }
+
+  void retainOnly(Set<EntityId> entities) {
+    for (final entity in _maps.keys.toList()) {
+      if (!entities.contains(entity)) _removeMap(entity);
+    }
+  }
+
+  bool _evictLeastRecentlyUsed() {
+    EntityId? oldestEntity;
+    int? oldestKey;
+    _CachedStaticTileChunk? oldest;
+    for (final entry in _maps.entries) {
+      for (final chunk in entry.value.chunks.entries) {
+        final value = chunk.value;
+        if (oldest == null || value.lastUsed < oldest.lastUsed) {
+          oldestEntity = entry.key;
+          oldestKey = chunk.key;
+          oldest = value;
+        }
+      }
+    }
+    if (oldest == null) return false;
+    _maps[oldestEntity]!.chunks.remove(oldestKey);
+    _bytes -= oldest.byteLength;
+    oldest.image.dispose();
+    return true;
+  }
+
+  void _removeMap(EntityId entity) {
+    final state = _maps.remove(entity);
+    if (state == null) return;
+    for (final chunk in state.chunks.values) {
+      _bytes -= chunk.byteLength;
+      chunk.image.dispose();
+    }
+  }
+
+  void dispose() {
+    for (final entity in _maps.keys.toList()) {
+      _removeMap(entity);
+    }
+  }
+}
+
+class _StaticTileMapState {
+  _StaticTileMapState(
+    this.map,
+    this.revision,
+    this.chunkSizeCells,
+    this.atlasImage,
+    this.rasterScale,
+  );
+
+  final TileMap map;
+  final int revision;
+  final int chunkSizeCells;
+  final ui.Image? atlasImage;
+  final double rasterScale;
+  final Map<int, _CachedStaticTileChunk> chunks = {};
+}
+
+class _CachedStaticTileChunk {
+  _CachedStaticTileChunk(this.image, this.byteLength, this.lastUsed);
+
+  final ui.Image image;
+  final int byteLength;
+  int lastUsed;
 }
 
 class _LightRenderInfo {

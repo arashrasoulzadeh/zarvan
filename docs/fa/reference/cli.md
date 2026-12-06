@@ -25,6 +25,8 @@ dart pub global activate --source git \
 | [`lint`](#lint) | اعتبارسنجی یک فایل JSON مرحله |
 | [`pack-assets`](#pack-assets) | بسته‌بندی تصاویر در یک اطلس (atlas) |
 | [`build`](#build) | اجرای یک خط لولهٔ ساخت پیکربندی‌شده |
+| [`build-flutter`](#build-flutter) | دریافت وابستگی‌ها و ساخت هدف بسته یا بازی |
+| [`build-install`](#build-install) | ساخت هدف موبایل و نصب آن روی دستگاه |
 | [`build-release`](#build-release) | ساخت خروجی امضاشدهٔ Android AAB / iOS IPA |
 | [`studio`](#studio) | ویرایش و اعتبارسنجی داده‌های مرحله از خط فرمان |
 
@@ -142,6 +144,24 @@ Flutter پرچم `--keystore` ندارد، بنابراین امضای اندر�
 
 !!! warning
     رمزهای عبور در خط فرمان در تاریخچهٔ پوسته (shell history) باقی می‌مانند. ترجیحاً از متغیرهای محیطی (مانند بالا) یا مخزن رازهای CI خود استفاده کنید.
+
+## build-flutter و build-install
+
+برای ساخت بسته‌های Flutter و بازی‌ها از این دستورها استفاده کنید تا دریافت
+وابستگی‌ها، خروجی ساخت و خطاها از طریق CLI دستور `zarvan` گزارش شوند:
+
+```bash
+zarvan build-flutter web --project-dir path/to/game --release
+zarvan build-install apk --project-dir path/to/game --device-id emulator-5554
+```
+
+`build-flutter` وابستگی‌ها را دریافت می‌کند، `flutter build <target>` را اجرا
+می‌کند، خروجی Flutter را به جریان می‌اندازد و زمان هر مرحله را گزارش می‌کند.
+`build-install` همین ساخت را انجام می‌دهد و سپس `flutter install` را روی دستگاه
+انتخاب‌شده اجرا می‌کند. برای استفادهٔ دوباره از وابستگی‌های فعلی، `--no-pub`
+را به کار ببرید. گزینه‌های `--base-href`، `--pwa-strategy`، `--target`،
+`--build-name`، `--build-number` و گزینه‌های تکرارشوندهٔ `--dart-define` به
+پرچم‌های Flutter نگاشت می‌شوند. برای پرچم‌های بیشتر، `--flutter-arg` را تکرار کنید.
 
 ## idle validate
 

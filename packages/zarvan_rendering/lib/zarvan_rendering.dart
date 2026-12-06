@@ -53,6 +53,7 @@ export 'src/rendering/sprite_culling.dart';
 export 'src/rendering/sprite_pivots.dart';
 export 'src/rendering/sprite_sheet_loader.dart';
 export 'src/rendering/sprite_states.dart';
+export 'src/rendering/static_tile_map_cache.dart';
 export 'src/rendering/text.dart';
 export 'src/rendering/text_measure.dart';
 export 'src/rendering/text_painter_cache.dart';

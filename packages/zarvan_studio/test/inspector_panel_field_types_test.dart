@@ -1,4 +1,5 @@
 import 'package:zarvan_core/zarvan_core.dart';
+import 'package:zarvan_studio/src/inspector/entity_inspector.dart';
 import 'package:zarvan_studio/src/inspector/inspector_panel.dart';
 import 'package:zarvan_studio/src/level/level_editor.dart';
 import 'package:material_ui/material_ui.dart';
@@ -153,4 +154,110 @@ void main() {
       );
     },
   );
+
+  testWidgets(
+    'optional field Set and Clear buttons update the actual schema field name',
+    (tester) async {
+      final entity = LevelEntity(
+        name: 'hero',
+        components: {
+          'sprite': {'atlasId': 'chars', 'region': 'idle'},
+        },
+      );
+      final editor = editorWith(entity);
+      await tester.pumpWidget(
+        MaterialApp(
+          builder: studioUiTestBuilder,
+          home: Scaffold(
+            body: InspectorPanel(editor: editor, onChanged: () {}),
+          ),
+        ),
+      );
+
+      final setButton = find.byTooltip('Set optional value').first;
+      await tester.ensureVisible(setButton);
+      await tester.tap(setButton);
+      await tester.pump();
+      expect(entity.components['sprite']!['normalAtlasId'], isNotNull);
+      expect(editor.history.canUndo, isTrue);
+
+      final clearButton = find.byTooltip('Clear optional value').first;
+      await tester.ensureVisible(clearButton);
+      await tester.tap(clearButton);
+      await tester.pump();
+      expect(entity.components['sprite']!['normalAtlasId'], isNull);
+    },
+  );
+
+  testWidgets(
+    'dynamic map dialog initializes added entries with the declared value schema',
+    (tester) async {
+      final entity = LevelEntity(
+        name: 'player',
+        components: {
+          'inventory': {
+            'items': <String, dynamic>{},
+          },
+        },
+      );
+      final editor = editorWith(entity);
+      await tester.pumpWidget(
+        MaterialApp(
+          builder: studioUiTestBuilder,
+          home: Scaffold(
+            body: InspectorPanel(editor: editor, onChanged: () {}),
+          ),
+        ),
+      );
+
+      await tester.tap(find.byKey(const Key('field-inventory.items')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Add property'));
+      await tester.pump();
+      await tester.tap(find.text('Apply'));
+      await tester.pumpAndSettle();
+
+      final items = entity.components['inventory']!['items'] as Map;
+      expect(items, hasLength(1));
+      expect(items.values.first, isA<int>());
+    },
+  );
+
+  test('parseFieldText rejects NaN and Infinity for double and vector2', () {
+    const numField = FieldSchema('speed', FieldType.double);
+    expect(parseFieldText(numField, 'NaN').error, isNotNull);
+    expect(parseFieldText(numField, 'Infinity').error, isNotNull);
+    expect(parseFieldText(numField, '-Infinity').error, isNotNull);
+
+    const vecField = FieldSchema('offset', FieldType.vector2);
+    expect(parseFieldText(vecField, 'NaN, 1').error, isNotNull);
+    expect(parseFieldText(vecField, '1, Infinity').error, isNotNull);
+  });
+
+  testWidgets('readOnly inspector blocks edits', (tester) async {
+    final entity = LevelEntity(
+      name: 'hero',
+      components: {
+        'collider': {'radius': 4.0, 'blocksLight': false},
+      },
+    );
+    final editor = editorWith(entity);
+    await tester.pumpWidget(
+      MaterialApp(
+        builder: studioUiTestBuilder,
+        home: Scaffold(
+          body: InspectorPanel(
+            editor: editor,
+            onChanged: () {},
+            readOnly: true,
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.byKey(const Key('field-collider.blocksLight')));
+    await tester.pump();
+    expect(entity.components['collider']!['blocksLight'], isFalse);
+    expect(editor.history.canUndo, isFalse);
+  });
 }

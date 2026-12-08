@@ -241,7 +241,9 @@ class LevelCanvasPainter extends CustomPainter {
                   region.height * scaleY.abs(),
                 ),
                 rotation: rotation,
-                showHandles: editor.selectionCount == 1,
+                showHandles:
+                    editor.selectionCount == 1 &&
+                    !editor.isEntityLocked(entity),
               ),
             );
           }
@@ -259,7 +261,7 @@ class LevelCanvasPainter extends CustomPainter {
                 position: position,
                 size: const Size(24, 24),
                 rotation: 0,
-                showHandles: editor.selectionCount == 1,
+                showHandles: false,
               ),
             );
           }

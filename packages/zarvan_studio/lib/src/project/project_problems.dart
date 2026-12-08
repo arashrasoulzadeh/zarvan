@@ -142,7 +142,7 @@ List<ProjectProblem> _collectProjectProblems(
             source: ProblemSource.level,
             entityIndex: issue.entityIndex,
             component: issue.component,
-            field: _fieldNamedByIssue(issue, schemas),
+            field: fieldNamedByLevelIssue(issue, schemas),
           ),
         );
       }
@@ -202,17 +202,26 @@ List<ProjectProblem> _collectProjectProblems(
   return problems;
 }
 
-String? _fieldNamedByIssue(
+/// Extracts the top-level component field name referenced by a [LevelIssue],
+/// matching direct field prefixes, nested list/object paths (`tiles[3]`,
+/// `clip.frameRegions`, `orders[0].col`), quoted names, and asset-reference
+/// diagnostics (`atlasId: ...`, `region: ...`).
+String? fieldNamedByLevelIssue(
   LevelIssue issue,
   Map<String, ComponentSchema> schemas,
 ) {
   final component = issue.component;
   if (component == null) return null;
   final fields = schemas[component]?.fields ?? const [];
+  final message = issue.message;
   for (final field in fields) {
-    if (issue.message.startsWith('${field.name} ') ||
-        issue.message.contains('"${field.name}"')) {
-      return field.name;
+    final name = field.name;
+    if (message.startsWith('$name ') ||
+        message.startsWith('$name[') ||
+        message.startsWith('$name.') ||
+        message.startsWith('$name:') ||
+        message.contains('"$name"')) {
+      return name;
     }
   }
   return null;

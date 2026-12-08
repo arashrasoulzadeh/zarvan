@@ -20,7 +20,7 @@ The engine ships as one unit. Every package under `packages/` carries the same `
 3. Run `release_consistency_test.dart` to verify every package shares one `version`, sets `publish_to: none`, and ships `LICENSE`, `README.md`, and `CHANGELOG.md` (except `zarvan_studio`, which is an app).
 4. Run the end-to-end check from [CLAUDE.md](../CLAUDE.md): `zarvan create` for each template (`default_game`, `topdown_game`, `strategy_game`, `idle_game`) against the pushed repo, then analyze and test each generated project.
 5. Tag `vX.Y.Z` and push the tag. Generated projects pin `ref: main` unless created with `--ref`; if the release should pin a tag, update every self-referencing `ref:` to it **in the same commit** (see the known limitation in [CLAUDE.md](../CLAUDE.md)).
-6. When publishing to pub.dev starts: remove `publish_to: none` per package, publish in dependency order (`zarvan_core/schemas.dart`, `zarvan_core`, `zarvan_physics`, `zarvan_rendering`, `zarvan_flutter`, then `zarvan_gameplay`, `zarvan_gameplay`, `zarvan_gameplay`, `zarvan_tools`, `zarvan_tools`, and remaining companion/leaf packages), and replace the git dependencies with version constraints.
+6. When publishing to pub.dev starts: remove `publish_to: none` per package, publish the nine packages in dependency order (`zarvan_core`, `zarvan_physics`, `zarvan_rendering`, `zarvan_flutter`, then `zarvan_gameplay`, `zarvan_tools`, `zarvan_studio`, and the independent `zarvan_ads` / `zarvan_analytics` packages), and replace Git dependencies with version constraints.
 
 !!! warning
     Do not commit, tag, or push a release without explicit authorization. Always verify generated templates against the pushed ref rather than relying solely on local `pubspec_overrides.yaml` overrides.
@@ -97,7 +97,7 @@ test -s site/agent-docs/manifest.json
 
 ## Publishing readiness (checked)
 
-`dart pub publish --dry-run` on `zarvan_core` (with `publish_to: none` removed in a scratch copy) reports **0 warnings**: it has a `LICENSE`, `README.md`, `CHANGELOG.md`, and valid metadata. The other packages cannot dry-run yet only because their dependency on `zarvan_core`/`zarvan_core` is a git dependency; once those two are on pub.dev, replace the git blocks with `^0.1.0` constraints and re-run the dry run in dependency order.
+`dart pub publish --dry-run` on `zarvan_core` (with `publish_to: none` removed in a scratch copy) reports **0 warnings**: it has a `LICENSE`, `README.md`, `CHANGELOG.md`, and valid metadata. The remaining packages still use Git dependencies on packages from this repository; replace those Git blocks with version constraints when the dependencies are available on pub.dev, then re-run the dry run in dependency order.
 
 ## Next steps
 

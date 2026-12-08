@@ -3,6 +3,8 @@ import 'dart:io';
 import 'package:zarvan_core/zarvan_core.dart';
 import 'package:path/path.dart' as p;
 
+import '../project/atomic_file.dart';
+
 /// Writes a level to disk. Both writes go through a temporary file and a rename,
 /// so a crash mid-save leaves the previous file intact rather than a half-written
 /// one.
@@ -136,8 +138,6 @@ class LevelSaver {
   }
 
   static void _writeAtomically(String path, String contents) {
-    final target = File(path)..createSync(recursive: true);
-    final temp = File('$path.tmp')..writeAsStringSync(contents, flush: true);
-    temp.renameSync(target.path);
+    writeTextAtomically(File(path), contents);
   }
 }

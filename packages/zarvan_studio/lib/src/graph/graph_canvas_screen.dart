@@ -28,6 +28,10 @@ const _portDotSize = 14.0;
 /// +/-/fit buttons). A node follows the pointer at any zoom.
 class GraphCanvasScreen extends StatefulWidget {
   final String graphPath;
+
+  /// Project root directory for recovery drafts and compiled AI exports.
+  /// When null, inferred from [graphPath]'s parent folder.
+  final String? projectRoot;
   final ValueChanged<bool>? onDirtyChanged;
 
   /// Prevents overwriting a file changed outside Studio until the workspace
@@ -36,6 +40,10 @@ class GraphCanvasScreen extends StatefulWidget {
 
   /// Rechecks the project file baseline immediately before committing a save.
   final bool Function(bool hasLocalEdits)? canSave;
+
+  /// Returns false when the host is closing or reloading this editor after the
+  /// user explicitly discarded unsaved changes, preventing a resurrected draft.
+  final bool Function()? shouldSaveRecoveryOnDispose;
 
   /// Selects a node when a project diagnostic opens this graph.
   final String? focusNodeId;
@@ -50,10 +58,12 @@ class GraphCanvasScreen extends StatefulWidget {
   const GraphCanvasScreen({
     super.key,
     required this.graphPath,
+    this.projectRoot,
     this.newType = GraphType.dialogue,
     this.onDirtyChanged,
     this.externalConflict = false,
     this.canSave,
+    this.shouldSaveRecoveryOnDispose,
     this.focusNodeId,
     this.focusRequest = 0,
   });
@@ -101,9 +111,14 @@ class _GraphCanvasScreenState extends State<GraphCanvasScreen> {
   void initState() {
     super.initState();
     final file = File(widget.graphPath);
-    final diskText = file.existsSync() ? file.readAsStringSync() : null;
+    String? diskText;
+    try {
+      diskText = file.existsSync() ? file.readAsStringSync() : null;
+    } on Object catch (error) {
+      _toolError = StudioStrings.t('graph.loadFailed', {'error': '$error'});
+    }
     _recovery = ProjectDocumentRecovery(
-      projectRoot: _rootForPath(widget.graphPath),
+      projectRoot: widget.projectRoot ?? _rootForPath(widget.graphPath),
       filePath: widget.graphPath,
     );
     _recoveryDraft = _recovery!.read();
@@ -111,9 +126,14 @@ class _GraphCanvasScreenState extends State<GraphCanvasScreen> {
       _recovery!.clear();
       _recoveryDraft = null;
     }
-    if (file.existsSync()) {
-      final json = jsonDecode(diskText!) as Map<String, dynamic>;
-      _editor = GraphEditor.fromDocument(GraphDocument.fromJson(json));
+    if (diskText != null) {
+      try {
+        final json = jsonDecode(diskText) as Map<String, dynamic>;
+        _editor = GraphEditor.fromDocument(GraphDocument.fromJson(json));
+      } on Object catch (error) {
+        _toolError = StudioStrings.t('graph.loadFailed', {'error': '$error'});
+        _editor = GraphEditor(type: widget.newType);
+      }
     } else {
       _editor = GraphEditor(type: widget.newType);
     }
@@ -137,7 +157,11 @@ class _GraphCanvasScreenState extends State<GraphCanvasScreen> {
   @override
   void dispose() {
     _recoveryTimer?.cancel();
-    if (_dirty) _recovery?.write(_encode());
+    if (widget.shouldSaveRecoveryOnDispose?.call() ?? true) {
+      if (_dirty) _recovery?.write(_encode());
+    } else {
+      _recovery?.clear();
+    }
     _view.dispose();
     super.dispose();
   }
@@ -441,7 +465,7 @@ class _GraphCanvasScreenState extends State<GraphCanvasScreen> {
   /// The project folder this graph belongs to: the parent of its `graphs/` folder,
   /// or its own folder if it lives elsewhere.
   Directory get _projectRoot {
-    return Directory(_rootForPath(widget.graphPath));
+    return Directory(widget.projectRoot ?? _rootForPath(widget.graphPath));
   }
 
   static String _rootForPath(String graphPath) {
@@ -1310,6 +1334,7 @@ class _GraphCanvasScreenState extends State<GraphCanvasScreen> {
             height: 360,
             child: TextField(
               controller: controller,
+              textDirection: TextDirection.ltr,
               expands: true,
               maxLines: null,
               minLines: null,

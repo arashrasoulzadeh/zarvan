@@ -42,6 +42,40 @@ class LevelEditor {
   /// The tile id the paint tool writes. Id 0 is empty and is what erase writes.
   int paintTileId = 1;
 
+  /// Active canvas viewport zoom scale, used to keep handle and marker hit
+  /// targets usable at low zoom levels.
+  double viewportZoom = 1.0;
+
+  /// Sorted non-zero tile IDs available in the level's tile map (from
+  /// `regionByTileId`, `legend`, or `tiles`), always including [paintTileId]
+  /// and `1` so the tile picker always has valid options.
+  List<int> get availableTileIds {
+    final ids = <int>{1, if (paintTileId > 0) paintTileId};
+    final map = _tileMapEntity()?.components['tileMap'];
+    if (map != null) {
+      final regions = map['regionByTileId'];
+      if (regions is Map) {
+        for (final key in regions.keys) {
+          final parsed = int.tryParse('$key');
+          if (parsed != null && parsed > 0) ids.add(parsed);
+        }
+      }
+      final legend = map['legend'];
+      if (legend is Map) {
+        for (final value in legend.values) {
+          if (value is int && value > 0) ids.add(value);
+        }
+      }
+      final tiles = map['tiles'];
+      if (tiles is List) {
+        for (final value in tiles) {
+          if (value is int && value > 0) ids.add(value);
+        }
+      }
+    }
+    return ids.toList()..sort();
+  }
+
   /// Whether the canvas draws the grid, and whether tap and drag positions snap
   /// to it. The grid is in world units; by default one tile.
   bool gridVisible = true;
@@ -278,6 +312,7 @@ class LevelEditor {
   /// Tile cells painted during the current drag, so the whole stroke undoes as
   /// one step.
   List<EditCommand>? _stroke;
+  FlattenTileMapCommand? _strokeFlatten;
 
   /// The level as last saved or loaded, encoded, so [isDirty] is a plain
   /// comparison. Undoing back to this state is therefore clean again.
@@ -414,7 +449,8 @@ class LevelEditor {
       _marqueeEnd = point;
     } else if (_dragging case final dragging?) {
       final origins = _dragOrigins!;
-      final delta = point - _dragOffset - origins[dragging]!;
+      final target = snapped(point - _dragOffset);
+      final delta = target - origins[dragging]!;
       _dragPositions = {
         for (final entry in origins.entries) entry.key: entry.value + delta,
       };
@@ -515,8 +551,13 @@ class LevelEditor {
       }
     }
     final stroke = _stroke;
+    final strokeFlatten = _strokeFlatten;
     if (stroke != null) {
       _stroke = null;
+      _strokeFlatten = null;
+      if (strokeFlatten != null) {
+        history.recordApplied(strokeFlatten);
+      }
       if (stroke.isNotEmpty) {
         history.recordApplied(CompositeCommand('Paint stroke', stroke));
       }
@@ -634,8 +675,9 @@ class LevelEditor {
       (Offset(0, halfHeight), 0, 1),
       (Offset(halfWidth, halfHeight), 1, 1),
     ];
+    final handleRadius = (9.0 / viewportZoom).clamp(4.0, 36.0);
     for (final (handle, horizontal, vertical) in handles) {
-      if ((handle - localPoint).distance <= 9) {
+      if ((handle - localPoint).distance <= handleRadius) {
         return _SpriteResize(
           entity: entity,
           sprite: sprite,
@@ -679,15 +721,19 @@ class LevelEditor {
         : heightMagnitude;
     resize.sprite['scaleX'] = width;
     resize.sprite['scaleY'] = height;
+    final actualDeltaX = resize.horizontal == 0
+        ? 0.0
+        : (widthMagnitude - resize.scaleX.abs()) *
+              resize.regionSize.width *
+              resize.horizontal;
+    final actualDeltaY = resize.vertical == 0
+        ? 0.0
+        : (heightMagnitude - resize.scaleY.abs()) *
+              resize.regionSize.height *
+              resize.vertical;
     final center =
         resize.center +
-        _rotate(
-          Offset(
-            resize.horizontal == 0 ? 0 : delta.dx / 2,
-            resize.vertical == 0 ? 0 : delta.dy / 2,
-          ),
-          resize.rotation,
-        );
+        _rotate(Offset(actualDeltaX / 2, actualDeltaY / 2), resize.rotation);
     resize.entity.components['position'] = {
       'x': center.dx - _number(resize.sprite['offsetX'], 0) * width,
       'y': center.dy - _number(resize.sprite['offsetY'], 0) * height,
@@ -755,7 +801,8 @@ class LevelEditor {
         hit = bounds.contains(point);
         layer = map.zIndex;
       } else {
-        hit = (position - point).distance <= 12;
+        final markerRadius = (12.0 / viewportZoom).clamp(6.0, 48.0);
+        hit = (position - point).distance <= markerRadius;
         layer = entity.components.values.fold<int>(0, (highest, fields) {
           final value = fields['zIndex'];
           if (value is! num) return highest;
@@ -805,6 +852,7 @@ class LevelEditor {
       case null:
         return;
       case TileBrush():
+        if (!showTiles) return;
         final cell = _cellAt(point);
         if (cell == null || !_ensureFlatTileMap()) return;
         final command = brush.stampAt(_tileMapEntity()!, cell.$1, cell.$2);
@@ -848,7 +896,12 @@ class LevelEditor {
     if (entity == null) return false;
     if (entity.components['tileMap']!.containsKey('legend')) {
       final command = FlattenTileMapCommand(entity);
-      history.execute(command);
+      if (_stroke != null) {
+        command.apply(document);
+        _strokeFlatten = command;
+      } else {
+        history.execute(command);
+      }
     }
     return true;
   }
@@ -873,6 +926,7 @@ class LevelEditor {
   }
 
   void _paintCell(Offset point, int tileId) {
+    if (!showTiles) return;
     final cell = _cellAt(point);
     if (cell == null || !_ensureFlatTileMap()) return;
     final command = SetTileCommand(
@@ -891,6 +945,7 @@ class LevelEditor {
   }
 
   void _fillAt(Offset point) {
+    if (!showTiles) return;
     final cell = _cellAt(point);
     if (cell == null || !_ensureFlatTileMap()) return;
     history.execute(
@@ -920,27 +975,24 @@ class LevelEditor {
 
   // --- history ------------------------------------------------------------
 
-  /// Undoes the latest command. Selection entries no longer in the document are
-  /// dropped, so it never points at removed entities.
+  /// Undoes the latest command. Commands that own a selection transition
+  /// restore their prior selection unless the user manually moved selection
+  /// onto entities that remain in the document.
   void undo() {
     final selectionBeforeUndo = _selectionSnapshot;
     history.undo();
     _dropMissingSelection();
-    if (selectionBeforeUndo.entities.any(document.entities.contains)) {
+    if (selectionBeforeUndo.entities.isNotEmpty &&
+        selectionBeforeUndo.entities.every(document.entities.contains)) {
       _restoreSelection(selectionBeforeUndo);
     }
   }
 
-  /// Re-applies the latest undone command, then prunes any missing selection entries.
+  /// Re-applies the latest undone command, keeping selection transitions
+  /// synchronized and pruning any missing selection entries.
   void redo() {
-    final selectionBeforeRedo = _selectionSnapshot;
     history.redo();
     _dropMissingSelection();
-    if (selectionBeforeRedo.entities.isEmpty) {
-      selected = null;
-    } else {
-      _restoreSelection(selectionBeforeRedo);
-    }
   }
 
   void _dropMissingSelection() {
@@ -1021,6 +1073,8 @@ class LevelEditor {
         command.revert(document);
       }
     }
+    _strokeFlatten?.revert(document);
+    _strokeFlatten = null;
     _stroke = null;
     _dragging = null;
     _dragPositions = null;

@@ -8,7 +8,7 @@ description: "Zero-dependency pure-Dart component schemas (114 built-in componen
 
 # Component schemas
 
-Hand-written component schemas for every built-in component registered across `zarvan_core`, `zarvan_flutter`, `zarvan_gameplay`, and `zarvan_gameplay`. Because `zarvan_core/schemas.dart` has zero runtime or Flutter dependencies, `zarvan studio validate`, `zarvan_core`'s `LevelValidator`, and external authoring tools can validate level JSON, generate default component templates, and render typed inspector controls without importing Flutter.
+Hand-written component schemas for built-in components registered across `zarvan_core`, `zarvan_rendering`, `zarvan_flutter`, and `zarvan_gameplay`. Because `zarvan_core/schemas.dart` has no runtime or Flutter dependencies, `zarvan studio validate`, `LevelValidator`, and external authoring tools can validate level JSON and generate default component templates without importing Flutter.
 
 **Runtime:** Pure Dart (`sdk: ^3.9.0`) · **Audience:** tool builders, agents · **Depends on:** nothing
 </div>

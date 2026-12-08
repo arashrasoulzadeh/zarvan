@@ -33,6 +33,10 @@ class MyGame extends Game {
 
 To replace the whole screen, override `Game.buildLoadingScreen`; it can listen
 to `Game.loadingProgress` (`fraction` and `label`) for the same progress.
+Failed scene loads replace the splash with `Game.buildLoadingErrorScreen`; the
+default tells the player to check logs, while games can override it to show
+their own recovery UI. The underlying exception is available as
+`Game.loadingMonitor.error`.
 
 ## The engine commit in the footer
 
@@ -42,7 +46,7 @@ The footer shows `ZARVAN_COMMIT`, a compile-time define:
   a git dependency, or `git describe --tags --always --dirty` of the engine
   checkout for a local `path:` dependency.
 - Otherwise pass `--dart-define=ZARVAN_COMMIT=<value>` to `flutter run` or
-  `flutter build`. Without it the footer reads `ZARVAN engine · dev`.
+  `zarvan build-flutter <target>`. Without it the footer reads `ZARVAN engine · dev`.
 
 Progress is reported by `GameRunner`: preparing, world, assets (per asset when
 the scene calls `reportAssetProgress(done, total)`), warming up, ready.
@@ -61,6 +65,11 @@ Game-owned asynchronous work outside those engine paths is opt-in. In a
 operation ends. That lets the engine combine concurrent work into one overlay.
 The controller and overlay are managed by `GameRunner`; a game does not need
 to add a widget or worker thread itself.
+Custom loading screens can inspect `game.loadingController?.tasks`; scenes can
+use `scene.loadingController?.tasks`. Both expose immutable snapshots of every
+active operation, including its label and reported progress.
+The built-in overlay lists up to three concurrent tasks with their progress and
+shows a count when more are active.
 
 Native asset archive verification and decompression run through the platform
 worker in a Dart isolate. The worker boundary is platform-neutral; Web currently
@@ -156,6 +165,9 @@ includes retry backoff. `weightedProgress` reports the pipeline's aggregate
 progress and `activeStepCount` counts running/retrying steps. A custom
 `buildLoadingScreen` can listen to it to show parallel work and skipped,
 retried, or failed steps alongside the overall `Game.loadingProgress` bar.
+The monitor's `state` is `running`, `succeeded`, `failed`, or `cancelled` for
+the full scene load, including asset loading, population, and warm-up. Optional
+step failures can be present even when the scene load succeeds.
 
 ## Warm-up
 

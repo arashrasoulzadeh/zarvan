@@ -4,6 +4,7 @@ import 'flutter_schemas.dart';
 import 'platformer_schemas.dart';
 import 'idle_schemas.dart';
 import 'idle_game_schemas.dart';
+import 'factory_puzzle_schemas.dart';
 
 /// Every built-in component schema, keyed by the component's registered name.
 /// The CLI and studio validate against this map because they cannot register
@@ -124,4 +125,14 @@ const allComponentSchemas = <String, ComponentSchema>{
   'screenFlash': screenFlashSchema,
   'windupTint': windupTintSchema,
   'damageNumber': damageNumberSchema,
+  'factoryTrackNode': factoryTrackNodeSchema,
+  'factoryRouteSwitch': factoryRouteSwitchSchema,
+  'factoryPart': factoryPartSchema,
+  'factoryPartSpawner': factoryPartSpawnerSchema,
+  'robotAssemblyStation': robotAssemblyStationSchema,
+  'factoryWaveState': factoryWaveStateSchema,
+  'factoryGlitch': factoryGlitchSchema,
+  'factoryGlitchDirector': factoryGlitchDirectorSchema,
+  'factorySurgeDirector': factorySurgeDirectorSchema,
+  'factoryUpgradeProgression': factoryUpgradeProgressionSchema,
 };

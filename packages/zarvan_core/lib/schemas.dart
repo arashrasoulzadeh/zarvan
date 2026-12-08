@@ -12,4 +12,5 @@ export 'src/schemas/flutter_schemas.dart';
 export 'src/schemas/platformer_schemas.dart';
 export 'src/schemas/idle_schemas.dart';
 export 'src/schemas/idle_game_schemas.dart';
+export 'src/schemas/factory_puzzle_schemas.dart';
 export 'src/schemas/all_schemas.dart';

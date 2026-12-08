@@ -122,8 +122,7 @@ class _PreviewViewState extends State<PreviewView> with WidgetsBindingObserver {
     if (_appResumed == resumed) return;
     setState(() => _appResumed = resumed);
     if (!resumed && _gameConfig.pauseOnBackground) {
-      _held.clear();
-      _preview?.pressActions(const {});
+      _clearHeldActions();
     }
   }
 
@@ -135,7 +134,24 @@ class _PreviewViewState extends State<PreviewView> with WidgetsBindingObserver {
       _atlases = const {};
       return;
     }
-    final loaded = await AtlasCatalog.read(root).load(root);
+    final catalog = AtlasCatalog.read(root);
+    final entries = Map<String, AtlasEntry>.of(catalog.entries);
+    final packedId = _gameConfig.packedAtlasId;
+    final packedImage = _gameConfig.packedAtlasImage;
+    final packedManifest = _gameConfig.packedAtlasManifest;
+    if (packedId != null &&
+        packedId.isNotEmpty &&
+        packedImage != null &&
+        packedImage.isNotEmpty &&
+        packedManifest != null &&
+        packedManifest.isNotEmpty &&
+        !entries.containsKey(packedId)) {
+      entries[packedId] = AtlasEntry(
+        image: packedImage,
+        manifest: packedManifest,
+      );
+    }
+    final loaded = await AtlasCatalog(entries).load(root);
     if (!mounted ||
         generation != _atlasLoadGeneration ||
         root != widget.projectRoot) {
@@ -157,12 +173,24 @@ class _PreviewViewState extends State<PreviewView> with WidgetsBindingObserver {
     }
   }
 
+  void _clearHeldActions() {
+    final inputController = _preview?.runtime.inputController;
+    if (inputController != null) {
+      for (final action in List<String>.of(
+        inputController.state.pressedActions,
+      )) {
+        inputController.setAction(action, false);
+      }
+    }
+    _held.clear();
+    _preview?.pressActions(const {});
+  }
+
   void _clearHeldActionsWhenUnfocused() {
     if (_focus.hasFocus) return;
     final input = _preview?.input;
     if (_held.isEmpty && (input?.pressedActions.isEmpty ?? true)) return;
-    _held.clear();
-    _preview?.pressActions(const {});
+    _clearHeldActions();
   }
 
   @override

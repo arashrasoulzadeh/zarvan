@@ -204,31 +204,45 @@ class _ProjectOpenScreenState extends State<ProjectOpenScreen> {
   }
 
   Future<void> _showCreateProject() async {
-    final toolPaths = StudioToolPaths.fromPreferences(_prefs);
     final progress = ValueNotifier<String>('');
     var progressAvailable = true;
+    CreateProjectPreflight inspectTools() {
+      final preferences = StudioPreferences.read(_prefs);
+      final rawCli = preferences['zarvanCliPath'];
+      return inspectCreateProjectTools(
+        toolPaths: StudioToolPaths.fromPreferences(_prefs),
+        configuredCliPath: rawCli is String ? rawCli : null,
+      );
+    }
+
     Future<CreateProjectResult> createConfiguredProject({
       required String name,
       required String template,
       required String outputDirectory,
       required String organization,
       required CreateProjectCancellation cancellation,
-    }) => runCreateProject(
-      name: name,
-      template: template,
-      outputDirectory: outputDirectory,
-      organization: organization,
-      cancellation: cancellation,
-      executable: toolPaths.zarvanCli ?? 'zarvan',
-      environment: toolPaths.processEnvironment,
-      onOutput: (chunk) {
-        if (!progressAvailable) return;
-        final next = progress.value + chunk;
-        progress.value = next.length > 8000
-            ? next.substring(next.length - 8000)
-            : next;
-      },
-    );
+    }) {
+      // Re-read tool paths on every attempt so edits made in Settings during
+      // an open dialog take effect immediately on retry.
+      final toolPaths = StudioToolPaths.fromPreferences(_prefs);
+      return runCreateProject(
+        name: name,
+        template: template,
+        outputDirectory: outputDirectory,
+        organization: organization,
+        cancellation: cancellation,
+        executable: toolPaths.zarvanCli ?? 'zarvan',
+        environment: toolPaths.processEnvironment,
+        onOutput: (chunk) {
+          if (!progressAvailable) return;
+          final next = progress.value + chunk;
+          progress.value = next.length > 8000
+              ? next.substring(next.length - 8000)
+              : next;
+        },
+      );
+    }
+
     late final String? createdPath;
     try {
       createdPath = await showDialog<String>(
@@ -236,6 +250,7 @@ class _ProjectOpenScreenState extends State<ProjectOpenScreen> {
         barrierDismissible: false,
         builder: (context) => _CreateProjectDialog(
           onOpenToolSettings: () => _openSettings(initialSection: 'General'),
+          inspectTools: widget.createProject == null ? inspectTools : null,
           createProject:
               ({
                 required name,
@@ -281,7 +296,7 @@ class _ProjectOpenScreenState extends State<ProjectOpenScreen> {
     setState(() => _activeSection = section);
   }
 
-  void _openSettings({String initialSection = 'General'}) {
+  Future<void> _openSettings({String initialSection = 'General'}) {
     final locale = loadLocale(_prefs);
     final locales = <String>{'en', 'fa', locale};
     final localeDirectory = studioLocalesDir();
@@ -296,7 +311,7 @@ class _ProjectOpenScreenState extends State<ProjectOpenScreen> {
     } on Object {
       // An unavailable locale directory only leaves English and the current choice.
     }
-    Navigator.of(context).push(
+    return Navigator.of(context).push<void>(
       MaterialPageRoute<void>(
         builder: (_) => StudioSettingsScreen(
           prefsFile: _prefs,
@@ -838,11 +853,13 @@ class _CreateProjectDialog extends StatefulWidget {
 
   final String? initialDirectory;
   final ValueNotifier<String>? progressOutput;
-  final VoidCallback onOpenToolSettings;
+  final Future<void> Function() onOpenToolSettings;
+  final CreateProjectPreflight Function()? inspectTools;
 
   const _CreateProjectDialog({
     required this.createProject,
     required this.onOpenToolSettings,
+    this.inspectTools,
     this.initialDirectory,
     this.progressOutput,
   });
@@ -864,7 +881,23 @@ class _CreateProjectDialogState extends State<_CreateProjectDialog> {
   bool _cancelledError = false;
   CreateProjectCancellation? _cancellation;
   bool _cliMissing = false;
+  bool _flutterMissing = false;
   bool _installCommandCopied = false;
+  CreateProjectPreflight? _preflight;
+
+  @override
+  void initState() {
+    super.initState();
+    _preflight = widget.inspectTools?.call();
+  }
+
+  Future<void> _openToolSettings() async {
+    await widget.onOpenToolSettings();
+    if (!mounted) return;
+    setState(() {
+      _preflight = widget.inspectTools?.call();
+    });
+  }
 
   String get _templateDescription => switch (_template) {
     'default_game' => StudioStrings.t(
@@ -957,6 +990,7 @@ class _CreateProjectDialogState extends State<_CreateProjectDialog> {
       _cancelledError = false;
       _error = null;
       _cliMissing = false;
+      _flutterMissing = false;
       _installCommandCopied = false;
     });
     final cancellation = CreateProjectCancellation();
@@ -1007,10 +1041,109 @@ class _CreateProjectDialogState extends State<_CreateProjectDialog> {
       _cancelling = false;
       _cancelledError = false;
       _cliMissing = result.cliNotFound;
+      _flutterMissing = result.flutterNotFound;
+      _preflight = widget.inspectTools?.call();
       _error = result.output.isEmpty
           ? StudioStrings.t('project_open_screen.create_failed')
           : result.output;
     });
+  }
+
+  Widget _preflightCard(
+    BuildContext context,
+    ZarvanUiComponents ui,
+    CreateProjectPreflight preflight,
+  ) {
+    final theme = Theme.of(context);
+    final cliSourceLabel = switch (preflight.cliSource) {
+      ZarvanCliSource.bundled => StudioStrings.t(
+        'project_open_screen.preflight_source_bundled',
+      ),
+      ZarvanCliSource.configured => StudioStrings.t(
+        'project_open_screen.preflight_source_configured',
+      ),
+      ZarvanCliSource.detected => StudioStrings.t(
+        'project_open_screen.preflight_source_path',
+      ),
+      ZarvanCliSource.missing => '',
+    };
+    return KeyedSubtree(
+      key: const Key('create-project-preflight'),
+      child: ui.surface(
+        padding: const EdgeInsets.all(10),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              StudioStrings.t('project_open_screen.preflight_title'),
+              style: theme.textTheme.labelMedium?.copyWith(
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: 6),
+            _preflightRow(
+              context,
+              ok: preflight.hasCli,
+              label: preflight.hasCli
+                  ? StudioStrings.t('project_open_screen.preflight_cli_ready', {
+                      'source': cliSourceLabel,
+                    })
+                  : StudioStrings.t(
+                      'project_open_screen.preflight_cli_missing',
+                    ),
+            ),
+            const SizedBox(height: 4),
+            _preflightRow(
+              context,
+              ok: preflight.hasFlutter,
+              label: preflight.hasFlutter
+                  ? StudioStrings.t(
+                      'project_open_screen.preflight_flutter_ready',
+                    )
+                  : StudioStrings.t(
+                      'project_open_screen.preflight_flutter_missing',
+                    ),
+            ),
+            const SizedBox(height: 8),
+            ui.button(
+              variant: ZarvanActionVariant.secondary,
+              size: ZarvanActionSize.compact,
+              icon: Icons.settings_outlined,
+              onPressed: _creating ? null : _openToolSettings,
+              child: Text(
+                StudioStrings.t('project_open_screen.configure_tool_paths'),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _preflightRow(
+    BuildContext context, {
+    required bool ok,
+    required String label,
+  }) {
+    final color = ok
+        ? Theme.of(context).colorScheme.primary
+        : Theme.of(context).colorScheme.error;
+    return Row(
+      children: [
+        Icon(
+          ok ? Icons.check_circle_outline : Icons.warning_amber_outlined,
+          size: 16,
+          color: color,
+        ),
+        const SizedBox(width: 6),
+        Expanded(
+          child: Text(
+            label,
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+        ),
+      ],
+    );
   }
 
   @override
@@ -1181,6 +1314,11 @@ class _CreateProjectDialogState extends State<_CreateProjectDialog> {
                       ),
                     ],
                   ),
+                  if (_preflight case final preflight?
+                      when !preflight.ready) ...[
+                    const SizedBox(height: 12),
+                    _preflightCard(context, ui, preflight),
+                  ],
                   if (_creating) ...[
                     const SizedBox(height: 12),
                     Text(StudioStrings.t('project_open_screen.creating')),
@@ -1284,6 +1422,14 @@ class _CreateProjectDialogState extends State<_CreateProjectDialog> {
                         ],
                       ),
                     ],
+                    if (_flutterMissing) ...[
+                      const SizedBox(height: 8),
+                      Text(
+                        StudioStrings.t(
+                          'project_open_screen.flutter_missing_hint',
+                        ),
+                      ),
+                    ],
                     if (!_cancelledError) ...[
                       const SizedBox(height: 8),
                       Align(
@@ -1291,7 +1437,7 @@ class _CreateProjectDialogState extends State<_CreateProjectDialog> {
                         child: ui.button(
                           variant: ZarvanActionVariant.secondary,
                           icon: Icons.settings_outlined,
-                          onPressed: widget.onOpenToolSettings,
+                          onPressed: _openToolSettings,
                           child: Text(
                             StudioStrings.t(
                               'project_open_screen.configure_tool_paths',

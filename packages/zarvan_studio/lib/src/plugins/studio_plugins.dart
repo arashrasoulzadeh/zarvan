@@ -19,6 +19,8 @@ class FieldEditorContext {
     required this.field,
     required this.value,
     this.hasStoredValue = false,
+    this.projectRoot,
+    this.atlasRegions = const {},
     required this.set,
   });
 
@@ -30,6 +32,13 @@ class FieldEditorContext {
   /// stored value is `null`. Use this with [value] for optional fields, where
   /// an omitted key and explicit `null` have different meanings.
   final bool hasStoredValue;
+
+  /// Project root directory when the inspector is editing a level inside a
+  /// project, enabling project-aware asset or file pickers in custom editors.
+  final String? projectRoot;
+
+  /// Scanned sprite region names keyed by atlas id for the open project.
+  final Map<String, List<String>> atlasRegions;
 
   /// Applies [value] to the field. A value the schema rejects is refused and shown as the field's error.
   final void Function(Object? value) set;
@@ -207,6 +216,12 @@ class PreviewInputControl {
 /// attach its per-tick scene hook, and pass the same input bindings and camera
 /// shake intensity as its game.
 class PreviewRuntimeSettings {
+  /// Whether Studio Preview installs the built-in platformer system pack after
+  /// [PreviewSetupStage.beforePlatformerSystems]. Set to `false` in a
+  /// `beforePlatformerSystems` callback for non-platformer genres (strategy,
+  /// idle, factory puzzle, top-down) that supply their own system pack.
+  bool installDefaultPlatformerSystems = true;
+
   /// Optional game key bindings and action state for the preview. Its state is
   /// attached to [inputEntity], or to the default `player` entity when null.
   InputController? inputController;
@@ -333,6 +348,13 @@ class StudioPlugins {
         );
       }
     }
+    final candidatePlugins = [
+      ..._plugins.where((p) => p.name != plugin.name),
+      plugin,
+    ];
+    // Validate field schema overrides eagerly at registration time so invalid
+    // plugin declarations fail fast instead of throwing during UI build.
+    _buildSchemas(candidatePlugins);
     _plugins.removeWhere((p) => p.name == plugin.name);
     _plugins.add(plugin);
   }
@@ -351,9 +373,13 @@ class StudioPlugins {
 
   /// Built-in schemas merged with plugin schemas; later plugins can replace a
   /// component or override one of its fields by name.
-  static Map<String, ComponentSchema> get schemas {
+  static Map<String, ComponentSchema> get schemas => _buildSchemas(_plugins);
+
+  static Map<String, ComponentSchema> _buildSchemas(
+    Iterable<StudioPlugin> plugins,
+  ) {
     final schemas = <String, ComponentSchema>{...allComponentSchemas};
-    for (final plugin in _plugins) {
+    for (final plugin in plugins) {
       schemas.addAll(plugin.componentSchemas);
       for (final entry in plugin.fieldSchemas.entries) {
         _overrideFieldSchema(schemas, entry.key, entry.value);

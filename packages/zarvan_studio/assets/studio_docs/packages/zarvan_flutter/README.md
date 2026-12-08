@@ -1,11 +1,13 @@
 # zarvan_flutter
 
-The Flutter shell for [zarvan_core](../zarvan_core/README.md): rendering,
-input, camera, audio, and save/load. Contains **no gameplay logic** —
-it reads `World` component state and renders it, converts raw Flutter
-input into engine-readable state, and provides the platform services
-(storage, audio) a real game needs. Everything else (physics, AI,
-content) lives in `zarvan_core`, which stays Flutter-free.
+The Flutter app and platform shell for ZARVAN. It owns scene and game
+lifecycle, input, audio, persistence, and platform services. Rendering
+components, cameras, effects, and drawing systems are implemented by
+[`zarvan_rendering`](../zarvan_rendering/README.md) and re-exported here for
+convenient game imports. Shared engine data lives in
+[`zarvan_core`](../zarvan_core/README.md), while generic collision and
+movement behavior lives in [`zarvan_physics`](../zarvan_physics/README.md).
+This package contains no genre-specific gameplay rules.
 
 ## Contents
 
@@ -101,6 +103,7 @@ class MainScene extends Scene {
 | `populate(world, scenes, state)` | (required) | Adding systems, spawning entities |
 | `loadAssets()` | empty `AtlasRegistry` | Loading sprite atlases before the first frame |
 | `createCamera(world)` | centered on the world | Starting camera position/zoom for this scene |
+| `needsContinuousUpdates` | `true` | A static page can sleep between input and animation |
 
 A game with rooms/doors implements one `Scene` per room and calls
 `scenes.loadScene(NextRoomScene())` from inside `populate` (typically
@@ -112,6 +115,12 @@ anything that must survive the switch.
 `GameRunner` (what `runGame` wraps in a `MaterialApp`/`Scaffold`) also
 handles app-lifecycle pause/resume automatically (`config.pauseOnBackground`)
 and applies `config.orientation` on startup.
+
+A static scene may override `needsContinuousUpdates` to return `false` after
+its transitions and motion finish. `EngineView` then stops requesting frames;
+pointer input wakes it before the scene handles the tap or drag. Animated scenes
+keep the default `true`, so their frame pacing is unchanged. Timer-driven work
+can call `requestFrame()` to wake a sleeping scene without polling in between.
 
 ## `GameConfig`
 

@@ -108,11 +108,13 @@ class _DocumentationScreenState extends State<DocumentationScreen> {
     'Studio' => 2,
     'Tutorials' => 3,
     'Concepts' => 4,
-    'Reference' => 5,
-    'Packages' => 6,
-    'فارسی' => 7,
-    'Project' => 8,
-    _ => 9,
+    'Core' => 5,
+    'Gameplay' => 6,
+    'Reference' => 7,
+    'Packages' => 8,
+    'فارسی' => 9,
+    'Project' => 10,
+    _ => 11,
   };
 
   List<_DocumentationPage> get _visiblePages {
@@ -490,6 +492,8 @@ class _DocumentationScreenState extends State<DocumentationScreen> {
     'Concepts' => 'documentation.group.concepts',
     'Reference' => 'documentation.group.reference',
     'Packages' => 'documentation.group.packages',
+    'Core' => 'documentation.group.core',
+    'Gameplay' => 'documentation.group.gameplay',
     'Adr' => 'documentation.group.adr',
     'Examples' => 'documentation.group.examples',
     'Proposals' => 'documentation.group.proposals',
@@ -562,27 +566,31 @@ class _DocumentationScreenState extends State<DocumentationScreen> {
               ),
             ),
             Expanded(
-              child: Align(
-                alignment: Alignment.topCenter,
-                child: SizedBox(
-                  width: articleWidth,
-                  child: Markdown(
-                    data: page.markdown,
-                    selectable: true,
-                    padding: EdgeInsets.fromLTRB(
-                      compact ? 16 : 34,
-                      compact ? 20 : 28,
-                      compact ? 16 : 34,
-                      56,
-                    ),
-                    builders: {
-                      for (var level = 1; level <= 6; level++)
-                        'h$level': headingBuilder,
-                    },
-                    onTapLink: (text, href, title) => _followLink(href),
-                    imageBuilder: (uri, title, alt) {
-                      if (uri.scheme == 'http' || uri.scheme == 'https') {
-                        return Image.network(
+              child: Directionality(
+                textDirection: page.path.startsWith('docs/fa/')
+                    ? TextDirection.rtl
+                    : TextDirection.ltr,
+                child: Align(
+                  alignment: Alignment.topCenter,
+                  child: SizedBox(
+                    width: articleWidth,
+                    child: Markdown(
+                      data: page.markdown,
+                      selectable: true,
+                      padding: EdgeInsets.fromLTRB(
+                        compact ? 16 : 34,
+                        compact ? 20 : 28,
+                        compact ? 16 : 34,
+                        56,
+                      ),
+                      builders: {
+                        for (var level = 1; level <= 6; level++)
+                          'h$level': headingBuilder,
+                      },
+                      onTapLink: (text, href, title) => _followLink(href),
+                      imageBuilder: (uri, title, alt) {
+                        if (uri.scheme == 'http' || uri.scheme == 'https') {
+                          return Image.network(
                           uri.toString(),
                           fit: BoxFit.contain,
                           errorBuilder: (_, _, _) =>
@@ -650,6 +658,7 @@ class _DocumentationScreenState extends State<DocumentationScreen> {
                   ),
                 ),
               ),
+            ),
             ),
           ],
         );

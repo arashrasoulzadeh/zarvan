@@ -5,6 +5,7 @@ import 'dart:async';
 import 'package:zarvan_core/zarvan_core.dart';
 import 'package:path/path.dart' as p;
 
+import '../project/atomic_file.dart';
 import '../project/studio_project.dart';
 
 /// The snapshot file play-test writes into a project's levels folder. The game
@@ -136,8 +137,8 @@ class PlayTest {
     List<String> arguments,
   ) async => (await Process.run(executable, arguments)).stdout as String;
 
-  /// Whether a launched game is still running.
-  bool get isRunning => _process != null;
+  /// Whether a launched game is starting or currently running.
+  bool get isRunning => _process != null || _phase == PlayTestPhase.starting;
 
   /// Current lifecycle state, including a start that has not yielded a process yet.
   PlayTestPhase get phase => _phase;
@@ -156,6 +157,12 @@ class PlayTest {
     } on Object {
       return const [];
     }
+  }
+
+  /// Stops any running game process and closes the output stream.
+  void dispose() {
+    stop();
+    if (!_output.isClosed) _output.close();
   }
 
   /// Stops the running game, if any. Safe to call when nothing runs.
@@ -205,8 +212,7 @@ class PlayTest {
       final snapshot = File(
         p.join(project.root, 'assets', 'levels', playtestLevelFile),
       );
-      snapshot.createSync(recursive: true);
-      snapshot.writeAsStringSync(encodeLevelJson(document.toJson()));
+      writeTextAtomically(snapshot, encodeLevelJson(document.toJson()));
       final process = await _start(
         flutter,
         playTestArguments(

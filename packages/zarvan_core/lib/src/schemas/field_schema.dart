@@ -110,7 +110,7 @@ class FieldSchema {
         if (value is! int) return '$path must be an integer';
         return _checkRange(value, path);
       case FieldType.double:
-        if (value is! num) return '$path must be a number';
+        if (value is! num || !value.isFinite) return '$path must be a number';
         return _checkRange(value, path);
       case FieldType.bool:
         return value is bool ? null : '$path must be true or false';
@@ -183,7 +183,7 @@ class FieldSchema {
         final ok =
             value is List &&
             value.length == 2 &&
-            value.every((component) => component is num);
+            value.every((component) => component is num && component.isFinite);
         return ok ? null : '$path must be a [x, y] pair of numbers';
     }
   }

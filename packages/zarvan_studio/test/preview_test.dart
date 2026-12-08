@@ -1,8 +1,10 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:zarvan_core/schemas.dart';
 import 'package:zarvan_core/zarvan_core.dart';
 import 'package:zarvan_flutter/zarvan_flutter.dart';
+import 'package:zarvan_studio/src/plugins/studio_plugins.dart';
 import 'package:zarvan_studio/src/preview/preview_world.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -145,6 +147,100 @@ void main() {
     expect(
       preview.world.components.storeOf<Sprite>().get(entity)!.region,
       'idle_1',
+    );
+  });
+
+  test(
+    'loads physics, idle, wave-combat, and factory-puzzle components cleanly',
+    () {
+      final doc = LevelDocument.fromJson({
+        'entities': [
+          {
+            'name': 'conveyor',
+            'components': {
+              'position': {'x': 10.0, 'y': 20.0},
+              'conveyorZone': {
+                'halfWidth': 32.0,
+                'halfHeight': 8.0,
+                'vx': 40.0,
+                'vy': 0.0,
+              },
+            },
+          },
+          {
+            'name': 'gen',
+            'components': {
+              'generator': {
+                'id': 'g1',
+                'owned': 1,
+                'costResource': 'gold',
+                'cost': {'type': 'geometric', 'base': '10', 'growth': 1.15},
+                'output': {'gold': '1'},
+              },
+            },
+          },
+          {
+            'name': 'fighter',
+            'components': {
+              'combatRole': allComponentSchemas['combatRole']!.template,
+            },
+          },
+          {
+            'name': 'station',
+            'components': {
+              'factoryTrackNode': {
+                'nodeId': 'n1',
+                'kind': 'station',
+                'outgoingNodeIds': <String>[],
+                'travelSeconds': 0.5,
+              },
+              'robotAssemblyStation': {
+                'robotKind': 'scout',
+                'recipe': {'gear': 1},
+              },
+            },
+          },
+        ],
+      });
+
+      final preview = PreviewWorld.of(doc, width: 1000, height: 1000);
+      expect(preview.named.keys, containsAll(['conveyor', 'gen', 'fighter', 'station']));
+    },
+  );
+
+  test('plugins can opt out of default platformer systems in Preview', () {
+    addTearDown(StudioPlugins.clear);
+    StudioPlugins.register(
+      StudioPlugin(
+        name: 'topdown-opt-out',
+        previewSetup: (ctx) {
+          if (ctx.stage == PreviewSetupStage.beforePlatformerSystems) {
+            ctx.runtime?.installDefaultPlatformerSystems = false;
+          }
+        },
+      ),
+    );
+    final doc = LevelDocument.fromJson({
+      'entities': [
+        {
+          'name': 'player',
+          'components': {
+            'position': {'x': 100.0, 'y': 100.0},
+            'velocity': {'x': 0.0, 'y': 0.0},
+            'gravity': {'ay': 500.0},
+          },
+        },
+      ],
+    });
+    final preview = PreviewWorld.of(doc, width: 1000, height: 1000);
+    for (var i = 0; i < 10; i++) {
+      preview.step(1 / 60);
+    }
+    final player = preview.named['player']!;
+    expect(
+      preview.world.components.storeOf<Position>().get(player)!.y,
+      100.0,
+      reason: 'GravitySystem was not installed when platformer pack is disabled',
     );
   });
 }

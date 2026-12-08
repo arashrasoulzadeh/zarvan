@@ -23,10 +23,37 @@ those don't catch everything.
 
 ## Level editing
 
+- [ ] Change a level tool binding in Settings, save, reopen the level, and confirm
+  both the shortcut action and its tooltip use the saved binding.
+- [ ] Open a level, switch to Explorer and a package-owned page, then return to the
+  level and confirm its selection, unsaved state, and editor keyboard focus return.
+- [ ] Scene roles take precedence over shared physics components: a Player with
+  `platformBody` stays in Player, an Enemy stays in Enemies, and terrain and
+  remaining platform bodies land in Terrain and Platforms respectively.
 - [ ] Each tool (select, move, paint tile, erase tile, fill, place
   entity) does what its name says when clicked on the canvas.
+- [ ] Sprite body hit-testing follows its rotated bounds; dragging from the
+  body preserves the grab point, and dragging a resize handle is one undo step.
+- [ ] Shift-click toggles objects; dragging empty canvas space selects a region,
+  and Shift-drag adds its visible, unlocked objects to the selection.
+- [ ] Dragging a selected group moves every visible, unlocked member together;
+  Undo restores all positions.
 - [ ] Undo/redo (buttons and keyboard shortcuts) step through edits one
   at a time, including a multi-cell paint drag as a single undo step.
+- [ ] Cmd/Ctrl+D duplicates the unlocked selection as one undoable edit and
+  selects the copies; undo restores the originals' selection and redo restores
+  the copies' selection. Undo after Delete restores the deleted selection too.
+- [ ] Undo after placing an entity or prefab restores the previous selection;
+  redo selects the created entity or prefab objects again.
+- [ ] Arrow keys nudge unlocked selected objects by one grid step, Shift+arrows
+  nudge ten steps, and one Undo restores the whole group.
+- [ ] Cmd/Ctrl+A selects visible unlocked entities; hidden layers and locked
+  entities remain unselected.
+- [ ] Save as prefab captures the whole selected group and retains relative
+  positions when the prefab is stamped.
+- [ ] Escape cancels a move, resize, marquee, or tile stroke and restores the
+  prior selection; cancelled tile strokes leave no document edit. Escape while
+  idle clears selection.
 - [ ] The grid toggle and snap-to-grid toggle visibly change canvas
   behavior.
 - [ ] Pan moves the view without editing the level; zoom buttons keep the

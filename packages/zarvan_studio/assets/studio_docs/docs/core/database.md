@@ -124,7 +124,7 @@ final db = await Database.open(
 );
 ```
 
-For project content authoring, `zarvan_tools` and `zarvan_tools` (MCP) manage encrypted databases under `.zarvan/databases/<name>.json`:
+For project content authoring, the CLI and MCP/HTTP API in `zarvan_tools` manage encrypted databases under `.zarvan/databases/<name>.json`:
 
 ```bash
 zarvan db keygen

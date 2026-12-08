@@ -24,6 +24,7 @@ import '../prefs/strings.dart';
 import '../studio_component_scope.dart';
 import '../tools/asset_viewer_screen.dart';
 import '../tools/engine_workspace_screen.dart';
+import 'document_recovery.dart';
 import 'git_panel.dart';
 import 'git_status.dart';
 import 'image_view.dart';
@@ -98,6 +99,7 @@ class _OpenDocument {
   int jumpLine;
   int jumpCharacter;
   int revision = 0;
+  int? discardedRevision;
   int focusRequest = 0;
   int? focusEntityIndex;
   String? focusComponent;
@@ -243,6 +245,17 @@ class _ProjectScreenState extends State<ProjectScreen> {
   void didUpdateWidget(covariant ProjectScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.project.root != widget.project.root) {
+      for (final document in _documents) {
+        document.dispose();
+      }
+      _documents.clear();
+      _open = null;
+      _activePackagePage = null;
+      _packagePageDirty = false;
+      _showPackagePages = false;
+      _showExplorer = true;
+      _showEngine = false;
+      _expanded.clear();
       _projectTree = null;
       _assetIndexFuture = null;
       _projectPackages = null;
@@ -484,12 +497,18 @@ class _ProjectScreenState extends State<ProjectScreen> {
         document.codeBufferWriter.value != null;
   }
 
-  void _openSearch() => setState(() {
-    _searchOpen = true;
-    _problemsOpen = false;
-    _assetsOpen = false;
-    _gitOpen = false;
-  });
+  void _openSearch() {
+    final existingQuery = _searchController.text.trim();
+    final shouldRerun =
+        existingQuery.isNotEmpty && _searchResults.isEmpty && !_searching;
+    setState(() {
+      _searchOpen = true;
+      _problemsOpen = false;
+      _assetsOpen = false;
+      _gitOpen = false;
+    });
+    if (shouldRerun) _runSearch(existingQuery);
+  }
 
   void _toggleProblems() => setState(() {
     _problemsOpen = !_problemsOpen;
@@ -622,7 +641,8 @@ class _ProjectScreenState extends State<ProjectScreen> {
           focusRequest != null) {
         final document = _documents[index];
         if (jumpLine != null || jumpCharacter != null) {
-          if (kindOf(ProjectEntry(path, isDirectory: false)) == FileKind.code) {
+          if (document.codeBufferWriter.value != null ||
+              kindOf(ProjectEntry(path, isDirectory: false)) == FileKind.code) {
             document.requestCodeNavigation(jumpLine ?? 0, jumpCharacter ?? 0);
           } else {
             document
@@ -678,6 +698,7 @@ class _ProjectScreenState extends State<ProjectScreen> {
 
   void _closeActiveDocument() {
     if (_showExplorer ||
+        _showEngine ||
         _showPackagePages ||
         _visibleActivePackagePage != null) {
       return;
@@ -686,11 +707,14 @@ class _ProjectScreenState extends State<ProjectScreen> {
     if (path != null) _closeDocument(path);
   }
 
-  void _openAtlasDocument(AtlasInfo atlas) {
+  Future<void> _openAtlasDocument(AtlasInfo atlas) async {
+    if (!await _confirmLeavePackagePage()) return;
+    if (!mounted) return;
     final documentId = 'atlas:${atlas.id}';
     if (_open != documentId) _rememberDocumentFocus();
     setState(() {
       _activePackagePage = null;
+      _packagePageDirty = false;
       _showPackagePages = false;
       if (!_documents.any((document) => document.path == documentId)) {
         _documents.add(_OpenDocument(documentId, atlas: atlas));
@@ -789,8 +813,26 @@ class _ProjectScreenState extends State<ProjectScreen> {
     }
   }
 
+  void _markDocumentDiscarded(_OpenDocument document) {
+    document.discardedRevision = document.revision;
+    if (document.atlas != null || document.path.startsWith('atlas:')) return;
+    if (!document.isLevel) {
+      try {
+        ProjectDocumentRecovery(
+          projectRoot: widget.project.root,
+          filePath: p.join(widget.project.root, document.path),
+        ).clear();
+      } on Object {
+        // Best-effort cleanup; dispose() will also clear recovery.
+      }
+    }
+  }
+
   void _resolveExternalChange(_OpenDocument document, {required bool reload}) {
-    if (reload) _projectTree = null;
+    if (reload) {
+      _projectTree = null;
+      _markDocumentDiscarded(document);
+    }
     setState(() {
       document
         ..externalConflict = false
@@ -839,6 +881,7 @@ class _ProjectScreenState extends State<ProjectScreen> {
         ),
       );
       if (discard != true || !mounted) return;
+      _markDocumentDiscarded(openDocument);
     }
     _OpenDocument? removed;
     setState(() {
@@ -912,6 +955,9 @@ class _ProjectScreenState extends State<ProjectScreen> {
         ),
       );
       if (discard != true || !mounted) return;
+      for (final document in dirty) {
+        _markDocumentDiscarded(document);
+      }
     }
 
     final closingPaths = {for (final document in closing) document.path};
@@ -972,7 +1018,12 @@ class _ProjectScreenState extends State<ProjectScreen> {
           ],
         ),
       );
-      if (discard == true && mounted) Navigator.of(context).pop();
+      if (discard == true && mounted) {
+        for (final document in _documents) {
+          if (document.isDirty.value) _markDocumentDiscarded(document);
+        }
+        Navigator.of(context).pop();
+      }
     } finally {
       _confirmingExit = false;
     }
@@ -1699,18 +1750,17 @@ class _ProjectScreenState extends State<ProjectScreen> {
                   }
                 },
                 itemBuilder: (_) => [
-                  if (inExplorer && activePackagePage == null)
-                    PopupMenuItem(
-                      key: const Key('project-create-level'),
-                      value: _ProjectCreateAction.level,
-                      child: Row(
-                        children: [
-                          const Icon(Icons.grid_view_outlined, size: 18),
-                          const SizedBox(width: 10),
-                          Text(StudioStrings.t('project.createLevel')),
-                        ],
-                      ),
+                  PopupMenuItem(
+                    key: const Key('project-create-level'),
+                    value: _ProjectCreateAction.level,
+                    child: Row(
+                      children: [
+                        const Icon(Icons.grid_view_outlined, size: 18),
+                        const SizedBox(width: 10),
+                        Text(StudioStrings.t('project.createLevel')),
+                      ],
                     ),
+                  ),
                   PopupMenuItem(
                     key: const Key('new-graph-dialogue'),
                     value: _ProjectCreateAction.dialogue,
@@ -2561,6 +2611,42 @@ class _ProjectScreenState extends State<ProjectScreen> {
   Widget _row(ProjectEntry entry) {
     final filtered =
         _filter != FileKind.all || _explorerQuery.trim().isNotEmpty;
+    final openDoc = entry.isDirectory
+        ? null
+        : _documents.where((d) => d.path == entry.relativePath).firstOrNull;
+    final gitBadge = _gitBadge(entry);
+    final trailing = openDoc == null
+        ? gitBadge
+        : ValueListenableBuilder<bool>(
+            valueListenable: openDoc.isDirty,
+            builder: (context, dirty, _) {
+              final hasConflict = openDoc.externalConflict;
+              if (!dirty && !hasConflict) return gitBadge ?? const SizedBox();
+              return Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (hasConflict)
+                    Icon(
+                      Icons.sync_problem_outlined,
+                      size: 13,
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                  if (dirty) ...[
+                    if (hasConflict) const SizedBox(width: 4),
+                    Icon(
+                      Icons.circle,
+                      size: 7,
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                  ],
+                  if (gitBadge != null) ...[
+                    const SizedBox(width: 6),
+                    gitBadge,
+                  ],
+                ],
+              );
+            },
+          );
     return ListTile(
       key: Key('file-${entry.relativePath}'),
       dense: true,
@@ -2583,7 +2669,7 @@ class _ProjectScreenState extends State<ProjectScreen> {
         filtered ? entry.relativePath : entry.name,
         overflow: TextOverflow.ellipsis,
       ),
-      trailing: _gitBadge(entry),
+      trailing: trailing,
       onTap: () {
         if (entry.isDirectory) {
           setState(() {
@@ -3247,36 +3333,49 @@ class _ProjectScreenState extends State<ProjectScreen> {
         projectTreeShown: _showLevelProjectTree,
         showBrand: !_showLevelProjectTree && _open == open && document.isLevel,
         onDirtyChanged: (dirty) => _setDocumentDirty(open, dirty),
+        onExternalConflictChanged: (conflict) {
+          if (document.externalConflict != conflict) {
+            setState(() => document.externalConflict = conflict);
+          }
+        },
+        shouldSaveRecoveryOnDispose: () =>
+            document.discardedRevision != document.revision,
         onPlayTestPhaseChanged: (phase) => document.playTestPhase.value = phase,
       );
     }
+    final documentRevision = document.revision;
     if (kindOf(ProjectEntry(open, isDirectory: false)) == FileKind.graph) {
       return GraphCanvasScreen(
-        key: ValueKey('$fullPath:${document.revision}'),
+        key: ValueKey('$fullPath:$documentRevision'),
         graphPath: fullPath,
+        projectRoot: widget.project.root,
         newType: document.newGraphType,
         focusNodeId: document.focusNodeId,
         focusRequest: document.focusRequest,
         externalConflict: document.externalConflict,
         canSave: (hasLocalEdits) =>
             _allowDocumentSave(open, hasLocalEdits: hasLocalEdits),
+        shouldSaveRecoveryOnDispose: () =>
+            document.discardedRevision != documentRevision,
         onDirtyChanged: (dirty) => _setDocumentDirty(open, dirty),
       );
     }
     if (kindOf(ProjectEntry(open, isDirectory: false)) == FileKind.image) {
       return ImageView(
-        key: ValueKey('$fullPath:${document.revision}'),
+        key: ValueKey('$fullPath:$documentRevision'),
         filePath: fullPath,
       );
     }
     if (File(fullPath).existsSync() && looksLikeAnimationClipFile(fullPath)) {
       return ClipEditorScreen(
-        key: ValueKey('clip-$fullPath:${document.revision}'),
+        key: ValueKey('clip-$fullPath:$documentRevision'),
         filePath: fullPath,
         projectRoot: widget.project.root,
         externalConflict: document.externalConflict,
         canSave: (hasLocalEdits) =>
             _allowDocumentSave(open, hasLocalEdits: hasLocalEdits),
+        shouldSaveRecoveryOnDispose: () =>
+            document.discardedRevision != documentRevision,
         onDirtyChanged: (dirty) => _setDocumentDirty(open, dirty),
       );
     }
@@ -3286,7 +3385,7 @@ class _ProjectScreenState extends State<ProjectScreen> {
         // the same already-open file creates a fresh editor at that position,
         // rather than reusing state whose cursor was set only in initState.
         key: ValueKey(
-          '$fullPath:${document.jumpLine}:${document.jumpCharacter}:${document.revision}',
+          '$fullPath:${document.jumpLine}:${document.jumpCharacter}:$documentRevision',
         ),
         filePath: fullPath,
         projectRoot: widget.project.root,
@@ -3294,6 +3393,8 @@ class _ProjectScreenState extends State<ProjectScreen> {
         externalConflict: document.externalConflict,
         canSave: (hasLocalEdits) =>
             _allowDocumentSave(open, hasLocalEdits: hasLocalEdits),
+        shouldSaveRecoveryOnDispose: () =>
+            document.discardedRevision != documentRevision,
         initialLine: document.jumpLine,
         initialCharacter: document.jumpCharacter,
         navigationRequests: document.codeNavigation,
@@ -3357,7 +3458,8 @@ class _ExplorerResizeHandle extends StatelessWidget {
         cursor: SystemMouseCursors.resizeColumn,
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
-          onHorizontalDragUpdate: (details) => onDelta(details.delta.dx),
+          onHorizontalDragUpdate: (details) =>
+              onDelta(StudioStrings.isRtl ? -details.delta.dx : details.delta.dx),
           child: Center(
             child: VerticalDivider(
               width: 1,

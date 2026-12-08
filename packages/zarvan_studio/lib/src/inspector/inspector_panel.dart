@@ -31,6 +31,10 @@ class InspectorPanel extends StatefulWidget {
   final String? focusField;
   final int focusRequest;
 
+  /// When true, the level is read-only (for example, held by an advisory lock)
+  /// and all mutations in the inspector are blocked.
+  final bool readOnly;
+
   const InspectorPanel({
     super.key,
     required this.editor,
@@ -41,6 +45,7 @@ class InspectorPanel extends StatefulWidget {
     this.focusComponent,
     this.focusField,
     this.focusRequest = 0,
+    this.readOnly = false,
   });
 
   @override
@@ -52,6 +57,7 @@ class _InspectorPanelState extends State<InspectorPanel> {
   final Map<String, String> _errors = {};
   final Map<String, GlobalKey> _componentKeys = {};
   final Map<String, GlobalKey> _fieldKeys = {};
+  LevelEntity? _lastSelected;
 
   @override
   void initState() {
@@ -88,6 +94,7 @@ class _InspectorPanelState extends State<InspectorPanel> {
   }
 
   void _set(String component, String field, Object? value) {
+    if (widget.readOnly) return;
     final error = EntityInspector(
       widget.editor,
     ).setField(component: component, field: field, value: value);
@@ -129,6 +136,10 @@ class _InspectorPanelState extends State<InspectorPanel> {
   Widget build(BuildContext context) {
     final components = EntityInspector(widget.editor).components();
     final selected = widget.editor.selected;
+    if (!identical(selected, _lastSelected)) {
+      _lastSelected = selected;
+      _errors.clear();
+    }
 
     return SizedBox(
       width: widget.width,
@@ -580,6 +591,12 @@ class _InspectorPanelState extends State<InspectorPanel> {
               field: field,
               value: current,
               hasStoredValue: hasStoredValue,
+              projectRoot: widget.projectRoot,
+              atlasRegions: {
+                for (final entry
+                    in (widget.assets?.declaredRegions ?? const {}).entries)
+                  entry.key: (entry.value.toList()..sort()),
+              },
               set: (v) => _set(component.name, field.name, v),
             ),
           )
@@ -636,10 +653,12 @@ class _InspectorPanelState extends State<InspectorPanel> {
               ),
             ),
             _ => _TextFieldRow(
+              key: ValueKey('${identityHashCode(widget.editor.selected)}-$key'),
               fieldKey: Key('field-$key'),
               field: field,
               initialText: _asText(current, field.type),
               onSubmit: (text) {
+                if (widget.readOnly) return;
                 final parsed = parseFieldText(field, text);
                 if (parsed.error != null) {
                   setState(() => _errors[key] = parsed.error!);
@@ -658,11 +677,13 @@ class _InspectorPanelState extends State<InspectorPanel> {
                   ? 'inspector.setOptionalValue'
                   : 'inspector.clearOptionalValue',
             ),
-            onPressed: () => _set(
-              component.name,
-              _displayName(field.name),
-              optionalValueIsEmpty ? _newValueForSchema(field) : null,
-            ),
+            onPressed: widget.readOnly
+                ? null
+                : () => _set(
+                    component.name,
+                    field.name,
+                    optionalValueIsEmpty ? _newValueForSchema(field) : null,
+                  ),
           )
         : null;
 
@@ -793,7 +814,9 @@ class _StructuredFieldDialogState extends State<_StructuredFieldDialog> {
           _JsonObjectEntry(
             name,
             entry.value,
-            schema: properties.where((field) => field.name == name).firstOrNull,
+            schema:
+                properties.where((field) => field.name == name).firstOrNull ??
+                widget.field.values,
           ),
         );
       }
@@ -868,12 +891,13 @@ class _StructuredFieldDialogState extends State<_StructuredFieldDialog> {
     while (nextSchema == null && names.contains(name)) {
       name = 'field${++suffix}';
     }
+    final entrySchema = nextSchema ?? widget.field.values;
     setState(() {
       _entries.add(
         _JsonObjectEntry(
           name,
-          _newValueForSchema(nextSchema),
-          schema: nextSchema ?? widget.field.values,
+          _newValueForSchema(entrySchema),
+          schema: entrySchema,
         ),
       );
       _error = null;
@@ -1195,12 +1219,15 @@ class _StructuredFieldDialogState extends State<_StructuredFieldDialog> {
           itemBuilder: (context, index) {
             final entry = _entries[index];
             final schema = _schemaForProperty(entry.name.text);
+            final isFixedProperty = widget.field
+                .propertiesFor(_discriminatorValue())
+                .any((field) => field.name == entry.name.text);
             return Row(
               key: ObjectKey(entry),
               children: [
                 SizedBox(
                   width: 150,
-                  child: widget.field.properties != null && schema != null
+                  child: isFixedProperty
                       ? Align(
                           alignment: AlignmentDirectional.centerStart,
                           child: Text(entry.name.text),
@@ -1582,6 +1609,7 @@ class _TextFieldRow extends StatefulWidget {
   final ValueChanged<String> onSubmit;
 
   const _TextFieldRow({
+    super.key,
     required this.fieldKey,
     required this.field,
     required this.initialText,

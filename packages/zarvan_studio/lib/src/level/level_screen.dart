@@ -24,6 +24,8 @@ import '../assets/project_stores.dart';
 import '../palette/entity_palette.dart';
 import '../validation/validation_panel.dart';
 import '../playtest/play_test.dart';
+import '../plugins/studio_plugins.dart';
+import '../project/project_problems.dart' show fieldNamedByLevelIssue;
 import '../project/studio_project.dart';
 import '../project/studio_diagnostics.dart';
 import '../preview/preview_view.dart';
@@ -60,6 +62,13 @@ class LevelScreen extends StatefulWidget {
 
   /// Reports this level's save state to its workspace document tab.
   final ValueChanged<bool>? onDirtyChanged;
+
+  /// Reports whether this level has an unresolved external disk change conflict.
+  final ValueChanged<bool>? onExternalConflictChanged;
+
+  /// Returns false when the host is closing or reloading this level after the
+  /// user explicitly discarded unsaved changes, clearing any autosave draft.
+  final bool Function()? shouldSaveRecoveryOnDispose;
 
   /// Reports external game launch state to its workspace tab, which remains visible
   /// while another document is selected.
@@ -107,6 +116,8 @@ class LevelScreen extends StatefulWidget {
     this.lockedAs,
     this.watchInterval,
     this.onDirtyChanged,
+    this.onExternalConflictChanged,
+    this.shouldSaveRecoveryOnDispose,
     this.onPlayTestPhaseChanged,
     this.focusEntityIndex,
     this.focusComponent,
@@ -175,15 +186,42 @@ class _LevelScreenState extends State<LevelScreen> {
   /// True while the file changed on disk and the editor has unsaved edits (so it did not reload).
   bool _diskChanged = false;
   bool? _lastReportedDirty;
+  bool? _lastReportedConflict;
+  String? _localFocusComponent;
+  String? _localFocusField;
+  int _localFocusRequest = 0;
   StreamSubscription<PlayTestOutput>? _playTestOutputSubscription;
   String _playTestTranscript = '';
   int _playTestRunId = 0;
   PlayTestPhase _playTestPhase = PlayTestPhase.idle;
+  String? _cachedPlayTestTranscript;
+  List<StudioDiagnostic> _cachedPlayTestDiagnostics = const [];
 
   List<StudioDiagnostic> get _playTestDiagnostics {
     final root = widget.projectRoot;
     if (root == null) return const [];
-    return parseStudioDiagnostics(_playTestTranscript, projectRoot: root);
+    if (_cachedPlayTestTranscript == _playTestTranscript) {
+      return _cachedPlayTestDiagnostics;
+    }
+    _cachedPlayTestTranscript = _playTestTranscript;
+    _cachedPlayTestDiagnostics = parseStudioDiagnostics(
+      _playTestTranscript,
+      projectRoot: root,
+    );
+    return _cachedPlayTestDiagnostics;
+  }
+
+  void _reportConflict(bool conflict) {
+    if (widget.onExternalConflictChanged == null ||
+        _lastReportedConflict == conflict) {
+      return;
+    }
+    _lastReportedConflict = conflict;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _lastReportedConflict == conflict) {
+        widget.onExternalConflictChanged?.call(conflict);
+      }
+    });
   }
 
   void _reportDirty(bool dirty) {
@@ -356,10 +394,15 @@ class _LevelScreenState extends State<LevelScreen> {
   void _loadRecoveryDraft() {
     final root = widget.projectRoot;
     if (root == null || _editor == null) return;
-    final path = LevelSaver.autosavePath(
-      projectRoot: root,
-      levelPath: widget.levelPath,
-    );
+    final String path;
+    try {
+      path = LevelSaver.autosavePath(
+        projectRoot: root,
+        levelPath: widget.levelPath,
+      );
+    } on ArgumentError {
+      return;
+    }
     var backup = File(path);
     if (!backup.existsSync()) {
       final legacy = LevelSaver.legacyAutosavePathIfUnambiguous(
@@ -477,7 +520,10 @@ class _LevelScreenState extends State<LevelScreen> {
     final stamp = _stampOf();
     if (stamp == null || stamp == _diskStamp) return;
     if (editor.isDirty) {
-      if (!_diskChanged) setState(() => _diskChanged = true);
+      if (!_diskChanged) {
+        setState(() => _diskChanged = true);
+        _reportConflict(true);
+      }
       return;
     }
     _reloadFromDisk(announce: true);
@@ -499,12 +545,24 @@ class _LevelScreenState extends State<LevelScreen> {
       }
     }
     final projectRoot = widget.projectRoot;
-    if (projectRoot != null) unawaited(_loadAssetIndex(projectRoot));
+    if (projectRoot != null) {
+      try {
+        LevelSaver.clearAutosave(
+          projectRoot: projectRoot,
+          levelPath: widget.levelPath,
+        );
+      } on Object {
+        // Ignore cleanup failures for levels outside assets/levels.
+      }
+      unawaited(_loadAssetIndex(projectRoot));
+    }
     setState(() {
       _editor = fresh;
       _diskStamp = _stampOf();
       _diskChanged = false;
+      _recoveryDocument = null;
     });
+    _reportConflict(false);
     if (announce) {
       ScaffoldMessenger.maybeOf(context)?.showSnackBar(
         SnackBar(
@@ -522,6 +580,19 @@ class _LevelScreenState extends State<LevelScreen> {
     _watch?.cancel();
     _playTestOutputSubscription?.cancel();
     _gameLauncher.stop();
+    if (!(widget.shouldSaveRecoveryOnDispose?.call() ?? true)) {
+      final root = widget.projectRoot;
+      if (root != null) {
+        try {
+          LevelSaver.clearAutosave(
+            projectRoot: root,
+            levelPath: widget.levelPath,
+          );
+        } on Object {
+          // Ignore cleanup errors for paths outside assets/levels.
+        }
+      }
+    }
     if (_holdsLock) _lock.release(_me);
     _canvasView.dispose();
     super.dispose();
@@ -820,9 +891,17 @@ class _LevelScreenState extends State<LevelScreen> {
         width: width,
         title: title,
         keyName: 'inspector-expand',
+        isEndPane: true,
         onExpand: () => setState(() => _inspectorCollapsed = false),
       );
     }
+    final activeFocusComponent = _localFocusRequest > 0
+        ? _localFocusComponent
+        : widget.focusComponent;
+    final activeFocusField = _localFocusRequest > 0
+        ? _localFocusField
+        : widget.focusField;
+    final activeFocusRequest = widget.focusRequest + _localFocusRequest;
     return SizedBox(
       key: const Key('inspector-pane'),
       width: width,
@@ -831,6 +910,7 @@ class _LevelScreenState extends State<LevelScreen> {
           _paneHeader(
             title: title,
             keyName: 'inspector-collapse',
+            isEndPane: true,
             onCollapse: () => setState(() => _inspectorCollapsed = true),
           ),
           Expanded(
@@ -839,9 +919,9 @@ class _LevelScreenState extends State<LevelScreen> {
               onChanged: () => setState(() {}),
               projectRoot: widget.projectRoot,
               assets: _assets,
-              focusComponent: widget.focusComponent,
-              focusField: widget.focusField,
-              focusRequest: widget.focusRequest,
+              focusComponent: activeFocusComponent,
+              focusField: activeFocusField,
+              focusRequest: activeFocusRequest,
               width: width,
             ),
           ),
@@ -854,59 +934,73 @@ class _LevelScreenState extends State<LevelScreen> {
     required String title,
     required String keyName,
     required VoidCallback onCollapse,
-  }) => Container(
-    height: 40,
-    padding: const EdgeInsetsDirectional.only(start: 12, end: 4),
-    decoration: BoxDecoration(
-      border: Border(bottom: BorderSide(color: Theme.of(context).dividerColor)),
-    ),
-    child: Row(
-      children: [
-        Expanded(
-          child: Text(title, style: Theme.of(context).textTheme.titleSmall),
+    bool isEndPane = false,
+  }) {
+    final pointsRight = isEndPane
+        ? !StudioStrings.isRtl
+        : StudioStrings.isRtl;
+    return Container(
+      height: 40,
+      padding: const EdgeInsetsDirectional.only(start: 12, end: 4),
+      decoration: BoxDecoration(
+        border: Border(
+          bottom: BorderSide(color: Theme.of(context).dividerColor),
         ),
-        KeyedSubtree(
-          key: Key(keyName),
-          child: context.zarvanUi.iconButton(
-            tooltip: StudioStrings.t('level.collapsePanel'),
-            onPressed: onCollapse,
-            icon: StudioStrings.isRtl
-                ? Icons.keyboard_double_arrow_right
-                : Icons.keyboard_double_arrow_left,
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(title, style: Theme.of(context).textTheme.titleSmall),
           ),
-        ),
-      ],
-    ),
-  );
+          KeyedSubtree(
+            key: Key(keyName),
+            child: context.zarvanUi.iconButton(
+              tooltip: StudioStrings.t('level.collapsePanel'),
+              onPressed: onCollapse,
+              icon: pointsRight
+                  ? Icons.keyboard_double_arrow_right
+                  : Icons.keyboard_double_arrow_left,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 
   Widget _collapsedPane({
     required double width,
     required String title,
     required String keyName,
     required VoidCallback onExpand,
-  }) => SizedBox(
-    key: Key(keyName.startsWith('palette') ? 'palette-pane' : 'inspector-pane'),
-    width: width,
-    child: Column(
-      children: [
-        KeyedSubtree(
-          key: Key(keyName),
-          child: context.zarvanUi.iconButton(
-            tooltip: StudioStrings.t('level.expandPanel'),
-            onPressed: onExpand,
-            icon: StudioStrings.isRtl
-                ? Icons.keyboard_double_arrow_left
-                : Icons.keyboard_double_arrow_right,
+    bool isEndPane = false,
+  }) {
+    final pointsRight = isEndPane
+        ? StudioStrings.isRtl
+        : !StudioStrings.isRtl;
+    return SizedBox(
+      key: Key(keyName.startsWith('palette') ? 'palette-pane' : 'inspector-pane'),
+      width: width,
+      child: Column(
+        children: [
+          KeyedSubtree(
+            key: Key(keyName),
+            child: context.zarvanUi.iconButton(
+              tooltip: StudioStrings.t('level.expandPanel'),
+              onPressed: onExpand,
+              icon: pointsRight
+                  ? Icons.keyboard_double_arrow_right
+                  : Icons.keyboard_double_arrow_left,
+            ),
           ),
-        ),
-        const SizedBox(height: 8),
-        RotatedBox(
-          quarterTurns: 3,
-          child: Text(title, style: Theme.of(context).textTheme.labelMedium),
-        ),
-      ],
-    ),
-  );
+          const SizedBox(height: 8),
+          RotatedBox(
+            quarterTurns: 3,
+            child: Text(title, style: Theme.of(context).textTheme.labelMedium),
+          ),
+        ],
+      ),
+    );
+  }
 
   Widget _resizeHandle({
     required String keyName,
@@ -1147,6 +1241,16 @@ class _LevelScreenState extends State<LevelScreen> {
       _saveAfterGesture = true;
       return;
     }
+    // Recheck disk stamp immediately before writing so external edits made
+    // between periodic watch ticks are never silently overwritten.
+    final currentStamp = _stampOf();
+    if (_diskStamp != null &&
+        currentStamp != null &&
+        currentStamp != _diskStamp) {
+      setState(() => _diskChanged = true);
+      _reportConflict(true);
+      return;
+    }
     _saveAfterGesture = false;
     try {
       LevelSaver.save(widget.levelPath, editor.document);
@@ -1164,6 +1268,7 @@ class _LevelScreenState extends State<LevelScreen> {
       editor.markSaved();
       _diskStamp = _stampOf();
       _diskChanged = false;
+      _reportConflict(false);
       setState(() {
         _saveError = null;
         _recoveryDocument = null;
@@ -1173,6 +1278,10 @@ class _LevelScreenState extends State<LevelScreen> {
         () => _saveError = StudioStrings.t('level.saveFailed', {
           'error': e.message,
         }),
+      );
+    } on Object catch (e) {
+      setState(
+        () => _saveError = StudioStrings.t('level.saveFailed', {'error': '$e'}),
       );
     }
   }
@@ -1196,6 +1305,8 @@ class _LevelScreenState extends State<LevelScreen> {
     } on FileSystemException {
       // A missed backup is not worth interrupting the designer. The next tick
       // retries, and the explicit save reports its own failures.
+    } on ArgumentError {
+      // Levels opened outside assets/levels do not use project autosaves.
     }
   }
 
@@ -1261,7 +1372,9 @@ class _LevelScreenState extends State<LevelScreen> {
     }
     final breadcrumbs = <ZarvanBreadcrumbItem>[
       ZarvanBreadcrumbItem(
-        label: p.basename(widget.projectRoot ?? 'Project'),
+        label: widget.projectRoot == null
+            ? StudioStrings.t('level.projectFallback')
+            : p.basename(widget.projectRoot!),
         onPressed: widget.onReturnToExplorer,
       ),
       ZarvanBreadcrumbItem(label: StudioStrings.t('level.levels')),
@@ -1583,6 +1696,15 @@ class _LevelScreenState extends State<LevelScreen> {
                                                   hasBrush:
                                                       editor.activeBrush !=
                                                       null,
+                                                  paintTileId:
+                                                      editor.paintTileId,
+                                                  availableTileIds:
+                                                      editor.availableTileIds,
+                                                  onTileIdChanged: (tileId) =>
+                                                      _edit(
+                                                        (e) => e.paintTileId =
+                                                            tileId,
+                                                      ),
                                                   onChanged: (tool) => _edit(
                                                     (e) => e.tool = tool,
                                                   ),
@@ -1657,40 +1779,40 @@ class _LevelScreenState extends State<LevelScreen> {
                                                                     behavior:
                                                                         HitTestBehavior
                                                                             .opaque,
-                                                                    onTapUp: (details) => _edit(
-                                                                      (
-                                                                        e,
-                                                                      ) => e.tap(
+                                                                    onTapUp: (details) => _edit((e) {
+                                                                      e.viewportZoom =
+                                                                          _canvasZoom;
+                                                                      e.tap(
                                                                         details
                                                                             .localPosition,
                                                                         additive:
                                                                             _additiveSelectionPressed,
-                                                                      ),
-                                                                    ),
-                                                                    onPanStart: (details) => _edit(
-                                                                      (
-                                                                        e,
-                                                                      ) => e.dragStart(
+                                                                      );
+                                                                    }),
+                                                                    onPanStart: (details) => _edit((e) {
+                                                                      e.viewportZoom =
+                                                                          _canvasZoom;
+                                                                      e.dragStart(
                                                                         details
                                                                             .localPosition,
                                                                         additive:
                                                                             _additiveSelectionPressed,
-                                                                      ),
-                                                                    ),
-                                                                    onPanUpdate:
-                                                                        (
-                                                                          details,
-                                                                        ) => _edit(
-                                                                          (
-                                                                            e,
-                                                                          ) => e.dragUpdate(
-                                                                            details.localPosition,
-                                                                          ),
-                                                                        ),
+                                                                      );
+                                                                    }),
+                                                                    onPanUpdate: (details) => _edit((e) {
+                                                                      e.viewportZoom =
+                                                                          _canvasZoom;
+                                                                      e.dragUpdate(
+                                                                        details
+                                                                            .localPosition,
+                                                                      );
+                                                                    }),
                                                                     onPanEnd: (_) =>
                                                                         _endCanvasGesture(),
-                                                                    onPanCancel:
-                                                                        _endCanvasGesture,
+                                                                    onPanCancel: () => _edit(
+                                                                      (e) => e
+                                                                          .cancelGestureOrClearSelection(),
+                                                                    ),
                                                                     child: LevelCanvasView(
                                                                       size: _canvasSize(
                                                                         editor,
@@ -1754,6 +1876,25 @@ class _LevelScreenState extends State<LevelScreen> {
                                         }),
                                         onValidationChanged: () =>
                                             setState(() {}),
+                                        onSelectValidationIssue: (issue) {
+                                          final field = fieldNamedByLevelIssue(
+                                            issue,
+                                            StudioPlugins.schemas,
+                                          );
+                                          setState(() {
+                                            _localFocusComponent =
+                                                issue.component;
+                                            _localFocusField = field;
+                                            _localFocusRequest++;
+                                            if (_inspectorCollapsed) {
+                                              _inspectorCollapsed = false;
+                                            }
+                                          });
+                                          if (inspectorInDrawer) {
+                                            _scaffoldKey.currentState
+                                                ?.openEndDrawer();
+                                          }
+                                        },
                                       ),
                                     ],
                                   ),
@@ -1829,7 +1970,10 @@ class _LevelScreenState extends State<LevelScreen> {
   /// focus, so typing a value in the inspector never switches tools.
   KeyEventResult _onKey(FocusNode node, KeyEvent event) {
     final editor = _editor;
-    if (editor == null || event is! KeyDownEvent) return KeyEventResult.ignored;
+    if (editor == null ||
+        (event is! KeyDownEvent && event is! KeyRepeatEvent)) {
+      return KeyEventResult.ignored;
+    }
     if (_textFieldHasFocus()) return KeyEventResult.ignored;
 
     final keyboard = HardwareKeyboard.instance;
@@ -1842,6 +1986,10 @@ class _LevelScreenState extends State<LevelScreen> {
       alt: keyboard.isAltPressed,
     );
     if (shortcut == null) return KeyEventResult.ignored;
+    if (event is KeyRepeatEvent &&
+        shortcut.action != EditorAction.nudgeSelection) {
+      return KeyEventResult.ignored;
+    }
 
     switch (shortcut.action) {
       case EditorAction.undo:
@@ -1871,7 +2019,11 @@ class _LevelScreenState extends State<LevelScreen> {
       case EditorAction.toggleGrid:
         _edit((e) => e.gridVisible = !e.gridVisible);
       case EditorAction.tool:
-        _edit((e) => e.tool = shortcut.tool!);
+        final target = shortcut.tool!;
+        if (target == EditorTool.stamp && editor.activeBrush == null) {
+          return KeyEventResult.handled;
+        }
+        _edit((e) => e.tool = target);
     }
     return KeyEventResult.handled;
   }
@@ -2178,6 +2330,7 @@ class _EditorDock extends StatelessWidget {
     required this.onTogglePreview,
     required this.onTabChanged,
     required this.onValidationChanged,
+    this.onSelectValidationIssue,
   });
 
   final LevelEditor editor;
@@ -2193,6 +2346,7 @@ class _EditorDock extends StatelessWidget {
   final ValueChanged<bool> onTogglePreview;
   final ValueChanged<_DockTab> onTabChanged;
   final VoidCallback onValidationChanged;
+  final ValueChanged<LevelIssue>? onSelectValidationIssue;
 
   @override
   Widget build(BuildContext context) {
@@ -2378,7 +2532,11 @@ class _EditorDock extends StatelessWidget {
       ConstrainedBox(
         constraints: const BoxConstraints(maxHeight: 76),
         child: SingleChildScrollView(
-          child: ValidationPanel(editor: editor, onSelect: onValidationChanged),
+          child: ValidationPanel(
+            editor: editor,
+            onSelect: onValidationChanged,
+            onSelectIssue: onSelectValidationIssue,
+          ),
         ),
       ),
       const Divider(height: 1),
@@ -2415,7 +2573,9 @@ class _EditorDock extends StatelessWidget {
             case final trigger?)
           (
             index: i,
-            entity: editor.document.entities[i].name ?? 'Entity ${i + 1}',
+            entity:
+                editor.document.entities[i].name ??
+                StudioStrings.t('level.entityNumber', {'number': i + 1}),
             id:
                 trigger['triggerId']?.toString() ??
                 StudioStrings.t('level.unnamedTrigger'),
@@ -2481,12 +2641,18 @@ class _EditorDock extends StatelessWidget {
 class _Toolbar extends StatelessWidget {
   final EditorTool tool;
   final bool hasBrush;
+  final int paintTileId;
+  final List<int> availableTileIds;
+  final ValueChanged<int> onTileIdChanged;
   final ValueChanged<EditorTool> onChanged;
   final VoidCallback onAddBrush;
 
   const _Toolbar({
     required this.tool,
     required this.hasBrush,
+    required this.paintTileId,
+    required this.availableTileIds,
+    required this.onTileIdChanged,
     required this.onChanged,
     required this.onAddBrush,
   });
@@ -2554,6 +2720,31 @@ class _Toolbar extends StatelessWidget {
               ),
             ),
           ),
+          if (tool == EditorTool.paintTile || tool == EditorTool.fill) ...[
+            const SizedBox(width: 6),
+            Tooltip(
+              message: StudioStrings.t('level.tileIdTooltip'),
+              child: SizedBox(
+                key: const Key('paint-tile-id'),
+                width: 92,
+                child: context.zarvanUi.select<int>(
+                  value: availableTileIds.contains(paintTileId)
+                      ? paintTileId
+                      : availableTileIds.first,
+                  options: [
+                    for (final id in availableTileIds)
+                      ZarvanOption<int>(
+                        value: id,
+                        label: '${StudioStrings.t('level.tileId')} #$id',
+                      ),
+                  ],
+                  onChanged: (next) {
+                    if (next != null) onTileIdChanged(next);
+                  },
+                ),
+              ),
+            ),
+          ],
           KeyedSubtree(
             key: const Key('brushes-open'),
             child: context.zarvanUi.iconButton(
@@ -2848,11 +3039,22 @@ class _LevelActionBar extends StatelessWidget {
               case 'snap':
                 edit((e) => e.snapToGrid = !e.snapToGrid);
               case 'tiles':
-                edit((e) => e.showTiles = !e.showTiles);
+                edit((e) {
+                  e.showTiles = !e.showTiles;
+                  if (!e.showTiles &&
+                      (e.selected?.components.containsKey('tileMap') ??
+                          false)) {
+                    e.selected = null;
+                  }
+                });
               case 'entities':
                 edit((e) {
                   e.showEntities = !e.showEntities;
-                  if (!e.showEntities) e.selected = null;
+                  if (!e.showEntities &&
+                      !(e.selected?.components.containsKey('tileMap') ??
+                          false)) {
+                    e.selected = null;
+                  }
                 });
               case 'duplicate':
                 edit((e) => e.duplicateSelected());

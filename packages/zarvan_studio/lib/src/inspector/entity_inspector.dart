@@ -92,7 +92,10 @@ class EntityInspector {
     if (schema == null) {
       return '$component has no schema, so its fields cannot be edited here.';
     }
-    final siblings = entity.components[component] ?? const <String, dynamic>{};
+    final siblings = <String, dynamic>{
+      ...?entity.components[component],
+      ...fields,
+    };
     final commands = <EditCommand>[];
     for (final entry in fields.entries) {
       final error = schema.validateField(
@@ -144,7 +147,7 @@ ParsedField parseFieldText(FieldSchema field, String text) {
           : ParsedField.ok(value);
     case FieldType.double:
       final value = double.tryParse(trimmed);
-      return value == null
+      return value == null || !value.isFinite
           ? ParsedField.invalid(
               StudioStrings.t('inspector.mustBeNumber', {'name': field.name}),
             )
@@ -156,7 +159,7 @@ ParsedField parseFieldText(FieldSchema field, String text) {
           .split(',')
           .map((p) => double.tryParse(p.trim()))
           .toList();
-      if (parts.length != 2 || parts.any((p) => p == null)) {
+      if (parts.length != 2 || parts.any((p) => p == null || !p.isFinite)) {
         return ParsedField.invalid(
           StudioStrings.t('inspector.mustBeVector2', {'name': field.name}),
         );

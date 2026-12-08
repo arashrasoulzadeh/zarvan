@@ -234,13 +234,15 @@ void main() {
     );
 
     test(
-      'redo keeps selection clear when the re-applied entity is not selected',
+      'redo restores selection of the re-applied entity after placing',
       () {
         final editor = LevelEditor(_level())..tool = EditorTool.placeEntity;
         editor.tap(const Offset(100, 60));
+        final placed = editor.selected;
         editor.undo();
-        editor.redo();
         expect(editor.selected, isNull);
+        editor.redo();
+        expect(editor.selected, same(placed));
       },
     );
 
@@ -351,5 +353,129 @@ void _paletteTests() {
         );
       },
     );
+  });
+
+  group('selection operations, tile tools, and cancel', () {
+    test('duplicateSelected clones unlocked selection and syncs undo/redo', () {
+      final doc = _level();
+      final original = doc.entities[1];
+      final editor = LevelEditor(doc)..selected = original;
+      final beforeCount = doc.entities.length;
+
+      editor.duplicateSelected();
+      expect(doc.entities.length, beforeCount + 1);
+      final copy = editor.selected;
+      expect(copy, isNotNull);
+      expect(copy, isNot(same(original)));
+
+      editor.undo();
+      expect(doc.entities.length, beforeCount);
+      expect(editor.selected, same(original));
+
+      editor.redo();
+      expect(doc.entities.length, beforeCount + 1);
+      expect(editor.selected, same(copy));
+    });
+
+    test('nudgeSelected moves selected entities by grid step and undoes as one', () {
+      final doc = _level();
+      final entity = doc.entities[1];
+      final startX = (entity.components['position']!['x'] as num).toDouble();
+      final editor = LevelEditor(doc)
+        ..gridSize = 16
+        ..selected = entity;
+
+      editor.nudgeSelected(const Offset(1, 0), multiplier: 10);
+      expect(entity.components['position']!['x'], startX + 160);
+
+      editor.undo();
+      expect(entity.components['position']!['x'], startX);
+    });
+
+    test('cancelGestureOrClearSelection reverts legend flatten and painted cells', () {
+      final doc = LevelDocument.fromJson({
+        'entities': [
+          {
+            'name': 'map',
+            'components': {
+              'tileMap': {
+                'cols': 4,
+                'rows': 3,
+                'tileWidth': 16,
+                'tileHeight': 16,
+                'legend': {'#': 1, '.': 0},
+                'rowsData': ['....', '....', '####'],
+              },
+            },
+          },
+        ],
+      });
+      final editor = LevelEditor(doc)..tool = EditorTool.paintTile;
+      editor.dragStart(const Offset(8, 8));
+      editor.dragUpdate(const Offset(24, 8));
+      expect(editor.isDragging, isTrue);
+
+      editor.cancelGestureOrClearSelection();
+      expect(editor.isDragging, isFalse);
+      expect(editor.isDirty, isFalse);
+      expect(editor.history.canUndo, isFalse);
+      expect(doc.entities[0].components['tileMap']!.containsKey('legend'), isTrue);
+    });
+
+    test('hidden tile layer blocks painting and filling', () {
+      final doc = _level();
+      final editor = LevelEditor(doc)
+        ..showTiles = false
+        ..tool = EditorTool.paintTile;
+      editor.tap(const Offset(8, 8));
+      expect(editor.isDirty, isFalse);
+
+      editor.tool = EditorTool.fill;
+      editor.tap(const Offset(8, 8));
+      expect(editor.isDirty, isFalse);
+    });
+
+    test('availableTileIds collects declared tile ids from the map', () {
+      final doc = LevelDocument.fromJson({
+        'entities': [
+          {
+            'name': 'map',
+            'components': {
+              'tileMap': {
+                'cols': 2,
+                'rows': 1,
+                'tileWidth': 16,
+                'tileHeight': 16,
+                'tiles': [0, 3],
+                'regionByTileId': {'2': 'brick', '5': 'ice'},
+              },
+            },
+          },
+        ],
+      });
+      final editor = LevelEditor(doc);
+      expect(editor.availableTileIds, [1, 2, 3, 5]);
+    });
+
+    test('prefabFromSelection captures multiple entities with relative placement', () {
+      final doc = LevelDocument.fromJson({
+        'entities': [
+          {
+            'name': 'a',
+            'components': {'position': {'x': 10.0, 'y': 20.0}},
+          },
+          {
+            'name': 'b',
+            'components': {'position': {'x': 42.0, 'y': 20.0}},
+          },
+        ],
+      });
+      final editor = LevelEditor(doc)
+        ..selectEntity(doc.entities[0])
+        ..selectEntity(doc.entities[1], additive: true);
+      final prefab = editor.prefabFromSelection('pair');
+      expect(prefab, isNotNull);
+      expect(prefab!.entities, hasLength(2));
+    });
   });
 }

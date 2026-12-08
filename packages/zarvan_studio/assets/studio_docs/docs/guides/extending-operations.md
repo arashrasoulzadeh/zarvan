@@ -7,7 +7,7 @@
 - Operation declarations: `packages/zarvan_core/lib/src/ops/groups/`.
 - Registry assembly: [all_operations.dart](../../packages/zarvan_core/lib/src/ops/all_operations.dart).
 - Parameter and result types: [param.dart](../../packages/zarvan_core/lib/src/ops/param.dart), [result.dart](../../packages/zarvan_core/lib/src/ops/result.dart).
-- Transport adapters: `zarvan_tools` and `zarvan_tools`.
+- CLI and API transport adapters live in `zarvan_tools`; they reuse the shared operation registry and handlers.
 
 ## Example: a pure read
 

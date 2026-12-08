@@ -97,6 +97,10 @@ class CodeEditorScreen extends StatefulWidget {
   /// Fold regions to offer when there is no language server to ask (tests, offline use).
   final List<FoldingRange> staticFoldingRanges;
 
+  /// Returns false when the host is closing or reloading this editor after the
+  /// user explicitly discarded unsaved changes, preventing a resurrected draft.
+  final bool Function()? shouldSaveRecoveryOnDispose;
+
   const CodeEditorScreen({
     super.key,
     required this.filePath,
@@ -114,6 +118,7 @@ class CodeEditorScreen extends StatefulWidget {
     this.initialLine = 0,
     this.initialCharacter = 0,
     this.staticFoldingRanges = const [],
+    this.shouldSaveRecoveryOnDispose,
   });
 
   @override
@@ -214,7 +219,12 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
     _lastNavigationRequest = widget.navigationRequests?.value?.id ?? 0;
     widget.navigationRequests?.addListener(_onNavigationRequested);
     widget.workspaceTextWriter?.value = _acceptWorkspaceText;
-    _saved = File(widget.filePath).readAsStringSync();
+    try {
+      _saved = File(widget.filePath).readAsStringSync();
+    } on Object catch (error) {
+      _saved = '';
+      _error = StudioStrings.t('code.loadFailed', {'error': '$error'});
+    }
     if (widget.projectRoot != null) {
       _recovery = ProjectDocumentRecovery(
         projectRoot: widget.projectRoot!,
@@ -541,7 +551,11 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
   void dispose() {
     _symbolScanRequest++;
     _recoveryTimer?.cancel();
-    if (_dirty) _recovery?.write(_text.text);
+    if (widget.shouldSaveRecoveryOnDispose?.call() ?? true) {
+      if (_dirty) _recovery?.write(_text.text);
+    } else {
+      _recovery?.clear();
+    }
     _liveSub?.cancel();
     widget.navigationRequests?.removeListener(_onNavigationRequested);
     if (widget.workspaceTextWriter?.value == _acceptWorkspaceText) {

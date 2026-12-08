@@ -146,6 +146,7 @@ List<StudioDiagnostic> parseStudioDiagnostics(
     if (seen.add(key)) diagnostics.add(diagnostic);
   }
 
+  final packageRoots = _loadPackageRoots(projectRoot);
   var pipelineFailureSeen = false;
   final transcriptLines = transcript.split('\n');
   for (var index = 0; index < transcriptLines.length; index++) {
@@ -180,7 +181,10 @@ List<StudioDiagnostic> parseStudioDiagnostics(
       final stepId = event['stepId'] as String?;
       final eventMessage = event['message'] as String?;
       if ((kind == 'stepLog' || kind == 'stepFailed') && eventMessage != null) {
-        final location = _compilerLocation(eventMessage);
+        final cleanedEvent = _cleanDiagnosticLine(eventMessage);
+        final location =
+            _compilerLocation(cleanedEvent) ??
+            _runtimeLocation(cleanedEvent, projectRoot, packageRoots);
         if (location != null) {
           add(
             StudioDiagnostic(
@@ -193,6 +197,20 @@ List<StudioDiagnostic> parseStudioDiagnostics(
               stepId: stepId,
             ),
           );
+          if (kind == 'stepFailed') pipelineFailureSeen = true;
+          continue;
+        }
+        if (kind == 'stepLog') {
+          final plainEvent = _plainDiagnostic(cleanedEvent);
+          if (plainEvent != null) {
+            add(
+              StudioDiagnostic(
+                severity: plainEvent.severity,
+                message: plainEvent.message,
+                stepId: stepId,
+              ),
+            );
+          }
           continue;
         }
       }
@@ -224,7 +242,7 @@ List<StudioDiagnostic> parseStudioDiagnostics(
 
     final location = _compilerLocation(line);
     final runtimeLocation = location == null
-        ? _runtimeLocation(line, projectRoot)
+        ? _runtimeLocation(line, projectRoot, packageRoots)
         : null;
     final found = location ?? runtimeLocation;
     if (found != null) {
@@ -288,7 +306,11 @@ final _cmakeHeaderWithoutDetail = RegExp(
 String _cleanDiagnosticLine(String line, {bool preserveIndentation = false}) {
   final cleaned = line
       .replaceAll(RegExp(r'\x1B\[[0-?]*[ -/]*[@-~]'), '')
-      .replaceFirst(RegExp(r'^\[\s*[+-]?\d+(?:\.\d+)?\s*(?:ms|µs)\]\s*'), '');
+      .replaceFirst(RegExp(r'^\[\s*[+-]?\d+(?:\.\d+)?\s*(?:ms|µs)\]\s*'), '')
+      .replaceFirst(
+        RegExp(r'^(?:[IWEF]/flutter\s*\(\s*\d+\):\s*|flutter:\s*)'),
+        '',
+      );
   return preserveIndentation ? cleaned : cleaned.trim();
 }
 
@@ -375,11 +397,11 @@ _compilerLocation(String text) {
   // parenthesized source position, for example:
   // `e: file:///project/android/.../MainActivity.kt: (8, 12): ...`.
   final kotlinPosition = RegExp(
-    r'^(?<kind>[ew]):\s*(?<path>.+?\.kt):\s*\((?<line>\d+),\s*(?<column>\d+)\):\s*(?:(?<severity>error|warning):\s*)?(?<message>.*)$',
+    r'^(?<kind>[ew]):\s*(?<path>.+?\.kts?):\s*\((?<line>\d+),\s*(?<column>\d+)\):\s*(?:(?<severity>error|warning):\s*)?(?<message>.*)$',
     caseSensitive: false,
   ).firstMatch(text);
   final kotlinColonPosition = RegExp(
-    r'^(?<kind>[ew]):\s*(?<path>.+?\.kt):(?<line>\d+):(?:(?<column>\d+):)?\s*(?:(?<severity>error|warning):\s*)?(?<message>.*)$',
+    r'^(?<kind>[ew]):\s*(?<path>.+?\.kts?):(?<line>\d+):(?:(?<column>\d+):)?\s*(?:(?<severity>error|warning):\s*)?(?<message>.*)$',
     caseSensitive: false,
   ).firstMatch(text);
   final kotlin = kotlinPosition ?? kotlinColonPosition;
@@ -499,6 +521,16 @@ _compilerLocation(String text) {
     );
   }
 
+  // Xcode, Apple/GNU linker, CocoaPods, and Pub solver failures without a
+  // single source line still deserve an actionable build diagnostic.
+  final platformFailure = RegExp(
+    r'^(?:Error \(Xcode\):|xcodebuild:\s*error:|clang(?:\+\+)?:\s*(?:fatal\s+)?error:|ld:\s*|Undefined symbols for architecture|\*\*\s*BUILD FAILED\s*\*\*|\[!\]\s+|Because\s+.+version solving failed\.|version solving failed\.)',
+    caseSensitive: false,
+  ).firstMatch(text);
+  if (platformFailure != null) {
+    return (severity: StudioDiagnosticSeverity.error, message: text.trim());
+  }
+
   final match = RegExp(
     r'^(?:\[ERROR:[^\]]+\]\s*)?(?<kind>Unhandled exception|(?:[A-Za-z]+)?(?:Exception|Error)|Assertion failed|Warning|Info|error|warning|info):\s*(?<message>.*)$',
     caseSensitive: false,
@@ -523,46 +555,66 @@ _compilerLocation(String text) {
   StudioDiagnosticSeverity severity,
   String message,
 })?
-_runtimeLocation(String text, String projectRoot) {
+_runtimeLocation(
+  String text,
+  String projectRoot,
+  Map<String, Uri> packageRoots,
+) {
   final match = RegExp(
-    r'^#\d+\s+.+?\((?<uri>(?:package:[^\s)]+|file://[^\s)]+)):(?<line>\d+):(?<column>\d+)\)$',
+    r'^#\d+\s+.+?\((?<uri>(?:package:[^\s)]+?|file://[^\s)]+?)):(?<line>\d+)(?::(?<column>\d+))?\)$',
   ).firstMatch(text);
   if (match == null) return null;
   final uri = match.namedGroup('uri')!;
-  final path = _resolveRuntimeUri(uri, projectRoot) ?? uri;
+  final path = _resolveRuntimeUri(uri, packageRoots) ?? uri;
   return (
     path: path,
     line: int.parse(match.namedGroup('line')!),
-    column: int.parse(match.namedGroup('column')!),
+    column: int.tryParse(match.namedGroup('column') ?? ''),
     severity: StudioDiagnosticSeverity.error,
     message: text.trim(),
   );
 }
 
-String? _resolveRuntimeUri(String uri, String projectRoot) {
+Map<String, Uri> _loadPackageRoots(String projectRoot) {
+  final roots = <String, Uri>{};
+  try {
+    final config = File(
+      p.join(projectRoot, '.dart_tool', 'package_config.json'),
+    );
+    if (!config.existsSync()) return roots;
+    final decoded = jsonDecode(config.readAsStringSync());
+    if (decoded is! Map || decoded['packages'] is! List) return roots;
+    final configUri = Uri.file(config.absolute.path);
+    for (final entry in decoded['packages'] as List) {
+      if (entry is! Map) continue;
+      final name = entry['name'];
+      final rootUriRaw = entry['rootUri'];
+      final packageUriRaw = entry['packageUri'];
+      if (name is! String || rootUriRaw is! String || packageUriRaw is! String) {
+        continue;
+      }
+      final rootUri = configUri.resolve(rootUriRaw);
+      roots[name] = rootUri.resolve(packageUriRaw);
+    }
+  } on Object {
+    return roots;
+  }
+  return roots;
+}
+
+String? _resolveRuntimeUri(String uri, Map<String, Uri> packageRoots) {
   try {
     if (uri.startsWith('file://')) return Uri.tryParse(uri)?.toFilePath();
     if (!uri.startsWith('package:')) return null;
     final packageUri = Uri.parse(uri);
     final package = packageUri.pathSegments.first;
     final rest = packageUri.pathSegments.skip(1).join(p.separator);
-    final config = File(
-      p.join(projectRoot, '.dart_tool', 'package_config.json'),
-    );
-    if (!config.existsSync()) return null;
-    final decoded = jsonDecode(config.readAsStringSync());
-    if (decoded is! Map || decoded['packages'] is! List) return null;
-    for (final entry in decoded['packages'] as List) {
-      if (entry is! Map || entry['name'] != package) continue;
-      final configUri = Uri.file(config.absolute.path);
-      final rootUri = configUri.resolve(entry['rootUri'] as String);
-      final packageRoot = rootUri.resolve(entry['packageUri'] as String);
-      return p.normalize(p.fromUri(packageRoot.resolveUri(Uri(path: rest))));
-    }
+    final packageRoot = packageRoots[package];
+    if (packageRoot == null) return null;
+    return p.normalize(p.fromUri(packageRoot.resolveUri(Uri(path: rest))));
   } on Object {
     return null;
   }
-  return null;
 }
 
 StudioDiagnosticSeverity _severity(String value) =>

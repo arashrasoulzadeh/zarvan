@@ -68,10 +68,11 @@ own focused project pages; each page is built by its package and can provide
 its own navigation and settings, and can hide itself for projects where it does
 not apply. A setup page can also opt into appearing before its dependency is
 installed. Selecting Packages opens its only available page directly; if several
-pages apply, choose one from the package list. The package-list search filters
-pages by title, description, owner package, plugin, or page ID. The open
-project has no Studio-wide Home, Projects, Engine,
-Documentation, or Settings sidebar.
+pages apply, choose one from the package list, grouped by owner package. Groups
+can be collapsed to keep large extension lists compact. The package-list search
+filters pages by title, description, owner package, plugin, or page ID. The open
+project has no Studio-wide Home, Projects, Engine, Documentation, or Settings
+sidebar.
 
 The **Documentation** page on Home bundles the manuals for offline reading. Use its
 search field to find pages or terms; Markdown links move between bundled pages and
@@ -458,7 +459,9 @@ Per-user settings live outside any project, in `~/.zarvan/`:
 - **Appearance** — choose System, Dark, or Light theme. Changes apply after saving.
 - **Language** — `locale` above, plus `locales/<code>.json` containing `{"key": "text"}`.
   Keys are the ones in `StudioStrings` (`packages/zarvan_studio/lib/src/prefs/strings.dart`);
-  anything not translated stays English. Only the project window is translatable so far.
+  Persian ships with Studio, and user catalogs can override it or add other languages.
+  Anything not translated stays English. Home, Settings, documentation chrome, and the
+  project window are translatable; document body content keeps its bundled language.
 - **Shortcut validation** — unsupported bindings and conflicts are shown beside their fields.
   A changed invalid shortcut must be corrected before saving; existing invalid bindings do not
   prevent unrelated settings from being saved.

@@ -131,6 +131,31 @@ flipped copy of the texture is kept in memory. Sprites whose bounding circle is 
 `packages/zarvan_flutter/README.md` for the packing tool
 (`zarvan pack-assets`) that produces the manifest.
 
+## Static tile-map chunks
+
+Large tile maps can opt into bounded raster caching by placing
+`StaticTileMapCache` on the same entity as the `TileMap`:
+
+```dart
+final cache = StaticTileMapCache(chunkSizeCells: 8);
+world.componentsOf<TileMap>().set(mapEntity, map);
+world.componentsOf<StaticTileMapCache>().set(mapEntity, cache);
+
+// After changing map.tiles or a visual layer in place:
+map.tiles[row * map.cols + col] = replacementTile;
+cache.invalidate();
+```
+
+The engine caches background, main, and foreground tile pixels for visible
+chunks, then draws each cached image on subsequent frames. `chunkSizeCells`
+controls the invalidation and memory unit; the renderer keeps at most 32 MiB
+per view and evicts least-recently-used chunks. Replacing the `TileMap`,
+changing its cache revision, changing camera zoom, or replacing its atlas image
+rebuilds the needed chunks. Increment the revision after in-place edits to tile
+IDs, collision-kind colors, or atlas region mappings. Animated maps and the
+auto-tile bitmask debug overlay use the regular tile renderer. Maps without
+`StaticTileMapCache` keep the existing rendering path.
+
 ## Camera
 
 `Camera` (`rendering/camera.dart`) is `{x, y, zoom}` plus screen-shake

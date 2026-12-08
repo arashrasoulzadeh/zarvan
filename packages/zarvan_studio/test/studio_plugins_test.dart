@@ -191,5 +191,60 @@ void main() {
       await tester.pump();
       expect(entity.components['collider']!['radius'], 4.0);
     });
+
+    testWidgets('FieldEditorContext exposes projectRoot and atlasRegions', (
+      tester,
+    ) async {
+      final entity = LevelEntity(
+        name: 'wall',
+        components: {
+          'collider': {'radius': 4.0},
+        },
+      );
+      final editor = LevelEditor(LevelDocument(entities: [entity]))
+        ..selected = entity;
+      String? seenRoot;
+      StudioPlugins.register(
+        StudioPlugin(
+          name: 'ctx-check',
+          fieldEditors: {
+            'collider.radius': (c, e) {
+              seenRoot = e.projectRoot;
+              return const SizedBox.shrink();
+            },
+          },
+        ),
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          builder: studioUiTestBuilder,
+          home: Scaffold(
+            body: InspectorPanel(
+              editor: editor,
+              onChanged: () {},
+              projectRoot: '/tmp/my_game',
+            ),
+          ),
+        ),
+      );
+      expect(seenRoot, '/tmp/my_game');
+    });
+  });
+
+  group('eager schema validation', () {
+    test('StudioPlugins.register rejects invalid fieldSchemas immediately', () {
+      expect(
+        () => StudioPlugins.register(
+          const StudioPlugin(
+            name: 'bad-override',
+            fieldSchemas: {
+              'not-a-valid-path': FieldSchema('x', FieldType.int),
+            },
+          ),
+        ),
+        throwsArgumentError,
+      );
+      expect(StudioPlugins.all, isEmpty);
+    });
   });
 }

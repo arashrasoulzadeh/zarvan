@@ -18,16 +18,87 @@ class CreateProjectResult {
   final int exitCode;
   final String output;
   final bool cliNotFound;
+  final bool flutterNotFound;
   final bool cancelled;
 
   const CreateProjectResult(
     this.exitCode,
     this.output, {
     this.cliNotFound = false,
+    this.flutterNotFound = false,
     this.cancelled = false,
   });
 
   bool get succeeded => exitCode == 0;
+}
+
+/// Source where the ZARVAN CLI was discovered during preflight checks.
+enum ZarvanCliSource { bundled, configured, detected, missing }
+
+/// Snapshot of the CLI and Flutter SDK availability before running
+/// `zarvan create`, used by the guided project-creation wizard.
+class CreateProjectPreflight {
+  final ZarvanCliSource cliSource;
+  final String? cliPath;
+  final String? flutterSdk;
+
+  const CreateProjectPreflight({
+    required this.cliSource,
+    this.cliPath,
+    this.flutterSdk,
+  });
+
+  bool get hasCli => cliSource != ZarvanCliSource.missing;
+  bool get hasFlutter => flutterSdk != null && flutterSdk!.isNotEmpty;
+  bool get ready => hasCli && hasFlutter;
+}
+
+/// Inspects configured, bundled, and environment-discovered ZARVAN CLI and
+/// Flutter SDK locations without spawning any subprocesses.
+CreateProjectPreflight inspectCreateProjectTools({
+  required StudioToolPaths toolPaths,
+  String? configuredCliPath,
+  Map<String, String>? environment,
+}) {
+  final env = environment ?? toolPaths.processEnvironment;
+  final trimmedConfigured = configuredCliPath?.trim();
+  late final ZarvanCliSource source;
+  String? resolvedCli;
+  if (trimmedConfigured != null && trimmedConfigured.isNotEmpty) {
+    final normalized =
+        !p.isAbsolute(trimmedConfigured) &&
+            !trimmedConfigured.contains(p.separator)
+        ? trimmedConfigured
+        : p.normalize(p.absolute(trimmedConfigured));
+    if (File(normalized).existsSync()) {
+      source = ZarvanCliSource.configured;
+      resolvedCli = normalized;
+    } else {
+      source = ZarvanCliSource.missing;
+    }
+  } else {
+    final bundled = findBundledZarvanCli();
+    if (bundled != null) {
+      source = ZarvanCliSource.bundled;
+      resolvedCli = bundled;
+    } else {
+      final candidates = _findZarvanCandidates(environment: env);
+      final concrete = candidates
+          .where((c) => c.executable != 'zarvan')
+          .firstOrNull;
+      if (concrete != null) {
+        source = ZarvanCliSource.detected;
+        resolvedCli = concrete.executable;
+      } else {
+        source = ZarvanCliSource.missing;
+      }
+    }
+  }
+  return CreateProjectPreflight(
+    cliSource: source,
+    cliPath: resolvedCli,
+    flutterSdk: toolPaths.flutterSdk,
+  );
 }
 
 /// A cooperative stop signal for project-generation processes.
@@ -130,7 +201,14 @@ Future<CreateProjectResult> runCreateProject({
         for (final stream in streams)
           stream.asFuture<void>().catchError((_) {}),
       ]);
-      return CreateProjectResult(code, output.toString());
+      final text = output.toString();
+      final missingFlutter =
+          code != 0 &&
+          RegExp(
+            r"(flutter:\s*(command\s+)?not\s+found|'flutter'\s+is\s+not\s+recognized|ProcessException:.*flutter|No\s+such\s+file\s+or\s+directory.*flutter)",
+            caseSensitive: false,
+          ).hasMatch(text);
+      return CreateProjectResult(code, text, flutterNotFound: missingFlutter);
     } on TimeoutException {
       process.kill();
       try {

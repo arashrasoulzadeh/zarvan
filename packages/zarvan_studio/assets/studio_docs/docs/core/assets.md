@@ -186,5 +186,5 @@ final sharedPack = await client.loadPack('shared');
 
 - [ZARVAN asset packs](../concepts/zarvan-assets.md) — runtime scene loading, `GameRunner` catalog discovery, and remote prefetching
 - [Asset migration prompt](../guides/zarvan-assets-migration-prompt.md) — migrating a loose-asset project to `zarvan.assets.yaml`
-- [`zarvan_tools`](../packages/zarvan_tools.md) and [`zarvan_tools`](../packages/zarvan_tools.md) — running `zarvan.assets.validate`, `zarvan.assets.pack`, and `zarvan.assets.remote-manifest` in pipelines
+- [`zarvan_tools`](../packages/zarvan_tools.md) — running `zarvan.assets.validate`, `zarvan.assets.pack`, and `zarvan.assets.remote-manifest` from the CLI or build pipelines
 - [Package README and source](../../packages/zarvan_core/README.md#core-modules) — source entry point in the repository

@@ -49,6 +49,10 @@ class ClipEditorScreen extends StatefulWidget {
   /// Rechecks the project file baseline immediately before committing a save.
   final bool Function(bool hasLocalEdits)? canSave;
 
+  /// Returns false when the host is closing or reloading this editor after the
+  /// user explicitly discarded unsaved changes, preventing a resurrected draft.
+  final bool Function()? shouldSaveRecoveryOnDispose;
+
   const ClipEditorScreen({
     super.key,
     required this.filePath,
@@ -56,6 +60,7 @@ class ClipEditorScreen extends StatefulWidget {
     this.onDirtyChanged,
     this.externalConflict = false,
     this.canSave,
+    this.shouldSaveRecoveryOnDispose,
   });
 
   @override
@@ -112,7 +117,11 @@ class _ClipEditorScreenState extends State<ClipEditorScreen> {
   void dispose() {
     _recoveryTimer?.cancel();
     _historyCoalesceTimer?.cancel();
-    if (_dirty) _recovery?.write(_recoveryPayload());
+    if (widget.shouldSaveRecoveryOnDispose?.call() ?? true) {
+      if (_dirty) _recovery?.write(_recoveryPayload());
+    } else {
+      _recovery?.clear();
+    }
     _durationController.dispose();
     _regionController.dispose();
     _offsetXController.dispose();

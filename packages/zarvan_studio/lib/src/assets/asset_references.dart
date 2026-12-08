@@ -37,8 +37,10 @@ List<LevelIssue> checkAssetReferences(
     LevelEntity e,
     String component,
     String? atlasId,
-    Iterable<String> regions,
-  ) {
+    Iterable<String> regions, {
+    String atlasField = 'atlasId',
+    String regionField = 'region',
+  }) {
     if (atlasId == null || atlasId.isEmpty) return;
     final known = atlasRegions[atlasId];
     if (known == null) {
@@ -47,7 +49,7 @@ List<LevelIssue> checkAssetReferences(
           index,
           e,
           component,
-          'atlas "$atlasId" is not declared in assets/studio_atlases.json',
+          '$atlasField: atlas "$atlasId" is not declared in assets/studio_atlases.json',
         ),
       );
       return;
@@ -60,7 +62,7 @@ List<LevelIssue> checkAssetReferences(
             index,
             e,
             component,
-            'atlas "$atlasId" has no sprite named "$region"',
+            '$regionField: atlas "$atlasId" has no sprite named "$region"',
           ),
         );
       }
@@ -74,15 +76,126 @@ List<LevelIssue> checkAssetReferences(
       check(i, e, 'sprite', sprite['atlasId'] as String?, [
         if (sprite['region'] is String) sprite['region'] as String,
       ]);
+      if (sprite['normalAtlasId'] is String) {
+        check(
+          i,
+          e,
+          'sprite',
+          sprite['normalAtlasId'] as String,
+          [if (sprite['region'] is String) sprite['region'] as String],
+          atlasField: 'normalAtlasId',
+          regionField: 'normalAtlasId',
+        );
+      }
     }
     final map = e.components['tileMap'];
     if (map != null) {
       final regions = map['regionByTileId'];
-      check(i, e, 'tileMap', map['atlasId'] as String?, [
-        if (regions is Map)
-          for (final v in regions.values)
-            if (v is String) v,
+      check(
+        i,
+        e,
+        'tileMap',
+        map['atlasId'] as String?,
+        [
+          if (regions is Map)
+            for (final v in regions.values)
+              if (v is String) v,
+        ],
+        regionField: 'regionByTileId',
+      );
+    }
+    final parallax = e.components['parallaxLayer'];
+    if (parallax != null) {
+      check(i, e, 'parallaxLayer', parallax['atlasId'] as String?, [
+        if (parallax['region'] is String) parallax['region'] as String,
       ]);
+    }
+    final nineSlice = e.components['nineSliceSprite'];
+    if (nineSlice != null) {
+      check(i, e, 'nineSliceSprite', nineSlice['atlasId'] as String?, [
+        if (nineSlice['region'] is String) nineSlice['region'] as String,
+      ]);
+    }
+    final transition = e.components['animationTransition'];
+    if (transition != null) {
+      check(
+        i,
+        e,
+        'animationTransition',
+        transition['atlasId'] as String?,
+        [
+          if (transition['fromRegion'] is String)
+            transition['fromRegion'] as String,
+        ],
+        regionField: 'fromRegion',
+      );
+      if (transition['toRegion'] is String) {
+        final atlasId = transition['atlasId'] as String?;
+        if (atlasId != null && atlasRegions.containsKey(atlasId)) {
+          check(
+            i,
+            e,
+            'animationTransition',
+            atlasId,
+            [transition['toRegion'] as String],
+            regionField: 'toRegion',
+          );
+        }
+      }
+    }
+    final weapon = e.components['weapon'];
+    if (weapon != null) {
+      check(
+        i,
+        e,
+        'weapon',
+        weapon['atlasId'] as String?,
+        [
+          if (weapon['spriteRegion'] is String)
+            weapon['spriteRegion'] as String,
+        ],
+        regionField: 'spriteRegion',
+      );
+    }
+    final spriteStates = e.components['spriteStates'];
+    if (spriteStates != null && spriteStates['clips'] is Map) {
+      final clips = spriteStates['clips'] as Map;
+      for (final clip in clips.values) {
+        if (clip is! Map) continue;
+        final frames = clip['frameRegions'];
+        check(
+          i,
+          e,
+          'spriteStates',
+          clip['atlasId'] as String?,
+          [
+            if (frames is List)
+              for (final f in frames)
+                if (f is String) f,
+          ],
+          atlasField: 'clips',
+          regionField: 'clips',
+        );
+      }
+    }
+    final dialogue = e.components['dialogueGraph'];
+    if (dialogue != null && dialogue['nodes'] is Map) {
+      final nodes = dialogue['nodes'] as Map;
+      for (final node in nodes.values) {
+        if (node is! Map) continue;
+        check(
+          i,
+          e,
+          'dialogueGraph',
+          node['portraitAtlasId'] as String?,
+          [
+            if (node['portraitRegion'] is String)
+              node['portraitRegion'] as String,
+          ],
+          atlasField: 'nodes',
+          regionField: 'nodes',
+        );
+      }
     }
   }
   return issues;

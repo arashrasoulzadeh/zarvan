@@ -42,7 +42,13 @@ gets you the store for `T`, with `.get(id)`, `.set(id, value)`,
 
 ### Systems
 
+Physics systems are an optional dependency. Add
+[`zarvan_physics`](../zarvan_physics/README.md) to the game package when it
+needs movement or collision, then import its public library as shown below.
+
 ```dart
+import 'package:zarvan_physics/zarvan_physics.dart';
+
 class MyGravitySystem implements System {
   @override
   String get name => 'myGravity';
@@ -60,7 +66,10 @@ Systems run in the order they're registered — `world.systemOrder` lists
 that order. This is deliberate: a bug is "read the list top to bottom,"
 not "trace which system's `initState` ran first."
 
-`zarvan_core` provides generic ECS and tween systems. Movement and collision live in [`zarvan_physics`](../zarvan_physics/README.md); rendering systems and particles live in `zarvan_rendering`. Gravity,
+`MovementSystem` (integrates position by velocity, bounces off world
+bounds) and `CollisionSystem` (circle-vs-circle, emits `CollisionEvent`)
+come from `zarvan_physics`; import that package and install its systems
+explicitly. Rendering components and systems, including particles, live in [`zarvan_rendering`](../zarvan_rendering/README.md). Generic tween values and `TweenSystem` remain in Core. Gravity,
 jump, and platform/tile *collision* logic (which needs `TileMap` data
 but adds platformer-specific semantics like `grounded`) live in
 [`zarvan_gameplay`](../zarvan_gameplay/README.md), including the
@@ -120,12 +129,15 @@ Typed pub/sub so systems don't call each other directly. Events queued
 during `update()` are flushed once per `world.step()`, after all
 systems have run.
 
-**Collision convenience helpers** — `CollisionEvent.a`/`.b` are
+**Collision convenience helpers** — `zarvan_physics` provides
+`onCollisionBetween`, `onCollisionInvolving`, and `onCollisionWithAny`.
+`CollisionEvent.a`/`.b` are
 unordered, so "did the player touch this coin" always means checking
-both orderings. `zarvan_physics` provides these extension methods on
-`World` (import `package:zarvan_physics/zarvan_physics.dart`):
+both orderings; these extension methods on `World` do that for you:
 
 ```dart
+import 'package:zarvan_physics/zarvan_physics.dart';
+
 world.onCollisionBetween(a, b, () { ... });                 // exactly this pair
 world.onCollisionInvolving(player, (other) { ... });        // player + anything
 world.onCollisionWithAny(coinIds, (coin, other) { ... });   // any coin + anything
@@ -386,14 +398,17 @@ optimized: they're also just more code paths a fuzzing-adjacent stress
 test walks that unit tests might not think to.
 
 
-## Core data libraries
+## Core modules
 
-The engine package also exposes schemas, database, and asset format APIs as
-focused libraries:
+Schemas, structured document storage, and asset formats are separate public
+libraries inside this package, so consumers share one engine dependency:
 
-- `package:zarvan_core/schemas.dart` — component field schemas and JSON validation.
-- `package:zarvan_core/database.dart` — portable document storage, transactions, migrations, and encryption.
-- `package:zarvan_core/assets.dart` and `assets_runtime.dart` — deterministic archive building and web-safe loading.
+| Import | Responsibility |
+|---|---|
+| `package:zarvan_core/schemas.dart` | Component field definitions, editor metadata, and JSON validation. |
+| `package:zarvan_core/database.dart` | Portable JSON collections, transactions, migrations, and optional AES-GCM snapshots. |
+| `package:zarvan_core/assets.dart` | `.zarvanasset` archive inspection and deterministic pack builders. |
+| `package:zarvan_core/assets_runtime.dart` | Web-safe runtime catalogs, remote pack loading, and worker helpers. |
 
-These APIs ship with `zarvan_core`; there are no separate schema, database, or
-asset-format packages.
+All four libraries are pure Dart. Detailed guides live in
+[`docs/core`](../../docs/core/).

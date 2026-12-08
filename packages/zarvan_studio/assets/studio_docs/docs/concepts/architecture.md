@@ -33,8 +33,8 @@ This diagram shows the 15 direct manifest edges. Ads and Analytics stay independ
 The boundary rule: **genre-general _data_ belongs in
 `zarvan_core` even if only one genre uses it today; only genre-specific
 _logic_ belongs further right.** `TileMap` is the cautionary example — it
-looks platformer-specific, but the Flutter tile renderer needs the type, and
-`zarvan_flutter` does not depend on `zarvan_gameplay`; the game feature package can depend on the shell. The same reasoning
+looks platformer-specific, but the renderer needs the type, and
+`zarvan_rendering` does not depend on `zarvan_gameplay`; the game feature package can depend on the renderer and Flutter shell. The same reasoning
 put the turn clock, orders and fog of war in `zarvan_core`
 (`lib/src/turn/`) and only the assembly in `zarvan_gameplay`.
 

@@ -30,6 +30,8 @@ cannot read or overwrite that key.
 | [`lint`](#lint) | Validate a level JSON file |
 | [`pack-assets`](#pack-assets) | Pack images into one atlas |
 | [`build`](#build) | Run a configured build pipeline |
+| [`build-flutter`](#build-flutter) | Run the project pipeline, resolve dependencies, and build a target |
+| [`build-install`](#build-install) | Run the pipeline, build a mobile target, then install it |
 | [`build-release`](#build-release) | Signed Android AAB / iOS IPA |
 | [`studio`](#studio) | Edit and validate level data from the command line |
 
@@ -101,10 +103,9 @@ Run inside a generated project:
 zarvan upgrade --ref v0.2.0
 ```
 
-Rewrites the `ref:` of every engine dependency it finds (`zarvan_core`,
-`zarvan_flutter`, `zarvan_gameplay`, `zarvan_gameplay`, `zarvan_gameplay`) in `pubspec.yaml`,
-then runs `flutter pub upgrade`. Only dependencies your project actually has
-are touched.
+Rewrites the `ref:` of each supported ZARVAN engine dependency found in the
+project's `pubspec.yaml`, then runs `flutter pub upgrade`. Only dependencies
+your project actually has are touched.
 
 ## lint
 
@@ -182,6 +183,26 @@ refusal Flutter would sign with the debug key, which Google Play rejects. See [R
 !!! warning
     Passwords on the command line end up in shell history. Prefer environment
     variables (as above) or your CI's secret store.
+
+## build-flutter and build-install
+
+Use these commands for Flutter package and game builds so dependency resolution,
+build output, and failures are reported through the `zarvan` CLI:
+
+```bash
+zarvan build-flutter web --project-dir path/to/game --release
+zarvan build-install apk --project-dir path/to/game --device-id emulator-5554
+```
+
+Both commands resolve dependencies first. When `zarvan.build.yaml` exists, they
+then run that project pipeline (for example, to validate and pack declared
+assets) before compiling. Flutter includes shaders declared by resolved
+Flutter packages. `build-install` performs the same steps and then runs
+`flutter install`. Flutter selects a single connected
+device automatically; use `--device-id` when several are connected. Use
+`--no-pub` to reuse the current package resolution. `--base-href`, `--pwa-strategy`,
+`--target`, `--build-name`, `--build-number`, and repeated `--dart-define`
+options map to Flutter flags. Repeat `--flutter-arg` for additional flags.
 
 ## idle validate
 

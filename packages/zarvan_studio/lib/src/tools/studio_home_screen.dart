@@ -38,6 +38,12 @@ class _StudioHomeScreenState extends State<StudioHomeScreen> {
     }
   }
 
+  @override
+  void dispose() {
+    _openFileChannel.setMethodCallHandler(null);
+    super.dispose();
+  }
+
   void _openAsset(String path) {
     if (_lastOpenedPath == path) return;
     _lastOpenedPath = path;

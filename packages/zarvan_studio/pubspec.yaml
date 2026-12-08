@@ -23,6 +23,11 @@ dependencies:
       url: https://github.com/arashrasoulzadeh/zarvan.git
       path: packages/zarvan_core
       ref: main
+  zarvan_physics:
+    git:
+      url: https://github.com/arashrasoulzadeh/zarvan.git
+      path: packages/zarvan_physics
+      ref: main
   zarvan_flutter:
     git:
       url: https://github.com/arashrasoulzadeh/zarvan.git
@@ -75,6 +80,8 @@ flutter:
     - assets/studio_docs/packages/zarvan_ads/
     - assets/studio_docs/packages/zarvan_tools/
     - assets/studio_docs/packages/zarvan_core/
+    - assets/studio_docs/packages/zarvan_physics/
+    - assets/studio_docs/packages/zarvan_rendering/
     - assets/studio_docs/packages/zarvan_gameplay/
     - assets/studio_docs/packages/zarvan_analytics/
     - assets/studio_docs/packages/zarvan_flutter/

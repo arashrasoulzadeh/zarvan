@@ -12,33 +12,28 @@ It does not by itself imply an integrated hosted AI model or service.
 
 | Package | Responsibility | Internal dependencies |
 | --- | --- | --- |
-| [zarvan_core](packages/zarvan_core/README.md) | Entities, components, systems, world serialization, collision primitives, tile data, content loading, behavior API and shared database operations | `zarvan_core/schemas.dart`, `zarvan_core/database.dart` |
-| [`zarvan_core/schemas.dart`](packages/zarvan_core/README.md#core-modules) | Component schema definitions and validation | None |
-| [`zarvan_core/database.dart`](packages/zarvan_core/README.md#core-modules) | Pure-Dart JSON document storage, transactions, indexes, migrations, and optional encryption | `cryptography` |
-| [zarvan_flutter](packages/zarvan_flutter/README.md) | Game/scene lifecycle, rendering, camera, input, audio, save/load integration | `zarvan_core`, `zarvan_core/assets.dart` |
-| [zarvan_gameplay](packages/zarvan_gameplay/README.md) | Gravity, jumping, platform/tile resolution, combat, character helpers and animation | `zarvan_core`, `zarvan_flutter` |
-| [zarvan_gameplay](packages/zarvan_gameplay/README.md) | Validated, data-driven achievement catalogs, progress tracking, unlock notifications, and portable save state | None |
-| [zarvan_gameplay](packages/zarvan_gameplay/README.md) | One-call wiring and unit spawning for turn-based strategy (rules live in `zarvan_core/lib/src/turn/`) | `zarvan_core`, `zarvan_flutter` |
-| [zarvan_tools](packages/zarvan_tools/README.md) | Game scaffolding, dependency upgrades, content validation, asset packing, and build-pipeline host | `zarvan_core`, `zarvan_core/schemas.dart`, `zarvan_tools`, `zarvan_core/assets.dart` |
-| [zarvan_tools](packages/zarvan_tools/README.md) | Pure-Dart configurable build graph, scheduler, content cache, artifact metadata, and run events for game-project builds | `crypto`, `path`, `yaml` |
-| [`zarvan_core/assets.dart`](packages/zarvan_core/README.md#core-modules) | Indexed `.zarvanasset` archives, scene/shared manifests, deterministic builder, remote range manifests and caches | `archive`, `crypto`, `path`, `yaml` |
-| [zarvan_gameplay](packages/zarvan_gameplay/README.md) | Idle game widgets and session | `zarvan_core`, `zarvan_flutter` |
-| [zarvan_gameplay](packages/zarvan_gameplay/README.md) | Quiz scenes and session | `zarvan_core`, `zarvan_flutter` |
-| [zarvan_ads](packages/zarvan_ads/README.md) | Optional mobile ads integration | None |
-| [zarvan_tools](packages/zarvan_tools/README.md) | MCP, REST and JSON-RPC over the registry | `zarvan_core`, `zarvan_core/schemas.dart` |
-| [zarvan_studio](docs/packages/zarvan_studio.md) | Desktop workspace, shared UI, extension API, database tools, `.zarvanasset` viewer, and Ads setup | `zarvan_core`, `zarvan_core/schemas.dart`, `zarvan_flutter`, `zarvan_gameplay`, `zarvan_core/assets.dart` |
-| [zarvan_analytics](packages/zarvan_analytics/README.md) | Dart client for the Eye analytics collector | None |
+| [zarvan_core](packages/zarvan_core/README.md) | ECS, world data, schemas, content, storage, assets, and operation contracts | Pure Dart |
+| [zarvan_physics](packages/zarvan_physics/README.md) | Reusable collision, movement, navigation, raycast, and spatial systems | `zarvan_core` |
+| [zarvan_rendering](packages/zarvan_rendering/README.md) | Shared renderer, cameras, render systems, lighting, effects, shaders, and render assets | `zarvan_core`, `zarvan_physics`, Flutter SDK |
+| [zarvan_flutter](packages/zarvan_flutter/README.md) | Scene lifecycle, input, audio, persistence, and platform services | `zarvan_core`, `zarvan_physics`, `zarvan_rendering` |
+| [zarvan_gameplay](packages/zarvan_gameplay/README.md) | Platformer, strategy, idle, quiz, factory-puzzle, and achievement feature libraries | `zarvan_core`, `zarvan_physics`, `zarvan_rendering`, `zarvan_flutter` |
+| [zarvan_tools](packages/zarvan_tools/README.md) | CLI, MCP/HTTP API, shared operations, and build pipelines | `zarvan_core`, `zarvan_physics` |
+| [zarvan_studio](docs/packages/zarvan_studio.md) | Desktop authoring app, shared UI, extensions, database and asset tools | `zarvan_core`, `zarvan_flutter`, `zarvan_gameplay` |
+| [zarvan_ads](packages/zarvan_ads/README.md) | Optional mobile ads integrations | none |
+| [zarvan_analytics](packages/zarvan_analytics/README.md) | Optional analytics client | none |
 
 Core has no Flutter dependency. The shell must not depend on platformer
-gameplay. For example, `TileMap` data lives in core so the shell can draw
-it, while platformer tile collision logic lives in `zarvan_gameplay`.
+gameplay. `TileMap` and other shared world data live in core; generic collision
+and movement algorithms live in `zarvan_physics`. `zarvan_rendering` owns the
+rendering implementation and can read core data. The Flutter shell composes
+that renderer with scene lifecycle, input, and audio.
 
 ## Runtime flow
 
 1. A game extends `Game`, supplies `GameConfig`, and returns its first
    `Scene` from `createInitialScene()`. `runGame` starts the Flutter shell.
-2. `GameRunner` creates a fresh `World` for the scene and registers core
-   and Flutter components. `Scene.populate` installs systems and entities;
+2. `GameRunner` creates a fresh `World` for the scene and registers core,
+   physics, rendering, and Flutter components. `Scene.populate` installs systems and entities;
    scene assets and camera are then prepared. Platformer content also needs
    its package's component registration.
 3. The world stores component data by entity. Systems advance simulation
@@ -48,9 +43,9 @@ it, while platformer tile collision logic lives in `zarvan_gameplay`.
    through `WorldView` and applies returned `Action`s. The API separates
    observation from action; it is not a process-isolation boundary for
    executing arbitrary untrusted Dart code.
-5. The renderer reads world data to draw tiles, sprites, particles, text,
-   and lighting through Flutter. Camera, audio, and persistence integrate
-   with the application shell.
+5. `zarvan_rendering` reads world data to draw tiles, sprites, particles,
+   text, and lighting through Flutter. Camera, audio, and persistence
+   integrate with the application shell.
 6. Scene switches create another world. `GameState` persists across scene
    changes; scene-local entities and systems belong to their own world.
 
@@ -72,7 +67,7 @@ Extend gameplay with components, systems, helpers, and behaviors. Public
 library exports and package READMEs describe the supported entry points;
 files under `lib/src/` contain implementation details.
 
-`zarvan_gameplay` is a standalone Dart package. Games provide trusted
+`zarvan_gameplay` groups focused feature libraries. Games provide trusted
 metric updates and save its JSON state alongside their own progression; its
 catalog format never evaluates executable content. Online rewards still need
 server-side validation because client-held save data is not an authority.

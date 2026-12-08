@@ -16,6 +16,7 @@ const _groups = <(List<String>, String, String)>[
       'platformer_schemas.dart',
       'idle_schemas.dart',
       'idle_game_schemas.dart',
+      'factory_puzzle_schemas.dart',
     ],
     'zarvan_core',
     'Engine and gameplay component data. The renderer and gameplay packages register their component schemas from this library.',

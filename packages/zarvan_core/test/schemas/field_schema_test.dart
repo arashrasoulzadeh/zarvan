@@ -184,5 +184,33 @@ void _templateTests() {
         );
       }
     });
+
+    test('double and vector2 reject non-finite numbers', () {
+      const doubleField = FieldSchema('speed', FieldType.double, min: 0);
+      expect(doubleField.validate(double.nan), isNotNull);
+      expect(doubleField.validate(double.infinity), isNotNull);
+      expect(doubleField.validate(double.negativeInfinity), isNotNull);
+
+      const vecField = FieldSchema('offset', FieldType.vector2);
+      expect(vecField.validate([double.nan, 0.0]), isNotNull);
+      expect(vecField.validate([1.0, double.infinity]), isNotNull);
+    });
+
+    test('allComponentSchemas includes factory puzzle components', () {
+      for (final name in [
+        'factoryTrackNode',
+        'factoryRouteSwitch',
+        'factoryPart',
+        'factoryPartSpawner',
+        'robotAssemblyStation',
+        'factoryWaveState',
+        'factoryGlitch',
+        'factoryGlitchDirector',
+        'factorySurgeDirector',
+        'factoryUpgradeProgression',
+      ]) {
+        expect(allComponentSchemas, contains(name));
+      }
+    });
   });
 }

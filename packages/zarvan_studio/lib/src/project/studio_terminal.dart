@@ -121,9 +121,18 @@ class _StudioTerminalPanelState extends State<StudioTerminalPanel> {
   StreamSubscription<String>? _sub;
   String _transcript = '';
   bool _running = false;
+  String? _cachedDiagnosticsTranscript;
+  List<StudioDiagnostic> _cachedDiagnostics = const [];
 
-  List<StudioDiagnostic> get _diagnostics =>
-      parseStudioDiagnostics(_transcript, projectRoot: widget.projectRoot);
+  List<StudioDiagnostic> get _diagnostics {
+    if (_cachedDiagnosticsTranscript == _transcript) return _cachedDiagnostics;
+    _cachedDiagnosticsTranscript = _transcript;
+    _cachedDiagnostics = parseStudioDiagnostics(
+      _transcript,
+      projectRoot: widget.projectRoot,
+    );
+    return _cachedDiagnostics;
+  }
 
   Future<void> _showDiagnostics() => showStudioDiagnostics(
     context,

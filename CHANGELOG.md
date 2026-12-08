@@ -2,6 +2,65 @@
 
 ## Unreleased
 
+- Completed the remaining engineering work across `zarvan_studio` (`TODO.md`
+  Studio items 1–9):
+  - **Engine Workspace, Docs & Localization:** Fixed duplicate widget keys and
+    dependency chips in `EngineWorkspaceScreen`, added the `Factory puzzle`
+    module and missing localizations, synced `assets/studio_docs/` and
+    `index.json` (fixing Physics, Rendering, and Factory Puzzle doc links and
+    removing stale orphan entries), corrected article LTR/RTL directionality in
+    `DocumentationScreen` and JSON editors, fixed right-pane RTL collapse/expand
+    arrows in `LevelScreen`, and cleaned up method-channel disposal in
+    `StudioHomeScreen`.
+  - **Project-Creation Wizard:** Re-reads `StudioToolPaths` on every creation
+    attempt so Settings updates take effect immediately on retry, added upfront
+    ZARVAN CLI + Flutter SDK preflight checks (`inspectCreateProjectTools`) with
+    direct tool-settings navigation, and added dedicated Flutter SDK missing
+    guidance.
+  - **Unified Navigation:** Preserves dirty buffers on in-place line jumps for
+    all open text documents (not only `.dart`), enforces unsaved-page checks
+    when opening atlas tabs, surfaces level external-change conflicts in tabs,
+    file tree, and workspace headers, guards `Cmd/Ctrl+W` when Engine Workspace
+    is active, fixes RTL Explorer resize direction, re-runs non-empty project
+    searches on reopen, exposes `Create level` consistently, and resets open
+    tabs when switching projects.
+  - **Level Canvas Workflow:** Fixed `LevelEditor.undo()` / `redo()` selection
+    synchronization with `_SelectionTransitionCommand`, added an active Tile ID
+    picker for Paint Tile and Fill (`availableTileIds`), hid resize handles on
+    locked and non-sprite entities, fixed min-scale resize center drift, scaled
+    handle and marker hit radii with viewport zoom, respected hidden tile layers,
+    reverted legend-flatten commands when cancelling a stroke via Escape,
+    enabled key-repeat nudging, snapped entity drag previews, and cancelled
+    aborted canvas drags cleanly.
+  - **Schema-Driven Inspector & Core Schemas:** Moved the 10 Factory Puzzle
+    component schemas into `zarvan_core/schemas.dart` (`allComponentSchemas`),
+    rejected non-finite (`NaN`/`Infinity`) numbers in `FieldSchema` and
+    `parseFieldText`, fixed optional-field Set/Clear buttons passing the display
+    label instead of the schema field name, fixed dynamic-map entry
+    initialization in `_StructuredFieldDialog`, validated `setFields` against
+    merged sibling values, cleared stale field errors on entity change, and
+    keyed text rows by entity identity.
+  - **Preview Fidelity & Extensions:** Registered physics, idle, wave-combat,
+    and factory-puzzle components in `PreviewWorld.of`, added
+    `PreviewRuntimeSettings.installDefaultPlatformerSystems` opt-out, loaded
+    `GameConfig` packed atlases in `PreviewView`, cleared `InputController`
+    actions on focus/background loss, validated plugin `fieldSchemas` eagerly
+    in `StudioPlugins.register`, and exposed `projectRoot` and `atlasRegions` on
+    `FieldEditorContext`.
+  - **Unified Diagnostics & Lifecycle/Recovery:** Expanded `checkAssetReferences`
+    to all sprite/atlas components, fixed `fieldNamedByLevelIssue` for nested
+    list/object paths and asset fields, wired `ValidationPanel` clicks to focus
+    and scroll Inspector fields, cached parsed diagnostics and
+    `package_config.json`, added Xcode/linker/CocoaPods/Pub/`.kts` and `flutter:`
+    prefix diagnostic parsing, prevented discarded/reloaded tabs from
+    resurrecting recovery drafts on dispose, added pre-write disk-stamp conflict
+    checks to `LevelScreen._save()`, unified `LevelSaver` onto
+    `writeTextAtomically`, guarded unreadable/malformed files in
+    `GraphCanvasScreen`/`CodeEditorScreen`, passed `projectRoot` to nested
+    graphs, added Reload/Overwrite conflict recovery banners to
+    `DatabaseEditorScreen`, and made `PlayTest` snapshot writes atomic with
+    explicit `dispose()`.
+
 - Expanded `zarvan_gameplay` factory puzzles with timed glitches, seeded glitch
   scheduling, repair actions, surge windows, belt speed effects, scrap bonuses,
   between-wave upgrades, focused behavior tests, and an English/Persian

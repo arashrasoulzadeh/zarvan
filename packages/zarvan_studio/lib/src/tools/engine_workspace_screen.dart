@@ -161,6 +161,13 @@ class _EngineWorkspaceScreenState extends State<EngineWorkspaceScreen> {
           'Gameplay',
         ),
         _EngineModule(
+          'Factory puzzle',
+          'Track routing, switches, assembly stations, waves and upgrades.',
+          'docs/gameplay/factory-puzzle.md',
+          Icons.precision_manufacturing_outlined,
+          'Gameplay',
+        ),
+        _EngineModule(
           'Achievements',
           'Validated catalogs, progress tracking and unlock events.',
           'docs/packages/zarvan_gameplay.md',
@@ -580,12 +587,15 @@ class _EngineWorkspaceScreenState extends State<EngineWorkspaceScreen> {
     try {
       final decoded = loadYaml(await manifest.readAsString());
       if (decoded is! YamlMap) {
-        manifestError = 'The manifest root must be a YAML mapping.';
+        manifestError = StudioStrings.t('engine.manifestRootNotMapping');
       } else {
         for (final section in ['dependencies', 'dev_dependencies']) {
           final dependencyMap = decoded[section];
           if (dependencyMap != null && dependencyMap is! YamlMap) {
-            manifestError = '$section must be a YAML mapping.';
+            manifestError = StudioStrings.t(
+              'engine.manifestSectionNotMapping',
+              {'section': section},
+            );
             continue;
           }
           if (dependencyMap is YamlMap) {
@@ -652,16 +662,19 @@ class _EngineWorkspaceScreenState extends State<EngineWorkspaceScreen> {
           final dependencies =
               projectDependencies?.declared ?? const <String>{};
           final manifestFound = projectDependencies?.manifestFound ?? false;
-          final declared = projectDependencies == null
-              ? <_EngineModule>[]
-              : [
-                  for (final group in _groups)
-                    for (final module in group.modules)
-                      if (dependencies.contains(
-                        p.basenameWithoutExtension(module.docPath),
-                      ))
-                        module,
-                ];
+          final declared = <_EngineModule>[];
+          if (projectDependencies != null) {
+            final seenPackages = <String>{};
+            for (final group in _groups) {
+              for (final module in group.modules) {
+                final packageName = p.basenameWithoutExtension(module.docPath);
+                if (dependencies.contains(packageName) &&
+                    seenPackages.add(packageName)) {
+                  declared.add(module);
+                }
+              }
+            }
+          }
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -1035,10 +1048,13 @@ class _EngineWorkspaceScreenState extends State<EngineWorkspaceScreen> {
         'Schema' => 'engine.module.schema',
         'Database' => 'engine.module.database',
         'Flutter runtime' => 'engine.module.flutter',
+        'Physics' => 'engine.module.physics',
+        'Rendering' => 'engine.module.rendering',
         'Platformer' => 'engine.module.platformer',
         'Strategy' => 'engine.module.strategy',
         'Idle games' => 'engine.module.idle',
         'Quiz games' => 'engine.module.quiz',
+        'Factory puzzle' => 'engine.module.factoryPuzzle',
         'Achievements' => 'engine.module.achievements',
         'Ads' => 'engine.module.ads',
         'Analytics' => 'engine.module.analytics',
@@ -1347,7 +1363,7 @@ class _EngineWorkspaceScreenState extends State<EngineWorkspaceScreen> {
             itemBuilder: (context, index) {
               final module = modules[index];
               return context.zarvanUi.catalogCard(
-                key: Key('engine-package-${module.docPath}'),
+                key: Key('engine-package-${module.docPath}-${module.title}'),
                 icon: module.icon,
                 title: module.title,
                 description: _localizedModuleDescription(module),

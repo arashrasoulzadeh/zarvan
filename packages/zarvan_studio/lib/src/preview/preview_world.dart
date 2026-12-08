@@ -1,6 +1,12 @@
 import 'package:zarvan_core/zarvan_core.dart';
+import 'package:zarvan_core/zarvan_core_idle.dart' show registerIdleComponents;
 import 'package:zarvan_flutter/zarvan_flutter.dart';
+import 'package:zarvan_gameplay/factory_puzzle.dart'
+    show registerFactoryPuzzleComponents;
+import 'package:zarvan_gameplay/idle.dart' show registerWaveCombatComponents;
 import 'package:zarvan_gameplay/platformer.dart';
+import 'package:zarvan_physics/zarvan_physics.dart'
+    show registerPhysicsComponents;
 
 import '../plugins/studio_plugins.dart';
 
@@ -34,8 +40,12 @@ class PreviewWorld {
       ..profiler = WorldProfiler();
     final runtime = PreviewRuntimeSettings();
     registerCoreComponents(world);
+    registerPhysicsComponents(world);
+    registerIdleComponents(world);
     registerFlutterComponents(world);
     registerPlatformerComponents(world);
+    registerWaveCombatComponents(world);
+    registerFactoryPuzzleComponents(world);
     StudioPlugins.configurePreview(
       PreviewSetupContext(
         world: world,
@@ -60,7 +70,9 @@ class PreviewWorld {
         runtime: runtime,
       ),
     );
-    installPlatformerSystems(world, player: player, includeAnimation: true);
+    if (runtime.installDefaultPlatformerSystems) {
+      installPlatformerSystems(world, player: player, includeAnimation: true);
+    }
     StudioPlugins.configurePreview(
       PreviewSetupContext(
         world: world,

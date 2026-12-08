@@ -14,10 +14,15 @@ class ValidationPanel extends StatelessWidget {
   /// Called after a problem's entity is selected, so the screen can redraw.
   final VoidCallback onSelect;
 
+  /// Optional callback invoked with the clicked [LevelIssue] so the host
+  /// screen can also focus the affected component and field in the inspector.
+  final ValueChanged<LevelIssue>? onSelectIssue;
+
   const ValidationPanel({
     super.key,
     required this.editor,
     required this.onSelect,
+    this.onSelectIssue,
   });
 
   @override
@@ -33,8 +38,11 @@ class ValidationPanel extends StatelessWidget {
       key: const Key('validation-panel'),
       title: Text(
         issues.isEmpty
-            ? 'No problems'
-            : 'Problems: $errors error(s), $warnings warning(s)',
+            ? StudioStrings.t('validation_panel.no_problems')
+            : StudioStrings.t('validation_panel.problems_count', {
+                'errors': errors,
+                'warnings': warnings,
+              }),
         style: TextStyle(color: errors > 0 ? theme.colorScheme.error : null),
       ),
       initiallyExpanded: false,
@@ -63,6 +71,7 @@ class ValidationPanel extends StatelessWidget {
                 ? null
                 : () {
                     editor.selectIndex(issues[i].entityIndex);
+                    onSelectIssue?.call(issues[i]);
                     onSelect();
                   },
           ),

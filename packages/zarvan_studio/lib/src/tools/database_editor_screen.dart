@@ -27,6 +27,7 @@ class _DatabaseEditorScreenState extends State<DatabaseEditorScreen> {
   bool _draftDirty = false;
   bool _saving = false;
   bool _confirmingExit = false;
+  bool _externalConflict = false;
   String? _sourcePath;
   String? _sourceStamp;
   bool quizContentFormat = false;
@@ -264,7 +265,7 @@ class _DatabaseEditorScreenState extends State<DatabaseEditorScreen> {
     }
   }
 
-  Future<void> saveDb() async {
+  Future<void> saveDb({bool forceOverwrite = false}) async {
     if (snapshot == null || _saving) return;
     if (_draftDirty) {
       message(StudioStrings.t('database.applyBeforeSave'));
@@ -288,13 +289,17 @@ class _DatabaseEditorScreenState extends State<DatabaseEditorScreen> {
         target = location.path;
         path.text = target;
       }
-      if (target == _sourcePath &&
+      if (!forceOverwrite &&
+          target == _sourcePath &&
           _sourceStamp != null &&
           _sourceStamp != _stampOf(target)) {
         final conflictMessage = StudioStrings.t(
           'database.error.externalChange',
         );
-        setState(() => status = StudioStrings.t('database.status.saveBlocked'));
+        setState(() {
+          _externalConflict = true;
+          status = StudioStrings.t('database.status.saveBlocked');
+        });
         message(conflictMessage);
         return;
       }
@@ -308,6 +313,7 @@ class _DatabaseEditorScreenState extends State<DatabaseEditorScreen> {
       if (!mounted) return;
       _sourcePath = target;
       _sourceStamp = _stampOf(target);
+      _externalConflict = false;
       setState(() {
         final currentContents =
             '${const JsonEncoder.withIndent('  ').convert(_snapshotForDisk())}\n';
@@ -779,6 +785,70 @@ class _DatabaseEditorScreenState extends State<DatabaseEditorScreen> {
                   },
                 ),
               ),
+              if (_externalConflict)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
+                  child: KeyedSubtree(
+                    key: const Key('database-conflict-banner'),
+                    child: context.zarvanUi.surface(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 8,
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.sync_problem_outlined,
+                            size: 18,
+                            color: Theme.of(context).colorScheme.error,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              StudioStrings.t('database.conflictBanner'),
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          KeyedSubtree(
+                            key: const Key('database-conflict-reload'),
+                            child: context.zarvanUi.button(
+                              variant: ZarvanActionVariant.secondary,
+                              size: ZarvanActionSize.compact,
+                              onPressed: _saving
+                                  ? null
+                                  : () async {
+                                      setState(() {
+                                        dirty = false;
+                                        _draftDirty = false;
+                                        _externalConflict = false;
+                                      });
+                                      await openDb(useTypedPath: true);
+                                    },
+                              child: Text(
+                                StudioStrings.t('database.reloadFromDisk'),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          KeyedSubtree(
+                            key: const Key('database-conflict-overwrite'),
+                            child: context.zarvanUi.button(
+                              variant: ZarvanActionVariant.destructive,
+                              size: ZarvanActionSize.compact,
+                              onPressed: _saving
+                                  ? null
+                                  : () => saveDb(forceOverwrite: true),
+                              child: Text(
+                                StudioStrings.t('database.overwriteDisk'),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
               Expanded(
                 child: Padding(
                   padding: const EdgeInsets.all(8),
@@ -1264,6 +1334,7 @@ class _DatabaseEditorScreenState extends State<DatabaseEditorScreen> {
               ? _fieldInspector()
               : TextField(
                   controller: json,
+                  textDirection: TextDirection.ltr,
                   onChanged: (_) => setState(() {
                     _draftDirty = true;
                     status = StudioStrings.t('database.status.draftDirty');

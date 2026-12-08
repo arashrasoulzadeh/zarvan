@@ -23,7 +23,6 @@ Only symbols exported from documented public libraries are public API; anything 
 | `zarvan_core` | `package:zarvan_core/schemas.dart` | Pure Dart (`^3.9.0`) | `FieldSchema`, `FieldType`, `ComponentSchema`, `allComponentSchemas` | [Module](core/schemas.md) |
 | `zarvan_core` | `package:zarvan_core/database.dart` | Pure Dart (`^3.9.0`) | `Database`, `DatabaseStorage`, `DatabaseSchema`, `DatabaseCipher` | [Module](core/database.md) |
 | `zarvan_core` | `package:zarvan_core/assets.dart` | Pure Dart (`^3.9.0`) | `.zarvanasset` archives, builders, remote packs | [Module](core/assets.md) |
-| `zarvan_gameplay` | `package:zarvan_gameplay/achievements.dart` | Flutter (`^3.9.0`) | `Achievement`, `AchievementCatalog`, `AchievementTracker`, `AchievementUnlocked` | [Package](packages/zarvan_gameplay.md) |
 | `zarvan_physics` | `package:zarvan_physics/zarvan_physics.dart` | Pure Dart (`^3.9.0`) | `CollisionSystem`, `MovementSystem`, `findPath`, `raycastTileMap`, `SpatialHash`, collision event helpers, `registerPhysicsComponents`, `installPhysicsSystems`, `tileLineOfSight` | [Package](packages/zarvan_physics.md) |
 | `zarvan_rendering` | `package:zarvan_rendering/zarvan_rendering.dart` | Flutter | `EngineView`, `Camera`, `Sprite`, `Light2D`, `ParticleSystem`, `registerRenderingComponents`, `installRenderingSystems` | [Package](packages/zarvan_rendering.md) |
 
@@ -36,6 +35,8 @@ Only symbols exported from documented public libraries are public API; anything 
 | `zarvan_gameplay` | `package:zarvan_gameplay/strategy.dart` | Flutter (`^3.9.0`) | `installStrategySystems`, `spawnStrategyUnit`, `TurnGame`, `MoveRangeHighlightSystem`, `FogShadeSystem` | [Package](packages/zarvan_gameplay.md) · [HTML API](https://meetarash.ir/zarvan/api/zarvan_gameplay/) |
 | `zarvan_gameplay` | `package:zarvan_gameplay/idle.dart` | Flutter (`^3.9.0`) | `IdleController`, `IdleSession`, idle screens/widgets, plus re-exports of `zarvan_core_idle.dart` via `idle_logic.dart` | [Package](packages/zarvan_gameplay.md) · [HTML API](https://meetarash.ir/zarvan/api/zarvan_gameplay/) |
 | `zarvan_gameplay` | `package:zarvan_gameplay/quiz.dart` | Flutter (`^3.9.0`) | `QuizSession`, `QuizEvent`, `QuizContentRepository`, `QuizContentDatabase`, engine-drawn quiz screens, plus `zarvan_core_quiz.dart` | [Package](packages/zarvan_gameplay.md) · [HTML API](https://meetarash.ir/zarvan/api/zarvan_gameplay/) |
+| `zarvan_gameplay` | `package:zarvan_gameplay/factory_puzzle.dart` | Flutter (`^3.13.0`) | Track routing, part spawning, switch controls, glitch and surge directors, robot assembly, wave scoring, typed events | [Package](packages/zarvan_gameplay.md) · [Factory puzzle guide](gameplay/factory-puzzle.md) · [HTML API](https://meetarash.ir/zarvan/api/zarvan_gameplay/) |
+| `zarvan_gameplay` | `package:zarvan_gameplay/achievements.dart` | Flutter (`^3.9.0`) | `Achievement`, `AchievementCatalog`, `AchievementTracker`, `AchievementUnlocked` | [Package](packages/zarvan_gameplay.md) |
 
 ### Agent Tooling, Build & CLI (Pure Dart)
 

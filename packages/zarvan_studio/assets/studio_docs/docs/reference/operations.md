@@ -2326,7 +2326,7 @@ REST: `POST /v1/undo/undo` · MCP tool: `undo.undo` · JSON-RPC method: `undo.un
 
 Load a level into a headless in-memory world and return its id.
 
-Give `path` (a project level) or inline `json`. `systems` chooses what runs on each step (movement, collision, pushable, tileAnimation, tween, particles); default movement and collision. At most 4 worlds exist at once and an unused one expires after 10 minutes. Nothing is written.
+Give `path` (a project level) or inline `json`. `systems` chooses what runs on each step (tween); physics systems are installed by `zarvan_physics`. At most 4 worlds exist at once and an unused one expires after 10 minutes. Nothing is written.
 
 *read*.
 
@@ -2334,7 +2334,7 @@ Give `path` (a project level) or inline `json`. `systems` chooses what runs on e
 |---|---|---|
 | `path` | path | Project-relative level file; alternatively provide json. |
 | `json` | json | Inline level JSON instead of path. |
-| `systems` | array | Subset of: movement, collision, pushable, tileAnimation, tween, particles. |
+| `systems` | array | Subset of: tween. |
 
 Errors: `rate_limited`, `validation_failed`.
 

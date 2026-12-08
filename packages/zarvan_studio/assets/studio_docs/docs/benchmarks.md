@@ -3,11 +3,19 @@ title: Performance and benchmarks
 description: Reproducible performance notes for ZARVAN's rendering and simulation paths.
 ---
 
+<div class="zv-hero-panel" markdown>
+<p class="zv-kicker">MEASURED DATA · REPRODUCIBLE PROFILES</p>
+
 # Performance and benchmarks
 
-ZARVAN keeps performance notes close to the feature they measure. The checked-
-in post-processing benchmark below is a representative profile, not a promise
-for every device or scene.
+ZARVAN keeps performance notes close to the feature they measure. The checked-in post-processing benchmark below is a representative profile, not a promise for every device or scene.
+</div>
+
+<div class="zv-metrics">
+<div class="zv-metric-card"><strong>3.14 ms</strong><span>Web avg · 400 seeded sprites · Post-FX off</span></div>
+<div class="zv-metric-card"><strong>4.55 ms</strong><span>Android avg · 400 sprites · real device FrameTiming</span></div>
+<div class="zv-metric-card"><strong>2.5× faster</strong><span>Web <code>everything</code> preset cut from 36.03 ms → 14.53 ms at 1.6 MP cap</span></div>
+</div>
 
 ## Post-processing cost
 

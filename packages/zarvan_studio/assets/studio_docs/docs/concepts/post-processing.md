@@ -48,7 +48,7 @@ The cost of an effect is not the effect. It is the snapshot.
     devices were not measured; a different GPU can change the ratios again, so measure on the devices you ship to.
 
 **Web setup.** Chrome on an Apple M1 Pro (Metal), a 1512x862 window at 2x device pixel ratio (3024x1724 px), a
-`flutter build web --profile` build, 400 random sprites. Each preset ran for 4 s after a 1.5 s warm-up; the figures are
+`zarvan build-flutter web --project-dir <game> --profile` build, 400 random sprites. Each preset ran for 4 s after a 1.5 s warm-up; the figures are
 the average of `FrameTiming.totalSpan`. Raw numbers: [`docs/data/postfx-benchmark.json`](../data/postfx-benchmark.json).
 
 ![Frame time by preset, before and after the pixel cap](../img/postfx-frame-time.svg)
@@ -264,7 +264,7 @@ SchedulerBinding.instance.addTimingsCallback((timings) {
 });
 ```
 
-Build with `flutter build web --profile` (or run a profile build on the phone), keep the window visible and focused,
+Build with `zarvan build-flutter web --project-dir <game> --profile` (or run a profile build on the phone), keep the window visible and focused,
 and throw away any run where the no-effect preset is not steady.
 
 ## Limits and what is next

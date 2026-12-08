@@ -522,7 +522,7 @@ opponent, the [custom TurnAI recipe](../examples/custom-turn-ai.md).
 
 Every built-in component and the exact JSON shape it serializes to — what you see in `World.toJson()` and what `applyPatch` / `Level.loadInto` accept. This page is generated from `zarvan_core/schemas.dart`, the same schemas the studio and `zarvan lint` validate against, so it is always current.
 
-**115 components** across 1 package. Jump to: [zarvan_core](#zarvan_core)
+**125 components** across 1 package. Jump to: [zarvan_core](#zarvan_core)
 
 ## zarvan_core
 
@@ -1714,6 +1714,106 @@ A marker: present or absent, no fields.
 | `popSeconds` | `double` | 0 to ∞; default `0.15` |
 | `driftX` | `double` | default `0` |
 | `age` | `double` | 0 to ∞; default `0` |
+
+### `factoryTrackNode`
+
+| Field | Type | Notes |
+|---|---|---|
+| `nodeId` | `string` | required |
+| `kind` | `enumeration` | required; one of `spawn`, `belt`, `switch`, `splitter`, `station`, `reject` |
+| `outgoingNodeIds` | `list` | required |
+| `travelSeconds` | `double` | 0 to ∞; default `0.5` |
+
+### `factoryRouteSwitch`
+
+| Field | Type | Notes |
+|---|---|---|
+| `routeIndex` | `int` | 0 to ∞; default `0` |
+| `lockSeconds` | `double` | 0 to ∞; default `0.18` |
+| `lockRemainingSeconds` | `double` | 0 to ∞; default `0` |
+
+### `factoryPart`
+
+| Field | Type | Notes |
+|---|---|---|
+| `partKind` | `string` | required |
+| `currentNodeId` | `string` | required |
+| `edgeProgressSeconds` | `double` | 0 to ∞; default `0` |
+| `speedMultiplier` | `double` | 0 to ∞; default `1` |
+| `selectedNextNodeId` | `string` | may be null |
+
+### `factoryPartSpawner`
+
+| Field | Type | Notes |
+|---|---|---|
+| `partKinds` | `list` | required |
+| `spawnNodeId` | `string` | required |
+| `intervalSeconds` | `double` | 0 to ∞; default `1.5` |
+| `elapsedSeconds` | `double` | 0 to ∞; default `0` |
+| `nextPartIndex` | `int` | 0 to ∞; default `0` |
+| `active` | `bool` | default `true` |
+
+### `robotAssemblyStation`
+
+| Field | Type | Notes |
+|---|---|---|
+| `robotKind` | `string` | required |
+| `recipe` | `object` | required; map values `int` |
+| `inventory` | `object` | default `{}`; map values `int` |
+| `assemblySeconds` | `double` | 0 to ∞; default `0.75` |
+| `assemblyProgressSeconds` | `double` | 0 to ∞; default `0` |
+| `scrapPerBot` | `int` | 0 to ∞; default `10` |
+| `botsCompleted` | `int` | 0 to ∞; default `0` |
+
+### `factoryWaveState`
+
+| Field | Type | Notes |
+|---|---|---|
+| `botQuota` | `int` | required; 1 to ∞ |
+| `botsAssembled` | `int` | 0 to ∞; default `0` |
+| `efficiency` | `double` | 0 to 100; default `100` |
+| `combo` | `int` | 0 to ∞; default `0` |
+| `scrap` | `int` | 0 to ∞; default `0` |
+| `ended` | `bool` | default `false` |
+
+### `factoryGlitch`
+
+| Field | Type | Notes |
+|---|---|---|
+| `kind` | `enumeration` | required; one of `jammedRoller`, `sparkingWire`, `overheatedBot` |
+| `remainingSeconds` | `double` | required; 0 to ∞ |
+| `efficiencyDrainPerSecond` | `double` | 0 to ∞; default `0` |
+
+### `factoryGlitchDirector`
+
+| Field | Type | Notes |
+|---|---|---|
+| `eligibleNodeIds` | `list` | required |
+| `maxConcurrent` | `int` | 0 to ∞; default `1` |
+| `cooldownSeconds` | `double` | 0 to ∞; default `12` |
+| `glitchDurationSeconds` | `double` | 0 to ∞; default `8` |
+| `efficiencyDrainPerSecond` | `double` | 0 to ∞; default `2` |
+| `elapsedSeconds` | `double` | 0 to ∞; default `0` |
+| `active` | `bool` | default `true` |
+
+### `factorySurgeDirector`
+
+| Field | Type | Notes |
+|---|---|---|
+| `intervalSeconds` | `double` | 0 to ∞; default `20` |
+| `durationSeconds` | `double` | 0 to ∞; default `6` |
+| `speedMultiplier` | `double` | 0 to ∞; default `1.5` |
+| `scrapBonusPerBot` | `int` | 0 to ∞; default `5` |
+| `secondsUntilSurge` | `double` | 0 to ∞; default `20` |
+| `remainingSeconds` | `double` | 0 to ∞; default `0` |
+| `active` | `bool` | default `true` |
+
+### `factoryUpgradeProgression`
+
+| Field | Type | Notes |
+|---|---|---|
+| `scrapBalance` | `int` | 0 to ∞; default `0` |
+| `levels` | `object` | default `{}`; map values `int` |
 
 ''',
 

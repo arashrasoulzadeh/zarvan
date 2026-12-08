@@ -274,6 +274,10 @@ class StudioStrings {
         'Portable JSON collections, indexes, transactions and migrations.',
     'engine.module.flutter':
         'Scene lifecycle, rendering, camera, input, audio and save/load.',
+    'engine.module.physics':
+        'Reusable 2D collision, movement, navigation and spatial queries.',
+    'engine.module.rendering':
+        'Render components, cameras, effects, lighting and shaders.',
     'engine.module.platformer':
         'Gravity, jumping, tile collision, combat and character animation.',
     'engine.module.strategy':
@@ -281,8 +285,12 @@ class StudioStrings {
     'engine.module.idle':
         'Reusable widgets, controllers, sessions and save helpers.',
     'engine.module.quiz': 'Quiz sessions, progress and engine-drawn scenes.',
+    'engine.module.factoryPuzzle':
+        'Track routing, switches, assembly stations, waves and upgrades.',
     'engine.module.achievements':
         'Validated catalogs, progress tracking and unlock events.',
+    'engine.manifestRootNotMapping': 'The manifest root must be a YAML mapping.',
+    'engine.manifestSectionNotMapping': '{section} must be a YAML mapping.',
     'engine.module.ads':
         'Optional AdMob and Tapsell runtime integration for shipped games.',
     'engine.module.analytics':
@@ -303,6 +311,9 @@ class StudioStrings {
         'Browse and inspect the contents of .zarvanasset archives.',
     'validation_panel.this_level_has_no_problems':
         'This level has no problems.',
+    'validation_panel.no_problems': 'No problems',
+    'validation_panel.problems_count':
+        'Problems: {errors} error(s), {warnings} warning(s)',
     'project_screen.find_in_project': 'Find in project',
     'project_open_screen.open': 'Open',
     'project_open_screen.browse': 'Browse…',
@@ -369,6 +380,17 @@ class StudioStrings {
     'project_open_screen.cli_guide': 'CLI guide',
     'project_open_screen.configure_tool_paths':
         'Configure CLI and Flutter paths',
+    'project_open_screen.preflight_title': 'Tool environment',
+    'project_open_screen.preflight_cli_ready': 'ZARVAN CLI ready ({source})',
+    'project_open_screen.preflight_cli_missing': 'ZARVAN CLI not found',
+    'project_open_screen.preflight_flutter_ready': 'Flutter SDK ready',
+    'project_open_screen.preflight_flutter_missing':
+        'Flutter SDK not found — required by zarvan create',
+    'project_open_screen.preflight_source_bundled': 'bundled',
+    'project_open_screen.preflight_source_configured': 'configured',
+    'project_open_screen.preflight_source_path': 'detected',
+    'project_open_screen.flutter_missing_hint':
+        'Set your Flutter SDK folder in Settings > General so project creation can run flutter create and pub get.',
     'studio_home.tools_title': 'Other Studio tools',
     'studio_home.asset_viewer': 'Asset Viewer',
     'studio_home.asset_viewer_help': 'Inspect .zarvanasset packs',
@@ -510,6 +532,8 @@ class StudioStrings {
     'documentation.group.concepts': 'Concepts',
     'documentation.group.reference': 'Reference',
     'documentation.group.packages': 'Packages',
+    'documentation.group.core': 'Core',
+    'documentation.group.gameplay': 'Gameplay',
     'documentation.group.adr': 'Architecture decisions',
     'documentation.group.examples': 'Examples',
     'documentation.group.proposals': 'Proposals',
@@ -824,6 +848,15 @@ class StudioStrings {
     'level.ambiguousRecovery':
         'An older autosave shares its filename with another level. It was kept in .studio/autosave and was not restored automatically.',
     'level.entityNumber': 'Entity {number}',
+    'level.projectFallback': 'Project',
+    'level.tileId': 'Tile',
+    'level.tileIdTooltip': 'Active tile ID for Paint Tile and Fill',
+    'graph.loadFailed': 'Could not read graph file: {error}',
+    'code.loadFailed': 'Could not read file: {error}',
+    'database.conflictBanner':
+        'This database changed on disk outside Studio. Reload to pick up external edits or overwrite with your current changes.',
+    'database.reloadFromDisk': 'Reload from disk',
+    'database.overwriteDisk': 'Overwrite disk',
     'level.selectionActive': '{count} selected · active: {name}',
     'level.selectionOne': 'Selected: {name}',
     'level.hint.select':

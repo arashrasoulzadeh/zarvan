@@ -6,8 +6,10 @@ Start with [README.md](README.md) for the project overview,
 
 ## Local setup
 
-Use a Flutter SDK that includes Dart compatible with the affected package manifests. Core and CLI require Dart `^3.9.0`; Studio requires `^3.10.8`. There is no root `pubspec.yaml`; resolve
-dependencies and run tools inside each package.
+Use a Flutter SDK that includes Dart compatible with the affected package manifests. Core and CLI require Dart `^3.9.0`; Studio requires Dart `^3.13.0`
+and Flutter `>=3.47.0` because it uses standalone `material_ui` widgets.
+There is no root `pubspec.yaml`; resolve dependencies and run tools inside
+each package.
 
 From the repository root:
 
@@ -22,8 +24,8 @@ for pkg in zarvan_rendering zarvan_flutter zarvan_gameplay zarvan_ads zarvan_stu
 done
 ```
 
-The checked-in `pubspec_overrides.yaml` files make the shell, platformer, CLI,
-and Ads Studio companion use sibling packages during local development.
+The checked-in `pubspec_overrides.yaml` files make engine packages,
+including Studio, use sibling packages during local development.
 Preserve the Git dependencies in `pubspec.yaml`: consumers need consistent repository refs.
 Local overrides do not validate external Git dependency resolution.
 
@@ -46,6 +48,20 @@ done
 python -m pip install -r docs/requirements.txt
 mkdocs build --strict
 ```
+
+For Studio-only changes, use the same analysis and test commands as the
+Studio CI workflow, without resolving or analyzing every package separately:
+
+```bash
+cd packages/zarvan_studio
+flutter pub get
+flutter analyze --fatal-infos
+flutter test
+```
+
+Return to the repository root before running other root-relative commands.
+Use `flutter run -d macos` (or `linux` / `windows`) from the Studio package
+for manual desktop verification. A native desktop build is also checked by CI.
 
 Format changed Dart files with `dart format`. Add regression tests for bug
 fixes and behavioral tests for new features. For documentation-only edits,

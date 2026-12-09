@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Studio preview profiler refreshes only its overlay on simulation ticks,
+  avoiding redundant level geometry, toolbar, and engine view rebuilds.
+
 - Completed the remaining engineering work across `zarvan_studio` (`TODO.md`
   Studio items 1–9):
   - **Engine Workspace, Docs & Localization:** Fixed duplicate widget keys and

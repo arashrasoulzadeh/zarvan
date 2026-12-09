@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+- Studio reduces external-file polling in inactive windows and checks immediately
+  on resume, without changing autosave or conflict resolution.
+
+- Studio reuses unchanged preview textures on restart and shares concurrent
+  project asset scans, while explicit refreshes and failed reads remain retryable.
+
+- Studio canvas reads entity positions directly and reuses tile-layer paints,
+  avoiding repeated geometry parsing and per-tile paint allocation.
+
+- Studio suspends inactive document and package-page tickers and pauses hidden
+  embedded previews while retaining the editor state.
+- Studio caches unchanged level-file classifications using file metadata,
+  avoiding repeated JSON reads and decoding during workspace rebuilds.
+
 - Studio preview profiler refreshes only its overlay on simulation ticks,
   avoiding redundant level geometry, toolbar, and engine view rebuilds.
 

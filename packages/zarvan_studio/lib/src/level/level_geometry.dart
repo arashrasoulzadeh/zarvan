@@ -31,7 +31,7 @@ class LevelGeometry {
 
     for (var i = 0; i < document.entities.length; i++) {
       final components = document.entities[i].components;
-      final position = _positionOf(components);
+      final position = positionOf(components);
       if (position != null) positions[i] = position;
 
       final tileJson = components['tileMap'];
@@ -51,7 +51,8 @@ class LevelGeometry {
     );
   }
 
-  static Offset? _positionOf(Map<String, Map<String, dynamic>> components) {
+  /// Reads one entity's authored position without parsing any tile-map data.
+  static Offset? positionOf(Map<String, Map<String, dynamic>> components) {
     final position = components['position'];
     if (position == null) return null;
     final x = position['x'];

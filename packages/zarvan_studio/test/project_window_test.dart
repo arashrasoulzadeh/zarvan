@@ -49,6 +49,57 @@ void main() {
     },
   );
 
+  testWidgets('only the selected document has enabled tickers', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1400, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    File('${root.path}/lib/other.dart').writeAsStringSync('void other() {}');
+    await tester.pumpWidget(
+      MaterialApp(
+        builder: studioUiTestBuilder,
+        home: ProjectScreen(
+          project: StudioProject.open(root.path),
+          useLanguageServer: false,
+        ),
+      ),
+    );
+    await tester.tap(find.byKey(const Key('file-lib')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('file-lib/main.dart')));
+    await tester.pump();
+    final otherFile = find.byKey(const Key('file-lib/other.dart'));
+    await tester.ensureVisible(otherFile);
+    await tester.pump();
+    await tester.tap(otherFile);
+    await tester.pump();
+
+    Finder editor(String path) => find.descendant(
+      of: find.byKey(
+        ValueKey('document-focus-lib/$path'),
+        skipOffstage: false,
+      ),
+      matching: find.byType(CodeEditorScreen, skipOffstage: false),
+      skipOffstage: false,
+    );
+    final main = tester.element(editor('main.dart'));
+    final other = tester.element(editor('other.dart'));
+    expect(TickerMode.valuesOf(main).enabled, isFalse);
+    expect(TickerMode.valuesOf(other).enabled, isTrue);
+
+    await tester.tap(find.byKey(const Key('project-tab-lib/main.dart')));
+    await tester.pump();
+    expect(tester.element(editor('main.dart')), same(main));
+    expect(TickerMode.valuesOf(main).enabled, isTrue);
+    expect(TickerMode.valuesOf(other).enabled, isFalse);
+
+    await tester.tap(find.byKey(const Key('project-tab-explorer')));
+    await tester.pump();
+    expect(TickerMode.valuesOf(main).enabled, isFalse);
+    expect(TickerMode.valuesOf(other).enabled, isFalse);
+  });
+
   testWidgets(
     'analyze shows this file\'s findings, and tapping one moves the cursor to its line',
     (tester) async {

@@ -33,6 +33,24 @@ void main() {
     expect(AtlasCatalog.read(dir.path).entries, isEmpty);
   });
 
+  test('fingerprint changes when an atlas file changes or disappears', () {
+    final dir = Directory.systemTemp.createTempSync('atlas_fingerprint');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final image = File('${dir.path}/sheet.png')..writeAsStringSync('image');
+    final manifest = File('${dir.path}/sheet.json')..writeAsStringSync('{}');
+    final catalog = AtlasCatalog({
+      'tiles': AtlasEntry(image: 'sheet.png', manifest: 'sheet.json'),
+    });
+
+    final initial = catalog.fileFingerprint(dir.path);
+    expect(initial, isNotNull);
+    expect(catalog.fileFingerprint(dir.path), initial);
+    manifest.writeAsStringSync('{"regions": {}}');
+    expect(catalog.fileFingerprint(dir.path), isNot(initial));
+    image.deleteSync();
+    expect(catalog.fileFingerprint(dir.path), isNull);
+  });
+
   test('loads a declared atlas from the project files', () async {
     final dir = Directory.systemTemp.createTempSync('catalog_load');
     addTearDown(() => dir.deleteSync(recursive: true));

@@ -335,10 +335,16 @@ class LevelEditor {
   /// Where [entity] should be drawn: its preview position while it is being
   /// dragged, otherwise its stored position. Null when it has no readable position.
   Offset? displayPositionOf(LevelEntity entity) {
-    final preview = _dragPositions?[entity];
-    if (preview != null) return preview;
     final index = document.entities.indexOf(entity);
-    return index < 0 ? null : geometry.entityPositions[index];
+    return index < 0 ? null : displayPositionAt(index);
+  }
+
+  /// Reads one entity's display position without reconstructing the tile map
+  /// or searching the entity list. Used by the canvas's indexed paint loop.
+  Offset? displayPositionAt(int index) {
+    final entity = document.entities[index];
+    return _dragPositions?[entity] ??
+        LevelGeometry.positionOf(entity.components);
   }
 
   bool get isDragging =>
@@ -752,8 +758,9 @@ class LevelEditor {
 
   LevelEntity? _entityAt(Offset point) {
     if (!showEntities && !showTiles) return null;
-    final positions = geometry.entityPositions;
-    final map = showTiles ? geometry.tileMap : null;
+    final currentGeometry = geometry;
+    final positions = currentGeometry.entityPositions;
+    final map = showTiles ? currentGeometry.tileMap : null;
     final mapEntity = map == null ? null : _tileMapEntity();
     var bestIndex = -1;
     var bestLayer = -0x7fffffff;
@@ -766,7 +773,7 @@ class LevelEditor {
       final isTileMap = identical(entity, mapEntity) && map != null;
       if (!showEntities && !isTileMap) continue;
       final position =
-          positions[index] ?? (isTileMap ? geometry.tileOrigin : null);
+          positions[index] ?? (isTileMap ? currentGeometry.tileOrigin : null);
       if (position == null) continue;
       final sprite = entity.components['sprite'];
       final atlasId = sprite?['atlasId'];
@@ -793,8 +800,8 @@ class LevelEditor {
         layer = _number(sprite['zIndex'], 0).toInt();
       } else if (identical(entity, mapEntity) && map != null) {
         final bounds = Rect.fromLTWH(
-          geometry.tileOrigin.dx,
-          geometry.tileOrigin.dy,
+          currentGeometry.tileOrigin.dx,
+          currentGeometry.tileOrigin.dy,
           map.cols * map.tileWidth,
           map.rows * map.tileHeight,
         );

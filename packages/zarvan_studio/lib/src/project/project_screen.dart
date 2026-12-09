@@ -7,12 +7,13 @@ import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 import 'package:zarvan_core/schemas.dart' show ComponentSchema;
 import 'package:yaml/yaml.dart';
-import 'package:zarvan_core/zarvan_core.dart' show GraphType, Level;
+import 'package:zarvan_core/zarvan_core.dart' show GraphType;
 import 'package:zarvan_studio/studio_ui.dart';
 
 import '../animation/clip_editor_screen.dart';
 import '../assets/asset_browser.dart';
 import '../assets/asset_index.dart';
+import '../assets/project_asset_scans.dart';
 import '../assets/atlas_view.dart';
 import '../code/code_editor_screen.dart';
 import '../graph/graph_canvas_screen.dart';
@@ -28,12 +29,14 @@ import 'document_recovery.dart';
 import 'git_panel.dart';
 import 'git_status.dart';
 import 'image_view.dart';
+import 'level_file_classifier.dart';
 import 'project_explorer.dart';
 import 'project_problems.dart';
 import 'project_search.dart';
 import 'project_tree.dart';
 import 'pub_get.dart';
 import 'studio_project.dart';
+import 'studio_file_poller.dart';
 import 'studio_terminal.dart';
 import 'studio_tool_paths.dart';
 
@@ -209,6 +212,7 @@ class _ProjectScreenState extends State<ProjectScreen> {
   /// Folders the designer has expanded. Empty at start, so the tree opens closed.
   final Set<String> _expanded = {};
   List<ProjectEntry>? _projectTree;
+  final _levelFiles = LevelFileClassifier();
   Future<AssetIndex>? _assetIndexFuture;
   int _projectExplorerRefreshKey = 0;
   int _projectManifestRevision = 0;
@@ -229,7 +233,7 @@ class _ProjectScreenState extends State<ProjectScreen> {
   bool _terminalOpen = false;
   bool _confirmingExit = false;
   bool _confirmingPackagePageExit = false;
-  Timer? _openFileWatcher;
+  StudioFilePoller? _openFileWatcher;
   Timer? _searchDebounce;
   int _diagnosticFocusRequest = 0;
   int _searchGeneration = 0;
@@ -257,6 +261,7 @@ class _ProjectScreenState extends State<ProjectScreen> {
       _showEngine = false;
       _expanded.clear();
       _projectTree = null;
+      _levelFiles.clear();
       _assetIndexFuture = null;
       _projectPackages = null;
       _projectManifestDiskStamp = _projectFileStamp(
@@ -277,7 +282,7 @@ class _ProjectScreenState extends State<ProjectScreen> {
   void dispose() {
     _searchController.dispose();
     _packagePageSearchController.dispose();
-    _openFileWatcher?.cancel();
+    _openFileWatcher?.dispose();
     _searchDebounce?.cancel();
     _searchGeneration++;
     for (final request in _packagePageSaveRequests.values) {
@@ -1140,9 +1145,9 @@ class _ProjectScreenState extends State<ProjectScreen> {
     final levels = _engineLevelPaths;
     _selectedExplorerLevel = levels.isEmpty ? null : levels.first;
     _refreshGit();
-    _openFileWatcher = Timer.periodic(
+    _openFileWatcher = StudioFilePoller(
       const Duration(seconds: 2),
-      (_) => _checkOpenFiles(),
+      _checkOpenFiles,
     );
   }
 
@@ -2696,14 +2701,20 @@ class _ProjectScreenState extends State<ProjectScreen> {
       children: [
         ExcludeFocus(
           excluding: workspaceIndex != 0,
-          child: _documentWorkspace(),
+          child: TickerMode(
+            enabled: workspaceIndex == 0 && !_showEngine,
+            child: _documentWorkspace(),
+          ),
         ),
         workspaceIndex == 1
             ? _projectLandingWorkspace()
             : const SizedBox.expand(),
         ExcludeFocus(
           excluding: workspaceIndex != 2,
-          child: _packagePageStack(packagePage),
+          child: TickerMode(
+            enabled: workspaceIndex == 2 && !_showEngine,
+            child: _packagePageStack(packagePage),
+          ),
         ),
       ],
     );
@@ -2723,7 +2734,10 @@ class _ProjectScreenState extends State<ProjectScreen> {
         for (var index = 0; index < _visitedPackagePages.length; index++)
           ExcludeFocus(
             excluding: index != activeIndex,
-            child: _packagePageContent(_visitedPackagePages[index]),
+            child: TickerMode(
+              enabled: index == activeIndex,
+              child: _packagePageContent(_visitedPackagePages[index]),
+            ),
           ),
       ],
     );
@@ -2784,9 +2798,12 @@ class _ProjectScreenState extends State<ProjectScreen> {
                 ExcludeFocus(
                   key: ValueKey('document-focus-${_documents[index].path}'),
                   excluding: index != (activeIndex < 0 ? 0 : activeIndex),
-                  child: FocusScope(
-                    node: _documents[index].focusScopeNode,
-                    child: _buildDocument(_documents[index]),
+                  child: TickerMode(
+                    enabled: index == (activeIndex < 0 ? 0 : activeIndex),
+                    child: FocusScope(
+                      node: _documents[index].focusScopeNode,
+                      child: _buildDocument(_documents[index]),
+                    ),
                   ),
                 ),
             ],
@@ -2963,7 +2980,7 @@ class _ProjectScreenState extends State<ProjectScreen> {
 
   Future<AssetIndex> _readProjectAssetIndex() {
     final root = widget.project.root;
-    return _scanProjectAssets(root);
+    return projectAssetScans.scan(root);
   }
 
   Widget _documentTabs() => SizedBox(
@@ -3409,14 +3426,7 @@ class _ProjectScreenState extends State<ProjectScreen> {
     return Center(child: Text(StudioStrings.t('project.fileGone')));
   }
 
-  /// True when [path] is engine LevelDocument JSON (has an `entities` list).
-  static bool _looksLikeEngineLevel(String path) {
-    try {
-      return Level.looksLikeDocument(jsonDecode(File(path).readAsStringSync()));
-    } on Object {
-      return false;
-    }
-  }
+  bool _looksLikeEngineLevel(String path) => _levelFiles.isLevel(path);
 
   IconData _iconFor(String name) {
     if (name.endsWith('.dart')) return Icons.code;
@@ -3428,9 +3438,6 @@ class _ProjectScreenState extends State<ProjectScreen> {
     return Icons.insert_drive_file_outlined;
   }
 }
-
-Future<AssetIndex> _scanProjectAssets(String root) =>
-    Isolate.run(() => AssetIndex.scan(root));
 
 Future<ProjectAudit> _scanProjectAudit(
   String root,

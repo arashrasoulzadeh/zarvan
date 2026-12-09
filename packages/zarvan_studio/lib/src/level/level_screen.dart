@@ -1,6 +1,5 @@
 import 'dart:convert';
 import 'dart:io';
-import 'dart:isolate';
 import 'dart:math' as math;
 
 import 'package:zarvan_core/zarvan_core.dart';
@@ -19,6 +18,7 @@ import '../diff/level_diff_view.dart';
 import '../inspector/inspector_panel.dart';
 import '../assets/asset_browser.dart';
 import '../assets/asset_index.dart';
+import '../assets/project_asset_scans.dart';
 import '../assets/brush_panel.dart';
 import '../assets/project_stores.dart';
 import '../palette/entity_palette.dart';
@@ -27,6 +27,7 @@ import '../playtest/play_test.dart';
 import '../plugins/studio_plugins.dart';
 import '../project/project_problems.dart' show fieldNamedByLevelIssue;
 import '../project/studio_project.dart';
+import '../project/studio_file_poller.dart';
 import '../project/studio_diagnostics.dart';
 import '../preview/preview_view.dart';
 import 'editor_shortcuts.dart';
@@ -178,7 +179,7 @@ class _LevelScreenState extends State<LevelScreen> {
   LockInfo? _lockedBy;
   bool _holdsLock = false;
 
-  Timer? _watch;
+  StudioFilePoller? _watch;
 
   /// Size and modification time of the file as this editor last read or wrote it.
   String? _diskStamp;
@@ -290,7 +291,7 @@ class _LevelScreenState extends State<LevelScreen> {
     }
     final watch = widget.watchInterval;
     if (watch != null && _editor != null) {
-      _watch = Timer.periodic(watch, (_) => _checkDisk());
+      _watch = StudioFilePoller(watch, _checkDisk);
     }
   }
 
@@ -365,14 +366,14 @@ class _LevelScreenState extends State<LevelScreen> {
     return editor;
   }
 
-  Future<void> _loadAssetIndex(String projectRoot) async {
+  Future<void> _loadAssetIndex(String projectRoot, {bool fresh = false}) async {
     final request = ++_assetIndexRequest;
     setState(() {
       _assetIndexLoading = true;
       _assetIndexError = null;
     });
     try {
-      final index = await _scanProjectAssets(projectRoot);
+      final index = await projectAssetScans.scan(projectRoot, fresh: fresh);
       if (!mounted || request != _assetIndexRequest) return;
       setState(() {
         _assets = index;
@@ -577,7 +578,7 @@ class _LevelScreenState extends State<LevelScreen> {
   void dispose() {
     _assetIndexRequest++;
     _autosave?.cancel();
-    _watch?.cancel();
+    _watch?.dispose();
     _playTestOutputSubscription?.cancel();
     _gameLauncher.stop();
     if (!(widget.shouldSaveRecoveryOnDispose?.call() ?? true)) {
@@ -722,7 +723,7 @@ class _LevelScreenState extends State<LevelScreen> {
                         onPressed: _assetIndexLoading
                             ? null
                             : () => unawaited(
-                                _loadAssetIndex(widget.projectRoot!),
+                                _loadAssetIndex(widget.projectRoot!, fresh: true),
                               ),
                         icon: _assetIndexLoading ? Icons.sync : Icons.refresh,
                       ),
@@ -2124,9 +2125,6 @@ class _LevelScreenState extends State<LevelScreen> {
     return Size(width + 64, height + 64);
   }
 }
-
-Future<AssetIndex> _scanProjectAssets(String projectRoot) =>
-    Isolate.run(() => AssetIndex.scan(projectRoot));
 
 class _AssetTray extends StatefulWidget {
   const _AssetTray({

@@ -169,7 +169,7 @@ class LevelCanvasPainter extends CustomPainter {
       for (var index = 0; index < editor.document.entities.length; index++) {
         final entity = editor.document.entities[index];
         if (!editor.isEntityVisible(entity)) continue;
-        final position = editor.displayPositionOf(entity);
+        final position = editor.displayPositionAt(index);
         if (position == null) continue;
         final parallax = entity.components['parallaxLayer'];
         final parallaxAtlasId = parallax?['atlasId'];
@@ -374,6 +374,9 @@ class LevelCanvasPainter extends CustomPainter {
     required bool useCollisionFallback,
   }) {
     if (tiles == null) return;
+    final spritePaint = Paint()..filterQuality = FilterQuality.none;
+    final solidPaint = Paint()..color = _solid;
+    final oneWayPaint = Paint()..color = _oneWay;
     for (var row = 0; row < map.rows; row++) {
       for (var col = 0; col < map.cols; col++) {
         final rawId = tiles[row * map.cols + col];
@@ -392,13 +395,13 @@ class LevelCanvasPainter extends CustomPainter {
             atlas.image,
             region,
             destination,
-            Paint()..filterQuality = FilterQuality.none,
+            spritePaint,
           );
         } else if (useCollisionFallback) {
           final paint = map.solidTileIds.contains(rawId)
-              ? (Paint()..color = _solid)
+              ? solidPaint
               : map.oneWayTileIds.contains(rawId)
-              ? (Paint()..color = _oneWay)
+              ? oneWayPaint
               : null;
           if (paint != null) canvas.drawRect(destination, paint);
         }

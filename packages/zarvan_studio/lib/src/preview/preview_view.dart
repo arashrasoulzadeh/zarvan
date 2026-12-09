@@ -73,6 +73,7 @@ class _PreviewViewState extends State<PreviewView> with WidgetsBindingObserver {
   final AtlasRegistry _atlasRegistry = AtlasRegistry();
   final AtlasRegistry _emptyAtlasRegistry = AtlasRegistry();
   int _atlasLoadGeneration = 0;
+  String? _atlasFingerprint;
   final Camera _camera = Camera();
   final FrameStats _frameStats = FrameStats();
   final ValueNotifier<int> _profilerRevision = ValueNotifier(0);
@@ -152,7 +153,14 @@ class _PreviewViewState extends State<PreviewView> with WidgetsBindingObserver {
         manifest: packedManifest,
       );
     }
-    final loaded = await AtlasCatalog(entries).load(root);
+    final resolvedCatalog = AtlasCatalog(entries);
+    final fingerprint = resolvedCatalog.fileFingerprint(root);
+    if (fingerprint != null &&
+        fingerprint == _atlasFingerprint &&
+        _atlases.length == entries.length) {
+      return;
+    }
+    final loaded = await resolvedCatalog.load(root);
     if (!mounted ||
         generation != _atlasLoadGeneration ||
         root != widget.projectRoot) {
@@ -165,10 +173,16 @@ class _PreviewViewState extends State<PreviewView> with WidgetsBindingObserver {
     for (final entry in loaded.entries) {
       _atlasRegistry.register(entry.key, entry.value);
     }
+    _atlasFingerprint =
+        loaded.length == entries.length &&
+            fingerprint == resolvedCatalog.fileFingerprint(root)
+        ? fingerprint
+        : null;
     setState(() => _atlases = loaded);
   }
 
   void _releaseAtlases() {
+    _atlasFingerprint = null;
     for (final id in _atlases.keys) {
       _atlasRegistry.unregister(id);
     }
@@ -322,6 +336,7 @@ class _PreviewViewState extends State<PreviewView> with WidgetsBindingObserver {
       );
     }
 
+    final visible = TickerMode.valuesOf(context).enabled;
     final geometry = LevelGeometry.of(widget.document);
     return Focus(
       focusNode: _focus,
@@ -393,6 +408,7 @@ class _PreviewViewState extends State<PreviewView> with WidgetsBindingObserver {
                   frameStats: _frameStats,
                   paused:
                       !widget.running ||
+                      !visible ||
                       (_gameConfig.pauseOnBackground && !_appResumed),
                   onPostTick: runtime.onPostTick == null && !_profiler
                       ? null

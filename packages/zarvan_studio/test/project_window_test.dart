@@ -49,6 +49,51 @@ void main() {
     },
   );
 
+  testWidgets('only the selected document has enabled tickers', (
+    tester,
+  ) async {
+    File('${root.path}/lib/other.dart').writeAsStringSync('void other() {}');
+    await tester.pumpWidget(
+      MaterialApp(
+        builder: studioUiTestBuilder,
+        home: ProjectScreen(
+          project: StudioProject.open(root.path),
+          useLanguageServer: false,
+        ),
+      ),
+    );
+    await tester.tap(find.byKey(const Key('file-lib')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('file-lib/main.dart')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('file-lib/other.dart')));
+    await tester.pump();
+
+    Finder editor(String path) => find.descendant(
+      of: find.byKey(
+        ValueKey('document-focus-lib/$path'),
+        skipOffstage: false,
+      ),
+      matching: find.byType(CodeEditorScreen, skipOffstage: false),
+      skipOffstage: false,
+    );
+    final main = tester.element(editor('main.dart'));
+    final other = tester.element(editor('other.dart'));
+    expect(TickerMode.of(main), isFalse);
+    expect(TickerMode.of(other), isTrue);
+
+    await tester.tap(find.byKey(const Key('project-tab-lib/main.dart')));
+    await tester.pump();
+    expect(tester.element(editor('main.dart')), same(main));
+    expect(TickerMode.of(main), isTrue);
+    expect(TickerMode.of(other), isFalse);
+
+    await tester.tap(find.byKey(const Key('project-tab-explorer')));
+    await tester.pump();
+    expect(TickerMode.of(main), isFalse);
+    expect(TickerMode.of(other), isFalse);
+  });
+
   testWidgets(
     'analyze shows this file\'s findings, and tapping one moves the cursor to its line',
     (tester) async {

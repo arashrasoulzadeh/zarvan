@@ -2696,14 +2696,20 @@ class _ProjectScreenState extends State<ProjectScreen> {
       children: [
         ExcludeFocus(
           excluding: workspaceIndex != 0,
-          child: _documentWorkspace(),
+          child: TickerMode(
+            enabled: workspaceIndex == 0 && !_showEngine,
+            child: _documentWorkspace(),
+          ),
         ),
         workspaceIndex == 1
             ? _projectLandingWorkspace()
             : const SizedBox.expand(),
         ExcludeFocus(
           excluding: workspaceIndex != 2,
-          child: _packagePageStack(packagePage),
+          child: TickerMode(
+            enabled: workspaceIndex == 2 && !_showEngine,
+            child: _packagePageStack(packagePage),
+          ),
         ),
       ],
     );
@@ -2723,7 +2729,10 @@ class _ProjectScreenState extends State<ProjectScreen> {
         for (var index = 0; index < _visitedPackagePages.length; index++)
           ExcludeFocus(
             excluding: index != activeIndex,
-            child: _packagePageContent(_visitedPackagePages[index]),
+            child: TickerMode(
+              enabled: index == activeIndex,
+              child: _packagePageContent(_visitedPackagePages[index]),
+            ),
           ),
       ],
     );
@@ -2784,9 +2793,12 @@ class _ProjectScreenState extends State<ProjectScreen> {
                 ExcludeFocus(
                   key: ValueKey('document-focus-${_documents[index].path}'),
                   excluding: index != (activeIndex < 0 ? 0 : activeIndex),
-                  child: FocusScope(
-                    node: _documents[index].focusScopeNode,
-                    child: _buildDocument(_documents[index]),
+                  child: TickerMode(
+                    enabled: index == (activeIndex < 0 ? 0 : activeIndex),
+                    child: FocusScope(
+                      node: _documents[index].focusScopeNode,
+                      child: _buildDocument(_documents[index]),
+                    ),
                   ),
                 ),
             ],

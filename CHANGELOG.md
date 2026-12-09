@@ -40,6 +40,8 @@
     initialization in `_StructuredFieldDialog`, validated `setFields` against
     merged sibling values, cleared stale field errors on entity change, and
     keyed text rows by entity identity.
+  - **Inactive Studio tabs:** Disable animation tickers in hidden document and
+    package pages and pause embedded previews without discarding editor state.
   - **Preview Fidelity & Extensions:** Registered physics, idle, wave-combat,
     and factory-puzzle components in `PreviewWorld.of`, added
     `PreviewRuntimeSettings.installDefaultPlatformerSystems` opt-out, loaded

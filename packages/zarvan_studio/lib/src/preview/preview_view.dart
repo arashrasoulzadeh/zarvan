@@ -320,6 +320,7 @@ class _PreviewViewState extends State<PreviewView> with WidgetsBindingObserver {
       );
     }
 
+    final visible = TickerMode.of(context);
     final geometry = LevelGeometry.of(widget.document);
     return Focus(
       focusNode: _focus,
@@ -391,6 +392,7 @@ class _PreviewViewState extends State<PreviewView> with WidgetsBindingObserver {
                   frameStats: _frameStats,
                   paused:
                       !widget.running ||
+                      !visible ||
                       (_gameConfig.pauseOnBackground && !_appResumed),
                   onPostTick: runtime.onPostTick == null && !_profiler
                       ? null

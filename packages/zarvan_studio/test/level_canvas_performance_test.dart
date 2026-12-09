@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 import 'package:zarvan_core/zarvan_core.dart';
 import 'package:zarvan_studio/src/level/level_canvas.dart';
 import 'package:zarvan_studio/src/level/level_editor.dart';
+import 'package:zarvan_studio/src/level/level_geometry.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -52,7 +53,29 @@ LevelDocument _bigLevel({required int size}) {
   );
 }
 
+class _CountingEditor extends LevelEditor {
+  _CountingEditor(super.document);
+
+  int geometryReads = 0;
+
+  @override
+  LevelGeometry get geometry {
+    geometryReads++;
+    return super.geometry;
+  }
+}
+
 void main() {
+  test('painting a level parses geometry once regardless of entity count', () {
+    final editor = _CountingEditor(_bigLevel(size: 50));
+    final painter = LevelCanvasPainter(editor: editor, atlases: const {});
+    final recorder = ui.PictureRecorder();
+    painter.paint(Canvas(recorder), const Size(1200, 800));
+    recorder.endRecording().dispose();
+
+    expect(editor.geometryReads, 1);
+  });
+
   test('LevelCanvasPainter.paint on a 500x500 level stays fast enough across '
       'many simulated frames', () {
     final editor = LevelEditor(_bigLevel(size: 500));

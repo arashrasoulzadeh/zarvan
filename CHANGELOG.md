@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Studio canvas reads entity positions directly and reuses tile-layer paints,
+  avoiding repeated geometry parsing and per-tile paint allocation.
+
 - Studio suspends inactive document and package-page tickers and pauses hidden
   embedded previews while retaining the editor state.
 - Studio caches unchanged level-file classifications using file metadata,

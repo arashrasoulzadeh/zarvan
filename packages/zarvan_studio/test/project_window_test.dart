@@ -79,19 +79,19 @@ void main() {
     );
     final main = tester.element(editor('main.dart'));
     final other = tester.element(editor('other.dart'));
-    expect(TickerMode.of(main), isFalse);
-    expect(TickerMode.of(other), isTrue);
+    expect(TickerMode.valuesOf(main).enabled, isFalse);
+    expect(TickerMode.valuesOf(other).enabled, isTrue);
 
     await tester.tap(find.byKey(const Key('project-tab-lib/main.dart')));
     await tester.pump();
     expect(tester.element(editor('main.dart')), same(main));
-    expect(TickerMode.of(main), isTrue);
-    expect(TickerMode.of(other), isFalse);
+    expect(TickerMode.valuesOf(main).enabled, isTrue);
+    expect(TickerMode.valuesOf(other).enabled, isFalse);
 
     await tester.tap(find.byKey(const Key('project-tab-explorer')));
     await tester.pump();
-    expect(TickerMode.of(main), isFalse);
-    expect(TickerMode.of(other), isFalse);
+    expect(TickerMode.valuesOf(main).enabled, isFalse);
+    expect(TickerMode.valuesOf(other).enabled, isFalse);
   });
 
   testWidgets(

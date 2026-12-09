@@ -75,6 +75,7 @@ class _PreviewViewState extends State<PreviewView> with WidgetsBindingObserver {
   int _atlasLoadGeneration = 0;
   final Camera _camera = Camera();
   final FrameStats _frameStats = FrameStats();
+  final ValueNotifier<int> _profilerRevision = ValueNotifier(0);
   late GameConfig _gameConfig;
   String? _configError;
   bool _appResumed = true;
@@ -221,6 +222,7 @@ class _PreviewViewState extends State<PreviewView> with WidgetsBindingObserver {
     _focus.removeListener(_clearHeldActionsWhenUnfocused);
     WidgetsBinding.instance.removeObserver(this);
     _focus.dispose();
+    _profilerRevision.dispose();
     super.dispose();
   }
 
@@ -320,7 +322,7 @@ class _PreviewViewState extends State<PreviewView> with WidgetsBindingObserver {
       );
     }
 
-    final visible = TickerMode.of(context);
+    final visible = TickerMode.valuesOf(context).enabled;
     final geometry = LevelGeometry.of(widget.document);
     return Focus(
       focusNode: _focus,
@@ -398,7 +400,9 @@ class _PreviewViewState extends State<PreviewView> with WidgetsBindingObserver {
                       ? null
                       : (dt, world) {
                           runtime.onPostTick?.call(dt, world);
-                          if (_profiler && mounted) setState(() {});
+                          if (_profiler && mounted) {
+                            _profilerRevision.value++;
+                          }
                         },
                 );
                 final postFx = runtime.postFx;
@@ -423,9 +427,14 @@ class _PreviewViewState extends State<PreviewView> with WidgetsBindingObserver {
                         Positioned(
                           top: 8,
                           right: 8,
-                          child: ProfilerPanel(
-                            profiler: preview.world.profiler!,
-                            frameStats: _frameStats,
+                          // Refresh the overlay without rebuilding the editor
+                          // geometry, controls or engine view on every tick.
+                          child: ValueListenableBuilder<int>(
+                            valueListenable: _profilerRevision,
+                            builder: (context, revision, child) => ProfilerPanel(
+                              profiler: preview.world.profiler!,
+                              frameStats: _frameStats,
+                            ),
                           ),
                         ),
                     ],

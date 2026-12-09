@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Studio suspends inactive document and package-page tickers and pauses hidden
+  embedded previews while retaining the editor state.
+- Studio caches unchanged level-file classifications using file metadata,
+  avoiding repeated JSON reads and decoding during workspace rebuilds.
+
+- Studio preview profiler refreshes only its overlay on simulation ticks,
+  avoiding redundant level geometry, toolbar, and engine view rebuilds.
+
 - Completed the remaining engineering work across `zarvan_studio` (`TODO.md`
   Studio items 1–9):
   - **Engine Workspace, Docs & Localization:** Fixed duplicate widget keys and
@@ -40,8 +48,6 @@
     initialization in `_StructuredFieldDialog`, validated `setFields` against
     merged sibling values, cleared stale field errors on entity change, and
     keyed text rows by entity identity.
-  - **Inactive Studio tabs:** Disable animation tickers in hidden document and
-    package pages and pause embedded previews without discarding editor state.
   - **Preview Fidelity & Extensions:** Registered physics, idle, wave-combat,
     and factory-puzzle components in `PreviewWorld.of`, added
     `PreviewRuntimeSettings.installDefaultPlatformerSystems` opt-out, loaded

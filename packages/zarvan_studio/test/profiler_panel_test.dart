@@ -1,4 +1,5 @@
 import 'package:zarvan_core/zarvan_core.dart';
+import 'package:zarvan_flutter/zarvan_flutter.dart' show EngineView;
 import 'package:zarvan_studio/src/preview/preview_view.dart';
 import 'package:zarvan_studio/src/preview/profiler_panel.dart';
 import 'package:material_ui/material_ui.dart';
@@ -97,6 +98,40 @@ void main() {
       );
     },
   );
+
+  testWidgets('profiler ticks refresh only the overlay, not the engine view', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        builder: studioUiTestBuilder,
+        home: Scaffold(body: PreviewView(document: _level(), running: true)),
+      ),
+    );
+    await tester.pump();
+    final toggle = find.byKey(const Key('profiler-toggle'));
+    await tester.ensureVisible(toggle);
+    await tester.pump();
+    await tester.tap(toggle);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+
+    final engine = tester.widget<EngineView>(find.byType(EngineView));
+    final panel = tester.widget<ProfilerPanel>(find.byType(ProfilerPanel));
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.pump(const Duration(milliseconds: 50));
+
+    expect(tester.widget<EngineView>(find.byType(EngineView)), same(engine));
+    expect(
+      tester.widget<ProfilerPanel>(find.byType(ProfilerPanel)),
+      isNot(same(panel)),
+    );
+
+    await tester.tap(toggle);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(find.byType(ProfilerPanel), findsNothing);
+  });
 
   test('PaintTimer keeps the last paint and smooths the average', () {
     final t = PaintTimer();

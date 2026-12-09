@@ -7,7 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 import 'package:zarvan_core/schemas.dart' show ComponentSchema;
 import 'package:yaml/yaml.dart';
-import 'package:zarvan_core/zarvan_core.dart' show GraphType, Level;
+import 'package:zarvan_core/zarvan_core.dart' show GraphType;
 import 'package:zarvan_studio/studio_ui.dart';
 
 import '../animation/clip_editor_screen.dart';
@@ -28,6 +28,7 @@ import 'document_recovery.dart';
 import 'git_panel.dart';
 import 'git_status.dart';
 import 'image_view.dart';
+import 'level_file_classifier.dart';
 import 'project_explorer.dart';
 import 'project_problems.dart';
 import 'project_search.dart';
@@ -209,6 +210,7 @@ class _ProjectScreenState extends State<ProjectScreen> {
   /// Folders the designer has expanded. Empty at start, so the tree opens closed.
   final Set<String> _expanded = {};
   List<ProjectEntry>? _projectTree;
+  final _levelFiles = LevelFileClassifier();
   Future<AssetIndex>? _assetIndexFuture;
   int _projectExplorerRefreshKey = 0;
   int _projectManifestRevision = 0;
@@ -257,6 +259,7 @@ class _ProjectScreenState extends State<ProjectScreen> {
       _showEngine = false;
       _expanded.clear();
       _projectTree = null;
+      _levelFiles.clear();
       _assetIndexFuture = null;
       _projectPackages = null;
       _projectManifestDiskStamp = _projectFileStamp(
@@ -3421,14 +3424,7 @@ class _ProjectScreenState extends State<ProjectScreen> {
     return Center(child: Text(StudioStrings.t('project.fileGone')));
   }
 
-  /// True when [path] is engine LevelDocument JSON (has an `entities` list).
-  static bool _looksLikeEngineLevel(String path) {
-    try {
-      return Level.looksLikeDocument(jsonDecode(File(path).readAsStringSync()));
-    } on Object {
-      return false;
-    }
-  }
+  bool _looksLikeEngineLevel(String path) => _levelFiles.isLevel(path);
 
   IconData _iconFor(String name) {
     if (name.endsWith('.dart')) return Icons.code;

@@ -27,6 +27,7 @@ import '../playtest/play_test.dart';
 import '../plugins/studio_plugins.dart';
 import '../project/project_problems.dart' show fieldNamedByLevelIssue;
 import '../project/studio_project.dart';
+import '../project/studio_file_poller.dart';
 import '../project/studio_diagnostics.dart';
 import '../preview/preview_view.dart';
 import 'editor_shortcuts.dart';
@@ -178,7 +179,7 @@ class _LevelScreenState extends State<LevelScreen> {
   LockInfo? _lockedBy;
   bool _holdsLock = false;
 
-  Timer? _watch;
+  StudioFilePoller? _watch;
 
   /// Size and modification time of the file as this editor last read or wrote it.
   String? _diskStamp;
@@ -290,7 +291,7 @@ class _LevelScreenState extends State<LevelScreen> {
     }
     final watch = widget.watchInterval;
     if (watch != null && _editor != null) {
-      _watch = Timer.periodic(watch, (_) => _checkDisk());
+      _watch = StudioFilePoller(watch, _checkDisk);
     }
   }
 
@@ -577,7 +578,7 @@ class _LevelScreenState extends State<LevelScreen> {
   void dispose() {
     _assetIndexRequest++;
     _autosave?.cancel();
-    _watch?.cancel();
+    _watch?.dispose();
     _playTestOutputSubscription?.cancel();
     _gameLauncher.stop();
     if (!(widget.shouldSaveRecoveryOnDispose?.call() ?? true)) {

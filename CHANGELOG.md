@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Studio reduces external-file polling in inactive windows and checks immediately
+  on resume, without changing autosave or conflict resolution.
+
 - Studio reuses unchanged preview textures on restart and shares concurrent
   project asset scans, while explicit refreshes and failed reads remain retryable.
 

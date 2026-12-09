@@ -36,6 +36,7 @@ import 'project_search.dart';
 import 'project_tree.dart';
 import 'pub_get.dart';
 import 'studio_project.dart';
+import 'studio_file_poller.dart';
 import 'studio_terminal.dart';
 import 'studio_tool_paths.dart';
 
@@ -232,7 +233,7 @@ class _ProjectScreenState extends State<ProjectScreen> {
   bool _terminalOpen = false;
   bool _confirmingExit = false;
   bool _confirmingPackagePageExit = false;
-  Timer? _openFileWatcher;
+  StudioFilePoller? _openFileWatcher;
   Timer? _searchDebounce;
   int _diagnosticFocusRequest = 0;
   int _searchGeneration = 0;
@@ -281,7 +282,7 @@ class _ProjectScreenState extends State<ProjectScreen> {
   void dispose() {
     _searchController.dispose();
     _packagePageSearchController.dispose();
-    _openFileWatcher?.cancel();
+    _openFileWatcher?.dispose();
     _searchDebounce?.cancel();
     _searchGeneration++;
     for (final request in _packagePageSaveRequests.values) {
@@ -1144,9 +1145,9 @@ class _ProjectScreenState extends State<ProjectScreen> {
     final levels = _engineLevelPaths;
     _selectedExplorerLevel = levels.isEmpty ? null : levels.first;
     _refreshGit();
-    _openFileWatcher = Timer.periodic(
+    _openFileWatcher = StudioFilePoller(
       const Duration(seconds: 2),
-      (_) => _checkOpenFiles(),
+      _checkOpenFiles,
     );
   }
 

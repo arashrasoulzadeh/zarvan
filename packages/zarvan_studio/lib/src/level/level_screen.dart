@@ -1,6 +1,5 @@
 import 'dart:convert';
 import 'dart:io';
-import 'dart:isolate';
 import 'dart:math' as math;
 
 import 'package:zarvan_core/zarvan_core.dart';
@@ -19,6 +18,7 @@ import '../diff/level_diff_view.dart';
 import '../inspector/inspector_panel.dart';
 import '../assets/asset_browser.dart';
 import '../assets/asset_index.dart';
+import '../assets/project_asset_scans.dart';
 import '../assets/brush_panel.dart';
 import '../assets/project_stores.dart';
 import '../palette/entity_palette.dart';
@@ -365,14 +365,14 @@ class _LevelScreenState extends State<LevelScreen> {
     return editor;
   }
 
-  Future<void> _loadAssetIndex(String projectRoot) async {
+  Future<void> _loadAssetIndex(String projectRoot, {bool fresh = false}) async {
     final request = ++_assetIndexRequest;
     setState(() {
       _assetIndexLoading = true;
       _assetIndexError = null;
     });
     try {
-      final index = await _scanProjectAssets(projectRoot);
+      final index = await projectAssetScans.scan(projectRoot, fresh: fresh);
       if (!mounted || request != _assetIndexRequest) return;
       setState(() {
         _assets = index;
@@ -722,7 +722,7 @@ class _LevelScreenState extends State<LevelScreen> {
                         onPressed: _assetIndexLoading
                             ? null
                             : () => unawaited(
-                                _loadAssetIndex(widget.projectRoot!),
+                                _loadAssetIndex(widget.projectRoot!, fresh: true),
                               ),
                         icon: _assetIndexLoading ? Icons.sync : Icons.refresh,
                       ),
@@ -2124,9 +2124,6 @@ class _LevelScreenState extends State<LevelScreen> {
     return Size(width + 64, height + 64);
   }
 }
-
-Future<AssetIndex> _scanProjectAssets(String projectRoot) =>
-    Isolate.run(() => AssetIndex.scan(projectRoot));
 
 class _AssetTray extends StatefulWidget {
   const _AssetTray({

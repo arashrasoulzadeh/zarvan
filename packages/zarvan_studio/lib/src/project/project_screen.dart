@@ -13,6 +13,7 @@ import 'package:zarvan_studio/studio_ui.dart';
 import '../animation/clip_editor_screen.dart';
 import '../assets/asset_browser.dart';
 import '../assets/asset_index.dart';
+import '../assets/project_asset_scans.dart';
 import '../assets/atlas_view.dart';
 import '../code/code_editor_screen.dart';
 import '../graph/graph_canvas_screen.dart';
@@ -2978,7 +2979,7 @@ class _ProjectScreenState extends State<ProjectScreen> {
 
   Future<AssetIndex> _readProjectAssetIndex() {
     final root = widget.project.root;
-    return _scanProjectAssets(root);
+    return projectAssetScans.scan(root);
   }
 
   Widget _documentTabs() => SizedBox(
@@ -3436,9 +3437,6 @@ class _ProjectScreenState extends State<ProjectScreen> {
     return Icons.insert_drive_file_outlined;
   }
 }
-
-Future<AssetIndex> _scanProjectAssets(String root) =>
-    Isolate.run(() => AssetIndex.scan(root));
 
 Future<ProjectAudit> _scanProjectAudit(
   String root,

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Studio reuses unchanged preview textures on restart and shares concurrent
+  project asset scans, while explicit refreshes and failed reads remain retryable.
+
 - Studio canvas reads entity positions directly and reuses tile-layer paints,
   avoiding repeated geometry parsing and per-tile paint allocation.
 

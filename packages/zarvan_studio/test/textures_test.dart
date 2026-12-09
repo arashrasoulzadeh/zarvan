@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:zarvan_core/zarvan_core.dart';
+import 'package:zarvan_flutter/zarvan_flutter.dart' show EngineView;
 import 'package:zarvan_studio/src/preview/preview_view.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -78,18 +79,20 @@ void main() {
       '{"atlases": {"tiles": {"image": "assets/sheet.png", "manifest": "assets/sheet.json"}}}',
     );
 
-    await tester.pumpWidget(
+    final document = _level();
+    Future<void> show(bool running) => tester.pumpWidget(
       MaterialApp(
         builder: studioUiTestBuilder,
         home: Scaffold(
           body: PreviewView(
-            document: _level(),
-            running: true,
+            document: document,
+            running: running,
             projectRoot: dir.path,
           ),
         ),
       ),
     );
+    await show(true);
     for (var attempt = 0; attempt < 20; attempt++) {
       await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 100)),
@@ -102,5 +105,17 @@ void main() {
     final switcher = tester.widget<Switch>(find.byKey(const Key('textures')));
     expect(switcher.onChanged, isNotNull);
     expect(switcher.value, isTrue);
+
+    final registry = tester
+        .widget<EngineView>(find.byType(EngineView))
+        .atlasRegistry;
+    final atlas = registry.resolve('tiles');
+    await show(false);
+    await show(true);
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 100)),
+    );
+    await tester.pump();
+    expect(registry.resolve('tiles'), same(atlas));
   });
 }

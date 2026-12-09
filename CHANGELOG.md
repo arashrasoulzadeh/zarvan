@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Studio caches unchanged level-file classifications using file metadata,
+  avoiding repeated JSON reads and decoding during workspace rebuilds.
+
 - Completed the remaining engineering work across `zarvan_studio` (`TODO.md`
   Studio items 1–9):
   - **Engine Workspace, Docs & Localization:** Fixed duplicate widget keys and

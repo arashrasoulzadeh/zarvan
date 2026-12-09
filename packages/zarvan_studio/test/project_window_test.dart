@@ -52,6 +52,9 @@ void main() {
   testWidgets('only the selected document has enabled tickers', (
     tester,
   ) async {
+    tester.view.physicalSize = const Size(1400, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     File('${root.path}/lib/other.dart').writeAsStringSync('void other() {}');
     await tester.pumpWidget(
       MaterialApp(
@@ -66,7 +69,10 @@ void main() {
     await tester.pump();
     await tester.tap(find.byKey(const Key('file-lib/main.dart')));
     await tester.pump();
-    await tester.tap(find.byKey(const Key('file-lib/other.dart')));
+    final otherFile = find.byKey(const Key('file-lib/other.dart'));
+    await tester.ensureVisible(otherFile);
+    await tester.pump();
+    await tester.tap(otherFile);
     await tester.pump();
 
     Finder editor(String path) => find.descendant(

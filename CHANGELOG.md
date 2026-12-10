@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Remote asset pack clients retain only in-flight chunk requests and expose
+  explicit archive release while preserving verified cached chunks.
+
 - Added `make build` and `make run` shortcuts for local Studio development.
 
 - Studio reduces external-file polling in inactive windows and checks immediately

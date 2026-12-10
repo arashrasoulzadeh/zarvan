@@ -71,10 +71,17 @@ class ZarvanRemotePackClient {
     try {
       return await pending;
     } on Object {
-      _archives.remove(packId);
+      if (identical(_archives[packId], pending)) {
+        _archives.remove(packId);
+      }
       rethrow;
     }
   }
+
+  /// Drops the retained archive for [packId], without deleting verified chunks
+  /// from the configured cache. Existing archive references remain usable.
+  /// An in-flight load is not aborted; later requests may open a new archive.
+  void releasePack(String packId) => _archives.remove(packId);
 
   Future<ZarvanAssetArchive> _loadPack(String packId) async {
     final descriptor = manifest.packs[packId];
@@ -157,9 +164,12 @@ class ZarvanRemotePackClient {
     );
     try {
       return await pending;
-    } on Object {
-      _chunksByHash.remove(chunk.sha256);
-      rethrow;
+    } finally {
+      // Coalesce only active reads. The configured cache owns completed chunks;
+      // retaining their futures here would also retain their byte buffers.
+      if (identical(_chunksByHash[chunk.sha256], pending)) {
+        _chunksByHash.remove(chunk.sha256);
+      }
     }
   }
 

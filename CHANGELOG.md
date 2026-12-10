@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added `make build` and `make run` shortcuts for local Studio development.
+
 - Studio reduces external-file polling in inactive windows and checks immediately
   on resume, without changing autosave or conflict resolution.
 

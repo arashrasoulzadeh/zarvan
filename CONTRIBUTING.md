@@ -31,6 +31,18 @@ Local overrides do not validate external Git dependency resolution.
 
 Inspect each manifest before testing a generated game against a particular ref. Internal Git dependencies and the generated project's engine ref must agree.
 
+With GNU Make and Flutter on your `PATH`, build or launch Studio from the
+repository root:
+
+```sh
+make build  # Build Studio in release mode.
+make run    # Launch Studio in debug mode with hot reload.
+```
+
+The Makefile selects your desktop platform automatically. Set `STUDIO_PLATFORM`
+to `macos`, `linux`, or `windows` to select it explicitly, and run on the
+matching host. Set `FLUTTER` to use a specific Flutter executable.
+
 ## Validation
 
 Run these from the repository root for the packages affected by a change,

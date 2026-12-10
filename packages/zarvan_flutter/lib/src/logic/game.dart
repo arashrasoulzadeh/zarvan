@@ -759,6 +759,7 @@ class _GameRunnerState extends State<GameRunner> with WidgetsBindingObserver {
         progress.report(0.21, 'Opening scene assets');
         final sceneBundle = await packedAssets.forScene(
           scene.assetPackSceneId,
+          cancellation: cancellation,
           onProgress: (label) => progress.report(0.22, label),
         );
         cancellation.throwIfCancelled();
@@ -766,6 +767,7 @@ class _GameRunnerState extends State<GameRunner> with WidgetsBindingObserver {
         if (widget.game.preloadAllZarvanAssetPacks) {
           progress.report(0.22, 'Preloading all Zarvan asset packs');
           final stats = await sceneBundle.preloadAll(
+            cancellation: cancellation,
             onProgress: (completed, total, packId) {
               final fraction = total == 0 ? 1.0 : completed / total;
               progress.report(

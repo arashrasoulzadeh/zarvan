@@ -31,6 +31,13 @@ Scene packs open while entering their scene. Group packs open only when a scene
 requests an asset assigned to that group. This keeps large collections of atlas
 pages lazy instead of loading every page when the category browser starts.
 The Flutter runtime keeps the four most recently used group archives in memory.
+Local pack views share the same retention policy, including explicit preload-all.
+Failed archive opens are retryable. `ZarvanPackAssetBundle.releasePack(packId)`
+removes a compressed archive from that shared cache; existing consumers can
+reopen it if needed. This does not dispose decoded images or other cached
+assets. Local scene preparation and preload-all accept a `GameLoadingCancellation`
+and stop cooperatively between reads; they do not abort shared reads already
+in progress.
 
 ## Prepare remote packs before a scene switch
 

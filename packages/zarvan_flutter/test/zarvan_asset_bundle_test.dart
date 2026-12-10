@@ -110,17 +110,75 @@ void main() {
     final bundle = await root!.forScene('room');
 
     final stats = await bundle.preloadAll();
+    final otherView = await root.forScene('room');
 
     expect(stats.packCount, packs.length);
     expect(stats.byteLength, greaterThan(0));
     for (var i = 0; i < 6; i++) {
       expect(source.loads, contains('assets/packs/groups/g$i.zarvanasset'));
-      expect((await bundle.load('assets/g$i.json')).getUint8(0), i);
+      expect((await otherView.load('assets/g$i.json')).getUint8(0), i);
     }
     expect(
       source.loads.where((path) => path.endsWith('.zarvanasset')).length,
       packs.length,
     );
+  });
+
+  test('local pack loads retry after failure and explicit release', () async {
+    const shared = 'assets/packs/shared.zarvanasset';
+    const room = 'assets/packs/room.zarvanasset';
+    const asset = 'assets/room.json';
+    final source = _Bundle({
+      'assets/packs/catalog.json': utf8.encode(
+        jsonEncode({
+          'version': 1,
+          'packs': {'shared': shared, 'scene:room': room},
+          'assets': {asset: 'scene:room'},
+        }),
+      ),
+      shared: ZarvanAssetArchive.encode({}),
+    });
+    final root = (await ZarvanPackAssetBundle.tryLoad(source))!;
+    await expectLater(root.forScene('room'), throwsA(isA<FlutterError>()));
+    source.files[room] = ZarvanAssetArchive.encode({asset: [7]});
+    final scene = await root.forScene('room');
+    expect((await scene.load(asset)).getUint8(0), 7);
+    root.releasePack('scene:room');
+    expect((await scene.load(asset)).getUint8(0), 7);
+    expect(source.loads.where((path) => path == shared).length, 1);
+    expect(source.loads.where((path) => path == room).length, 3);
+  });
+
+  test('cancelled scene preparation stops before the next pack', () async {
+    const shared = 'assets/packs/shared.zarvanasset';
+    const room = 'assets/packs/room.zarvanasset';
+    final source = _Bundle({
+      'assets/packs/catalog.json': utf8.encode(
+        jsonEncode({
+          'version': 1,
+          'packs': {'shared': shared, 'scene:room': room},
+          'assets': {},
+        }),
+      ),
+      shared: ZarvanAssetArchive.encode({}),
+      room: ZarvanAssetArchive.encode({}),
+    });
+    final root = (await ZarvanPackAssetBundle.tryLoad(source))!;
+    final cancellation = GameLoadingCancellation();
+    await expectLater(
+      root.forScene(
+        'room',
+        cancellation: cancellation,
+        onProgress: (label) {
+          if (label == 'Loaded shared asset pack') cancellation.cancel();
+        },
+      ),
+      throwsA(isA<GameLoadingCancelledException>()),
+    );
+    expect(source.loads, isNot(contains(room)));
+    await root.forScene('room');
+    expect(source.loads.where((path) => path == shared).length, 1);
+    expect(source.loads, contains(room));
   });
 
   test('returns null when an old project has no pack catalog', () async {

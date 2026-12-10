@@ -222,6 +222,25 @@ groups:
         orderedEquals(List<int>.filled(500, 66)),
       );
       expect(fetchCount, chunks.length);
+      expect(await client.loadPack('shared'), same(loaded));
+
+      client.releasePack('shared');
+      final reopened = await client.loadPack('shared');
+      expect(reopened, isNot(same(loaded)));
+      expect(reopened.read('assets/remote.txt'), loaded.read('assets/remote.txt'));
+      expect(fetchCount, chunks.length, reason: 'verified chunks stay cached');
+
+      client.releasePack('shared');
+      for (final chunk in chunks) {
+        await cache.remove(chunk.sha256);
+      }
+      final previousFetches = fetchCount;
+      await client.loadPack('shared');
+      expect(
+        fetchCount,
+        greaterThan(previousFetches),
+        reason: 'completed chunk futures must not bypass cache eviction',
+      );
 
       final offlineClient = ZarvanRemotePackClient(
         manifest: manifest,

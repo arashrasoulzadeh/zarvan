@@ -224,7 +224,13 @@ launches. `SharedPreferencesZarvanAssetPackCache` works across Flutter targets;
 and web games can supply an IndexedDB-backed implementation. The default
 in-memory cache is web-safe but lasts only for the current process. Chunk cache keys are
 content hashes, so publishing an updated manifest reuses unchanged chunks and
-downloads only changed ones. Bad cached or downloaded chunks are discarded;
+downloads only changed ones. The remote pack client coalesces in-flight chunk
+reads without retaining completed chunk futures. Call
+`ZarvanRemotePackClient.releasePack(packId)` on a client you own to drop its
+retained archive while preserving the configured chunk cache. Existing archive
+references remain valid, and an in-flight download is not canceled by release.
+The cache implementation still determines how long verified chunks stay in
+memory or on disk. Bad cached or downloaded chunks are discarded;
 the complete pack hash and then each selected entry's hash are verified before
 use. If a new manifest cannot be fetched, `fallbackManifestJson` can hold the
 last known good manifest so already cached packs remain usable offline.

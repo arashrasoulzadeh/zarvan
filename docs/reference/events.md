@@ -99,6 +99,23 @@ Not world events: `QuizSession.events` is a stream, so an app can record what ha
 | `HintUsed` | `question` | `QuizSession` |
 | `ContinueOffered` / `ContinueResolved` | — | endless mode |
 
+## zarvan_gameplay — factory puzzle
+
+| Event | Fields | Emitted by |
+|---|---|---|
+| `FactorySwitchFlippedEvent` | `switchEntity`, `routeIndex`, `destinationNodeId` | `flipFactoryRouteSwitch` (accepted route change) |
+| `FactoryPartDeliveredEvent` | `partEntity`, `stationEntity`, `partKind` | `FactoryPartRoutingSystem` (ingredient accepted) |
+| `FactoryPartSpawnedEvent` | `partEntity`, `partKind` | `FactoryPartSpawnerSystem` |
+| `FactoryPartMisroutedEvent` | `partEntity`, `stationEntity`, `partKind` | `FactoryPartRoutingSystem` (ingredient not accepted) |
+| `FactoryPartRejectedEvent` | `partEntity`, `partKind` | `FactoryPartRoutingSystem` (reject chute) |
+| `FactoryBotAssembledEvent` | `stationEntity`, `robotKind`, `scrap`, `combo` | `RobotAssemblySystem` (recipe completed) |
+| `FactoryWaveEndedEvent` | `cleared`, `botsAssembled`, `efficiency`, `scrap` | `RobotAssemblySystem` and wave failure handling |
+| `FactoryGlitchSpawnedEvent` | `entity`, `kind`, `durationSeconds` | `FactoryGlitchSystem` (fault placed) |
+| `FactoryGlitchResolvedEvent` | `entity`, `kind` | `resolveFactoryGlitch` (fault repaired) |
+| `FactoryGlitchExpiredEvent` | `entity`, `kind` | `FactoryGlitchSystem` (timer expired) |
+| `FactorySurgeEvent` | `started`, `speedMultiplier` | `FactorySurgeSystem` (start or end) |
+| `FactoryUpgradePurchasedEvent` | `kind`, `level`, `scrapCost` | `purchaseFactoryUpgrade` (purchase accepted) |
+
 ## zarvan_tools
 
 | Type | Fields | Notes |

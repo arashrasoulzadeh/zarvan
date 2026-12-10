@@ -5,6 +5,7 @@ import 'package:zarvan_core/assets_runtime.dart';
 
 import 'asset_worker.dart';
 import 'loading_controller.dart';
+import 'loading_pipeline.dart';
 
 /// Reads assets from indexed ZARVAN packs and falls back to the app bundle.
 /// A project without the catalog keeps its legacy loose-asset behavior.
@@ -13,7 +14,7 @@ class ZarvanPackAssetBundle extends CachingAssetBundle {
     this.baseBundle,
     this._packs,
     this._assetPackIds,
-    this._archives,
+    this._cache,
     this._scenePackId,
     this._worker,
     this._loadingController,
@@ -24,11 +25,11 @@ class ZarvanPackAssetBundle extends CachingAssetBundle {
   final AssetBundle baseBundle;
   final Map<String, String> _packs;
   final Map<String, String> _assetPackIds;
-  final Map<String, Future<ZarvanAssetArchive>> _archives;
+  final _LocalPackCache _cache;
+  Map<String, Future<ZarvanAssetArchive>> get _archives => _cache.archives;
   final String? _scenePackId;
   final ZarvanAssetWorker _worker;
   final LoadingController? _loadingController;
-  bool _retainAllPacks = false;
 
   /// Returns null only when the catalog is absent, preserving old projects.
   static Future<ZarvanPackAssetBundle?> tryLoad(
@@ -69,7 +70,7 @@ class ZarvanPackAssetBundle extends CachingAssetBundle {
       baseBundle,
       Map.unmodifiable(packs),
       Map.unmodifiable(assets),
-      {},
+      _LocalPackCache(),
       null,
       worker ?? createPlatformZarvanAssetWorker(),
       loadingController,
@@ -77,27 +78,39 @@ class ZarvanPackAssetBundle extends CachingAssetBundle {
   }
 
   /// Creates a scene-scoped bundle while sharing already opened packs.
+  /// Cancellation is cooperative between pack reads; a shared in-flight read
+  /// may finish for other consumers.
   Future<ZarvanPackAssetBundle> forScene(
     String? sceneId, {
     void Function(String label)? onProgress,
+    GameLoadingCancellation? cancellation,
   }) async {
+    cancellation?.throwIfCancelled();
     final packId = sceneId == null ? null : 'scene:$sceneId';
     if (packId != null && !_packs.containsKey(packId)) {
       throw StateError(
         'No ZARVAN asset pack is configured for scene "$sceneId".',
       );
     }
-    onProgress?.call('Opening shared asset pack');
-    await _loadPack('shared', onProgress: onProgress);
+    void report(String label) {
+      if (cancellation?.isCancelled != true) onProgress?.call(label);
+    }
+
+    report('Opening shared asset pack');
+    cancellation?.throwIfCancelled();
+    await _loadPack('shared', onProgress: report);
+    cancellation?.throwIfCancelled();
     if (packId != null) {
-      onProgress?.call('Opening scene asset pack');
-      await _loadPack(packId, onProgress: onProgress);
+      report('Opening scene asset pack');
+      cancellation?.throwIfCancelled();
+      await _loadPack(packId, onProgress: report);
+      cancellation?.throwIfCancelled();
     }
     return ZarvanPackAssetBundle._(
       baseBundle,
       _packs,
       _assetPackIds,
-      _archives,
+      _cache,
       packId,
       _worker,
       _loadingController,
@@ -105,23 +118,40 @@ class ZarvanPackAssetBundle extends CachingAssetBundle {
   }
 
   /// Opens every pack in the catalog and keeps its compressed archive bytes
-  /// resident for the lifetime of this bundle. Entry payloads remain
+  /// resident across views sharing this cache, unless explicitly released.
+  /// Entry payloads remain
   /// compressed until [load] requests them. Returns the packed byte count so
   /// games can report the memory commitment during startup.
   Future<({int packCount, int byteLength})> preloadAll({
     void Function(int completed, int total, String packId)? onProgress,
+    GameLoadingCancellation? cancellation,
   }) async {
-    _retainAllPacks = true;
-    final ids = _packs.keys.toList()..sort();
-    var byteLength = 0;
-    for (var index = 0; index < ids.length; index++) {
-      final id = ids[index];
-      final archive = await _loadPack(id);
-      byteLength += archive.byteLength;
-      onProgress?.call(index + 1, ids.length, id);
+    cancellation?.throwIfCancelled();
+    _cache.activePreloads++;
+    try {
+      final ids = _packs.keys.toList()..sort();
+      var byteLength = 0;
+      for (var index = 0; index < ids.length; index++) {
+        cancellation?.throwIfCancelled();
+        final id = ids[index];
+        final archive = await _loadPack(id);
+        cancellation?.throwIfCancelled();
+        byteLength += archive.byteLength;
+        onProgress?.call(index + 1, ids.length, id);
+      }
+      cancellation?.throwIfCancelled();
+      _cache.retainAllPacks = true;
+      return (packCount: ids.length, byteLength: byteLength);
+    } finally {
+      _cache.activePreloads--;
+      _trimLazyPacks();
     }
-    return (packCount: ids.length, byteLength: byteLength);
   }
+
+  /// Drops a retained compressed archive from the shared cache. Existing
+  /// consumers remain valid, and a later read reopens the pack. This does not
+  /// evict decoded textures or strings, or abort an in-flight read.
+  void releasePack(String packId) => _archives.remove(packId);
 
   @override
   Future<ByteData> load(String key) async {
@@ -151,7 +181,7 @@ class ZarvanPackAssetBundle extends CachingAssetBundle {
   Future<ZarvanAssetArchive> _loadPack(
     String id, {
     void Function(String label)? onProgress,
-  }) {
+  }) async {
     final cached = _archives.remove(id);
     if (cached != null) {
       _archives[id] = cached;
@@ -171,11 +201,18 @@ class ZarvanPackAssetBundle extends CachingAssetBundle {
     }();
     _archives[id] = future;
     _trimLazyPacks();
-    return future;
+    try {
+      return await future;
+    } on Object {
+      if (identical(_archives[id], future)) {
+        _archives.remove(id);
+      }
+      rethrow;
+    }
   }
 
   void _trimLazyPacks() {
-    if (_retainAllPacks) return;
+    if (_cache.retainAllPacks || _cache.activePreloads > 0) return;
     final lazyIds = _archives.keys
         .where((id) => id.startsWith('group:'))
         .toList();
@@ -183,6 +220,12 @@ class ZarvanPackAssetBundle extends CachingAssetBundle {
       _archives.remove(lazyIds.removeAt(0));
     }
   }
+}
+
+class _LocalPackCache {
+  final archives = <String, Future<ZarvanAssetArchive>>{};
+  bool retainAllPacks = false;
+  int activePreloads = 0;
 }
 
 Uint8List _bytesOf(ByteData data) =>

@@ -58,6 +58,68 @@ flutter test benchmark --reporter expanded
     and scene composition. Report p95 as well as average when a change is
     user-visible.
 
+## Studio desktop CPU and memory
+
+The Studio canvas test is a regression guard for CPU paint work, not a
+measurement of application CPU, GPU frame time or temperature. Run it from
+the Studio package:
+
+```sh
+cd packages/zarvan_studio
+flutter pub get
+flutter test test/level_canvas_performance_test.dart --reporter expanded
+```
+
+For a real macOS comparison, use the same Mac, Flutter SDK, project copy,
+window size, power mode and display configuration for both revisions. Launch
+Studio with `flutter run -d macos --profile` and let the scene settle for at
+least 30 seconds. Close unrelated builds and record whether a Dart language
+server or game subprocess is running. Do not compare a debug run with a
+profile run.
+
+Find the Studio process with `pgrep -fl zarvan_studio` (or Activity Monitor).
+Record its PID and any relevant Dart language server, game, or build-process
+PIDs separately. In another terminal, substitute the actual PID below and
+capture a 60-second series without installing additional tools:
+
+```sh
+pid=12345
+{
+  printf '%s\n' 'utc,pid,cpu_percent,rss_kib,cpu_time'
+  for i in $(seq 1 12); do
+    printf '%s,' "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+    LC_ALL=C ps -p "$pid" -o pid=,pcpu=,rss=,time= | awk '
+      NF == 4 {printf "%s,%s,%s,%s\n", $1,$2,$3,$4; found=1}
+      END {if (!found) exit 1}' || break
+    sleep 5
+  done
+} > studio-idle.csv
+```
+
+Repeat with separate output filenames and the relevant process IDs for each
+scenario:
+
+| Scenario | Hold constant |
+| --- | --- |
+| Home or idle editor | No project edits or builds |
+| Large level, visible preview | Same scene and camera; preview running |
+| Hidden preview | Same scene; switch to another document |
+| Inactive window | Same documents; focus another application |
+| Preview restart | Same atlas files and restart sequence |
+
+Repeat each scenario at least three times per revision. Compare median and
+peak sampled CPU percentage and RSS, and the change in cumulative CPU time.
+RSS is resident memory, not unique memory or GPU allocation; do not sum it
+across processes as if it were unique memory. The `ps` CPU percentage is an
+OS-reported smoothed value (100% corresponds to one logical CPU on macOS),
+not an instantaneous utilization measurement. Use cumulative CPU-time
+deltas for an interval estimate. A missing process makes the final CSV row
+incomplete; discard that row and repeat the run if the process exited early.
+Use Activity Monitor or Instruments for system-wide CPU, memory, energy and
+thermal analysis. Record the Mac model, OS, SDK, commit, scenario and
+measurement method with every result. CI timings alone cannot establish
+reduced Mac heating or sustained 60 FPS.
+
 ## More measurements
 
 - [Rendering pipeline](concepts/rendering.md)

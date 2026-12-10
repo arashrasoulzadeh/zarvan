@@ -205,7 +205,10 @@ class RoomScene extends Scene {
       // Load the previously stored manifest string here for offline startup.
       fallbackManifestJson: cachedManifestJson,
     );
-    return _remote!.forScene(assetPackSceneId);
+    return _remote!.forScene(
+      assetPackSceneId,
+      cancellation: loadingCancellation,
+    );
   }
 }
 ```
@@ -244,6 +247,13 @@ report progress and finish the task explicitly. Native Flutter targets use a
 Dart isolate for archive verification and entry decompression. The worker
 interface is platform-neutral; Web Worker support is a follow-up, and web
 currently runs this work inline.
+
+Remote `forScene` accepts a cancellation token and a completed-pack progress
+callback. Concurrent scene preparations track their own progress, including
+already-cached archives. Cancellation is cooperative between pack reads and
+does not interrupt HTTP requests shared with other consumers. Call
+`ZarvanRemoteAssetBundle.releasePack(packId)` to drop its retained compressed
+archive without deleting verified chunks or decoded assets.
 
 The manifest is fetched again when a remote bundle is created. Applications
 choose when to recreate it (for example at launch or after a user-requested

@@ -127,27 +127,36 @@ class ZarvanRemoteAssetBundle extends CachingAssetBundle {
   }
 
   /// Creates a scene-scoped view, sharing the HTTP client and verified chunks.
-  Future<ZarvanRemoteAssetBundle> forScene(String? sceneId) async {
+  /// Cancellation stops this preparation between packs, not shared HTTP reads.
+  /// Progress reports completed packs, including archives already in memory.
+  Future<ZarvanRemoteAssetBundle> forScene(
+    String? sceneId, {
+    GameLoadingCancellation? cancellation,
+    void Function(int completed, int total, String packId)? onProgress,
+  }) async {
+    cancellation?.throwIfCancelled();
     final packId = sceneId == null ? null : 'scene:$sceneId';
     if (packId != null && !manifest.packs.containsKey(packId)) {
       throw StateError(
         'No remote asset pack is configured for scene "$sceneId".',
       );
     }
-    final loadPacks = () async {
-      await _packClient.loadPack('shared');
-      if (packId != null) await _packClient.loadPack(packId);
-    };
-    final tracker = loadingController;
-    if (tracker == null) {
-      await loadPacks();
-    } else {
-      final task = tracker.begin('Loading scene assets');
-      remoteLoadingState.begin(task, ['shared', if (packId != null) packId]);
-      try {
-        await loadPacks();
-      } finally {
-        remoteLoadingState.end();
+    final ids = ['shared', if (packId != null) packId];
+    final task = loadingController?.begin('Loading scene assets');
+    if (task != null) remoteLoadingState.begin(task, ids);
+    try {
+      for (var index = 0; index < ids.length; index++) {
+        cancellation?.throwIfCancelled();
+        final id = ids[index];
+        await _packClient.loadPack(id);
+        cancellation?.throwIfCancelled();
+        if (task != null) remoteLoadingState.complete(task, id);
+        onProgress?.call(index + 1, ids.length, id);
+      }
+      cancellation?.throwIfCancelled();
+    } finally {
+      if (task != null) {
+        remoteLoadingState.end(task);
         task.finish();
       }
     }
@@ -193,6 +202,7 @@ class ZarvanRemoteAssetBundle extends CachingAssetBundle {
         for (var index = 0; index < ids.length; index++) {
           context.cancellation.throwIfCancelled();
           await _packClient.loadPack(ids[index]);
+          context.cancellation.throwIfCancelled();
           progress.report((index + 1) / ids.length);
         }
         context.cancellation.throwIfCancelled();
@@ -220,6 +230,11 @@ class ZarvanRemoteAssetBundle extends CachingAssetBundle {
     return tracker == null ? load() : tracker.track('Loading asset', load);
   }
 
+  /// Drops the retained archive without deleting verified cached chunks.
+  /// Existing views can reopen it on demand. Does not abort active requests
+  /// or dispose decoded assets.
+  void releasePack(String packId) => _packClient.releasePack(packId);
+
   /// Closes the HTTP client created by [fromUri]. Injected clients remain owned
   /// by their caller. Call this after the game and its scoped views are done.
   void close() {
@@ -240,32 +255,43 @@ class _HttpClientOwner {
 }
 
 class _RemoteLoadingState {
-  LoadingTask? activeTask;
-  Set<String> _expectedPacks = {};
-  final Map<String, double> _progress = {};
+  final _tasks = <LoadingTask, _RemotePackProgress>{};
 
   void begin(LoadingTask task, List<String> packIds) {
-    activeTask = task;
-    _expectedPacks = packIds.toSet();
-    _progress.clear();
+    _tasks[task] = _RemotePackProgress(packIds.toSet());
   }
 
   void report(String packId, int complete, int total) {
-    if (total <= 0 || !_expectedPacks.contains(packId)) return;
-    _progress[packId] = (complete / total).clamp(0, 1).toDouble();
-    final progress =
-        _expectedPacks.fold<double>(
-          0,
-          (sum, id) => sum + (_progress[id] ?? 0),
-        ) /
-        _expectedPacks.length;
-    activeTask?.report(label: 'Downloading assets', progress: progress);
+    if (total <= 0) return;
+    final fraction = (complete / total).clamp(0, 1).toDouble();
+    for (final entry in _tasks.entries.toList()) {
+      if (_tasks.containsKey(entry.key)) {
+        entry.value.report(entry.key, packId, fraction);
+      }
+    }
   }
 
-  void end() {
-    activeTask = null;
-    _expectedPacks = {};
-    _progress.clear();
+  void complete(LoadingTask task, String packId) {
+    _tasks[task]?.report(task, packId, 1);
+  }
+
+  void end(LoadingTask task) => _tasks.remove(task);
+}
+
+class _RemotePackProgress {
+  _RemotePackProgress(this.expectedPacks);
+
+  final Set<String> expectedPacks;
+  final _progress = <String, double>{};
+
+  void report(LoadingTask task, String packId, double fraction) {
+    if (!expectedPacks.contains(packId)) return;
+    if (fraction < (_progress[packId] ?? 0)) return;
+    _progress[packId] = fraction;
+    final progress =
+        expectedPacks.fold<double>(0, (sum, id) => sum + (_progress[id] ?? 0)) /
+        expectedPacks.length;
+    task.report(label: 'Downloading assets', progress: progress);
   }
 }
 

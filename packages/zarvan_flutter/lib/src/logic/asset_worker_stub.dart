@@ -1,4 +1,6 @@
 import 'package:zarvan_core/assets_runtime.dart';
 
-ZarvanAssetWorker createPlatformZarvanAssetWorker() =>
+ZarvanAssetWorker createPlatformZarvanAssetWorker({
+  bool allowInlineFallback = true,
+}) =>
     const InlineZarvanAssetWorker();

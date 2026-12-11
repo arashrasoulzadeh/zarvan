@@ -9,6 +9,36 @@ import 'package:zarvan_tools/src/cli/build_command.dart';
 import 'package:zarvan_tools/src/cli/flutter_build_command.dart';
 
 void main() {
+  test('build history reads existing events without requiring configuration', () async {
+    final project = Directory.systemTemp.createTempSync('build_history_');
+    addTearDown(() => project.deleteSync(recursive: true));
+    final file = File('${project.path}/.zarvan/build/runs.jsonl');
+    file.parent.createSync(recursive: true);
+    file.writeAsStringSync(jsonEncode({
+      'runId': 'previous',
+      'kind': 'pipelineSucceeded',
+      'timestamp': '2026-12-01T00:00:00Z',
+    }) + '\n');
+    final before = file.readAsStringSync();
+    final output = _CaptureStdout();
+    final runner = CommandRunner<int>('zarvan', 'test')
+      ..addCommand(BuildCommand());
+    final code = await IOOverrides.runZoned<Future<int?>>(
+      () => runner.run([
+        'build', '--project-dir', project.path, '--history',
+        '--run-id', 'previous', '--json',
+      ]),
+      stdout: () => output,
+    );
+    expect(code, 0);
+    final report = jsonDecode(output.buffer.toString()) as Map<String, dynamic>;
+    final run = (report['runs'] as List).single as Map<String, dynamic>;
+    expect(run['runId'], 'previous');
+    expect(run['status'], 'succeeded');
+    expect(run['events'], hasLength(1));
+    expect(file.readAsStringSync(), before);
+  });
+
   test('build dry run prints graph without executing or persisting events', () async {
     final project = Directory.systemTemp.createTempSync('build_dry_run_');
     addTearDown(() => project.deleteSync(recursive: true));

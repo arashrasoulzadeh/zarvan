@@ -163,6 +163,7 @@ class PrintSummaryHandler implements PipelineStepHandler {
 | `PipelineStepConfig` | Single DAG node configuration | `id`, `uses`, `needs`, `inputs`, `outputs`, `resources`, `options`, `onFailure`, `timeout`, `maxAttempts`, `retryDelay`, `PipelineStepConfig.fromMap(id, map)` |
 | `FailurePolicy` | Failure handling policy enum | `stop`, `continueOnError` (maps to YAML `'continue'`) |
 | `PipelineExecutorCapabilities` | Read-only executor discovery | `stepTypes`, `supportsStepType(type)`, `cacheEnabled`, `eventPersistenceEnabled`, `toJson()` |
+| `PipelineHistory` / `PipelineHistoryRun` | Read-only persisted run history | `read(file)`, `runs`, `invalidLines`, `find(runId)`, `toJson()` |
 | `PipelineInspection` | Validated graph and possible parallel batches | `config`, `batches`, `toJson()` |
 | `PipelineRunner` | Validates DAG, schedules ready steps, writes JSONL | `run(config, {runId, onEvent, cancellation})`, `inspect(config)`, `capabilities`, `projectDirectory`, `cache`, `eventLogFile` |
 | `PipelineStepHandler` | Contract for step executors | `type`, `run(PipelineStepContext context)` |
@@ -173,6 +174,23 @@ class PrintSummaryHandler implements PipelineStepHandler {
 | `PipelineEvent` | Structured run/step event with `overallProgress` | `runId`, `kind`, `stepId`, `timestamp`, `message`, `progress`, `exitCode`, `stream`, `artifactPath`, `artifactSize`, `artifactSha256`, `cacheKey`, `overallProgress`, `sequence`, `artifactKind`, `artifactReference`, `fromJson()`, `toJson()` |
 | `PipelineEventKind` | Lifecycle and output event kinds | `pipelineStarted`, `pipelineSucceeded`, `pipelineFailed`, `stepStarted`, `stepProgress`, `stepLog`, `stepSucceeded`, `stepCacheHit`, `artifactPublished`, `stepFailed`, `stepBlocked` |
 | `PipelineResult` / `PipelineStepResult` | Final execution status and outputs | `runId`, `steps`, `succeeded`, `cancelled`, `state` (`PipelineStepState`), `outputs`, `error`, `exitCode` |
+
+## Persisted build history
+
+`zarvan build --history` lists recorded local runs. Add `--json` for a
+versioned summary or `--run-id RUN_ID --json` for one run with its events.
+The API `PipelineHistory.read(File(...))` reads existing JSONL, including
+legacy events, without loading pipeline configuration or executing work.
+It groups events by unique run ID in file order and reports recorded
+success, failure or incomplete status, observed step states and artifact
+references. Incomplete means no terminal event was recorded; it does not
+prove a process is still running. Cancelled runs are recorded as failed in
+the current event protocol. Malformed or uncorrelated lines are reported
+by line number. Missing history is empty; no files are created.
+
+The reader streams lines but retains events in memory. It does not impose
+retention limits, repair log corruption, deduplicate events or store artifact
+bytes; historical artifact metadata does not imply the file still exists.
 
 ## Pipeline inspection and dry run
 

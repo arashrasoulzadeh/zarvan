@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Build history can be read from persisted JSONL through a public API and
+  `zarvan build --history`, with run summaries, step state and artifact metadata.
+
 - Build graph inspection and `zarvan build --dry-run` report validated
   dependencies, resolved policies and possible resource-aware parallel batches.
 

@@ -162,7 +162,8 @@ class PrintSummaryHandler implements PipelineStepHandler {
 | `PipelineConfig` | Parsed version-1 pipeline definition | `version`, `maxParallel`, `onFailure`, `steps`, `PipelineConfig.fromYaml(source)` |
 | `PipelineStepConfig` | Single DAG node configuration | `id`, `uses`, `needs`, `inputs`, `outputs`, `resources`, `options`, `onFailure`, `timeout`, `maxAttempts`, `retryDelay`, `PipelineStepConfig.fromMap(id, map)` |
 | `FailurePolicy` | Failure handling policy enum | `stop`, `continueOnError` (maps to YAML `'continue'`) |
-| `PipelineRunner` | Validates DAG, schedules ready steps, writes JSONL | `run(config, {runId, onEvent, cancellation})`, `handlers`, `projectDirectory`, `cache`, `eventLogFile` |
+| `PipelineExecutorCapabilities` | Read-only executor discovery | `stepTypes`, `supportsStepType(type)`, `cacheEnabled`, `eventPersistenceEnabled`, `toJson()` |
+| `PipelineRunner` | Validates DAG, schedules ready steps, writes JSONL | `run(config, {runId, onEvent, cancellation})`, `capabilities`, `projectDirectory`, `cache`, `eventLogFile` |
 | `PipelineStepHandler` | Contract for step executors | `type`, `run(PipelineStepContext context)` |
 | `PipelineStepContext` | Runtime context handed to a step | `projectDirectory`, `step`, `dependencyOutputs`, `emit`, `cancellation`, `log(message)`, `reportProgress(fraction, [message])` |
 | `CommandStepHandler` | Built-in `command` step executor (`runInShell: false`) | Supports `with.command`, `with.args`, `with.cwd`, `with.env`; streams `stdout`/`stderr` separately |
@@ -170,6 +171,20 @@ class PrintSummaryHandler implements PipelineStepHandler {
 | `PipelineEvent` | Structured run/step event with `overallProgress` | `runId`, `kind`, `stepId`, `timestamp`, `message`, `progress`, `exitCode`, `stream`, `artifactPath`, `artifactSize`, `artifactSha256`, `cacheKey`, `overallProgress`, `toJson()` |
 | `PipelineEventKind` | Lifecycle and output event kinds | `pipelineStarted`, `pipelineSucceeded`, `pipelineFailed`, `stepStarted`, `stepProgress`, `stepLog`, `stepSucceeded`, `stepCacheHit`, `artifactPublished`, `stepFailed`, `stepBlocked` |
 | `PipelineResult` / `PipelineStepResult` | Final execution status and outputs | `runId`, `steps`, `succeeded`, `cancelled`, `state` (`PipelineStepState`), `outputs`, `error`, `exitCode` |
+
+## Executor capabilities
+
+Use `runner.capabilities` or run `zarvan build --capabilities` to discover
+the local executor's registered step types and configured features without
+reading a pipeline YAML file or executing any work. The CLI writes a single
+version-1 JSON object (not run-event JSONL), including the host platform,
+supported pipeline config versions, sorted step types, and scheduler features.
+The report distinguishes configured cache/event persistence from the general
+ability to emit structured events and artifact metadata. Cancellation and
+timeouts are cooperative, and locks are scoped to one run. Registered step
+types do not guarantee that SDKs, external commands or credentials exist, or
+that custom handlers implement prompt cancellation. This is capability
+discovery, not a remote executor or a dependency preflight.
 
 ## Cancellation
 

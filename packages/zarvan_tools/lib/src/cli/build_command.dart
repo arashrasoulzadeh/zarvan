@@ -39,6 +39,11 @@ class BuildCommand extends Command<int> {
         'json',
         help: 'Write structured pipeline events as JSON Lines to stdout.',
         defaultsTo: false,
+      )
+      ..addFlag(
+        'capabilities',
+        help: 'Print executor capabilities as JSON without running a pipeline.',
+        negatable: false,
       );
   }
 
@@ -47,6 +52,10 @@ class BuildCommand extends Command<int> {
     final projectDirectory = p.absolute(argResults!['project-dir'] as String);
     _jsonOutput = argResults!['json'] as bool;
     final configPath = argResults!['config'] as String;
+    if (argResults!['capabilities'] as bool) {
+      stdout.writeln(jsonEncode(_createRunner(projectDirectory).capabilities.toJson()));
+      return 0;
+    }
     final cancellation = PipelineCancellation();
     final subscriptions = <StreamSubscription<ProcessSignal>>[];
     try {
@@ -109,17 +118,11 @@ class BuildCommand extends Command<int> {
 
     final PipelineResult result;
     try {
-      result = await PipelineRunner(
-        projectDirectory: projectDirectory,
-        handlers: const [
-          CommandStepHandler(),
-          ZarvanAssetValidateStepHandler(),
-          ZarvanAssetPackStepHandler(),
-          ZarvanRemoteAssetManifestStepHandler(),
-        ],
-        cache: FilePipelineCache(projectDirectory: projectDirectory),
-        eventLogFile: '.zarvan/build/runs.jsonl',
-      ).run(config, onEvent: _writeEvent, cancellation: cancellation);
+      result = await _createRunner(projectDirectory).run(
+        config,
+        onEvent: _writeEvent,
+        cancellation: cancellation,
+      );
     } on Object catch (error) {
       _finishStatusLine();
       _writeError('Pipeline could not run: $error');
@@ -129,6 +132,18 @@ class BuildCommand extends Command<int> {
     if (result.cancelled) return 130;
     return result.succeeded ? 0 : 1;
   }
+
+  PipelineRunner _createRunner(String projectDirectory) => PipelineRunner(
+    projectDirectory: projectDirectory,
+    handlers: const [
+      CommandStepHandler(),
+      ZarvanAssetValidateStepHandler(),
+      ZarvanAssetPackStepHandler(),
+      ZarvanRemoteAssetManifestStepHandler(),
+    ],
+    cache: FilePipelineCache(projectDirectory: projectDirectory),
+    eventLogFile: '.zarvan/build/runs.jsonl',
+  );
 
   void _writeEvent(PipelineEvent event) {
     if (_jsonOutput) {

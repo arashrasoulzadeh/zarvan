@@ -95,6 +95,73 @@ void main() {
     expect((await room.load('assets/room.txt')).getUint8(0), 'r'.codeUnitAt(0));
     expect(requests.where((id) => id == 'room').length, 1);
   });
+  test('full HTTP responses are reused only during active pack reads', () async {
+    final bytes = ZarvanAssetArchive.encode({
+      'assets/shared.txt': List<int>.generate(120, (i) => i),
+    });
+    final chunks = <ZarvanRemotePackChunk>[];
+    const chunkSize = 32;
+    for (var offset = 0; offset < bytes.length; offset += chunkSize) {
+      final end = (offset + chunkSize).clamp(0, bytes.length);
+      chunks.add(
+        ZarvanRemotePackChunk(
+          offset: offset,
+          length: end - offset,
+          sha256: sha256.convert(bytes.sublist(offset, end)).toString(),
+        ),
+      );
+    }
+    final manifest = ZarvanRemoteAssetManifest(
+      packs: {
+        'shared': ZarvanRemotePackDescriptor(
+          url: 'https://cdn.example/shared.zarvanasset',
+          size: bytes.length,
+          sha256: sha256.convert(bytes).toString(),
+          chunks: chunks,
+        ),
+      },
+      assets: {'assets/shared.txt': 'shared'},
+    );
+    final cache = MemoryZarvanAssetPackCache();
+    var corrupt = true;
+    var requests = 0;
+    final http = MockClient((request) async {
+      if (request.url.path.endsWith('/manifest.json')) {
+        return Response(manifest.toJson(), 200);
+      }
+      requests++;
+      return Response.bytes(
+        corrupt ? List<int>.filled(bytes.length, 0) : bytes,
+        200,
+      );
+    });
+    addTearDown(http.close);
+    final root = await ZarvanRemoteAssetBundle.fromUri(
+      manifestUri: Uri.parse('https://cdn.example/manifest.json'),
+      baseBundle: rootBundle,
+      cache: cache,
+      client: http,
+      maxParallelChunks: 1,
+    );
+    await expectLater(root.forScene(null), throwsFormatException);
+    expect(requests, 1);
+
+    corrupt = false;
+    final first = await root.forScene(null);
+    expect(requests, 2, reason: 'failed full response must not poison retry');
+    expect(
+      (await first.load('assets/shared.txt')).getUint8(119),
+      119,
+    );
+    expect(requests, 2, reason: 'one response serves every chunk');
+
+    root.releasePack('shared');
+    for (final chunk in chunks) {
+      await cache.remove(chunk.sha256);
+    }
+    await root.forScene(null);
+    expect(requests, 3, reason: 'released responses must not bypass cache');
+  });
 }
 
 ZarvanRemotePackDescriptor _descriptor(String id, List<int> bytes) {

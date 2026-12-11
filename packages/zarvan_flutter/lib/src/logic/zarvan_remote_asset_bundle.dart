@@ -19,10 +19,12 @@ class ZarvanRemoteAssetBundle extends CachingAssetBundle {
     required this.worker,
     required this.loadingController,
     required this.remoteLoadingState,
+    required _RemotePackRequests requests,
     required ZarvanRemotePackClient packClient,
     required String? scenePackId,
     required _HttpClientOwner clientOwner,
-  }) : _packClient = packClient,
+  }) : _requests = requests,
+       _packClient = packClient,
        _scenePackId = scenePackId,
        _clientOwner = clientOwner;
 
@@ -35,6 +37,7 @@ class ZarvanRemoteAssetBundle extends CachingAssetBundle {
   final LoadingController? loadingController;
   final _RemoteLoadingState remoteLoadingState;
   final ZarvanRemotePackClient _packClient;
+  final _RemotePackRequests _requests;
   final String? _scenePackId;
   final _HttpClientOwner _clientOwner;
 
@@ -73,7 +76,7 @@ class ZarvanRemoteAssetBundle extends CachingAssetBundle {
     final parsed = ZarvanRemoteAssetManifest.fromJson(manifestJson);
     final actualCache = cache ?? MemoryZarvanAssetPackCache();
     final actualWorker = worker ?? createPlatformZarvanAssetWorker();
-    final fullResponses = <String, Uint8List>{};
+    final requests = _RemotePackRequests();
     final remoteLoadingState = _RemoteLoadingState();
     final packClient = ZarvanRemotePackClient(
       manifest: parsed,
@@ -86,7 +89,8 @@ class ZarvanRemoteAssetBundle extends CachingAssetBundle {
         remoteLoadingState.report(packId, complete, total);
       },
       fetchRange: (uri, offset, length, totalSize) async {
-        final full = fullResponses[uri.toString()];
+        final key = (uri, totalSize);
+        final full = requests.fullResponses[key];
         if (full != null) return full.sublist(offset, offset + length);
         final lastByte = offset + length - 1;
         final response = await httpClient.get(
@@ -105,7 +109,7 @@ class ZarvanRemoteAssetBundle extends CachingAssetBundle {
         }
         if (response.statusCode == 200 &&
             response.bodyBytes.length == totalSize) {
-          fullResponses[uri.toString()] = response.bodyBytes;
+          requests.fullResponses[key] = response.bodyBytes;
           return response.bodyBytes.sublist(offset, offset + length);
         }
         throw StateError('Pack range request returned ${response.statusCode}.');
@@ -121,6 +125,7 @@ class ZarvanRemoteAssetBundle extends CachingAssetBundle {
       loadingController: loadingController,
       remoteLoadingState: remoteLoadingState,
       packClient: packClient,
+      requests: requests,
       scenePackId: null,
       clientOwner: clientOwner,
     );
@@ -148,7 +153,7 @@ class ZarvanRemoteAssetBundle extends CachingAssetBundle {
       for (var index = 0; index < ids.length; index++) {
         cancellation?.throwIfCancelled();
         final id = ids[index];
-        await _packClient.loadPack(id);
+        await _loadPack(id);
         cancellation?.throwIfCancelled();
         if (task != null) remoteLoadingState.complete(task, id);
         onProgress?.call(index + 1, ids.length, id);
@@ -170,6 +175,7 @@ class ZarvanRemoteAssetBundle extends CachingAssetBundle {
       loadingController: loadingController,
       remoteLoadingState: remoteLoadingState,
       packClient: _packClient,
+      requests: _requests,
       scenePackId: packId,
       clientOwner: _clientOwner,
     );
@@ -201,7 +207,7 @@ class ZarvanRemoteAssetBundle extends CachingAssetBundle {
         }
         for (var index = 0; index < ids.length; index++) {
           context.cancellation.throwIfCancelled();
-          await _packClient.loadPack(ids[index]);
+          await _loadPack(ids[index]);
           context.cancellation.throwIfCancelled();
           progress.report((index + 1) / ids.length);
         }
@@ -218,7 +224,7 @@ class ZarvanRemoteAssetBundle extends CachingAssetBundle {
     }
     final tracker = loadingController;
     final load = () async {
-      final archive = await _packClient.loadPack(packId);
+      final archive = await _loadPack(packId);
       final metadata = archive.entries[key]!;
       final bytes = await worker.runBytes(
         archive.storedBytes(key),
@@ -230,6 +236,18 @@ class ZarvanRemoteAssetBundle extends CachingAssetBundle {
     return tracker == null ? load() : tracker.track('Loading asset', load);
   }
 
+  Future<ZarvanAssetArchive> _loadPack(String packId) async {
+    final descriptor = manifest.packs[packId];
+    if (descriptor == null) return _packClient.loadPack(packId);
+    final key = (manifestUri.resolve(descriptor.url), descriptor.size);
+    _requests.begin(key);
+    try {
+      return await _packClient.loadPack(packId);
+    } finally {
+      _requests.end(key);
+    }
+  }
+
   /// Drops the retained archive without deleting verified cached chunks.
   /// Existing views can reopen it on demand. Does not abort active requests
   /// or dispose decoded assets.
@@ -239,6 +257,27 @@ class ZarvanRemoteAssetBundle extends CachingAssetBundle {
   /// by their caller. Call this after the game and its scoped views are done.
   void close() {
     _clientOwner.close();
+  }
+}
+
+// A server that ignores Range may send a whole pack. Reuse that buffer
+// while callers assemble the pack, but do not keep an extra archive forever.
+class _RemotePackRequests {
+  final fullResponses = <(Uri, int), Uint8List>{};
+  final _active = <(Uri, int), int>{};
+
+  void begin((Uri, int) key) {
+    _active[key] = (_active[key] ?? 0) + 1;
+  }
+
+  void end((Uri, int) key) {
+    final remaining = _active[key]! - 1;
+    if (remaining > 0) {
+      _active[key] = remaining;
+    } else {
+      _active.remove(key);
+      fullResponses.remove(key);
+    }
   }
 }
 

@@ -8,6 +8,9 @@
 - Local asset pack views share preload retention, retry failed archive opens,
   support explicit release, and check cancellation between pack reads.
 
+- Remote HTTP full-pack fallback buffers are released after active pack reads,
+  including failed downloads, so retries use fresh responses.
+
 - Remote asset pack clients retain only in-flight chunk requests and expose
   explicit archive release while preserving verified cached chunks.
 

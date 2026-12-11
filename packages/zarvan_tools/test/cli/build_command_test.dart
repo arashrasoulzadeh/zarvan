@@ -1,12 +1,113 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
 import 'package:args/command_runner.dart';
 import 'package:test/test.dart';
+import 'package:zarvan_tools/build.dart';
 import 'package:zarvan_tools/src/cli/build_command.dart';
 import 'package:zarvan_tools/src/cli/flutter_build_command.dart';
 
 void main() {
+  test('embedded build cancellation returns 130 and persists failure', () async {
+    final project = Directory.systemTemp.createTempSync('build_cancel_');
+    addTearDown(() => project.deleteSync(recursive: true));
+    File('${project.path}/zarvan.build.yaml').writeAsStringSync(
+      jsonEncode({
+        'pipeline': {
+          'steps': {
+            'never': {
+              'uses': 'command',
+              'with': {'command': Platform.resolvedExecutable, 'args': ['--version']},
+            },
+          },
+        },
+      }),
+    );
+    final token = PipelineCancellation()..cancel();
+    final output = _CaptureStdout();
+    final code = await IOOverrides.runZoned<Future<int>>(
+      () => BuildCommand().runForProject(
+        project.path,
+        jsonOutput: true,
+        cancellation: token,
+      ),
+      stdout: () => output,
+    );
+    expect(code, 130);
+    final events = output.buffer.toString().trim().split('\n')
+        .map((line) => jsonDecode(line) as Map<String, dynamic>).toList();
+    expect(events.map((event) => event['kind']), [
+      'pipelineStarted', 'stepBlocked', 'pipelineFailed',
+    ]);
+    expect(File('${project.path}/.zarvan/build/runs.jsonl').readAsLinesSync(),
+        output.buffer.toString().trim().split('\n'));
+  });
+
+  test('build CLI handles SIGINT and flushes cancellation events', () async {
+    if (Platform.isWindows) return;
+    final project = Directory.systemTemp.createTempSync('build_signal_');
+    addTearDown(() => project.deleteSync(recursive: true));
+    final script = File('${project.path}/wait.dart');
+    script.writeAsStringSync("""
+import 'dart:io';
+Future<void> main() async {
+  stdout.writeln('ready-for-cancellation');
+  await stdout.flush();
+  await Future<void>.delayed(const Duration(minutes: 2));
+}
+""");
+    File('${project.path}/zarvan.build.yaml').writeAsStringSync(
+      jsonEncode({
+        'pipeline': {
+          'maxParallel': 1,
+          'steps': {
+            'active': {
+              'uses': 'command',
+              'with': {'command': Platform.resolvedExecutable, 'args': [script.path]},
+            },
+            'pending': {
+              'uses': 'command',
+              'needs': ['active'],
+              'with': {'command': Platform.resolvedExecutable, 'args': ['--version']},
+            },
+          },
+        },
+      }),
+    );
+    final process = await Process.start(
+      Platform.resolvedExecutable,
+      ['run', 'bin/zarvan.dart', 'build', '--project-dir', project.path, '--json'],
+    );
+    addTearDown(() => process.kill(ProcessSignal.sigkill));
+    final events = <Map<String, dynamic>>[];
+    final ready = Completer<void>();
+    final outputDone = process.stdout.transform(utf8.decoder)
+        .transform(const LineSplitter()).forEach((line) {
+      final event = jsonDecode(line) as Map<String, dynamic>;
+      events.add(event);
+      if (event['message'] == 'ready-for-cancellation' && !ready.isCompleted) {
+        ready.complete();
+      }
+    });
+    final errors = process.stderr.transform(utf8.decoder).join();
+    await ready.future.timeout(const Duration(seconds: 60));
+    expect(process.kill(ProcessSignal.sigint), isTrue);
+    final code = await process.exitCode.timeout(const Duration(seconds: 30));
+    await outputDone;
+    expect(code, 130, reason: await errors);
+    expect(events.last['kind'], 'pipelineFailed');
+    expect(events.any((event) => event['kind'] == 'stepFailed' &&
+        event['stepId'] == 'active'), isTrue);
+    expect(events.any((event) => event['kind'] == 'stepBlocked' &&
+        event['stepId'] == 'pending'), isTrue);
+    expect(events.any((event) => event['kind'] == 'stepStarted' &&
+        event['stepId'] == 'pending'), isFalse);
+    final persisted = File('${project.path}/.zarvan/build/runs.jsonl')
+        .readAsLinesSync().map((line) => jsonDecode(line)).toList();
+    expect(persisted, events);
+  }, timeout: const Timeout(Duration(minutes: 2)));
+
   test(
     'build flutter target resolves dependencies and forwards options',
     () async {

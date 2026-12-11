@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- The standalone build CLI forwards interrupt and termination signals into
+  pipeline cancellation and flushes run events before returning code 130.
+
 - Build steps support opt-in retries with a fixed delay, per-attempt deadlines
   and cancellation-aware waiting while retaining exclusive resources.
 

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Build pipeline hosts can request cooperative cancellation, block pending
+  work and terminate a command step's direct child before releasing resources.
+
 - Build pipeline steps support named, run-scoped exclusive resources while
   unrelated ready steps continue in parallel.
 

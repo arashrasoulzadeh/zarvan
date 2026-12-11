@@ -21,6 +21,37 @@ abstract interface class PipelineStepHandler {
   Future<StepResult> run(PipelineStepContext context);
 }
 
+/// A one-shot cancellation request shared by a pipeline and its handlers.
+/// Cancellation is cooperative: the runner waits for active handlers to stop
+/// before returning or releasing their resources.
+class PipelineCancellation {
+  final _cancelled = Completer<void>();
+
+  /// Whether cancellation has been requested.
+  bool get isCancelled => _cancelled.isCompleted;
+
+  /// Completes when cancellation is requested.
+  Future<void> get whenCancelled => _cancelled.future;
+
+  /// Requests cancellation. Repeated requests are harmless.
+  void cancel() {
+    if (!isCancelled) _cancelled.complete();
+  }
+
+  /// Stops cooperative work at a safe checkpoint.
+  void throwIfCancelled() {
+    if (isCancelled) throw const PipelineCancelledException();
+  }
+}
+
+/// Indicates that a step stopped in response to a cancellation request.
+class PipelineCancelledException implements Exception {
+  const PipelineCancelledException();
+
+  @override
+  String toString() => 'Pipeline cancelled.';
+}
+
 /// Runtime context and event emitter passed to a step handler.
 class PipelineStepContext {
   /// Creates a context for one step execution.
@@ -29,7 +60,8 @@ class PipelineStepContext {
     required this.step,
     required this.dependencyOutputs,
     required this.emit,
-  });
+    PipelineCancellation? cancellation,
+  }) : cancellation = cancellation ?? PipelineCancellation();
 
   /// Root directory of the game project.
   final String projectDirectory;
@@ -42,6 +74,9 @@ class PipelineStepContext {
 
   /// Event sink for progress, logs, and future artifact notifications.
   final PipelineEventSink emit;
+
+  /// Shared run cancellation request; handlers should check safe checkpoints.
+  final PipelineCancellation cancellation;
 
   /// Emits one plain log line for the current step.
   void log(String message) => emit(
@@ -96,11 +131,15 @@ class PipelineRunner {
   final Map<String, PipelineStepHandler> _handlers;
 
   /// Runs [config], forwarding structured events to [onEvent].
+  /// A cancellation request blocks pending steps and waits for active work
+  /// to settle. Custom handlers must cooperate to stop promptly.
   Future<PipelineResult> run(
     PipelineConfig config, {
     String? runId,
     PipelineEventSink? onEvent,
+    PipelineCancellation? cancellation,
   }) async {
+    final token = cancellation ?? PipelineCancellation();
     final actualRunId =
         runId ?? 'local-${DateTime.now().toUtc().microsecondsSinceEpoch}';
     final steps = _validate(config);
@@ -182,6 +221,12 @@ class PipelineRunner {
     while (states.values.any((state) => state == PipelineStepState.pending) ||
         running.isNotEmpty) {
       var advanced = false;
+      if (token.isCancelled) {
+        stopScheduling = true;
+        for (final id in states.keys.toList()) {
+          block(id, 'Pipeline cancelled.');
+        }
+      }
       for (final step in steps.values) {
         if (states[step.id] != PipelineStepState.pending) continue;
         final dependencyStates = step.needs.map((id) => states[id]!);
@@ -197,7 +242,7 @@ class PipelineRunner {
 
       if (!stopScheduling) {
         for (final step in steps.values) {
-          if (running.length >= config.maxParallel) break;
+          if (token.isCancelled || running.length >= config.maxParallel) break;
           if (states[step.id] != PipelineStepState.pending) continue;
           if (!step.needs.every(
             (id) => states[id] == PipelineStepState.succeeded,
@@ -223,6 +268,7 @@ class PipelineRunner {
             emit,
             cache,
             projectDirectory,
+            token,
             () => stopScheduling = true,
           );
           running[step.id] = future;
@@ -235,11 +281,16 @@ class PipelineRunner {
       }
 
       if (running.isNotEmpty) {
-        await Future.any(running.values);
-      } else if (stopScheduling &&
+        await Future.any<void>([
+          ...running.values,
+          if (!token.isCancelled) token.whenCancelled,
+        ]);
+      } else if ((stopScheduling || token.isCancelled) &&
           states.values.any((state) => state == PipelineStepState.pending)) {
         for (final id in states.keys.toList()) {
-          block(id, 'Pipeline stopped after a step failure.');
+          block(id, token.isCancelled
+              ? 'Pipeline cancelled.'
+              : 'Pipeline stopped after a step failure.');
         }
         advanced = true;
       } else if (!advanced &&
@@ -250,6 +301,7 @@ class PipelineRunner {
 
     final result = PipelineResult(
       runId: actualRunId,
+      cancelled: token.isCancelled,
       steps: {
         for (final entry in states.entries)
           entry.key: PipelineStepResult(
@@ -285,9 +337,11 @@ class PipelineRunner {
     PipelineEventSink emit,
     PipelineCache? cache,
     String projectDirectory,
+    PipelineCancellation cancellation,
     void Function() stop,
   ) async {
     try {
+      cancellation.throwIfCancelled();
       final dependencyOutputs = {
         for (final id in step.needs) id: outputs[id] ?? const {},
       };
@@ -296,13 +350,17 @@ class PipelineRunner {
         step: step,
         dependencyOutputs: dependencyOutputs,
         emit: emit,
+        cancellation: cancellation,
       );
       String? cacheKey;
       CachedStepResult? cached;
       if (cache != null) {
         try {
           cacheKey = await cache.keyFor(step, dependencyOutputs);
+          cancellation.throwIfCancelled();
           if (cacheKey != null) cached = await cache.restore(step, cacheKey);
+        } on PipelineCancelledException {
+          rethrow;
         } on Object catch (error) {
           emit(
             PipelineEvent(
@@ -315,6 +373,7 @@ class PipelineRunner {
           );
         }
       }
+      cancellation.throwIfCancelled();
       if (cached != null) {
         outputs[step.id] = Map.unmodifiable(cached.outputs);
         emit(
@@ -327,6 +386,7 @@ class PipelineRunner {
         );
       } else {
         final result = await _handlers[step.uses]!.run(context);
+        cancellation.throwIfCancelled();
         outputs[step.id] = Map.unmodifiable(result.outputs);
         if (cache != null && cacheKey != null) {
           try {
@@ -344,7 +404,9 @@ class PipelineRunner {
           }
         }
       }
+      cancellation.throwIfCancelled();
       await _emitArtifacts(step, projectDirectory, emit);
+      cancellation.throwIfCancelled();
       states[step.id] = PipelineStepState.succeeded;
       emit(
         PipelineEvent(
@@ -354,6 +416,7 @@ class PipelineRunner {
         ),
       );
     } on Object catch (error) {
+      if (error is PipelineCancelledException) outputs.remove(step.id);
       errors[step.id] = error;
       states[step.id] = PipelineStepState.failed;
       emit(

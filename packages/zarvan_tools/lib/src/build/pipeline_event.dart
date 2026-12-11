@@ -61,6 +61,58 @@ enum PipelineLogStream {
   stderr,
 }
 
+/// Type of a declared build artifact.
+enum PipelineArtifactKind {
+  /// One regular file.
+  file,
+
+  /// A directory tree described by its file digests.
+  directory,
+}
+
+/// Metadata identifying an artifact published by a particular run and step.
+/// This is not a download URL or permission to access the host filesystem.
+/// A consumer must resolve the reference through a trusted artifact service.
+class PipelineArtifactReference {
+  /// Creates a reference to a published artifact.
+  const PipelineArtifactReference({
+    required this.runId,
+    required this.stepId,
+    required this.path,
+    required this.size,
+    required this.sha256,
+    this.kind,
+  });
+
+  /// ID of the publishing pipeline run.
+  final String runId;
+
+  /// ID of the publishing step.
+  final String stepId;
+
+  /// Declared project-relative output path.
+  final String path;
+
+  /// File size or total size of files in the tree.
+  final int size;
+
+  /// SHA-256 digest of the file or directory digest manifest.
+  final String sha256;
+
+  /// Artifact type; absent in historical events.
+  final PipelineArtifactKind? kind;
+
+  /// Machine-readable metadata for an external consumer.
+  Map<String, Object?> toJson() => {
+    'runId': runId,
+    'stepId': stepId,
+    'path': path,
+    'size': size,
+    'sha256': sha256,
+    if (kind != null) 'kind': kind!.name,
+  };
+}
+
 /// Structured event suitable for a CLI renderer or remote build panel.
 class PipelineEvent {
   /// Creates an event with a UTC timestamp.
@@ -78,7 +130,12 @@ class PipelineEvent {
     this.artifactSha256,
     this.cacheKey,
     this.overallProgress,
+    this.sequence,
+    this.artifactKind,
   });
+
+  /// Current wire protocol version; unversioned historical events are accepted.
+  static const int protocolVersion = 1;
 
   /// ID assigned by the host for correlating events from one run.
   final String? runId;
@@ -119,8 +176,94 @@ class PipelineEvent {
   /// Fraction of all pipeline steps completed, including partial active steps.
   final double? overallProgress;
 
+  /// One-based sequence within a run; absent on legacy or uncorrelated events.
+  final int? sequence;
+
+  /// File or directory type, when known for an artifact event.
+  final PipelineArtifactKind? artifactKind;
+
+  /// Correlated artifact metadata, if the event supplies all required fields.
+  PipelineArtifactReference? get artifactReference {
+    if (kind != PipelineEventKind.artifactPublished ||
+        runId == null || stepId == null || artifactPath == null ||
+        artifactSize == null || artifactSha256 == null) {
+      return null;
+    }
+    return PipelineArtifactReference(
+      runId: runId!,
+      stepId: stepId!,
+      path: artifactPath!,
+      size: artifactSize!,
+      sha256: artifactSha256!,
+      kind: artifactKind,
+    );
+  }
+
+  /// Reads a version-1 event or a historical unversioned event.
+  /// Unknown additional fields are ignored; unsupported versions and malformed
+  /// known fields are rejected with [FormatException].
+  factory PipelineEvent.fromJson(Map<String, Object?> json) {
+    final version = json['version'] ?? 1;
+    if (version is! int || version != protocolVersion) {
+      throw FormatException('Unsupported pipeline event version: $version.');
+    }
+    T? optional<T>(String field) {
+      final value = json[field];
+      if (value == null) return null;
+      if (value is! T) throw FormatException('Invalid event field "$field".');
+      return value as T;
+    }
+
+    E? enumValue<E extends Enum>(String field, List<E> values) {
+      final name = optional<String>(field);
+      if (name == null) return null;
+      for (final value in values) {
+        if (value.name == name) return value;
+      }
+      throw FormatException('Unknown event field "$field": $name.');
+    }
+
+    double? fraction(String field) {
+      final value = optional<num>(field)?.toDouble();
+      if (value != null && (!value.isFinite || value < 0 || value > 1)) {
+        throw FormatException('Invalid event fraction "$field".');
+      }
+      return value;
+    }
+
+    final kind = enumValue('kind', PipelineEventKind.values);
+    final rawTimestamp = optional<String>('timestamp');
+    final timestamp = rawTimestamp == null ? null : DateTime.tryParse(rawTimestamp);
+    final sequence = optional<int>('sequence');
+    final size = optional<int>('artifactSize');
+    if (kind == null || timestamp == null ||
+        (sequence != null && sequence < 1) ||
+        (size != null && size < 0)) {
+      throw const FormatException('Invalid pipeline event metadata.');
+    }
+    return PipelineEvent(
+      kind: kind,
+      timestamp: timestamp.toUtc(),
+      runId: optional<String>('runId'),
+      stepId: optional<String>('stepId'),
+      message: optional<String>('message'),
+      progress: fraction('progress'),
+      exitCode: optional<int>('exitCode'),
+      stream: enumValue('stream', PipelineLogStream.values),
+      artifactPath: optional<String>('artifactPath'),
+      artifactSize: size,
+      artifactSha256: optional<String>('artifactSha256'),
+      artifactKind: enumValue('artifactKind', PipelineArtifactKind.values),
+      cacheKey: optional<String>('cacheKey'),
+      overallProgress: fraction('overallProgress'),
+      sequence: sequence,
+    );
+  }
+
   /// JSON representation for persisted event logs and external consumers.
   Map<String, Object?> toJson() => {
+    'version': protocolVersion,
+    if (sequence != null) 'sequence': sequence,
     'runId': runId,
     'kind': kind.name,
     'stepId': stepId,
@@ -132,43 +275,39 @@ class PipelineEvent {
     if (artifactPath != null) 'artifactPath': artifactPath,
     if (artifactSize != null) 'artifactSize': artifactSize,
     if (artifactSha256 != null) 'artifactSha256': artifactSha256,
+    if (artifactKind != null) 'artifactKind': artifactKind!.name,
     if (cacheKey != null) 'cacheKey': cacheKey,
     if (overallProgress != null) 'overallProgress': overallProgress,
   };
 
-  /// Copies this event with a host-assigned [runId].
-  PipelineEvent withRunId(String runId) => PipelineEvent(
-    runId: runId,
-    kind: kind,
-    stepId: stepId,
-    timestamp: timestamp,
-    message: message,
-    progress: this.progress,
-    exitCode: exitCode,
-    stream: stream,
-    artifactPath: artifactPath,
-    artifactSize: artifactSize,
-    artifactSha256: artifactSha256,
-    cacheKey: cacheKey,
-    overallProgress: overallProgress,
-  );
+  /// Copies this event with a host-assigned run ID.
+  PipelineEvent withRunId(String runId) => _copy(runId: runId);
 
   /// Copies this event with a pipeline-wide progress value.
-  PipelineEvent withOverallProgress(double progress) => PipelineEvent(
-    runId: runId,
-    kind: kind,
-    stepId: stepId,
-    timestamp: timestamp,
-    message: message,
-    progress: this.progress,
-    exitCode: exitCode,
-    stream: stream,
-    artifactPath: artifactPath,
-    artifactSize: artifactSize,
-    artifactSha256: artifactSha256,
-    cacheKey: cacheKey,
-    overallProgress: progress,
-  );
+  PipelineEvent withOverallProgress(double progress) =>
+      _copy(overallProgress: progress);
+
+  /// Copies this event with a one-based sequence within the run.
+  PipelineEvent withSequence(int sequence) => _copy(sequence: sequence);
+
+  PipelineEvent _copy({String? runId, double? overallProgress, int? sequence}) =>
+      PipelineEvent(
+        runId: runId ?? this.runId,
+        kind: kind,
+        stepId: stepId,
+        timestamp: timestamp,
+        message: message,
+        progress: progress,
+        exitCode: exitCode,
+        stream: stream,
+        artifactPath: artifactPath,
+        artifactSize: artifactSize,
+        artifactSha256: artifactSha256,
+        artifactKind: artifactKind,
+        cacheKey: cacheKey,
+        overallProgress: overallProgress ?? this.overallProgress,
+        sequence: sequence ?? this.sequence,
+      );
 }
 
 /// Values a step makes available to its direct dependents.

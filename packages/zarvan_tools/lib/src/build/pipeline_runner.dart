@@ -231,6 +231,7 @@ class PipelineRunner {
       persistedEvents = file.openWrite(mode: FileMode.append);
     }
     var stopScheduling = false;
+    var eventSequence = 0;
     final running = <String, Future<void>>{};
     final heldResources = <String>{};
 
@@ -260,6 +261,7 @@ class PipelineRunner {
           : completedWeight / steps.length;
       final correlated = event
           .withRunId(actualRunId)
+          .withSequence(++eventSequence)
           .withOverallProgress(
             event.kind == PipelineEventKind.pipelineSucceeded
                 ? 1
@@ -615,6 +617,7 @@ class PipelineRunner {
             timestamp: DateTime.now().toUtc(),
             artifactPath: output,
             artifactSize: bytes.length,
+            artifactKind: PipelineArtifactKind.file,
             artifactSha256: sha256.convert(bytes).toString(),
           ),
         );
@@ -640,6 +643,7 @@ class PipelineRunner {
             timestamp: DateTime.now().toUtc(),
             artifactPath: output,
             artifactSize: size,
+            artifactKind: PipelineArtifactKind.directory,
             artifactSha256: sha256
                 .convert(utf8.encode(jsonEncode(digests)))
                 .toString(),

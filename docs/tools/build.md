@@ -168,7 +168,8 @@ class PrintSummaryHandler implements PipelineStepHandler {
 | `PipelineStepContext` | Runtime context handed to a step | `projectDirectory`, `step`, `dependencyOutputs`, `emit`, `cancellation`, `log(message)`, `reportProgress(fraction, [message])` |
 | `CommandStepHandler` | Built-in `command` step executor (`runInShell: false`) | Supports `with.command`, `with.args`, `with.cwd`, `with.env`; streams `stdout`/`stderr` separately |
 | `PipelineCache` / `FilePipelineCache` | Content-addressed step cache interface & local implementation | `keyFor(step, dependencyOutputs)`, `restore(step, key)`, `store(step, key, outputs)` (default `.zarvan/cache/build`) |
-| `PipelineEvent` | Structured run/step event with `overallProgress` | `runId`, `kind`, `stepId`, `timestamp`, `message`, `progress`, `exitCode`, `stream`, `artifactPath`, `artifactSize`, `artifactSha256`, `cacheKey`, `overallProgress`, `toJson()` |
+| `PipelineArtifactReference` | Correlated artifact metadata | `runId`, `stepId`, `path`, `size`, `sha256`, `kind`, `toJson()` |
+| `PipelineEvent` | Structured run/step event with `overallProgress` | `runId`, `kind`, `stepId`, `timestamp`, `message`, `progress`, `exitCode`, `stream`, `artifactPath`, `artifactSize`, `artifactSha256`, `cacheKey`, `overallProgress`, `sequence`, `artifactKind`, `artifactReference`, `fromJson()`, `toJson()` |
 | `PipelineEventKind` | Lifecycle and output event kinds | `pipelineStarted`, `pipelineSucceeded`, `pipelineFailed`, `stepStarted`, `stepProgress`, `stepLog`, `stepSucceeded`, `stepCacheHit`, `artifactPublished`, `stepFailed`, `stepBlocked` |
 | `PipelineResult` / `PipelineStepResult` | Final execution status and outputs | `runId`, `steps`, `succeeded`, `cancelled`, `state` (`PipelineStepState`), `outputs`, `error`, `exitCode` |
 
@@ -234,6 +235,26 @@ and delays. A failed attempt emits a log and resets step progress; the final
 failure policy applies only when attempts are exhausted. Cache lookup occurs
 before attempts and only a successful handler result is eligible for caching.
 A cache hit skips retries entirely.
+
+## Versioned event protocol
+
+`PipelineEvent.toJson()` emits protocol `version: 1` and the existing event
+fields. Runner-generated events carry a one-based `sequence` within each run,
+assigned in emission order, including events from parallel steps. Use
+`(runId, sequence)` to order or deduplicate events within a run. Hosts must
+choose unique run IDs when aggregating multiple executors. Historical logs
+without version or sequence remain readable via `PipelineEvent.fromJson`;
+unknown additional fields are ignored and unsupported versions or malformed
+known fields are rejected. A legacy event has no reliable sequence number.
+
+Artifact events include `artifactKind` (`file` or `directory`) in addition to
+the existing path, size and digest. `event.artifactReference` exposes the
+correlated run ID, step ID, path, size, digest and optional kind. File digests
+hash the file bytes; directory digests hash the JSON list of sorted relative
+file paths and their individual SHA-256 digests. Directory sizes sum the file
+sizes. These are publication-time metadata, not immutable retained copies,
+download URLs, or authorization to access the filesystem. Artifact storage
+and download resolution are separate executor responsibilities.
 
 ## Content caching and JSONL event stream
 

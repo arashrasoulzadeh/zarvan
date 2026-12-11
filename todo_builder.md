@@ -40,7 +40,7 @@
 ## Phase 3 — Build observability and remote execution
 
 - [ ] Stabilize the structured event protocol and artifact references for external consumers.
-- [ ] Add cancellation, timeouts, retry policy, resource locks, and executor capability reporting.
+- [x] Add cancellation, timeouts, retry policy, resource locks, and executor capability reporting (cooperative deadlines/cancellation; per-run resource locks).
 - [ ] Implement a server-side executor that can run the same pipeline graph and stream events to a build panel.
 - [ ] Add persisted run history and downloadable build artifacts.
 

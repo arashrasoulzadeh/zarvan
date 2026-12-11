@@ -20,10 +20,13 @@ class ZarvanRemoteAssetBundle extends CachingAssetBundle {
     required this.loadingController,
     required this.remoteLoadingState,
     required _RemotePackRequests requests,
+    required _RemoteSceneOwners sceneOwners,
+    required this.releaseOnSceneExit,
     required ZarvanRemotePackClient packClient,
     required String? scenePackId,
     required _HttpClientOwner clientOwner,
   }) : _requests = requests,
+       _sceneOwners = sceneOwners,
        _packClient = packClient,
        _scenePackId = scenePackId,
        _clientOwner = clientOwner;
@@ -38,6 +41,13 @@ class ZarvanRemoteAssetBundle extends CachingAssetBundle {
   final _RemoteLoadingState remoteLoadingState;
   final ZarvanRemotePackClient _packClient;
   final _RemotePackRequests _requests;
+  final _RemoteSceneOwners _sceneOwners;
+  bool _sceneReleased = false;
+
+  /// Whether this fresh scoped view transfers its lifetime to GameRunner
+  /// when returned by Scene.createAssetBundle. Shared application-owned views
+  /// should leave this false and call [releaseScene] themselves.
+  final bool releaseOnSceneExit;
   final String? _scenePackId;
   final _HttpClientOwner _clientOwner;
 
@@ -126,6 +136,8 @@ class ZarvanRemoteAssetBundle extends CachingAssetBundle {
       remoteLoadingState: remoteLoadingState,
       packClient: packClient,
       requests: requests,
+      sceneOwners: _RemoteSceneOwners(),
+      releaseOnSceneExit: false,
       scenePackId: null,
       clientOwner: clientOwner,
     );
@@ -134,10 +146,14 @@ class ZarvanRemoteAssetBundle extends CachingAssetBundle {
   /// Creates a scene-scoped view, sharing the HTTP client and verified chunks.
   /// Cancellation stops this preparation between packs, not shared HTTP reads.
   /// Progress reports completed packs, including archives already in memory.
+  /// Each returned view owns its scene archive until [releaseScene]. Set
+  /// [releaseOnSceneExit] only when returning a fresh view to GameRunner;
+  /// do not reuse that view for another scene load.
   Future<ZarvanRemoteAssetBundle> forScene(
     String? sceneId, {
     GameLoadingCancellation? cancellation,
     void Function(int completed, int total, String packId)? onProgress,
+    bool releaseOnSceneExit = false,
   }) async {
     cancellation?.throwIfCancelled();
     final packId = sceneId == null ? null : 'scene:$sceneId';
@@ -149,16 +165,24 @@ class ZarvanRemoteAssetBundle extends CachingAssetBundle {
     final ids = ['shared', if (packId != null) packId];
     final task = loadingController?.begin('Loading scene assets');
     if (task != null) remoteLoadingState.begin(task, ids);
+    var acquired = false;
     try {
       for (var index = 0; index < ids.length; index++) {
         cancellation?.throwIfCancelled();
         final id = ids[index];
+        if (id == packId) {
+          _sceneOwners.acquire(id);
+          acquired = true;
+        }
         await _loadPack(id);
         cancellation?.throwIfCancelled();
         if (task != null) remoteLoadingState.complete(task, id);
         onProgress?.call(index + 1, ids.length, id);
       }
       cancellation?.throwIfCancelled();
+    } on Object {
+      if (acquired) _releaseScenePack(packId!);
+      rethrow;
     } finally {
       if (task != null) {
         remoteLoadingState.end(task);
@@ -176,6 +200,8 @@ class ZarvanRemoteAssetBundle extends CachingAssetBundle {
       remoteLoadingState: remoteLoadingState,
       packClient: _packClient,
       requests: _requests,
+      sceneOwners: _sceneOwners,
+      releaseOnSceneExit: releaseOnSceneExit,
       scenePackId: packId,
       clientOwner: _clientOwner,
     );
@@ -219,6 +245,9 @@ class ZarvanRemoteAssetBundle extends CachingAssetBundle {
   @override
   Future<ByteData> load(String key) async {
     final packId = manifest.assets[key];
+    if (_sceneReleased && packId == _scenePackId) {
+      throw StateError('Scene asset pack has been released.');
+    }
     if (packId == null || (packId != 'shared' && packId != _scenePackId)) {
       return baseBundle.load(key);
     }
@@ -253,6 +282,21 @@ class ZarvanRemoteAssetBundle extends CachingAssetBundle {
   /// or dispose decoded assets.
   void releasePack(String packId) => _packClient.releasePack(packId);
 
+  /// Ends this view's scene archive ownership. The last owner releases the
+  /// archive, but the verified chunk cache, shared pack and HTTP client remain
+  /// available. Existing byte references remain valid. Repeated calls are
+  /// harmless; subsequent raw reads of this view's scene pack fail.
+  void releaseScene() {
+    final id = _scenePackId;
+    if (id == null || _sceneReleased) return;
+    _sceneReleased = true;
+    _releaseScenePack(id);
+  }
+
+  void _releaseScenePack(String id) {
+    if (_sceneOwners.release(id)) _packClient.releasePack(id);
+  }
+
   /// Closes the HTTP client created by [fromUri]. Injected clients remain owned
   /// by their caller. Call this after the game and its scoped views are done.
   void close() {
@@ -278,6 +322,22 @@ class _RemotePackRequests {
       _active.remove(key);
       fullResponses.remove(key);
     }
+  }
+}
+
+class _RemoteSceneOwners {
+  final _owners = <String, int>{};
+
+  void acquire(String id) => _owners[id] = (_owners[id] ?? 0) + 1;
+
+  bool release(String id) {
+    final count = _owners[id]!;
+    if (count > 1) {
+      _owners[id] = count - 1;
+      return false;
+    }
+    _owners.remove(id);
+    return true;
   }
 }
 

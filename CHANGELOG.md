@@ -5,6 +5,9 @@
 - Build pipeline steps support named, run-scoped exclusive resources while
   unrelated ready steps continue in parallel.
 
+- Remote scene archives now support last-owner release, cancellation cleanup
+  and opt-in GameRunner ownership for fresh custom bundle views.
+
 - Local scene asset archives now release on the last scene owner's exit,
   while suspended scenes, overlays and preload-all keep their archives.
 

@@ -95,6 +95,65 @@ void main() {
     expect((await room.load('assets/room.txt')).getUint8(0), 'r'.codeUnitAt(0));
     expect(requests.where((id) => id == 'room').length, 1);
   });
+  test('remote scene archives release after the last owner and cancelled load', () async {
+    final shared = ZarvanAssetArchive.encode({});
+    final room = ZarvanAssetArchive.encode({'assets/room.txt': [7]});
+    final descriptor = _descriptor('room', room);
+    final manifest = ZarvanRemoteAssetManifest(
+      packs: {'shared': _descriptor('shared', shared), 'scene:room': descriptor},
+      assets: {'assets/room.txt': 'scene:room'},
+    );
+    final cache = MemoryZarvanAssetPackCache();
+    var roomRequests = 0;
+    final http = MockClient((request) async {
+      final file = request.url.pathSegments.last;
+      if (file == 'manifest.json') return Response(manifest.toJson(), 200);
+      if (file == 'room.zarvanasset') {
+        roomRequests++;
+        return Response.bytes(room, 206);
+      }
+      return Response.bytes(shared, 206);
+    });
+    addTearDown(http.close);
+    final root = await ZarvanRemoteAssetBundle.fromUri(
+      manifestUri: Uri.parse('https://cdn.example/manifest.json'),
+      baseBundle: rootBundle,
+      cache: cache,
+      worker: const InlineZarvanAssetWorker(),
+      client: http,
+    );
+
+    final first = await root.forScene('room');
+    final second = await root.forScene('room');
+    expect(first.releaseOnSceneExit, isFalse);
+    first.releaseScene();
+    first.releaseScene();
+    await expectLater(first.load('assets/room.txt'), throwsStateError);
+    await cache.remove(descriptor.chunks.single.sha256);
+    expect((await second.load('assets/room.txt')).getUint8(0), 7);
+    expect(roomRequests, 1);
+    second.releaseScene();
+
+    final cancellation = GameLoadingCancellation();
+    await expectLater(
+      root.forScene(
+        'room',
+        cancellation: cancellation,
+        onProgress: (completed, total, id) {
+          if (id == 'scene:room') cancellation.cancel();
+        },
+      ),
+      throwsA(isA<GameLoadingCancelledException>()),
+    );
+    expect(roomRequests, 2);
+    await cache.remove(descriptor.chunks.single.sha256);
+    final third = await root.forScene('room', releaseOnSceneExit: true);
+    expect(third.releaseOnSceneExit, isTrue);
+    expect((await third.load('assets/room.txt')).getUint8(0), 7);
+    expect(roomRequests, 3);
+    third.releaseScene();
+  });
+
   test('full HTTP responses are reused only during active pack reads', () async {
     final bytes = ZarvanAssetArchive.encode({
       'assets/shared.txt': List<int>.generate(120, (i) => i),

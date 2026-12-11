@@ -188,6 +188,8 @@ SHA-256 hashes, and independently hashed byte ranges. Upload each referenced
 `.zarvanasset` file to the corresponding URL and publish the generated
 `remote_manifest.json`. The server should support HTTP `Range` requests; if it
 returns a full `200` response instead, the runtime can use that response too.
+The full response is retained only while pack reads are active; subsequent
+reads use the verified chunk cache rather than an extra copy of the archive.
 
 For runtime downloads, `ZarvanRemoteAssetBundle.fromUri` fetches the latest
 manifest and `forScene` selects shared plus scene packs. Override

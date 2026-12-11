@@ -210,7 +210,11 @@ class PipelineStepResult {
 /// Complete result of one pipeline execution.
 class PipelineResult {
   /// Creates a result indexed by step ID.
-  const PipelineResult({required this.steps, required this.runId});
+  const PipelineResult({
+    required this.steps,
+    required this.runId,
+    this.cancelled = false,
+  });
 
   /// Host-assigned ID for this execution.
   final String runId;
@@ -218,7 +222,11 @@ class PipelineResult {
   /// Final result for every configured step.
   final Map<String, PipelineStepResult> steps;
 
-  /// Whether every configured step completed successfully.
+  /// Whether the caller requested cancellation before the run finished.
+  final bool cancelled;
+
+  /// Whether every configured step completed successfully without cancellation.
   bool get succeeded =>
+      !cancelled &&
       steps.values.every((step) => step.state == PipelineStepState.succeeded);
 }

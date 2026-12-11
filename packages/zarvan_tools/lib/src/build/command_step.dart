@@ -18,6 +18,7 @@ class CommandStepHandler implements PipelineStepHandler {
   /// Runs the configured executable without invoking a shell.
   @override
   Future<StepResult> run(PipelineStepContext context) async {
+    context.cancellation.throwIfCancelled();
     final options = context.step.options;
     final executable = options['command'];
     final rawArguments = options['args'] ?? const <Object?>[];
@@ -61,8 +62,18 @@ class CommandStepHandler implements PipelineStepHandler {
       context,
       PipelineLogStream.stderr,
     );
-    final exitCode = await process.exitCode;
+    final exit = process.exitCode;
+    final completed = await Future.any<int?>([
+      exit,
+      context.cancellation.whenCancelled.then<int?>((_) => null),
+    ]);
+    if (completed == null) {
+      // Do not release the scheduler's resources until the direct child exits.
+      process.kill(ProcessSignal.sigkill);
+    }
+    final exitCode = completed ?? await exit;
     await Future.wait([stdoutDone, stderrDone]);
+    context.cancellation.throwIfCancelled();
     if (exitCode != 0) {
       throw ProcessException(
         executable,

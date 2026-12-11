@@ -159,14 +159,31 @@ class PrintSummaryHandler implements PipelineStepHandler {
 | `PipelineConfig` | Parsed version-1 pipeline definition | `version`, `maxParallel`, `onFailure`, `steps`, `PipelineConfig.fromYaml(source)` |
 | `PipelineStepConfig` | Single DAG node configuration | `id`, `uses`, `needs`, `inputs`, `outputs`, `resources`, `options`, `onFailure`, `PipelineStepConfig.fromMap(id, map)` |
 | `FailurePolicy` | Failure handling policy enum | `stop`, `continueOnError` (maps to YAML `'continue'`) |
-| `PipelineRunner` | Validates DAG, schedules ready steps, writes JSONL | `run(config, {runId, onEvent})`, `handlers`, `projectDirectory`, `cache`, `eventLogFile` |
+| `PipelineRunner` | Validates DAG, schedules ready steps, writes JSONL | `run(config, {runId, onEvent, cancellation})`, `handlers`, `projectDirectory`, `cache`, `eventLogFile` |
 | `PipelineStepHandler` | Contract for step executors | `type`, `run(PipelineStepContext context)` |
-| `PipelineStepContext` | Runtime context handed to a step | `projectDirectory`, `step`, `dependencyOutputs`, `emit`, `log(message)`, `reportProgress(fraction, [message])` |
+| `PipelineStepContext` | Runtime context handed to a step | `projectDirectory`, `step`, `dependencyOutputs`, `emit`, `cancellation`, `log(message)`, `reportProgress(fraction, [message])` |
 | `CommandStepHandler` | Built-in `command` step executor (`runInShell: false`) | Supports `with.command`, `with.args`, `with.cwd`, `with.env`; streams `stdout`/`stderr` separately |
 | `PipelineCache` / `FilePipelineCache` | Content-addressed step cache interface & local implementation | `keyFor(step, dependencyOutputs)`, `restore(step, key)`, `store(step, key, outputs)` (default `.zarvan/cache/build`) |
 | `PipelineEvent` | Structured run/step event with `overallProgress` | `runId`, `kind`, `stepId`, `timestamp`, `message`, `progress`, `exitCode`, `stream`, `artifactPath`, `artifactSize`, `artifactSha256`, `cacheKey`, `overallProgress`, `toJson()` |
 | `PipelineEventKind` | Lifecycle and output event kinds | `pipelineStarted`, `pipelineSucceeded`, `pipelineFailed`, `stepStarted`, `stepProgress`, `stepLog`, `stepSucceeded`, `stepCacheHit`, `artifactPublished`, `stepFailed`, `stepBlocked` |
-| `PipelineResult` / `PipelineStepResult` | Final execution status and outputs | `runId`, `steps`, `succeeded`, `state` (`PipelineStepState`), `outputs`, `error`, `exitCode` |
+| `PipelineResult` / `PipelineStepResult` | Final execution status and outputs | `runId`, `steps`, `succeeded`, `cancelled`, `state` (`PipelineStepState`), `outputs`, `error`, `exitCode` |
+
+## Cancellation
+
+Pass a `PipelineCancellation` to `PipelineRunner.run(config, cancellation: token)`
+and call `token.cancel()` from the host when a run should stop. Pending steps
+become blocked, active handlers receive the shared token through their context,
+and the runner waits for active work to settle before releasing resources.
+Custom handlers should use `context.cancellation.throwIfCancelled()` at safe
+checkpoints or await `whenCancelled` during cancellable work.
+
+The built-in command handler terminates its direct child process on cancellation
+and waits for process exit and output streams to finish. This does not guarantee
+termination of an entire descendant process tree. Cache and artifact operations
+already in progress can finish; a cancelled handler is not cached as successful.
+The result exposes `cancelled`; cancelled runs use the existing failed/blocked
+event categories with cancellation messages, preserving event-enum compatibility.
+CLI signal handling and step timeouts are separate follow-ups.
 
 ## Content caching and JSONL event stream
 

@@ -222,6 +222,7 @@ class _LoadedGame {
   final Camera camera;
   final InputController? inputController;
   final Scene scene;
+  final GameLoadingCancellation cancellation;
 
   _LoadedGame(
     this.world,
@@ -229,6 +230,7 @@ class _LoadedGame {
     this.camera,
     this.inputController,
     this.scene,
+    this.cancellation,
   );
 }
 
@@ -265,6 +267,7 @@ class _GameRunnerState extends State<GameRunner> with WidgetsBindingObserver {
   final Set<GameLoadingCancellation> _loadingCancellations = {};
   final Set<GameLoadingCancellation> _overlayLoadingCancellations = {};
   GameLoadingCancellation? _currentSceneLoadCancellation;
+  final _localSceneBundles = <GameLoadingCancellation, ZarvanPackAssetBundle>{};
 
   /// The in-flight snapshot transition: the outgoing scene's frame, its config,
   /// and a completer `_loadSceneWithTransition` awaits. Null when none.
@@ -356,9 +359,9 @@ class _GameRunnerState extends State<GameRunner> with WidgetsBindingObserver {
       _overlays.clear();
     });
     for (final overlay in dropped.reversed) {
-      overlay.scene.onExit(overlay.world);
+      _exitLoadedGame(overlay);
     }
-    outgoing.then((l) => l.scene.onExit(l.world), onError: (_) {});
+    outgoing.then(_exitLoadedGame, onError: (_) {});
   }
 
   void _pushScene(Scene next) {
@@ -394,9 +397,9 @@ class _GameRunnerState extends State<GameRunner> with WidgetsBindingObserver {
         ..addAll(restoredOverlays);
     });
     for (final overlay in dropped.reversed) {
-      overlay.scene.onExit(overlay.world);
+      _exitLoadedGame(overlay);
     }
-    outgoing.then((l) => l.scene.onExit(l.world), onError: (_) {});
+    outgoing.then(_exitLoadedGame, onError: (_) {});
   }
 
   /// Loads [next] with an optional [transition] effect, in two phases
@@ -553,7 +556,10 @@ class _GameRunnerState extends State<GameRunner> with WidgetsBindingObserver {
         'Loading scene',
         () => _load(overlay, cancellation),
       );
-      if (!mounted || cancellation.isCancelled) return;
+      if (!mounted || cancellation.isCancelled) {
+        _releaseSceneAssets(cancellation);
+        return;
+      }
       setState(() => _overlays.add(loaded));
     } on GameLoadingCancelledException {
       // A full scene replacement made this overlay obsolete while it loaded.
@@ -566,7 +572,19 @@ class _GameRunnerState extends State<GameRunner> with WidgetsBindingObserver {
     if (_overlays.isEmpty) return;
     late final _LoadedGame popped;
     setState(() => popped = _overlays.removeLast());
-    popped.scene.onExit(popped.world);
+    _exitLoadedGame(popped);
+  }
+
+  void _releaseSceneAssets(GameLoadingCancellation cancellation) {
+    _localSceneBundles.remove(cancellation)?.releaseScene();
+  }
+
+  void _exitLoadedGame(_LoadedGame loaded) {
+    try {
+      loaded.scene.onExit(loaded.world);
+    } finally {
+      _releaseSceneAssets(loaded.cancellation);
+    }
   }
 
   /// Snapshots the base scene's `EngineView` (see
@@ -708,9 +726,11 @@ class _GameRunnerState extends State<GameRunner> with WidgetsBindingObserver {
       monitor.complete(runId: runId);
       return loaded;
     } on GameLoadingCancelledException catch (error) {
+      _releaseSceneAssets(cancellation);
       monitor.cancel(error: error, runId: runId);
       rethrow;
     } catch (error) {
+      _releaseSceneAssets(cancellation);
       monitor.fail(error, runId: runId);
       rethrow;
     } finally {
@@ -762,6 +782,7 @@ class _GameRunnerState extends State<GameRunner> with WidgetsBindingObserver {
           cancellation: cancellation,
           onProgress: (label) => progress.report(0.22, label),
         );
+        _localSceneBundles[cancellation] = sceneBundle;
         cancellation.throwIfCancelled();
         scene.bindAssetBundle(sceneBundle);
         if (widget.game.preloadAllZarvanAssetPacks) {
@@ -844,7 +865,14 @@ class _GameRunnerState extends State<GameRunner> with WidgetsBindingObserver {
     scene.onEnter(world);
     _mark('scene-ready');
     progress.report(1, 'Ready');
-    return _LoadedGame(world, atlasRegistry, camera, inputController, scene);
+    return _LoadedGame(
+      world,
+      atlasRegistry,
+      camera,
+      inputController,
+      scene,
+      cancellation,
+    );
   }
 
   /// Registers `GameConfig.packedAtlasId`'s packed sprite sheet into
@@ -906,6 +934,9 @@ class _GameRunnerState extends State<GameRunner> with WidgetsBindingObserver {
       cancellation.cancel();
     }
     _currentSceneLoadCancellation?.cancel();
+    for (final cancellation in _localSceneBundles.keys.toList()) {
+      _releaseSceneAssets(cancellation);
+    }
     _loadingController.dispose();
     widget.game.network.dispose();
     _unlockTimer?.cancel();

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Local scene asset archives now release on the last scene owner's exit,
+  while suspended scenes, overlays and preload-all keep their archives.
+
 - Local asset pack views share preload retention, retry failed archive opens,
   support explicit release, and check cancellation between pack reads.
 

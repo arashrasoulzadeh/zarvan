@@ -195,7 +195,20 @@ promise metadata preservation. Retention is disabled by default; there is
 no automatic eviction. The store assumes trusted, stable local filesystem
 paths and no concurrent hostile modifications. It is not a sandbox or
 authorization mechanism. A remote host must authorize requests and isolate
-workspaces. CLI retention/export and HTTP download integration are follow-ups.
+workspaces. For CLI builds, use `zarvan build --retain-artifacts`. Find run IDs and
+artifact paths with `zarvan build --history --json`, then export a retained
+artifact without running the build again:
+
+```bash
+zarvan build --export-artifact build/game.zip --run-id RUN_ID \
+  --artifact-step package --destination ./saved-game.zip
+```
+
+The destination is relative to the invoking working directory, not the
+project root. Choose a new path with an existing parent. Use canonical
+filesystem paths where system directories are symbolic links (for example
+on macOS). Builds without retention still report metadata, but export fails
+if no retained copy exists. HTTP download integration remains a follow-up.
 
 ## Persisted build history
 

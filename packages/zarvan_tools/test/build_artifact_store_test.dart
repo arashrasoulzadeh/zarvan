@@ -20,8 +20,9 @@ class _Handler implements PipelineStepHandler {
 
 void main() {
   test('runner retains file and directory bytes before publication', () async {
-    final dir = Directory.systemTemp.createTempSync('zarvan_artifacts_');
-    addTearDown(() => dir.deleteSync(recursive: true));
+    final temporary = Directory.systemTemp.createTempSync('zarvan_artifacts_');
+    addTearDown(() => temporary.deleteSync(recursive: true));
+    final dir = Directory(temporary.resolveSymbolicLinksSync());
     final store = FilePipelineArtifactStore(projectDirectory: dir.path);
     final events = <PipelineEvent>[];
     final runner = PipelineRunner(
@@ -49,8 +50,9 @@ void main() {
   });
 
   test('corruption is rejected before exporting bytes', () async {
-    final dir = Directory.systemTemp.createTempSync('zarvan_artifacts_');
-    addTearDown(() => dir.deleteSync(recursive: true));
+    final temporary = Directory.systemTemp.createTempSync('zarvan_artifacts_');
+    addTearDown(() => temporary.deleteSync(recursive: true));
+    final dir = Directory(temporary.resolveSymbolicLinksSync());
     File('${dir.path}/file').writeAsStringSync('abc');
     final store = FilePipelineArtifactStore(projectDirectory: dir.path);
     final ref = await store.retain(runId: 'r', stepId: 's', output: 'file');
@@ -62,8 +64,9 @@ void main() {
   });
 
   test('rejects escaping paths and store overlap', () async {
-    final dir = Directory.systemTemp.createTempSync('zarvan_artifacts_');
-    addTearDown(() => dir.deleteSync(recursive: true));
+    final temporary = Directory.systemTemp.createTempSync('zarvan_artifacts_');
+    addTearDown(() => temporary.deleteSync(recursive: true));
+    final dir = Directory(temporary.resolveSymbolicLinksSync());
     final store = FilePipelineArtifactStore(projectDirectory: dir.path);
     for (final output in ['../outside', '.', '.zarvan', '.zarvan/build/artifacts']) {
       await expectLater(store.retain(runId: 'r', stepId: 's', output: output),
@@ -74,8 +77,9 @@ void main() {
 
   test('rejects output symlinks and linked parent directories', () async {
     if (Platform.isWindows) return;
-    final dir = Directory.systemTemp.createTempSync('zarvan_artifacts_');
-    addTearDown(() => dir.deleteSync(recursive: true));
+    final temporary = Directory.systemTemp.createTempSync('zarvan_artifacts_');
+    addTearDown(() => temporary.deleteSync(recursive: true));
+    final dir = Directory(temporary.resolveSymbolicLinksSync());
     final outside = Directory('${dir.path}/real')..createSync();
     File('${outside.path}/file').writeAsStringSync('data');
     Link('${dir.path}/linked').createSync(outside.path);

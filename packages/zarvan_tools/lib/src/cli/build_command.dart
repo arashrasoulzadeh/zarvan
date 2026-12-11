@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -46,22 +47,41 @@ class BuildCommand extends Command<int> {
     final projectDirectory = p.absolute(argResults!['project-dir'] as String);
     _jsonOutput = argResults!['json'] as bool;
     final configPath = argResults!['config'] as String;
-    return runForProject(
-      projectDirectory,
-      configPath: configPath,
-      jsonOutput: _jsonOutput,
-    );
+    final cancellation = PipelineCancellation();
+    final subscriptions = <StreamSubscription<ProcessSignal>>[];
+    try {
+      subscriptions.add(
+        ProcessSignal.sigint.watch().listen((_) => cancellation.cancel()),
+      );
+      if (!Platform.isWindows) {
+        subscriptions.add(
+          ProcessSignal.sigterm.watch().listen((_) => cancellation.cancel()),
+        );
+      }
+      return await runForProject(
+        projectDirectory,
+        configPath: configPath,
+        jsonOutput: _jsonOutput,
+        cancellation: cancellation,
+      );
+    } finally {
+      for (final subscription in subscriptions) {
+        await subscription.cancel();
+      }
+    }
   }
 
   /// Runs the configured project pipeline without starting another CLI process.
   ///
   /// Flutter builds call this when a project has [configPath], so generated
   /// assets and other declared build inputs are prepared before Flutter
-  /// resolves packages and compiles the target.
+  /// resolves packages and compiles the target. Embedded callers can pass
+  /// their own cancellation token without installing process signal handlers.
   Future<int> runForProject(
     String projectDirectory, {
     String configPath = 'zarvan.build.yaml',
     bool jsonOutput = false,
+    PipelineCancellation? cancellation,
   }) async {
     projectDirectory = p.absolute(projectDirectory);
     _jsonOutput = jsonOutput;
@@ -99,13 +119,14 @@ class BuildCommand extends Command<int> {
         ],
         cache: FilePipelineCache(projectDirectory: projectDirectory),
         eventLogFile: '.zarvan/build/runs.jsonl',
-      ).run(config, onEvent: _writeEvent);
+      ).run(config, onEvent: _writeEvent, cancellation: cancellation);
     } on Object catch (error) {
       _finishStatusLine();
       _writeError('Pipeline could not run: $error');
       return 1;
     }
     _finishStatusLine();
+    if (result.cancelled) return 130;
     return result.succeeded ? 0 : 1;
   }
 

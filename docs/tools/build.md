@@ -186,7 +186,12 @@ termination of an entire descendant process tree. Cache and artifact operations
 already in progress can finish; a cancelled handler is not cached as successful.
 The result exposes `cancelled`; cancelled runs use the existing failed/blocked
 event categories with cancellation messages, preserving event-enum compatibility.
-CLI signal handling remains a separate follow-up.
+The standalone `zarvan build` command handles Ctrl-C (SIGINT), and SIGTERM
+on non-Windows platforms, by requesting cooperative cancellation. A cancelled
+run returns exit code `130` after the active handlers settle and JSONL events
+are flushed. Embedded callers of `BuildCommand.runForProject` may provide
+their own cancellation token. This does not yet cover the separate Flutter
+compilation/install processes or the legacy release command.
 
 ## Step timeouts
 

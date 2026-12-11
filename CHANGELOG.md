@@ -5,6 +5,9 @@
 - Build events now carry a versioned JSON protocol, per-run sequence numbers
   and typed artifact references, with a reader compatible with legacy logs.
 
+- Web asset verification and decompression use browser workers when supported,
+  with bounded decoded output, limited concurrency and inline fallback.
+
 - Runtime input contexts switch keyboard and gamepad bindings between modes,
   preserve per-mode remaps and clear stale pressed/axis state on activation.
 

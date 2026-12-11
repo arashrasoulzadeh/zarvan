@@ -211,7 +211,7 @@ class PipelineEvent {
       final value = json[field];
       if (value == null) return null;
       if (value is! T) throw FormatException('Invalid event field "$field".');
-      return value;
+      return value as T;
     }
 
     E? enumValue<E extends Enum>(String field, List<E> values) {

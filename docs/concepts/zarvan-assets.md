@@ -264,8 +264,14 @@ report progress and finish the task explicitly. Native Flutter targets use a
 Dart isolate for archive verification and entry decompression. The worker
 interface is platform-neutral. Explicit verification and entry-decoding
 operations can be implemented by a transport that cannot transfer Dart
-callbacks; callback-based workers remain supported. Web currently runs these
-operations inline until the browser backend is configured.
+callbacks; callback-based workers remain supported. Web uses short-lived
+browser workers for SHA-256 verification and entry decompression, with up to
+two active workers per instance. The worker bounds decoded output by the
+entry metadata and validates its size and digest. Browsers without the
+required Web Crypto or DecompressionStream APIs, or with a policy that blocks
+blob workers, fall back to inline execution; invalid asset data does not
+trigger fallback. Arbitrary Dart callbacks remain inline on web. Archive index
+parsing and byte assembly remain on the caller's thread.
 
 Remote `forScene` accepts a cancellation token and a completed-pack progress
 callback. Concurrent scene preparations track their own progress, including

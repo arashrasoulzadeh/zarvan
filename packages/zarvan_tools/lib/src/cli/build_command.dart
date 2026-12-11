@@ -44,6 +44,11 @@ class BuildCommand extends Command<int> {
         'capabilities',
         help: 'Print executor capabilities as JSON without running a pipeline.',
         negatable: false,
+      )
+      ..addFlag(
+        'dry-run',
+        help: 'Validate and inspect the graph without running any steps.',
+        negatable: false,
       );
   }
 
@@ -52,7 +57,9 @@ class BuildCommand extends Command<int> {
     final projectDirectory = p.absolute(argResults!['project-dir'] as String);
     _jsonOutput = argResults!['json'] as bool;
     final configPath = argResults!['config'] as String;
+    final dryRun = argResults!['dry-run'] as bool;
     if (argResults!['capabilities'] as bool) {
+      if (dryRun) usageException('Choose either --capabilities or --dry-run.');
       stdout.writeln(jsonEncode(_createRunner(projectDirectory).capabilities.toJson()));
       return 0;
     }
@@ -72,6 +79,7 @@ class BuildCommand extends Command<int> {
         configPath: configPath,
         jsonOutput: _jsonOutput,
         cancellation: cancellation,
+        dryRun: dryRun,
       );
     } finally {
       for (final subscription in subscriptions) {
@@ -91,6 +99,7 @@ class BuildCommand extends Command<int> {
     String configPath = 'zarvan.build.yaml',
     bool jsonOutput = false,
     PipelineCancellation? cancellation,
+    bool dryRun = false,
   }) async {
     projectDirectory = p.absolute(projectDirectory);
     _jsonOutput = jsonOutput;
@@ -118,7 +127,21 @@ class BuildCommand extends Command<int> {
 
     final PipelineResult result;
     try {
-      result = await _createRunner(projectDirectory).run(
+      final runner = _createRunner(projectDirectory);
+      if (dryRun) {
+        final inspection = runner.inspect(config);
+        if (jsonOutput) {
+          stdout.writeln(jsonEncode(inspection.toJson()));
+        } else {
+          stdout.writeln('Validated pipeline (maxParallel: ${config.maxParallel}).');
+          for (var index = 0; index < inspection.batches.length; index++) {
+            stdout.writeln('Batch ${index + 1}: ${inspection.batches[index].join(', ')}');
+          }
+          stdout.writeln('Dry run only; no steps executed.');
+        }
+        return 0;
+      }
+      result = await runner.run(
         config,
         onEvent: _writeEvent,
         cancellation: cancellation,

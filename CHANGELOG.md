@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Build events now carry a versioned JSON protocol, per-run sequence numbers
+  and typed artifact references, with a reader compatible with legacy logs.
+
 - Runtime input contexts switch keyboard and gamepad bindings between modes,
   preserve per-mode remaps and clear stale pressed/axis state on activation.
 

@@ -21,6 +21,7 @@ class PipelineStepConfig {
     List<String> resources = const [],
     Map<String, Object?> options = const {},
     this.onFailure,
+    this.timeout,
   }) : needs = List.unmodifiable(needs),
        inputs = List.unmodifiable(inputs),
        outputs = List.unmodifiable(outputs),
@@ -52,6 +53,10 @@ class PipelineStepConfig {
   /// Failure behavior override; null inherits the pipeline policy.
   final FailurePolicy? onFailure;
 
+  /// Optional cooperative deadline for handler execution, excluding cache
+  /// operations and time spent waiting for dependencies or resources.
+  final Duration? timeout;
+
   /// Parses one named step from a decoded pipeline mapping.
   factory PipelineStepConfig.fromMap(String id, Map<String, Object?> map) {
     final uses = map['uses'];
@@ -65,6 +70,11 @@ class PipelineStepConfig {
     final inputs = _stringList(map['inputs'], 'step "$id" inputs');
     final outputs = _stringList(map['outputs'], 'step "$id" outputs');
     final resources = _stringList(map['resources'], 'step "$id" resources');
+    final timeoutSeconds = map['timeoutSeconds'];
+    if (timeoutSeconds != null &&
+        (timeoutSeconds is! int || timeoutSeconds < 1)) {
+      throw FormatException('Step "$id" timeoutSeconds must be a positive integer.');
+    }
     final rawOptions = map['with'] ?? const <String, Object?>{};
     if (rawOptions is! Map<String, Object?>) {
       throw FormatException('Step "$id" "with" must be a mapping.');
@@ -78,6 +88,9 @@ class PipelineStepConfig {
       resources: resources,
       options: Map.unmodifiable(rawOptions),
       onFailure: _failurePolicy(map['onFailure'], 'step "$id"'),
+      timeout: timeoutSeconds == null
+          ? null
+          : Duration(seconds: timeoutSeconds as int),
     );
   }
 }

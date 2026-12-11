@@ -26,6 +26,7 @@ abstract interface class PipelineStepHandler {
 /// before returning or releasing their resources.
 class PipelineCancellation {
   final _cancelled = Completer<void>();
+  final _listeners = <void Function()>{};
 
   /// Whether cancellation has been requested.
   bool get isCancelled => _cancelled.isCompleted;
@@ -35,7 +36,21 @@ class PipelineCancellation {
 
   /// Requests cancellation. Repeated requests are harmless.
   void cancel() {
-    if (!isCancelled) _cancelled.complete();
+    if (isCancelled) return;
+    _cancelled.complete();
+    for (final listener in _listeners.toList()) {
+      listener();
+    }
+    _listeners.clear();
+  }
+
+  void Function() _listen(void Function() listener) {
+    if (isCancelled) {
+      listener();
+      return () {};
+    }
+    _listeners.add(listener);
+    return () => _listeners.remove(listener);
   }
 
   /// Stops cooperative work at a safe checkpoint.
@@ -75,7 +90,7 @@ class PipelineStepContext {
   /// Event sink for progress, logs, and future artifact notifications.
   final PipelineEventSink emit;
 
-  /// Shared run cancellation request; handlers should check safe checkpoints.
+  /// Cancellation request for this handler, including its optional deadline.
   final PipelineCancellation cancellation;
 
   /// Emits one plain log line for the current step.
@@ -385,7 +400,7 @@ class PipelineRunner {
           ),
         );
       } else {
-        final result = await _handlers[step.uses]!.run(context);
+        final result = await _executeHandler(context);
         cancellation.throwIfCancelled();
         outputs[step.id] = Map.unmodifiable(result.outputs);
         if (cache != null && cacheKey != null) {
@@ -429,6 +444,49 @@ class PipelineRunner {
         ),
       );
       if ((step.onFailure ?? config.onFailure) == FailurePolicy.stop) stop();
+    }
+  }
+
+  Future<StepResult> _executeHandler(PipelineStepContext context) async {
+    final handler = _handlers[context.step.uses]!;
+    final timeout = context.step.timeout;
+    if (timeout == null) return handler.run(context);
+
+    final parent = context.cancellation;
+    final child = PipelineCancellation();
+    final detach = parent._listen(child.cancel);
+    var timedOut = false;
+    final stopwatch = Stopwatch()..start();
+    final timer = Timer(timeout, () {
+      timedOut = true;
+      child.cancel();
+    });
+    try {
+      child.throwIfCancelled();
+      final result = await handler.run(
+        PipelineStepContext(
+          projectDirectory: context.projectDirectory,
+          step: context.step,
+          dependencyOutputs: context.dependencyOutputs,
+          emit: context.emit,
+          cancellation: child,
+        ),
+      );
+      parent.throwIfCancelled();
+      if (timedOut || stopwatch.elapsed >= timeout) {
+        throw TimeoutException('Step "${context.step.id}" exceeded its timeout.', timeout);
+      }
+      return result;
+    } on Object {
+      parent.throwIfCancelled();
+      if (timedOut || stopwatch.elapsed >= timeout) {
+        throw TimeoutException('Step "${context.step.id}" exceeded its timeout.', timeout);
+      }
+      rethrow;
+    } finally {
+      timer.cancel();
+      stopwatch.stop();
+      detach();
     }
   }
 
@@ -499,6 +557,9 @@ class PipelineRunner {
         throw FormatException('Duplicate step ID "${step.id}".');
       }
       _validateDeclaredPaths(step);
+      if (step.timeout != null && step.timeout! <= Duration.zero) {
+        throw FormatException('Step "${step.id}" timeout must be positive.');
+      }
       final resources = <String>{};
       for (final resource in step.resources) {
         if (resource.isEmpty || resource.trim() != resource ||

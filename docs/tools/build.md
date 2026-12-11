@@ -114,6 +114,7 @@ pipeline:
 | `pipeline.onFailure` | Pipeline / Step | `stop` (halt new scheduling on failure) or `continue` (run independent branches while blocking dependents). |
 | `steps.<id>.uses` | Step | Registered `PipelineStepHandler.type` (e.g. `command`, or host-registered handlers). |
 | `steps.<id>.needs` | Step | List of prerequisite step IDs that must reach `succeeded`. |
+| `steps.<id>.timeoutSeconds` | Step | Optional positive integer deadline for handler execution; cancellation is cooperative. |
 | `steps.<id>.resources` | Step | Optional list of exclusive resource names held throughout the step, including cache and artifact operations. |
 | `steps.<id>.inputs` | Step | Project-relative files or directories hashed for `FilePipelineCache`. |
 | `steps.<id>.outputs` | Step | Project-relative files or directories cached, restored on hit, and emitted as `artifactPublished` events. |
@@ -157,7 +158,7 @@ class PrintSummaryHandler implements PipelineStepHandler {
 | Symbol | Role | Key members |
 |---|---|---|
 | `PipelineConfig` | Parsed version-1 pipeline definition | `version`, `maxParallel`, `onFailure`, `steps`, `PipelineConfig.fromYaml(source)` |
-| `PipelineStepConfig` | Single DAG node configuration | `id`, `uses`, `needs`, `inputs`, `outputs`, `resources`, `options`, `onFailure`, `PipelineStepConfig.fromMap(id, map)` |
+| `PipelineStepConfig` | Single DAG node configuration | `id`, `uses`, `needs`, `inputs`, `outputs`, `resources`, `options`, `onFailure`, `timeout`, `PipelineStepConfig.fromMap(id, map)` |
 | `FailurePolicy` | Failure handling policy enum | `stop`, `continueOnError` (maps to YAML `'continue'`) |
 | `PipelineRunner` | Validates DAG, schedules ready steps, writes JSONL | `run(config, {runId, onEvent, cancellation})`, `handlers`, `projectDirectory`, `cache`, `eventLogFile` |
 | `PipelineStepHandler` | Contract for step executors | `type`, `run(PipelineStepContext context)` |
@@ -183,7 +184,20 @@ termination of an entire descendant process tree. Cache and artifact operations
 already in progress can finish; a cancelled handler is not cached as successful.
 The result exposes `cancelled`; cancelled runs use the existing failed/blocked
 event categories with cancellation messages, preserving event-enum compatibility.
-CLI signal handling and step timeouts are separate follow-ups.
+CLI signal handling remains a separate follow-up.
+
+## Step timeouts
+
+Set `timeoutSeconds: 300` on a YAML step or pass `timeout: Duration(...)`
+to `PipelineStepConfig`. The deadline starts when the handler executes, not
+while waiting for resources, dependencies or cache restoration. A timeout
+signals that handler's cancellation token, waits for it to settle, and records
+a `TimeoutException` as a step failure. Normal failure policy applies;
+independent steps can continue under `onFailure: continue`. Locks remain held
+until the handler settles. A handler that ignores cancellation can overrun its
+deadline; this is not a hard execution limit for arbitrary custom code. The
+built-in command handler terminates its direct child, with the same process-tree
+limitations as run cancellation. Cache hits do not execute a timed handler.
 
 ## Content caching and JSONL event stream
 

@@ -255,11 +255,7 @@ class ZarvanRemoteAssetBundle extends CachingAssetBundle {
     final load = () async {
       final archive = await _loadPack(packId);
       final metadata = archive.entries[key]!;
-      final bytes = await worker.runBytes(
-        archive.storedBytes(key),
-        metadata,
-        _decodeRemoteAssetEntry,
-      );
+      final bytes = await worker.decodeEntry(archive.storedBytes(key), metadata);
       return ByteData.sublistView(bytes);
     };
     return tracker == null ? load() : tracker.track('Loading asset', load);
@@ -394,7 +390,3 @@ class _RemotePackProgress {
   }
 }
 
-Uint8List _decodeRemoteAssetEntry(
-  Uint8List stored,
-  ZarvanAssetEntry metadata,
-) => ZarvanAssetArchive.decodeEntry(metadata, stored);

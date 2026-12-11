@@ -188,11 +188,7 @@ class ZarvanPackAssetBundle extends CachingAssetBundle {
     final loadAsset = () async {
       final archive = await _loadPack(packId);
       final metadata = archive.entries[key]!;
-      final data = await _worker.runBytes(
-        archive.storedBytes(key),
-        metadata,
-        _decodePackedAssetEntry,
-      );
+      final data = await _worker.decodeEntry(archive.storedBytes(key), metadata);
       return ByteData.sublistView(data);
     };
     final tracker = _loadingController;
@@ -282,7 +278,3 @@ class _LocalPackCache {
 Uint8List _bytesOf(ByteData data) =>
     data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
 
-Uint8List _decodePackedAssetEntry(
-  Uint8List stored,
-  ZarvanAssetEntry metadata,
-) => ZarvanAssetArchive.decodeEntry(metadata, stored);

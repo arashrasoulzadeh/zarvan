@@ -11,6 +11,7 @@ import 'package:flutter/scheduler.dart' show SchedulerBinding;
 import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
 import 'package:flutter/services.dart' show AssetBundle, FontLoader, rootBundle;
 import 'zarvan_asset_bundle.dart';
+import 'zarvan_remote_asset_bundle.dart';
 import 'loading_controller.dart';
 import 'game_network.dart';
 import 'loading_pipeline.dart';
@@ -267,7 +268,7 @@ class _GameRunnerState extends State<GameRunner> with WidgetsBindingObserver {
   final Set<GameLoadingCancellation> _loadingCancellations = {};
   final Set<GameLoadingCancellation> _overlayLoadingCancellations = {};
   GameLoadingCancellation? _currentSceneLoadCancellation;
-  final _localSceneBundles = <GameLoadingCancellation, ZarvanPackAssetBundle>{};
+  final _sceneAssetReleases = <GameLoadingCancellation, void Function()>{};
 
   /// The in-flight snapshot transition: the outgoing scene's frame, its config,
   /// and a completer `_loadSceneWithTransition` awaits. Null when none.
@@ -576,7 +577,7 @@ class _GameRunnerState extends State<GameRunner> with WidgetsBindingObserver {
   }
 
   void _releaseSceneAssets(GameLoadingCancellation cancellation) {
-    _localSceneBundles.remove(cancellation)?.releaseScene();
+    _sceneAssetReleases.remove(cancellation)?.call();
   }
 
   void _exitLoadedGame(_LoadedGame loaded) {
@@ -764,6 +765,10 @@ class _GameRunnerState extends State<GameRunner> with WidgetsBindingObserver {
     world.addSystem(SceneTransitionSystem());
     progress.report(0.16, 'Loading asset packs');
     final customAssetBundle = await scene.createAssetBundle(rootBundle);
+    if (customAssetBundle is ZarvanRemoteAssetBundle &&
+        customAssetBundle.releaseOnSceneExit) {
+      _sceneAssetReleases[cancellation] = customAssetBundle.releaseScene;
+    }
     cancellation.throwIfCancelled();
     if (customAssetBundle != null) {
       scene.bindAssetBundle(customAssetBundle);
@@ -782,7 +787,7 @@ class _GameRunnerState extends State<GameRunner> with WidgetsBindingObserver {
           cancellation: cancellation,
           onProgress: (label) => progress.report(0.22, label),
         );
-        _localSceneBundles[cancellation] = sceneBundle;
+        _sceneAssetReleases[cancellation] = sceneBundle.releaseScene;
         cancellation.throwIfCancelled();
         scene.bindAssetBundle(sceneBundle);
         if (widget.game.preloadAllZarvanAssetPacks) {
@@ -934,7 +939,7 @@ class _GameRunnerState extends State<GameRunner> with WidgetsBindingObserver {
       cancellation.cancel();
     }
     _currentSceneLoadCancellation?.cancel();
-    for (final cancellation in _localSceneBundles.keys.toList()) {
+    for (final cancellation in _sceneAssetReleases.keys.toList()) {
       _releaseSceneAssets(cancellation);
     }
     _loadingController.dispose();

@@ -65,6 +65,38 @@ dependencies:
 - [Generated API reference](https://meetarash.ir/zarvan/api/zarvan_flutter/)
 - [All packages](../packages.md)
 
+## Runtime input contexts
+
+Use `InputActionContexts` when a game reuses its input controller across
+gameplay, menus and dialogue. The initial mode captures the current bindings,
+including any remaps already loaded from storage.
+
+```dart
+final input = InputController();
+final gamepad = GamepadController(input: input);
+final modes = InputActionContexts(input: input, gamepad: gamepad);
+modes.register('menu', InputActionContext(
+  keyboard: {LogicalKeyboardKey.enter: 'confirm'},
+  buttons: {0: 'confirm'},
+  axes: {1: ('down', 'up')},
+  axisNames: {1: 'menuY'},
+));
+modes.activate('menu');
+// On closing the menu:
+modes.activate('gameplay');
+```
+
+Import `package:flutter/services.dart` for `LogicalKeyboardKey`.
+Each context preserves its own keyboard, gamepad button and axis remaps.
+The switch clears pressed actions, axis values and pending remap captures,
+while preserving the shared input-state and mutable binding-map references.
+Subsequent physical events use the new mode. A held key's repeat or a new
+gamepad axis event can therefore activate the new binding. Touch and scripted
+logical actions are not remapped automatically; update the displayed controls
+for the active mode. Context selection is explicit, not tied to scene changes.
+Existing storage helpers can save the active bindings under context-specific
+keys; automatic persistence of the context registry is not included.
+
 ## Scene UI helpers
 
 `zarvan_flutter` exports reusable scene helpers without imposing a widget

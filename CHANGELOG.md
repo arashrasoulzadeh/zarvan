@@ -5,6 +5,9 @@
 - Web asset verification and decompression use browser workers when supported,
   with bounded decoded output, limited concurrency and inline fallback.
 
+- Runtime input contexts switch keyboard and gamepad bindings between modes,
+  preserve per-mode remaps and clear stale pressed/axis state on activation.
+
 - Build executors expose a versioned capability report through the runner API
   and `zarvan build --capabilities`, without loading or running a pipeline.
 

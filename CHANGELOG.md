@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Build graph inspection and `zarvan build --dry-run` report validated
+  dependencies, resolved policies and possible resource-aware parallel batches.
+
 - Build events now carry a versioned JSON protocol, per-run sequence numbers
   and typed artifact references, with a reader compatible with legacy logs.
 

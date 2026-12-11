@@ -156,6 +156,7 @@ class PipelineExecutorCapabilities {
     'stepTypes': stepTypes,
     'features': {
       'boundedParallelism': true,
+      'inspection': true,
       'failurePolicies': true,
       'cancellation': 'cooperative',
       'timeouts': 'cooperative-per-attempt',
@@ -166,6 +167,50 @@ class PipelineExecutorCapabilities {
       'cacheEnabled': cacheEnabled,
       'eventPersistenceEnabled': eventPersistenceEnabled,
     },
+  };
+}
+
+/// A validated, read-only view of the configured dependency graph.
+/// Batches illustrate possible parallel work assuming all steps succeed
+/// and complete together; they are not a prediction of runtime scheduling.
+class PipelineInspection {
+  PipelineInspection._(this.config, Iterable<List<String>> batches)
+      : batches = List.unmodifiable(
+          batches.map((batch) => List<String>.unmodifiable(batch)),
+        );
+
+  /// Original validated pipeline configuration.
+  final PipelineConfig config;
+
+  /// Conservative parallel batches respecting dependencies, resource
+  /// conflicts, configuration order and maximum concurrency.
+  final List<List<String>> batches;
+
+  /// A machine-readable graph with resolved failure policies.
+  /// Handler options are deliberately omitted because they may contain secrets.
+  Map<String, Object?> toJson() => {
+    'version': 1,
+    'pipelineConfigVersion': config.version,
+    'maxParallel': config.maxParallel,
+    'steps': [
+      for (final step in config.steps)
+        {
+          'id': step.id,
+          'uses': step.uses,
+          'needs': step.needs,
+          'resources': step.resources,
+          'inputs': step.inputs,
+          'outputs': step.outputs,
+          'onFailure': (step.onFailure ?? config.onFailure) == FailurePolicy.stop
+              ? 'stop'
+              : 'continue',
+          if (step.timeout != null)
+            'timeoutMilliseconds': step.timeout!.inMilliseconds,
+          'maxAttempts': step.maxAttempts,
+          'retryDelayMilliseconds': step.retryDelay.inMilliseconds,
+        },
+    ],
+    'batches': batches,
   };
 }
 
@@ -200,6 +245,34 @@ class PipelineRunner {
     cacheEnabled: cache != null,
     eventPersistenceEnabled: eventLogFile != null,
   );
+
+  /// Validates [config] and constructs a possible parallel execution plan.
+  /// Does not execute handlers, access the cache, emit run events or write files.
+  PipelineInspection inspect(PipelineConfig config) {
+    final steps = _validate(config);
+    final completed = <String>{};
+    final batches = <List<String>>[];
+    while (completed.length < steps.length) {
+      final resources = <String>{};
+      final batch = <String>[];
+      for (final step in steps.values) {
+        if (batch.length >= config.maxParallel) break;
+        if (completed.contains(step.id) ||
+            !step.needs.every(completed.contains) ||
+            step.resources.any(resources.contains)) {
+          continue;
+        }
+        resources.addAll(step.resources);
+        batch.add(step.id);
+      }
+      if (batch.isEmpty) {
+        throw StateError('Pipeline inspection stalled after graph validation.');
+      }
+      batches.add(batch);
+      completed.addAll(batch);
+    }
+    return PipelineInspection._(config, batches);
+  }
 
   /// Runs [config], forwarding structured events to [onEvent].
   /// A cancellation request blocks pending steps and waits for active work

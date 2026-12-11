@@ -9,6 +9,34 @@ import 'package:zarvan_tools/src/cli/build_command.dart';
 import 'package:zarvan_tools/src/cli/flutter_build_command.dart';
 
 void main() {
+  test('build dry run prints graph without executing or persisting events', () async {
+    final project = Directory.systemTemp.createTempSync('build_dry_run_');
+    addTearDown(() => project.deleteSync(recursive: true));
+    File('${project.path}/zarvan.build.yaml').writeAsStringSync(
+      jsonEncode({
+        'pipeline': {
+          'maxParallel': 2,
+          'steps': {
+            'a': {'uses': 'command', 'with': {'command': 'not-an-executable'}},
+            'b': {'uses': 'command', 'needs': ['a']},
+            'c': {'uses': 'command'},
+          },
+        },
+      }),
+    );
+    final output = _CaptureStdout();
+    final runner = CommandRunner<int>('zarvan', 'test')
+      ..addCommand(BuildCommand());
+    final code = await IOOverrides.runZoned<Future<int?>>(
+      () => runner.run(['build', '--project-dir', project.path, '--dry-run', '--json']),
+      stdout: () => output,
+    );
+    expect(code, 0);
+    final report = jsonDecode(output.buffer.toString()) as Map<String, dynamic>;
+    expect(report['batches'], [['a', 'c'], ['b']]);
+    expect(Directory('${project.path}/.zarvan').existsSync(), isFalse);
+  });
+
   test('build capabilities reports handlers without loading config or running steps', () async {
     final project = Directory.systemTemp.createTempSync('build_capabilities_');
     addTearDown(() => project.deleteSync(recursive: true));

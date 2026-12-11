@@ -163,7 +163,8 @@ class PrintSummaryHandler implements PipelineStepHandler {
 | `PipelineStepConfig` | Single DAG node configuration | `id`, `uses`, `needs`, `inputs`, `outputs`, `resources`, `options`, `onFailure`, `timeout`, `maxAttempts`, `retryDelay`, `PipelineStepConfig.fromMap(id, map)` |
 | `FailurePolicy` | Failure handling policy enum | `stop`, `continueOnError` (maps to YAML `'continue'`) |
 | `PipelineExecutorCapabilities` | Read-only executor discovery | `stepTypes`, `supportsStepType(type)`, `cacheEnabled`, `eventPersistenceEnabled`, `toJson()` |
-| `PipelineRunner` | Validates DAG, schedules ready steps, writes JSONL | `run(config, {runId, onEvent, cancellation})`, `capabilities`, `projectDirectory`, `cache`, `eventLogFile` |
+| `PipelineInspection` | Validated graph and possible parallel batches | `config`, `batches`, `toJson()` |
+| `PipelineRunner` | Validates DAG, schedules ready steps, writes JSONL | `run(config, {runId, onEvent, cancellation})`, `inspect(config)`, `capabilities`, `projectDirectory`, `cache`, `eventLogFile` |
 | `PipelineStepHandler` | Contract for step executors | `type`, `run(PipelineStepContext context)` |
 | `PipelineStepContext` | Runtime context handed to a step | `projectDirectory`, `step`, `dependencyOutputs`, `emit`, `cancellation`, `log(message)`, `reportProgress(fraction, [message])` |
 | `CommandStepHandler` | Built-in `command` step executor (`runInShell: false`) | Supports `with.command`, `with.args`, `with.cwd`, `with.env`; streams `stdout`/`stderr` separately |
@@ -172,6 +173,22 @@ class PrintSummaryHandler implements PipelineStepHandler {
 | `PipelineEvent` | Structured run/step event with `overallProgress` | `runId`, `kind`, `stepId`, `timestamp`, `message`, `progress`, `exitCode`, `stream`, `artifactPath`, `artifactSize`, `artifactSha256`, `cacheKey`, `overallProgress`, `sequence`, `artifactKind`, `artifactReference`, `fromJson()`, `toJson()` |
 | `PipelineEventKind` | Lifecycle and output event kinds | `pipelineStarted`, `pipelineSucceeded`, `pipelineFailed`, `stepStarted`, `stepProgress`, `stepLog`, `stepSucceeded`, `stepCacheHit`, `artifactPublished`, `stepFailed`, `stepBlocked` |
 | `PipelineResult` / `PipelineStepResult` | Final execution status and outputs | `runId`, `steps`, `succeeded`, `cancelled`, `state` (`PipelineStepState`), `outputs`, `error`, `exitCode` |
+
+## Pipeline inspection and dry run
+
+Use `runner.inspect(config)` or `zarvan build --dry-run` to validate the
+same dependency graph used by execution without starting handlers, restoring
+cache entries or writing run events. Add `--json` for one versioned JSON
+object describing steps, dependencies, declared inputs/outputs, resources,
+resolved failure policies and retry/timeout settings. Handler options are
+omitted to avoid exposing potentially sensitive configuration values.
+
+The reported batches are a conservative, deterministic possible schedule
+assuming all steps succeed and each batch finishes together. They respect
+configuration order, dependencies, resource conflicts and `maxParallel`.
+Actual execution may overlap batches when individual steps finish early.
+Dry run validates graph structure and registered handler types, not SDK
+availability, handler-specific options, input existence or cache hits.
 
 ## Executor capabilities
 

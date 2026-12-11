@@ -122,6 +122,7 @@ class PipelineRunner {
     }
     var stopScheduling = false;
     final running = <String, Future<void>>{};
+    final heldResources = <String>{};
 
     void emit(PipelineEvent event) {
       if (event.stepId != null &&
@@ -203,6 +204,8 @@ class PipelineRunner {
           )) {
             continue;
           }
+          if (step.resources.any(heldResources.contains)) continue;
+          heldResources.addAll(step.resources);
           states[step.id] = PipelineStepState.running;
           emit(
             PipelineEvent(
@@ -223,7 +226,10 @@ class PipelineRunner {
             () => stopScheduling = true,
           );
           running[step.id] = future;
-          future.whenComplete(() => running.remove(step.id));
+          future.whenComplete(() {
+            heldResources.removeAll(step.resources);
+            running.remove(step.id);
+          });
           advanced = true;
         }
       }
@@ -430,6 +436,15 @@ class PipelineRunner {
         throw FormatException('Duplicate step ID "${step.id}".');
       }
       _validateDeclaredPaths(step);
+      final resources = <String>{};
+      for (final resource in step.resources) {
+        if (resource.isEmpty || resource.trim() != resource ||
+            !resources.add(resource)) {
+          throw FormatException(
+            'Step "${step.id}" has an empty, untrimmed or duplicate resource "$resource".',
+          );
+        }
+      }
       if (!_handlers.containsKey(step.uses)) {
         throw FormatException(
           'Step "${step.id}" uses unregistered type "${step.uses}".',

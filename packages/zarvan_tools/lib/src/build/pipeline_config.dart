@@ -18,11 +18,13 @@ class PipelineStepConfig {
     List<String> needs = const [],
     List<String> inputs = const [],
     List<String> outputs = const [],
+    List<String> resources = const [],
     Map<String, Object?> options = const {},
     this.onFailure,
   }) : needs = List.unmodifiable(needs),
        inputs = List.unmodifiable(inputs),
        outputs = List.unmodifiable(outputs),
+       resources = List.unmodifiable(resources),
        options = Map.unmodifiable(options);
 
   /// Stable identifier used by dependencies, events, and run reports.
@@ -39,6 +41,10 @@ class PipelineStepConfig {
 
   /// Project-relative paths this step creates.
   final List<String> outputs;
+
+  /// Named exclusive resources held for the whole step, including cache
+  /// restore/store and artifact publication. Locks are scoped to one run.
+  final List<String> resources;
 
   /// Handler-specific options from the YAML `with` mapping.
   final Map<String, Object?> options;
@@ -58,6 +64,7 @@ class PipelineStepConfig {
     }
     final inputs = _stringList(map['inputs'], 'step "$id" inputs');
     final outputs = _stringList(map['outputs'], 'step "$id" outputs');
+    final resources = _stringList(map['resources'], 'step "$id" resources');
     final rawOptions = map['with'] ?? const <String, Object?>{};
     if (rawOptions is! Map<String, Object?>) {
       throw FormatException('Step "$id" "with" must be a mapping.');
@@ -68,6 +75,7 @@ class PipelineStepConfig {
       needs: List.unmodifiable(rawNeeds.cast<String>()),
       inputs: inputs,
       outputs: outputs,
+      resources: resources,
       options: Map.unmodifiable(rawOptions),
       onFailure: _failurePolicy(map['onFailure'], 'step "$id"'),
     );

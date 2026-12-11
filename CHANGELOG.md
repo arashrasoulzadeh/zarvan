@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Build pipeline steps support named, run-scoped exclusive resources while
+  unrelated ready steps continue in parallel.
+
 - Remote scene archives now support last-owner release, cancellation cleanup
   and opt-in GameRunner ownership for fresh custom bundle views.
 

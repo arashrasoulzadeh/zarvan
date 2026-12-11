@@ -114,12 +114,21 @@ pipeline:
 | `pipeline.onFailure` | Pipeline / Step | `stop` (halt new scheduling on failure) or `continue` (run independent branches while blocking dependents). |
 | `steps.<id>.uses` | Step | Registered `PipelineStepHandler.type` (e.g. `command`, or host-registered handlers). |
 | `steps.<id>.needs` | Step | List of prerequisite step IDs that must reach `succeeded`. |
+| `steps.<id>.resources` | Step | Optional list of exclusive resource names held throughout the step, including cache and artifact operations. |
 | `steps.<id>.inputs` | Step | Project-relative files or directories hashed for `FilePipelineCache`. |
 | `steps.<id>.outputs` | Step | Project-relative files or directories cached, restored on hit, and emitted as `artifactPublished` events. |
 | `steps.<id>.with` | Step | Arbitrary YAML mapping passed to the handler via `context.step.options`. |
 
 !!! note "Host-specific step handlers"
     `zarvan_tools` itself ships `CommandStepHandler` (`uses: command`) with no Flutter or `zarvan_core` dependency. The `zarvan build` CLI host registers `zarvan.assets.validate`, `zarvan.assets.pack`, and `zarvan.assets.remote-manifest` alongside `command`; `zarvan build-release` routes `release.preflight`, `release.assets`, and platform builds through the same `PipelineRunner`.
+
+Named resources prevent conflicting steps from running at the same time within
+one pipeline run. For example, give two steps `resources: [flutter-sdk]` to
+serialize work that modifies the same SDK while unrelated steps can still run
+in parallel. Names are case-sensitive, non-empty, trimmed and unique per step.
+All requested resources are acquired together; a failed step releases them.
+These are scheduler locks, not filesystem or cross-process locks. Resource
+names do not change the content-cache key.
 
 ## Extending with a custom `PipelineStepHandler`
 
@@ -148,7 +157,7 @@ class PrintSummaryHandler implements PipelineStepHandler {
 | Symbol | Role | Key members |
 |---|---|---|
 | `PipelineConfig` | Parsed version-1 pipeline definition | `version`, `maxParallel`, `onFailure`, `steps`, `PipelineConfig.fromYaml(source)` |
-| `PipelineStepConfig` | Single DAG node configuration | `id`, `uses`, `needs`, `inputs`, `outputs`, `options`, `onFailure`, `PipelineStepConfig.fromMap(id, map)` |
+| `PipelineStepConfig` | Single DAG node configuration | `id`, `uses`, `needs`, `inputs`, `outputs`, `resources`, `options`, `onFailure`, `PipelineStepConfig.fromMap(id, map)` |
 | `FailurePolicy` | Failure handling policy enum | `stop`, `continueOnError` (maps to YAML `'continue'`) |
 | `PipelineRunner` | Validates DAG, schedules ready steps, writes JSONL | `run(config, {runId, onEvent})`, `handlers`, `projectDirectory`, `cache`, `eventLogFile` |
 | `PipelineStepHandler` | Contract for step executors | `type`, `run(PipelineStepContext context)` |

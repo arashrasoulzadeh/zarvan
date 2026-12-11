@@ -124,6 +124,51 @@ class PipelineStepContext {
   }
 }
 
+/// A read-only description of the local pipeline executor and its configuration.
+/// Handler registration does not imply that external executables are installed
+/// or that a custom handler responds promptly to cancellation.
+class PipelineExecutorCapabilities {
+  PipelineExecutorCapabilities._({
+    required Iterable<String> stepTypes,
+    required this.cacheEnabled,
+    required this.eventPersistenceEnabled,
+  }) : stepTypes = List.unmodifiable(stepTypes.toList()..sort());
+
+  /// Stable, sorted identifiers accepted by this runner.
+  final List<String> stepTypes;
+
+  /// Whether this runner has an optional step cache configured.
+  final bool cacheEnabled;
+
+  /// Whether this runner has a JSONL event log configured.
+  final bool eventPersistenceEnabled;
+
+  /// Whether [type] is registered on this executor.
+  bool supportsStepType(String type) => stepTypes.contains(type);
+
+  /// Versioned machine-readable capability report. Scheduler features do not
+  /// guarantee successful execution or availability of external dependencies.
+  Map<String, Object?> toJson() => {
+    'version': 1,
+    'executor': 'local',
+    'platform': Platform.operatingSystem,
+    'pipelineConfigVersions': [1],
+    'stepTypes': stepTypes,
+    'features': {
+      'boundedParallelism': true,
+      'failurePolicies': true,
+      'cancellation': 'cooperative',
+      'timeouts': 'cooperative-per-attempt',
+      'retries': true,
+      'resourceLocks': 'run',
+      'structuredEvents': true,
+      'artifactMetadata': true,
+      'cacheEnabled': cacheEnabled,
+      'eventPersistenceEnabled': eventPersistenceEnabled,
+    },
+  };
+}
+
 /// Validates and executes a pipeline with bounded parallelism.
 class PipelineRunner {
   /// Creates a runner with the handlers available to this execution host.
@@ -148,6 +193,13 @@ class PipelineRunner {
   final String? eventLogFile;
 
   final Map<String, PipelineStepHandler> _handlers;
+
+  /// Describes this executor without inspecting a project or running a step.
+  PipelineExecutorCapabilities get capabilities => PipelineExecutorCapabilities._(
+    stepTypes: _handlers.keys,
+    cacheEnabled: cache != null,
+    eventPersistenceEnabled: eventLogFile != null,
+  );
 
   /// Runs [config], forwarding structured events to [onEvent].
   /// A cancellation request blocks pending steps and waits for active work

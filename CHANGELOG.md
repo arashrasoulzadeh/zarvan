@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Build executors expose a versioned capability report through the runner API
+  and `zarvan build --capabilities`, without loading or running a pipeline.
+
 - The standalone build CLI forwards interrupt and termination signals into
   pipeline cancellation and flushes run events before returning code 130.
 

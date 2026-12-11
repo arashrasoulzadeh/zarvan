@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Build pipeline steps support named, run-scoped exclusive resources while
+  unrelated ready steps continue in parallel.
+
 - Local scene asset archives now release on the last scene owner's exit,
   while suspended scenes, overlays and preload-all keep their archives.
 

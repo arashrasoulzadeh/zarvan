@@ -1,7 +1,13 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
+
 Future<void> testExecutable(FutureOr<void> Function() testMain) async {
+  if (kIsWeb) {
+    await testMain();
+    return;
+  }
   // A package tested directly bundles its shaders at the root; consuming
   // apps bundle them under packages/zarvan_flutter. Mirror that app asset
   // key for every shader this package declares (pubspec.yaml's `shaders:`

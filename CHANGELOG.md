@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Remote scene archives now support last-owner release, cancellation cleanup
+  and opt-in GameRunner ownership for fresh custom bundle views.
+
 - Local scene asset archives now release on the last scene owner's exit,
   while suspended scenes, overlays and preload-all keep their archives.
 

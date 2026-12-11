@@ -1,6 +1,9 @@
 import 'dart:convert';
 
+import 'package:crypto/crypto.dart';
 import 'package:flutter/services.dart';
+import 'package:http/http.dart' show Response;
+import 'package:http/testing.dart';
 import 'package:zarvan_core/zarvan_core.dart';
 import 'package:zarvan_flutter/zarvan_flutter.dart' hide Text;
 import 'package:flutter/material.dart';
@@ -38,6 +41,20 @@ class _PackedScene extends _Scene {
   String get assetPackSceneId => id;
 }
 
+class _RemoteScene extends _Scene {
+  _RemoteScene(super.name, super.log, this.bundle, {this.managed = true});
+  final ZarvanRemoteAssetBundle bundle;
+  final bool managed;
+
+  @override
+  Future<AssetBundle?> createAssetBundle(AssetBundle fallback) =>
+      bundle.forScene(
+        'room',
+        cancellation: loadingCancellation,
+        releaseOnSceneExit: managed,
+      );
+}
+
 class _Game extends Game {
   _Game(this.scene);
   final Scene scene;
@@ -60,6 +77,7 @@ Future<void> _settle(WidgetTester tester) async {
 void main() {
   sceneStackPushPopTests();
   scenePackOwnershipTests();
+  remoteScenePackOwnershipTests();
   testWidgets('overlays stack: taps go to the top, pop reveals the one below', (
     tester,
   ) async {
@@ -260,5 +278,71 @@ void scenePackOwnershipTests() {
     final bundle = revisited.assetBundle;
     await tester.pumpWidget(const SizedBox.shrink());
     await expectLater(bundle.load(asset), throwsStateError);
+  });
+}
+
+void remoteScenePackOwnershipTests() {
+  testWidgets('runner releases opted-in remote scene views, not shared views', (
+    tester,
+  ) async {
+    final shared = ZarvanAssetArchive.encode({});
+    final room = ZarvanAssetArchive.encode({'assets/room.txt': [7]});
+    ZarvanRemotePackDescriptor descriptor(String id, List<int> bytes) {
+      final hash = sha256.convert(bytes).toString();
+      return ZarvanRemotePackDescriptor(
+        url: 'https://cdn.example/$id.zarvanasset',
+        size: bytes.length,
+        sha256: hash,
+        chunks: [
+          ZarvanRemotePackChunk(offset: 0, length: bytes.length, sha256: hash),
+        ],
+      );
+    }
+
+    final manifest = ZarvanRemoteAssetManifest(
+      packs: {
+        'shared': descriptor('shared', shared),
+        'scene:room': descriptor('room', room),
+      },
+      assets: {'assets/room.txt': 'scene:room'},
+    );
+    final http = MockClient((request) async {
+      final file = request.url.pathSegments.last;
+      if (file == 'manifest.json') return Response(manifest.toJson(), 200);
+      return Response.bytes(file == 'room.zarvanasset' ? room : shared, 206);
+    });
+    addTearDown(http.close);
+    final root = await ZarvanRemoteAssetBundle.fromUri(
+      manifestUri: Uri.parse('https://cdn.example/manifest.json'),
+      baseBundle: rootBundle,
+      client: http,
+      worker: const InlineZarvanAssetWorker(),
+    );
+
+    final log = <String>[];
+    final base = _RemoteScene('base', log, root);
+    await tester.pumpWidget(MaterialApp(home: GameRunner(game: _Game(base))));
+    await _settle(tester);
+    expect(log, ['enter base']);
+    final overlay = _RemoteScene('overlay', log, root);
+    base.scenes.pushOverlay(overlay);
+    await _settle(tester);
+    base.scenes.popOverlay();
+    await _settle(tester);
+    await expectLater(overlay.assetBundle.load('assets/room.txt'), throwsStateError);
+    expect((await base.assetBundle.load('assets/room.txt')).getUint8(0), 7);
+
+    final sharedView = _RemoteScene('shared', log, root, managed: false);
+    base.scenes.pushScene(sharedView);
+    await _settle(tester);
+    base.scenes.popScene();
+    await _settle(tester);
+    expect((await sharedView.assetBundle.load('assets/room.txt')).getUint8(0), 7);
+    expect((await base.assetBundle.load('assets/room.txt')).getUint8(0), 7);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await expectLater(base.assetBundle.load('assets/room.txt'), throwsStateError);
+    expect((await sharedView.assetBundle.load('assets/room.txt')).getUint8(0), 7);
+    (sharedView.assetBundle as ZarvanRemoteAssetBundle).releaseScene();
   });
 }

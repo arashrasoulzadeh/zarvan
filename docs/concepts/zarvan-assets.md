@@ -37,7 +37,8 @@ GameRunner releases its locally created views on permanent scene exit, failed
 preparation, or runner disposal. Suspended scenes and overlays retain ownership;
 views for the same scene ID share the archive until the last owner exits.
 Preload-all intentionally keeps archives resident. Custom asset bundle lifetimes
-remain the application's responsibility.
+remain the application's responsibility unless explicitly transferred to
+GameRunner by a fresh remote scene view.
 Failed archive opens are retryable. `ZarvanPackAssetBundle.releasePack(packId)`
 removes a compressed archive from that shared cache; existing consumers can
 reopen it if needed. This does not dispose decoded images or other cached
@@ -223,6 +224,7 @@ class RoomScene extends Scene {
     return _remote!.forScene(
       assetPackSceneId,
       cancellation: loadingCancellation,
+      releaseOnSceneExit: true,
     );
   }
 }
@@ -269,6 +271,13 @@ already-cached archives. Cancellation is cooperative between pack reads and
 does not interrupt HTTP requests shared with other consumers. Call
 `ZarvanRemoteAssetBundle.releasePack(packId)` to drop its retained compressed
 archive without deleting verified chunks or decoded assets.
+Each remote scene view owns its scene archive until `releaseScene()`; the
+last owner drops the archive, preserving the shared pack and verified chunks.
+Failed or cancelled scene preparation releases its acquired ownership. Set
+`releaseOnSceneExit: true` when returning a fresh view from
+`Scene.createAssetBundle` to let GameRunner release it on exit or disposal.
+The default is false for application-owned views; release them explicitly.
+Do not reuse an opted-in view across multiple scene loads.
 
 The manifest is fetched again when a remote bundle is created. Applications
 choose when to recreate it (for example at launch or after a user-requested

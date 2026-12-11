@@ -1,3 +1,6 @@
+import 'dart:convert';
+
+import 'package:flutter/services.dart';
 import 'package:zarvan_core/zarvan_core.dart';
 import 'package:zarvan_flutter/zarvan_flutter.dart' hide Text;
 import 'package:flutter/material.dart';
@@ -27,6 +30,14 @@ class _Scene extends Scene {
   void onExit(World world) => log.add('exit $name');
 }
 
+class _PackedScene extends _Scene {
+  _PackedScene(super.name, super.log, this.id);
+  final String id;
+
+  @override
+  String get assetPackSceneId => id;
+}
+
 class _Game extends Game {
   _Game(this.scene);
   final Scene scene;
@@ -48,6 +59,7 @@ Future<void> _settle(WidgetTester tester) async {
 
 void main() {
   sceneStackPushPopTests();
+  scenePackOwnershipTests();
   testWidgets('overlays stack: taps go to the top, pop reveals the one below', (
     tester,
   ) async {
@@ -175,5 +187,78 @@ void sceneStackPushPopTests() {
     await tester.tapAt(const Offset(60, 60));
     expect(pause.taps, hasLength(1));
     expect(base.taps, isEmpty);
+  });
+}
+
+void scenePackOwnershipTests() {
+  testWidgets('runner releases only discarded local scene packs', (
+    tester,
+  ) async {
+    const catalog = 'assets/packs/catalog.json';
+    const shared = 'assets/packs/shared.zarvanasset';
+    const room = 'assets/packs/room.zarvanasset';
+    const shop = 'assets/packs/shop.zarvanasset';
+    const asset = 'assets/room.json';
+    final files = <String, List<int>>{
+      catalog: utf8.encode(
+        jsonEncode({
+          'version': 1,
+          'packs': {'shared': shared, 'scene:room': room, 'scene:shop': shop},
+          'assets': {asset: 'scene:room'},
+        }),
+      ),
+      shared: ZarvanAssetArchive.encode({}),
+      room: ZarvanAssetArchive.encode({asset: [1]}),
+      shop: ZarvanAssetArchive.encode({}),
+    };
+    final reads = <String>[];
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMessageHandler('flutter/assets', (message) async {
+      final path = const StringCodec().decodeMessage(message);
+      final bytes = files[path];
+      if (bytes == null) return null;
+      reads.add(path!);
+      return ByteData.sublistView(Uint8List.fromList(bytes));
+    });
+    addTearDown(() => messenger.setMockMessageHandler('flutter/assets', null));
+
+    final log = <String>[];
+    final base = _PackedScene('base', log, 'room');
+    await tester.pumpWidget(MaterialApp(home: GameRunner(game: _Game(base))));
+    await _settle(tester);
+    expect(log, ['enter base']);
+    final overlay = _PackedScene('overlay', log, 'room');
+    base.scenes.pushOverlay(overlay);
+    await _settle(tester);
+    base.scenes.popOverlay();
+    await _settle(tester);
+
+    final firstShop = _PackedScene('shop', log, 'shop');
+    base.scenes.pushScene(firstShop);
+    await _settle(tester);
+    base.scenes.popScene();
+    await _settle(tester);
+
+    final secondShop = _PackedScene('shop again', log, 'shop');
+    base.scenes.pushScene(secondShop);
+    await _settle(tester);
+    base.scenes.popScene();
+    await _settle(tester);
+    expect(reads.where((path) => path == room).length, 1);
+    expect(reads.where((path) => path == shop).length, 2);
+
+    base.scenes.loadScene(_PackedScene('new shop', log, 'shop'));
+    await _settle(tester);
+    final revisited = _PackedScene('revisited', log, 'room');
+    base.scenes.loadScene(revisited);
+    await _settle(tester);
+    expect(log.last, 'enter revisited');
+    expect(reads.where((path) => path == room).length, 2);
+    expect(reads.where((path) => path == shared).length, 1);
+
+    final bundle = revisited.assetBundle;
+    await tester.pumpWidget(const SizedBox.shrink());
+    await expectLater(bundle.load(asset), throwsStateError);
   });
 }

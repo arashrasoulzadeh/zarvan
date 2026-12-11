@@ -30,6 +30,7 @@ class ZarvanPackAssetBundle extends CachingAssetBundle {
   final String? _scenePackId;
   final ZarvanAssetWorker _worker;
   final LoadingController? _loadingController;
+  bool _sceneReleased = false;
 
   /// Returns null only when the catalog is absent, preserving old projects.
   static Future<ZarvanPackAssetBundle?> tryLoad(
@@ -79,7 +80,8 @@ class ZarvanPackAssetBundle extends CachingAssetBundle {
 
   /// Creates a scene-scoped bundle while sharing already opened packs.
   /// Cancellation is cooperative between pack reads; a shared in-flight read
-  /// may finish for other consumers.
+  /// may finish for other consumers. The caller owns the returned scene view
+  /// and should call [releaseScene] once it is no longer needed.
   Future<ZarvanPackAssetBundle> forScene(
     String? sceneId, {
     void Function(String label)? onProgress,
@@ -96,25 +98,31 @@ class ZarvanPackAssetBundle extends CachingAssetBundle {
       if (cancellation?.isCancelled != true) onProgress?.call(label);
     }
 
-    report('Opening shared asset pack');
-    cancellation?.throwIfCancelled();
-    await _loadPack('shared', onProgress: report);
-    cancellation?.throwIfCancelled();
-    if (packId != null) {
-      report('Opening scene asset pack');
+    if (packId != null) _cache.acquireScene(packId);
+    try {
+      report('Opening shared asset pack');
       cancellation?.throwIfCancelled();
-      await _loadPack(packId, onProgress: report);
+      await _loadPack('shared', onProgress: report);
       cancellation?.throwIfCancelled();
+      if (packId != null) {
+        report('Opening scene asset pack');
+        cancellation?.throwIfCancelled();
+        await _loadPack(packId, onProgress: report);
+        cancellation?.throwIfCancelled();
+      }
+      return ZarvanPackAssetBundle._(
+        baseBundle,
+        _packs,
+        _assetPackIds,
+        _cache,
+        packId,
+        _worker,
+        _loadingController,
+      );
+    } on Object {
+      if (packId != null) _cache.releaseScene(packId);
+      rethrow;
     }
-    return ZarvanPackAssetBundle._(
-      baseBundle,
-      _packs,
-      _assetPackIds,
-      _cache,
-      packId,
-      _worker,
-      _loadingController,
-    );
   }
 
   /// Opens every pack in the catalog and keeps its compressed archive bytes
@@ -144,6 +152,7 @@ class ZarvanPackAssetBundle extends CachingAssetBundle {
       return (packCount: ids.length, byteLength: byteLength);
     } finally {
       _cache.activePreloads--;
+      _cache.flushReleasedScenes();
       _trimLazyPacks();
     }
   }
@@ -153,9 +162,23 @@ class ZarvanPackAssetBundle extends CachingAssetBundle {
   /// evict decoded textures or strings, or abort an in-flight read.
   void releasePack(String packId) => _archives.remove(packId);
 
+  /// Ends this view's scene-pack ownership. The last owner releases the
+  /// archive unless preload-all is retaining it. Shared and lazy group packs
+  /// keep their normal cache policy. Repeated calls are harmless; subsequent
+  /// raw reads of this view's scene pack fail instead of reopening it.
+  void releaseScene() {
+    final id = _scenePackId;
+    if (id == null || _sceneReleased) return;
+    _sceneReleased = true;
+    _cache.releaseScene(id);
+  }
+
   @override
   Future<ByteData> load(String key) async {
     final packId = _assetPackIds[key];
+    if (_sceneReleased && packId == _scenePackId) {
+      throw StateError('Scene asset pack has been released.');
+    }
     if (packId == null ||
         (packId != 'shared' &&
             packId != _scenePackId &&
@@ -226,6 +249,34 @@ class _LocalPackCache {
   final archives = <String, Future<ZarvanAssetArchive>>{};
   bool retainAllPacks = false;
   int activePreloads = 0;
+  final _sceneOwners = <String, int>{};
+  final _releasedScenes = <String>{};
+
+  void acquireScene(String id) {
+    _releasedScenes.remove(id);
+    _sceneOwners[id] = (_sceneOwners[id] ?? 0) + 1;
+  }
+
+  void releaseScene(String id) {
+    final count = _sceneOwners[id]!;
+    if (count > 1) {
+      _sceneOwners[id] = count - 1;
+      return;
+    }
+    _sceneOwners.remove(id);
+    _releasedScenes.add(id);
+    flushReleasedScenes();
+  }
+
+  void flushReleasedScenes() {
+    if (activePreloads > 0) return;
+    if (!retainAllPacks) {
+      for (final id in _releasedScenes) {
+        archives.remove(id);
+      }
+    }
+    _releasedScenes.clear();
+  }
 }
 
 Uint8List _bytesOf(ByteData data) =>

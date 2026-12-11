@@ -110,6 +110,7 @@ void main() {
     final bundle = await root!.forScene('room');
 
     final stats = await bundle.preloadAll();
+    bundle.releaseScene();
     final otherView = await root.forScene('room');
 
     expect(stats.packCount, packs.length);
@@ -179,6 +180,49 @@ void main() {
     await root.forScene('room');
     expect(source.loads.where((path) => path == shared).length, 1);
     expect(source.loads, contains(room));
+  });
+
+  test('local scene archives release only after the last owner exits', () async {
+    const shared = 'assets/packs/shared.zarvanasset';
+    const room = 'assets/packs/room.zarvanasset';
+    const asset = 'assets/room.json';
+    final source = _Bundle({
+      'assets/packs/catalog.json': utf8.encode(
+        jsonEncode({
+          'version': 1,
+          'packs': {'shared': shared, 'scene:room': room},
+          'assets': {asset: 'scene:room'},
+        }),
+      ),
+      shared: ZarvanAssetArchive.encode({}),
+      room: ZarvanAssetArchive.encode({asset: [7]}),
+    });
+    final root = (await ZarvanPackAssetBundle.tryLoad(source))!;
+    final first = await root.forScene('room');
+    final second = await root.forScene('room');
+    first.releaseScene();
+    first.releaseScene();
+    await expectLater(first.load(asset), throwsStateError);
+    expect((await second.load(asset)).getUint8(0), 7);
+    expect(source.loads.where((path) => path == room).length, 1);
+    second.releaseScene();
+
+    final cancellation = GameLoadingCancellation();
+    await expectLater(
+      root.forScene(
+        'room',
+        cancellation: cancellation,
+        onProgress: (label) {
+          if (label == 'Loaded scene:room asset pack') cancellation.cancel();
+        },
+      ),
+      throwsA(isA<GameLoadingCancelledException>()),
+    );
+    final third = await root.forScene('room');
+    expect((await third.load(asset)).getUint8(0), 7);
+    expect(source.loads.where((path) => path == room).length, 3);
+    expect(source.loads.where((path) => path == shared).length, 1);
+    third.releaseScene();
   });
 
   test('returns null when an old project has no pack catalog', () async {

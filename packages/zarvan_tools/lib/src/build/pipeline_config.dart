@@ -22,6 +22,8 @@ class PipelineStepConfig {
     Map<String, Object?> options = const {},
     this.onFailure,
     this.timeout,
+    this.maxAttempts = 1,
+    this.retryDelay = Duration.zero,
   }) : needs = List.unmodifiable(needs),
        inputs = List.unmodifiable(inputs),
        outputs = List.unmodifiable(outputs),
@@ -57,6 +59,13 @@ class PipelineStepConfig {
   /// operations and time spent waiting for dependencies or resources.
   final Duration? timeout;
 
+  /// Total handler attempts, including the first; one disables retries.
+  /// Only opt in for handlers safe to run again after partial failure.
+  final int maxAttempts;
+
+  /// Fixed delay between failed attempts, while retaining step resources.
+  final Duration retryDelay;
+
   /// Parses one named step from a decoded pipeline mapping.
   factory PipelineStepConfig.fromMap(String id, Map<String, Object?> map) {
     final uses = map['uses'];
@@ -75,6 +84,16 @@ class PipelineStepConfig {
         (timeoutSeconds is! int || timeoutSeconds < 1)) {
       throw FormatException('Step "$id" timeoutSeconds must be a positive integer.');
     }
+    final maxAttempts = map['maxAttempts'] ?? 1;
+    if (maxAttempts is! int || maxAttempts < 1) {
+      throw FormatException('Step "$id" maxAttempts must be a positive integer.');
+    }
+    final retryDelaySeconds = map['retryDelaySeconds'] ?? 0;
+    if (retryDelaySeconds is! int || retryDelaySeconds < 0) {
+      throw FormatException(
+        'Step "$id" retryDelaySeconds must be a non-negative integer.',
+      );
+    }
     final rawOptions = map['with'] ?? const <String, Object?>{};
     if (rawOptions is! Map<String, Object?>) {
       throw FormatException('Step "$id" "with" must be a mapping.');
@@ -91,6 +110,8 @@ class PipelineStepConfig {
       timeout: timeoutSeconds == null
           ? null
           : Duration(seconds: timeoutSeconds as int),
+      maxAttempts: maxAttempts,
+      retryDelay: Duration(seconds: retryDelaySeconds),
     );
   }
 }

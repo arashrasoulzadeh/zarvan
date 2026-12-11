@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Build steps support opt-in retries with a fixed delay, per-attempt deadlines
+  and cancellation-aware waiting while retaining exclusive resources.
+
 - Build steps support cooperative execution deadlines, retaining resource locks
   until timed-out handlers settle and honoring normal failure policy.
 

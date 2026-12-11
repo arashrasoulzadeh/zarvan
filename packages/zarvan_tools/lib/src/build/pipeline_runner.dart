@@ -76,6 +76,7 @@ class PipelineStepContext {
     required this.dependencyOutputs,
     required this.emit,
     PipelineCancellation? cancellation,
+    this.attempt = 1,
   }) : cancellation = cancellation ?? PipelineCancellation();
 
   /// Root directory of the game project.
@@ -92,6 +93,9 @@ class PipelineStepContext {
 
   /// Cancellation request for this handler, including its optional deadline.
   final PipelineCancellation cancellation;
+
+  /// One-based handler attempt number, for idempotent retry-aware handlers.
+  final int attempt;
 
   /// Emits one plain log line for the current step.
   void log(String message) => emit(
@@ -400,7 +404,7 @@ class PipelineRunner {
           ),
         );
       } else {
-        final result = await _executeHandler(context);
+        final result = await _executeWithRetries(context);
         cancellation.throwIfCancelled();
         outputs[step.id] = Map.unmodifiable(result.outputs);
         if (cache != null && cacheKey != null) {
@@ -447,6 +451,54 @@ class PipelineRunner {
     }
   }
 
+  Future<StepResult> _executeWithRetries(PipelineStepContext context) async {
+    final step = context.step;
+    for (var attempt = 1; ; attempt++) {
+      context.cancellation.throwIfCancelled();
+      final attemptContext = PipelineStepContext(
+        projectDirectory: context.projectDirectory,
+        step: step,
+        dependencyOutputs: context.dependencyOutputs,
+        emit: context.emit,
+        cancellation: context.cancellation,
+        attempt: attempt,
+      );
+      try {
+        return await _executeHandler(attemptContext);
+      } on PipelineCancelledException {
+        rethrow;
+      } on Object catch (error) {
+        context.cancellation.throwIfCancelled();
+        if (attempt >= step.maxAttempts) rethrow;
+        context.log(
+          'Attempt $attempt/${step.maxAttempts} failed: $error. Retrying.',
+        );
+        context.reportProgress(0, 'Retrying step');
+        await _waitForRetry(step.retryDelay, context.cancellation);
+      }
+    }
+  }
+
+  Future<void> _waitForRetry(
+    Duration delay,
+    PipelineCancellation cancellation,
+  ) async {
+    cancellation.throwIfCancelled();
+    if (delay == Duration.zero) return;
+    final elapsed = Completer<void>();
+    final timer = Timer(delay, () => elapsed.complete());
+    final detach = cancellation._listen(() {
+      if (!elapsed.isCompleted) elapsed.complete();
+    });
+    try {
+      await elapsed.future;
+      cancellation.throwIfCancelled();
+    } finally {
+      timer.cancel();
+      detach();
+    }
+  }
+
   Future<StepResult> _executeHandler(PipelineStepContext context) async {
     final handler = _handlers[context.step.uses]!;
     final timeout = context.step.timeout;
@@ -470,6 +522,7 @@ class PipelineRunner {
           dependencyOutputs: context.dependencyOutputs,
           emit: context.emit,
           cancellation: child,
+          attempt: context.attempt,
         ),
       );
       parent.throwIfCancelled();
@@ -559,6 +612,9 @@ class PipelineRunner {
       _validateDeclaredPaths(step);
       if (step.timeout != null && step.timeout! <= Duration.zero) {
         throw FormatException('Step "${step.id}" timeout must be positive.');
+      }
+      if (step.maxAttempts < 1 || step.retryDelay < Duration.zero) {
+        throw FormatException('Step "${step.id}" has an invalid retry policy.');
       }
       final resources = <String>{};
       for (final resource in step.resources) {

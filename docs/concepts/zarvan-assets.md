@@ -262,8 +262,10 @@ Scene switches show a blurred loading overlay only after 100 ms. A scene can
 track later work with `withLoading`, or call `loadingController.begin(...)` to
 report progress and finish the task explicitly. Native Flutter targets use a
 Dart isolate for archive verification and entry decompression. The worker
-interface is platform-neutral; Web Worker support is a follow-up, and web
-currently runs this work inline.
+interface is platform-neutral. Explicit verification and entry-decoding
+operations can be implemented by a transport that cannot transfer Dart
+callbacks; callback-based workers remain supported. Web currently runs these
+operations inline until the browser backend is configured.
 
 Remote `forScene` accepts a cancellation token and a completed-pack progress
 callback. Concurrent scene preparations track their own progress, including

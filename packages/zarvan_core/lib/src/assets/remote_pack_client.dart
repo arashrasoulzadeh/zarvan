@@ -1,7 +1,5 @@
 import 'dart:typed_data';
 
-import 'package:crypto/crypto.dart';
-
 import 'archive.dart';
 import 'remote_manifest.dart';
 import 'worker.dart';
@@ -119,11 +117,9 @@ class ZarvanRemotePackClient {
       output.add(chunk!);
     }
     final bytes = output.takeBytes();
-    await worker.runBytes(
-      bytes,
-      (size: descriptor.size, hash: descriptor.sha256, id: packId),
-      _verifyPackBytes,
-    );
+    if (!await worker.verifyBytes(bytes, descriptor.size, descriptor.sha256)) {
+      throw FormatException('Remote pack integrity check failed for "$packId".');
+    }
     return ZarvanAssetArchive.open(bytes);
   }
 
@@ -174,28 +170,5 @@ class ZarvanRemotePackClient {
   }
 
   Future<bool> _isValidChunk(List<int> bytes, ZarvanRemotePackChunk chunk) =>
-      worker.runBytes(
-        Uint8List.fromList(bytes),
-        chunk,
-        _verifyChunkBytes,
-      );
-}
-
-bool _validChunk(List<int> bytes, ZarvanRemotePackChunk chunk) =>
-    bytes.length == chunk.length &&
-    sha256.convert(bytes).toString() == chunk.sha256;
-
-bool _verifyChunkBytes(Uint8List bytes, ZarvanRemotePackChunk chunk) =>
-    _validChunk(bytes, chunk);
-
-typedef _PackValidationMessage = ({int size, String hash, String id});
-
-bool _verifyPackBytes(Uint8List bytes, _PackValidationMessage message) {
-  if (bytes.length != message.size ||
-      sha256.convert(bytes).toString() != message.hash) {
-    throw FormatException(
-      'Remote pack integrity check failed for "${message.id}".',
-    );
-  }
-  return true;
+      worker.verifyBytes(Uint8List.fromList(bytes), chunk.length, chunk.sha256);
 }

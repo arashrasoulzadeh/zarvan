@@ -114,6 +114,8 @@ pipeline:
 | `pipeline.onFailure` | Pipeline / Step | `stop` (halt new scheduling on failure) or `continue` (run independent branches while blocking dependents). |
 | `steps.<id>.uses` | Step | Registered `PipelineStepHandler.type` (e.g. `command`, or host-registered handlers). |
 | `steps.<id>.needs` | Step | List of prerequisite step IDs that must reach `succeeded`. |
+| `steps.<id>.maxAttempts` | Step | Total handler attempts including the first (positive integer, default `1`). |
+| `steps.<id>.retryDelaySeconds` | Step | Fixed non-negative delay between attempts (default `0`). |
 | `steps.<id>.timeoutSeconds` | Step | Optional positive integer deadline for handler execution; cancellation is cooperative. |
 | `steps.<id>.resources` | Step | Optional list of exclusive resource names held throughout the step, including cache and artifact operations. |
 | `steps.<id>.inputs` | Step | Project-relative files or directories hashed for `FilePipelineCache`. |
@@ -158,7 +160,7 @@ class PrintSummaryHandler implements PipelineStepHandler {
 | Symbol | Role | Key members |
 |---|---|---|
 | `PipelineConfig` | Parsed version-1 pipeline definition | `version`, `maxParallel`, `onFailure`, `steps`, `PipelineConfig.fromYaml(source)` |
-| `PipelineStepConfig` | Single DAG node configuration | `id`, `uses`, `needs`, `inputs`, `outputs`, `resources`, `options`, `onFailure`, `timeout`, `PipelineStepConfig.fromMap(id, map)` |
+| `PipelineStepConfig` | Single DAG node configuration | `id`, `uses`, `needs`, `inputs`, `outputs`, `resources`, `options`, `onFailure`, `timeout`, `maxAttempts`, `retryDelay`, `PipelineStepConfig.fromMap(id, map)` |
 | `FailurePolicy` | Failure handling policy enum | `stop`, `continueOnError` (maps to YAML `'continue'`) |
 | `PipelineRunner` | Validates DAG, schedules ready steps, writes JSONL | `run(config, {runId, onEvent, cancellation})`, `handlers`, `projectDirectory`, `cache`, `eventLogFile` |
 | `PipelineStepHandler` | Contract for step executors | `type`, `run(PipelineStepContext context)` |
@@ -198,6 +200,20 @@ until the handler settles. A handler that ignores cancellation can overrun its
 deadline; this is not a hard execution limit for arbitrary custom code. The
 built-in command handler terminates its direct child, with the same process-tree
 limitations as run cancellation. Cache hits do not execute a timed handler.
+
+## Retry policy
+
+Set `maxAttempts: 3` and optionally `retryDelaySeconds: 2` on a step
+to allow up to three handler attempts. Retries are disabled by default.
+Only enable retries for handlers that can safely repeat work after a partial
+failure; the runner does not roll back files or external side effects.
+Each attempt receives a one-based `context.attempt` and a fresh configured
+timeout. Cancellation is not retried and interrupts a pending retry delay.
+The step retains its execution slot and exclusive resources across attempts
+and delays. A failed attempt emits a log and resets step progress; the final
+failure policy applies only when attempts are exhausted. Cache lookup occurs
+before attempts and only a successful handler result is eligible for caching.
+A cache hit skips retries entirely.
 
 ## Content caching and JSONL event stream
 

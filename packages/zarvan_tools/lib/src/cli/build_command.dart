@@ -49,7 +49,13 @@ class BuildCommand extends Command<int> {
         'dry-run',
         help: 'Validate and inspect the graph without running any steps.',
         negatable: false,
-      );
+      )
+      ..addFlag(
+        'history',
+        help: 'Read persisted build history without executing a pipeline.',
+        negatable: false,
+      )
+      ..addOption('run-id', help: 'Select one run when reading history.');
   }
 
   @override
@@ -58,8 +64,15 @@ class BuildCommand extends Command<int> {
     _jsonOutput = argResults!['json'] as bool;
     final configPath = argResults!['config'] as String;
     final dryRun = argResults!['dry-run'] as bool;
-    if (argResults!['capabilities'] as bool) {
-      if (dryRun) usageException('Choose either --capabilities or --dry-run.');
+    final history = argResults!['history'] as bool;
+    final capabilities = argResults!['capabilities'] as bool;
+    final runId = argResults!['run-id'] as String?;
+    if ([dryRun, history, capabilities].where((mode) => mode).length > 1) {
+      usageException('Choose one of --capabilities, --dry-run or --history.');
+    }
+    if (runId != null && !history) usageException('--run-id requires --history.');
+    if (history) return _readHistory(projectDirectory, runId);
+    if (capabilities) {
       stdout.writeln(jsonEncode(_createRunner(projectDirectory).capabilities.toJson()));
       return 0;
     }
@@ -154,6 +167,49 @@ class BuildCommand extends Command<int> {
     _finishStatusLine();
     if (result.cancelled) return 130;
     return result.succeeded ? 0 : 1;
+  }
+
+  Future<int> _readHistory(String projectDirectory, String? runId) async {
+    if (!Directory(projectDirectory).existsSync()) {
+      _writeError('Project directory $projectDirectory does not exist.');
+      return 1;
+    }
+    try {
+      final history = await PipelineHistory.read(
+        File(p.join(projectDirectory, '.zarvan', 'build', 'runs.jsonl')),
+      );
+      final selected = runId == null ? null : history.find(runId);
+      if (runId != null && selected == null) {
+        _writeError('Unknown build run "$runId".');
+        return 1;
+      }
+      if (_jsonOutput) {
+        stdout.writeln(jsonEncode(history.toJson(selected: selected)));
+      } else {
+        for (final run in selected == null ? history.runs : [selected]) {
+          stdout.writeln(
+            '${run.runId}: ${run.status.name} (${run.events.length} events, '
+            '${run.artifacts.length} artifacts)',
+          );
+          if (selected != null) {
+            for (final entry in run.steps.entries) {
+              stdout.writeln('  ${entry.key}: ${entry.value.name}');
+            }
+            for (final artifact in run.artifacts) {
+              stdout.writeln('  artifact ${artifact.path} (${artifact.size} bytes)');
+            }
+          }
+        }
+        if (history.invalidLines.isNotEmpty) {
+          stderr.writeln('Invalid history lines: ${history.invalidLines.join(', ')}');
+        }
+        if (history.runs.isEmpty) stdout.writeln('No recorded build runs.');
+      }
+      return 0;
+    } on Object catch (error) {
+      _writeError('Could not read build history: $error');
+      return 1;
+    }
   }
 
   PipelineRunner _createRunner(String projectDirectory) => PipelineRunner(

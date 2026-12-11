@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Build steps support cooperative execution deadlines, retaining resource locks
+  until timed-out handlers settle and honoring normal failure policy.
+
 - Build pipeline hosts can request cooperative cancellation, block pending
   work and terminate a command step's direct child before releasing resources.
 

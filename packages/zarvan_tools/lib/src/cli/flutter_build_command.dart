@@ -197,7 +197,8 @@ class FlutterBuildCommand extends Command<int> {
         flutterExecutable,
         arguments,
         workingDirectory: workingDirectory,
-        runInShell: false,
+        // Windows Flutter is distributed as a batch launcher (flutter.bat).
+        runInShell: Platform.isWindows,
       );
       final stdoutDone = _forward(process.stdout, stdout, 'out');
       final stderrDone = _forward(process.stderr, stderr, 'err');

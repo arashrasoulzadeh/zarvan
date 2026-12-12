@@ -51,6 +51,17 @@ static void first_frame_cb(MyApplication* self, FlView* view) {
   gtk_widget_show(gtk_widget_get_toplevel(GTK_WIDGET(view)));
 }
 
+// GTK 3.22+ monitor API; some backends do not designate a primary monitor.
+static GdkMonitor* primary_monitor_for(GtkWindow* window) {
+  GdkDisplay* display = gtk_widget_get_display(GTK_WIDGET(window));
+  if (!display) return nullptr;
+  GdkMonitor* monitor = gdk_display_get_primary_monitor(display);
+  if (!monitor && gdk_display_get_n_monitors(display) > 0) {
+    monitor = gdk_display_get_monitor(display, 0);
+  }
+  return monitor;
+}
+
 // Implements GApplication::activate.
 static void my_application_activate(GApplication* application) {
   MyApplication* self = MY_APPLICATION(application);
@@ -84,11 +95,10 @@ static void my_application_activate(GApplication* application) {
     gtk_window_set_title(window, "zarvan_studio");
   }
 
-  GdkScreen* window_screen = gtk_window_get_screen(GTK_WINDOW(window));
-  const gint primary_monitor = gdk_screen_get_primary_monitor(window_screen);
-  if (primary_monitor >= 0) {
+  GdkMonitor* primary_monitor = primary_monitor_for(window);
+  if (primary_monitor) {
     GdkRectangle workarea;
-    gdk_screen_get_monitor_workarea(window_screen, primary_monitor, &workarea);
+    gdk_monitor_get_workarea(primary_monitor, &workarea);
     if (workarea.width > 0 && workarea.height > 0) {
       gtk_window_set_default_size(window, workarea.width * 2 / 3,
                                   workarea.height * 2 / 3);
@@ -126,11 +136,10 @@ static void my_application_activate(GApplication* application) {
         GtkWidget* view = GTK_WIDGET(registry);
         GtkWidget* top_level = gtk_widget_get_toplevel(view);
         if (GTK_IS_WINDOW(top_level)) {
-          GdkScreen* screen = gtk_window_get_screen(GTK_WINDOW(top_level));
-          const gint monitor = gdk_screen_get_primary_monitor(screen);
-          if (monitor >= 0) {
+          GdkMonitor* monitor = primary_monitor_for(GTK_WINDOW(top_level));
+          if (monitor) {
             GdkRectangle workarea;
-            gdk_screen_get_monitor_workarea(screen, monitor, &workarea);
+            gdk_monitor_get_workarea(monitor, &workarea);
             if (workarea.width > 0 && workarea.height > 0) {
               const gint width = workarea.width * 2 / 3;
               const gint height = workarea.height * 2 / 3;

@@ -142,7 +142,9 @@ Resolution progress (2026-12-12): initial implementation changes for all 24 item
 - [Tools job 150608058830](https://github.com/arashrasoulzadeh/zarvan/actions/runs/48966723000/job/150608058830) passed analysis and 268 tests, including real asset-transformer exit status and invalid argument checks (BLD-022).
 - [Docs job 150613187688](https://github.com/arashrasoulzadeh/zarvan/actions/runs/48968344125/job/150613187688) passed the complete expanded Python tooling suite, including required ZIP/WiX/AppImage tool failure fixtures (BLD-010) and schema/API/site trigger path fixtures (BLD-012).
 - [Core job 150611109942](https://github.com/arashrasoulzadeh/zarvan/actions/runs/48967685985/job/150611109942) passed analysis and 1,698 tests; [Tools job 150611110085](https://github.com/arashrasoulzadeh/zarvan/actions/runs/48967686033/job/150611110085) passed analysis and 269 tests. Both include generated-documentation subprocess tests, missing-input/failure preservation checks and committed reference freshness (BLD-023).
-- Remaining acceptance checks: real AppImage and native architectures, bundled CLI scaffolding, full archive/DMG verification, native release launch matrix, and delayed embedded-demo readiness. Latest native fixes address Windows batch-launcher resolution and Linux deprecated GTK monitor APIs. Do not close those items until verified. The native release workflow is intentionally unsigned; signing/notarization are distribution prerequisites, not claimed complete.
+- [Linux native release job 150613057122](https://github.com/arashrasoulzadeh/zarvan/actions/runs/48968302471/job/150613057122) successfully built and packaged the actual AppDir and AppImage with pinned appimagetool, validated PNG signature, ELF architecture, both SHA-256 sidecars, extracted the AppImage, ran bundled CLI help and scaffolded a real project (BLD-003 and BLD-007, together with the previously passing rollback fixtures). The app stayed alive during the startup smoke, but its log contained an unhandled optional open-file plugin exception; this is fixed on `81ac51b7a22cf772f778a528ca0436786ce271e9` and the startup gate now rejects unhandled exceptions. Full native matrix acceptance remains open.
+- [Docs job 150613646225](https://github.com/arashrasoulzadeh/zarvan/actions/runs/48968489580/job/150613646225) passed the Chromium regression with delayed iframe readiness, repeated EN/FA navigation, missing optional nodes and nonaccumulating listeners (BLD-017).
+- Remaining acceptance checks: native architectures (BLD-004), final archive/DMG integrity (BLD-008), and complete native release/startup matrix (BLD-009). macOS Bash 3 empty-array expansion was fixed in all three packaging scripts on `81ac51b7a22cf772f778a528ca0436786ce271e9`. Windows batch-launcher resolution and Linux GTK monitor fixes are already merged. Do not close those items until verified. The native release workflow is intentionally unsigned; signing/notarization are distribution prerequisites, not claimed complete.
 
 
 - [x] **BLD-001 — Resolve Windows ZIP output path before changing directories** (High; Static defect)
@@ -155,7 +157,7 @@ Resolution progress (2026-12-12): initial implementation changes for all 24 item
   - **Evidence / impact:** Normal build creates mktemp -d/EngineStudio.AppDir with no EXIT cleanup; the archive and AppImage are written but copied bundle remains on disk.
   - **Acceptance / reproduction:** Run successful and failing packaging with controlled TMPDIR. No temporary staging directory should remain; caller-owned APP_DIR in skip-build mode must remain untouched.
 
-- [ ] **BLD-003 — Use valid Linux desktop icon data** (Medium; Static risk)
+- [x] **BLD-003 — Use valid Linux desktop icon data** (Medium; Static risk)
   - **Files / locations:** packages/zarvan_studio/tool/package_linux.sh:56-67,84-90
   - **Evidence / impact:** Script explicitly creates a zero-byte engine-studio.png as a placeholder, then tries appimagetool when available. It is not a valid image and may fail validation or desktop integration.
   - **Acceptance / reproduction:** Use an actual icon asset and run AppDir/AppImage packaging with appimagetool; validate the PNG and desktop metadata, and open the packaged app.
@@ -175,7 +177,7 @@ Resolution progress (2026-12-12): initial implementation changes for all 24 item
   - **Evidence / impact:** read -r -a splits FLUTTER_ARGS on whitespace; it does not parse quoted shell arguments. A --dart-define containing spaces or a path with spaces is split incorrectly.
   - **Acceptance / reproduction:** Capture the forwarded argument vector with a fake CLI. Test spaces, literal quotes, empty args, and --no-pub; require exact intended argv without eval.
 
-- [ ] **BLD-007 — Make CLI bundling failure-safe and validate the bundle** (Medium; Static risk)
+- [x] **BLD-007 — Make CLI bundling failure-safe and validate the bundle** (Medium; Static risk)
   - **Files / locations:** packages/zarvan_studio/tool/bundle_zarvan_cli.sh:11-14,45-54; three package_*.sh scripts
   - **Evidence / impact:** Deletes existing templates before compilation completes and writes executable into destination directly. A compile or copy failure can leave a partly updated bundle; normal bundle path is skipped by all stand-in smoke scripts.
   - **Acceptance / reproduction:** Use fake Dart success/failure, existing bundle, missing templates, custom executable name, and a path containing spaces. Verify staging is atomic and failure leaves prior bundle intact; execute bundled zarvan --help and scaffold a temporary project from bundled templates.
@@ -225,7 +227,7 @@ Resolution progress (2026-12-12): initial implementation changes for all 24 item
   - **Evidence / impact:** On fetch/JSON failure loadIndex returns [] but leaves indexData null, so renderResults returns without showing an error or empty state. Search metadata is concatenated into innerHTML without escaping.
   - **Acceptance / reproduction:** Browser tests should simulate 404, malformed JSON, offline/retry, and index titles/descriptions with HTML metacharacters. Show an accessible error or empty state, render text literally and validate navigation URLs.
 
-- [ ] **BLD-017 — Exercise old embedded docs scripts across navigation** (Low; Static test gap)
+- [x] **BLD-017 — Exercise old embedded docs scripts across navigation** (Low; Static test gap)
   - **Files / locations:** packages/zarvan_studio/assets/studio_docs/docs/javascripts/rtl.js:3-8; showcase.js:3-26,35-44
   - **Evidence / impact:** RTL and demo handlers subscribe to document$ or DOMContentLoaded; showcase installs a window message handler per init and assumes iframe and spinner exist. No browser runtime validation is established by docs build.
   - **Acceptance / reproduction:** Use embedded docs navigation to switch EN/FA and demo pages repeatedly, test missing optional DOM nodes and delayed iframe readiness; assert no exceptions or accumulating handlers.

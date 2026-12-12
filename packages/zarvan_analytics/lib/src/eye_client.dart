@@ -187,7 +187,7 @@ class EyeClient {
       throw ArgumentError.value(options.flushInterval, 'flushInterval');
     if (options.flushInterval > Duration.zero) {
       _timer = Timer.periodic(options.flushInterval, (_) {
-        unawaited(flush());
+        unawaited(_runBackground(flush));
       });
     }
   }
@@ -203,6 +203,19 @@ class EyeClient {
   Map<String, Object?> _traits = const {};
   bool _closed = false;
   Future<void>? _flushFuture;
+  Object? _lastBackgroundError;
+
+  /// Most recent automatic flush or queue-write failure, if any.
+  /// Explicitly awaited operations still report errors through their futures.
+  Object? get lastBackgroundError => _lastBackgroundError;
+
+  Future<void> _runBackground(Future<void> Function() operation) async {
+    try {
+      await operation();
+    } catch (error) {
+      _lastBackgroundError = error;
+    }
+  }
 
   /// The current session, or null until [ensureSession] succeeds.
   String? get sessionId => _sessionId;
@@ -269,9 +282,9 @@ class EyeClient {
         dims: merged,
       ),
     );
-    unawaited(_persistQueue());
+    unawaited(_runBackground(_persistQueue));
     if (options.batchSize > 0 && _buffer.length >= options.batchSize)
-      unawaited(flush());
+      unawaited(_runBackground(flush));
   }
 
   /// Adds identity data to dimensions of subsequent events.
@@ -382,7 +395,10 @@ class EyeClient {
   }
 
   Future<void> _flush() async {
-    if (_buffer.isEmpty) return;
+    if (_buffer.isEmpty) {
+      await _persistQueue();
+      return;
+    }
     final events = List<EyeEvent>.from(_buffer);
     _buffer.clear();
     try {
@@ -394,17 +410,16 @@ class EyeClient {
         }),
       );
       _checkResponse(response, 'flush events');
-      await options.queueStore?.writeEvents(
-        _buffer.map((event) => event.toJson()).toList(),
-      );
-    } catch (_) {
+    } catch (error, stack) {
       _buffer.insertAll(0, events);
       while (_buffer.length > options.maxBufferSize) _buffer.removeAt(0);
-      await options.queueStore?.writeEvents(
-        _buffer.map((event) => event.toJson()).toList(),
-      );
-      rethrow;
+      // A failing store must not replace the original transport error.
+      await _runBackground(_persistQueue);
+      Error.throwWithStackTrace(error, stack);
     }
+    // A successful HTTP acknowledgement must not be requeued merely
+    // because updating the local store failed.
+    await _persistQueue();
   }
 
   /// Stops periodic flushing and releases the owned HTTP client.

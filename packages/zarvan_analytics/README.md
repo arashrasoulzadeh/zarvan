@@ -159,3 +159,13 @@ Additional gameplay helpers include `achievementUnlocked`, `quest`,
 Configure `redactKeys` and `maxPayloadBytes` in `EyeOptions` to protect event
 data. `EyeQueueStore` supports durable queue implementations; malformed queued
 records are ignored during recovery and concurrent flush calls are coalesced.
+
+Automatic timer/batch uploads and background queue writes retain the most recent
+failure in `eye.lastBackgroundError` instead of leaking an unhandled asynchronous
+exception into the game. Explicit `await eye.flush()` still reports transport or
+storage failures to the caller. A failed upload retains events for retry; a
+successful HTTP acknowledgement is not requeued in memory if a later local
+storage update fails. A subsequent flush can retry that storage update even
+when the buffer is empty. The durable store may still contain stale events
+until a write succeeds; use server-side event-ID deduplication for retries
+across process restarts. The error getter is historical, not a health flag.

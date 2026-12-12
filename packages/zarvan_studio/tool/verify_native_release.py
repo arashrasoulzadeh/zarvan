@@ -93,7 +93,12 @@ def verify(kind, dist):
             run(str(cli), "create", "release_smoke", "--output-dir", str(root), timeout=600, cwd=root)
             if not (root / "release_smoke/assets/levels/main.level.json").is_file():
                 raise RuntimeError("Bundled template did not scaffold the expected project")
-            process = subprocess.Popen(launch, cwd=app, start_new_session=(os.name != "nt"))
+            startup_log = root / "startup.log"
+            log_stream = startup_log.open("wb")
+            try:
+                process = subprocess.Popen(launch, cwd=app, start_new_session=(os.name != "nt"), stdout=log_stream, stderr=subprocess.STDOUT)
+            finally:
+                log_stream.close()
             try:
                 status = process.wait(timeout=12)
                 raise RuntimeError(f"Studio exited during startup: {status}")
@@ -113,6 +118,10 @@ def verify(kind, dist):
                         else:
                             os.killpg(process.pid, signal.SIGKILL)
                         process.wait()
+            output = startup_log.read_text(encoding="utf-8", errors="replace")
+            print(output, end="")
+            if "Unhandled Exception:" in output or "Unhandled exception:" in output:
+                raise RuntimeError("Unhandled exception during Studio startup")
         finally:
             if mount is not None:
                 run("hdiutil", "detach", str(mount))

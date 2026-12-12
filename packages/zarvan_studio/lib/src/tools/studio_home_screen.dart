@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
@@ -29,12 +31,20 @@ class _StudioHomeScreenState extends State<StudioHomeScreen> {
         _openAsset(call.arguments as String);
       }
     });
-    _openFileChannel.invokeMethod<void>('ready');
+    unawaited(_notifyNativeReady());
     final initialPath = widget.initialPath;
     if (initialPath != null && initialPath.isNotEmpty) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _openAsset(initialPath);
       });
+    }
+  }
+
+  Future<void> _notifyNativeReady() async {
+    try {
+      await _openFileChannel.invokeMethod<void>('ready');
+    } on MissingPluginException {
+      // Finder's open-file bridge is optional on non-macOS runners and in tests.
     }
   }
 

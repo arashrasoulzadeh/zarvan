@@ -22,7 +22,7 @@ if [[ "${SKIP_FLUTTER_BUILD:-}" != "1" ]]; then
     cd ../zarvan_tools
     dart pub get
     dart run bin/zarvan.dart build-flutter macos \
-      --project-dir ../zarvan_studio --release "${cli_args[@]}"
+      --project-dir ../zarvan_studio --release ${cli_args[@]+"${cli_args[@]}"}
   )
 
   products="build/macos/Build/Products/Release"

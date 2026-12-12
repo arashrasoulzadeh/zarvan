@@ -25,7 +25,7 @@ if [[ "${SKIP_FLUTTER_BUILD:-}" != "1" ]]; then
     cd ../zarvan_tools
     dart pub get
     dart run bin/zarvan.dart build-flutter windows \
-      --project-dir ../zarvan_studio --release "${cli_args[@]}"
+      --project-dir ../zarvan_studio --release ${cli_args[@]+"${cli_args[@]}"}
   )
   package_arch
   products="build/windows/$product_arch/runner/Release"

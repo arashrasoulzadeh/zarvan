@@ -12,6 +12,6 @@ void main() {
     final committed = File('../../docs/reference/components.md').readAsStringSync();
     expect(result.stdout, committed,
         reason: 'Regenerate: cd packages/zarvan_core && '
-            'dart run tool/gen_component_docs.dart > ../../docs/reference/components.md');
+            'dart run tool/gen_component_docs.dart --write');
   });
 }

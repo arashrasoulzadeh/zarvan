@@ -13,7 +13,7 @@ void main() {
       committed,
       renderOperationsReference(buildRegistry()),
       reason:
-          'Regenerate it: cd packages/zarvan_tools && dart run tool/gen_api_docs.dart > ../../docs/reference/operations.md',
+          'Regenerate it: cd packages/zarvan_tools && dart run tool/gen_api_docs.dart --write',
     );
   });
 
@@ -25,7 +25,7 @@ void main() {
       committed,
       renderTransportsQuickStart(buildRegistry()),
       reason:
-          'Regenerate it: cd packages/zarvan_tools && dart run tool/gen_api_docs.dart --transports > ../../docs/reference/transports.md',
+          'Regenerate it: cd packages/zarvan_tools && dart run tool/gen_api_docs.dart --transports --write',
     );
   });
 

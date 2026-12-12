@@ -49,6 +49,12 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
+      - name: Install Windows archive tools before SDK setup
+        if: matrix.platform == 'windows'
+        shell: pwsh
+        run: |
+          choco install zip unzip -y --no-progress
+          "$env:ChocolateyInstall\bin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
@@ -66,10 +72,6 @@ jobs:
           echo "$RUNNER_TEMP/appimage-bin" >> "$GITHUB_PATH"
           echo "APPIMAGE_EXTRACT_AND_RUN=1" >> "$GITHUB_ENV"
           echo "REQUIRE_APPIMAGE=1" >> "$GITHUB_ENV"
-      - if: matrix.platform == 'windows'
-        run: |
-          command -v zip >/dev/null || choco install zip -y --no-progress
-          command -v unzip >/dev/null || choco install unzip -y --no-progress
       - name: Native release package
         run: bash tool/package_${{ matrix.platform }}.sh "$RUNNER_TEMP/studio-dist"
       - name: Validate release contents and launch

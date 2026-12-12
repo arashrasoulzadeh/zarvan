@@ -823,7 +823,7 @@ def main() -> int:
 
     if args.check:
         with tempfile.TemporaryDirectory() as tmp:
-            errors = build_site(Path(tmp) / "site", strict=True)
+            errors = build_site(Path(tmp).resolve() / "site", strict=True)
     else:
         errors = build_site(args.out, strict=args.strict)
 

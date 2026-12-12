@@ -60,8 +60,8 @@ jobs:
         if: matrix.platform == 'linux'
         run: |
           mkdir -p "$RUNNER_TEMP/appimage-bin"
-          curl -fsSL --retry 3 https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage -o "$RUNNER_TEMP/appimage-bin/appimagetool"
-          echo "e8c1169c4af66c3184d7ee110713d4be04befe671fa358e2c1591ee840553b03  $RUNNER_TEMP/appimage-bin/appimagetool" | sha256sum -c -
+          curl -fsSL --retry 3 https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-x86_64.AppImage -o "$RUNNER_TEMP/appimage-bin/appimagetool"
+          echo "ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0  $RUNNER_TEMP/appimage-bin/appimagetool" | sha256sum -c -
           chmod +x "$RUNNER_TEMP/appimage-bin/appimagetool"
           echo "$RUNNER_TEMP/appimage-bin" >> "$GITHUB_PATH"
           echo "APPIMAGE_EXTRACT_AND_RUN=1" >> "$GITHUB_ENV"

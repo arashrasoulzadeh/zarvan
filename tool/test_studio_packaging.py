@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 import zipfile
@@ -103,7 +104,7 @@ class PackagingTest(unittest.TestCase):
         self.assertNotEqual(self.invoke('bundle_zarvan_cli.sh',bundle,'custom').returncode,0)
         self.assertTrue((bundle/'templates/default_game/pubspec.yaml.tmpl').is_file())
 
-    @unittest.skipUnless(os.uname().sysname=='Linux','Linux fixture')
+    @unittest.skipUnless(sys.platform.startswith('linux'),'Linux fixture')
     def test_linux_cleanup_selection_icon_and_exact_argv(self):
         self.exe('uname','#!/bin/sh\necho x86_64\n')
         products=self.studio/'build/linux/x64/release/bundle'

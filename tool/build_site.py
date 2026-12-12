@@ -25,7 +25,8 @@ import sys
 import tempfile
 from dataclasses import dataclass
 from pathlib import Path
-from urllib.parse import urljoin
+from html.parser import HTMLParser
+from urllib.parse import urljoin, urlsplit, unquote
 
 import markdown
 import yaml
@@ -297,6 +298,45 @@ def _postprocess_html(
         flags=re.S,
     )
     return rendered
+
+
+class _ArticleLinks(HTMLParser):
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.ids = set()
+        self.links = []
+
+    def handle_starttag(self, tag, attrs):
+        values = dict(attrs)
+        if values.get("id"):
+            self.ids.add(values["id"])
+        if tag == "a":
+            if values.get("name"):
+                self.ids.add(values["name"])
+            if values.get("href"):
+                self.links.append(values["href"])
+
+
+def _validate_article_anchors(articles, errors):
+    """Check links to fragments of pages emitted by this build."""
+    parsed = {}
+    base = "https://generated-site.invalid/"
+    for route, (source, article) in articles.items():
+        parser = _ArticleLinks()
+        parser.feed(article)
+        parsed[route] = (source, parser)
+    for route, (source, article) in parsed.items():
+        for href in article.links:
+            target = urlsplit(urljoin(base + route, href))
+            if target.netloc != "generated-site.invalid" or not target.fragment:
+                continue
+            path = unquote(target.path).lstrip("/")
+            if path.endswith("index.html"):
+                path = path[:-len("index.html")]
+            if path and not path.endswith("/"):
+                path += "/"
+            if path in parsed and unquote(target.fragment) not in parsed[path][1].ids:
+                errors.append(f"{source}: broken anchor '{href}' in {parsed[path][0]}")
 
 
 def _slugify_unicode(value: str, separator: str) -> str:
@@ -636,6 +676,7 @@ def _build_into(
     md = _make_markdown()
     manifest: dict = {"formatVersion": 1, "pages": [], "operationGroups": []}
     search_index: list[dict] = []
+    articles: dict[str, tuple[str, str]] = {}
     sitemap_urls: list[str] = [base_url]
     llms_entries: list[tuple[int, str, str, str, str]] = []
     full_chunks: list[tuple[int, str, str, str]] = []
@@ -668,6 +709,7 @@ def _build_into(
             final_article = _postprocess_html(
                 rendered, spec.src_uri, spec.url, repo_url, valid_urls, docs_dir, spec.lang, errors
             )
+            articles[spec.url] = (spec.src_uri, final_article)
             has_mermaid = 'class="mermaid"' in final_article
 
             prev_p = specs[idx - 1] if idx > 0 else None
@@ -736,6 +778,7 @@ def _build_into(
     process_group(en_specs)
     process_group(fa_specs)
     process_group([fa_hub])
+    _validate_article_anchors(articles, errors)
 
     # Legacy Persian redirects
     for old_url, new_url in legacy_redirects.items():

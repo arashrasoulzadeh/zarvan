@@ -45,20 +45,26 @@
   /* 3. Clipboard Helper */
   function copyText(text, btn) {
     var orig = btn.textContent;
-    function ok() {
-      btn.textContent = lang === "fa" ? "کپی شد ✓" : "Copied ✓";
-      btn.classList.add("is-done");
+    function finish(success) {
+      btn.textContent = success
+        ? (lang === "fa" ? "کپی شد ✓" : "Copied ✓")
+        : (lang === "fa" ? "کپی ناموفق بود" : "Copy failed");
+      btn.classList.toggle("is-done", success);
       setTimeout(function () { btn.textContent = orig; btn.classList.remove("is-done"); }, 1800);
     }
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(text).then(ok, ok);
-    } else {
+    function fallback() {
       var ta = document.createElement("textarea");
       ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
       document.body.appendChild(ta); ta.select();
-      try { document.execCommand("copy"); } catch (e) {}
+      var success = false;
+      try { success = document.execCommand("copy"); } catch (e) {}
       document.body.removeChild(ta);
-      ok();
+      finish(success);
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () { finish(true); }, fallback);
+    } else {
+      fallback();
     }
   }
 
@@ -119,6 +125,7 @@
     var frame = demo.querySelector("iframe");
     var open = demo.querySelector("[data-open]");
     var spin = demo.querySelector(".zv-spin"), tm;
+    var appBase = demo.dataset.app || (frame && frame.getAttribute("src") || "app/").split("?")[0];
     function busy(on) {
       if (!spin) return;
       spin.classList.toggle("off", !on);
@@ -133,7 +140,7 @@
     demo.querySelectorAll("button[data-demo], button[data-query]").forEach(function (btn) {
       btn.addEventListener("click", function () {
         demo.querySelectorAll("button[data-demo], button[data-query]").forEach(function (b) { b.classList.toggle("is-active", b === btn); });
-        var src = (demo.dataset.app || "app/") + "?" + (btn.dataset.query || "demo=" + btn.dataset.demo);
+        var src = appBase + "?" + (btn.dataset.query || "demo=" + btn.dataset.demo);
         busy(true);
         if (frame) frame.src = src;
         if (open) open.href = src;

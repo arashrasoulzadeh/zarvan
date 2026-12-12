@@ -93,3 +93,75 @@ test('embedded docs handle repeated navigation and missing optional nodes', asyn
     assert.deepEqual(errors,[]);
   } finally { await browser.close(); }
 });
+
+test('generated EN and FA pages exercise navigation, theme, clipboard, search and demo routing', async () => {
+  const fs = require('node:fs');
+  const os = require('node:os');
+  const {execFileSync} = require('node:child_process');
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'zarvan-site-'));
+  const site = path.join(temp,'site');
+  const browser = await chromium.launch();
+  try {
+    execFileSync('python3',[path.join(root,'tool/build_site.py'),'--strict','--out',site],{cwd:root,stdio:'pipe'});
+    const context = await browser.newContext();
+    const page = await context.newPage();
+    const errors = [];
+    page.on('pageerror', e => errors.push(String(e)));
+    await page.addInitScript(() => {
+      window.copied = [];
+      window.rejectCopy = false;
+      Object.defineProperty(navigator,'clipboard',{value:{writeText: async value => {
+        if (window.rejectCopy) throw new Error('denied');
+        window.copied.push(value);
+      }}});
+      document.execCommand = () => false;
+    });
+    const types = {'.html':'text/html','.js':'application/javascript','.css':'text/css','.json':'application/json','.md':'text/plain','.png':'image/png','.jpg':'image/jpeg','.svg':'image/svg+xml'};
+    await page.route('**/*', route => {
+      const url = new URL(route.request().url());
+      if (url.origin !== 'https://example.test') return route.abort();
+      let name = decodeURIComponent(url.pathname).replace(/^\/zarvan\//,'');
+      if (name.startsWith('showcase/app/')) return route.fulfill({
+        contentType:'text/html',body:'<script>parent.postMessage("zarvan-ready","*")</script>'
+      });
+      if (!name || name.endsWith('/')) name += 'index.html';
+      const file = path.resolve(site,name);
+      if (!file.startsWith(site+path.sep) || !fs.existsSync(file) || !fs.statSync(file).isFile()) return route.fulfill({status:404});
+      return route.fulfill({contentType:types[path.extname(file)] || 'application/octet-stream',body:fs.readFileSync(file)});
+    });
+    await page.goto('https://example.test/zarvan/showcase/');
+    assert.equal(await page.locator('html').getAttribute('dir'),'ltr');
+    const before = await page.locator('html').getAttribute('data-theme');
+    await page.click('#zv-theme');
+    const theme = await page.locator('html').getAttribute('data-theme');
+    assert.notEqual(before,theme);
+    const copy = page.locator('.zv-code-copy').first();
+    await copy.click();
+    await copy.locator('xpath=..').locator('.is-done').waitFor({state:'attached'});
+    assert.equal(await page.evaluate(()=>copied[0]),await copy.locator('xpath=..').locator('pre').innerText());
+    await page.click('#zv-copy-md');
+    await page.locator('#zv-copy-md.is-done').waitFor({state:'attached'});
+    assert.match(await page.evaluate(()=>copied[1]),/^Source: showcase\.md/);
+    await page.evaluate(()=>{window.rejectCopy=true;});
+    await copy.click();
+    await page.waitForFunction(()=>document.querySelector('.zv-code-copy').textContent==='Copy failed');
+    assert.equal(await copy.evaluate(el=>el.classList.contains('is-done')),false);
+    await page.click('#zv-search-open');
+    await page.fill('#zv-search-input','Showcase');
+    await page.locator('.zv-search-item').first().waitFor();
+    assert.ok(await page.locator('.zv-search-item').count());
+    await page.keyboard.press('Escape');
+    await page.locator('.zv-live-demo button[data-demo="snake"]').click();
+    assert.equal(new URL(await page.locator('.zv-live-demo iframe').getAttribute('src'),page.url()).pathname,'/zarvan/showcase/app/');
+    await page.locator('.zv-lang-toggle a').filter({hasText:'فارسی'}).click();
+    await page.waitForURL('**/fa/showcase/');
+    assert.equal(await page.locator('html').getAttribute('dir'),'rtl');
+    assert.equal(await page.locator('html').getAttribute('data-theme'),theme);
+    await page.locator('.zv-live-demo button[data-demo="snake"]').click();
+    assert.equal(new URL(await page.locator('.zv-live-demo iframe').getAttribute('src'),page.url()).pathname,'/zarvan/showcase/app/');
+    assert.deepEqual(errors,[]);
+  } finally {
+    await browser.close();
+    fs.rmSync(temp,{recursive:true,force:true});
+  }
+});

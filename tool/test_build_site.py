@@ -192,6 +192,20 @@ legacy_redirects:
                     self.assertIn(message, errors[0])
                     self.assertIn(url, errors[0])
 
+    def test_fragment_validation_handles_unicode_and_cross_page_links(self):
+        articles = {
+            'one/': ('one.md', '<h2 id="local">Heading</h2><a href="#local">valid</a>'
+                      '<a href="../two/#%D8%A2%D8%B2%D9%85%D9%88%D9%86">valid</a>'
+                      '<a href="#missing">invalid</a><a href="../two/#missing">invalid</a>'
+                      '<a href="https://external.test/#missing">external</a>'),
+            'two/': ('two.md', '<h2 id="آزمون">Heading</h2>'),
+        }
+        errors = []
+        build_site._validate_article_anchors(articles, errors)
+        self.assertEqual(len(errors), 2)
+        self.assertIn("one.md: broken anchor '#missing'", errors[0])
+        self.assertIn("two.md", errors[1])
+
 
 if __name__ == "__main__":
     unittest.main()

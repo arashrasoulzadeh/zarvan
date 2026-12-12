@@ -1,10 +1,12 @@
 import contextlib
 import io
+import json
+import subprocess
 from pathlib import Path
 import tempfile
 import unittest
 
-from check_coverage import check, coverage_manifest, verify_manifest, read_report
+from check_coverage import check, coverage_manifest, verify_manifest, read_report, verify_vm_metadata
 
 
 class CoverageGateTest(unittest.TestCase):
@@ -73,6 +75,30 @@ class CoverageGateTest(unittest.TestCase):
         source.write_text('int value() => 3;\nint other() => 2;\n')
         with self.assertRaisesRegex(ValueError, 'changed since collection'):
             verify_manifest(self.package, [self.report], manifest)
+
+    def test_raw_vm_metadata_detects_omitted_line_even_with_consistent_totals(self):
+        (self.package / 'lib/value.dart').write_text('int value() => 1;\nint other() => 2;\n')
+        raw = self.package / 'raw'
+        raw.mkdir()
+        (raw/'fixture.vm.json').write_text(json.dumps({'coverage': [
+            {'source':f'package:{self.package.name}/value.dart','hits':[1,1,2,0]}
+        ]}))
+        self.report.write_text('SF:lib/value.dart\nDA:1,1\nDA:2,0\nLF:2\nLH:1\nend_of_record\n')
+        verify_vm_metadata(self.package, [self.report], raw)
+        self.report.write_text('SF:lib/value.dart\nDA:1,1\nLF:1\nLH:1\nend_of_record\n')
+        with self.assertRaisesRegex(ValueError, 'differs from raw VM'):
+            verify_vm_metadata(self.package, [self.report], raw)
+
+    def test_coverage_package_allowlist(self):
+        script = Path(__file__).resolve().with_name('coverage.sh')
+        result = subprocess.run(['bash', str(script), '--list'], capture_output=True, text=True, check=True)
+        self.assertEqual(set(result.stdout.split()), {
+            'zarvan_core','zarvan_physics','zarvan_tools','zarvan_analytics',
+            'zarvan_rendering','zarvan_flutter','zarvan_gameplay','zarvan_ads','zarvan_studio',
+        })
+        result = subprocess.run(['bash', str(script), 'zarvan_core', 'invalid'], capture_output=True, text=True)
+        self.assertEqual(result.returncode, 2)
+        self.assertIn('Unknown package', result.stderr)
 
     def test_export_only_file_needs_no_executable_lines(self):
         self.report.write_text('SF:lib/value.dart\nDA:1,1\nLF:1\nLH:1\nend_of_record\n')

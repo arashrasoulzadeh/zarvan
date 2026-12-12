@@ -5,6 +5,7 @@ import argparse
 import hashlib
 import json
 from pathlib import Path
+from urllib.parse import unquote, urlparse
 import re
 import sys
 
@@ -91,6 +92,48 @@ def read_report(package, reports):
     return lines
 
 
+def verify_vm_metadata(package, reports, raw_dir):
+    """Compare formatter output with independent raw VM coverage events."""
+    recorded = read_report(package, reports)
+    expected = {}
+    production = set(production_sources(package))
+    paths = sorted(raw_dir.rglob('*.json'))
+    if not paths:
+        raise ValueError(f'No raw VM coverage JSON in {raw_dir}')
+    for path in paths:
+        payload = json.loads(path.read_text(encoding='utf-8'))
+        entries = payload.get('coverage')
+        if not isinstance(entries, list):
+            raise ValueError(f'{path}: missing raw coverage list')
+        for entry in entries:
+            uri = urlparse(entry['source'])
+            if uri.scheme == 'package' and uri.path.startswith(package.name + '/'):
+                source = package / 'lib' / unquote(uri.path.split('/', 1)[1])
+            elif uri.scheme == 'file':
+                source = Path(unquote(uri.path))
+            else:
+                continue
+            source = source.resolve()
+            if source not in production:
+                continue
+            hits = entry.get('hits')
+            if not isinstance(hits, list) or len(hits) % 2:
+                raise ValueError(f'{path}: malformed raw hit map for {source}')
+            for number, count in zip(hits[::2], hits[1::2]):
+                if type(number) is not int or type(count) is not int or number < 1 or count < 0:
+                    raise ValueError(f'{path}: invalid raw line/hit pair for {source}')
+                expected.setdefault(source, {})[number] = expected.get(source, {}).get(number, 0) + count
+    if not expected:
+        raise ValueError('Raw VM metadata has no production lines')
+    for source, counts in expected.items():
+        actual = recorded.get(source, {})
+        if set(counts) != set(actual) or any((count > 0) != (actual[number] > 0) for number, count in counts.items()):
+            raise ValueError(f'{source}: LCOV differs from raw VM instrumented lines/hits')
+    for source in production_sources(package):
+        if recorded.get(source) and source not in expected:
+            raise ValueError(f'{source}: LCOV source absent from raw VM metadata')
+
+
 def coverage_manifest(package, reports):
     lines = read_report(package, reports)
     return {
@@ -143,6 +186,7 @@ def main():
     parser.add_argument('--snapshot-sources', type=Path, help='Save source hashes before collecting')
     parser.add_argument('--seal', type=Path, help='Save collector output identity after checking pre-collection sources')
     parser.add_argument('--source-snapshot', type=Path)
+    parser.add_argument('--raw-dir', type=Path, help='Compare Dart VM JSON with formatted LCOV')
     parser.add_argument('--manifest', type=Path, help='Verify collected report identity before checking coverage')
     args = parser.parse_args()
     package = args.package.resolve()
@@ -156,11 +200,15 @@ def main():
                 raise ValueError('--seal requires --source-snapshot')
             if json.loads(args.source_snapshot.read_text()) != source_manifest(package):
                 raise ValueError('Sources changed during coverage collection')
+            if args.raw_dir:
+                verify_vm_metadata(package, reports, args.raw_dir)
             args.seal.write_text(json.dumps(coverage_manifest(package, reports), indent=2))
             return 0
         if not args.manifest:
             raise ValueError('A collection manifest is required; run tool/coverage.sh')
         verify_manifest(package, reports, json.loads(args.manifest.read_text()))
+        if args.raw_dir:
+            verify_vm_metadata(package, reports, args.raw_dir)
         return 0 if check(package, reports) else 1
     except (OSError, ValueError) as error:
         print(error, file=sys.stderr)

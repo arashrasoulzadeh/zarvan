@@ -47,8 +47,10 @@ for package in "${packages[@]}"; do
     esac
     reports=("$work/lcov.info")
     if [[ "$package" == zarvan_flutter ]]; then reports+=("$work/missing_shader.info"); fi
-    python3 "$gate" . "${reports[@]}" --seal "$work/manifest.json" --source-snapshot "$work/sources.json"
-    python3 "$gate" . "${reports[@]}" --manifest "$work/manifest.json" 2>&1 | tee "$work/gate.txt"
+    raw_args=()
+    if [[ -d "$work/raw" ]]; then raw_args=(--raw-dir "$work/raw"); fi
+    python3 "$gate" . "${reports[@]}" --seal "$work/manifest.json" --source-snapshot "$work/sources.json" ${raw_args[@]+"${raw_args[@]}"}
+    python3 "$gate" . "${reports[@]}" --manifest "$work/manifest.json" ${raw_args[@]+"${raw_args[@]}"} 2>&1 | tee "$work/gate.txt"
   ' coverage-worker "$repo_dir" "$package"
   code=$?
   set -e

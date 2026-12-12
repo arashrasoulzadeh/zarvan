@@ -140,7 +140,9 @@ Resolution progress (2026-12-12): initial implementation changes for all 24 item
 - [Flutter job 150609086833](https://github.com/arashrasoulzadeh/zarvan/actions/runs/48967040837/job/150609086833) passed analysis and 830 tests (1 unrelated skip), including all five shader-cost regressions (BLD-018).
 - [Gameplay job 150610835649](https://github.com/arashrasoulzadeh/zarvan/actions/runs/48967599200/job/150610835649) passed analysis and 946 tests, including the idle simulator subprocess acceptance cases (BLD-021).
 - [Tools job 150608058830](https://github.com/arashrasoulzadeh/zarvan/actions/runs/48966723000/job/150608058830) passed analysis and 268 tests, including real asset-transformer exit status and invalid argument checks (BLD-022).
-- Remaining acceptance checks: real AppImage and native architectures, bundled CLI scaffolding, full archive/DMG verification, native release launch matrix, optional release tooling and path/navigation edge-case fixtures, and generated-documentation subprocess tests. Do not close those items until verified. The native release workflow is intentionally unsigned; signing/notarization are distribution prerequisites, not claimed complete.
+- [Docs job 150613187688](https://github.com/arashrasoulzadeh/zarvan/actions/runs/48968344125/job/150613187688) passed the complete expanded Python tooling suite, including required ZIP/WiX/AppImage tool failure fixtures (BLD-010) and schema/API/site trigger path fixtures (BLD-012).
+- [Core job 150611109942](https://github.com/arashrasoulzadeh/zarvan/actions/runs/48967685985/job/150611109942) passed analysis and 1,698 tests; [Tools job 150611110085](https://github.com/arashrasoulzadeh/zarvan/actions/runs/48967686033/job/150611110085) passed analysis and 269 tests. Both include generated-documentation subprocess tests, missing-input/failure preservation checks and committed reference freshness (BLD-023).
+- Remaining acceptance checks: real AppImage and native architectures, bundled CLI scaffolding, full archive/DMG verification, native release launch matrix, and delayed embedded-demo readiness. Latest native fixes address Windows batch-launcher resolution and Linux deprecated GTK monitor APIs. Do not close those items until verified. The native release workflow is intentionally unsigned; signing/notarization are distribution prerequisites, not claimed complete.
 
 
 - [x] **BLD-001 — Resolve Windows ZIP output path before changing directories** (High; Static defect)
@@ -188,7 +190,7 @@ Resolution progress (2026-12-12): initial implementation changes for all 24 item
   - **Evidence / impact:** Ubuntu smoke scripts use dummy directories and skip Flutter builds/CLI bundling. Only a macOS debug build is run; no native Linux/Windows release build or real release package verification is present in this workflow.
   - **Acceptance / reproduction:** Add a native OS matrix with release builds, package validation, bundled CLI/template smoke and a controlled startup test. Record signing/notarization requirements for distribution separately.
 
-- [ ] **BLD-010 — Validate package version and optional release artifact formats** (Medium; Static risk)
+- [x] **BLD-010 — Validate package version and optional release artifact formats** (Medium; Static risk)
   - **Files / locations:** packages/zarvan_studio/tool/package_linux.sh:18-19; package_macos.sh:16-17; package_windows.sh:19-20,53-74
   - **Evidence / impact:** All silently fall back to version 0.0.0 on absent/unparseable metadata. Windows silently falls back to tar.gz when zip is missing and skips MSI even if requested WiX tooling is absent.
   - **Acceptance / reproduction:** Test missing/malformed version, prerelease version, unavailable zip/WiX, and checksum naming. Fail when a required release artifact cannot be generated; explicitly label optional outputs.
@@ -198,7 +200,7 @@ Resolution progress (2026-12-12): initial implementation changes for all 24 item
   - **Evidence / impact:** Hook ignores stdin ref records and uses the currently checked-out upstream or only HEAD's last commit. Pushing a new multi-commit branch or a different ref can miss earlier documentation changes.
   - **Acceptance / reproduction:** In a temporary Git repository, push a new branch whose first commit changes docs and last changes unrelated code, then push another ref while checked out elsewhere. The hook must inspect the full remote-to-local range for every pushed ref.
 
-- [ ] **BLD-012 — Update stale schema/API hook paths and site-check triggers** (Medium; Static defect)
+- [x] **BLD-012 — Update stale schema/API hook paths and site-check triggers** (Medium; Static defect)
   - **Files / locations:** .githooks/pre-push:25-37,54-62; .github/workflows/docs.yml:6-30; FOR_AGENTS.MD source map
   - **Evidence / impact:** Hook checks packages/zarvan_schema/lib and packages/zarvan_api/lib, but neither package exists in the current package tree. Actual schemas and operations live in Core and Tools. Hook also omits showcase_web and site requirement changes.
   - **Acceptance / reproduction:** Exercise path matching for Core schemas, Tools operations, showcase, site requirements and ordinary source edits. Confirm expected site checks and schema regeneration reminders; align hook and CI triggers.
@@ -253,7 +255,7 @@ Resolution progress (2026-12-12): initial implementation changes for all 24 item
   - **Evidence / impact:** Entry point returns 64 on missing --input/--output without explicitly setting exitCode; check process behavior rather than direct main return. Unknown/duplicate/empty arguments are not rejected.
   - **Acceptance / reproduction:** Run the executable as a subprocess with absent, empty, duplicate and invalid flags; assert diagnostic and nonzero exit status, and verify valid transformation still succeeds.
 
-- [ ] **BLD-023 — Make generated documentation tools robust to invocation and failure** (Low; Static risk)
+- [x] **BLD-023 — Make generated documentation tools robust to invocation and failure** (Low; Static risk)
   - **Files / locations:** packages/zarvan_core/tool/gen_bundled_docs.dart:14-39; gen_component_docs.dart:106-137; packages/zarvan_tools/tool/gen_api_docs.dart:10-16
   - **Evidence / impact:** Core tools assume current working directory is package root. Component generator prints output before checking missing schemas (shell redirection can overwrite the existing reference even on failure). API generator ignores unknown flags.
   - **Acceptance / reproduction:** Add isolated subprocess tests for incorrect cwd, missing inputs, unknown flags, missing schema group and deterministic regeneration; require no damaged committed output on failure and generated docs freshness checks.

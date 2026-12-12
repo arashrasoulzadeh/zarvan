@@ -1,9 +1,11 @@
 import 'package:zarvan_core/zarvan_core.dart';
 import 'package:zarvan_physics/zarvan_physics.dart';
 import 'package:zarvan_rendering/zarvan_rendering.dart';
-import 'package:test/test.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:integration_test/integration_test.dart';
 
 void main() {
+  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
   group('ECS integration', () {
     test('full simulation tick: MovementSystem + CollisionSystem + ParticleSystem + TweenSystem', () {
       final world = World(width: 800, height: 600);

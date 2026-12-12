@@ -164,15 +164,26 @@ jobs:
         run: |
           mkdir -p coverage
           case "$DRIVER" in
-            dart) dart pub get; dart test "$TEST_PATH" --reporter json > coverage/integration.jsonl ;;
-            flutter) flutter pub get; flutter test "$TEST_PATH" --reporter json > coverage/integration.jsonl ;;
+            dart)
+              dart pub get
+              dart test "$TEST_PATH" --reporter json | tee coverage/integration.jsonl
+              ;;
+            flutter)
+              flutter pub get
+              flutter test "$TEST_PATH" --reporter json | tee coverage/integration.jsonl
+              ;;
             desktop)
               if [ ! -d linux ]; then
                 flutter create --platforms=linux --no-pub --project-name ${{ matrix.package }} .
               fi
               flutter pub get
-              xvfb-run -a flutter test "$TEST_PATH" -d linux --reporter json > coverage/integration.jsonl ;;
+              xvfb-run -a flutter test "$TEST_PATH" -d linux --reporter json | tee coverage/integration.jsonl
+              ;;
           esac
+      - name: Audit integration test outcomes
+        if: always()
+        run: |
+          python3 ../../tool/audit_tests.py coverage --output coverage/integration-audit.json
       - uses: actions/upload-artifact@v7
         if: always()
         with:

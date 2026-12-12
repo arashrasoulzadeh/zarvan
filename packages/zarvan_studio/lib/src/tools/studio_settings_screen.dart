@@ -454,9 +454,9 @@ class _StudioSettingsScreenState extends State<StudioSettingsScreen> {
                             StudioStrings.t('settings.unsaved'),
                             style: Theme.of(context).textTheme.labelMedium
                                 ?.copyWith(
-                                  color: Theme.of(
-                                    context,
-                                  ).colorScheme.onSurfaceVariant,
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .onSurfaceVariant,
                                 ),
                           ),
                         const Spacer(),
@@ -524,9 +524,9 @@ class _StudioSettingsScreenState extends State<StudioSettingsScreen> {
                               overflow: TextOverflow.ellipsis,
                               style: Theme.of(context).textTheme.labelSmall
                                   ?.copyWith(
-                                    color: Theme.of(
-                                      context,
-                                    ).colorScheme.onSurfaceVariant,
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .onSurfaceVariant,
                                   ),
                             ),
                           ),
@@ -567,7 +567,7 @@ class _StudioSettingsScreenState extends State<StudioSettingsScreen> {
   Widget _sectionContent(BuildContext context) {
     final palette = ZarvanDesktopPalette.of(context);
     final theme = Theme.of(context);
-    final updatesConfigured = UpdateConfig.load(widget.prefsFile) != null;
+    final updatesConfigured = UpdateConfig.resolve(widget.prefsFile) != null;
     final updateConfigUnchanged =
         _updateManifestUrl.text.trim() == _savedUpdateValue('manifestUrl') &&
         _updatePublicKey.text.trim() == _savedUpdateValue('publicKey');
@@ -912,16 +912,14 @@ class _StudioSettingsScreenState extends State<StudioSettingsScreen> {
       children: [
         Text(
           title,
-          style: Theme.of(
-            context,
-          ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+          style: Theme.of(context).textTheme.titleMedium
+              ?.copyWith(fontWeight: FontWeight.w700),
         ),
         const SizedBox(height: 4),
         Text(
           description,
-          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-            color: Theme.of(context).colorScheme.onSurfaceVariant,
-          ),
+          style: Theme.of(context).textTheme.bodySmall
+              ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
         ),
         const SizedBox(height: 14),
         child,

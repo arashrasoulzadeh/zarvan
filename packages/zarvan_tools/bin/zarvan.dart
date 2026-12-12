@@ -15,6 +15,7 @@ import 'package:zarvan_tools/src/cli/build_release_command.dart';
 import 'package:zarvan_tools/src/cli/build_command.dart';
 import 'package:zarvan_tools/src/cli/flutter_build_command.dart';
 import 'package:zarvan_tools/src/cli/studio_command.dart';
+import 'package:zarvan_tools/src/cli/release_command.dart';
 
 Future<void> main(List<String> arguments) async {
   final runner =
@@ -33,7 +34,8 @@ Future<void> main(List<String> arguments) async {
         ..addCommand(FlutterBuildCommand(installAfterBuild: true))
         ..addCommand(AssetsCommand())
         ..addCommand(IdleCommand())
-        ..addCommand(StudioCommand());
+        ..addCommand(StudioCommand())
+        ..addCommand(ReleaseCommand());
   runner.addCommand(DatabaseCommand());
 
   addOperationCommands(runner, buildRegistry());

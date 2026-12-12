@@ -167,6 +167,30 @@ class ReleaseManifestSigner {
   /// a test that needs a real key pair rather than a canned one.
   static Future<SimpleKeyPair> generateKeyPair() => _algorithm.newKeyPair();
 
+  /// The key pair for a stored 32-byte Ed25519 [seed] (the private half a
+  /// release pipeline keeps as a secret). Throws [ArgumentError] when [seed]
+  /// is not exactly 32 bytes.
+  static Future<SimpleKeyPair> keyPairFromSeed(List<int> seed) {
+    if (seed.length != 32) {
+      throw ArgumentError.value(
+        seed.length,
+        'seed',
+        'An Ed25519 seed must be exactly 32 bytes',
+      );
+    }
+    return _algorithm.newKeyPairFromSeed(seed);
+  }
+
+  /// The 32-byte private seed of [keyPair], suitable for storing as a secret
+  /// and restoring with [keyPairFromSeed].
+  static Future<List<int>> seedBytes(SimpleKeyPair keyPair) =>
+      keyPair.extractPrivateKeyBytes();
+
+  /// The raw 32-byte public key of [keyPair], the value Studio's
+  /// `updates.publicKey` setting holds (base64-encoded).
+  static Future<List<int>> publicKeyBytes(SimpleKeyPair keyPair) async =>
+      (await keyPair.extractPublicKey()).bytes;
+
   /// Signs [manifest] with [privateKey], returning the raw signature bytes
   /// to publish alongside the manifest (e.g. as `manifest.json.sig`).
   static Future<List<int>> sign(

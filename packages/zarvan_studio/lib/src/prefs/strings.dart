@@ -82,8 +82,7 @@ class StudioStrings {
     'project.keepMineOverwrite': 'Keep mine and allow overwrite',
     'project.useDiskVersion': 'Use disk version',
     'project.confirmPackageDiscardTitle': 'Discard unsaved package page edits?',
-    'project.confirmPackageDiscardBody':
-        'Leaving this package page will discard changes that have not been saved.',
+    'project.confirmPackageDiscardBody': 'Leaving this package page will discard changes that have not been saved.',
     'project.keepEditing': 'Keep editing',
     'project.discardContinue': 'Discard and continue',
     'project.confirmDocumentDiscardTitle': 'Discard unsaved changes?',
@@ -91,8 +90,7 @@ class StudioStrings {
     'project.keepOpen': 'Keep open',
     'project.discardClose': 'Discard and close',
     'project.confirmWorkspaceLeaveTitle': 'Leave with unsaved changes?',
-    'project.confirmWorkspaceLeaveBody':
-        'An open document or visited package page has unsaved changes. They will be lost if you leave this project.',
+    'project.confirmWorkspaceLeaveBody': 'An open document or visited package page has unsaved changes. They will be lost if you leave this project.',
     'project.stay': 'Stay in project',
     'project.leaveDiscard': 'Leave and discard',
     'project.createLevel': 'Create level',
@@ -145,8 +143,7 @@ class StudioStrings {
     'explorer.createLevelHelp': 'Create a level to start building your game.',
     'explorer.openGameConfig': 'Open game settings',
     'explorer.idleSetupTitle': 'Your idle game data',
-    'explorer.idleSetupDescription':
-        'Edit generators, upgrades, milestones, and rewards in the project configuration.',
+    'explorer.idleSetupDescription': 'Edit generators, upgrades, milestones, and rewards in the project configuration.',
     'explorer.openIdleData': 'Open idle game data',
     'explorer.tileDimensions': '{cols} × {rows} tiles',
     'explorer.subtitle.platformer': '2D game project',
@@ -289,7 +286,8 @@ class StudioStrings {
         'Track routing, switches, assembly stations, waves and upgrades.',
     'engine.module.achievements':
         'Validated catalogs, progress tracking and unlock events.',
-    'engine.manifestRootNotMapping': 'The manifest root must be a YAML mapping.',
+    'engine.manifestRootNotMapping':
+        'The manifest root must be a YAML mapping.',
     'engine.manifestSectionNotMapping': '{section} must be a YAML mapping.',
     'engine.module.ads':
         'Optional AdMob and Tapsell runtime integration for shipped games.',
@@ -330,15 +328,13 @@ class StudioStrings {
     'project_open_screen.create': 'Create and open',
     'project_open_screen.creating':
         'Generating the project and fetching its packages…',
-    'project_open_screen.invalid_name':
-        'Use lower_snake_case: start with a letter and use lowercase letters, numbers, or underscores.',
+    'project_open_screen.invalid_name': 'Use lower_snake_case: start with a letter and use lowercase letters, numbers, or underscores.',
     'project_open_screen.invalid_directory':
         'Choose an existing folder where the new project can be created.',
     'project_open_screen.create_failed': 'Project creation failed.',
     'project_open_screen.cancel_creation': 'Stop creation',
     'project_open_screen.stopping_creation': 'Stopping…',
-    'project_open_screen.create_cancelled':
-        'Creation stopped. Files already created were kept at "{path}". Remove that folder before retrying.',
+    'project_open_screen.create_cancelled': 'Creation stopped. Files already created were kept at "{path}". Remove that folder before retrying.',
     'project_open_screen.recent': 'Recent projects',
     'project_open_screen.home': 'Home',
     'project_open_screen.projects': 'Projects',
@@ -360,21 +356,15 @@ class StudioStrings {
     'project_open_screen.template_topdown': 'Top-down',
     'project_open_screen.template_strategy': 'Strategy',
     'project_open_screen.template_idle': 'Idle game',
-    'project_open_screen.template_platformer_help':
-        'A side-scrolling platformer starter with a playable level and platformer systems.',
-    'project_open_screen.template_topdown_help':
-        'A top-down movement and pickup starter using only the core and Flutter packages.',
-    'project_open_screen.template_strategy_help':
-        'A turn-based skirmish starter with an AI opponent and zarvan_gameplay.',
-    'project_open_screen.template_idle_help':
-        'An incremental game starter configured from a single idle-game data file.',
+    'project_open_screen.template_platformer_help': 'A side-scrolling platformer starter with a playable level and platformer systems.',
+    'project_open_screen.template_topdown_help': 'A top-down movement and pickup starter using only the core and Flutter packages.',
+    'project_open_screen.template_strategy_help': 'A turn-based skirmish starter with an AI opponent and zarvan_gameplay.',
+    'project_open_screen.template_idle_help': 'An incremental game starter configured from a single idle-game data file.',
     'project_open_screen.inspect_location_failed':
         'Could not inspect the selected location: {message}',
-    'project_open_screen.project_name_exists':
-        'A file or folder named "{name}" already exists in the selected location.',
+    'project_open_screen.project_name_exists': 'A file or folder named "{name}" already exists in the selected location.',
     'project_open_screen.creation_error': 'Project creation failed: {error}',
-    'project_open_screen.cli_install_hint':
-        'Install the CLI once, then select Create again. If it is installed in a custom Pub cache, set its executable path in Settings > General.',
+    'project_open_screen.cli_install_hint': 'Install the CLI once, then select Create again. If it is installed in a custom Pub cache, set its executable path in Settings > General.',
     'project_open_screen.install_command_copied': 'Install command copied',
     'project_open_screen.copy_install_command': 'Copy install command',
     'project_open_screen.cli_guide': 'CLI guide',
@@ -389,8 +379,7 @@ class StudioStrings {
     'project_open_screen.preflight_source_bundled': 'bundled',
     'project_open_screen.preflight_source_configured': 'configured',
     'project_open_screen.preflight_source_path': 'detected',
-    'project_open_screen.flutter_missing_hint':
-        'Set your Flutter SDK folder in Settings > General so project creation can run flutter create and pub get.',
+    'project_open_screen.flutter_missing_hint': 'Set your Flutter SDK folder in Settings > General so project creation can run flutter create and pub get.',
     'studio_home.tools_title': 'Other Studio tools',
     'studio_home.asset_viewer': 'Asset Viewer',
     'studio_home.asset_viewer_help': 'Inspect .zarvanasset packs',
@@ -428,12 +417,10 @@ class StudioStrings {
         'New projects start here unless you choose another folder.',
     'settings.project_folder.hint': 'Choose a folder for new projects',
     'settings.cli.title': 'ZARVAN CLI executable',
-    'settings.cli.description':
-        'Optional full path for Create Project when Studio cannot inherit your terminal PATH.',
+    'settings.cli.description': 'Optional full path for Create Project when Studio cannot inherit your terminal PATH.',
     'settings.cli.hint': 'Path to zarvan, or leave blank to search PATH',
     'settings.flutter.title': 'Flutter SDK',
-    'settings.flutter.description':
-        'Leave blank to auto-detect, or pin the SDK folder used for project creation, Get Packages, and terminal commands.',
+    'settings.flutter.description': 'Leave blank to auto-detect, or pin the SDK folder used for project creation, Get Packages, and terminal commands.',
     'settings.flutter.hint': 'Path to the Flutter SDK folder',
     'settings.theme.title': 'Theme',
     'settings.theme.description':
@@ -445,14 +432,12 @@ class StudioStrings {
     'settings.accent.description': 'ZARVAN violet with mint highlights.',
     'settings.studio_default': 'Studio default',
     'settings.shortcuts.title': 'Keyboard shortcuts',
-    'settings.shortcuts.description':
-        'Use mod for Command on macOS and Control elsewhere. Level tools also accept single keys such as v, delete, escape, and arrow names.',
+    'settings.shortcuts.description': 'Use mod for Command on macOS and Control elsewhere. Level tools also accept single keys such as v, delete, escape, and arrow names.',
     'settings.shortcuts.reset_help':
         'Restore every editor shortcut to its Studio default.',
     'settings.shortcuts.reset': 'Reset defaults',
     'settings.updates.title': 'Secure updates',
-    'settings.updates.description':
-        'Studio only checks an update source when its manifest URL and verification key are configured.',
+    'settings.updates.description': 'Studio only checks an update source when its manifest URL and verification key are configured.',
     'settings.updates.none': 'No update source configured',
     'settings.updates.configured': 'A signed update source is configured',
     'settings.updates.open': 'Open update center',
@@ -462,10 +447,8 @@ class StudioStrings {
         'https://updates.example.com/studio/manifest.json',
     'settings.updates.key_label': 'Publisher public key',
     'settings.updates.key_hint': 'Base64-encoded Ed25519 public key',
-    'settings.updates.key_help':
-        'Use the publisher’s 32-byte public key. Studio verifies signed manifests before it installs any update. Save settings to activate this source.',
-    'settings.updates.required':
-        'Enter both the manifest URL and public key, or clear both to disable updates.',
+    'settings.updates.key_help': 'Use the publisher’s 32-byte public key. Studio verifies signed manifests before it installs any update. Save settings to activate this source.',
+    'settings.updates.required': 'Enter both the manifest URL and public key, or clear both to use this build’s default update source, if it has one.',
     'settings.updates.bad_url': 'Enter a valid HTTP or HTTPS manifest URL.',
     'settings.updates.bad_key':
         'The public key must be valid Base64 encoding of exactly 32 bytes.',
@@ -500,14 +483,12 @@ class StudioStrings {
     'settings.shortcut.levelStampTool': 'Stamp tool',
     'settings.shortcut.invalid':
         'Use a supported shortcut, such as mod+s, v, or delete.',
-    'settings.shortcut.modifierRequired':
-        'Use mod, cmd, or ctrl with this action so it does not intercept text input.',
+    'settings.shortcut.modifierRequired': 'Use mod, cmd, or ctrl with this action so it does not intercept text input.',
     'settings.shortcut.conflict': 'Conflicts with {action}.',
     'settings.choose_cli': 'Select ZARVAN CLI',
     'settings.choose_flutter': 'Select Flutter SDK',
     'project_open_screen.empty_title': 'Start with a game project',
-    'project_open_screen.empty_help':
-        'Create a starter here, or use `zarvan create my_game` in a terminal. To return to an existing project, paste its folder path or browse to it.',
+    'project_open_screen.empty_help': 'Create a starter here, or use `zarvan create my_game` in a terminal. To return to an existing project, paste its folder path or browse to it.',
     'project_open_screen.missing_folder': 'Folder not found',
     'project_open_screen.remove_recent': 'Remove from recent projects',
     'documentation.back': 'Back to Studio',
@@ -544,8 +525,7 @@ class StudioStrings {
     'documentation.missing_section': 'Section not found: #{id}',
     'project_open_screen.no_update_server_configured':
         'No update server configured',
-    'project_open_screen.no_update_server_help':
-        'Add the manifest URL and publisher public key in Settings > Updates. The update center stays disabled until both values are saved.',
+    'project_open_screen.no_update_server_help': 'Add the manifest URL and publisher public key in Settings > Updates. The update center stays disabled until both values are saved.',
     'project_open_screen.open_update_settings': 'Open update settings',
     'common.ok': 'OK',
     'common.retry': 'Retry',
@@ -580,8 +560,7 @@ class StudioStrings {
         'A download does not match its checksum.',
     'bootstrap_screen.unverifiedManifest':
         'The release list could not be verified.',
-    'bootstrap_screen.offline':
-        'The release server cannot be reached ({detail}). Existing projects still open using downloaded files.',
+    'bootstrap_screen.offline': 'The release server cannot be reached ({detail}). Existing projects still open using downloaded files.',
     'bootstrap_screen.rejected': 'Nothing was offered. {reason}',
     'bootstrap_screen.empty': 'Nothing to download.',
     'bootstrap_screen.new': 'New',
@@ -630,10 +609,8 @@ class StudioStrings {
     'project.creationTimedOut':
         'Project creation timed out after {minutes} minutes.',
     'project.executableNotFound': 'No executable was found.',
-    'project.couldNotStartExecutable':
-        'Could not start "{executable}": {error}. Install or expose the ZARVAN CLI on PATH, then retry.',
-    'project.couldNotStartZarvanCli':
-        'Could not start the ZARVAN CLI ({error}). Install the CLI with:\n{command}\n\nThen retry, or set its executable path in Settings > General if it is in a custom location. Configure the Flutter SDK folder there too if Flutter is not on PATH.',
+    'project.couldNotStartExecutable': 'Could not start "{executable}": {error}. Install or expose the ZARVAN CLI on PATH, then retry.',
+    'project.couldNotStartZarvanCli': 'Could not start the ZARVAN CLI ({error}). Install the CLI with:\n{command}\n\nThen retry, or set its executable path in Settings > General if it is in a custom location. Configure the Flutter SDK folder there too if Flutter is not on PATH.',
     'diff.noDifferences': 'No differences.',
     'diff.unsavedChanges': 'Unsaved changes',
     'diff.unnamedEntity': '(unnamed {components})',
@@ -643,8 +620,7 @@ class StudioStrings {
     'diff.removedComponent': '{entity}: removed {component}',
     'diff.changedField': '{entity}.{component}.{field}: {before} → {after}',
     'atlas_view.pick_a_sprite': 'Pick a sprite',
-    'atlas_view.noAtlases':
-        'No atlases are declared. Add them to assets/studio_atlases.json to pick sprites here.',
+    'atlas_view.noAtlases': 'No atlases are declared. Add them to assets/studio_atlases.json to pick sprites here.',
     'atlas_view.noSprites': 'This atlas has no readable sprites.',
     'atlas_view.readFailed': 'Could not read {path}: {error}',
     'code.formatOnSave': 'Format on save',
@@ -666,8 +642,7 @@ class StudioStrings {
     'code.renameTitle': 'Rename symbol',
     'code.renameFileMissing':
         'Rename could not continue because {file} no longer exists.',
-    'code.renameFileChanged':
-        '{file} has unsaved or external changes. Save or reload it, then retry the rename.',
+    'code.renameFileChanged': '{file} has unsaved or external changes. Save or reload it, then retry the rename.',
     'code.renameApplyFailed': 'Could not apply the rename: {error}',
     'code.settings': 'Editor settings',
     'code.analyze': 'Analyze project (compile check)',
@@ -694,8 +669,7 @@ class StudioStrings {
     'code.apply': 'Apply',
     'code.applyEditsOthersTitle': 'Apply changes to other files?',
     'code.recoveryAvailable': 'A recoverable draft is available.',
-    'code.recoverySaveFailed':
-        'Could not save a recovery draft. Check project folder permissions and free space.',
+    'code.recoverySaveFailed': 'Could not save a recovery draft. Check project folder permissions and free space.',
     'code.recoverySaveFailedShort': 'Could not save a recovery draft.',
     'code.saveFailed': 'Could not save: {error}',
     'code.problems': 'Problems',
@@ -754,8 +728,7 @@ class StudioStrings {
     'graph.applyFailed': 'Could not apply {field}: {error}',
     'graph.objectKeys': '{field} needs a JSON object with string keys.',
     'graph.recoveryClearFailed': 'Could not clear the graph recovery draft.',
-    'graph.recoverySaveFailed':
-        'Could not save a graph recovery draft. Check project folder permissions and free space.',
+    'graph.recoverySaveFailed': 'Could not save a graph recovery draft. Check project folder permissions and free space.',
     'graph.recoverySaveFailedShort': 'Could not save a graph recovery draft.',
     'graph.recoveryRestoreFailed': 'Could not restore draft: {error}',
     'level.gameStarted': 'Game started. Its output is in .studio/playtest.log.',
@@ -824,8 +797,7 @@ class StudioStrings {
     'level.diagnosticsCount': 'Diagnostics ({count})',
     'level.deviceNamed': 'Device: {device}',
     'level.hideProjectFiles': 'Hide project files',
-    'level.lockedBy':
-        '{owner} is editing this level (since {time}). Saving is off so you do not overwrite their work.',
+    'level.lockedBy': '{owner} is editing this level (since {time}). Saving is off so you do not overwrite their work.',
     'level.noImageAssets': 'No image assets',
     'level.noMatchingAssets': 'No matching assets',
     'level.console': 'Console',
@@ -845,24 +817,20 @@ class StudioStrings {
     'level.enableSnap': 'Enable snap',
     'level.hideTiles': 'Hide tiles',
     'level.hideEntities': 'Hide entities',
-    'level.ambiguousRecovery':
-        'An older autosave shares its filename with another level. It was kept in .studio/autosave and was not restored automatically.',
+    'level.ambiguousRecovery': 'An older autosave shares its filename with another level. It was kept in .studio/autosave and was not restored automatically.',
     'level.entityNumber': 'Entity {number}',
     'level.projectFallback': 'Project',
     'level.tileId': 'Tile',
     'level.tileIdTooltip': 'Active tile ID for Paint Tile and Fill',
     'graph.loadFailed': 'Could not read graph file: {error}',
     'code.loadFailed': 'Could not read file: {error}',
-    'database.conflictBanner':
-        'This database changed on disk outside Studio. Reload to pick up external edits or overwrite with your current changes.',
+    'database.conflictBanner': 'This database changed on disk outside Studio. Reload to pick up external edits or overwrite with your current changes.',
     'database.reloadFromDisk': 'Reload from disk',
     'database.overwriteDisk': 'Overwrite disk',
     'level.selectionActive': '{count} selected · active: {name}',
     'level.selectionOne': 'Selected: {name}',
-    'level.hint.select':
-        'Select · drag empty space to select a region; drag objects to move; drag sprite handles to resize; Shift-click adds to the selection.',
-    'level.hint.move':
-        'Move · drag an entity from any point; Snap controls its landing position.',
+    'level.hint.select': 'Select · drag empty space to select a region; drag objects to move; drag sprite handles to resize; Shift-click adds to the selection.',
+    'level.hint.move': 'Move · drag an entity from any point; Snap controls its landing position.',
     'level.hint.paint':
         'Paint · click or drag tiles; each stroke is one undo step.',
     'level.hint.erase': 'Erase · click or drag tiles to clear them.',
@@ -879,13 +847,11 @@ class StudioStrings {
     'level.tool.fill': 'Fill',
     'level.tool.placeEntity': 'Place',
     'level.tool.stamp': 'Stamp',
-    'level.tool.selectHelp':
-        'Select ({shortcut}) · {selectAll} selects visible unlocked objects · drag empty space to select or Shift-drag to add · {cancel} cancels or clears',
+    'level.tool.selectHelp': 'Select ({shortcut}) · {selectAll} selects visible unlocked objects · drag empty space to select or Shift-drag to add · {cancel} cancels or clears',
     'level.noShortcut': 'no shortcut',
     'level.canvasPanSemantics':
         'Level canvas: drag to pan, pinch or use zoom controls to change scale',
-    'level.canvasEditSemantics':
-        'Level canvas: use the selected tool; drag empty space to select a region; Shift-click or Shift-drag empty space to add objects; enable Pan to move the view',
+    'level.canvasEditSemantics': 'Level canvas: use the selected tool; drag empty space to select a region; Shift-click or Shift-drag empty space to add objects; enable Pan to move the view',
     'level.undoTooltip': 'Undo ({shortcut}){label}',
     'level.redoTooltip': 'Redo ({shortcut}){label}',
     'level.playTestDiagnosticTitle': 'Play-test diagnostics',
@@ -895,8 +861,7 @@ class StudioStrings {
     'assetViewer.title': 'ZARVAN Asset Viewer',
     'assetViewer.openArchive': 'Open archive',
     'assetViewer.welcomeTitle': 'Inspect a ZARVAN asset pack',
-    'assetViewer.welcomeBody':
-        'Browse its contents, preview images and text, and verify entry hashes.',
+    'assetViewer.welcomeBody': 'Browse its contents, preview images and text, and verify entry hashes.',
     'assetViewer.chooseFile': 'Choose .zarvanasset file',
     'assetViewer.filterEntries': 'Filter entries',
     'assetViewer.noMatches': 'No matching entries',
@@ -931,8 +896,7 @@ class StudioStrings {
     'database.discardUnsavedBody':
         '{action} will discard changes that have not been saved.',
     'database.discardDraftTitle': 'Discard unapplied document edits?',
-    'database.discardDraftBody':
-        '{action} will discard the current JSON draft. Changes already applied to the database will remain unsaved.',
+    'database.discardDraftBody': '{action} will discard the current JSON draft. Changes already applied to the database will remain unsaved.',
     'database.replaceFileTitle': 'Replace existing file?',
     'database.replaceFileBody': '{path} already exists. Replace its contents?',
     'database.replaceFile': 'Replace file',
@@ -949,15 +913,13 @@ class StudioStrings {
     'database.fileType': 'ZARVAN database',
     'database.status.cancelled': 'Open cancelled',
     'database.error.rootObject': 'The database root must be a JSON object.',
-    'database.error.unsupportedFormat':
-        'Unsupported JSON database. Expected a ZARVAN snapshot or a quiz database with schemaVersion, categories, and questions.',
+    'database.error.unsupportedFormat': 'Unsupported JSON database. Expected a ZARVAN snapshot or a quiz database with schemaVersion, categories, and questions.',
     'database.status.loaded': 'Loaded {path}',
     'database.error.open': 'Could not open database',
     'database.error.openDetails': 'Could not open database: {error}',
     'database.applyBeforeSave':
         'Apply the current document edits before saving the database.',
-    'database.error.externalChange':
-        'This database changed outside Studio. Reopen it before saving to protect the newer file.',
+    'database.error.externalChange': 'This database changed outside Studio. Reopen it before saving to protect the newer file.',
     'database.status.saveBlocked': 'Changed on disk · save blocked',
     'database.status.savedWithEdits': 'Saved {path} · newer edits remain',
     'database.status.saved': 'Saved {path}',
@@ -989,8 +951,7 @@ class StudioStrings {
     'database.summaryCounts':
         '{collections} collections · {documents} documents',
     'database.welcomeTitle': 'Open a database snapshot',
-    'database.welcomeBody':
-        'Load a ZARVAN JSON snapshot to browse collections, edit documents, and save changes.',
+    'database.welcomeBody': 'Load a ZARVAN JSON snapshot to browse collections, edit documents, and save changes.',
     'database.filePath': 'Database file path',
     'database.openDatabase': 'Open database',
     'database.collections': 'Collections',
@@ -1061,8 +1022,7 @@ class StudioStrings {
     'inspector.noSprite': 'Choose a sprite',
     'inspector.component.transform': 'Transform',
     'inspector.component.collision': 'Collision',
-    'inspector.selectionSummary':
-        '{count} selected. Entity fields edit the active object; Layer affects all.',
+    'inspector.selectionSummary': '{count} selected. Entity fields edit the active object; Layer affects all.',
     'inspector.entityName': 'Entity name',
     'inspector.unnamedEntity': 'Unnamed entity',
     'inspector.visible': 'Visible',
@@ -1129,8 +1089,7 @@ class StudioStrings {
     'inspector.valueMustBeJsonObject': 'Value must be a JSON object.',
     'clip.title': 'Animation clip',
     'clip.recoveryAvailable': 'A recoverable draft is available.',
-    'clip.recoverySaveFailed':
-        'Could not save a recovery draft. Check project folder permissions and free space.',
+    'clip.recoverySaveFailed': 'Could not save a recovery draft. Check project folder permissions and free space.',
     'clip.recoverySaveFailedShort': 'Could not save a recovery draft.',
     'clip.recoveryRestoreFailed': 'Could not restore draft: {error}',
     'clip.removeEvent': 'Remove event',

@@ -162,4 +162,28 @@ void keyBytesTests() {
       );
     },
   );
+
+  test(
+    'a stored seed restores the same signing key and public key bytes',
+    () async {
+      final pair = await ReleaseManifestSigner.generateKeyPair();
+      final seed = await ReleaseManifestSigner.seedBytes(pair);
+      expect(seed, hasLength(32));
+      final restored = await ReleaseManifestSigner.keyPairFromSeed(seed);
+      final publicKey = await ReleaseManifestSigner.publicKeyBytes(restored);
+      expect(publicKey, await ReleaseManifestSigner.publicKeyBytes(pair));
+
+      final manifest = _manifest();
+      final sig = await ReleaseManifestSigner.sign(manifest, restored);
+      final verifier = ReleaseManifestVerifier.fromPublicKeyBytes(publicKey);
+      expect((await verifier.verify(manifest, sig)).ok, isTrue);
+    },
+  );
+
+  test('a seed of the wrong length is rejected', () {
+    expect(
+      () => ReleaseManifestSigner.keyPairFromSeed(List.filled(31, 1)),
+      throwsArgumentError,
+    );
+  });
 }

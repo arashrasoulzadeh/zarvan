@@ -186,6 +186,41 @@ void main() {
       expect(UpdateConfig.load(prefs('not json')), isNull);
       expect(UpdateConfig.load(File('${dir.path}/missing.json')), isNull);
     });
+
+    test('prefs take precedence over the build default, which is the fallback', () {
+      final good = base64Encode(List.filled(32, 7));
+      final fallback = UpdateConfig(
+        'https://official/m.json',
+        List.filled(32, 2),
+      );
+      expect(
+        UpdateConfig.resolve(
+          prefs(
+            '{"updates":{"manifestUrl":"https://mine/m.json","publicKey":"$good"}}',
+          ),
+          fallback: () => fallback,
+        )!.manifestUrl,
+        'https://mine/m.json',
+      );
+      expect(
+        UpdateConfig.resolve(
+          prefs('{}'),
+          fallback: () => fallback,
+        )!.manifestUrl,
+        'https://official/m.json',
+      );
+      // Test builds compile in no default source, so updates stay off.
+      expect(UpdateConfig.builtIn(), isNull);
+      expect(UpdateConfig.resolve(prefs('{}')), isNull);
+      expect(
+        UpdateConfig.fromValues(' https://x/m.json ', good)!.manifestUrl,
+        'https://x/m.json',
+      );
+      expect(
+        UpdateConfig.fromValues('https://x/m.json', 'not base64!'),
+        isNull,
+      );
+    });
   });
 
   testWidgets(

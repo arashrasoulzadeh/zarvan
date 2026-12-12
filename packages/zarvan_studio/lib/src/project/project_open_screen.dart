@@ -133,7 +133,8 @@ class _ProjectOpenScreenState extends State<ProjectOpenScreen> {
   /// Opens the updates window, or says why it cannot: with no server and key configured the
   /// studio makes no network requests at all.
   void _openUpdates() {
-    final config = (widget.updateConfig ?? () => UpdateConfig.load(_prefs))();
+    final config =
+        (widget.updateConfig ?? () => UpdateConfig.resolve(_prefs))();
     if (config == null) {
       showDialog<void>(
         context: context,
@@ -943,9 +944,8 @@ class _CreateProjectDialogState extends State<_CreateProjectDialog> {
       );
       return;
     }
-    if (!RegExp(
-      r'^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)+$',
-    ).hasMatch(organization)) {
+    if (!RegExp(r'^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)+$')
+        .hasMatch(organization)) {
       setState(
         () => _error = StudioStrings.t('project_open_screen.invalid_org'),
       );
@@ -1137,10 +1137,7 @@ class _CreateProjectDialogState extends State<_CreateProjectDialog> {
         ),
         const SizedBox(width: 6),
         Expanded(
-          child: Text(
-            label,
-            style: Theme.of(context).textTheme.bodySmall,
-          ),
+          child: Text(label, style: Theme.of(context).textTheme.bodySmall),
         ),
       ],
     );
@@ -1222,9 +1219,9 @@ class _CreateProjectDialogState extends State<_CreateProjectDialog> {
                     const SizedBox(height: 8),
                     DecoratedBox(
                       decoration: BoxDecoration(
-                        color: Theme.of(
-                          context,
-                        ).colorScheme.surfaceContainerHighest,
+                        color: Theme.of(context)
+                            .colorScheme
+                            .surfaceContainerHighest,
                         borderRadius: BorderRadius.circular(8),
                       ),
                       child: Padding(
@@ -1235,9 +1232,9 @@ class _CreateProjectDialogState extends State<_CreateProjectDialog> {
                             Icon(
                               Icons.folder_outlined,
                               size: 18,
-                              color: Theme.of(
-                                context,
-                              ).colorScheme.onSurfaceVariant,
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .onSurfaceVariant,
                             ),
                             const SizedBox(width: 8),
                             Expanded(
@@ -1306,9 +1303,9 @@ class _CreateProjectDialogState extends State<_CreateProjectDialog> {
                           _templateDescription,
                           style: Theme.of(context).textTheme.bodySmall
                               ?.copyWith(
-                                color: Theme.of(
-                                  context,
-                                ).colorScheme.onSurfaceVariant,
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .onSurfaceVariant,
                               ),
                         ),
                       ),
@@ -1332,9 +1329,9 @@ class _CreateProjectDialogState extends State<_CreateProjectDialog> {
                             child: Container(
                               constraints: const BoxConstraints(maxHeight: 96),
                               decoration: BoxDecoration(
-                                color: Theme.of(
-                                  context,
-                                ).colorScheme.surfaceContainerHighest,
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .surfaceContainerHighest,
                                 borderRadius: BorderRadius.circular(8),
                                 border: Border.all(
                                   color: Theme.of(context).dividerColor,

@@ -37,7 +37,7 @@ while IFS= read -r f; do
       ;;
   esac
   case "$f" in
-    packages/zarvan_core/lib/src/schemas/*|packages/zarvan_core/lib/src/ops/*|packages/zarvan_tools/lib/src/api/*)
+    packages/zarvan_core/lib/schemas.dart|packages/zarvan_core/lib/zarvan_core_ops.dart|packages/zarvan_core/lib/src/schemas/*|packages/zarvan_core/lib/src/ops/*|packages/zarvan_tools/lib/api.dart|packages/zarvan_tools/lib/src/api/*)
       NEEDS_SITE_CHECK=1
       SCHEMA_OR_API_CHANGED=1
       ;;

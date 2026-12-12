@@ -77,6 +77,19 @@ test('embedded docs handle repeated navigation and missing optional nodes', asyn
       assert.equal(await page.evaluate(()=>messageCount()),0);
       assert.equal(await page.locator('body').evaluate(el=>el.classList.contains('zv-rtl')),false);
     }
+    // A delayed ready message must only hide the current iframe's spinner.
+    await page.evaluate(() => {
+      document.body.innerHTML='<div class="zv-live-demo"><iframe src="about:blank"></iframe><span class="zv-spin"></span></div>';
+      navigate();
+      window.dispatchEvent(new MessageEvent('message', {data:'zarvan-ready', source:window}));
+    });
+    assert.equal(await page.locator('.zv-spin').evaluate(el=>el.classList.contains('off')),false);
+    await page.evaluate(() => {
+      const frame = document.querySelector('iframe');
+      setTimeout(() => window.dispatchEvent(new MessageEvent('message', {data:'zarvan-ready', source:frame.contentWindow})),50);
+    });
+    await page.locator('.zv-spin.off').waitFor();
+    assert.equal(await page.evaluate(()=>messageCount()),1);
     assert.deepEqual(errors,[]);
   } finally { await browser.close(); }
 });

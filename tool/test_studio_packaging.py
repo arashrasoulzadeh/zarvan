@@ -87,6 +87,38 @@ class PackagingTest(unittest.TestCase):
         (self.studio/'pubspec.yaml').write_text('version: 1.2.3\n')
         self.assertNotEqual(self.invoke('package_windows.sh',WIX_SOURCE='missing.wxs',**kwargs).returncode,0)
 
+    def test_missing_release_tools_fail_without_fallback(self):
+        app = self.root / 'Release'
+        app.mkdir()
+        (app / 'zarvan_studio.exe').write_text('fixture')
+        restricted = self.root / 'restricted'
+        restricted.mkdir()
+        for name in ('bash', 'dirname', 'sed', 'head', 'cut', 'mkdir', 'rm', 'awk', 'cat', 'sha256sum', 'shasum', 'tar'):
+            source = shutil.which(name)
+            if source:
+                (restricted / name).symlink_to(source)
+        kwargs = dict(SKIP_FLUTTER_BUILD='1', APP_DIR=str(app), PATH=str(restricted))
+        result = self.invoke('package_windows.sh', 'without-zip', **kwargs)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('zip is required', result.stderr)
+        self.assertFalse(list((self.studio/'without-zip').glob('*.tar.gz')))
+        (restricted/'zip').symlink_to(shutil.which('zip'))
+        wix = self.studio / 'fixture.wxs'
+        wix.write_text('<Wix/>')
+        result = self.invoke('package_windows.sh', 'without-wix', WIX_SOURCE=str(wix), **kwargs)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('Requested MSI requires candle and light', result.stderr)
+        self.assertFalse(list((self.studio/'without-wix').glob('*.msi')))
+        appdir = self.root / 'EngineStudio.AppDir'
+        appdir.mkdir()
+        (appdir/'AppRun').write_text('fixture')
+        result = self.invoke('package_linux.sh', 'without-appimage',
+                             SKIP_FLUTTER_BUILD='1', APP_DIR=str(appdir),
+                             PATH=str(restricted), REQUIRE_APPIMAGE='1')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('appimagetool is required', result.stderr)
+        self.assertTrue((appdir/'AppRun').is_file())
+
     def test_bundle_failure_preserves_previous_and_custom_name(self):
         bundle=self.root/'bundle with spaces'
         (bundle/'bin').mkdir(parents=True)

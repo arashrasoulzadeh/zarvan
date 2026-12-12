@@ -9,6 +9,44 @@ import 'package:zarvan_tools/src/cli/build_command.dart';
 import 'package:zarvan_tools/src/cli/flutter_build_command.dart';
 
 void main() {
+  test('build retains artifacts on request and exports a historical output', () async {
+    final temporary = Directory.systemTemp.createTempSync('build_artifact_cli_');
+    addTearDown(() => temporary.deleteSync(recursive: true));
+    final project = Directory(temporary.resolveSymbolicLinksSync());
+    final script = File('${project.path}/write.dart')..writeAsStringSync("""
+import 'dart:io';
+void main() => File('game.bin').writeAsStringSync('original');
+""");
+    File('${project.path}/zarvan.build.yaml').writeAsStringSync(jsonEncode({
+      'pipeline': {'steps': {'compile': {
+        'uses': 'command', 'outputs': ['game.bin'],
+        'with': {'command': Platform.resolvedExecutable, 'args': [script.path]},
+      }}},
+    }));
+    final output = _CaptureStdout();
+    final build = CommandRunner<int>('zarvan', 'test')..addCommand(BuildCommand());
+    expect(await IOOverrides.runZoned<Future<int?>>(
+      () => build.run(['build', '--project-dir', project.path, '--retain-artifacts', '--json']),
+      stdout: () => output,
+    ), 0);
+    final history = await PipelineHistory.read(File('${project.path}/.zarvan/build/runs.jsonl'));
+    final id = history.runs.single.runId;
+    File('${project.path}/game.bin').writeAsStringSync('changed');
+    File('${project.path}/zarvan.build.yaml').deleteSync();
+    final destination = '${project.path}/export.bin';
+    final export = CommandRunner<int>('zarvan', 'test')..addCommand(BuildCommand());
+    final report = _CaptureStdout();
+    expect(await IOOverrides.runZoned<Future<int?>>(
+      () => export.run([
+        'build', '--project-dir', project.path, '--export-artifact', 'game.bin',
+        '--run-id', id, '--artifact-step', 'compile', '--destination', destination, '--json',
+      ]),
+      stdout: () => report,
+    ), 0);
+    expect(File(destination).readAsStringSync(), 'original');
+    expect((jsonDecode(report.buffer.toString()) as Map)['destination'], destination);
+  });
+
   test('build history reads existing events without requiring configuration', () async {
     final project = Directory.systemTemp.createTempSync('build_history_');
     addTearDown(() => project.deleteSync(recursive: true));

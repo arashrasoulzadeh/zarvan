@@ -55,7 +55,15 @@ class BuildCommand extends Command<int> {
         help: 'Read persisted build history without executing a pipeline.',
         negatable: false,
       )
-      ..addOption('run-id', help: 'Select one run when reading history.');
+      ..addOption('run-id', help: 'Select a run for history or artifact export.')
+      ..addFlag(
+        'retain-artifacts',
+        help: 'Retain copies of declared outputs for later export.',
+        negatable: false,
+      )
+      ..addOption('export-artifact', help: 'Export a retained output by its declared path.')
+      ..addOption('artifact-step', help: 'Publishing step ID for artifact export.')
+      ..addOption('destination', help: 'New local path for the exported artifact.');
   }
 
   @override
@@ -67,10 +75,29 @@ class BuildCommand extends Command<int> {
     final history = argResults!['history'] as bool;
     final capabilities = argResults!['capabilities'] as bool;
     final runId = argResults!['run-id'] as String?;
-    if ([dryRun, history, capabilities].where((mode) => mode).length > 1) {
-      usageException('Choose one of --capabilities, --dry-run or --history.');
+    final retain = argResults!['retain-artifacts'] as bool;
+    final artifact = argResults!['export-artifact'] as String?;
+    final step = argResults!['artifact-step'] as String?;
+    final destination = argResults!['destination'] as String?;
+    if ([dryRun, history, capabilities, artifact != null]
+        .where((mode) => mode).length > 1) {
+      usageException('Choose only one inspection or export mode.');
     }
-    if (runId != null && !history) usageException('--run-id requires --history.');
+    if (retain && (dryRun || history || capabilities || artifact != null)) {
+      usageException('--retain-artifacts requires an actual build.');
+    }
+    if (runId != null && !history && artifact == null) {
+      usageException('--run-id requires --history or --export-artifact.');
+    }
+    if (artifact == null && (step != null || destination != null)) {
+      usageException('--artifact-step and --destination require --export-artifact.');
+    }
+    if (artifact != null) {
+      if (runId == null || step == null || destination == null) {
+        usageException('Artifact export requires --run-id, --artifact-step and --destination.');
+      }
+      return _exportArtifact(projectDirectory, runId, step, artifact, destination);
+    }
     if (history) return _readHistory(projectDirectory, runId);
     if (capabilities) {
       stdout.writeln(jsonEncode(_createRunner(projectDirectory).capabilities.toJson()));
@@ -93,6 +120,7 @@ class BuildCommand extends Command<int> {
         jsonOutput: _jsonOutput,
         cancellation: cancellation,
         dryRun: dryRun,
+        retainArtifacts: retain,
       );
     } finally {
       for (final subscription in subscriptions) {
@@ -113,6 +141,7 @@ class BuildCommand extends Command<int> {
     bool jsonOutput = false,
     PipelineCancellation? cancellation,
     bool dryRun = false,
+    bool retainArtifacts = false,
   }) async {
     projectDirectory = p.absolute(projectDirectory);
     _jsonOutput = jsonOutput;
@@ -140,7 +169,7 @@ class BuildCommand extends Command<int> {
 
     final PipelineResult result;
     try {
-      final runner = _createRunner(projectDirectory);
+      final runner = _createRunner(projectDirectory, retainArtifacts: retainArtifacts);
       if (dryRun) {
         final inspection = runner.inspect(config);
         if (jsonOutput) {
@@ -212,7 +241,47 @@ class BuildCommand extends Command<int> {
     }
   }
 
-  PipelineRunner _createRunner(String projectDirectory) => PipelineRunner(
+  Future<int> _exportArtifact(
+    String projectDirectory,
+    String runId,
+    String step,
+    String artifact,
+    String destination,
+  ) async {
+    try {
+      final history = await PipelineHistory.read(
+        File(p.join(projectDirectory, '.zarvan', 'build', 'runs.jsonl')),
+      );
+      final run = history.find(runId);
+      final matches = run?.artifacts.where(
+        (reference) => reference.stepId == step && reference.path == artifact,
+      ).toList() ?? [];
+      if (matches.length != 1) {
+        _writeError('Expected exactly one artifact for the selected run, step and path.');
+        return 1;
+      }
+      final reference = matches.single;
+      await FilePipelineArtifactStore(projectDirectory: projectDirectory)
+          .export(reference, destination);
+      if (_jsonOutput) {
+        stdout.writeln(jsonEncode({
+          'version': 1, 'artifact': reference.toJson(),
+          'destination': p.absolute(destination),
+        }));
+      } else {
+        stdout.writeln('Exported artifact to ${p.absolute(destination)}.');
+      }
+      return 0;
+    } on Object catch (error) {
+      _writeError('Could not export artifact: $error');
+      return 1;
+    }
+  }
+
+  PipelineRunner _createRunner(
+    String projectDirectory, {
+    bool retainArtifacts = false,
+  }) => PipelineRunner(
     projectDirectory: projectDirectory,
     handlers: const [
       CommandStepHandler(),
@@ -222,6 +291,9 @@ class BuildCommand extends Command<int> {
     ],
     cache: FilePipelineCache(projectDirectory: projectDirectory),
     eventLogFile: '.zarvan/build/runs.jsonl',
+    artifactStore: retainArtifacts
+        ? FilePipelineArtifactStore(projectDirectory: projectDirectory)
+        : null,
   );
 
   void _writeEvent(PipelineEvent event) {

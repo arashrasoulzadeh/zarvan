@@ -7,6 +7,7 @@ import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
 
 import 'pipeline_config.dart';
+import 'pipeline_artifact_store.dart';
 import 'pipeline_cache.dart';
 import 'pipeline_event.dart';
 
@@ -132,6 +133,7 @@ class PipelineExecutorCapabilities {
     required Iterable<String> stepTypes,
     required this.cacheEnabled,
     required this.eventPersistenceEnabled,
+    required this.artifactRetentionEnabled,
   }) : stepTypes = List.unmodifiable(stepTypes.toList()..sort());
 
   /// Stable, sorted identifiers accepted by this runner.
@@ -142,6 +144,9 @@ class PipelineExecutorCapabilities {
 
   /// Whether this runner has a JSONL event log configured.
   final bool eventPersistenceEnabled;
+
+  /// Whether this runner retains copies of published artifacts.
+  final bool artifactRetentionEnabled;
 
   /// Whether [type] is registered on this executor.
   bool supportsStepType(String type) => stepTypes.contains(type);
@@ -164,6 +169,7 @@ class PipelineExecutorCapabilities {
       'resourceLocks': 'run',
       'structuredEvents': true,
       'artifactMetadata': true,
+      'artifactRetentionEnabled': artifactRetentionEnabled,
       'cacheEnabled': cacheEnabled,
       'eventPersistenceEnabled': eventPersistenceEnabled,
     },
@@ -222,6 +228,7 @@ class PipelineRunner {
     this.projectDirectory = '.',
     this.cache,
     this.eventLogFile,
+    this.artifactStore,
   }) : _handlers = {for (final handler in handlers) handler.type: handler} {
     if (_handlers.length != handlers.length) {
       throw ArgumentError('Pipeline step handler types must be unique.');
@@ -237,6 +244,9 @@ class PipelineRunner {
   /// Optional JSONL file to which every event is appended.
   final String? eventLogFile;
 
+  /// Optional store for retained copies of declared outputs.
+  final FilePipelineArtifactStore? artifactStore;
+
   final Map<String, PipelineStepHandler> _handlers;
 
   /// Describes this executor without inspecting a project or running a step.
@@ -244,6 +254,7 @@ class PipelineRunner {
     stepTypes: _handlers.keys,
     cacheEnabled: cache != null,
     eventPersistenceEnabled: eventLogFile != null,
+    artifactRetentionEnabled: artifactStore != null,
   );
 
   /// Validates [config] and constructs a possible parallel execution plan.
@@ -414,6 +425,7 @@ class PipelineRunner {
             emit,
             cache,
             projectDirectory,
+            actualRunId,
             token,
             () => stopScheduling = true,
           );
@@ -483,6 +495,7 @@ class PipelineRunner {
     PipelineEventSink emit,
     PipelineCache? cache,
     String projectDirectory,
+    String runId,
     PipelineCancellation cancellation,
     void Function() stop,
   ) async {
@@ -551,7 +564,7 @@ class PipelineRunner {
         }
       }
       cancellation.throwIfCancelled();
-      await _emitArtifacts(step, projectDirectory, emit);
+      await _emitArtifacts(step, projectDirectory, runId, emit);
       cancellation.throwIfCancelled();
       states[step.id] = PipelineStepState.succeeded;
       emit(
@@ -673,6 +686,7 @@ class PipelineRunner {
   Future<void> _emitArtifacts(
     PipelineStepConfig step,
     String projectDirectory,
+    String runId,
     PipelineEventSink emit,
   ) async {
     final root = p.absolute(projectDirectory);
@@ -681,6 +695,22 @@ class PipelineRunner {
       final path = p.normalize(p.join(root, output));
       if (!p.isWithin(root, path)) continue;
       final type = FileSystemEntity.typeSync(path, followLinks: false);
+      final store = artifactStore;
+      if (store != null && type != FileSystemEntityType.notFound) {
+        final retained = await store.retain(
+          runId: runId, stepId: step.id, output: output,
+        );
+        emit(PipelineEvent(
+          kind: PipelineEventKind.artifactPublished,
+          stepId: step.id,
+          timestamp: DateTime.now().toUtc(),
+          artifactPath: retained.path,
+          artifactSize: retained.size,
+          artifactKind: retained.kind,
+          artifactSha256: retained.sha256,
+        ));
+        continue;
+      }
       if (type == FileSystemEntityType.file) {
         final bytes = await File(path).readAsBytes();
         emit(

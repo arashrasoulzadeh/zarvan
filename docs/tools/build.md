@@ -163,6 +163,7 @@ class PrintSummaryHandler implements PipelineStepHandler {
 | `PipelineStepConfig` | Single DAG node configuration | `id`, `uses`, `needs`, `inputs`, `outputs`, `resources`, `options`, `onFailure`, `timeout`, `maxAttempts`, `retryDelay`, `PipelineStepConfig.fromMap(id, map)` |
 | `FailurePolicy` | Failure handling policy enum | `stop`, `continueOnError` (maps to YAML `'continue'`) |
 | `PipelineExecutorCapabilities` | Read-only executor discovery | `stepTypes`, `supportsStepType(type)`, `cacheEnabled`, `eventPersistenceEnabled`, `toJson()` |
+| `FilePipelineArtifactStore` | Opt-in local retained artifacts | `retain(runId, stepId, output)`, `export(reference, destination)` |
 | `PipelineHistory` / `PipelineHistoryRun` | Read-only persisted run history | `read(file)`, `runs`, `invalidLines`, `find(runId)`, `toJson()` |
 | `PipelineInspection` | Validated graph and possible parallel batches | `config`, `batches`, `toJson()` |
 | `PipelineRunner` | Validates DAG, schedules ready steps, writes JSONL | `run(config, {runId, onEvent, cancellation})`, `inspect(config)`, `capabilities`, `projectDirectory`, `cache`, `eventLogFile` |
@@ -174,6 +175,40 @@ class PrintSummaryHandler implements PipelineStepHandler {
 | `PipelineEvent` | Structured run/step event with `overallProgress` | `runId`, `kind`, `stepId`, `timestamp`, `message`, `progress`, `exitCode`, `stream`, `artifactPath`, `artifactSize`, `artifactSha256`, `cacheKey`, `overallProgress`, `sequence`, `artifactKind`, `artifactReference`, `fromJson()`, `toJson()` |
 | `PipelineEventKind` | Lifecycle and output event kinds | `pipelineStarted`, `pipelineSucceeded`, `pipelineFailed`, `stepStarted`, `stepProgress`, `stepLog`, `stepSucceeded`, `stepCacheHit`, `artifactPublished`, `stepFailed`, `stepBlocked` |
 | `PipelineResult` / `PipelineStepResult` | Final execution status and outputs | `runId`, `steps`, `succeeded`, `cancelled`, `state` (`PipelineStepState`), `outputs`, `error`, `exitCode` |
+
+## Retained artifacts
+
+Embedded hosts can opt into `FilePipelineArtifactStore(projectDirectory: root)`
+by passing it as `PipelineRunner(artifactStore: store, ...)`. The runner copies
+declared file and directory outputs before emitting artifact metadata, including
+outputs restored from cache. Retention errors fail the publishing step. The
+reference describes the staged copy rather than a later read of the mutable
+workspace. `await store.export(reference, destination)` verifies the retained
+bytes and staged export before publishing to a new path; the parent must exist.
+
+Storage defaults to `.zarvan/build/artifacts`, uses a digest of the complete
+reference as its directory key, and never uses run IDs or declared paths as
+store lookup paths. Links and paths overlapping the store are rejected.
+Directory digests cover regular file paths and bytes (not empty directories,
+permissions or timestamps). Copies preserve empty directories but do not
+promise metadata preservation. Retention is disabled by default; there is
+no automatic eviction. The store assumes trusted, stable local filesystem
+paths and no concurrent hostile modifications. It is not a sandbox or
+authorization mechanism. A remote host must authorize requests and isolate
+workspaces. For CLI builds, use `zarvan build --retain-artifacts`. Find run IDs and
+artifact paths with `zarvan build --history --json`, then export a retained
+artifact without running the build again:
+
+```bash
+zarvan build --export-artifact build/game.zip --run-id RUN_ID \
+  --artifact-step package --destination ./saved-game.zip
+```
+
+The destination is relative to the invoking working directory, not the
+project root. Choose a new path with an existing parent. Use canonical
+filesystem paths where system directories are symbolic links (for example
+on macOS). Builds without retention still report metadata, but export fails
+if no retained copy exists. HTTP download integration remains a follow-up.
 
 ## Persisted build history
 

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Embedded build hosts can opt into retained file and directory artifacts
+  with integrity-checked export from a local store.
+
 - Build history can be read from persisted JSONL through a public API and
   `zarvan build --history`, with run summaries, step state and artifact metadata.
 

@@ -23,6 +23,12 @@ SKIP_FLUTTER_BUILD=1 APP_DIR="$appdir" "$root/tool/package_linux.sh" "$out"
 archive="$(find "$out" -maxdepth 1 -name 'EngineStudio-*.AppDir.tar.gz' | head -n1)"
 [ -n "$archive" ] && [ -f "$archive" ] || { echo "No EngineStudio-*.AppDir.tar.gz under $out" >&2; exit 1; }
 [ -f "$archive.sha256" ] || { echo "Missing $archive.sha256" >&2; exit 1; }
+bash "$root/tool/verify_archive.sh" "$archive"
+mkdir "$work/extracted"
+tar -xzf "$archive" -C "$work/extracted"
+test -x "$work/extracted/EngineStudio.AppDir/AppRun"
+test -x "$work/extracted/EngineStudio.AppDir/usr/bin/zarvan_studio"
+test -f "$work/extracted/EngineStudio.AppDir/engine-studio.desktop"
 size="$(wc -c <"$archive" | tr -d ' ')"
 [ "$size" -gt 100 ] || { echo "archive too small ($size bytes)" >&2; exit 1; }
 echo "verify_appimage_pack: ok ($archive, $size bytes)"

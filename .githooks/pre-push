@@ -10,13 +10,19 @@ set -euo pipefail
 REPO_ROOT="$(git rev-parse --show-toplevel)"
 cd "$REPO_ROOT"
 
-# Collect files changed relative to upstream (or HEAD~1 on brand-new branches).
-UPSTREAM="$(git rev-parse --abbrev-ref --symbolic-full-name '@{u}' 2>/dev/null || true)"
-if [[ -n "$UPSTREAM" ]]; then
-  CHANGED="$(git diff --name-only "$UPSTREAM"..HEAD)"
-else
-  CHANGED="$(git diff-tree --no-commit-id --name-only -r HEAD)"
-fi
+# Inspect each pushed ref, not the current checkout.
+CHANGED="$(
+  while read -r local_ref local_oid remote_ref remote_oid; do
+    [[ "$local_oid" =~ ^0+$ ]] && continue
+    local_commit="$(git rev-parse --verify "$local_oid^{commit}" 2>/dev/null)" || continue
+    if [[ "$remote_oid" =~ ^0+$ ]] || ! git cat-file -e "$remote_oid^{commit}" 2>/dev/null; then
+      git log --format= --name-only "$local_commit"
+    else
+      git log --format= --name-only "$remote_oid..$local_commit"
+      git diff --name-only "$remote_oid" "$local_commit"
+    fi
+  done | sort -u
+)"
 
 if [[ -z "$CHANGED" ]]; then
   exit 0
@@ -26,10 +32,12 @@ NEEDS_SITE_CHECK=0
 SCHEMA_OR_API_CHANGED=0
 while IFS= read -r f; do
   case "$f" in
-    docs/*|landing/*|tool/build_site.py|tool/site_nav.yaml|tool/site_assets/*)
+    docs/*|landing/*|showcase_web/*|tool/*|Makefile|.githooks/*|CONTRIBUTING.md|AGENTS.md|FOR_AGENTS.MD|package.json|.github/workflows/docs.yml|packages/*/pubspec.yaml|packages/*/lib/*|packages/zarvan_studio/assets/studio_docs/*)
       NEEDS_SITE_CHECK=1
       ;;
-    packages/zarvan_schema/lib/*|packages/zarvan_api/lib/*)
+  esac
+  case "$f" in
+    packages/zarvan_core/lib/src/schemas/*|packages/zarvan_core/lib/src/ops/*|packages/zarvan_tools/lib/src/api/*)
       NEEDS_SITE_CHECK=1
       SCHEMA_OR_API_CHANGED=1
       ;;
@@ -58,6 +66,6 @@ if [[ -z "$PYTHON" ]] || ! "$PYTHON" -c "import markdown, yaml, pymdownx, pygmen
 fi
 
 echo "[zarvan pre-push] Running unified bilingual website strict check..."
-"$PYTHON" -m unittest discover -s tool -p 'test_build_site.py'
+"$PYTHON" -m unittest discover -s tool -p 'test_*.py'
 "$PYTHON" tool/build_site.py --strict --check
 echo "[zarvan pre-push] Website check passed (100% EN/FA parity, links, images & AI docs)."

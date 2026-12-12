@@ -8,7 +8,10 @@ on:
       - "CONTRIBUTING.md"
       - "AGENTS.md"
       - "FOR_AGENTS.MD"
-      - "tool/site_requirements.txt"
+      - "tool/**"
+      - "Makefile"
+      - ".githooks/**"
+      - "package.json"
       - "landing/**"
       - "showcase_web/**"
       - "tool/build_site.py"
@@ -27,7 +30,10 @@ on:
       - "CONTRIBUTING.md"
       - "AGENTS.md"
       - "FOR_AGENTS.MD"
-      - "tool/site_requirements.txt"
+      - "tool/**"
+      - "Makefile"
+      - ".githooks/**"
+      - "package.json"
       - "landing/**"
       - "showcase_web/**"
       - "tool/build_site.py"
@@ -65,11 +71,8 @@ jobs:
 
       - run: pip install -r tool/site_requirements.txt
 
-      - name: Test unified site builder
-        run: python -m unittest discover -s tool -p 'test_build_site.py'
-
-      - name: Test required API documentation gate
-        run: python -m unittest discover -s tool -p 'test_build_api_docs.py'
+      - name: Test all root Python tooling
+        run: python -m unittest discover -s tool -p 'test_*.py'
 
       - name: Validate contributor documentation command
         run: python tool/build_site.py --strict --check

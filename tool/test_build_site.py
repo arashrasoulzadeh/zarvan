@@ -120,6 +120,22 @@ legacy_redirects:
                 strict=True,
             )
             self.assertTrue(any("fa/getting-started.md" in e for e in missing_errors))
+            self.assertEqual((out / 'getting-started/index.html').read_text(encoding='utf-8'), en_html)
+
+    def test_rejects_unsafe_output_paths(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            docs = root / 'docs'
+            docs.mkdir()
+            keep = docs / 'keep.txt'
+            keep.write_text('keep')
+            alias = root / 'alias'
+            alias.symlink_to(docs, target_is_directory=True)
+            for path in (root, docs, docs / 'nested', alias, build_site.REPO_ROOT):
+                with self.subTest(path=path):
+                    errors = build_site.build_site(path, docs_dir=docs)
+                    self.assertTrue(any('Unsafe output path' in e for e in errors))
+            self.assertEqual(keep.read_text(), 'keep')
 
 
 if __name__ == "__main__":

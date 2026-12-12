@@ -9,6 +9,28 @@ import 'package:zarvan_tools/src/cli/build_command.dart';
 import 'package:zarvan_tools/src/cli/flutter_build_command.dart';
 
 void main() {
+  test('build target dry run includes prerequisites only', () async {
+    final project = Directory.systemTemp.createTempSync('build_target_');
+    addTearDown(() => project.deleteSync(recursive: true));
+    File('${project.path}/zarvan.build.yaml').writeAsStringSync(jsonEncode({
+      'pipeline': {'steps': {
+        'a': {'uses': 'command'},
+        'b': {'uses': 'command', 'needs': ['a']},
+        'other': {'uses': 'command'},
+      }},
+    }));
+    final output = _CaptureStdout();
+    final runner = CommandRunner<int>('zarvan', 'test')..addCommand(BuildCommand());
+    final code = await IOOverrides.runZoned<Future<int?>>(
+      () => runner.run(['build', '--project-dir', project.path,
+        '--dry-run', '--target', 'b', '--json']),
+      stdout: () => output,
+    );
+    expect(code, 0);
+    expect((jsonDecode(output.buffer.toString()) as Map)['batches'], [['a'], ['b']]);
+    expect(Directory('${project.path}/.zarvan').existsSync(), isFalse);
+  });
+
   test('build retains artifacts on request and exports a historical output', () async {
     final temporary = Directory.systemTemp.createTempSync('build_artifact_cli_');
     addTearDown(() => temporary.deleteSync(recursive: true));

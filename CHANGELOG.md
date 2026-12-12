@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Build targets select prerequisite closures, forced reruns bypass downstream
+  cached results, and `--no-cache` disables reads and writes for a run.
+
 - Embedded build hosts can opt into retained file and directory artifacts
   with integrity-checked export from a local store.
 

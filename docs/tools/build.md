@@ -166,7 +166,7 @@ class PrintSummaryHandler implements PipelineStepHandler {
 | `FilePipelineArtifactStore` | Opt-in local retained artifacts | `retain(runId, stepId, output)`, `export(reference, destination)` |
 | `PipelineHistory` / `PipelineHistoryRun` | Read-only persisted run history | `read(file)`, `runs`, `invalidLines`, `find(runId)`, `toJson()` |
 | `PipelineInspection` | Validated graph and possible parallel batches | `config`, `batches`, `toJson()` |
-| `PipelineRunner` | Validates DAG, schedules ready steps, writes JSONL | `run(config, {runId, onEvent, cancellation})`, `inspect(config)`, `capabilities`, `projectDirectory`, `cache`, `eventLogFile` |
+| `PipelineRunner` | Validates DAG, schedules ready steps, writes JSONL | `run(config, {runId, onEvent, cancellation, targets, rerunSteps, useCache})`, `inspect(config, {targets})`, `capabilities`, `projectDirectory`, `cache`, `eventLogFile` |
 | `PipelineStepHandler` | Contract for step executors | `type`, `run(PipelineStepContext context)` |
 | `PipelineStepContext` | Runtime context handed to a step | `projectDirectory`, `step`, `dependencyOutputs`, `emit`, `cancellation`, `log(message)`, `reportProgress(fraction, [message])` |
 | `CommandStepHandler` | Built-in `command` step executor (`runInShell: false`) | Supports `with.command`, `with.args`, `with.cwd`, `with.env`; streams `stdout`/`stderr` separately |
@@ -325,6 +325,26 @@ file paths and their individual SHA-256 digests. Directory sizes sum the file
 sizes. These are publication-time metadata, not immutable retained copies,
 download URLs, or authorization to access the filesystem. Artifact storage
 and download resolution are separate executor responsibilities.
+
+## Cache controls and targeted builds
+
+Use `zarvan build --no-cache` to skip both cache reads and writes for the
+current run. `--target package` runs only the named target and its transitive
+prerequisites. Repeat the flag for multiple targets; dry-run inspection also
+accepts targets. The full graph is validated before selection.
+
+`--rerun-step compile` bypasses cache reads for the selected step and all
+its downstream dependents in the chosen graph, while still storing successful
+results. Other selected steps keep their normal cache behavior. Combine
+`--target package --rerun-step compile` to rebuild only the package closure,
+forcing compile and the relevant dependents. Unknown or excluded rerun IDs
+are rejected before execution. The Dart API exposes `targets`, `rerunSteps`
+and `useCache` on `PipelineRunner.run`; inspection accepts `targets`.
+
+Cache misses and bypasses emit log diagnostics. A missing or invalid entry
+is reported as a miss; the generic cache interface does not distinguish every
+underlying validation failure. No persistent cache entries are deleted by
+these flags.
 
 ## Content caching and JSONL event stream
 

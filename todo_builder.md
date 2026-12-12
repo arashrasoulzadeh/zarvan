@@ -47,5 +47,5 @@
 ## Phase 4 — Pipeline ergonomics
 
 - [x] Add pipeline inspection and dry-run output showing the resolved graph and parallel-ready steps (conservative possible batches).
-- [ ] Add cache controls, targeted step reruns, and clear diagnostics for invalidated outputs.
+- [x] Add cache controls, targeted step reruns, and cache miss/bypass diagnostics (invalid entries share the generic miss diagnostic).
 - [ ] Add built-in release, validation, and packaging step types as they become necessary.

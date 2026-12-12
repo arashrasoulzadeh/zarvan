@@ -162,6 +162,8 @@ class PipelineExecutorCapabilities {
     'features': {
       'boundedParallelism': true,
       'inspection': true,
+      'targetedRuns': true,
+      'cacheControls': true,
       'failurePolicies': true,
       'cancellation': 'cooperative',
       'timeouts': 'cooperative-per-attempt',
@@ -259,7 +261,10 @@ class PipelineRunner {
 
   /// Validates [config] and constructs a possible parallel execution plan.
   /// Does not execute handlers, access the cache, emit run events or write files.
-  PipelineInspection inspect(PipelineConfig config) {
+  PipelineInspection inspect(PipelineConfig config, {
+    Set<String> targets = const {},
+  }) {
+    config = _select(config, targets); 
     final steps = _validate(config);
     final completed = <String>{};
     final batches = <List<String>>[];
@@ -285,7 +290,34 @@ class PipelineRunner {
     return PipelineInspection._(config, batches);
   }
 
+  PipelineConfig _select(PipelineConfig config, Set<String> targets) {
+    final steps = _validate(config);
+    if (targets.isEmpty) return config;
+    final selected = <String>{};
+    void include(String id) {
+      final step = steps[id];
+      if (step == null) throw FormatException('Unknown target "$id".');
+      if (!selected.add(id)) return;
+      for (final dependency in step.needs) {
+        include(dependency);
+      }
+    }
+    for (final id in targets) {
+      include(id);
+    }
+    return PipelineConfig(
+      version: config.version,
+      maxParallel: config.maxParallel,
+      onFailure: config.onFailure,
+      steps: config.steps.where((step) => selected.contains(step.id)).toList(),
+    );
+  }
+
   /// Runs [config], forwarding structured events to [onEvent].
+  /// Nonempty [targets] restrict execution to those steps and prerequisites.
+  /// [useCache] false disables both cache reads and writes for this run.
+  /// [rerunSteps] bypasses cache reads for named steps and their selected
+  /// downstream dependents, while allowing successful results to be stored.
   /// A cancellation request blocks pending steps and waits for active work
   /// to settle. Custom handlers must cooperate to stop promptly.
   Future<PipelineResult> run(
@@ -293,11 +325,32 @@ class PipelineRunner {
     String? runId,
     PipelineEventSink? onEvent,
     PipelineCancellation? cancellation,
+    Set<String> targets = const {},
+    Set<String> rerunSteps = const {},
+    bool useCache = true,
   }) async {
+    config = _select(config, targets);
     final token = cancellation ?? PipelineCancellation();
     final actualRunId =
         runId ?? 'local-${DateTime.now().toUtc().microsecondsSinceEpoch}';
     final steps = _validate(config);
+    final forced = <String>{...rerunSteps};
+    for (final id in forced) {
+      if (!steps.containsKey(id)) {
+        throw FormatException('Unknown or unselected rerun step "$id".');
+      }
+    }
+    // A rerun may change files without changing named dependency outputs.
+    // Force transitive dependents to avoid restoring an old downstream result.
+    var changed = true;
+    while (changed) {
+      changed = false;
+      for (final step in steps.values) {
+        if (step.needs.any(forced.contains) && forced.add(step.id)) {
+          changed = true;
+        }
+      }
+    }
     final states = <String, PipelineStepState>{
       for (final id in steps.keys) id: PipelineStepState.pending,
     };
@@ -423,7 +476,8 @@ class PipelineRunner {
             states,
             errors,
             emit,
-            cache,
+            useCache ? cache : null,
+            forced.contains(step.id),
             projectDirectory,
             actualRunId,
             token,
@@ -494,6 +548,7 @@ class PipelineRunner {
     Map<String, Object> errors,
     PipelineEventSink emit,
     PipelineCache? cache,
+    bool forceExecution,
     String projectDirectory,
     String runId,
     PipelineCancellation cancellation,
@@ -517,7 +572,16 @@ class PipelineRunner {
         try {
           cacheKey = await cache.keyFor(step, dependencyOutputs);
           cancellation.throwIfCancelled();
-          if (cacheKey != null) cached = await cache.restore(step, cacheKey);
+          if (forceExecution) {
+            context.log('Cache bypassed: requested rerun or downstream dependency.');
+          } else if (cacheKey != null) {
+            cached = await cache.restore(step, cacheKey);
+            if (cached == null) {
+              context.log('Cache miss: no valid entry for $cacheKey.');
+            }
+          } else if (step.inputs.isNotEmpty && step.outputs.isNotEmpty) {
+            context.log('Cache unavailable: declared inputs could not be keyed.');
+          }
         } on PipelineCancelledException {
           rethrow;
         } on Object catch (error) {

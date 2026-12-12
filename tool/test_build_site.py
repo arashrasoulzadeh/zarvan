@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import copy
+import yaml
 import sys
 import tempfile
 import unittest
@@ -136,6 +138,59 @@ legacy_redirects:
                     errors = build_site.build_site(path, docs_dir=docs)
                     self.assertTrue(any('Unsafe output path' in e for e in errors))
             self.assertEqual(keep.read_text(), 'keep')
+
+    def test_bad_frontmatter_has_specific_diagnostics(self):
+        for raw, expected in [
+            ('---\na: [\n---\n# Body', 'invalid YAML frontmatter'),
+            ('---\n- a\n---\n# Body', 'not a mapping'),
+            ('---\na: b\n# Body', 'unterminated YAML frontmatter'),
+        ]:
+            with self.subTest(raw=raw):
+                errors = []
+                build_site._parse_frontmatter(raw, 'fixture.md', errors)
+                self.assertTrue(any(expected in error and 'fixture.md' in error for error in errors))
+
+    def test_invalid_navigation_rejected_before_publication(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            nav = root/'nav.yaml'
+            valid = {'site':{'name':'Fixture','url':'https://example.test/','repo_url':'https://example.test/repo',
+                             'repo_name':'repo','edit_uri':'edit/main/docs/'},
+                     'sections':[{'id':'start','en':'Start','fa':'شروع',
+                                  'pages':[{'path':'page.md','en':'Page','fa':'صفحه'}]}]}
+            cases = [('invalid YAML', 'sections: [', 'invalid navigation')]
+            for label, change, expected in [
+                ('duplicate section', lambda d: d['sections'].append(copy.deepcopy(d['sections'][0])), 'duplicate navigation section'),
+                ('duplicate page', lambda d: d['sections'][0]['pages'].append(copy.deepcopy(d['sections'][0]['pages'][0])), 'duplicate navigation route'),
+                ('path traversal', lambda d: d['sections'][0]['pages'][0].update(path='../escape.md'), 'unsafe navigation path'),
+                ('redirect traversal', lambda d: d.update(legacy_redirects={'../escape/':'page/'}), 'invalid or conflicting legacy redirect'),
+            ]:
+                bad = copy.deepcopy(valid)
+                change(bad)
+                cases.append((label, yaml.safe_dump(bad), expected))
+            for label, raw, expected in cases:
+                with self.subTest(label=label):
+                    nav.write_text(raw, encoding='utf-8')
+                    errors = build_site.build_site(root/'site', nav_file=nav)
+                    self.assertTrue(any(expected in e for e in errors), errors)
+                    self.assertFalse((root/'site').exists())
+                    self.assertFalse((root/'escape').exists())
+
+    def test_broken_links_and_images_are_independent(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            docs = Path(tmp)
+            for url, image, message in [
+                ('missing.md', False, 'broken internal link'),
+                ('img/missing.png', True, 'missing asset'),
+                ('other.png', True, 'missing asset'),
+            ]:
+                with self.subTest(url=url):
+                    errors = []
+                    build_site._rewrite_target(url, 'page.md', 'page/', 'https://example.test/repo',
+                                               {'page/'}, docs, image, errors)
+                    self.assertEqual(len(errors), 1)
+                    self.assertIn(message, errors[0])
+                    self.assertIn(url, errors[0])
 
 
 if __name__ == "__main__":

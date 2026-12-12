@@ -76,12 +76,60 @@ def _url_for(rel_path: str, lang: str) -> str:
 
 def _load_nav(nav_path: Path) -> tuple[dict, list[dict], dict[str, str]]:
     data = yaml.safe_load(nav_path.read_text(encoding="utf-8"))
-    return data["site"], data["sections"], data.get("legacy_redirects", {})
+    if not isinstance(data, dict):
+        raise ValueError("navigation must be a mapping")
+    site, sections = data.get("site"), data.get("sections")
+    if not isinstance(site, dict) or any(
+        not isinstance(site.get(key), str) or not site[key].strip()
+        for key in ("name", "url", "repo_url", "repo_name", "edit_uri")
+    ):
+        raise ValueError("navigation site metadata is incomplete")
+    if not isinstance(sections, list) or not sections:
+        raise ValueError("navigation sections must be a nonempty list")
+    ids, routes = set(), {"", "fa/"}
+    for section in sections:
+        if not isinstance(section, dict) or any(
+            not isinstance(section.get(key), str) or not section[key].strip()
+            for key in ("id", "en", "fa")
+        ):
+            raise ValueError("invalid navigation section")
+        if section["id"] in ids:
+            raise ValueError(f"duplicate navigation section: {section['id']}")
+        ids.add(section["id"])
+        pages = section.get("pages")
+        if not isinstance(pages, list) or not pages:
+            raise ValueError(f"invalid navigation pages: {section['id']}")
+        for page in pages:
+            if not isinstance(page, dict) or any(
+                not isinstance(page.get(key), str) or not page[key].strip()
+                for key in ("path", "en", "fa")
+            ):
+                raise ValueError("invalid navigation page")
+            rel = page["path"]
+            if (not rel.endswith(".md") or rel.startswith(("/", "fa/"))
+                    or "\\" in rel or any(part in ("", ".", "..") for part in rel.split("/"))):
+                raise ValueError(f"unsafe navigation path: {rel}")
+            for lang in ("en", "fa"):
+                route = _url_for(rel, lang)
+                if route in routes:
+                    raise ValueError(f"duplicate navigation route: {route}")
+                routes.add(route)
+    redirects = data.get("legacy_redirects", {})
+    if not isinstance(redirects, dict):
+        raise ValueError("legacy redirects must be a mapping")
+    for old, new in redirects.items():
+        if (not isinstance(old, str) or not old.endswith("/") or old.startswith("/")
+                or "\\" in old or any(part in ("", ".", "..") for part in old[:-1].split("/"))
+                or old in routes or not isinstance(new, str) or new not in routes):
+            raise ValueError(f"invalid or conflicting legacy redirect: {old!r} -> {new!r}")
+    return site, sections, redirects
 
 
 def _parse_frontmatter(raw: str, src_uri: str, errors: list[str]) -> tuple[dict, str]:
     m = _FRONTMATTER.match(raw)
     if not m:
+        if raw.startswith(('---\n', '---\r\n')):
+            errors.append(f'{src_uri}: unterminated YAML frontmatter')
         return {}, raw
     try:
         meta = yaml.safe_load(m.group(1))
@@ -157,9 +205,9 @@ def _rewrite_target(
 
     # Case 2: Image or static asset inside docs/
     if is_image or not path_clean.endswith(".md"):
-        if resolved_in_docs.startswith(("assets/", "img/", "data/", "stylesheets/", "javascripts/")):
+        if is_image or resolved_in_docs.startswith(("assets/", "img/", "data/", "stylesheets/", "javascripts/")):
             asset_file = docs_dir / resolved_in_docs
-            if not asset_file.exists():
+            if not asset_file.is_file():
                 errors.append(f"{src_uri}: missing asset '{target}' (resolved '{resolved_in_docs}')")
             dest = to_root + resolved_in_docs
             if qsep:
@@ -544,7 +592,10 @@ def _build_into(
     strict: bool = True,
 ) -> list[str]:
     errors: list[str] = []
-    site_cfg, sections, legacy_redirects = _load_nav(nav_file)
+    try:
+        site_cfg, sections, legacy_redirects = _load_nav(nav_file)
+    except (OSError, ValueError, yaml.YAMLError) as exc:
+        return [f'{nav_file}: invalid navigation ({exc})']
     base_url = site_cfg["url"].rstrip("/") + "/"
     repo_url = site_cfg["repo_url"]
 

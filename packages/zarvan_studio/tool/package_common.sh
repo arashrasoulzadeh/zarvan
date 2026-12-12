@@ -30,10 +30,9 @@ package_flutter_args() {
 }
 package_arch() {
   # Both architecture values are consumed by the sourcing platform packagers.
+  # shellcheck disable=SC2034
   case "$(uname -m)" in
-    # shellcheck disable=SC2034
     x86_64|amd64|AMD64) product_arch=x64; image_arch=x86_64 ;;
-    # shellcheck disable=SC2034
     aarch64|arm64|ARM64) product_arch=arm64; image_arch=aarch64 ;;
     *) package_die "Unsupported desktop architecture: $(uname -m)" ;;
   esac

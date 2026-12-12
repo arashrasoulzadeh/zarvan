@@ -64,7 +64,7 @@ The six CI fixes are implemented in the follow-up change: separate SDK groups wi
 
 ## Dartdoc warnings (confirmed in docs job 150574638353)
 
-Resolution in progress: corrected the 30 original diagnostics plus the 15 newly exposed Gameplay/Studio diagnostics from docs job 150599300015, updated contributor validation commands, and added a shared zero-warning gate with mocked and real-Dartdoc regression checks. Checkboxes remain open pending CI evidence.
+Resolution in progress: corrected the 30 original diagnostics plus the 15 newly exposed Gameplay/Studio diagnostics from docs job 150599300015, updated contributor validation commands, and added a shared zero-warning gate with mocked and real-Dartdoc regression checks. DOC-013 is verified: the [Docs job](https://github.com/arashrasoulzadeh/zarvan/actions/runs/48965497049/job/150604219109) installed `tool/site_requirements.txt`, passed the site-builder and API-gate unit tests, and successfully ran `python tool/build_site.py --strict --check` and the strict site build. The remaining items stay open pending the actual Dartdoc results.
 
 - [ ] **DOC-001 — Resolve ParticleForces Position reference** (Low; CI log)
   - **Files / locations:** packages/zarvan_rendering/lib/src/rendering/particle_forces.dart:5
@@ -126,7 +126,7 @@ Resolution in progress: corrected the 30 original diagnostics plus the 15 newly 
   - **Evidence / impact:** Only Core has an explicit no-warning gate; rendering, physics, Flutter, and Tools docs emitted 3, 4, 18, and 5 unresolved-reference warnings respectively and still passed.
   - **Acceptance / reproduction:** Run the warning gate for each package using the appropriate SDK; inject a deliberately unresolved reference and assert the relevant check fails. Preserve actual dartdoc exit status and log output.
 
-- [ ] **DOC-013 — Update obsolete local documentation validation instructions** (Medium; Static)
+- [x] **DOC-013 — Update obsolete local documentation validation instructions** (Medium; Static)
   - **Files / locations:** CONTRIBUTING.md:59-61; AGENTS.md workflow step 4; FOR_AGENTS.MD unified site section; tool/build_site.py
   - **Evidence / impact:** Contributor instructions still say mkdocs build --strict, but the root tree has no mkdocs.yml and the active docs CI uses the unified Python builder.
   - **Acceptance / reproduction:** Test instructions from a fresh clone using tool/site_requirements.txt and python tool/build_site.py --strict --check; make docs validation agree with CI.

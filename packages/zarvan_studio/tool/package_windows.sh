@@ -15,29 +15,20 @@
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
-out="${1:-build/dist}"
-version="$(sed -n 's/^version: *\([0-9][^+ ]*\).*/\1/p' pubspec.yaml | head -n1)"
-version="${version:-0.0.0}"
-
+source tool/package_common.sh
+package_init "${1:-build/dist}"
+if [[ $# -gt 0 ]]; then shift; fi
+if [[ "${1:-}" == "--" ]]; then shift; fi
 if [[ "${SKIP_FLUTTER_BUILD:-}" != "1" ]]; then
-  cli_args=()
-  if [[ -n "${FLUTTER_ARGS:-}" ]]; then
-    read -r -a flutter_args <<<"$FLUTTER_ARGS"
-    for arg in "${flutter_args[@]}"; do
-      if [[ "$arg" == "--no-pub" ]]; then
-        cli_args+=(--no-pub)
-      else
-        cli_args+=("--flutter-arg=$arg")
-      fi
-    done
-  fi
+  package_flutter_args "$@"
   (
     cd ../zarvan_tools
     dart pub get
     dart run bin/zarvan.dart build-flutter windows \
       --project-dir ../zarvan_studio --release "${cli_args[@]}"
   )
-  products="build/windows/x64/runner/Release"
+  package_arch
+  products="build/windows/$product_arch/runner/Release"
   [ -d "$products" ] || { echo "No Windows release under $products" >&2; exit 1; }
   appdir="$products"
 else
@@ -52,18 +43,15 @@ fi
 mkdir -p "$out"
 zipfile="$out/EngineStudio-$version-windows.zip"
 rm -f "$zipfile"
-# Prefer zip; fall back to tar.gz on hosts without zip (some CI images).
-if command -v zip >/dev/null 2>&1; then
-  (cd "$appdir" && zip -qr "$zipfile" .)
-else
-  zipfile="$out/EngineStudio-$version-windows.tar.gz"
-  tar -C "$appdir" -czf "$zipfile" .
-fi
+command -v zip >/dev/null 2>&1 || package_die "zip is required for Windows packaging"
+(cd "$appdir" && zip -qr "$zipfile" .)
 shasum -a 256 "$zipfile" | awk '{print $1}' >"$zipfile.sha256"
 echo "Wrote $zipfile"
 echo "sha256 $(cat "$zipfile.sha256")"
 
-if [[ -n "${WIX_SOURCE:-}" ]] && command -v candle >/dev/null 2>&1 && command -v light >/dev/null 2>&1; then
+if [[ -n "${WIX_SOURCE:-}" ]]; then
+  [[ -f "$WIX_SOURCE" ]] || package_die "Missing WiX source: $WIX_SOURCE"
+  command -v candle >/dev/null 2>&1 && command -v light >/dev/null 2>&1 || package_die "Requested MSI requires candle and light"
   wix_out="$out/wix"
   mkdir -p "$wix_out"
   candle -o "$wix_out/" "$WIX_SOURCE"

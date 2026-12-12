@@ -12,22 +12,12 @@
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
-out="${1:-build/dist}"
-version="$(sed -n 's/^version: *\([0-9][^+ ]*\).*/\1/p' pubspec.yaml | head -n1)"
-version="${version:-0.0.0}"
-
+source tool/package_common.sh
+package_init "${1:-build/dist}"
+if [[ $# -gt 0 ]]; then shift; fi
+if [[ "${1:-}" == "--" ]]; then shift; fi
 if [[ "${SKIP_FLUTTER_BUILD:-}" != "1" ]]; then
-  cli_args=()
-  if [[ -n "${FLUTTER_ARGS:-}" ]]; then
-    read -r -a flutter_args <<<"$FLUTTER_ARGS"
-    for arg in "${flutter_args[@]}"; do
-      if [[ "$arg" == "--no-pub" ]]; then
-        cli_args+=(--no-pub)
-      else
-        cli_args+=("--flutter-arg=$arg")
-      fi
-    done
-  fi
+  package_flutter_args "$@"
   (
     cd ../zarvan_tools
     dart pub get
@@ -36,8 +26,7 @@ if [[ "${SKIP_FLUTTER_BUILD:-}" != "1" ]]; then
   )
 
   products="build/macos/Build/Products/Release"
-  # The product name follows the Xcode project, so take whatever .app was built.
-  app="$(find "$products" -maxdepth 1 -name '*.app' | head -n1)"
+  app="$products/zarvan_studio.app"
   [ -n "$app" ] && [ -d "$app" ] || { echo "No .app found under $products" >&2; exit 1; }
 else
   app="${APP_BUNDLE:?APP_BUNDLE must point at a .app when SKIP_FLUTTER_BUILD=1}"

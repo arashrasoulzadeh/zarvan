@@ -14,22 +14,12 @@
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
-out="${1:-build/dist}"
-version="$(sed -n 's/^version: *\([0-9][^+ ]*\).*/\1/p' pubspec.yaml | head -n1)"
-version="${version:-0.0.0}"
-
+source tool/package_common.sh
+package_init "${1:-build/dist}"
+if [[ $# -gt 0 ]]; then shift; fi
+if [[ "${1:-}" == "--" ]]; then shift; fi
 if [[ "${SKIP_FLUTTER_BUILD:-}" != "1" ]]; then
-  cli_args=()
-  if [[ -n "${FLUTTER_ARGS:-}" ]]; then
-    read -r -a flutter_args <<<"$FLUTTER_ARGS"
-    for arg in "${flutter_args[@]}"; do
-      if [[ "$arg" == "--no-pub" ]]; then
-        cli_args+=(--no-pub)
-      else
-        cli_args+=("--flutter-arg=$arg")
-      fi
-    done
-  fi
+  package_flutter_args "$@"
   (
     cd ../zarvan_tools
     dart pub get
@@ -37,16 +27,17 @@ if [[ "${SKIP_FLUTTER_BUILD:-}" != "1" ]]; then
       --project-dir ../zarvan_studio --release "${cli_args[@]}"
   )
 
-  products="build/linux/x64/release/bundle"
+  package_arch
+  products="build/linux/$product_arch/release/bundle"
   [ -d "$products" ] || { echo "No Linux release bundle under $products" >&2; exit 1; }
 
-  appdir="$(mktemp -d)/EngineStudio.AppDir"
+  staging="$(mktemp -d)"
+  trap 'rm -rf "$staging"' EXIT
+  appdir="$staging/EngineStudio.AppDir"
   mkdir -p "$appdir/usr/bin" "$appdir/usr/share/applications" "$appdir/usr/share/icons/hicolor/256x256/apps"
   cp -R "$products"/* "$appdir/usr/bin/"
-  # Prefer the flutter binary name from the bundle.
-  bin="$(find "$appdir/usr/bin" -maxdepth 1 -type f -executable | head -n1)"
-  [ -n "$bin" ] || { echo "No executable in Linux bundle" >&2; exit 1; }
-  bin_name="$(basename "$bin")"
+  bin_name=zarvan_studio
+  [[ -f "$appdir/usr/bin/$bin_name" && -x "$appdir/usr/bin/$bin_name" ]] || package_die "Missing executable: $bin_name"
   cat >"$appdir/AppRun" <<EOF
 #!/bin/sh
 HERE="\$(dirname "\$(readlink -f "\$0")")"
@@ -62,8 +53,7 @@ Type=Application
 Categories=Development;
 EOF
   cp "$appdir/engine-studio.desktop" "$appdir/usr/share/applications/"
-  # Placeholder icon so AppDir validators don't reject a missing Icon=.
-  : >"$appdir/engine-studio.png"
+  cp macos/Runner/Assets.xcassets/AppIcon.appiconset/app_icon_256.png "$appdir/engine-studio.png"
   cp "$appdir/engine-studio.png" "$appdir/usr/share/icons/hicolor/256x256/apps/"
 else
   appdir="${APP_DIR:?APP_DIR must point at an AppDir when SKIP_FLUTTER_BUILD=1}"
@@ -83,10 +73,13 @@ echo "sha256 $(cat "$archive.sha256")"
 
 if command -v appimagetool >/dev/null 2>&1; then
   img="$out/EngineStudio-$version.AppImage"
-  ARCH=x86_64 appimagetool "$appdir" "$img"
+  package_arch
+  ARCH="$image_arch" appimagetool "$appdir" "$img"
   shasum -a 256 "$img" | awk '{print $1}' >"$img.sha256"
   echo "Wrote $img"
   echo "sha256 $(cat "$img.sha256")"
+elif [[ "${REQUIRE_APPIMAGE:-}" == "1" ]]; then
+  package_die "appimagetool is required but missing"
 else
   echo "appimagetool not on PATH — skipped .AppImage (portable AppDir archive is enough for CI)."
 fi

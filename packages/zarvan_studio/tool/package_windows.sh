@@ -45,7 +45,7 @@ zipfile="$out/EngineStudio-$version-windows.zip"
 rm -f "$zipfile"
 command -v zip >/dev/null 2>&1 || package_die "zip is required for Windows packaging"
 (cd "$appdir" && zip -qr "$zipfile" .)
-shasum -a 256 "$zipfile" | awk '{print $1}' >"$zipfile.sha256"
+package_checksum "$zipfile" >"$zipfile.sha256"
 echo "Wrote $zipfile"
 echo "sha256 $(cat "$zipfile.sha256")"
 
@@ -56,7 +56,7 @@ if [[ -n "${WIX_SOURCE:-}" ]]; then
   mkdir -p "$wix_out"
   candle -o "$wix_out/" "$WIX_SOURCE"
   light -o "$out/EngineStudio-$version.msi" "$wix_out"/*.wixobj
-  shasum -a 256 "$out/EngineStudio-$version.msi" | awk '{print $1}' >"$out/EngineStudio-$version.msi.sha256"
+  package_checksum "$out/EngineStudio-$version.msi" >"$out/EngineStudio-$version.msi.sha256"
   echo "Wrote $out/EngineStudio-$version.msi"
 else
   echo "WiX not configured — skipped .msi (portable zip is enough for CI)."

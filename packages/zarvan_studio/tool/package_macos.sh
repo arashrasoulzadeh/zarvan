@@ -56,6 +56,6 @@ if diskutil image create from --help >/dev/null 2>&1; then
 else
   hdiutil create -volname "Engine Studio" -srcfolder "$staging" -ov -format UDZO "$dmg" >/dev/null
 fi
-shasum -a 256 "$dmg" | awk '{print $1}' > "$dmg.sha256"
+package_checksum "$dmg" > "$dmg.sha256"
 echo "Wrote $dmg"
 echo "sha256 $(cat "$dmg.sha256")"

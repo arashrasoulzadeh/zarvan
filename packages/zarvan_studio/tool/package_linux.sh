@@ -67,7 +67,7 @@ fi
 mkdir -p "$out"
 archive="$out/EngineStudio-$version.AppDir.tar.gz"
 tar -C "$(dirname "$appdir")" -czf "$archive" "$(basename "$appdir")"
-shasum -a 256 "$archive" | awk '{print $1}' >"$archive.sha256"
+package_checksum "$archive" >"$archive.sha256"
 echo "Wrote $archive"
 echo "sha256 $(cat "$archive.sha256")"
 
@@ -75,7 +75,7 @@ if command -v appimagetool >/dev/null 2>&1; then
   img="$out/EngineStudio-$version.AppImage"
   package_arch
   ARCH="$image_arch" appimagetool "$appdir" "$img"
-  shasum -a 256 "$img" | awk '{print $1}' >"$img.sha256"
+  package_checksum "$img" >"$img.sha256"
   echo "Wrote $img"
   echo "sha256 $(cat "$img.sha256")"
 elif [[ "${REQUIRE_APPIMAGE:-}" == "1" ]]; then

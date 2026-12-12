@@ -23,6 +23,10 @@ on:
       - 'packages/zarvan_tools/**'
       - '.github/workflows/zarvan_studio.yml'
 
+concurrency:
+  group: studio-tests-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   test:
     runs-on: ubuntu-latest

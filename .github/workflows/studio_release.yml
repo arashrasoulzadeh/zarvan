@@ -5,22 +5,35 @@ on:
     paths:
       - 'packages/zarvan_studio/**'
       - 'packages/zarvan_tools/**'
+      - 'packages/zarvan_core/**'
+      - 'packages/zarvan_flutter/**'
+      - 'packages/zarvan_gameplay/**'
+      - 'packages/zarvan_physics/**'
+      - 'packages/zarvan_rendering/**'
       - '.github/workflows/studio_release.yml'
   pull_request:
     paths:
       - 'packages/zarvan_studio/**'
       - 'packages/zarvan_tools/**'
+      - 'packages/zarvan_core/**'
+      - 'packages/zarvan_flutter/**'
+      - 'packages/zarvan_gameplay/**'
+      - 'packages/zarvan_physics/**'
+      - 'packages/zarvan_rendering/**'
       - '.github/workflows/studio_release.yml'
   workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: studio-release-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   native:
     strategy:
       fail-fast: false
       matrix:
         include:
-          - os: ubuntu-latest
+          - os: ubuntu-24.04
             platform: linux
           - os: windows-latest
             platform: windows
@@ -42,9 +55,11 @@ jobs:
       - if: matrix.platform == 'linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev xvfb zip unzip
+          sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev gstreamer1.0-plugins-base gstreamer1.0-plugins-good xvfb zip unzip
       - if: matrix.platform == 'windows'
-        run: choco install zip unzip -y --no-progress
+        run: |
+          command -v zip >/dev/null || choco install zip -y --no-progress
+          command -v unzip >/dev/null || choco install unzip -y --no-progress
       - name: Native release package
         run: bash tool/package_${{ matrix.platform }}.sh "$RUNNER_TEMP/studio-dist"
       - name: Validate release contents and launch

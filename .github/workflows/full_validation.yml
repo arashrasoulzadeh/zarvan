@@ -16,6 +16,9 @@ on:
       - '.github/workflows/full_validation.yml'
 permissions:
   contents: read
+concurrency:
+  group: full-validation-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   package:
     runs-on: ubuntu-24.04
@@ -169,4 +172,78 @@ jobs:
         with:
           name: integration-${{ matrix.package }}
           path: packages/${{ matrix.package }}/coverage/
+          if-no-files-found: error
+
+  external_template:
+    # Published main dependencies cannot resolve a pull request merge ref.
+    # PRs retain the local package and integration checks above.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        template: [default_game, topdown_game, strategy_game, idle_game]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: '3.50.3'
+      - name: Install external-consumer prerequisites
+        run: |
+          python -m pip install -r tool/site_requirements.txt
+          sudo apt-get update
+          sudo apt-get install -y webp
+      - name: Scaffold, upgrade, test and build a real Git consumer
+        env:
+          TEMPLATE: ${{ matrix.template }}
+        run: |
+          mkdir -p validation-artifacts
+          python tool/verify_external_template.py "$TEMPLATE" --output validation-artifacts
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: external-${{ matrix.template }}
+          path: validation-artifacts/
+          if-no-files-found: error
+  tooling:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+      - name: Inventory sources, tests, scripts and conditional execution
+        run: |
+          mkdir -p validation-artifacts
+          python tool/audit_inventory.py --output validation-artifacts/inventory.json
+      - name: Check script syntax and run ShellCheck
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y shellcheck
+          python tool/audit_inventory.py --check-scripts --output validation-artifacts/script-checks.json
+      - name: Run root Python tests
+        if: always()
+        run: |
+          python -m pip install -r tool/site_requirements.txt
+          python -m unittest discover -s tool -p 'test_*.py' -v 2>&1 | tee validation-artifacts/python-tests.txt
+      - name: Browser regressions
+        if: always()
+        run: |
+          npm install --ignore-scripts --no-package-lock
+          npx playwright install --with-deps chromium
+          npm test 2>&1 | tee validation-artifacts/browser-tests.txt
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: repository-tooling-audit
+          path: validation-artifacts/
           if-no-files-found: error

@@ -43,3 +43,13 @@ and output file lists and tripwire are retained. The Xcode phase explicitly
 sets `alwaysOutOfDate` rather than relying on an empty generated output list
 (which causes an ambiguous Xcode warning). This does not disable Flutter's
 incremental compilation or promise that the native build phase will be skipped.
+
+### Release packaging
+
+Run `bash tool/package_linux.sh build/dist -- --dart-define="NAME=two words"`
+(or the corresponding Windows/macOS script). Each argument after the output
+directory is forwarded separately; legacy FLUTTER_ARGS is for simple flags.
+Windows requires ZIP; providing WIX_SOURCE requires WiX. Linux always writes
+an AppDir archive; REQUIRE_APPIMAGE=1 additionally requires appimagetool.
+The native release CI verifies unsigned packages and launches the app; signing,
+notarization and installer credentials are separate distribution prerequisites.

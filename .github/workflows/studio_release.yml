@@ -1,0 +1,56 @@
+name: studio_release
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'packages/zarvan_studio/**'
+      - 'packages/zarvan_tools/**'
+      - '.github/workflows/studio_release.yml'
+  pull_request:
+    paths:
+      - 'packages/zarvan_studio/**'
+      - 'packages/zarvan_tools/**'
+      - '.github/workflows/studio_release.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  native:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            platform: linux
+          - os: windows-latest
+            platform: windows
+          - os: macos-latest
+            platform: macos
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+        working-directory: packages/zarvan_studio
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - if: matrix.platform == 'linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev xvfb zip unzip
+      - if: matrix.platform == 'windows'
+        run: choco install zip unzip -y --no-progress
+      - name: Native release package
+        run: bash tool/package_${{ matrix.platform }}.sh "$RUNNER_TEMP/studio-dist"
+      - name: Validate release contents and launch
+        run: python tool/verify_native_release.py ${{ matrix.platform }} "$RUNNER_TEMP/studio-dist"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: studio-${{ matrix.platform }}
+          path: ${{ runner.temp }}/studio-dist/
+          if-no-files-found: error

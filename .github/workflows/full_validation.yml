@@ -1,0 +1,172 @@
+name: full_validation
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'packages/**'
+      - 'tool/**'
+      - 'showcase_web/**'
+      - '.github/workflows/full_validation.yml'
+  pull_request:
+    paths:
+      - 'packages/**'
+      - 'tool/**'
+      - 'showcase_web/**'
+      - '.github/workflows/full_validation.yml'
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - package: zarvan_core
+            sdk: '3.38.9'
+            lane: legacy
+          - package: zarvan_core
+            sdk: '3.50.3'
+            lane: current
+          - package: zarvan_physics
+            sdk: '3.38.9'
+            lane: legacy
+          - package: zarvan_physics
+            sdk: '3.50.3'
+            lane: current
+          - package: zarvan_tools
+            sdk: '3.38.9'
+            lane: legacy
+          - package: zarvan_tools
+            sdk: '3.50.3'
+            lane: current
+          - package: zarvan_analytics
+            sdk: '3.38.9'
+            lane: legacy
+          - package: zarvan_analytics
+            sdk: '3.50.3'
+            lane: current
+          - package: zarvan_rendering
+            sdk: '3.38.9'
+            lane: legacy
+          - package: zarvan_rendering
+            sdk: '3.50.3'
+            lane: current
+          - package: zarvan_flutter
+            sdk: '3.38.9'
+            lane: legacy
+          - package: zarvan_flutter
+            sdk: '3.50.3'
+            lane: current
+          - package: zarvan_ads
+            sdk: '3.38.9'
+            lane: legacy
+          - package: zarvan_ads
+            sdk: '3.50.3'
+            lane: current
+          - package: zarvan_gameplay
+            sdk: '3.50.3'
+            lane: current
+          - package: zarvan_studio
+            sdk: '3.50.3'
+            lane: current
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ matrix.sdk }}
+      - name: Record SDK and commit
+        run: |
+          git rev-parse HEAD
+          flutter --version
+          dart --version
+      - name: Install coverage formatter and native WebP
+        run: |
+          dart pub global activate coverage 1.15.1
+          sudo apt-get update
+          sudo apt-get install -y webp
+          cwebp -version
+      - name: Collect tests and enforce existing 100 percent line target
+        env:
+          ZARVAN_REQUIRE_CWEBP: '1'
+        run: bash tool/coverage.sh ${{ matrix.package }}
+      - name: Record format check independently of coverage
+        if: always()
+        run: |
+          mkdir -p packages/${{ matrix.package }}/coverage
+          dart format --output=none --set-exit-if-changed packages/${{ matrix.package }}/lib packages/${{ matrix.package }}/test 2>&1 | tee packages/${{ matrix.package }}/coverage/format.txt
+      - name: Audit runtime test outcomes
+        if: always()
+        run: |
+          python tool/audit_tests.py packages/${{ matrix.package }}/coverage --output packages/${{ matrix.package }}/coverage/test-audit.json
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: validation-${{ matrix.package }}-${{ matrix.lane }}
+          path: packages/${{ matrix.package }}/coverage/
+          if-no-files-found: error
+  integration:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - package: zarvan_flutter
+            sdk: '3.38.9'
+            path: integration_test/engine_view_integration_test.dart
+            driver: desktop
+          - package: zarvan_gameplay
+            sdk: '3.50.3'
+            path: integration_test/platformer/platformer_integration_test.dart
+            driver: desktop
+          - package: zarvan_rendering
+            sdk: '3.38.9'
+            path: integration_test/ecs_integration_test.dart
+            driver: flutter
+          - package: zarvan_tools
+            sdk: '3.50.3'
+            path: integration_test/cli/cli_integration_test.dart
+            driver: dart
+    defaults:
+      run:
+        shell: bash
+        working-directory: packages/${{ matrix.package }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ matrix.sdk }}
+      - name: Install integration prerequisites
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y webp clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev xvfb
+      - name: Run exact checked-in integration path
+        env:
+          DRIVER: ${{ matrix.driver }}
+          TEST_PATH: ${{ matrix.path }}
+        run: |
+          mkdir -p coverage
+          case "$DRIVER" in
+            dart) dart pub get; dart test "$TEST_PATH" --reporter json > coverage/integration.jsonl ;;
+            flutter) flutter pub get; flutter test "$TEST_PATH" --reporter json > coverage/integration.jsonl ;;
+            desktop)
+              if [ ! -d linux ]; then
+                flutter create --platforms=linux --no-pub --project-name ${{ matrix.package }} .
+              fi
+              flutter pub get
+              xvfb-run -a flutter test "$TEST_PATH" -d linux --reporter json > coverage/integration.jsonl ;;
+          esac
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: integration-${{ matrix.package }}
+          path: packages/${{ matrix.package }}/coverage/
+          if-no-files-found: error

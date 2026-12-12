@@ -32,4 +32,8 @@ jobs:
       - run: flutter pub get
       - run: flutter analyze --fatal-infos
       - run: flutter test
+      - name: Test unavailable GPU shader fallback
+        env:
+          ENGINE_TEST_SHADER_ASSET: missing
+        run: flutter test test_support/gpu_light_shader_unavailable_test.dart --reporter expanded
       - run: flutter test --platform chrome test/asset_worker_browser_test.dart

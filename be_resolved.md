@@ -134,12 +134,21 @@ Resolution complete: corrected the 30 original diagnostics plus the 15 newly exp
 
 ## Build, release, and repository automation
 
-- [ ] **BLD-001 — Resolve Windows ZIP output path before changing directories** (High; Static defect)
+Resolution progress (2026-12-12): initial implementation changes for all 24 items are on main. The following acceptance evidence supports the checked items:
+
+- [Docs build job 150610597111](https://github.com/arashrasoulzadeh/zarvan/actions/runs/48967514121/job/150610597111) passed the expanded root Python tooling suite and Chromium browser suite on `9c93a869e1ff62b4526b9ef61537410d7529a96a`. This includes the isolated Windows default/relative ZIP outputs (BLD-001), Linux staging cleanup on successful/failed builds (BLD-002), deterministic macOS product selection (BLD-005), positional and quoted environment argv fixtures (BLD-006), actual pushed-ref range fixtures (BLD-011), root test discovery (BLD-013), reversible hook installation (BLD-014), safe staged site output (BLD-015), search error/retry and literal DOM rendering (BLD-016), valid/invalid Persian and English digit fixtures (BLD-019), SVG XML and data validation (BLD-020), and valid npm manifest/browser test execution (BLD-024).
+- [Flutter job 150609086833](https://github.com/arashrasoulzadeh/zarvan/actions/runs/48967040837/job/150609086833) passed analysis and 830 tests (1 unrelated skip), including all five shader-cost regressions (BLD-018).
+- [Gameplay job 150610835649](https://github.com/arashrasoulzadeh/zarvan/actions/runs/48967599200/job/150610835649) passed analysis and 946 tests, including the idle simulator subprocess acceptance cases (BLD-021).
+- [Tools job 150608058830](https://github.com/arashrasoulzadeh/zarvan/actions/runs/48966723000/job/150608058830) passed analysis and 268 tests, including real asset-transformer exit status and invalid argument checks (BLD-022).
+- Remaining acceptance checks: real AppImage and native architectures, bundled CLI scaffolding, full archive/DMG verification, native release launch matrix, optional release tooling and path/navigation edge-case fixtures, and generated-documentation subprocess tests. Do not close those items until verified. The native release workflow is intentionally unsigned; signing/notarization are distribution prerequisites, not claimed complete.
+
+
+- [x] **BLD-001 — Resolve Windows ZIP output path before changing directories** (High; Static defect)
   - **Files / locations:** packages/zarvan_studio/tool/package_windows.sh:17-20,52-62; packages/zarvan_studio/tool/verify_windows_pack.sh:16-17
   - **Evidence / impact:** Default out is relative (build/dist). The ZIP command runs inside appdir, so zip -qr writes to a relative path under the release bundle instead of Studio root, or fails because that directory does not exist. Current smoke uses an absolute temporary output path and masks the defect.
   - **Acceptance / reproduction:** With a temporary stand-in release directory and ZIP installed, run SKIP_FLUTTER_BUILD=1 APP_DIR=/absolute/fixture bash tool/package_windows.sh with default output, then a relative custom output. Both must produce the archive and checksum under the intended Studio output directory, with no archive inside the payload.
 
-- [ ] **BLD-002 — Remove leaked Linux packaging staging directories** (Medium; Static defect)
+- [x] **BLD-002 — Remove leaked Linux packaging staging directories** (Medium; Static defect)
   - **Files / locations:** packages/zarvan_studio/tool/package_linux.sh:43-45,72-92
   - **Evidence / impact:** Normal build creates mktemp -d/EngineStudio.AppDir with no EXIT cleanup; the archive and AppImage are written but copied bundle remains on disk.
   - **Acceptance / reproduction:** Run successful and failing packaging with controlled TMPDIR. No temporary staging directory should remain; caller-owned APP_DIR in skip-build mode must remain untouched.
@@ -154,12 +163,12 @@ Resolution complete: corrected the 30 original diagnostics plus the 15 newly exp
   - **Evidence / impact:** Linux selects the first executable from find, and both build paths hardcode x64 (AppImage ARCH=x86_64). A bundle with more than one executable or another architecture can select the wrong program or fail discovery.
   - **Acceptance / reproduction:** Use a fixture with multiple executables and a supported architecture matrix. Require the exact intended launch binary, reject unsupported architectures with a clear error, and validate produced artifact architecture.
 
-- [ ] **BLD-005 — Avoid selecting an arbitrary stale macOS app bundle** (Medium; Static risk)
+- [x] **BLD-005 — Avoid selecting an arbitrary stale macOS app bundle** (Medium; Static risk)
   - **Files / locations:** packages/zarvan_studio/tool/package_macos.sh:38-46
   - **Evidence / impact:** find ... -name '*.app' | head -n1 takes whichever .app is listed first and may package stale/wrong output if several builds exist.
   - **Acceptance / reproduction:** Create a fixture with two app bundles; the packager must select the known product or fail explicitly rather than choosing an arbitrary entry.
 
-- [ ] **BLD-006 — Preserve Flutter arguments containing whitespace** (Medium; Static defect)
+- [x] **BLD-006 — Preserve Flutter arguments containing whitespace** (Medium; Static defect)
   - **Files / locations:** packages/zarvan_studio/tool/package_linux.sh:22-31; package_macos.sh:20-29; package_windows.sh:23-32 (same tool directory)
   - **Evidence / impact:** read -r -a splits FLUTTER_ARGS on whitespace; it does not parse quoted shell arguments. A --dart-define containing spaces or a path with spaces is split incorrectly.
   - **Acceptance / reproduction:** Capture the forwarded argument vector with a fake CLI. Test spaces, literal quotes, empty args, and --no-pub; require exact intended argv without eval.
@@ -184,7 +193,7 @@ Resolution complete: corrected the 30 original diagnostics plus the 15 newly exp
   - **Evidence / impact:** All silently fall back to version 0.0.0 on absent/unparseable metadata. Windows silently falls back to tar.gz when zip is missing and skips MSI even if requested WiX tooling is absent.
   - **Acceptance / reproduction:** Test missing/malformed version, prerelease version, unavailable zip/WiX, and checksum naming. Fail when a required release artifact cannot be generated; explicitly label optional outputs.
 
-- [ ] **BLD-011 — Make pre-push inspect the actual refs being pushed** (Medium; Static defect)
+- [x] **BLD-011 — Make pre-push inspect the actual refs being pushed** (Medium; Static defect)
   - **Files / locations:** .githooks/pre-push:13-19
   - **Evidence / impact:** Hook ignores stdin ref records and uses the currently checked-out upstream or only HEAD's last commit. Pushing a new multi-commit branch or a different ref can miss earlier documentation changes.
   - **Acceptance / reproduction:** In a temporary Git repository, push a new branch whose first commit changes docs and last changes unrelated code, then push another ref while checked out elsewhere. The hook must inspect the full remote-to-local range for every pushed ref.
@@ -194,22 +203,22 @@ Resolution complete: corrected the 30 original diagnostics plus the 15 newly exp
   - **Evidence / impact:** Hook checks packages/zarvan_schema/lib and packages/zarvan_api/lib, but neither package exists in the current package tree. Actual schemas and operations live in Core and Tools. Hook also omits showcase_web and site requirement changes.
   - **Acceptance / reproduction:** Exercise path matching for Core schemas, Tools operations, showcase, site requirements and ordinary source edits. Confirm expected site checks and schema regeneration reminders; align hook and CI triggers.
 
-- [ ] **BLD-013 — Run all root Python tooling tests in CI** (Medium; Static CI gap)
+- [x] **BLD-013 — Run all root Python tooling tests in CI** (Medium; Static CI gap)
   - **Files / locations:** .github/workflows/docs.yml:56-57; tool/test_check_coverage.py; tool/test_studio_makefile.py; Makefile:1-17
   - **Evidence / impact:** Docs workflow runs only test_build_site.py; no workflow among the ten reviewed invokes the coverage parser or Makefile tests. Changes to tool/site_requirements.txt, Makefile, coverage tooling or hook are also not covered by the docs path filters.
   - **Acceptance / reproduction:** Run python -m unittest discover -s tool -p 'test_*.py' with site dependencies and make installed. Ensure relevant tooling-only commits trigger the suite.
 
-- [ ] **BLD-014 — Avoid silently replacing an unrelated Git hooks configuration** (Low; Static risk)
+- [x] **BLD-014 — Avoid silently replacing an unrelated Git hooks configuration** (Low; Static risk)
   - **Files / locations:** tool/install_hooks.sh:5-8
   - **Evidence / impact:** git config core.hooksPath .githooks overwrites any existing local hooks path without warning; the script also changes executable mode.
   - **Acceptance / reproduction:** Test a repo with a pre-existing hooksPath; disclose the previous value and make replacement explicit, idempotent and reversible. Add an isolated Git fixture test.
 
-- [ ] **BLD-015 — Guard site builder output against destructive deletion** (Medium; Static defect)
+- [x] **BLD-015 — Guard site builder output against destructive deletion** (Medium; Static defect)
   - **Files / locations:** tool/build_site.py:537-545,568-571,772-783
   - **Evidence / impact:** User-controlled --out is recursively removed unconditionally if it exists. Passing the repository root, docs directory, or other important directory can destroy source or unrelated files before validation.
   - **Acceptance / reproduction:** Use only disposable fixtures to test unsafe destinations (root, source, ancestor, symlink/alias) and assert rejection before deleting anything. Build into staging and replace only an approved output directory after successful validation.
 
-- [ ] **BLD-016 — Handle website search load failures and render search data safely** (Medium; Static defect)
+- [x] **BLD-016 — Handle website search load failures and render search data safely** (Medium; Static defect)
   - **Files / locations:** tool/site_assets/site.js:171-177,179-197,200-205
   - **Evidence / impact:** On fetch/JSON failure loadIndex returns [] but leaves indexData null, so renderResults returns without showing an error or empty state. Search metadata is concatenated into innerHTML without escaping.
   - **Acceptance / reproduction:** Browser tests should simulate 404, malformed JSON, offline/retry, and index titles/descriptions with HTML metacharacters. Show an accessible error or empty state, render text literally and validate navigation URLs.
@@ -219,27 +228,27 @@ Resolution complete: corrected the 30 original diagnostics plus the 15 newly exp
   - **Evidence / impact:** RTL and demo handlers subscribe to document$ or DOMContentLoaded; showcase installs a window message handler per init and assumes iframe and spinner exist. No browser runtime validation is established by docs build.
   - **Acceptance / reproduction:** Use embedded docs navigation to switch EN/FA and demo pages repeatedly, test missing optional DOM nodes and delayed iframe readiness; assert no exceptions or accumulating handlers.
 
-- [ ] **BLD-018 — Make shader cost estimator count realistic GLSL constructs** (Medium; Static defect)
+- [x] **BLD-018 — Make shader cost estimator count realistic GLSL constructs** (Medium; Static defect)
   - **Files / locations:** packages/zarvan_flutter/tool/shader_cost.dart:44-99; packages/zarvan_flutter/test/shader_cost_test.dart
   - **Evidence / impact:** Counts at most one texture call per source line; removes only // comments; loop multiplier is lost when opening brace is on a different line and one-iteration loops can leave depth inconsistent. Current tests cover nested loops with inline braces, line comments and basic shader enumeration.
   - **Acceptance / reproduction:** Add fixtures for two texture calls on one line, block comments, split brace, one/zero-iteration loops, non-unit increments and unsupported dynamic loops. Either produce correct counts or clearly report unsupported constructs.
 
-- [ ] **BLD-019 — Validate shader digit generator inputs** (Low; Static defect)
+- [x] **BLD-019 — Validate shader digit generator inputs** (Low; Static defect)
   - **Files / locations:** packages/zarvan_flutter/tool/gen_digits.py:76-91,111-112
   - **Evidence / impact:** Missing args cause IndexError, any non-fa language is interpreted as English but changes generated function name, and missing/empty glyphs or zero-height outlines are not handled.
   - **Acceptance / reproduction:** Test invalid language, missing argument/font, missing glyph, empty outline, and valid fa/en fonts. Require actionable nonzero failure and deterministic valid GLSL for supported inputs.
 
-- [ ] **BLD-020 — Validate benchmark chart data and XML output** (Low; Static defect)
+- [x] **BLD-020 — Validate benchmark chart data and XML output** (Low; Static defect)
   - **Files / locations:** tool/gen_postfx_charts.py:9,13-33,35-53,55-76
   - **Evidence / impact:** Assumes arrays have matching sizes; zip truncates mismatched pixel arrays, labels are inserted directly into XML, and fixed axes can clip future results. Module performs file writes on import.
   - **Acceptance / reproduction:** Test inconsistent arrays, XML-special labels, out-of-range values and import without writing. Validate generated SVG as XML and deterministic output for the checked-in JSON.
 
-- [ ] **BLD-021 — Validate idle simulator CLI arguments and exit status** (Medium; Static defect)
+- [x] **BLD-021 — Validate idle simulator CLI arguments and exit status** (Medium; Static defect)
   - **Files / locations:** packages/zarvan_gameplay/tool/idle/simulate.dart:4,13-31,44-52
   - **Evidence / impact:** Usage advertises tool/simulate.dart although path is tool/idle/simulate.dart. First non-flag token can be an option value; invalid numeric values fall back silently; malformed JSON throws. Returning int from main does not explicitly set process exitCode.
   - **Acceptance / reproduction:** Run subprocess cases: --days 1 before path, malformed/missing/non-finite/negative options, invalid JSON, missing file and valid simulation. Check usage path and actual nonzero process statuses on all failures.
 
-- [ ] **BLD-022 — Ensure asset transformer CLI reports invalid arguments as failure** (Medium; Static defect)
+- [x] **BLD-022 — Ensure asset transformer CLI reports invalid arguments as failure** (Medium; Static defect)
   - **Files / locations:** packages/zarvan_tools/bin/zarvan_tools.dart:6-17; packages/zarvan_tools/test/cli/webp_transform_test.dart
   - **Evidence / impact:** Entry point returns 64 on missing --input/--output without explicitly setting exitCode; check process behavior rather than direct main return. Unknown/duplicate/empty arguments are not rejected.
   - **Acceptance / reproduction:** Run the executable as a subprocess with absent, empty, duplicate and invalid flags; assert diagnostic and nonzero exit status, and verify valid transformation still succeeds.
@@ -249,7 +258,7 @@ Resolution complete: corrected the 30 original diagnostics plus the 15 newly exp
   - **Evidence / impact:** Core tools assume current working directory is package root. Component generator prints output before checking missing schemas (shell redirection can overwrite the existing reference even on failure). API generator ignores unknown flags.
   - **Acceptance / reproduction:** Add isolated subprocess tests for incorrect cwd, missing inputs, unknown flags, missing schema group and deterministic regeneration; require no damaged committed output on failure and generated docs freshness checks.
 
-- [ ] **BLD-024 — Resolve invalid empty root package.json** (Low; Static defect)
+- [x] **BLD-024 — Resolve invalid empty root package.json** (Low; Static defect)
   - **Files / locations:** package.json
   - **Evidence / impact:** GitHub contents response is empty. If it is intentionally zero-byte, it is not valid JSON and causes npm tooling that parses it to fail. No JavaScript package test setup is established by this file.
   - **Acceptance / reproduction:** Verify the blob size and intended use before choosing to remove the placeholder or replace it with a valid manifest. Run JSON parse and relevant JavaScript tooling in a fresh checkout.

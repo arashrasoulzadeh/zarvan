@@ -63,6 +63,43 @@ python -m unittest discover -s tool -p 'test_build_api_docs.py'
 python tool/build_site.py --strict --check
 ```
 
+### Full validation and coverage
+
+Use the `full_validation` Actions workflow (including manual dispatch) to
+validate all nine packages at a single revision. It runs both minimum SDK
+lanes (Flutter 3.35.0 for the Dart 3.9 packages; Flutter 3.47.0 for Gameplay
+and Studio) and the pinned current SDK (Flutter 3.50.3), all four checked-in
+integration paths, and the repository tooling audit. Actual SDK versions
+and checkout SHA are retained in artifacts. A minimum-lane failure is a
+compatibility defect to investigate, not permission to silently raise the
+manifest minimum.
+
+For local coverage, select a compatible SDK and run:
+
+```bash
+dart pub global activate coverage 1.15.1
+bash tool/coverage.sh --list
+bash tool/coverage.sh zarvan_core zarvan_tools
+```
+
+With a compatible modern SDK, `bash tool/coverage.sh` defaults to all nine
+packages. The existing 100% instrumented-line target is unchanged; a failed
+coverage gate is distinct from a failed unit test. Fresh reports and test
+JSON are stored under `packages/<name>/coverage/validation.*/`.
+Dart raw VM hit maps are compared with LCOV; Flutter reports are sealed with
+source hashes and collector line sets, which does not independently establish
+all executable lines. Missing production files and coverage exclusions fail
+the gate. Browser-only and native-only lines need separate platform evidence.
+
+The external-consumer jobs generate all four templates outside the checkout,
+verify Git lockfile refs against the published main SHA, exercise a real
+upgrade, analyze, test and build for web, and decode the transformed WebP
+probe. The intentionally stale ref fixture tests ref rewriting; it is not an
+installation of an older engine. Pull requests cannot resolve unpublished
+merge refs as public Git dependencies, so those jobs run on main. The
+inventory artifact enumerates paths and conditional-test candidates, not a
+claim that every source line or test branch has been reviewed.
+
 For API documentation, use Flutter 3.38.9 for the legacy-compatible group
 (`zarvan_core`, `zarvan_physics`, `zarvan_rendering`, `zarvan_flutter`,
 `zarvan_tools`, `zarvan_ads`, `zarvan_analytics`) and Flutter 3.50.3 for

@@ -270,6 +270,14 @@ Resolution progress (2026-12-12): initial implementation changes for all 24 item
 
 ## Test completeness and remaining verification
 
+Resolution progress (2026-12-12): the coverage collector now accepts all nine packages, preserves the existing 100% instrumented-line target, stores fresh reports with source hashes, rejects invalid LCOV records, and compares pure-Dart LCOV against raw VM hit metadata. The explicit full-validation workflow covers minimum/current SDK lanes, all four integration paths, four external Git templates, and script/test inventories; the generated-site browser suite adds negative input and interaction checks. These are implementation changes, not evidence that every package meets the coverage target.
+
+- [Flutter job 150617413884](https://github.com/arashrasoulzadeh/zarvan/actions/runs/48969686370/job/150617413884) passed 830 regular tests, one expected VM skip of the browser-only transport test, the explicit missing-shader fallback test (one passed, no skip), and the Chrome transport test. TST-003 still requires the separate collected fallback LCOV to be merged and validated by the full coverage workflow.
+- TST-001/002/004/005/006/007/008/009: implementation and test infrastructure added; actual full-matrix reports, independent Flutter instrumentable-line metadata, per-skip reasons, script failure-path mapping and passing acceptance evidence remain required.
+- TST-010: tracked source/test/benchmark/native inventory added; full line-by-line review, branch/mutation coverage, benchmark and platform behavior verification are still outstanding. Inventory and test counts are not substitutes for that audit.
+- SDK/checkout limitations: no local Dart/Flutter SDK or network-enabled checkout in the assistant environment; GitHub Actions is the execution environment. Do not lower the 100% target or waive missing files to make the workflow green. Record actual uncovered code and test failures separately.
+
+
 - [ ] **TST-001 — Enable coverage for all engine packages** (High; Static coverage gap)
   - **Files / locations:** tool/coverage.sh:5-14,18-36; tool/check_coverage.py; .github/workflows/zarvan_*.yml
   - **Evidence / impact:** Default and allowed packages are only Core, Tools, Flutter, Gameplay. Physics, Rendering, Studio, Ads, Analytics cannot be requested. None of the reviewed package workflows invokes this coverage gate; passing unit tests do not establish coverage.

@@ -137,7 +137,7 @@ test('generated EN and FA pages exercise navigation, theme, clipboard, search an
     assert.notEqual(before,theme);
     const copy = page.locator('.zv-code-copy').first();
     await copy.click();
-    await copy.locator('xpath=..').locator('.is-done').waitFor({state:'attached'});
+    await page.locator('.zv-code-copy.is-done').first().waitFor({state:'attached'});
     assert.equal(await page.evaluate(()=>copied[0]),await copy.locator('xpath=..').locator('pre').innerText());
     await page.click('#zv-copy-md');
     await page.locator('#zv-copy-md.is-done').waitFor({state:'attached'});
@@ -153,7 +153,7 @@ test('generated EN and FA pages exercise navigation, theme, clipboard, search an
     await page.keyboard.press('Escape');
     await page.locator('.zv-live-demo button[data-demo="snake"]').click();
     assert.equal(new URL(await page.locator('.zv-live-demo iframe').getAttribute('src'),page.url()).pathname,'/zarvan/showcase/app/');
-    await page.locator('.zv-lang-toggle a').filter({hasText:'فارسی'}).click();
+    await page.locator('.zv-lang-toggle a[data-lang="fa"]').click();
     await page.waitForURL('**/fa/showcase/');
     assert.equal(await page.locator('html').getAttribute('dir'),'rtl');
     assert.equal(await page.locator('html').getAttribute('data-theme'),theme);

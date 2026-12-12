@@ -96,3 +96,7 @@ This list groups common areas; it is not an exhaustive source inventory. Use `rg
 
 After any change that adds, removes, renames, or reorganizes a package, public library, major system/source area, documentation section, or repository workflow, update this file in the same change. Update the matching README, architecture/package docs, MkDocs navigation, or landing links as needed. Do not update it for routine implementation edits that do not change navigation or repository structure.
 
+
+### Full repository validation
+
+Use `.github/workflows/full_validation.yml` and `tool/coverage.sh` for the nine-package minimum/current SDK matrix, explicit integration suites, external Git template checks and source/test/script inventory. See [CONTRIBUTING.md](CONTRIBUTING.md) for collection provenance and limits; never mark an item verified based only on a queued job or a line-count report.

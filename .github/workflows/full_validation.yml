@@ -28,50 +28,56 @@ jobs:
       matrix:
         include:
           - package: zarvan_core
-            sdk: '3.38.9'
-            lane: legacy
+            sdk: '3.35.0'
+            lane: minimum
           - package: zarvan_core
             sdk: '3.50.3'
             lane: current
           - package: zarvan_physics
-            sdk: '3.38.9'
-            lane: legacy
+            sdk: '3.35.0'
+            lane: minimum
           - package: zarvan_physics
             sdk: '3.50.3'
             lane: current
           - package: zarvan_tools
-            sdk: '3.38.9'
-            lane: legacy
+            sdk: '3.35.0'
+            lane: minimum
           - package: zarvan_tools
             sdk: '3.50.3'
             lane: current
           - package: zarvan_analytics
-            sdk: '3.38.9'
-            lane: legacy
+            sdk: '3.35.0'
+            lane: minimum
           - package: zarvan_analytics
             sdk: '3.50.3'
             lane: current
           - package: zarvan_rendering
-            sdk: '3.38.9'
-            lane: legacy
+            sdk: '3.35.0'
+            lane: minimum
           - package: zarvan_rendering
             sdk: '3.50.3'
             lane: current
           - package: zarvan_flutter
-            sdk: '3.38.9'
-            lane: legacy
+            sdk: '3.35.0'
+            lane: minimum
           - package: zarvan_flutter
             sdk: '3.50.3'
             lane: current
           - package: zarvan_ads
-            sdk: '3.38.9'
-            lane: legacy
+            sdk: '3.35.0'
+            lane: minimum
           - package: zarvan_ads
             sdk: '3.50.3'
             lane: current
           - package: zarvan_gameplay
+            sdk: '3.47.0'
+            lane: minimum
+          - package: zarvan_gameplay
             sdk: '3.50.3'
             lane: current
+          - package: zarvan_studio
+            sdk: '3.47.0'
+            lane: minimum
           - package: zarvan_studio
             sdk: '3.50.3'
             lane: current

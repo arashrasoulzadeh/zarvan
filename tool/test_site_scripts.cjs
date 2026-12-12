@@ -88,7 +88,7 @@ test('embedded docs handle repeated navigation and missing optional nodes', asyn
       const frame = document.querySelector('iframe');
       setTimeout(() => window.dispatchEvent(new MessageEvent('message', {data:'zarvan-ready', source:frame.contentWindow})),50);
     });
-    await page.locator('.zv-spin.off').waitFor();
+    await page.locator('.zv-spin.off').waitFor({state:'attached'});
     assert.equal(await page.evaluate(()=>messageCount()),1);
     assert.deepEqual(errors,[]);
   } finally { await browser.close(); }

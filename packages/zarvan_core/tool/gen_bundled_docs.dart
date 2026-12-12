@@ -11,8 +11,13 @@ import 'package:path/path.dart' as p;
 
 import 'package:zarvan_core/zarvan_core_ops.dart' show kRemoteDocsPages;
 
-void main() {
-  final packageRoot = Directory.current.path;
+void main(List<String> args) {
+  if (args.isNotEmpty) {
+    stderr.writeln('usage: dart run tool/gen_bundled_docs.dart');
+    exitCode = 64;
+    return;
+  }
+  final packageRoot = File.fromUri(Platform.script).parent.parent.path;
   final docsRoot = p.normalize(p.join(packageRoot, '..', '..', 'docs'));
   final outPath = p.join(packageRoot, 'lib', 'src', 'ops', 'bundled_docs.g.dart');
 
@@ -36,7 +41,13 @@ void main() {
   }
   buf.writeln('};');
 
-  File(outPath).writeAsStringSync(buf.toString());
+  final temp = File('$outPath.tmp.$pid');
+  try {
+    temp.writeAsStringSync(buf.toString());
+    temp.renameSync(outPath);
+  } finally {
+    if (temp.existsSync()) temp.deleteSync();
+  }
   stdout.writeln(
     'Wrote ${kRemoteDocsPages.length} pages '
     '(${File(outPath).lengthSync()} bytes) → $outPath',

@@ -1,6 +1,6 @@
 // Regenerates docs/reference/components.md from the component schemas.
 //
-//   dart run tool/gen_component_docs.dart > ../../docs/reference/components.md
+//   dart run tool/gen_component_docs.dart --write
 //
 // The schemas are the single source of truth for what each component's
 // JSON looks like (see docs/adr/0001), so this page cannot drift from them.
@@ -75,7 +75,13 @@ String _describe(FieldSchema f) {
   return bits.join('; ');
 }
 
-void main() {
+void main(List<String> args) {
+  if (args.isNotEmpty && (args.length != 1 || args.single != '--write')) {
+    stderr.writeln('usage: dart run tool/gen_component_docs.dart [--write]');
+    exitCode = 64;
+    return;
+  }
+  final root = File.fromUri(Platform.script).parent.parent;
   final out = StringBuffer()
     ..writeln('# Component reference')
     ..writeln()
@@ -104,7 +110,7 @@ void main() {
       ..writeln(blurb)
       ..writeln();
     for (final file in files) {
-      final text = File('lib/src/schemas/$file').readAsStringSync();
+      final text = File('${root.path}/lib/src/schemas/$file').readAsStringSync();
       final names = RegExp(
         r"ComponentSchema\(\s*'([A-Za-z0-9]+)'",
       ).allMatches(text).map((m) => m.group(1)!).toList();
@@ -128,12 +134,24 @@ void main() {
       }
     }
   }
-  stdout.write(out);
   final missing = allComponentSchemas.keys.where((k) => !assigned.contains(k));
   if (missing.isNotEmpty) {
     stderr.writeln(
       'Not grouped (add a group in this tool): ${missing.join(', ')}',
     );
     exitCode = 1;
+    return;
+  }
+  if (args.contains('--write')) {
+    final target = File('${root.path}/../../docs/reference/components.md');
+    final temp = File('${target.path}.tmp.$pid');
+    try {
+      temp.writeAsStringSync(out.toString());
+      temp.renameSync(target.path);
+    } finally {
+      if (temp.existsSync()) temp.deleteSync();
+    }
+  } else {
+    stdout.write(out);
   }
 }

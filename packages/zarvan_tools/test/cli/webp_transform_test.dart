@@ -54,6 +54,26 @@ void main() {
     expect(File(output).readAsBytesSync(), [1, 2, 3]);
   });
 
+  test('asset transformer rejects invalid argv with process status 64', () {
+    final entrypoint = File('bin/zarvan_tools.dart').absolute.path;
+    final packageConfig = File('.dart_tool/package_config.json').absolute.path;
+    for (final args in <List<String>>[
+      [],
+      ['--input='],
+      ['--input=a', '--input=b', '--output=c'],
+      ['--input=a', '--output=b', '--unknown=c'],
+      ['--input=a', '--output='],
+    ]) {
+      final result = Process.runSync(Platform.resolvedExecutable, [
+        '--packages=$packageConfig',
+        entrypoint,
+        ...args,
+      ]);
+      expect(result.exitCode, 64, reason: '${result.stderr}');
+      expect(result.stderr, contains('usage:'));
+    }
+  });
+
   if (!Platform.isWindows) {
     test('a missing cwebp executable copies the original in a subprocess', () {
       final original = img.encodePng(img.Image(width: 2, height: 1));

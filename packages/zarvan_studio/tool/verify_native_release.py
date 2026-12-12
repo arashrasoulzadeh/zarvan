@@ -85,7 +85,7 @@ def verify(kind, dist):
                 app = mount / "zarvan_studio.app"
                 cli = app / "Contents/Resources/zarvan/bin/zarvan"
                 launch = [str(app / "Contents/MacOS/zarvan_studio")]
-                run("lipo", "-verify_arch", platform.machine(), launch[0])
+                run("lipo", launch[0], "-verify_arch", platform.machine())
             run(str(cli), "--help", timeout=60, cwd=root)
             template = cli.parent.parent / "templates/default_game/pubspec.yaml.tmpl"
             if not template.is_file():

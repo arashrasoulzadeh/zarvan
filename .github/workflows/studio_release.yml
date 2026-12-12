@@ -76,11 +76,24 @@ jobs:
         if: matrix.platform == 'macos'
         run: |
           arch="$(uname -m)"
-          lipo /bin/bash -verify_arch "$arch"
-          if lipo /bin/bash -verify_arch ppc; then
-            echo 'Architecture probe accepted unsupported PowerPC slice' >&2
-            exit 1
-          fi
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          printf 'int main(void) { return 0; }\n' > "$fixture/main.c"
+          clang -arch "$arch" "$fixture/main.c" -o "$fixture/native"
+          python - "$fixture/native" "$arch" <<'PY'
+          import sys
+          from pathlib import Path
+          from tool.verify_native_release import verify_macos_arch
+          binary, arch = Path(sys.argv[1]), sys.argv[2]
+          verify_macos_arch(binary, arch)
+          wrong = "x86_64" if arch == "arm64" else "arm64"
+          try:
+              verify_macos_arch(binary, wrong)
+          except RuntimeError as error:
+              print(f"Expected rejection: {error}")
+          else:
+              raise RuntimeError("Architecture probe accepted wrong slice")
+          PY
       - name: Native release package
         run: bash tool/package_${{ matrix.platform }}.sh "$RUNNER_TEMP/studio-dist"
       - name: Validate release contents and launch

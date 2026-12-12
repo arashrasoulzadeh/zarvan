@@ -15,6 +15,16 @@ def run(*args, **kwargs):
     return subprocess.run(args, check=True, **kwargs)
 
 
+def verify_macos_arch(binary, expected):
+    # Query the actual slices rather than relying on lipo -verify_arch's
+    # option ordering or on the architecture of a system executable.
+    result = run("lipo", "-archs", str(binary), capture_output=True, text=True)
+    architectures = result.stdout.split()
+    print(f"{binary}: Mach-O slices {architectures}; expected {expected}")
+    if expected not in architectures:
+        raise RuntimeError(f"Unexpected macOS executable architecture: {architectures}")
+
+
 def verify(kind, dist):
     suffix = {"linux": ".AppDir.tar.gz", "windows": "-windows.zip", "macos": ".dmg"}[kind]
     artifacts = list(dist.glob("*" + suffix))
@@ -85,7 +95,7 @@ def verify(kind, dist):
                 app = mount / "zarvan_studio.app"
                 cli = app / "Contents/Resources/zarvan/bin/zarvan"
                 launch = [str(app / "Contents/MacOS/zarvan_studio")]
-                run("lipo", launch[0], "-verify_arch", platform.machine())
+                verify_macos_arch(Path(launch[0]), platform.machine())
             run(str(cli), "--help", timeout=60, cwd=root)
             template = cli.parent.parent / "templates/default_game/pubspec.yaml.tmpl"
             if not template.is_file():

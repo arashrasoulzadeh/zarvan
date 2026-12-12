@@ -63,7 +63,7 @@ def check_scripts(root, records):
         suffix = Path(path).suffix
         commands = []
         if suffix == '.sh' or path == '.githooks/pre-push':
-            commands = [['bash','-n',path], ['shellcheck','--severity=warning',path]]
+            commands = [['bash','-n',path], ['shellcheck','--external-sources','--source-path=SCRIPTDIR','--severity=warning',path]]
         elif suffix in ('.js','.cjs'):
             commands = [['node','--check',path]]
         elif suffix == '.py':

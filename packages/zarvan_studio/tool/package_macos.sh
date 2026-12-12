@@ -12,6 +12,7 @@
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
+# shellcheck source=package_common.sh
 source tool/package_common.sh
 package_init "${1:-build/dist}"
 if [[ $# -gt 0 ]]; then shift; fi

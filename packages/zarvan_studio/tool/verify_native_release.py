@@ -1,5 +1,8 @@
 """Verify an unsigned native desktop package and its bundled CLI."""
 import hashlib
+import platform
+import os
+import signal
 from pathlib import Path
 import subprocess
 import sys
@@ -32,7 +35,24 @@ def verify(kind, dist):
                 app = root / "EngineStudio.AppDir"
                 cli = app / "usr/bin/zarvan/bin/zarvan"
                 launch = ["xvfb-run", "-a", str(app / "AppRun")]
-                run("file", str(app / "usr/bin/zarvan_studio"))
+                binary = app / "usr/bin/zarvan_studio"
+                with binary.open("rb") as stream:
+                    header = stream.read(20)
+                expected = {"x86_64": 62, "aarch64": 183}[platform.machine()]
+                if header[:4] != b"\x7fELF" or int.from_bytes(header[18:20], "little") != expected:
+                    raise RuntimeError("Unexpected Linux executable architecture")
+                images = list(dist.glob("*.AppImage"))
+                if len(images) != 1:
+                    raise RuntimeError("Required AppImage missing")
+                with images[0].open("rb") as stream:
+                    digest = hashlib.file_digest(stream, "sha256").hexdigest()
+                if digest != Path(str(images[0]) + ".sha256").read_text().strip():
+                    raise RuntimeError("AppImage checksum mismatch")
+                run(str(images[0]), "--appimage-extract", cwd=root, stdout=subprocess.DEVNULL)
+                extracted = root / "squashfs-root"
+                if not (extracted / "AppRun").is_file():
+                    raise RuntimeError("AppImage launcher missing")
+                launch = ["xvfb-run", "-a", str(extracted / "AppRun")]
                 if not (app / "engine-studio.png").read_bytes().startswith(b"\x89PNG\r\n\x1a\n"):
                     raise RuntimeError("Invalid AppDir icon")
             elif kind == "windows":
@@ -42,7 +62,20 @@ def verify(kind, dist):
                     archive.extractall(root)
                 app = root
                 cli = app / "zarvan/bin/zarvan.exe"
-                launch = [str(app / "zarvan_studio.exe")]
+                executable = app / "zarvan_studio.exe"
+                with executable.open("rb") as stream:
+                    if stream.read(2) != b"MZ":
+                        raise RuntimeError("Invalid PE executable")
+                    stream.seek(60)
+                    offset = int.from_bytes(stream.read(4), "little")
+                    stream.seek(offset)
+                    if stream.read(4) != b"PE\0\0":
+                        raise RuntimeError("Invalid PE header")
+                    machine = int.from_bytes(stream.read(2), "little")
+                    expected = {"AMD64": 0x8664, "ARM64": 0xaa64}[platform.machine().upper()]
+                    if machine != expected:
+                        raise RuntimeError("Unexpected Windows executable architecture")
+                launch = [str(executable)]
             else:
                 run("hdiutil", "verify", str(artifact))
                 mount = root / "mount"
@@ -52,7 +85,7 @@ def verify(kind, dist):
                 app = mount / "zarvan_studio.app"
                 cli = app / "Contents/Resources/zarvan/bin/zarvan"
                 launch = [str(app / "Contents/MacOS/zarvan_studio")]
-                run("file", launch[0])
+                run("lipo", "-verify_arch", platform.machine(), launch[0])
             run(str(cli), "--help", timeout=60, cwd=root)
             template = cli.parent.parent / "templates/default_game/pubspec.yaml.tmpl"
             if not template.is_file():
@@ -60,7 +93,7 @@ def verify(kind, dist):
             run(str(cli), "create", "release_smoke", "--output-dir", str(root), timeout=600, cwd=root)
             if not (root / "release_smoke/assets/levels/main.level.json").is_file():
                 raise RuntimeError("Bundled template did not scaffold the expected project")
-            process = subprocess.Popen(launch, cwd=app)
+            process = subprocess.Popen(launch, cwd=app, start_new_session=(os.name != "nt"))
             try:
                 status = process.wait(timeout=12)
                 raise RuntimeError(f"Studio exited during startup: {status}")
@@ -68,11 +101,17 @@ def verify(kind, dist):
                 print(f"{kind}: Studio survived startup smoke")
             finally:
                 if process.poll() is None:
-                    process.terminate()
+                    if os.name == "nt":
+                        process.terminate()
+                    else:
+                        os.killpg(process.pid, signal.SIGTERM)
                     try:
                         process.wait(timeout=10)
                     except subprocess.TimeoutExpired:
-                        process.kill()
+                        if os.name == "nt":
+                            process.kill()
+                        else:
+                            os.killpg(process.pid, signal.SIGKILL)
                         process.wait()
         finally:
             if mount is not None:

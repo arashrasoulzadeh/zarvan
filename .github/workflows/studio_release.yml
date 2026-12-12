@@ -56,6 +56,16 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev gstreamer1.0-plugins-base gstreamer1.0-plugins-good xvfb zip unzip
+      - name: Install official AppImage packager
+        if: matrix.platform == 'linux'
+        run: |
+          mkdir -p "$RUNNER_TEMP/appimage-bin"
+          curl -fsSL --retry 3 https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage -o "$RUNNER_TEMP/appimage-bin/appimagetool"
+          echo "e8c1169c4af66c3184d7ee110713d4be04befe671fa358e2c1591ee840553b03  $RUNNER_TEMP/appimage-bin/appimagetool" | sha256sum -c -
+          chmod +x "$RUNNER_TEMP/appimage-bin/appimagetool"
+          echo "$RUNNER_TEMP/appimage-bin" >> "$GITHUB_PATH"
+          echo "APPIMAGE_EXTRACT_AND_RUN=1" >> "$GITHUB_ENV"
+          echo "REQUIRE_APPIMAGE=1" >> "$GITHUB_ENV"
       - if: matrix.platform == 'windows'
         run: |
           command -v zip >/dev/null || choco install zip -y --no-progress

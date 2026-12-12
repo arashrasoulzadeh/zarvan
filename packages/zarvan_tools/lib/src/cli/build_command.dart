@@ -63,7 +63,11 @@ class BuildCommand extends Command<int> {
       )
       ..addOption('export-artifact', help: 'Export a retained output by its declared path.')
       ..addOption('artifact-step', help: 'Publishing step ID for artifact export.')
-      ..addOption('destination', help: 'New local path for the exported artifact.');
+      ..addOption('destination', help: 'New local path for the exported artifact.')
+      ..addFlag('cache', defaultsTo: true,
+          help: 'Enable cache reads and writes; --no-cache disables both.')
+      ..addMultiOption('target', help: 'Run only these steps and their prerequisites.')
+      ..addMultiOption('rerun-step', help: 'Bypass cached results for these steps and their dependents.');
   }
 
   @override
@@ -79,6 +83,16 @@ class BuildCommand extends Command<int> {
     final artifact = argResults!['export-artifact'] as String?;
     final step = argResults!['artifact-step'] as String?;
     final destination = argResults!['destination'] as String?;
+    final useCache = argResults!['cache'] as bool;
+    final targets = (argResults!['target'] as List<String>).toSet();
+    final rerunSteps = (argResults!['rerun-step'] as List<String>).toSet();
+    if ((history || capabilities || artifact != null) &&
+        (targets.isNotEmpty || rerunSteps.isNotEmpty || !useCache)) {
+      usageException('Cache and target controls require a build or dry run.');
+    }
+    if (dryRun && (rerunSteps.isNotEmpty || !useCache)) {
+      usageException('Cache execution controls require an actual build.');
+    }
     if ([dryRun, history, capabilities, artifact != null]
         .where((mode) => mode).length > 1) {
       usageException('Choose only one inspection or export mode.');
@@ -121,6 +135,9 @@ class BuildCommand extends Command<int> {
         cancellation: cancellation,
         dryRun: dryRun,
         retainArtifacts: retain,
+        useCache: useCache,
+        targets: targets,
+        rerunSteps: rerunSteps,
       );
     } finally {
       for (final subscription in subscriptions) {
@@ -142,6 +159,9 @@ class BuildCommand extends Command<int> {
     PipelineCancellation? cancellation,
     bool dryRun = false,
     bool retainArtifacts = false,
+    bool useCache = true,
+    Set<String> targets = const {},
+    Set<String> rerunSteps = const {},
   }) async {
     projectDirectory = p.absolute(projectDirectory);
     _jsonOutput = jsonOutput;
@@ -171,7 +191,7 @@ class BuildCommand extends Command<int> {
     try {
       final runner = _createRunner(projectDirectory, retainArtifacts: retainArtifacts);
       if (dryRun) {
-        final inspection = runner.inspect(config);
+        final inspection = runner.inspect(config, targets: targets);
         if (jsonOutput) {
           stdout.writeln(jsonEncode(inspection.toJson()));
         } else {
@@ -187,6 +207,9 @@ class BuildCommand extends Command<int> {
         config,
         onEvent: _writeEvent,
         cancellation: cancellation,
+        useCache: useCache,
+        targets: targets,
+        rerunSteps: rerunSteps,
       );
     } on Object catch (error) {
       _finishStatusLine();

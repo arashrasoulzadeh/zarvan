@@ -1,9 +1,9 @@
-// Pages under /fa/ are Persian: render their content right-to-left.
+// Pages under /fa/ are Persian.
 (function () {
   function apply() {
-    var fa = /\/fa(\/|$)/.test(location.pathname);
-    document.body.classList.toggle("zv-rtl", fa);
+    if (document.body) document.body.classList.toggle("zv-rtl", /\/fa(\/|$)/.test(location.pathname));
   }
   if (window.document$) window.document$.subscribe(apply);
-  else document.addEventListener("DOMContentLoaded", apply);
+  else if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", apply, { once: true });
+  else apply();
 })();

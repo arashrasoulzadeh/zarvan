@@ -184,6 +184,9 @@ refusal Flutter would sign with the debug key, which Google Play rejects. See [R
     Passwords on the command line end up in shell history. Prefer environment
     variables (as above) or your CI's secret store.
 
+<a id="build-flutter"></a>
+<a id="build-install"></a>
+
 ## build-flutter and build-install
 
 Use these commands for Flutter package and game builds so dependency resolution,

@@ -15,7 +15,9 @@ enum WeaponKind { melee, ranged }
 /// there itself.
 ///
 /// Supports multi-hit melee combo chains via [comboCount], [comboWindowSeconds],
-/// and per-step overrides in [comboSteps]. When [comboCount] > 1 and the weapon
+/// and per-step overrides in [comboDamageMultipliers], [comboCooldowns],
+/// [comboMeleeRanges], [comboMeleeRadii], and [comboMeleeDurations].
+/// When [comboCount] > 1 and the weapon
 /// is [WeaponKind.melee], pressing attack again within [comboWindowSeconds] of
 /// the previous hit landing advances to the next combo step (up to [comboCount]).
 /// Missing the window or a whiff (hitbox not connecting) resets the combo to step 0.
@@ -56,7 +58,7 @@ class Weapon {
   double meleeDurationSeconds;
 
   /// When true, [AttackSystem] does not spawn the melee hitbox on press;
-  /// it waits for this entity's [AnimationFrameEvent] `hitbox_on` cue and
+  /// it waits for this entity's `AnimationFrameEvent` `hitbox_on` cue and
   /// destroys the hitbox on `hitbox_off`. Default `false` keeps the
   /// wall-clock [meleeDurationSeconds] spawn-on-press behavior.
   bool meleeHitboxFromAnimation;

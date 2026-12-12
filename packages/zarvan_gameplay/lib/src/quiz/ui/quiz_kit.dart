@@ -281,7 +281,7 @@ class QuizKit {
 
   /// Gives the device's haptic feedback of that kind; the game (Flutter) wires
   /// it. Null means none. Whether to buzz at all is the player's setting, kept
-  /// by [buzz], so a hook never has to check it.
+  /// by `settings.haptics`, so a hook never has to check it.
   final void Function(QuizHaptic kind)? haptic;
 
   /// Plays the sound cue of that kind; wired by the game, null means none.

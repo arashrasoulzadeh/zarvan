@@ -3,6 +3,7 @@
 
 import argparse
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -25,6 +26,20 @@ def require_index(directory):
         raise RuntimeError(f'Missing or empty API index: {index}')
 
 
+def run_dartdoc(directory):
+    command = ['dart', 'doc', '.']
+    result = subprocess.run(
+        command, cwd=directory, stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT, text=True, errors='replace',
+    )
+    print(result.stdout, end='', flush=True)
+    result.check_returncode()
+    # Both supported SDKs print warning lines and a final diagnostic count.
+    if (re.search(r'(?im)^\s*warning:', result.stdout)
+            or re.search(r'(?i)\bFound\s+[1-9]\d*\s+warnings?\b', result.stdout)):
+        raise RuntimeError(f'Dartdoc warnings in {directory.name}')
+
+
 def build_package(root, package):
     directory = root / 'packages' / package
     generated = directory / 'doc' / 'api'
@@ -34,7 +49,7 @@ def build_package(root, package):
             shutil.rmtree(old)
     sdk = 'flutter' if package in FLUTTER_PACKAGES else 'dart'
     subprocess.run([sdk, 'pub', 'get'], cwd=directory, check=True)
-    subprocess.run(['dart', 'doc', '.'], cwd=directory, check=True)
+    run_dartdoc(directory)
     require_index(generated)
     shutil.copytree(generated, destination)
     require_index(destination)

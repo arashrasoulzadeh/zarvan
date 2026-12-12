@@ -1,7 +1,7 @@
 /// Deterministic 2D collision, movement, tile, and spatial systems.
 ///
-/// Shared component data such as [Position], [Velocity], [Collider], and
-/// [TileMap] is owned by `zarvan_core`; this package supplies behavior over
+/// Shared component data such as `Position`, `Velocity`, `Collider`, and
+/// `TileMap` is owned by `zarvan_core`; this package supplies behavior over
 /// those data contracts.
 library;
 

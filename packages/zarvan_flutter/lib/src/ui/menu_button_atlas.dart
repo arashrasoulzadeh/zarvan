@@ -75,16 +75,16 @@ Future<SpriteAtlas> buildMenuButtonAtlas(
 
 /// Spawns one `Position`/`Sprite`/`Button` entity plus a hit area — the
 /// engine's canonical "tappable menu button" shape. By default (leave
-/// [atlasId]/[region]/[width]/[height]/[scaleX]/[scaleY] `null`) draws
-/// from [kMenuButtonAtlasId] at [label]'s region (i.e. a
+/// `atlasId`/`region`/`width`/`height`/`scaleX`/`scaleY` `null`) draws
+/// from [kMenuButtonAtlasId] at `label`'s region (i.e. a
 /// `buildMenuButtonAtlas([label, ...])`-generated rect) sized to
 /// [kMenuButtonWidth]/[kMenuButtonHeight], with a circular `Collider`
 /// hit area — the original behavior, unchanged.
 ///
-/// Pass [atlasId]/[region] to draw from real sprite-sheet art instead
-/// (already registered in the scene's `AtlasRegistry`). [scaleX]/
-/// [scaleY] (default `1`, i.e. native pixel size) scale that art the
-/// same way any other `Sprite` does; [width]/[height] independently
+/// Pass `atlasId`/`region` to draw from real sprite-sheet art instead
+/// (already registered in the scene's `AtlasRegistry`). `scaleX`/
+/// `scaleY` (default `1`, i.e. native pixel size) scale that art the
+/// same way any other `Sprite` does; `width`/`height` independently
 /// size a `ButtonHitBox` (rectangular hit area — see its own doc
 /// comment for why a rectangle over a circle) so the tappable area can
 /// be told apart from the drawn size when they should differ (e.g. a
@@ -94,9 +94,9 @@ Future<SpriteAtlas> buildMenuButtonAtlas(
 /// precise.
 ///
 /// Real art (unlike [buildMenuButtonAtlas]'s generated rect) has no
-/// way to know [label]'s text ahead of time, so this also spawns a
-/// `Text` entity centered on the button showing [label] — skipped
-/// when [label] is empty, for art that's already self-explanatory (an
+/// way to know `label`'s text ahead of time, so this also spawns a
+/// `Text` entity centered on the button showing `label` — skipped
+/// when `label` is empty, for art that's already self-explanatory (an
 /// icon-only button) or bakes its own text in. World-space, not
 /// screen-space, matching the button's own `Sprite`/`Position` (both
 /// go through `Camera.worldToScreen` identically), so the label stays
@@ -105,17 +105,17 @@ Future<SpriteAtlas> buildMenuButtonAtlas(
 /// happen to line up by coincidence (default `Camera()` maps world
 /// `(0,0)` to the viewport's own center, so world and "screen minus an
 /// offset" aren't the same coordinate space in general).
-/// [labelColorArgb]/[labelFontSize] style it; spawned *after* the
+/// `labelColorArgb`/`labelFontSize` style it; spawned *after* the
 /// button's own `Sprite` entity, but that's not actually why it
 /// layers on top — `EngineView` collects every `Text` after every
 /// `Sprite` regardless of spawn order, so a same-`zIndex` `Text`
 /// always draws over a same-`zIndex` `Sprite`.
 ///
-/// [actionId] is what a `Scene.handleTap`/`ButtonMenuScene.onButtonPressed`
+/// `actionId` is what a `Scene.handleTap`/`ButtonMenuScene.onButtonPressed`
 /// reads back via `Button.actionId` — free-form, chosen by the game.
 ///
 /// Returns both spawned entity ids (the label is only spawned for
-/// custom-art buttons with a non-empty [label] — see `.label`'s own
+/// custom-art buttons with a non-empty `label` — see `.label`'s own
 /// doc comment) so a caller that needs to tear a button back down
 /// (`ButtonMenuScene.refreshButtons`, for a menu whose choices change
 /// at runtime, e.g. `DialogueBoxScene`) can destroy exactly what this

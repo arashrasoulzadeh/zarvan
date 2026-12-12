@@ -34,7 +34,7 @@ the end of the map).
 1. Read the relevant package README, public exports, implementation and nearby tests. Source and manifests take precedence over stale prose.
 2. Identify affected packages and downstream dependents. Make the smallest change that satisfies the task.
 3. Add a regression or behavior test for code changes. Update docs and generated references in the same change when applicable.
-4. Run affected package tests and analysis (see CONTRIBUTING.md); for docs run `mkdocs build --strict`. Verify examples against actual signatures.
+4. Run affected package tests and analysis (see CONTRIBUTING.md); for docs install `tool/site_requirements.txt` and run `python tool/build_site.py --strict --check` plus the documentation tests in CONTRIBUTING.md. Verify examples against actual signatures.
 5. Report changed files, validation results, limitations and any unresolved work.
 
 For an external agent using MCP, begin with `engine.capabilities`, `engine.operations` and `engine.operation`. Use the live registry rather than inventing arguments. Runtime Dart behaviors are trusted code, not a security sandbox; see [agent API](docs/concepts/agent-api.md).

@@ -10,7 +10,7 @@ import 'smooth_motion.dart';
 /// mirroring `installPlatformerSystems`.
 ///
 /// Order, and why it matters:
-/// 1. `VisionSystem` (only with [fogGrid]) first, so attack orders this
+/// 1. `VisionSystem` (only with `fog: true`) first, so attack orders this
 ///    tick are checked against up-to-date visibility.
 /// 2. `OrderSystem.withNavigator` -- executes queued orders, spending
 ///    action points and routing around terrain/units.

@@ -175,7 +175,7 @@ abstract class Game {
 
   /// Shown when the initial scene or a later scene fails to load. Override to
   /// present game-specific recovery actions or diagnostics. The raw [error] is
-  /// also available from [loadingMonitor.error].
+  /// also available from `loadingMonitor.error`.
   Widget buildLoadingErrorScreen(BuildContext context, Object error) {
     final text = Theme.of(context).textTheme;
     return Center(

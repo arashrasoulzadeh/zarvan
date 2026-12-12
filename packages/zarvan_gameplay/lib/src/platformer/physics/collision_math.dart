@@ -193,7 +193,7 @@ bool resolveOneWayCircleAabb({
 /// Used by AI behaviors (e.g. FollowBehavior with jumpAcrossGaps) to
 /// determine if a jump can clear a gap.
 /// Returns true if solid ground (solidTileIds or oneWayTileIds) is found
-/// at [aheadX] within [verticalRange] rows below the entity's feet.
+/// at [aheadX] within [maxRowsDown] rows below the entity's feet.
 bool hasGroundAhead(
   TileMap map,
   Position mapOrigin,

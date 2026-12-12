@@ -32,6 +32,7 @@ jobs:
             exit 1
           fi
       - name: dart doc has no warnings
+        shell: bash
         run: |
           dart doc --dry-run 2>&1 | tee doc.log
           ! grep -q "warning:" doc.log

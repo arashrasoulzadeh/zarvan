@@ -317,7 +317,7 @@ class GameLoadingCancelledException implements Exception {
   String toString() => 'Game loading was cancelled.';
 }
 
-/// Progress reporter for a single step. Values are clamped to the [0, 1]
+/// Progress reporter for a single step. Values are clamped to the `0, 1`
 /// range; steps without incremental work can leave progress unreported.
 class GameLoadingStepProgress {
   GameLoadingStepProgress(this._report);

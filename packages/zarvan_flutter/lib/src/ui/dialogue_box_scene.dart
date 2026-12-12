@@ -10,7 +10,7 @@ abstract class DialogueBoxScene extends ButtonMenuScene {
   /// via `GameState`).
   late final DialogueRunner runner;
 
-  /// The [StringTable] used to resolve text keys. Delegates to [runner.stringTable].
+  /// The [StringTable] used to resolve text keys. Delegates to `runner.stringTable`.
   StringTable get stringTable => runner.stringTable;
 
   /// Override to return a custom atlas/region for dialogue box background.
@@ -41,7 +41,7 @@ abstract class DialogueBoxScene extends ButtonMenuScene {
   AtlasRegistry? _atlasRegistry;
 
   /// Called when the player selects a choice.
-  /// By default, calls [runner.advance] and emits the choice's event.
+  /// By default, calls `runner.advance` and emits the choice's event.
   /// Override to add custom logic (e.g. playing a sound, updating quest state).
   void onChoiceSelected(
     DialogueChoice choice,

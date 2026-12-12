@@ -295,7 +295,7 @@ class _VirtualJoystickState extends State<VirtualJoystick> {
   );
 }
 
-/// An on-screen button that sets [spec.action] pressed for as long as
+/// An on-screen button that sets `spec.action` pressed for as long as
 /// it's held down — the touch equivalent of holding a keyboard key.
 /// Renders a sprite from [atlasRegistry] when [spec] names one (see
 /// `OnScreenButtonSpec.custom`); otherwise a colored shape + label.

@@ -57,9 +57,21 @@ for pkg in zarvan_rendering zarvan_flutter zarvan_gameplay zarvan_ads zarvan_stu
   (cd packages/$pkg && flutter analyze --fatal-infos && flutter test) || exit 1
 done
 # Documentation
-python -m pip install -r docs/requirements.txt
-mkdocs build --strict
+python -m pip install -r tool/site_requirements.txt
+python -m unittest discover -s tool -p 'test_build_site.py'
+python -m unittest discover -s tool -p 'test_build_api_docs.py'
+python tool/build_site.py --strict --check
 ```
+
+For API documentation, use Flutter 3.38.9 for the legacy-compatible group
+(`zarvan_core`, `zarvan_physics`, `zarvan_rendering`, `zarvan_flutter`,
+`zarvan_tools`, `zarvan_ads`, `zarvan_analytics`) and Flutter 3.50.3 for
+`zarvan_gameplay` and `zarvan_studio`, matching the Pages workflow. Run
+`python tool/build_api_docs.py <package> ...` with each SDK selected, then
+`python tool/build_api_docs.py --verify` after building all nine packages.
+The script rejects Dartdoc warnings, command failures, and missing indexes.
+Use `python tool/build_site.py --strict --out site` before generating API docs
+if you want the complete local website; the `--check` command does not write `site/`.
 
 For Studio-only changes, use the same analysis and test commands as the
 Studio CI workflow, without resolving or analyzing every package separately:

@@ -69,12 +69,6 @@ class QuizGroup {
   }
 }
 
-/// The base of every quiz screen: an engine [Scene] that draws only with the
-/// engine's own shapes and text (no Flutter widgets) in the game's
-/// [QuizTheme], and turns taps into button presses.
-///
-/// The world is laid out for a portrait [worldWidth] x [worldHeight]; the
-/// game's viewport scales it to the device.
 /// The transition kind that turns the screen like a page: a snapshot curls
 /// away from the right over the next screen (the engine's `pageTurn`).
 const quizPageTurnTransition = 'page';
@@ -91,6 +85,12 @@ const quizRippleTransition = 'ripple';
 /// ink wash (the others are engine `ShaderEffect` kinds).
 const quizVerseTransition = 'verse';
 
+/// The base of every quiz screen: an engine [Scene] that draws only with the
+/// engine's own shapes and text (no Flutter widgets) in the game's
+/// [QuizTheme], and turns taps into button presses.
+///
+/// The world is laid out for a portrait [worldWidth] x [worldHeight]; the
+/// game's viewport scales it to the device.
 abstract class QuizScreen extends Scene {
   QuizScreen(this.kit);
 

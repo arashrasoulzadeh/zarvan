@@ -48,7 +48,7 @@ Future<void> showIdlePauseMenu(
   );
 }
 
-/// Simple credits dialog for Material idle shells (platformer uses [CreditsScene]).
+/// Simple credits dialog for Material idle shells (platformer uses `CreditsScene`).
 Future<void> showIdleCredits(
   BuildContext context, {
   required String gameTitle,

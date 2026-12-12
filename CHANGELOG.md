@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Correct API documentation references across rendering, physics, Flutter, Tools,
+  Gameplay and Studio, and require zero Dartdoc warnings before publication.
+  Contributor validation commands now match the unified site builder and CI.
+
 - CI requires API documentation for all nine packages before Pages publication,
   uses a compatible newer Flutter SDK for Gameplay and Studio, runs the real
   WebP tests with `cwebp`, registers Core's regression tag, and explicitly

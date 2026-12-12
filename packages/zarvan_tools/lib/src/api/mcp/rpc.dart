@@ -28,7 +28,7 @@ Map<String, Object?> rpcError(
 
 /// Answers one parsed JSON-RPC message, or a batch of them, with [dispatch] doing the work per method.
 ///
-/// [dispatch] receives the JSON-RPC [id] (null for notifications) so long-running
+/// [dispatch] receives the JSON-RPC `id` (null for notifications) so long-running
 /// handlers can be cancelled via `notifications/cancelled`. Notifications never
 /// get a reply, so a batch of only notifications returns null. Shared by the
 /// stdio and HTTP transports so both behave identically.

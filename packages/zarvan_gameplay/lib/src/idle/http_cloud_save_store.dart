@@ -23,7 +23,7 @@ class HttpCloudSaveStore implements CloudSaveStore {
   /// `GET` body, or null if missing.
   final Future<String?> Function(Uri uri) getBody;
 
-  /// `PUT`/`POST` the JSON [body].
+  /// `PUT`/`POST` the JSON `body`.
   final Future<void> Function(Uri uri, String body) putBody;
 
   @override

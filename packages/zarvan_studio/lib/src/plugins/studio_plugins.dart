@@ -134,7 +134,7 @@ class StudioProjectPage {
   /// registering plugin's name when one plugin represents one package.
   final String? ownerPackage;
 
-  /// Return false when this package page does not apply to [projectRoot].
+  /// Return false when this package page does not apply to `projectRoot`.
   /// If this callback throws, Studio reports the error and hides this page.
   final bool Function(String projectRoot)? isAvailable;
 
@@ -430,7 +430,7 @@ class StudioPlugins {
     schemas[parts[0]] = ComponentSchema(component.name, fields);
   }
 
-  /// Gives each plugin a chance to configure the preview at [context.stage].
+  /// Gives each plugin a chance to configure the preview at `context.stage`.
   static void configurePreview(PreviewSetupContext context) {
     for (final plugin in _plugins) {
       plugin.previewSetup?.call(context);

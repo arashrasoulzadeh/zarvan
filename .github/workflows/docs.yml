@@ -5,6 +5,10 @@ on:
     branches: [main]
     paths:
       - "docs/**"
+      - "CONTRIBUTING.md"
+      - "AGENTS.md"
+      - "FOR_AGENTS.MD"
+      - "tool/site_requirements.txt"
       - "landing/**"
       - "showcase_web/**"
       - "tool/build_site.py"
@@ -20,6 +24,10 @@ on:
   pull_request:
     paths:
       - "docs/**"
+      - "CONTRIBUTING.md"
+      - "AGENTS.md"
+      - "FOR_AGENTS.MD"
+      - "tool/site_requirements.txt"
       - "landing/**"
       - "showcase_web/**"
       - "tool/build_site.py"
@@ -63,6 +71,9 @@ jobs:
       - name: Test required API documentation gate
         run: python -m unittest discover -s tool -p 'test_build_api_docs.py'
 
+      - name: Validate contributor documentation command
+        run: python tool/build_site.py --strict --check
+
       - name: Build unified bilingual site (strict parity, links, images & AI docs)
         run: |
           python tool/build_site.py --strict --out site
@@ -100,6 +111,10 @@ jobs:
           sed -i "s#flutter_bootstrap\.js#flutter_bootstrap.js?v=${GITHUB_SHA::8}#" ../../showcase_web/build/web/index.html
           mkdir -p ../../site/showcase/app
           cp -r ../../showcase_web/build/web/. ../../site/showcase/app/
+
+      - name: Reject a real unresolved Dartdoc reference
+        run: |
+          python tool/test_build_api_docs.py --real-dartdoc
 
       - name: Generate API docs (legacy-compatible SDK)
         run: |

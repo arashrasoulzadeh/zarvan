@@ -1,6 +1,6 @@
 /// Force field affecting particles in a radius.
 /// Can attract (positive strength), repel (negative), or create directional wind.
-/// Add to an entity with a [Position] to create a force field.
+/// Add to an entity with a `Position` to create a force field.
 /// Multiple force fields stack additively on particles within range.
 class ParticleForces {
   /// Radius of the force field. Particles outside this range are unaffected.

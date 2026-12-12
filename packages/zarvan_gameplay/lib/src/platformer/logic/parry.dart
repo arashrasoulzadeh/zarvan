@@ -83,7 +83,7 @@ class Parry {
 }
 
 /// Emitted when a parry successfully deflects an attack. The attacker
-/// ([source]) is stunned for [Parry.parryStunSeconds] and made vulnerable.
+/// (`source`) is stunned for [Parry.parryStunSeconds] and made vulnerable.
 class ParrySuccessEvent {
   final EntityId defender;
   final EntityId attacker;

@@ -18,7 +18,7 @@ abstract interface class PipelineStepHandler {
   /// Configuration name used by a step's `uses` field.
   String get type;
 
-  /// Runs [context.step] and returns outputs for downstream steps.
+  /// Runs `context.step` and returns outputs for downstream steps.
   Future<StepResult> run(PipelineStepContext context);
 }
 

@@ -105,7 +105,7 @@ class FactoryUpgradeProgression {
   /// Scrap available for upgrades.
   int scrapBalance;
 
-  /// Purchased levels keyed by [FactoryUpgradeKind.name].
+  /// Purchased levels keyed by `FactoryUpgradeKind.name`.
   final Map<String, int> levels;
 
   /// Converts the wallet and upgrade levels to world snapshot data.

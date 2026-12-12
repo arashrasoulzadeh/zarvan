@@ -149,7 +149,7 @@ abstract class GamepadHaptics {
   });
 
   /// Triggers a more complex haptic pattern defined by [pattern]
-  /// (pairs of [Duration, Intensity]). See [HapticPattern] for details.
+  /// (pairs of `Duration, Intensity`). See [HapticPattern] for details.
   Future<void> playPattern(HapticPattern pattern);
 
   /// Stops any ongoing vibration/haptic effect immediately.

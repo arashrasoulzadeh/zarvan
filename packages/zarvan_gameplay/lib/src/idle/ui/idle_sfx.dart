@@ -1,6 +1,6 @@
 /// Optional one-shot feedback hooks for idle player actions.
 ///
-/// The engine never loads audio assets; wire these to [AudioManager.playSound]
+/// The engine never loads audio assets; wire these to `AudioManager.playSound`
 /// (or haptics). Null callbacks are no-ops so games opt in per event.
 class IdleSfx {
   /// Creates hooks; omit any callback to skip that event.

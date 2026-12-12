@@ -122,8 +122,8 @@ class EngineView extends StatefulWidget {
   final void Function(Offset worldPosition)? onWorldPointerDown;
 
   /// Called as a finger drags across the view: on every move with `ended`
-  /// false, then once more with `ended` true when it lifts. [worldStart] is
-  /// where the drag began and [worldDelta] how far it has gone since, both in
+  /// false, then once more with `ended` true when it lifts. `worldStart` is
+  /// where the drag began and `worldDelta` how far it has gone since, both in
   /// world units, so a carousel can follow the finger live and decide on lift
   /// whether to commit or spring back. A tap is not a drag (Flutter only
   /// starts one after a small slop), and the direction is left to the scene.

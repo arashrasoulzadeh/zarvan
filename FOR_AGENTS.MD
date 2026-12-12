@@ -15,7 +15,7 @@ Use this page to find the authoritative docs, packages, systems, and source area
 | Change operations, agent transports, or tool discovery | [Agent hub](docs/agents.md), [operations](docs/reference/operations.md), [transports](docs/reference/transports.md), `zarvan_core` operations and `zarvan_tools` |
 | Create or edit custom project code/configuration/assets through an agent | `project.read_file`, `project.write_file`, `project.write_binary`, `project.patch_file`, and `project.delete_file`; see the [agent hub](docs/agents.md) |
 | Change Studio | [Studio documentation](docs/packages/zarvan_studio.md), [Studio README](packages/zarvan_studio/README.md), then `packages/zarvan_studio/` |
-| Update docs or examples | [Documentation conventions](docs/contributing-docs.md), [MkDocs nav](mkdocs.yml), relevant page and source examples |
+| Update docs or examples | [Documentation conventions](docs/contributing-docs.md), [Site navigation](tool/site_nav.yaml), relevant page and source examples |
 | Find intended versus shipped work | [TODO](TODO.md), [changelog](CHANGELOG.md), [ADRs](docs/adr/) |
 
 ## Repository map
@@ -90,7 +90,7 @@ This list groups common areas; it is not an exhaustive source inventory. Use `rg
 - `docs/README.md` — documentation site's landing page; `landing/index.html` — separate marketing landing page.
 - `packages/*/test/` — package behavior and regression tests; check nearby tests before changing behavior.
 
-`tool/build_site.py --strict` builds the unified bilingual website (landing page + all English and Persian pages) from `landing/index.html`, `docs/`, and `tool/site_nav.yaml`. Generated `site/` output, `llms.txt`, `llms-full.txt`, `agent-docs/`, `search-index.json`, and `sitemap.xml` are build products; update source docs and `tool/build_site.py` instead of hand-editing generated output. See [docs contributing](docs/contributing-docs.md).
+`tool/build_site.py --strict` builds the unified bilingual website (landing page + all English and Persian pages) from `landing/index.html`, `docs/`, and `tool/site_nav.yaml`. Generated `site/` output, `llms.txt`, `llms-full.txt`, `agent-docs/`, `search-index.json`, and `sitemap.xml` are build products; update source docs and `tool/build_site.py` instead of hand-editing generated output. Validate without changing generated output with `python tool/build_site.py --strict --check` after installing `tool/site_requirements.txt`. `tool/build_api_docs.py` builds required API pages, rejects warnings, and verifies all nine indexes; use the SDK groups described in [CONTRIBUTING.md](CONTRIBUTING.md). See [docs contributing](docs/contributing-docs.md).
 
 ## Keep this index current
 

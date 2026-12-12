@@ -64,6 +64,8 @@ The six CI fixes are implemented in the follow-up change: separate SDK groups wi
 
 ## Dartdoc warnings (confirmed in docs job 150574638353)
 
+Resolution in progress: corrected the 30 original diagnostics plus the 15 newly exposed Gameplay/Studio diagnostics from docs job 150599300015, updated contributor validation commands, and added a shared zero-warning gate with mocked and real-Dartdoc regression checks. Checkboxes remain open pending CI evidence.
+
 - [ ] **DOC-001 — Resolve ParticleForces Position reference** (Low; CI log)
   - **Files / locations:** packages/zarvan_rendering/lib/src/rendering/particle_forces.dart:5
   - **Evidence / impact:** Unresolved [Position].

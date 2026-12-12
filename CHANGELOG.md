@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- CI requires API documentation for all nine packages before Pages publication,
+  uses a compatible newer Flutter SDK for Gameplay and Studio, runs the real
+  WebP tests with `cwebp`, registers Core's regression tag, and explicitly
+  delegates incremental macOS assembly to Flutter.
+
 - Build targets select prerequisite closures, forced reruns bypass downstream
   cached results, and `--no-cache` disables reads and writes for a run.
 

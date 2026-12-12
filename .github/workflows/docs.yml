@@ -9,6 +9,8 @@ on:
       - "showcase_web/**"
       - "tool/build_site.py"
       - "tool/test_build_site.py"
+      - "tool/build_api_docs.py"
+      - "tool/test_build_api_docs.py"
       - "tool/site_nav.yaml"
       - "tool/site_assets/**"
       - "packages/**/lib/**"
@@ -22,6 +24,8 @@ on:
       - "showcase_web/**"
       - "tool/build_site.py"
       - "tool/test_build_site.py"
+      - "tool/build_api_docs.py"
+      - "tool/test_build_api_docs.py"
       - "tool/site_nav.yaml"
       - "tool/site_assets/**"
       - "packages/**/lib/**"
@@ -56,6 +60,9 @@ jobs:
       - name: Test unified site builder
         run: python -m unittest discover -s tool -p 'test_build_site.py'
 
+      - name: Test required API documentation gate
+        run: python -m unittest discover -s tool -p 'test_build_api_docs.py'
+
       - name: Build unified bilingual site (strict parity, links, images & AI docs)
         run: |
           python tool/build_site.py --strict --out site
@@ -69,8 +76,8 @@ jobs:
           test -s site/sitemap.xml
           test -s site/robots.txt
 
-      # The Flutter SDK bundles Dart, so one setup documents every package; the
-      # Flutter-dependent ones need `flutter pub get` rather than `dart pub get`.
+      # Use the older SDK for compatible packages and Showcase, then switch to
+      # the SDK required by Gameplay and Studio. Both groups are mandatory.
       # Pinned: dartdoc 9.0.6 (bundled with Flutter 3.47.x) crashes with a RangeError in
       # DocumentationComment._stripDocImports on zarvan_flutter. 3.38.9 documents it cleanly.
       - uses: subosito/flutter-action@v2
@@ -94,26 +101,23 @@ jobs:
           mkdir -p ../../site/showcase/app
           cp -r ../../showcase_web/build/web/. ../../site/showcase/app/
 
-      - name: Build rendering API docs
+      - name: Generate API docs (legacy-compatible SDK)
         run: |
-          cd packages/zarvan_rendering
-          flutter pub get
-          dart doc .
-          test -s doc/api/index.html
-          grep -R -l --include='*.html' 'StaticTileMapCache' doc/api
-          mkdir -p ../../site/api/zarvan_rendering
-          cp -r doc/api/. ../../site/api/zarvan_rendering/
+          python tool/build_api_docs.py zarvan_core zarvan_physics zarvan_rendering zarvan_flutter zarvan_tools zarvan_ads zarvan_analytics
+          grep -R -l --include='*.html' 'StaticTileMapCache' site/api/zarvan_rendering
 
-      - name: Generate API docs
-        run: |
-          for pkg in zarvan_core zarvan_physics zarvan_flutter zarvan_gameplay zarvan_tools zarvan_studio zarvan_ads zarvan_analytics; do
-            if (cd packages/$pkg && flutter pub get && dart doc . ); then
-              mkdir -p site/api/$pkg
-              cp -r packages/$pkg/doc/api/. site/api/$pkg/
-            else
-              echo "::warning::API docs for $pkg failed to build; skipping them"
-            fi
-          done
+      # Gameplay and Studio require Dart 3.13+ / Flutter 3.47+.
+      # This exact SDK was used by the successful Studio CI build.
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.50.3
+
+      - name: Generate API docs (modern SDK)
+        run: python tool/build_api_docs.py zarvan_gameplay zarvan_studio
+
+      - name: Require all nine API documentation indexes
+        run: python tool/build_api_docs.py --verify
 
       - uses: actions/upload-pages-artifact@v5
         with:

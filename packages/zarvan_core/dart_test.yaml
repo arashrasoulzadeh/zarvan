@@ -1,0 +1,3 @@
+# Regression tests are ordinary tests, not excluded by default.
+tags:
+  regression: {}

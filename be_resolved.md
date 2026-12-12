@@ -57,6 +57,10 @@ Other five package workflows did not run at this head in the inspected run list.
   - **Evidence / impact:** Studio macOS run 48956188899, job 150574638269: Xcode warns Run Script phase in target Flutter Assemble runs every build because no outputs are specified.
   - **Acceptance / reproduction:** Inspect the generated Xcode input/output lists and tripwire. Measure two successive builds, then verify correct incremental rebuild and no stale assets after a source change. If the phase intentionally runs always, document that choice instead of disabling it blindly.
 
+### Resolution progress
+
+The six CI fixes are implemented in the follow-up change: separate SDK groups with a required nine-package documentation gate; real WebP encoder installation and missing-encoder subprocess coverage; a registered regression tag; and an explicitly always-run Flutter Assemble phase with an Xcode warning regression check. The four Python API-gate regression tests passed locally using isolated fixtures and injected failures. Full remote CI results and the Pages deployment must be verified before closing the corresponding items.
+
 
 ## Dartdoc warnings (confirmed in docs job 150574638353)
 

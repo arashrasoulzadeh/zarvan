@@ -58,8 +58,15 @@ jobs:
       - run: dart pub get
         working-directory: packages/zarvan_tools
       - run: flutter config --enable-macos-desktop
-      - run: dart run bin/zarvan.dart build-flutter macos --project-dir ../zarvan_studio --debug
+      - name: Build Studio for macOS without the ambiguous Assemble phase warning
         working-directory: packages/zarvan_tools
+        shell: bash
+        run: |
+          dart run bin/zarvan.dart build-flutter macos --project-dir ../zarvan_studio --debug 2>&1 | tee "$RUNNER_TEMP/studio-macos.log"
+          if grep -F "will be run during every build because it does not specify any outputs" "$RUNNER_TEMP/studio-macos.log" | grep -F "in target 'Flutter Assemble'"; then
+            echo "::error::Flutter Assemble must explicitly delegate incremental work to Flutter."
+            exit 1
+          fi
       # Packing step only (stand-in .app): catches diskutil/hdiutil regressions
       # without needing a release build or signing.
       - run: bash tool/verify_dmg_pack.sh

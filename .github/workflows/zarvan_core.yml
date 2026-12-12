@@ -24,7 +24,13 @@ jobs:
       - uses: dart-lang/setup-dart@v1
       - run: dart pub get
       - run: dart analyze --fatal-infos
-      - run: dart test
+      - name: Run Core tests without undeclared tag warnings
+        shell: bash
+        run: |
+          dart test 2>&1 | tee "$RUNNER_TEMP/core-tests.log"
+          if grep -F "A tag was used that wasn't specified in dart_test.yaml" "$RUNNER_TEMP/core-tests.log"; then
+            exit 1
+          fi
       - name: dart doc has no warnings
         run: |
           dart doc --dry-run 2>&1 | tee doc.log

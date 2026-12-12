@@ -54,6 +54,28 @@ void main() {
     expect(File(output).readAsBytesSync(), [1, 2, 3]);
   });
 
+  if (!Platform.isWindows) {
+    test('a missing cwebp executable copies the original in a subprocess', () {
+      final original = img.encodePng(img.Image(width: 2, height: 1));
+      final input = write('missing-encoder.png', original);
+      final output = '${dir.path}/missing-encoder.out';
+      final packageConfig = File('.dart_tool/package_config.json').absolute.path;
+      final entrypoint = File('bin/zarvan_tools.dart').absolute.path;
+      final result = Process.runSync(
+        Platform.resolvedExecutable,
+        [
+          '--packages=$packageConfig',
+          entrypoint,
+          '--input=$input',
+          '--output=$output',
+        ],
+        environment: {'PATH': dir.path},
+      );
+      expect(result.exitCode, 0, reason: '${result.stdout}\n${result.stderr}');
+      expect(File(output).readAsBytesSync(), original);
+    });
+  }
+
   test('non-png files (json manifests, jpgs) are copied untouched', () {
     final input = write('a.json', [123, 125]);
     final output = '${dir.path}/o.json';
@@ -87,7 +109,21 @@ void main() {
       ..setPixelRgba(0, 0, 10, 20, 30, 255)
       ..setPixelRgba(1, 0, 99, 99, 99, 0);
 
-    final hasCwebp = Process.runSync('which', ['cwebp']).exitCode == 0;
+    bool encoderAvailable() {
+      try {
+        return Process.runSync('cwebp', ['-version']).exitCode == 0;
+      } on ProcessException {
+        return false;
+      }
+    }
+
+    final hasCwebp = encoderAvailable();
+    final requireCwebp = Platform.environment['ZARVAN_REQUIRE_CWEBP'] == '1';
+    if (requireCwebp) {
+      test('CI requires the real WebP encoder', () {
+        expect(hasCwebp, isTrue, reason: 'Install the webp package in CI.');
+      });
+    }
 
     test(
       'a real cwebp round-trip verifies, hidden colour of transparent pixels aside',
@@ -101,7 +137,7 @@ void main() {
           isTrue,
         );
       },
-      skip: hasCwebp ? false : 'cwebp not installed',
+      skip: hasCwebp || requireCwebp ? false : 'cwebp not installed',
     );
 
     test(
@@ -118,7 +154,7 @@ void main() {
         final out = '${dir.path}/w.webp';
         expect(transformImage(path, out), isTrue);
       },
-      skip: hasCwebp ? false : 'cwebp not installed',
+      skip: hasCwebp || requireCwebp ? false : 'cwebp not installed',
     );
 
     test('detects a changed visible pixel and a size mismatch', () {

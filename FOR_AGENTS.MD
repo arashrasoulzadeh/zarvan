@@ -30,7 +30,7 @@ Use this page to find the authoritative docs, packages, systems, and source area
 - [ARCHITECTURE.md](ARCHITECTURE.md) — package responsibilities and runtime flow.
 - [TODO.md](TODO.md), [REMAINING.md](REMAINING.md), [CHANGELOG.md](CHANGELOG.md) — plans and completed work.
 - [tool/site_nav.yaml](tool/site_nav.yaml) — unified bilingual website navigation manifest (100% EN + FA parity).
-- `tool/` — repository maintenance, validation scripts, and the unified AI-native website builder (`tool/build_site.py`, `tool/site_assets/`, `tool/install_hooks.sh`).
+- `tool/` — repository maintenance, validation scripts, and the unified AI-native website builder (`tool/build_site.py`, `tool/build_api_docs.py`, `tool/site_assets/`, `tool/install_hooks.sh`).
 - `.githooks/` — versioned Git hooks (including `pre-push` bilingual website & style check).
 
 ### Packages and source roots

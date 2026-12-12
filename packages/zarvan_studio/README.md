@@ -34,3 +34,12 @@ settings page; ad delivery remains in [`zarvan_ads`](../zarvan_ads/README.md).
 
 Desktop release scripts bundle the compiled ZARVAN CLI and its templates so the
 standalone Create Project wizard works without a separate global CLI install.
+
+### macOS build phase
+
+The Xcode `Flutter Assemble` shell phase intentionally runs on every native
+build: Flutter owns the incremental dependency graph, and its generated input
+and output file lists and tripwire are retained. The Xcode phase explicitly
+sets `alwaysOutOfDate` rather than relying on an empty generated output list
+(which causes an ambiguous Xcode warning). This does not disable Flutter's
+incremental compilation or promise that the native build phase will be skipped.

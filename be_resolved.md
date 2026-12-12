@@ -64,64 +64,64 @@ The six CI fixes are implemented in the follow-up change: separate SDK groups wi
 
 ## Dartdoc warnings (confirmed in docs job 150574638353)
 
-Resolution in progress: corrected the 30 original diagnostics plus the 15 newly exposed Gameplay/Studio diagnostics from docs job 150599300015, updated contributor validation commands, and added a shared zero-warning gate with mocked and real-Dartdoc regression checks. DOC-013 is verified: the [Docs job](https://github.com/arashrasoulzadeh/zarvan/actions/runs/48965497049/job/150604219109) installed `tool/site_requirements.txt`, passed the site-builder and API-gate unit tests, and successfully ran `python tool/build_site.py --strict --check` and the strict site build. The remaining items stay open pending the actual Dartdoc results.
+Resolution complete: corrected the 30 original diagnostics plus the 15 newly exposed Gameplay/Studio diagnostics from docs job 150599300015, updated contributor validation commands, and added a shared zero-warning gate with mocked and real-Dartdoc regression checks. DOC-013 is verified: the [Docs job](https://github.com/arashrasoulzadeh/zarvan/actions/runs/48965497049/job/150604219109) installed `tool/site_requirements.txt`, passed the site-builder and API-gate unit tests, and successfully ran `python tool/build_site.py --strict --check` and the strict site build. DOC-001 through DOC-012 are verified by [Docs build job 150604219109](https://github.com/arashrasoulzadeh/zarvan/actions/runs/48965497049/job/150604219109) on implementation commit `bb340feab5a40e8d378ef03305ed80201b1b7bb3`: all nine actual package builds independently reported 0 warnings and 0 errors, including the 45 previously reported diagnostics. Six API-gate unit tests passed. The isolated real-Dartdoc negative fixture emitted the intentionally unresolved `DefinitelyMissingDocSymbol` warning and was rejected; the clean fixture passed. The nine-index gate and artifact upload passed, and [Pages deploy job 150605491476](https://github.com/arashrasoulzadeh/zarvan/actions/runs/48965497049/job/150605491476) reported successful deployment of that implementation commit. All 13 DOC items are closed. At closure, the other six triggered package workflows (Core, Physics, Rendering, Flutter, Tools, Gameplay) passed; the separate Studio test/build workflow had not yet completed. No runtime behavior or unrelated BLD/TST items were changed.
 
-- [ ] **DOC-001 — Resolve ParticleForces Position reference** (Low; CI log)
+- [x] **DOC-001 — Resolve ParticleForces Position reference** (Low; CI log)
   - **Files / locations:** packages/zarvan_rendering/lib/src/rendering/particle_forces.dart:5
   - **Evidence / impact:** Unresolved [Position].
   - **Acceptance / reproduction:** Run dart doc . in Rendering; ensure the type resolves or is correctly formatted as literal text.
 
-- [ ] **DOC-002 — Resolve EngineView.onWorldDrag parameter references** (Low; CI log)
+- [x] **DOC-002 — Resolve EngineView.onWorldDrag parameter references** (Low; CI log)
   - **Files / locations:** packages/zarvan_rendering/lib/src/rendering/engine_view.dart:132
   - **Evidence / impact:** Unresolved [worldStart] and [worldDelta].
   - **Acceptance / reproduction:** Render the callback documentation with accurate parameter names and no unresolved-link warnings.
 
-- [ ] **DOC-003 — Resolve physics library documentation links** (Low; CI log)
+- [x] **DOC-003 — Resolve physics library documentation links** (Low; CI log)
   - **Files / locations:** packages/zarvan_physics/lib/zarvan_physics.dart:1
   - **Evidence / impact:** Unresolved [Position], [Velocity], [Collider], [TileMap].
   - **Acceptance / reproduction:** Run dart doc . in Physics; all four references must resolve or be intentionally rendered as literal names.
 
-- [ ] **DOC-004 — Correct progress range documentation** (Low; CI log)
+- [x] **DOC-004 — Correct progress range documentation** (Low; CI log)
   - **Files / locations:** packages/zarvan_flutter/lib/src/logic/loading_pipeline.dart:322
   - **Evidence / impact:** Unresolved [0, 1] on GameLoadingStepProgress; this is a range, not a symbol.
   - **Acceptance / reproduction:** Verify generated API text expresses the range accurately and emits no warning.
 
-- [ ] **DOC-005 — Correct VirtualButton action reference** (Low; CI log)
+- [x] **DOC-005 — Correct VirtualButton action reference** (Low; CI log)
   - **Files / locations:** packages/zarvan_flutter/lib/src/input/on_screen_controls.dart:302
   - **Evidence / impact:** Unresolved [spec.action] on VirtualButton.
   - **Acceptance / reproduction:** Check the public API name and regenerate the docs with no warning.
 
-- [ ] **DOC-006 — Correct SpawnedMenuButton parameter documentation** (Low; CI log)
+- [x] **DOC-006 — Correct SpawnedMenuButton parameter documentation** (Low; CI log)
   - **Files / locations:** packages/zarvan_flutter/lib/src/ui/menu_button_atlas.dart:123
   - **Evidence / impact:** Nine unresolved references: atlasId, region, width, height, scaleX, scaleY, label, labelColorArgb, labelFontSize; also actionId (ten references total).
   - **Acceptance / reproduction:** Inspect the constructor/member names; ensure the generated docs describe each parameter and no longer warn.
 
-- [ ] **DOC-007 — Correct haptic pattern tuple documentation** (Low; CI log)
+- [x] **DOC-007 — Correct haptic pattern tuple documentation** (Low; CI log)
   - **Files / locations:** packages/zarvan_flutter/lib/src/input/gamepad_controller.dart:153,205; packages/zarvan_flutter/lib/src/input/gamepad_vibration_haptics.dart:49
   - **Evidence / impact:** [Duration, Intensity] is unresolved on GamepadHaptics.playPattern and inherited implementations (three warnings).
   - **Acceptance / reproduction:** Use accurate tuple/type documentation and confirm all three warnings disappear.
 
-- [ ] **DOC-008 — Correct loading monitor error link** (Low; CI log)
+- [x] **DOC-008 — Correct loading monitor error link** (Low; CI log)
   - **Files / locations:** packages/zarvan_flutter/lib/src/logic/game.dart:179
   - **Evidence / impact:** Unresolved [loadingMonitor.error] on Game.buildLoadingErrorScreen.
   - **Acceptance / reproduction:** Check the actual member and regenerate without a warning.
 
-- [ ] **DOC-009 — Correct DialogueBoxScene links** (Low; CI log)
+- [x] **DOC-009 — Correct DialogueBoxScene links** (Low; CI log)
   - **Files / locations:** packages/zarvan_flutter/lib/src/ui/dialogue_box_scene.dart:14,46
   - **Evidence / impact:** Unresolved [runner.stringTable] and [runner.advance].
   - **Acceptance / reproduction:** Verify the public API docs describe both members correctly without unresolved links.
 
-- [ ] **DOC-010 — Correct RPC identifier reference** (Low; CI log)
+- [x] **DOC-010 — Correct RPC identifier reference** (Low; CI log)
   - **Files / locations:** packages/zarvan_tools/lib/src/api/mcp/rpc.dart:35
   - **Evidence / impact:** Unresolved [id] in handleRpc.
   - **Acceptance / reproduction:** Regenerate Tools dartdoc and verify no warning for this identifier.
 
-- [ ] **DOC-011 — Correct PipelineStepHandler context reference** (Low; CI log)
+- [x] **DOC-011 — Correct PipelineStepHandler context reference** (Low; CI log)
   - **Files / locations:** packages/zarvan_tools/lib/src/build/pipeline_runner.dart:22; packages/zarvan_tools/lib/src/cli/asset_pipeline_steps.dart:17,47,81
   - **Evidence / impact:** Unresolved [context.step] on base handler and three inherited implementations.
   - **Acceptance / reproduction:** Fix the source comment rather than duplicating changes to inherited docs; verify all four warnings are gone.
 
-- [ ] **DOC-012 — Enforce zero dartdoc warnings consistently** (Medium; Static + CI log)
+- [x] **DOC-012 — Enforce zero dartdoc warnings consistently** (Medium; Static + CI log)
   - **Files / locations:** .github/workflows/docs.yml:97-116; .github/workflows/zarvan_core.yml:28-31
   - **Evidence / impact:** Only Core has an explicit no-warning gate; rendering, physics, Flutter, and Tools docs emitted 3, 4, 18, and 5 unresolved-reference warnings respectively and still passed.
   - **Acceptance / reproduction:** Run the warning gate for each package using the appropriate SDK; inject a deliberately unresolved reference and assert the relevant check fails. Preserve actual dartdoc exit status and log output.

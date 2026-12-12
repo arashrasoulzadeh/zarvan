@@ -37,7 +37,7 @@ Other five package workflows did not run at this head in the inspected run list.
   - **Evidence / impact:** Same docs job: 'Because zarvan_studio requires SDK version ^3.13.0, version solving failed.' Studio API pages are skipped on a green workflow.
   - **Acceptance / reproduction:** Run Studio doc generation on its compatible SDK and verify site/api/zarvan_studio/index.html. Add a regression assertion that all nine package API indexes exist before upload.
 
-- [ ] **CI-003 — Do not silently publish an incomplete API reference** (High; Static + CI log)
+- [x] **CI-003 — Do not silently publish an incomplete API reference** (High; Static + CI log)
   - **Files / locations:** .github/workflows/docs.yml:107-116,118-120
   - **Evidence / impact:** The per-package loop converts any failed pub get or dart doc into an annotation and exits successfully. CI-001 and CI-002 demonstrate a real incomplete deployment.
   - **Acceptance / reproduction:** Introduce explicit required API build results; inject a failing package command and assert the build job fails or deployment is blocked. Check all expected index files and report any intentional exclusions explicitly.
@@ -59,7 +59,7 @@ Other five package workflows did not run at this head in the inspected run list.
 
 ### Resolution progress
 
-The six CI fixes are implemented in the follow-up change: separate SDK groups with a required nine-package documentation gate; real WebP encoder installation and missing-encoder subprocess coverage; a registered regression tag; and an explicitly always-run Flutter Assemble phase with an Xcode warning regression check. The four Python API-gate regression tests passed locally using isolated fixtures and injected failures. Full remote CI results and the Pages deployment must be verified before closing the corresponding items.
+The six CI fixes are implemented in the follow-up change: separate SDK groups with a required nine-package documentation gate; real WebP encoder installation and missing-encoder subprocess coverage; a registered regression tag; and an explicitly always-run Flutter Assemble phase with an Xcode warning regression check. The four Python API-gate regression tests passed locally using isolated fixtures and injected failures. CI-003 is verified: the [Docs workflow](https://github.com/arashrasoulzadeh/zarvan/actions/runs/48963936946/job/150599300015) completed the required API gate regression-test step successfully on commit `15592a4c3d5648a481313ba36592f1ae08d7f91f`. The tested failure paths return nonzero, and the workflow requires the nine-package verification step before artifact upload; deployment depends on the successful build job. CI-001, CI-002, CI-004, CI-005, and CI-006 remain open until the corresponding full remote results are available; successful live publication is separately required for CI-001 and CI-002.
 
 
 ## Dartdoc warnings (confirmed in docs job 150574638353)

@@ -1,0 +1,10 @@
+{
+  "name": "zarvan-repository-tooling",
+  "private": true,
+  "scripts": {
+    "test": "node --test tool/test_site_scripts.cjs"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.56.1"
+  }
+}

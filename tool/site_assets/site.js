@@ -166,43 +166,90 @@
   var openSearch = document.getElementById("zv-search-open");
   var input = document.getElementById("zv-search-input");
   var resultsEl = document.getElementById("zv-search-results");
-  var indexData = null, selIdx = 0;
-
+  var indexData = null, selIdx = 0, pendingIndex = null, searchFailed = false;
+  function showStatus(message) {
+    if (!resultsEl) return;
+    resultsEl.replaceChildren();
+    var node = document.createElement("div");
+    node.className = "zv-search-empty";
+    node.setAttribute("role", "status");
+    node.textContent = message;
+    resultsEl.appendChild(node);
+  }
+  function safeUrl(value) {
+    if (typeof value !== "string" || /[\u0000-\u0020\\]/.test(value)) return null;
+    try {
+      var base = new URL(siteBase, window.location.href);
+      var target = new URL(value, base);
+      return /^https?:$/.test(target.protocol) && target.origin === base.origin &&
+        target.pathname.startsWith(base.pathname) ? target.href : null;
+    } catch (e) { return null; }
+  }
   function loadIndex() {
     if (indexData) return Promise.resolve(indexData);
-    return fetch(siteBase + "search-index.json")
-      .then(function (r) { return r.json(); })
-      .then(function (d) { indexData = d; return d; })
-      .catch(function () { return []; });
+    if (pendingIndex) return pendingIndex;
+    searchFailed = false;
+    pendingIndex = fetch(siteBase + "search-index.json")
+      .then(function (r) {
+        if (!r.ok) throw new Error("Search HTTP " + r.status);
+        return r.json();
+      })
+      .then(function (data) {
+        if (!Array.isArray(data)) throw new Error("Invalid search index");
+        indexData = data.filter(function (item) {
+          return item && typeof item.title === "string" && typeof item.section === "string" &&
+            typeof item.text === "string" && typeof item.lang === "string" && safeUrl(item.url);
+        });
+        return indexData;
+      })
+      .catch(function () { searchFailed = true; return null; })
+      .finally(function () { pendingIndex = null; });
+    return pendingIndex;
   }
-
   function renderResults(q) {
-    if (!indexData) return;
-    var query = (q || "").trim().toLowerCase();
-    var pool = indexData.filter(function (item) { return item.lang === lang; });
-    var hits = !query
-      ? pool.slice(0, 8)
-      : pool.filter(function (item) {
-          return (item.title + " " + item.section + " " + item.text).toLowerCase().indexOf(query) !== -1;
-        }).slice(0, 14);
-    selIdx = 0;
-    if (!hits.length) {
-      resultsEl.innerHTML = '<div class="zv-search-empty">' + (lang === "fa" ? "نتیجه‌ای یافت نشد." : "No matching pages found.") + "</div>";
+    if (!resultsEl) return;
+    if (searchFailed) {
+      showStatus(lang === "fa" ? "بارگیری جستجو ناموفق بود. دوباره تلاش کنید." : "Search could not load. Reopen search to retry.");
       return;
     }
-    resultsEl.innerHTML = hits.map(function (h, i) {
-      return '<a class="zv-search-item' + (i === 0 ? " is-sel" : "") + '" href="' + siteBase + h.url + '">' +
-        "<small>" + h.section + "</small><strong>" + h.title + "</strong>" +
-        (h.desc ? "<p>" + h.desc + "</p>" : "") + "</a>";
-    }).join("");
+    if (!indexData) {
+      showStatus(lang === "fa" ? "در حال بارگیری…" : "Loading search…");
+      return;
+    }
+    var query = (q || "").trim().toLowerCase();
+    var pool = indexData.filter(function (item) { return item.lang === lang; });
+    var hits = !query ? pool.slice(0, 8) : pool.filter(function (item) {
+      return (item.title + " " + item.section + " " + item.text).toLowerCase().indexOf(query) !== -1;
+    }).slice(0, 14);
+    selIdx = 0;
+    if (!hits.length) {
+      showStatus(lang === "fa" ? "نتیجه‌ای یافت نشد." : "No matching pages found.");
+      return;
+    }
+    resultsEl.replaceChildren();
+    hits.forEach(function (hit, i) {
+      var link = document.createElement("a");
+      link.className = "zv-search-item" + (i === 0 ? " is-sel" : "");
+      link.href = safeUrl(hit.url);
+      function add(tag, value) {
+        var node = document.createElement(tag);
+        node.textContent = value;
+        link.appendChild(node);
+      }
+      add("small", hit.section);
+      add("strong", hit.title);
+      if (typeof hit.desc === "string" && hit.desc) add("p", hit.desc);
+      resultsEl.appendChild(link);
+    });
   }
-
   function toggleModal(open) {
-    if (!modal) return;
+    if (!modal || !input || !resultsEl) return;
     modal.classList.toggle("is-open", open);
     if (open) {
+      searchFailed = false;
+      renderResults(input.value);
       loadIndex().then(function () { renderResults(input.value); });
-      setTimeout(function () { input && input.focus(); }, 30);
+      setTimeout(function () { input.focus(); }, 30);
     }
   }
 
@@ -210,7 +257,7 @@
   if (modal) {
     modal.addEventListener("click", function (e) { if (e.target === modal) toggleModal(false); });
   }
-  if (input) {
+  if (input && resultsEl) {
     input.addEventListener("input", function () { renderResults(input.value); });
     input.addEventListener("keydown", function (e) {
       var items = [].slice.call(resultsEl.querySelectorAll(".zv-search-item"));
@@ -225,8 +272,8 @@
   document.addEventListener("keydown", function (e) {
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
       e.preventDefault();
-      toggleModal(!modal.classList.contains("is-open"));
-    } else if (e.key === "/" && !/INPUT|TEXTAREA/.test(document.activeElement.tagName)) {
+      if (modal) toggleModal(!modal.classList.contains("is-open"));
+    } else if (e.key === "/" && !/INPUT|TEXTAREA/.test(((document.activeElement || {}).tagName || ""))) {
       e.preventDefault();
       toggleModal(true);
     } else if (e.key === "Escape" && modal && modal.classList.contains("is-open")) {

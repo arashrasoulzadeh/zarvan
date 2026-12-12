@@ -93,7 +93,7 @@ class PackagingTest(unittest.TestCase):
         (app / 'zarvan_studio.exe').write_text('fixture')
         restricted = self.root / 'restricted'
         restricted.mkdir()
-        for name in ('bash', 'dirname', 'sed', 'head', 'cut', 'mkdir', 'rm', 'awk', 'cat', 'sha256sum', 'shasum', 'tar'):
+        for name in ('bash', 'dirname', 'sed', 'head', 'cut', 'mkdir', 'rm', 'awk', 'cat', 'sha256sum', 'shasum', 'tar', 'basename', 'gzip'):
             source = shutil.which(name)
             if source:
                 (restricted / name).symlink_to(source)

@@ -34,6 +34,30 @@ void main() {
     expect(c.loops, 0);
   });
 
+  test('multiple calls, split braces, block comments and non-unit loops', () {
+    final c = analyzeShader('''
+void main() {
+  /* sin(x); texture(p); */
+  for (int i = 0; i < 5; i += 2)
+  {
+    texture(a, b); texture2D(a, b);
+    for (int j = 0; j < 1; j++) { sin(x); }
+    for (int k = 0; k < 0; k++) { cos(x); }
+  }
+  sqrt(x);
+}
+''');
+    expect(c.textureReads, 2);
+    expect(c.weightedTextureReads, 6);
+    expect(c.weightedTranscendentals, 4);
+    expect(c.maxLoopDepth, 2);
+    expect(c.unsupportedLoops, 0);
+  });
+
+  test('dynamic loops are flagged rather than silently treated as known', () {
+    expect(analyzeShader('for (int i = 0; i < n; i++) { sin(x); }').unsupportedLoops, 1);
+  });
+
   test('every shipped shader can be analysed', () {
     final files = Directory(
       '../zarvan_rendering/shaders',

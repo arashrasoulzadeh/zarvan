@@ -22,26 +22,25 @@ Studio work at a project level.
 
 ### Performance roadmap (from P0 baseline)
 
-See [P0 Performance Baseline & Optimization Roadmap](docs/performance-baseline.md)
-and the machine-readable baselines under `docs/data/p0_baseline_*.json`.
+See [P0/P1 Performance Baseline & Optimization Roadmap](docs/performance-baseline.md)
+and the machine-readable baselines under `docs/data/p0_baseline_*.json` and
+`docs/data/p1_baseline_*.json`.
 
-- [ ] **P1-1 (Critical)**: Fix `CollisionSystem` mixed-radius cell-size blowup
-  (separate large-collider tier or capped cell size; 42.4 ms → <4 ms AOT for
-  `1x r=200 + 2000x r=4`).
-- [ ] **P1-2 (Critical)**: Replace `PathfindingJob`'s $O(V^2)$ linear frontier
-  scan with a deterministic binary min-heap (31.1 ms → <1.5 ms AOT on 128×128).
-- [ ] **P1-3 (High)**: Remove dead/broken `ArchetypeManager` `refreshEntity`
-  overhead and reduce $O(C \times R)$ `World.destroy` cost (2.05× speedup on
-  10k entity churn).
-- [ ] **P1-4 (High)**: Replace `WorldSnapshot` double `jsonDecode(jsonEncode)`
+- [x] **P1-1 (Critical)**: Fix `CollisionSystem` mixed-radius cell-size blowup
+  (two-tier broad-phase: 42.43 ms → 1.64 ms AOT / 44.46 ms → 1.87 ms Android SM-S731B).
+- [x] **P1-2 (Critical)**: Replace `PathfindingJob`'s $O(V^2)$ linear frontier
+  scan with a deterministic binary min-heap + typed arrays (31.10 ms → 1.64 ms AOT / 29.02 ms → 1.68 ms Android).
+- [x] **P1-3 (High)**: Make `ArchetypeManager` truly lazy and skip empty stores
+  in `World.destroy` / `serializeEntity` (24.37 ms → 3.51 ms AOT / 30.24 ms → 3.70 ms Android at 10k).
+- [x] **P1-4 (High)**: Replace `WorldSnapshot` double `jsonDecode(jsonEncode)`
   round-trips and key-sorted stringification with direct structural deep copy
-  and equality (19.4 ms / 28.8 ms → <6 ms at 5,000 entities AOT).
-- [ ] **P1-5 (High)**: Eliminate duplicate `_collectLightRenderInfo` pass per
-  frame in `EngineView`, dispose `_combinedTextureCache` and `Picture`, and
-  resolve Windows multi-return shader warnings in `orb.frag`,
+  and equality (28.76 ms → 4.30 ms AOT / 27.46 ms → 3.83 ms Android restore at 5k).
+- [x] **P1-5 (High)**: Reuse collected lights across `paint()` and `_drawLighting()`
+  in `EngineView` (-43% mobile UI shadow cost), dispose `_combinedTextureCache` and
+  `Picture`, and resolve Windows multi-return shader warnings in `orb.frag`,
   `normal_mapping.frag`, `normal_mapping_combined.frag`, and `post_fx.frag`.
-- [ ] **P1-6 (High)**: Back `WorldView` queries with `WorldQuery` iterators
-  instead of `sync*` generators (9.5× speedup in AOT).
+- [x] **P1-6 (High)**: Back `WorldView` queries with direct zero-`sync*` iterators
+  (0.363 ms → 0.009 ms AOT at 10k, 40.3× faster).
 - [ ] **P2**: Optimize `SpatialHash` active-bucket iteration and `CollisionSystem`
   inner-loop lookups; add dirty-entity delta JSON export (`toDeltaJson`); pool
   `_SpriteBatch` typed buffers; switch `JobSystem` to persistent `ReceivePort`

@@ -97,8 +97,7 @@ void main() {
   // the normal map has no data - just output diffuse
   if (normal.x == 0.0 && normal.y == 0.0 && normal.z == 1.0) {
     fragColor = diffuse;
-    return;
-  }
+  } else {
   
   // Transform normal by sprite rotation if needed
   // For 2D, rotation is in the XY plane (around Z axis)
@@ -167,4 +166,5 @@ void main() {
   // Clamp and output
   finalColor = clamp(finalColor, 0.0, 1.0);
   fragColor = vec4(finalColor, diffuse.a);
+  }
 }

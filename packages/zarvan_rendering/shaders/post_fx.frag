@@ -32,16 +32,18 @@ void main() {
   vec2 uv = frag / uSize;
 
   // CRT barrel distortion
+  bool outOfBounds = false;
   float curve = uB.z;
   if (curve > 0.0) {
     vec2 c = uv * 2.0 - 1.0;
     c *= 1.0 + curve * dot(c, c) * 0.25;
     uv = c * 0.5 + 0.5;
-    if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {
-      fragColor = vec4(0.0, 0.0, 0.0, 1.0);
-      return;
-    }
+    outOfBounds = uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0;
   }
+
+  if (outOfBounds) {
+    fragColor = vec4(0.0, 0.0, 0.0, 1.0);
+  } else {
 
   // pixelate
   if (uB.x > 0.0) {
@@ -102,4 +104,5 @@ void main() {
   }
 
   fragColor = vec4(col, 1.0);
+  }
 }

@@ -1,5 +1,3 @@
-import 'dart:convert';
-
 import '../ecs/entity.dart';
 import '../ecs/world.dart';
 
@@ -71,19 +69,64 @@ class WorldSnapshot {
           ),
       }, randomState: (json['random'] as num?)?.toInt());
 
-  static Map<String, dynamic> _copy(Map<String, dynamic> m) =>
-      (jsonDecode(jsonEncode(m)) as Map).cast<String, dynamic>();
-
-  static bool _same(Map<String, dynamic> a, Map<String, dynamic> b) =>
-      jsonEncode(_sorted(a)) == jsonEncode(_sorted(b));
-
-  static Object? _sorted(Object? v) {
-    if (v is Map) {
-      final keys = v.keys.map((k) => '$k').toList()..sort();
-      return {for (final k in keys) k: _sorted(v[k])};
+  static Map<String, dynamic> _copy(Map<String, dynamic> m) {
+    final out = <String, dynamic>{};
+    for (final entry in m.entries) {
+      out[entry.key] = _copyValue(entry.value);
     }
-    if (v is List) return v.map(_sorted).toList();
+    return out;
+  }
+
+  static Object? _copyValue(Object? v) {
+    if (v == null || v is num || v is String || v is bool) return v;
+    if (v is Map) {
+      final out = <String, dynamic>{};
+      for (final entry in v.entries) {
+        out['${entry.key}'] = _copyValue(entry.value);
+      }
+      return out;
+    }
+    if (v is List) {
+      return [for (var i = 0; i < v.length; i++) _copyValue(v[i])];
+    }
     return v;
+  }
+
+  static bool _same(Map<String, dynamic> a, Map<String, dynamic> b) {
+    if (identical(a, b)) return true;
+    if (a.length != b.length) return false;
+    for (final entry in a.entries) {
+      final key = entry.key;
+      if (!b.containsKey(key)) return false;
+      if (!_sameValue(entry.value, b[key])) return false;
+    }
+    return true;
+  }
+
+  static bool _sameValue(Object? a, Object? b) {
+    if (identical(a, b)) return true;
+    if (a is Map && b is Map) {
+      if (a.length != b.length) return false;
+      for (final entry in a.entries) {
+        final key = entry.key;
+        if (!b.containsKey(key)) return false;
+        if (!_sameValue(entry.value, b[key])) return false;
+      }
+      return true;
+    }
+    if (a is List && b is List) {
+      if (a.length != b.length) return false;
+      for (var i = 0; i < a.length; i++) {
+        if (!_sameValue(a[i], b[i])) return false;
+      }
+      return true;
+    }
+    if (a is num && b is num) {
+      // Match JSON equality where int 0 and double 0.0 serialize identically
+      // only when numerically equal (and keep NaN != NaN consistent).
+      return a == b;
+    }
+    return a == b;
   }
 }
 

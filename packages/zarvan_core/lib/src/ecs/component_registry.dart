@@ -115,8 +115,10 @@ class ComponentRegistration<T> {
   }
 
   void removeEntity(EntityId entity) {
-    if (_store.has(entity)) {
-      _archetypeManager?.onComponentRemoved(entity, T);
+    if (_store.length == 0) return;
+    final mgr = _archetypeManager;
+    if (mgr != null && _store.has(entity)) {
+      mgr.onComponentRemoved(entity, T);
     }
     _store.remove(entity);
   }
@@ -128,7 +130,9 @@ class ComponentRegistry {
 
   final Map<Type, ComponentRegistration> _byType = {};
   final Map<String, ComponentRegistration> _byName = {};
-  late final ArchetypeManager _archetypeManager = ArchetypeManager(this);
+  final List<ComponentRegistration> _allList = [];
+  final Set<EntityId> _pendingArchetypeEntities = {};
+  ArchetypeManager? _archetypeManager;
 
   /// [schema] is optional so existing registrations keep working, but the
   /// studio's inspector and validator can only see components that declare
@@ -145,11 +149,16 @@ class ComponentRegistry {
         'registration; entities already holding the old one keep data in the '
         'old store.',
       );
+      _allList.removeWhere((r) => r.type == T || r.name == name);
     }
     final reg = ComponentRegistration<T>(name, toJson, fromJson, schema);
-    reg._setArchetypeManager(_archetypeManager);
+    final mgr = _archetypeManager;
+    if (mgr != null) {
+      reg._setArchetypeManager(mgr);
+    }
     _byType[T] = reg;
     _byName[name] = reg;
+    _allList.add(reg);
   }
 
   /// The schema registered under [name], or null if that component has
@@ -180,12 +189,44 @@ class ComponentRegistry {
 
   ComponentRegistration? getRegistration(Type type) => _byType[type];
 
-  ArchetypeManager get archetypeManager => _archetypeManager;
+  ArchetypeManager get archetypeManager {
+    var mgr = _archetypeManager;
+    if (mgr == null) {
+      mgr = ArchetypeManager(this);
+      _archetypeManager = mgr;
+      for (var i = 0; i < _allList.length; i++) {
+        _allList[i]._setArchetypeManager(mgr);
+      }
+      if (_pendingArchetypeEntities.isNotEmpty) {
+        for (final id in _pendingArchetypeEntities) {
+          mgr.refreshEntity(id);
+        }
+        _pendingArchetypeEntities.clear();
+      }
+    }
+    return mgr;
+  }
+
+  /// Removes [entity] from every non-empty component store in this registry
+  /// and notifies [ArchetypeManager] only if it has been lazily instantiated.
+  void removeEntityFromAll(EntityId entity) {
+    for (var i = 0; i < _allList.length; i++) {
+      final reg = _allList[i];
+      if (reg.store.length == 0) continue;
+      reg.removeEntity(entity);
+    }
+    if (_pendingArchetypeEntities.isNotEmpty) {
+      _pendingArchetypeEntities.remove(entity);
+    }
+    _archetypeManager?.onEntityDestroyed(entity);
+  }
 
   /// Dumps every registered component attached to [entity] as {name: json}.
   Map<String, dynamic> serializeEntity(EntityId entity) {
     final out = <String, dynamic>{};
-    for (final reg in _byType.values) {
+    for (var i = 0; i < _allList.length; i++) {
+      final reg = _allList[i];
+      if (reg.store.length == 0) continue;
       final json = reg.serialize(entity);
       if (json != null) {
         out[reg.name] = json;
@@ -232,6 +273,9 @@ class ComponentRegistry {
       final data = rawValue.cast<String, dynamic>();
       try {
         reg.applyJson(entity, data);
+        if (_archetypeManager == null) {
+          _pendingArchetypeEntities.add(entity);
+        }
       } on ComponentApplyException {
         rethrow;
       } catch (cause) {
@@ -244,5 +288,5 @@ class ComponentRegistry {
     }
   }
 
-  Iterable<ComponentRegistration> get all => _byType.values;
+  Iterable<ComponentRegistration> get all => _allList;
 }

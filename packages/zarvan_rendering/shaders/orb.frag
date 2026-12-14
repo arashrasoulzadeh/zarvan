@@ -48,32 +48,31 @@ void main() {
 
   if (r > 1.0) {
     fragColor = vec4(0.0);
-    return;
+  } else {
+    // Fake sphere normal (z toward the viewer) bends the sample toward the
+    // limb like a glass globe instead of a flat porthole, and slowly spins.
+    float z = sqrt(max(1.0 - r * r, 0.0));
+    vec3 n = vec3(q, z);
+    float ang = uTime * 0.15;
+    float ca = cos(ang), sa = sin(ang);
+    vec2 spin = vec2(n.x * ca - z * sa, n.y);
+    vec2 sampleUv = vec2(0.5) + spin * 0.46;
+
+    vec3 col = uPic.x > 0.5 ? picture(sampleUv) : mix(uRim.rgb, uArm.rgb, 0.5);
+
+    // Sphere shading: darker toward the limb, a fixed specular highlight.
+    col *= mix(0.55, 1.05, z);
+    vec3 lightDir = normalize(vec3(-0.45, -0.55, 0.7));
+    float spec = pow(max(dot(n, lightDir), 0.0), 24.0);
+    col += uCore.rgb * spec * 0.9;
+
+    // Rim glow and a thin bright edge, feathered for anti-aliasing.
+    float rim = smoothstep(0.78, 1.0, r);
+    col = mix(col, uRim.rgb, rim * 0.5);
+    float edgeGlow = smoothstep(0.90, 1.0, r);
+    col += uCore.rgb * edgeGlow * 0.35;
+
+    float alpha = smoothstep(1.0, 0.96, r);
+    fragColor = vec4(col * alpha, alpha);
   }
-
-  // Fake sphere normal (z toward the viewer) bends the sample toward the
-  // limb like a glass globe instead of a flat porthole, and slowly spins.
-  float z = sqrt(max(1.0 - r * r, 0.0));
-  vec3 n = vec3(q, z);
-  float ang = uTime * 0.15;
-  float ca = cos(ang), sa = sin(ang);
-  vec2 spin = vec2(n.x * ca - z * sa, n.y);
-  vec2 sampleUv = vec2(0.5) + spin * 0.46;
-
-  vec3 col = uPic.x > 0.5 ? picture(sampleUv) : mix(uRim.rgb, uArm.rgb, 0.5);
-
-  // Sphere shading: darker toward the limb, a fixed specular highlight.
-  col *= mix(0.55, 1.05, z);
-  vec3 lightDir = normalize(vec3(-0.45, -0.55, 0.7));
-  float spec = pow(max(dot(n, lightDir), 0.0), 24.0);
-  col += uCore.rgb * spec * 0.9;
-
-  // Rim glow and a thin bright edge, feathered for anti-aliasing.
-  float rim = smoothstep(0.78, 1.0, r);
-  col = mix(col, uRim.rgb, rim * 0.5);
-  float edgeGlow = smoothstep(0.90, 1.0, r);
-  col += uCore.rgb * edgeGlow * 0.35;
-
-  float alpha = smoothstep(1.0, 0.96, r);
-  fragColor = vec4(col * alpha, alpha);
 }

@@ -7,7 +7,9 @@ description: "Reproducible P0 benchmark baseline for ZARVAN across ECS, physics,
 
 This report establishes ZARVAN's reproducible P0 performance baseline and prioritizes P1/P2 architectural improvements using measured data rather than assumptions.
 
-- **Machine-readable datasets**: [`docs/data/p0_baseline_aot.json`](data/p0_baseline_aot.json), [`docs/data/p0_baseline_aot.csv`](data/p0_baseline_aot.csv), [`docs/data/p0_baseline_jit.json`](data/p0_baseline_jit.json), [`docs/data/p0_baseline_android_sm_s731b.json`](data/p0_baseline_android_sm_s731b.json)
+- **Machine-readable datasets**:
+  - **P0 (Before)**: [`p0_baseline_aot.json`](data/p0_baseline_aot.json), [`p0_baseline_aot.csv`](data/p0_baseline_aot.csv), [`p0_baseline_jit.json`](data/p0_baseline_jit.json), [`p0_baseline_android_sm_s731b.json`](data/p0_baseline_android_sm_s731b.json)
+  - **P1 (After)**: [`p1_baseline_aot.json`](data/p1_baseline_aot.json), [`p1_baseline_aot.csv`](data/p1_baseline_aot.csv), [`p1_baseline_android_sm_s731b.json`](data/p1_baseline_android_sm_s731b.json)
 - **Unified runner**: `python3 tool/run_benchmarks.py --mode=smoke|full [--aot] [--compare=<baseline.json>]`
 - **CI workflow**: `.github/workflows/benchmarks.yml`
 
@@ -199,7 +201,34 @@ Measured in **Flutter Profile AOT** mode on a physical **Samsung SM-S731B** (Exy
 
 ---
 
-## 4. Prioritized P1 & P2 Optimization Roadmap
+## 4. P1 Verified Before vs. After Results (Shipped)
+
+All 6 P1 bottlenecks (`P1-1` through `P1-6`) have been implemented and verified on both **Apple M1 Pro (Native ARM64 AOT)** and **Samsung SM-S731B (Android 17 Profile AOT + Impeller Vulkan)**:
+
+### Aggregate Before vs. After Improvement
+
+| Platform & Scope | Before (Sum of Medians) | After (Sum of Medians) | Total Improvement | Speedup |
+|---|---:|---:|---:|---:|
+| **Desktop (M1 Pro AOT) — All 106 CPU benchmarks** | 609.804 ms | **211.659 ms** | **-65.3%** | **2.88×** |
+| **Desktop (M1 Pro AOT) — All 32 targeted P1 cases** | 477.265 ms | **85.299 ms** | **-82.1%** | **5.60×** |
+| **Mobile (Android SM-S731B AOT) — All 13 CPU benchmarks** | 201.001 ms | **33.074 ms** | **-83.5%** | **6.08×** |
+| **Mobile (Android SM-S731B AOT) — All 9 targeted P1 cases** | 195.704 ms | **27.629 ms** | **-85.9%** | **7.08×** |
+| **Mobile (Android SM-S731B) — All 10 UI / GPU medians** | 15.97 / 21.08 ms | **15.32 / 19.92 ms** | **-4.0% / -5.5%** | 0/90 jank |
+
+### Per-Bottleneck Before vs. After
+
+| Fix | Benchmark | Desktop AOT (Before → After) | Android SM-S731B (Before → After) |
+|---|---|---|---|
+| **P1-1** | Collision mixed-radius (`1x r=200 + 2,000x r=4`) | 42.434 → **1.635 ms** (-96.1%, **26.0×**) | 44.456 → **1.874 ms** (-95.8%, **23.7×**) |
+| **P1-2** | `PathfindingJob` (128×128 grid) | 31.103 → **1.643 ms** (-94.7%, **18.9×**) | 29.020 → **1.677 ms** (-94.2%, **17.3×**) |
+| **P1-2** | `PathfindingJob` batch=32 (4 workers) | 5.614 → **1.323 ms** (-76.4%, **4.2×**) | 7.888 → **1.531 ms** (-80.6%, **5.2×**) |
+| **P1-3** | Entity spawn+destroy (full core registry, 10k) | 24.369 → **3.512 ms** (-85.6%, **6.9×**) | 30.239 → **3.700 ms** (-87.8%, **8.2×**) |
+| **P1-4** | `WorldSnapshot.restoreInto` (10% dirty, 5k) | 28.763 → **4.300 ms** (-85.0%, **6.7×**) | 27.459 → **3.825 ms** (-86.1%, **7.2×**) |
+| **P1-4** | `WorldSnapshot.capture` (5k) | 19.423 → **3.489 ms** (-82.0%, **5.6×**) | 18.629 → **9.277 ms** (-50.2%, **2.0×**) |
+| **P1-5** | 8-light 48-ray CPU shadows (Android UI / paint) | 0 Windows shader warnings (4 → 0) | UI **2.32 → 1.32 ms (-43%)**, paint **1.88 → 1.06 ms (-44%)** |
+| **P1-6** | `WorldView.entitiesWith<Position>` (10k) | 0.363 → **0.009 ms** (-97.5%, **40.3×**) | — |
+
+## 5. Prioritized P1 (Completed) & P2 Optimization Roadmap
 
 ### P1 (Critical & High Impact — Immediate Next Phase)
 

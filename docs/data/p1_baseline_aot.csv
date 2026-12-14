@@ -1,0 +1,117 @@
+id,suite,name,entity_count,unit,init_ms,mean_ms,median_ms,min_ms,max_ms,p95_ms,p99_ms,stddev_ms,ops_per_sec,highest_fps
+ecs.spawn_destroy.core_registry.n100,ecs,"Entity spawn+destroy (full core registry, 3 comps, n=100)",100,ms/batch,0.0,0.0446,0.039,0.038,0.158,0.0456,0.1311,0.0237207,2244165.1706,
+ecs.spawn_destroy.core_registry.n1000,ecs,"Entity spawn+destroy (full core registry, 3 comps, n=1000)",1000,ms/batch,0.0,0.3061,0.296,0.273,0.436,0.3728,0.4218,0.036662799999999995,3267119.7073,
+ecs.spawn_destroy.core_registry.n10000,ecs,"Entity spawn+destroy (full core registry, 3 comps, n=10000)",10000,ms/batch,0.0,3.4896,3.512,3.035,4.122,4.0017,4.0979,0.37319690000000005,2865681.4181,
+ecs.spawn_destroy.core_registry.n50000,ecs,"Entity spawn+destroy (full core registry, 3 comps, n=50000)",50000,ms/batch,0.0,22.2577,21.997,19.099,25.674,25.4961,25.6384,2.4379833,2246412.1589,
+ecs.spawn_destroy.minimal_registry.n1000,ecs,"Entity spawn+destroy (3-comp minimal registry, n=1000)",1000,ms/batch,0.0,0.193,0.187,0.183,0.223,0.216,0.2216,0.012071199999999999,5181347.1503,
+ecs.spawn_destroy.minimal_registry.n10000,ecs,"Entity spawn+destroy (3-comp minimal registry, n=10000)",10000,ms/batch,0.0,2.3495,2.221,2.099,3.657,3.1348,3.5526,0.409402,4256285.1144,
+ecs.component_lookup_mutate.store.n100,ecs,ComponentStore get+mutate (n=100),100,ms/pass,0.025,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,
+ecs.component_lookup_mutate.world_api.n100,ecs,"World.getComponent+mutate (Map<Type> lookup, n=100)",100,ms/pass,0.014,0.001,0.001,0.001,0.001,0.001,0.001,0.0,100000000.0,
+ecs.component_lookup_mutate.store.n1000,ecs,ComponentStore get+mutate (n=1000),1000,ms/pass,0.091,0.002,0.002,0.002,0.002,0.002,0.002,0.0,500000000.0,
+ecs.component_lookup_mutate.world_api.n1000,ecs,"World.getComponent+mutate (Map<Type> lookup, n=1000)",1000,ms/pass,0.075,0.0161,0.016,0.016,0.018,0.016,0.0175,0.0004,62189054.7264,
+ecs.component_lookup_mutate.store.n10000,ecs,ComponentStore get+mutate (n=10000),10000,ms/pass,0.729,0.024,0.024,0.024,0.025,0.024,0.0248,0.0002,415973377.7038,
+ecs.component_lookup_mutate.world_api.n10000,ecs,"World.getComponent+mutate (Map<Type> lookup, n=10000)",10000,ms/pass,0.735,0.1706,0.167,0.165,0.193,0.1914,0.1928,0.0084206,58602906.7042,
+ecs.component_lookup_mutate.store.n50000,ecs,ComponentStore get+mutate (n=50000),50000,ms/pass,4.773,0.1277,0.128,0.127,0.13,0.1293,0.1299,0.0008837000000000001,391440501.0438,
+ecs.component_lookup_mutate.world_api.n50000,ecs,"World.getComponent+mutate (Map<Type> lookup, n=50000)",50000,ms/pass,5.612,0.8604,0.859,0.836,0.958,0.9013,0.9467,0.030574999999999998,58112505.8113,
+ecs.component_lookup_mutate.store.n100000,ecs,ComponentStore get+mutate (n=100000),100000,ms/pass,9.724,0.2731,0.267,0.258,0.353,0.3131,0.345,0.0238623,366121552.3554,
+ecs.component_lookup_mutate.world_api.n100000,ecs,"World.getComponent+mutate (Map<Type> lookup, n=100000)",100000,ms/pass,13.298,1.7355,1.709,1.68,1.85,1.8451,1.849,0.0610642,57619175.6617,
+ecs.query1.dense.n100,ecs,"query<Position> (100% dense, n=100)",100,ms/pass,0.04,0.0002,0.0,0.0,0.001,0.001,0.001,0.0004082,500000000.0,144
+ecs.query2.mixed50.n100,ecs,"query2<Position, Velocity> (50% density, n=100)",100,ms/pass,0.021,0.0003,0.0,0.0,0.003,0.001,0.0025,0.0006782,357142857.1429,144
+ecs.query3.sparse10.n100,ecs,"query3<Position, Velocity, Collider> (10% collider density, n=100)",100,ms/pass,0.02,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,144
+ecs.query1.dense.n1000,ecs,"query<Position> (100% dense, n=1000)",1000,ms/pass,0.128,0.0064,0.006,0.005,0.01,0.0078,0.0095,0.0009522,157232704.4025,144
+ecs.query2.mixed50.n1000,ecs,"query2<Position, Velocity> (50% density, n=1000)",1000,ms/pass,0.128,0.0054,0.005,0.004,0.007,0.006,0.0068,0.0006506,183823529.4118,144
+ecs.query3.sparse10.n1000,ecs,"query3<Position, Velocity, Collider> (10% collider density, n=1000)",1000,ms/pass,0.108,0.001,0.001,0.001,0.001,0.001,0.001,0.0,1000000000.0,144
+ecs.query1.dense.n10000,ecs,"query<Position> (100% dense, n=10000)",10000,ms/pass,1.211,0.0372,0.037,0.036,0.049,0.038,0.0464,0.0025606,269106566.2002,144
+ecs.query2.mixed50.n10000,ecs,"query2<Position, Velocity> (50% density, n=10000)",10000,ms/pass,1.194,0.0429,0.043,0.041,0.05,0.0458,0.049,0.0020599,232991612.302,144
+ecs.query3.sparse10.n10000,ecs,"query3<Position, Velocity, Collider> (10% collider density, n=10000)",10000,ms/pass,1.152,0.014,0.014,0.014,0.014,0.014,0.014,0.0,714285714.2857,144
+ecs.query1.dense.n50000,ecs,"query<Position> (100% dense, n=50000)",50000,ms/pass,6.763,0.3819,0.185,0.181,3.887,1.1384,3.2832,0.7676521000000001,130917469.6271,144
+ecs.query2.mixed50.n50000,ecs,"query2<Position, Velocity> (50% density, n=50000)",50000,ms/pass,7.128,0.2744,0.212,0.208,1.621,0.274,1.2994,0.281019,182242309.3745,144
+ecs.query3.sparse10.n50000,ecs,"query3<Position, Velocity, Collider> (10% collider density, n=50000)",50000,ms/pass,6.795,0.0747,0.073,0.073,0.095,0.0776,0.0909,0.0044583,669164882.227,144
+ecs.query1.dense.n100000,ecs,"query<Position> (100% dense, n=100000)",100000,ms/pass,18.979,0.6629,0.4025,0.368,2.058,1.4854,1.9435,0.5012685,150848522.9415,144
+ecs.query2.mixed50.n100000,ecs,"query2<Position, Velocity> (50% density, n=100000)",100000,ms/pass,24.609,0.6266,0.4385,0.422,2.643,1.472,2.4088,0.6355198000000001,159595690.9163,144
+ecs.query3.sparse10.n100000,ecs,"query3<Position, Velocity, Collider> (10% collider density, n=100000)",100000,ms/pass,14.842,0.1458,0.144,0.143,0.162,0.1538,0.1604,0.0052541,685714285.7143,144
+ecs.query1.dense.n1000000,ecs,"query<Position> (100% dense, n=1000000)",1000000,ms/pass,247.316,3.9678,3.928,3.832,4.172,4.146,4.1668,0.13946039999999998,252028832.0984,144
+ecs.query2.mixed50.n1000000,ecs,"query2<Position, Velocity> (50% density, n=1000000)",1000000,ms/pass,275.218,5.2602,4.639,4.48,7.99,7.3198,7.856,1.5274514,190106840.0441,120
+ecs.query3.sparse10.n1000000,ecs,"query3<Position, Velocity, Collider> (10% collider density, n=1000000)",1000000,ms/pass,262.698,9.0542,7.43,6.088,17.139,15.3704,16.7853,4.6060291,110445980.8708,60
+ecs.world_view.entities_with.n10000,ecs,"WorldView.entitiesWith<Position> (sync*, n=10000)",10000,ms/pass,2.157,0.0094,0.009,0.009,0.01,0.01,0.01,0.0005,1063829787.234,144
+ecs.fixed_step.throughput.n100,ecs,"FixedStepper + World.step (integrate, n=100)",100,ms/tick,0.05,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,144
+ecs.fixed_step.throughput.n1000,ecs,"FixedStepper + World.step (integrate, n=1000)",1000,ms/tick,0.264,0.0018,0.002,0.001,0.002,0.002,0.002,0.0004359,568181.8182,144
+ecs.fixed_step.throughput.n10000,ecs,"FixedStepper + World.step (integrate, n=10000)",10000,ms/tick,2.572,0.024,0.022,0.021,0.074,0.0286,0.0634,0.0105672,41666.6667,144
+ecs.fixed_step.throughput.n50000,ecs,"FixedStepper + World.step (integrate, n=50000)",50000,ms/tick,10.249,0.1147,0.111,0.11,0.14,0.1351,0.139,0.0089799,8715.8629,144
+ecs.fixed_step.throughput.n100000,ecs,"FixedStepper + World.step (integrate, n=100000)",100000,ms/tick,14.128,0.2381,0.236,0.234,0.262,0.248,0.2592,0.0070454,4200.5041,144
+ecs.structural_changes.commands.churn100,ecs,World.step with 100 deferred spawn+destroy/tick,400,ms/tick,0.012,0.0438,0.043,0.043,0.048,0.047,0.0478,0.0015761,22831.0502,144
+ecs.structural_changes.commands.churn1000,ecs,World.step with 1000 deferred spawn+destroy/tick,4000,ms/tick,0.007,0.5496,0.515,0.438,0.777,0.7561,0.7728,0.08974259999999999,1819.6706,144
+ecs.serialize.to_json_encode.n100,ecs,World.toJson + jsonEncode (n=100),100,ms/save,0.024,0.1939,0.194,0.192,0.197,0.1966,0.1969,0.0015951,515729.7576,
+ecs.deserialize.from_json.n100,ecs,jsonDecode + World.load (n=100),100,ms/load,0.24,0.2012,0.193,0.191,0.273,0.2392,0.2663,0.0253017,497017.8926,
+ecs.serialize.to_json_encode.n1000,ecs,World.toJson + jsonEncode (n=1000),1000,ms/save,0.12,2.0396,1.9475,1.863,2.801,2.513,2.7434,0.2830124,490292.2142,
+ecs.deserialize.from_json.n1000,ecs,jsonDecode + World.load (n=1000),1000,ms/load,2.128,2.0958,1.982,1.867,2.503,2.4819,2.4988,0.2640727,477144.7657,
+ecs.serialize.to_json_encode.n10000,ecs,World.toJson + jsonEncode (n=10000),10000,ms/save,1.188,24.8753,26.029,18.798,29.799,29.422,29.7236,5.5905018,402004.6633,
+ecs.deserialize.from_json.n10000,ecs,jsonDecode + World.load (n=10000),10000,ms/load,24.289,33.2717,32.223,25.576,42.016,41.0367,41.8201,8.2700167,300556.0287,
+ecs.snapshot.capture.n100,ecs,WorldSnapshot.capture (n=100),100,ms/snapshot,0.041,0.1889,0.13,0.082,0.494,0.4557,0.4864,0.1445633,529380.6247,
+ecs.snapshot.restore.n100,ecs,"WorldSnapshot.restoreInto (10% dirty, n=100)",100,ms/restore,0.535,0.0802,0.0735,0.072,0.112,0.108,0.1112,0.0146044,1246882.793,
+ecs.snapshot.capture.n1000,ecs,WorldSnapshot.capture (n=1000),1000,ms/snapshot,0.131,0.6378,0.6195,0.615,0.714,0.691,0.7094,0.0324613,1567889.6206,
+ecs.snapshot.restore.n1000,ecs,"WorldSnapshot.restoreInto (10% dirty, n=1000)",1000,ms/restore,0.908,0.8648,0.7545,0.735,1.837,1.3622,1.7421,0.3419603,1156336.7253,
+ecs.snapshot.capture.n5000,ecs,WorldSnapshot.capture (n=5000),5000,ms/snapshot,0.608,4.7663,3.489,3.143,7.667,7.2492,7.5834,2.5180010999999998,1049024.4073,
+ecs.snapshot.restore.n5000,ecs,"WorldSnapshot.restoreInto (10% dirty, n=5000)",5000,ms/restore,5.905,4.6393,4.3,3.865,5.753,5.6077,5.7239,0.9886841,1077741.0547,
+physics.collision.dense.n100,physics,"Movement + Collision (dense spacing=8, n=100)",100,ms/tick,0.047,0.0315,0.031,0.028,0.049,0.0338,0.0454,0.003885,31766.2008,144
+physics.collision.sparse.n100,physics,"Movement + Collision (sparse spacing=64, n=100)",100,ms/tick,0.081,0.0222,0.022,0.02,0.026,0.024,0.0255,0.0013540000000000002,45045.045,144
+physics.collision.dense.n1000,physics,"Movement + Collision (dense spacing=8, n=1000)",1000,ms/tick,0.133,0.4027,0.369,0.331,0.656,0.5874,0.6426,0.0877319,2483.3615,144
+physics.collision.sparse.n1000,physics,"Movement + Collision (sparse spacing=64, n=1000)",1000,ms/tick,0.148,0.2762,0.237,0.225,0.535,0.463,0.5223,0.0818033,3620.0405,144
+physics.collision.dense.n5000,physics,"Movement + Collision (dense spacing=8, n=5000)",5000,ms/tick,0.633,1.9903,1.945,1.625,2.914,2.7844,2.8929,0.351481,502.4419,144
+physics.collision.sparse.n5000,physics,"Movement + Collision (sparse spacing=64, n=5000)",5000,ms/tick,1.119,1.311,1.198,1.065,2.054,1.9346,2.0307,0.2830819,762.7998,144
+physics.collision.dense.n10000,physics,"Movement + Collision (dense spacing=8, n=10000)",10000,ms/tick,1.794,3.4101,3.373,3.248,3.608,3.6013,3.6067,0.137886,293.2465,144
+physics.collision.sparse.n10000,physics,"Movement + Collision (sparse spacing=64, n=10000)",10000,ms/tick,1.235,2.3391,2.3115,2.227,2.615,2.575,2.607,0.1300243,427.5149,144
+physics.collision.mixed_radius.n500,physics,Collision mixed-radius (1x r=200 + 500x r=4),501,ms/tick,0.07,0.4195,0.396,0.373,0.57,0.5199,0.56,0.0551304,2383.7902,144
+physics.collision.mixed_radius.n2000,physics,Collision mixed-radius (1x r=200 + 2000x r=4),2001,ms/tick,0.235,1.7777,1.6345,1.578,2.488,2.3455,2.4595,0.2902401,562.5352,144
+physics.spatial_hash.broadphase.n1000,physics,SpatialHash clear+insert+pairs (n=1000),1000,ms/pass,0.005,0.4334,0.285,0.275,3.04,0.5558,2.5431,0.6145447,2307603.5537,144
+physics.spatial_hash.broadphase.n10000,physics,SpatialHash clear+insert+pairs (n=10000),10000,ms/pass,0.049,2.7028,2.6225,2.327,3.76,3.2337,3.6547,0.3760068,3699798.361,144
+physics.spatial_hash.broadphase.n50000,physics,SpatialHash clear+insert+pairs (n=50000),50000,ms/pass,0.306,17.7896,16.9915,15.758,24.386,22.0392,23.9166,2.7311866,2810626.9806,30
+physics.spatial.find_near.n1000,physics,"WorldSpatial.findNear (20 queries, n=1000)",1000,ms/20queries,0.14,0.2189,0.209,0.2,0.252,0.2471,0.251,0.018909099999999998,91379.8355,144
+physics.raycast.entities.n1000,physics,"raycastEntities (50 rays, n=1000)",1000,ms/50rays,0.118,0.3741,0.361,0.354,0.443,0.4276,0.4399,0.0276221,133642.1953,144
+physics.spatial.find_near.n10000,physics,"WorldSpatial.findNear (20 queries, n=10000)",10000,ms/20queries,1.332,0.8234,0.811,0.801,0.913,0.8934,0.9091,0.033719,24289.5312,144
+physics.raycast.entities.n10000,physics,"raycastEntities (50 rays, n=10000)",10000,ms/50rays,1.319,3.3389,3.325,3.229,3.472,3.4608,3.4698,0.0756198,14974.8423,144
+physics.raycast.tilemap.32x32,physics,"raycastTileMap (200 rays, 32x32 grid)",1024,ms/200rays,0.017,0.0216,0.021,0.021,0.023,0.023,0.023,0.0006863,9280742.4594,144
+physics.pathfinding.find_path.32x32,physics,A* findPath corner-to-corner (32x32),1024,ms/path,0.024,0.0817,0.077,0.075,0.117,0.1132,0.1162,0.0116677,12247.3974,144
+physics.pathfinding.job_linear.32x32,physics,"PathfindingJob inline (linear frontier, 32x32)",1024,ms/path,0.016,0.0761,0.076,0.075,0.078,0.0775,0.0779,0.0008756,13140.6045,144
+physics.raycast.tilemap.64x64,physics,"raycastTileMap (200 rays, 64x64 grid)",4096,ms/200rays,0.022,0.0302,0.03,0.03,0.031,0.031,0.031,0.0003663,6633499.1708,144
+physics.pathfinding.find_path.64x64,physics,A* findPath corner-to-corner (64x64),4096,ms/path,0.032,0.2998,0.2435,0.237,1.058,0.4766,0.9417,0.1844829,3335.557,144
+physics.pathfinding.job_linear.64x64,physics,"PathfindingJob inline (linear frontier, 64x64)",4096,ms/path,0.058,0.3575,0.3355,0.33,0.487,0.4424,0.4781,0.0491579,2797.2028,144
+physics.raycast.tilemap.128x128,physics,"raycastTileMap (200 rays, 128x128 grid)",16384,ms/200rays,0.091,0.0295,0.027,0.026,0.076,0.0314,0.0671,0.0109808,6779661.0169,144
+physics.pathfinding.find_path.128x128,physics,A* findPath corner-to-corner (128x128),16384,ms/path,0.104,1.0438,0.9995,0.913,1.272,1.2615,1.2699,0.1422972,958.0838,144
+physics.pathfinding.job_linear.128x128,physics,"PathfindingJob inline (linear frontier, 128x128)",16384,ms/path,0.226,1.596,1.643,1.423,1.722,1.7141,1.7204,0.1549419,626.5664,144
+physics.pushable.p50_c2000,physics,PushableSystem (50 pushables x 2000 colliders),2000,ms/tick,0.23,0.8083,0.782,0.742,0.942,0.9084,0.9353,0.0569256,1237.1134,144
+concurrency.isolate_run.noop,concurrency,Isolate.run short-lived spawn+return (noop),,ms/spawn,0.0,0.0351,0.03,0.025,0.057,0.0542,0.0564,0.0108461,28517.1103,
+concurrency.job_system.noop_dispatch,concurrency,JobSystem long-lived worker dispatch (noop),,ms/dispatch,0.0,0.0045,0.003,0.002,0.015,0.0121,0.0145,0.0031312,224215.2466,
+concurrency.transfer.copied_list.1KB,concurrency,JobSystem copied List<double> (1KB),,ms/dispatch,0.0,0.0037,0.003,0.003,0.008,0.0059,0.0076,0.0013345,267857.1429,
+concurrency.transfer.transferable.1KB,concurrency,JobSystem TransferableTypedData (1KB),,ms/dispatch,0.0,0.0043,0.004,0.003,0.01,0.0072,0.0094,0.0018387,230769.2308,
+concurrency.transfer.copied_list.64KB,concurrency,JobSystem copied List<double> (64KB),,ms/dispatch,0.0,0.0387,0.022,0.019,0.233,0.1035,0.2071,0.0543014,25817.5559,
+concurrency.transfer.transferable.64KB,concurrency,JobSystem TransferableTypedData (64KB),,ms/dispatch,0.0,0.0302,0.025,0.023,0.079,0.0461,0.0724,0.013816100000000001,33112.5828,
+concurrency.transfer.copied_list.1.0MB,concurrency,JobSystem copied List<double> (1.0MB),,ms/dispatch,0.0,0.6439,0.628,0.623,0.803,0.7029,0.783,0.045195599999999995,1552.9558,
+concurrency.transfer.transferable.1.0MB,concurrency,JobSystem TransferableTypedData (1.0MB),,ms/dispatch,0.0,0.5375,0.394,0.335,2.103,1.13,1.9084,0.4435113,1860.5805,
+concurrency.transfer.copied_list.4.0MB,concurrency,JobSystem copied List<double> (4.0MB),,ms/dispatch,0.0,2.6141,2.346,2.13,4.349,4.3266,4.3445,0.7216363,382.5457,
+concurrency.transfer.transferable.4.0MB,concurrency,JobSystem TransferableTypedData (4.0MB),,ms/dispatch,0.0,2.6791,1.846,1.338,7.81,4.9358,7.2352,1.6632554,373.2643,
+concurrency.pathfinding.sequential.b4,concurrency,PathfindingJob batch=4 (main thread sequential),4,ms/batch,0.0,0.3463,0.311,0.299,0.572,0.4922,0.556,0.09269110000000001,11552.3466,
+concurrency.pathfinding.parallel_w2.b4,concurrency,PathfindingJob batch=4 (JobSystem 2 workers),4,ms/batch,0.0,0.2239,0.2265,0.202,0.244,0.243,0.2438,0.0158063,17867.1133,
+concurrency.pathfinding.parallel_w4.b4,concurrency,PathfindingJob batch=4 (JobSystem 4 workers),4,ms/batch,0.0,0.2169,0.1965,0.161,0.322,0.302,0.318,0.0534935,18443.804,
+concurrency.pathfinding.sequential.b16,concurrency,PathfindingJob batch=16 (main thread sequential),16,ms/batch,0.0,1.2614,1.2395,1.211,1.434,1.3833,1.4238,0.07426390000000001,12684.5704,
+concurrency.pathfinding.parallel_w2.b16,concurrency,PathfindingJob batch=16 (JobSystem 2 workers),16,ms/batch,0.0,0.7796,0.7645,0.731,0.879,0.8548,0.8742,0.050443600000000005,20522.6872,
+concurrency.pathfinding.parallel_w4.b16,concurrency,PathfindingJob batch=16 (JobSystem 4 workers),16,ms/batch,0.0,0.4841,0.4845,0.44,0.535,0.5298,0.534,0.0335237,33049.3158,
+concurrency.pathfinding.sequential.b32,concurrency,PathfindingJob batch=32 (main thread sequential),32,ms/batch,0.0,2.5351,2.5335,2.44,2.691,2.6532,2.6834,0.0838561,12622.6517,
+concurrency.pathfinding.parallel_w2.b32,concurrency,PathfindingJob batch=32 (JobSystem 2 workers),32,ms/batch,0.0,1.5679,1.5515,1.481,1.68,1.666,1.6772,0.0771037,20409.7903,
+concurrency.pathfinding.parallel_w4.b32,concurrency,PathfindingJob batch=32 (JobSystem 4 workers),32,ms/batch,0.0,1.395,1.3235,1.174,1.841,1.716,1.816,0.2029279,22939.0681,
+concurrency.broadphase.sequential.n500,concurrency,CollisionBroadphaseJob main thread (n=500),500,ms/pass,0.0,0.2599,0.259,0.253,0.27,0.2678,0.2696,0.0051603000000000005,1923693.4915,
+concurrency.broadphase.isolate.n500,concurrency,CollisionBroadphaseJob off-thread isolate (n=500),500,ms/pass,0.0,0.5301,0.504,0.471,0.719,0.6431,0.7038,0.06984850000000001,943247.917,
+concurrency.broadphase.sequential.n2000,concurrency,CollisionBroadphaseJob main thread (n=2000),2000,ms/pass,0.0,1.3543,1.262,1.204,2.159,1.785,2.0842,0.26651220000000003,1476832.1949,
+concurrency.broadphase.isolate.n2000,concurrency,CollisionBroadphaseJob off-thread isolate (n=2000),2000,ms/pass,0.0,3.6384,3.5175,2.885,4.954,4.5729,4.8778,0.5509647999999999,549689.6544,
+concurrency.broadphase.sequential.n10000,concurrency,CollisionBroadphaseJob main thread (n=10000),10000,ms/pass,0.0,7.9131,7.8435,6.098,10.67,9.9649,10.529,1.1695749,1263729.8988,
+concurrency.broadphase.isolate.n10000,concurrency,CollisionBroadphaseJob off-thread isolate (n=10000),10000,ms/pass,0.0,23.4671,22.128,16.111,38.84,33.3779,37.7476,6.0559239,426128.7974,
+render.sprites.batched.n100,rendering,"Visible sprites (drawRawAtlas batched, n=100)",100,ms/paint(cpu),332.054,0.362,0.2725,0.066,1.125,0.8836,1.0763,0.252322,2762.1766,144
+render.sprites.batched.n1000,rendering,"Visible sprites (drawRawAtlas batched, n=1000)",1000,ms/paint(cpu),19.085,0.3549,0.253,0.161,1.912,0.6635,1.5553,0.331366,2817.9598,144
+render.sprites.batched.n10000,rendering,"Visible sprites (drawRawAtlas batched, n=10000)",10000,ms/paint(cpu),14.675,2.9226,2.7095,1.93,5.769,4.7288,5.5686,0.8345558999999999,342.165,144
+render.camera_culling.5k_90pct_offscreen,rendering,"Camera pan+zoom + viewport culling (5k sprites, 90% culled)",5000,ms/paint(cpu),18.056,1.4048,1.1795,0.519,6.001,2.3002,4.9428,0.9916446,711.8451,144
+render.tilemap.128x128.uncached,rendering,TileMap 128x128 (uncached),16384,ms/paint(cpu),14.814,0.5175,0.361,0.232,1.618,1.3532,1.5954,0.3709746,1932.4916,144
+render.tilemap.128x128.cached,rendering,TileMap 128x128 (StaticTileMapCache),16384,ms/paint(cpu),33.237,0.4393,0.25,0.158,2.137,1.4376,1.9972,0.4647259,2276.5215,144
+render.particles.50_emitters,rendering,"Particles (50 emitters, ~500 live particles)",350,ms/paint(cpu),17.465,0.6453,0.4585,0.152,3.643,1.4936,3.0708,0.6793258,1549.5868,144
+render.lighting.8lights.unshadowed,rendering,"Dynamic lighting (8 lights, unshadowed)",8,ms/paint(cpu),14.183,0.6151,0.394,0.174,3.009,1.4378,2.5804,0.5736355999999999,1625.6638,144
+render.lighting.8lights.shadows,rendering,"Dynamic lighting (8 lights, CPU shadows 48 rays)",8,ms/paint(cpu),49.986,1.169,0.6045,0.324,6.748,2.5607,5.5877,1.2743543,855.432,144
+render.ui_overlays.50hud_50text,rendering,UI overlays (50 HudBars + 50 TextLabels + FPS overlay),50,ms/paint(cpu),36.918,0.4006,0.35,0.189,0.965,0.7101,0.8951,0.187017,2496.2556,144

@@ -56,6 +56,8 @@ class CollisionSystem implements System {
   SpatialHash? _hash;
   double? _hashCellSize;
   double? _hashWorldWidth;
+  final List<EntityId> _smallEntities = [];
+  final List<EntityId> _largeEntities = [];
 
   @override
   String get name => 'collision';
@@ -65,6 +67,8 @@ class CollisionSystem implements System {
     final positions = world.componentsOf<Position>();
     final velocities = world.componentsOf<Velocity>();
     final colliders = world.componentsOf<Collider>();
+    final count = colliders.length;
+    if (count < 2) return;
 
     final resolvedCellSize = _resolveCellSize(colliders);
     if (_hash == null ||
@@ -77,14 +81,44 @@ class CollisionSystem implements System {
       _hash!.clear();
     }
     final hash = _hash!;
-    for (var i = 0; i < colliders.length; i++) {
+    final maxSmallRadius = resolvedCellSize * 0.5;
+    _smallEntities.clear();
+    _largeEntities.clear();
+
+    for (var i = 0; i < count; i++) {
       final entity = colliders.entityAt(i);
       final pos = positions.get(entity);
       if (pos == null) continue;
-      hash.insert(entity, pos.x, pos.y);
+      final col = colliders.denseAt(i);
+      if (cellSize == null && col.radius > maxSmallRadius) {
+        _largeEntities.add(entity);
+      } else {
+        hash.insert(entity, pos.x, pos.y);
+        if (_largeEntities.isNotEmpty || _hasLargeHint) {
+          _smallEntities.add(entity);
+        }
+      }
     }
 
-    hash.forEachNearbyPair((a, b) {
+    // If a large collider appeared mid-loop after some small colliders were
+    // already inserted, populate _smallEntities cleanly for large-vs-small tests.
+    if (_largeEntities.isNotEmpty) {
+      _hasLargeHint = true;
+      if (_smallEntities.length + _largeEntities.length < count) {
+        _smallEntities.clear();
+        for (var i = 0; i < count; i++) {
+          final entity = colliders.entityAt(i);
+          if (positions.get(entity) == null) continue;
+          if (colliders.denseAt(i).radius <= maxSmallRadius) {
+            _smallEntities.add(entity);
+          }
+        }
+      }
+    } else {
+      _hasLargeHint = false;
+    }
+
+    void resolvePair(EntityId a, EntityId b) {
       final posA = positions.get(a);
       final posB = positions.get(b);
       final colA = colliders.get(a);
@@ -93,8 +127,6 @@ class CollisionSystem implements System {
         return;
       }
 
-      // Check collision groups/masks before doing collision detection
-      // Entity A can collide with B if A's group matches B's mask AND B's group matches A's mask
       if ((colA.collisionGroup & colB.collisionMask) == 0 ||
           (colB.collisionGroup & colA.collisionMask) == 0) {
         return;
@@ -117,18 +149,49 @@ class CollisionSystem implements System {
       }
 
       world.events.emit(CollisionEvent(a, b));
-    });
+    }
+
+    hash.forEachNearbyPair(resolvePair);
+
+    // Check large-vs-small and large-vs-large pairs directly so a handful of
+    // oversized colliders never force a giant cell size onto small colliders.
+    final largeCount = _largeEntities.length;
+    if (largeCount > 0) {
+      final smallCount = _smallEntities.length;
+      for (var i = 0; i < largeCount; i++) {
+        final large = _largeEntities[i];
+        for (var j = 0; j < smallCount; j++) {
+          resolvePair(large, _smallEntities[j]);
+        }
+        for (var j = i + 1; j < largeCount; j++) {
+          resolvePair(large, _largeEntities[j]);
+        }
+      }
+    }
   }
+
+  bool _hasLargeHint = false;
 
   double _resolveCellSize(ComponentStore<Collider> colliders) {
     final fixed = cellSize;
     if (fixed != null) return fixed;
 
     var maxRadius = 0.0;
-    for (var i = 0; i < colliders.length; i++) {
+    var sumRadius = 0.0;
+    final n = colliders.length;
+    for (var i = 0; i < n; i++) {
       final radius = colliders.denseAt(i).radius;
+      sumRadius += radius;
       if (radius > maxRadius) maxRadius = radius;
     }
-    return maxRadius > 0 ? maxRadius * 2 : _defaultCellSize;
+    if (maxRadius <= 0) return _defaultCellSize;
+    // When a few outlier colliders are much larger than the scene average, cap
+    // the spatial hash cell size to 4x the mean diameter so small colliders
+    // stay well-partitioned; outliers are handled in the large-collider tier.
+    final avgRadius = sumRadius / n;
+    final cappedRadius = (n >= 8 && maxRadius > avgRadius * 4.0)
+        ? avgRadius * 4.0
+        : maxRadius;
+    return cappedRadius * 2.0;
   }
 }

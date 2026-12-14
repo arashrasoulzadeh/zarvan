@@ -72,5 +72,40 @@ void main() {
         pool.shutdown();
       }
     });
+
+    test('mixed-radius two-tier collision detects small-small and large-small overlaps', () {
+      final w = World(width: 1000, height: 1000, seed: 42);
+      registerCoreComponents(w);
+      registerPhysicsComponents(w);
+      w.addSystem(CollisionSystem());
+
+      final events = <(EntityId, EntityId)>[];
+      w.on<CollisionEvent>((e) => events.add((e.a, e.b)));
+
+      // 12 small colliders (r=4): pair (s0, s1) overlaps, s2 overlaps giant.
+      final small = <EntityId>[];
+      for (var i = 0; i < 12; i++) {
+        final e = w.spawn();
+        small.add(e);
+        w.setComponent(e, Collider(4.0));
+        w.setComponent(e, Position(50.0 + i * 60.0, 50.0));
+      }
+      w.setComponent(small[1], Position(54.0, 50.0)); // overlaps small[0]
+      w.setComponent(small[2], Position(510.0, 500.0)); // inside giant
+
+      // 1 giant collider (r=200) at (500, 500).
+      final giant = w.spawn();
+      w.setComponent(giant, Position(500.0, 500.0));
+      w.setComponent(giant, Collider(200.0, pushable: false));
+
+      w.step(1 / 60);
+
+      bool hasPair(EntityId x, EntityId y) =>
+          events.any((p) => (p.$1 == x && p.$2 == y) || (p.$1 == y && p.$2 == x));
+
+      expect(hasPair(small[0], small[1]), isTrue);
+      expect(hasPair(giant, small[2]), isTrue);
+      expect(events.length, 2);
+    });
   });
 }

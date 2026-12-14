@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:zarvan_core/zarvan_core.dart';
 
 import 'spatial_hash.dart';
@@ -101,46 +103,106 @@ class PathfindingJob implements Job<PathfindingInput, PathfindingOutput> {
         c >= 0 && r >= 0 && c < cols && r < rows && grid[r][c] == 0;
     if (!open(sc, sr) || !open(gc, gr)) return PathfindingOutput(const []);
 
-    int key(int c, int r) => r * cols + c;
-    int h(int c, int r) => (c - gc).abs() + (r - gr).abs();
+    final total = rows * cols;
+    const inf = 0x3FFFFFFF;
+    final cost = Int32List(total)..fillRange(0, total, inf);
+    final from = Int32List(total)..fillRange(0, total, -1);
+    final closed = Uint8List(total);
 
-    final cost = <int, int>{key(sc, sr): 0};
-    final from = <int, int>{};
-    // Open set as a list kept small by the grid; ties broken by the lower key so the path is
-    // deterministic.
-    final frontier = <int>[key(sc, sr)];
-    final closed = <int>{};
+    final startKey = sr * cols + sc;
+    final goalKey = gr * cols + gc;
+    cost[startKey] = 0;
 
-    while (frontier.isNotEmpty) {
-      var best = 0;
-      for (var i = 1; i < frontier.length; i++) {
-        final a = frontier[i], b = frontier[best];
-        final fa = cost[a]! + h(a % cols, a ~/ cols),
-            fb = cost[b]! + h(b % cols, b ~/ cols);
-        if (fa < fb || (fa == fb && a < b)) best = i;
+    // Binary min-heap ordered by (f, tileKey) so tie-breaking stays strictly
+    // deterministic while reducing frontier extraction from O(V) to O(log V).
+    final heapKeys = <int>[startKey];
+    final heapF = <int>[(sc - gc).abs() + (sr - gr).abs()];
+
+    void heapPush(int k, int f) {
+      var i = heapKeys.length;
+      heapKeys.add(k);
+      heapF.add(f);
+      while (i > 0) {
+        final p = (i - 1) >> 1;
+        final pf = heapF[p];
+        if (f < pf || (f == pf && k < heapKeys[p])) {
+          heapKeys[i] = heapKeys[p];
+          heapF[i] = pf;
+          i = p;
+        } else {
+          break;
+        }
       }
-      final cur = frontier.removeAt(best);
-      if (!closed.add(cur)) continue;
-      final c = cur % cols, r = cur ~/ cols;
-      if (c == gc && r == gr) {
+      heapKeys[i] = k;
+      heapF[i] = f;
+    }
+
+    int heapPop() {
+      final top = heapKeys[0];
+      final lastKey = heapKeys.removeLast();
+      final lastF = heapF.removeLast();
+      final len = heapKeys.length;
+      if (len > 0) {
+        var i = 0;
+        while (true) {
+          final left = (i << 1) + 1;
+          if (left >= len) break;
+          var best = left;
+          final right = left + 1;
+          if (right < len) {
+            final lf = heapF[left];
+            final rf = heapF[right];
+            if (rf < lf || (rf == lf && heapKeys[right] < heapKeys[left])) {
+              best = right;
+            }
+          }
+          final bf = heapF[best];
+          if (bf < lastF || (bf == lastF && heapKeys[best] < lastKey)) {
+            heapKeys[i] = heapKeys[best];
+            heapF[i] = bf;
+            i = best;
+          } else {
+            break;
+          }
+        }
+        heapKeys[i] = lastKey;
+        heapF[i] = lastF;
+      }
+      return top;
+    }
+
+    while (heapKeys.isNotEmpty) {
+      final cur = heapPop();
+      if (closed[cur] != 0) continue;
+      closed[cur] = 1;
+      if (cur == goalKey) {
         final tiles = <int>[cur];
-        while (from.containsKey(tiles.last)) {
-          tiles.add(from[tiles.last]!);
+        var prev = from[cur];
+        while (prev != -1) {
+          tiles.add(prev);
+          prev = from[prev];
         }
         return PathfindingOutput([
-          for (final t in tiles.reversed)
-            PathfindingJobPoint(x: (t % cols + 0.5) * tw, y: (t ~/ cols + 0.5) * th),
+          for (var i = tiles.length - 1; i >= 0; i--)
+            PathfindingJobPoint(
+              x: (tiles[i] % cols + 0.5) * tw,
+              y: (tiles[i] ~/ cols + 0.5) * th,
+            ),
         ]);
       }
+      final c = cur % cols;
+      final r = cur ~/ cols;
+      final ng = cost[cur] + 1;
       for (final (dc, dr) in const [(0, -1), (1, 0), (0, 1), (-1, 0)]) {
-        final nc = c + dc, nr = r + dr;
+        final nc = c + dc;
+        final nr = r + dr;
         if (!open(nc, nr)) continue;
-        final nk = key(nc, nr);
-        final ng = cost[cur]! + 1;
-        if (ng < (cost[nk] ?? 1 << 30)) {
+        final nk = nr * cols + nc;
+        if (closed[nk] != 0) continue;
+        if (ng < cost[nk]) {
           cost[nk] = ng;
           from[nk] = cur;
-          frontier.add(nk);
+          heapPush(nk, ng + (nc - gc).abs() + (nr - gr).abs());
         }
       }
     }

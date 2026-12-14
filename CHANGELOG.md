@@ -2,6 +2,32 @@
 
 ## Unreleased
 
+- Deliver P1 performance optimizations across ECS, physics, snapshots, and rendering
+  (cutting total CPU benchmark time by **65.3% / 2.88×** on macOS M1 Pro AOT and
+  **83.5% / 6.08×** on Android SM-S731B Profile AOT):
+  - `CollisionSystem` (`zarvan_physics`): added deterministic two-tier broad-phase
+    for mixed-radius colliders (`1x r=200 + 2,000x r=4`: 42.43 ms → 1.64 ms AOT,
+    **26.0× faster**; 44.46 ms → 1.87 ms Android, **23.7× faster**).
+  - `PathfindingJob` (`zarvan_physics`): replaced $O(V^2)$ linear frontier scan with
+    a deterministic `(f, tileKey)` binary min-heap and flat typed arrays (128×128:
+    31.10 ms → 1.64 ms AOT, **18.9× faster**; 29.02 ms → 1.68 ms Android, **17.3× faster**).
+  - `ComponentRegistry` & `World.destroy` (`zarvan_core`): made `ArchetypeManager`
+    truly lazy with pending-entity sync and skipped empty stores during destroy and
+    serialization (10k spawn+destroy: 24.37 ms → 3.51 ms AOT, **6.9× faster**;
+    30.24 ms → 3.70 ms Android, **8.2× faster**).
+  - `WorldSnapshot` (`zarvan_core`): replaced double `jsonDecode(jsonEncode)` and
+    key-sorted stringification with direct structural deep copy and equality (5k
+    restore: 28.76 ms → 4.30 ms AOT, **6.7× faster**; 27.46 ms → 3.83 ms Android,
+    **7.2× faster**).
+  - `WorldView` (`zarvan_core`): replaced `sync*` generators in `entitiesWith`,
+    `entitiesWithAll`, and `entitiesWithinRadius` with direct iterators (10k:
+    0.363 ms → 0.009 ms AOT, **40.3× faster**).
+  - `EngineView` & shaders (`zarvan_rendering`): reused collected light render info
+    across `paint()` and `_drawLighting()` (8-light 48-ray CPU shadows on Android:
+    UI median 2.32 ms → 1.32 ms, **-43%**), disposed `_combinedTextureCache` and
+    `Picture`, and eliminated multi-return `main()` Windows shader warnings in
+    `orb.frag`, `post_fx.frag`, `normal_mapping.frag`, and `normal_mapping_combined.frag`.
+
 - Establish P0 performance engineering and benchmark infrastructure:
   - Added pure-Dart, `dart:io`-free benchmark harness (`package:zarvan_core/benchmark.dart`)
     with `BenchmarkStats` (mean/median/min/max/p95/p99/stdDev/ops-per-sec),

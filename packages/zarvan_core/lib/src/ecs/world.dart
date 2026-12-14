@@ -321,11 +321,8 @@ class World {
     for (final child in children) {
       destroy(child);
     }
-    for (final reg in components.all) {
-      reg.removeEntity(id);
-    }
+    components.removeEntityFromAll(id);
     entities.destroy(id);
-    components.archetypeManager.onEntityDestroyed(id);
   }
 
   double _timeScale = 1;

@@ -120,19 +120,23 @@ thermal analysis. Record the Mac model, OS, SDK, commit, scenario and
 measurement method with every result. CI timings alone cannot establish
 reduced Mac heating or sustained 60 FPS.
 
-## P0 Engine & Android Device Baseline
+## P0/P1 Engine & Android Device Baseline
 
-The full P0 performance baseline covers ECS (up to 1,000,000 entities), physics,
-memory layout, isolate concurrency, real-world gameplay workloads, and on-device
-Android Profile AOT + Impeller Vulkan `FrameTiming` measurements on a physical
-**Samsung SM-S731B** (Exynos 2400e, Android 17, 1080×2340 @ 450 dpi):
+The benchmark suite covers ECS (up to 1,000,000 entities), physics, memory layout,
+isolate concurrency, real-world gameplay workloads, and on-device Android Profile
+AOT + Impeller Vulkan `FrameTiming` measurements on a physical **Samsung SM-S731B**
+(Exynos 2400e, Android 17, 1080×2340 @ 450 dpi):
 
-- **100,000-entity fixed-step simulation**: **0.245 ms** median (macOS M1 Pro AOT) / **0.624 ms** median (Android SM-S731B AOT) — comfortably inside 144 FPS.
-- **10,000 visible batched sprites on Android**: **1.27 ms** GPU raster median (**3.53 ms** P95), **2.96 ms** UI median, **0 / 90 dropped frames** at 60 FPS.
-- **8-light dynamic lighting on Android**: **2.08 ms** GPU median (max **2.92 ms**) with `singlePassLighting: true` vs **2.31 ms** (max **4.96 ms**) legacy multi-pass; 48-ray CPU shadows take **4.46 ms** GPU median.
+- **Total P0 → P1 CPU improvement**:
+  - **Desktop (Apple M1 Pro AOT)**: **-65.3% (2.88× faster)** across all 106 CPU benchmarks (**-82.1% / 5.60× faster** on targeted P1 cases).
+  - **Mobile (Samsung SM-S731B Android 17 Profile AOT)**: **-83.5% (6.08× faster)** across all 13 CPU benchmarks (**-85.9% / 7.08× faster** on targeted P1 cases).
+- **100,000-entity fixed-step simulation**: **0.236 ms** median (macOS M1 Pro AOT) / **0.757 ms** median (Android SM-S731B AOT) — comfortably inside 144 FPS.
+- **Mixed-radius collision (`1x r=200 + 2,000x r=4`)**: **42.43 ms → 1.64 ms** (M1 Pro, **26.0× faster**) and **44.46 ms → 1.87 ms** (Android, **23.7× faster**).
+- **10,000 visible batched sprites on Android**: **1.31 ms** GPU raster median, **3.12 ms** UI median, **0 / 90 dropped frames** at 60 FPS.
+- **8-light 48-ray CPU shadows on Android**: UI median **2.32 ms → 1.32 ms (-43%)**, GPU median **4.14 ms**, **0 / 90 dropped frames**.
 - **Reproduce all suites**: `python3 tool/run_benchmarks.py --mode=full --aot` (desktop) or `packages/zarvan_flutter/benchmark/mobile_profile_benchmark.dart` (on-device `--profile`).
 
-See the full report, datasets, and prioritized P1/P2 roadmap in [P0 Performance Baseline & Optimization Roadmap](performance-baseline.md).
+See the full Before/After report, datasets, and P2 roadmap in [P0/P1 Performance Baseline & Optimization Roadmap](performance-baseline.md).
 
 ## More measurements
 

@@ -677,6 +677,10 @@ class _EngineViewState extends State<EngineView>
     _effectShaders.dispose();
     _textPainters.dispose();
     _staticTileMapChunkCache.dispose();
+    for (final image in _combinedTextureCache.values) {
+      image.dispose();
+    }
+    _combinedTextureCache.clear();
     super.dispose();
   }
 
@@ -1246,7 +1250,7 @@ class _EnginePainter extends CustomPainter {
     // once quantized to an 8-bit color channel -- pixel-identical to
     // not drawing it at all, just paid for anyway.
     if (_effectiveAmbientBrightness < _ambientBrightnessSkipThreshold) {
-      _paintZBanded(canvas, size, positions, items);
+      _paintZBanded(canvas, size, positions, items, precomputedLights: lights);
     } else {
       _paintItems(canvas, size, items);
     }
@@ -1356,8 +1360,9 @@ class _EnginePainter extends CustomPainter {
     Canvas canvas,
     Size size,
     ComponentStore<Position> positions,
-    List<_DrawItem> items,
-  ) {
+    List<_DrawItem> items, {
+    List<_LightRenderInfo>? precomputedLights,
+  }) {
     final lights = world.componentsOf<Light2D>();
     final boundaries = <int>{};
     for (var i = 0; i < lights.length; i++) {
@@ -1370,7 +1375,12 @@ class _EnginePainter extends CustomPainter {
       for (final item in items) {
         item.paint(canvas);
       }
-      _drawLighting(canvas, size, positions);
+      _drawLighting(
+        canvas,
+        size,
+        positions,
+        precomputedLights: precomputedLights,
+      );
       return;
     }
 
@@ -1397,6 +1407,7 @@ class _EnginePainter extends CustomPainter {
         canvas,
         size,
         positions,
+        precomputedLights: precomputedLights,
         lightFilter: (light) =>
             bandZ >= (light.minZIndex ?? _negInfZ) &&
             bandZ <= (light.maxZIndex ?? _posInfZ),
@@ -1597,6 +1608,7 @@ class _EnginePainter extends CustomPainter {
     Canvas canvas,
     Size size,
     ComponentStore<Position> positions, {
+    List<_LightRenderInfo>? precomputedLights,
     bool Function(Light2D)? lightFilter,
   }) {
     final lightingStopwatch = Stopwatch()..start();
@@ -1621,10 +1633,19 @@ class _EnginePainter extends CustomPainter {
       return;
     }
 
-    // Computed once per light, reused for both the darkness-reveal
-    // pass and the (optional) color-tint pass below, so a
-    // shadow-casting light's raycasts don't run twice.
-    final infos = _collectLightRenderInfo(size, positions);
+    // Reuse light render info collected earlier in paint() so shadow-casting
+    // raycasts and tile-edge extraction never run twice in one frame.
+    final List<_LightRenderInfo> infos;
+    if (precomputedLights != null) {
+      infos = lightFilter == null
+          ? precomputedLights
+          : [
+              for (final info in precomputedLights)
+                if (lightFilter(info.light)) info,
+            ];
+    } else {
+      infos = _collectLightRenderInfo(size, positions);
+    }
 
     canvas.saveLayer(
       fullRect,
@@ -3055,6 +3076,7 @@ class _EnginePainter extends CustomPainter {
 
     final picture = recorder.endRecording();
     final combinedImage = picture.toImageSync(width, height);
+    picture.dispose();
     combinedTextureCache[key] = combinedImage;
     return combinedImage;
   }

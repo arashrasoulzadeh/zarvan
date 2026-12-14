@@ -120,8 +120,23 @@ thermal analysis. Record the Mac model, OS, SDK, commit, scenario and
 measurement method with every result. CI timings alone cannot establish
 reduced Mac heating or sustained 60 FPS.
 
+## P0 Engine & Android Device Baseline
+
+The full P0 performance baseline covers ECS (up to 1,000,000 entities), physics,
+memory layout, isolate concurrency, real-world gameplay workloads, and on-device
+Android Profile AOT + Impeller Vulkan `FrameTiming` measurements on a physical
+**Samsung SM-S731B** (Exynos 2400e, Android 17, 1080×2340 @ 450 dpi):
+
+- **100,000-entity fixed-step simulation**: **0.245 ms** median (macOS M1 Pro AOT) / **0.624 ms** median (Android SM-S731B AOT) — comfortably inside 144 FPS.
+- **10,000 visible batched sprites on Android**: **1.27 ms** GPU raster median (**3.53 ms** P95), **2.96 ms** UI median, **0 / 90 dropped frames** at 60 FPS.
+- **8-light dynamic lighting on Android**: **2.08 ms** GPU median (max **2.92 ms**) with `singlePassLighting: true` vs **2.31 ms** (max **4.96 ms**) legacy multi-pass; 48-ray CPU shadows take **4.46 ms** GPU median.
+- **Reproduce all suites**: `python3 tool/run_benchmarks.py --mode=full --aot` (desktop) or `packages/zarvan_flutter/benchmark/mobile_profile_benchmark.dart` (on-device `--profile`).
+
+See the full report, datasets, and prioritized P1/P2 roadmap in [P0 Performance Baseline & Optimization Roadmap](performance-baseline.md).
+
 ## More measurements
 
+- [P0 Performance Baseline & Optimization Roadmap](performance-baseline.md)
 - [Rendering pipeline](concepts/rendering.md)
 - [Performance concepts](concepts/performance.md)
 - [Post-processing and screen effects](concepts/post-processing.md)

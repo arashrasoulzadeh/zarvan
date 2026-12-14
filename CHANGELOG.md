@@ -2,6 +2,24 @@
 
 ## Unreleased
 
+- Establish P0 performance engineering and benchmark infrastructure:
+  - Added pure-Dart, `dart:io`-free benchmark harness (`package:zarvan_core/benchmark.dart`)
+    with `BenchmarkStats` (mean/median/min/max/p95/p99/stdDev/ops-per-sec),
+    `FrameBudget` (30/60/90/120/144 FPS), `BenchmarkEnvironment`, JSON/CSV/Markdown
+    exporters, and `BenchmarkComparator` with configurable regression thresholds.
+  - Extended `WorldProfiler` (reused `Stopwatch` instances, optional `trackComponentCounts`,
+    `recordQuery`/`queryReport`, `recordMetric`, `stepPercentiles`), `FrameStats.toJson`,
+    and `FrameTimingMonitor.toJson`.
+  - Added reproducible benchmark suites for ECS (up to 1,000,000 entities), physics,
+    memory/data-layout, isolate concurrency, rendering stress scenes, and all 6
+    real-world gameplay workloads, plus P0-I determinism regression tests in
+    `zarvan_core` and `zarvan_physics`.
+  - Added unified runner (`tool/run_benchmarks.py`, supporting `--mode=smoke|full`,
+    `--aot`, and `--compare`), CI workflow (`.github/workflows/benchmarks.yml`),
+    machine-readable baseline datasets (`docs/data/p0_baseline_*.json`), and
+    bilingual baseline documentation (`docs/performance-baseline.md`,
+    `docs/fa/performance-baseline.md`).
+
 - Correct API documentation references across rendering, physics, Flutter, Tools,
   Gameplay and Studio, and require zero Dartdoc warnings before publication.
   Contributor validation commands now match the unified site builder and CI.

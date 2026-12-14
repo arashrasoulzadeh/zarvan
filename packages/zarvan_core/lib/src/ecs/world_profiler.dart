@@ -47,7 +47,13 @@ class WorldProfiler {
   /// Weight of the newest sample in [SystemTiming.averageMs] (0..1].
   final double smoothing;
 
+  /// Whether `World.step` also snapshots non-zero component counts on every
+  /// profiled tick. Off by default to avoid extra map allocations on hot loops.
+  final bool trackComponentCounts;
+
   final Map<String, SystemTiming> _systems = {};
+  final Map<String, SystemTiming> _queries = {};
+  final Map<String, double> _metrics = {};
 
   /// Recent whole-step durations in ms, for a frame-time graph.
   final RingBuffer<double> stepHistory;
@@ -61,26 +67,49 @@ class WorldProfiler {
   /// Entities alive at the end of the last step.
   int entityCount = 0;
 
+  /// Non-zero component counts captured on the most recent profiled step when
+  /// [trackComponentCounts] is enabled (or recorded manually via [recordStep]).
+  Map<String, int> componentCounts = const {};
+
   /// Number of steps recorded since the last [reset].
   int steps = 0;
 
-  WorldProfiler({this.smoothing = 0.1, int historyLength = 120})
-    : assert(smoothing > 0 && smoothing <= 1, 'smoothing must be in (0, 1]'),
-      stepHistory = RingBuffer<double>(historyLength);
+  WorldProfiler({
+    this.smoothing = 0.1,
+    int historyLength = 120,
+    this.trackComponentCounts = false,
+  }) : assert(smoothing > 0 && smoothing <= 1, 'smoothing must be in (0, 1]'),
+       stepHistory = RingBuffer<double>(historyLength);
 
   /// Called by `World.step`.
   void recordSystem(String name, double ms) =>
       (_systems[name] ??= SystemTiming(name))._record(ms, smoothing);
+
+  /// Records the execution time (in ms) of a named query.
+  void recordQuery(String name, double ms) =>
+      (_queries[name] ??= SystemTiming(name))._record(ms, smoothing);
+
+  /// Records an auxiliary numeric metric (for example `physicsMs`,
+  /// `assetLoadMs`, or `rssBytes`) so callers and tooling can inspect runtime
+  /// subsystems alongside ECS timings without extra package dependencies.
+  void recordMetric(String name, double value) => _metrics[name] = value;
+
+  /// Read-only view of auxiliary metrics recorded via [recordMetric].
+  Map<String, double> get metrics => Map<String, double>.unmodifiable(_metrics);
 
   /// Called by `World.step` once per step.
   void recordStep({
     required double stepMs,
     required double eventsMs,
     required int entities,
+    Map<String, int>? componentCounts,
   }) {
     this.stepMs = stepMs;
     this.eventsMs = eventsMs;
     entityCount = entities;
+    if (componentCounts != null) {
+      this.componentCounts = Map<String, int>.unmodifiable(componentCounts);
+    }
     stepHistory.add(stepMs);
     steps++;
   }
@@ -91,6 +120,49 @@ class WorldProfiler {
       _systems.values.toList()
         ..sort((a, b) => b.averageMs.compareTo(a.averageMs));
 
+  /// Every query timed via [recordQuery], slowest average first.
+  List<SystemTiming> queryReport() =>
+      _queries.values.toList()
+        ..sort((a, b) => b.averageMs.compareTo(a.averageMs));
+
+  /// Summary percentiles (`mean`, `median`, `min`, `max`, `p95`, `p99`) over
+  /// [stepHistory], in milliseconds. Returns all zeroes when no steps have
+  /// been recorded.
+  Map<String, double> stepPercentiles() {
+    final samples = stepHistory.toList();
+    if (samples.isEmpty) {
+      return const {
+        'mean': 0,
+        'median': 0,
+        'min': 0,
+        'max': 0,
+        'p95': 0,
+        'p99': 0,
+      };
+    }
+    samples.sort();
+    double sum = 0;
+    for (final s in samples) {
+      sum += s;
+    }
+    double percentile(double p) {
+      final idx = ((samples.length - 1) * p).round().clamp(
+        0,
+        samples.length - 1,
+      );
+      return samples[idx];
+    }
+
+    return {
+      'mean': sum / samples.length,
+      'median': percentile(0.5),
+      'min': samples.first,
+      'max': samples.last,
+      'p95': percentile(0.95),
+      'p99': percentile(0.99),
+    };
+  }
+
   /// Share of the last step's time each system took (0..1), by name. Systems
   /// don't sum to exactly 1: the remainder is event flushing and loop overhead.
   Map<String, double> shares() {
@@ -100,10 +172,13 @@ class WorldProfiler {
 
   void reset() {
     _systems.clear();
+    _queries.clear();
+    _metrics.clear();
     stepHistory.clear();
     eventsMs = 0;
     stepMs = 0;
     entityCount = 0;
+    componentCounts = const {};
     steps = 0;
   }
 
@@ -112,7 +187,12 @@ class WorldProfiler {
     'stepMs': stepMs,
     'eventsMs': eventsMs,
     'entities': entityCount,
+    'stepPercentiles': stepPercentiles(),
     'systems': [for (final t in report()) t.toJson()],
+    if (_queries.isNotEmpty)
+      'queries': [for (final q in queryReport()) q.toJson()],
+    if (componentCounts.isNotEmpty) 'componentCounts': componentCounts,
+    if (_metrics.isNotEmpty) 'metrics': Map<String, double>.of(_metrics),
   };
 
   /// A fixed-width table for a log line or test failure message.

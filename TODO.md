@@ -20,6 +20,33 @@ Studio work at a project level.
   gameplay, menus, dialogue, and other modes. Keyboard and gamepad remapping
   and persistence are already available.
 
+### Performance roadmap (from P0 baseline)
+
+See [P0 Performance Baseline & Optimization Roadmap](docs/performance-baseline.md)
+and the machine-readable baselines under `docs/data/p0_baseline_*.json`.
+
+- [ ] **P1-1 (Critical)**: Fix `CollisionSystem` mixed-radius cell-size blowup
+  (separate large-collider tier or capped cell size; 42.4 ms → <4 ms AOT for
+  `1x r=200 + 2000x r=4`).
+- [ ] **P1-2 (Critical)**: Replace `PathfindingJob`'s $O(V^2)$ linear frontier
+  scan with a deterministic binary min-heap (31.1 ms → <1.5 ms AOT on 128×128).
+- [ ] **P1-3 (High)**: Remove dead/broken `ArchetypeManager` `refreshEntity`
+  overhead and reduce $O(C \times R)$ `World.destroy` cost (2.05× speedup on
+  10k entity churn).
+- [ ] **P1-4 (High)**: Replace `WorldSnapshot` double `jsonDecode(jsonEncode)`
+  round-trips and key-sorted stringification with direct structural deep copy
+  and equality (19.4 ms / 28.8 ms → <6 ms at 5,000 entities AOT).
+- [ ] **P1-5 (High)**: Eliminate duplicate `_collectLightRenderInfo` pass per
+  frame in `EngineView`, dispose `_combinedTextureCache` and `Picture`, and
+  resolve Windows multi-return shader warnings in `orb.frag`,
+  `normal_mapping.frag`, `normal_mapping_combined.frag`, and `post_fx.frag`.
+- [ ] **P1-6 (High)**: Back `WorldView` queries with `WorldQuery` iterators
+  instead of `sync*` generators (9.5× speedup in AOT).
+- [ ] **P2**: Optimize `SpatialHash` active-bucket iteration and `CollisionSystem`
+  inner-loop lookups; add dirty-entity delta JSON export (`toDeltaJson`); pool
+  `_SpriteBatch` typed buffers; switch `JobSystem` to persistent `ReceivePort`
+  with typed-data `CollisionBroadphaseJob`.
+
 ## Studio
 
 ### UX, usability, and engine fit

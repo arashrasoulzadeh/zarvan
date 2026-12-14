@@ -121,4 +121,43 @@ void main() {
     expect(() => WorldProfiler(smoothing: 0), throwsA(isA<AssertionError>()));
     expect(() => RingBuffer<int>(0), throwsA(isA<AssertionError>()));
   });
+
+  test('tracks component counts, queries, auxiliary metrics, and percentiles', () {
+    final w = World(width: 100, height: 100);
+    registerCoreComponents(w);
+    final p = WorldProfiler(trackComponentCounts: true);
+    w.profiler = p;
+
+    expect(p.stepPercentiles()['mean'], 0);
+
+    final e = w.spawn();
+    w.setComponent(e, Position(1, 2));
+    w.step(0.016);
+    p.recordQuery('pos_vel', 0.25);
+    p.recordQuery('pos_only', 0.05);
+    p.recordMetric('physicsMs', 1.2);
+    p.recordMetric('rssBytes', 1024 * 1024);
+
+    expect(p.componentCounts['position'], 1);
+    expect(p.queryReport().first.name, 'pos_vel');
+    expect(p.queryReport().last.name, 'pos_only');
+    expect(p.metrics['physicsMs'], 1.2);
+
+    final pct = p.stepPercentiles();
+    expect(pct['min']!, lessThanOrEqualTo(pct['median']!));
+    expect(pct['median']!, lessThanOrEqualTo(pct['p95']!));
+    expect(pct['p95']!, lessThanOrEqualTo(pct['p99']!));
+    expect(pct['p99']!, lessThanOrEqualTo(pct['max']!));
+
+    final json = p.toJson();
+    expect(json['componentCounts'], {'position': 1});
+    expect((json['queries'] as List).length, 2);
+    expect((json['metrics'] as Map)['physicsMs'], 1.2);
+    expect(json['stepPercentiles'], isA<Map<String, double>>());
+
+    p.reset();
+    expect(p.queryReport(), isEmpty);
+    expect(p.metrics, isEmpty);
+    expect(p.componentCounts, isEmpty);
+  });
 }

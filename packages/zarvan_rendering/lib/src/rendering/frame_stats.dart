@@ -110,6 +110,18 @@ class FrameStats {
   static double spikeThresholdFor(int? maxFps) =>
       maxFps == null || maxFps <= 0 ? 20 : math.max(20, 1500 / maxFps);
 
+  /// Structured snapshot for tooling, benchmarks, and Studio panels.
+  Map<String, dynamic> toJson() => {
+    'frameMs': frameMs,
+    'stepMs': stepMs,
+    'paintMs': paintMs,
+    'lightingMs': lightingMs,
+    'entities': entities,
+    'sprites': sprites,
+    'particles': particles,
+    if (followedSpeed != null) 'followedSpeed': followedSpeed,
+  };
+
   @override
   String toString() =>
       'frame: ${frameMs.toStringAsFixed(2)}ms  '

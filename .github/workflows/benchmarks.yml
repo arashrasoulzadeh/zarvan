@@ -1,0 +1,83 @@
+name: Benchmarks
+
+on:
+  pull_request:
+    paths:
+      - 'packages/zarvan_core/lib/**'
+      - 'packages/zarvan_core/benchmark/**'
+      - 'packages/zarvan_physics/lib/**'
+      - 'packages/zarvan_physics/benchmark/**'
+      - 'packages/zarvan_rendering/lib/**'
+      - 'packages/zarvan_flutter/lib/**'
+      - 'packages/zarvan_flutter/benchmark/**'
+      - 'packages/zarvan_gameplay/lib/**'
+      - 'packages/zarvan_gameplay/benchmark/**'
+      - 'tool/run_benchmarks.py'
+      - '.github/workflows/benchmarks.yml'
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'Benchmark mode (smoke or full)'
+        required: false
+        default: 'smoke'
+        type: choice
+        options:
+          - smoke
+          - full
+      aot:
+        description: 'Compile pure-Dart suites with dart compile exe (AOT)'
+        required: false
+        default: true
+        type: boolean
+
+jobs:
+  smoke_benchmarks:
+    name: Smoke benchmarks (advisory on shared runner)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.3'
+          channel: stable
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: Resolve package dependencies
+        run: |
+          for pkg in zarvan_core zarvan_physics; do
+            (cd packages/$pkg && dart pub get)
+          done
+          for pkg in zarvan_rendering zarvan_flutter zarvan_gameplay; do
+            (cd packages/$pkg && flutter pub get)
+          done
+      - name: Run determinism regression tests
+        run: |
+          (cd packages/zarvan_core && dart test test/determinism_regression_test.dart)
+          (cd packages/zarvan_physics && dart test test/physics_determinism_regression_test.dart)
+      - name: Run benchmark suite
+        run: |
+          MODE="${{ github.event.inputs.mode || 'smoke' }}"
+          AOT_FLAG=""
+          if [ "${{ github.event.inputs.aot }}" = "true" ]; then
+            AOT_FLAG="--aot"
+          fi
+          python3 tool/run_benchmarks.py \
+            --mode="$MODE" \
+            $AOT_FLAG \
+            --suites=ecs,physics,memory,concurrency,rendering,gameplay \
+            --out-dir=build/benchmarks
+      - name: Publish summary to workflow step
+        if: always()
+        run: |
+          for f in build/benchmarks/combined_*.md; do
+            if [ -f "$f" ]; then
+              cat "$f" >> "$GITHUB_STEP_SUMMARY"
+            fi
+          done
+      - name: Upload benchmark artifacts
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: zarvan-benchmarks-${{ github.event.inputs.mode || 'smoke' }}
+          path: build/benchmarks/

@@ -18,6 +18,7 @@ sections:
       - { path: getting-started.md, en: Getting started, fa: شروع سریع }
       - { path: showcase.md, en: Live showcase, fa: نمایشگاه زنده }
       - { path: benchmarks.md, en: Benchmarks, fa: بنچمارک‌ها و کارایی }
+      - { path: performance-baseline.md, en: P0 performance baseline, fa: خط پایه کارایی P0 }
       - { path: releasing.md, en: Releasing to the stores, fa: انتشار در فروشگاه‌ها }
       - { path: engine-releasing.md, en: Releasing the engine, fa: انتشار موتور }
       - { path: faq.md, en: "FAQ & troubleshooting", fa: پرسش‌های متداول }

@@ -74,4 +74,38 @@ class FrameTimingMonitor {
     jankFrames = 0;
     worstRasterMs = 0;
   }
+
+  /// Structured snapshot of UI-thread (`build`) and raster-thread (`raster`)
+  /// timings for tooling, Studio, and benchmark exporters.
+  Map<String, dynamic> toJson() => {
+    'frames': frames,
+    'jankFrames': jankFrames,
+    'jankRatio': jankRatio,
+    'jankThresholdMs': jankThresholdMs,
+    'lastBuildMs': lastBuildMs,
+    'lastRasterMs': lastRasterMs,
+    'worstRasterMs': worstRasterMs,
+    'build': _percentiles(buildHistory.toList()),
+    'raster': _percentiles(rasterHistory.toList()),
+  };
+
+  static Map<String, double> _percentiles(List<double> samples) {
+    if (samples.isEmpty) {
+      return const {'mean': 0, 'median': 0, 'p95': 0, 'p99': 0, 'max': 0};
+    }
+    samples.sort();
+    double sum = 0;
+    for (final s in samples) {
+      sum += s;
+    }
+    double pick(double p) =>
+        samples[((samples.length - 1) * p).round().clamp(0, samples.length - 1)];
+    return {
+      'mean': sum / samples.length,
+      'median': pick(0.5),
+      'p95': pick(0.95),
+      'p99': pick(0.99),
+      'max': samples.last,
+    };
+  }
 }

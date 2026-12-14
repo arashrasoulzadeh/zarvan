@@ -43,4 +43,15 @@ flutter test
 flutter test benchmark --reporter expanded
 ```
 
+## خط پایه موتور P0 و نتایج واقعی روی گوشی اندروید
+
+نتایج کامل خط پایه P0 شامل ECS (تا ۱ میلیون موجودیت)، فیزیک، حافظه، همزمانی Isolate، سناریوهای واقعی گیم‌پلی و اندازه‌گیری واقعی `FrameTiming` (UI و GPU Impeller Vulkan) در حالت **Profile AOT** روی گوشی **Samsung SM-S731B** (Exynos 2400e، اندروید ۱۷، نمایشگر 1080×2340):
+
+- **شبیه‌سازی گام ثابت ۱۰۰٬۰۰۰ موجودیت**: میانه **0.245 ms** روی macOS M1 Pro و **0.624 ms** روی اندروید SM-S731B (بودجه 144 FPS).
+- **رندر ۱۰٬۰۰۰ اسپرایت دسته‌ای روی اندروید**: میانه GPU برابر **1.27 ms** (P95 برابر **3.53 ms**)، میانه UI برابر **2.96 ms** و **۰ از ۹۰ فریم افتاده** در 60 FPS.
+- **نورپردازی پویا با ۸ منبع نور روی اندروید**: با `singlePassLighting: true` میانه GPU برابر **2.08 ms** (حداکثر **2.92 ms**) در برابر حداکثر **4.96 ms** در حالت چندگذره.
+- **اجرای کامل بنچمارک‌ها**: `python3 tool/run_benchmarks.py --mode=full --aot` و برای گوشی واقعی فایل `packages/zarvan_flutter/benchmark/mobile_profile_benchmark.dart` در حالت `--profile`.
+
+گزارش کامل و نقشه راه بهینه‌سازی P1/P2: [خط پایه کارایی P0](performance-baseline.md)
+
 مرجع کامل انگلیسی و فایل دادهٔ خام JSON: [Performance and benchmarks](../benchmarks.md) · [Performance concepts](../concepts/performance.md)

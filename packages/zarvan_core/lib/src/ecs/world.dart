@@ -380,9 +380,14 @@ class World {
     _tick++;
   }
 
+  Stopwatch? _profileWholeWatch;
+  Stopwatch? _profileSystemWatch;
+
   void _profiledStep(WorldProfiler profiler, double dt, double scaled) {
-    final whole = Stopwatch()..start();
-    final timer = Stopwatch();
+    final whole = (_profileWholeWatch ??= Stopwatch())
+      ..reset()
+      ..start();
+    final timer = _profileSystemWatch ??= Stopwatch();
     for (final entry in _systems) {
       if (!entry.enabled) continue;
       final system = entry.system;
@@ -402,6 +407,7 @@ class World {
       stepMs: whole.elapsedMicroseconds / 1000,
       eventsMs: timer.elapsedMicroseconds / 1000,
       entities: entities.count,
+      componentCounts: profiler.trackComponentCounts ? componentCounts() : null,
     );
   }
 

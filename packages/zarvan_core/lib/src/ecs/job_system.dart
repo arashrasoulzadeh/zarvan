@@ -39,6 +39,7 @@ class JobSystem {
   final List<Isolate> _workers = [];
   final List<SendPort> _workerPorts = [];
   final Map<int, Completer<JobResult>> _pendingJobs = {};
+  ReceivePort? _replyPort;
   int _nextJobId = 0;
   int _currentWorker = 0;
 
@@ -57,6 +58,17 @@ class JobSystem {
 
   Future<void> _spawnWorkers() async {
     final generation = _generation;
+    final sharedReply = ReceivePort();
+    sharedReply.listen((message) {
+      if (message is JobResult) {
+        final completer = _pendingJobs.remove(message.jobId);
+        if (completer != null && !completer.isCompleted) {
+          completer.complete(message);
+        }
+      }
+    });
+    _replyPort = sharedReply;
+
     for (int i = 0; i < workerCount; i++) {
       final receivePort = ReceivePort();
       final isolate = await Isolate.spawn(_workerEntry, receivePort.sendPort);
@@ -100,7 +112,8 @@ class JobSystem {
     Input input,
   ) async {
     await start();
-    if (_workerPorts.isEmpty) {
+    final replyPort = _replyPort;
+    if (_workerPorts.isEmpty || replyPort == null) {
       // shutdown() ran while this dispatch was waiting for the workers.
       throw StateError('JobSystem was shut down');
     }
@@ -109,17 +122,6 @@ class JobSystem {
     final completer = Completer<JobResult>();
     _pendingJobs[jobId] = completer;
 
-    // Matched as a plain JobResult, not JobResult<Output>: the worker builds it with a dynamic
-    // type argument, and a JobResult<dynamic> is not a JobResult<int> at runtime, so a typed
-    // match never fired and every dispatch hung forever.
-    final replyPort = ReceivePort();
-    replyPort.listen((message) {
-      if (message is JobResult && !completer.isCompleted) {
-        completer.complete(message);
-        replyPort.close();
-      }
-    });
-
     // Round-robin worker selection
     final workerPort = _workerPorts[_currentWorker];
     _currentWorker = (_currentWorker + 1) % _workerPorts.length;
@@ -127,7 +129,6 @@ class JobSystem {
     workerPort.send(WorkerMessage(jobId, job, input, replyPort.sendPort));
 
     final result = await completer.future;
-    _pendingJobs.remove(jobId);
 
     if (!result.isSuccess) {
       throw result.error!;
@@ -164,6 +165,8 @@ class JobSystem {
       worker.kill(priority: Isolate.immediate);
     }
     _workers.clear();
+    _replyPort?.close();
+    _replyPort = null;
     _workerPorts.clear();
     _starting = null;
   }

@@ -41,10 +41,12 @@ and the machine-readable baselines under `docs/data/p0_baseline_*.json` and
   `normal_mapping.frag`, `normal_mapping_combined.frag`, and `post_fx.frag`.
 - [x] **P1-6 (High)**: Back `WorldView` queries with direct zero-`sync*` iterators
   (0.363 ms → 0.009 ms AOT at 10k, 40.3× faster).
-- [ ] **P2**: Optimize `SpatialHash` active-bucket iteration and `CollisionSystem`
-  inner-loop lookups; add dirty-entity delta JSON export (`toDeltaJson`); pool
-  `_SpriteBatch` typed buffers; switch `JobSystem` to persistent `ReceivePort`
-  with typed-data `CollisionBroadphaseJob`.
+- [x] **P2 (safe batch)**: Optimized `SpatialHash` active-bucket iteration &
+  constant neighbor offsets, deferred `raycastEntities` `sqrt`/allocation,
+  switched `JobSystem` to a persistent `ReceivePort`, pooled `_SpriteBatch`
+  typed buffers (`_SpriteBatchPool`), and migrated particle dots to `drawRawAtlas`.
+- [ ] **P2 (remaining)**: Add dirty-entity delta JSON export (`toDeltaJson`) and
+  typed-data `CollisionBroadphaseJob` via `TransferableTypedData`.
 
 ## Studio
 

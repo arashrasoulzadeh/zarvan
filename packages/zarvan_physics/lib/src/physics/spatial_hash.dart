@@ -5,6 +5,7 @@ import 'package:zarvan_core/zarvan_core.dart';
 /// stress-test prototype before this engine was built.
 class SpatialHash {
   final double cellSize;
+  final double _invCellSize;
   final Map<int, List<EntityId>> _cells = {};
 
   /// Offset added to a cell coordinate so negative cells pack into a
@@ -13,18 +14,11 @@ class SpatialHash {
   static const _bias = 1 << 20;
   static const _stride = 1 << 21;
 
-  /// Keys actually touched since the last [clear] — [forEachNearbyPair]
-  /// only ever needs to look at these, and [clear] only ever needs to
-  /// reset these, so both stay bounded by *this cycle's* occupancy
-  /// instead of growing with every distinct cell a `CollisionSystem`
-  /// reusing one `SpatialHash` across many ticks has ever touched over
-  /// the game's whole lifetime (moving entities would otherwise touch
-  /// more and more distinct cells run after run, making both of those
-  /// operations slowly regress the longer the game has been running —
-  /// caught by this engine's own `collision_system_benchmark.dart`
-  /// regressing at low entity counts when an earlier version of this
-  /// class just left every bucket sitting in `_cells` forever).
+  /// Keys and buckets actually touched since the last [clear] — stored in
+  /// parallel lists so [forEachNearbyPair] and [clear] iterate directly
+  /// without allocating `_cells.entries` wrappers.
   final List<int> _activeKeys = [];
+  final List<List<EntityId>> _activeBuckets = [];
 
   /// Emptied buckets [clear] recycles here instead of discarding, so
   /// [insert] can hand a cell that's newly active *this* cycle an
@@ -40,7 +34,8 @@ class SpatialHash {
   /// the edge) are hashed like any other instead of aliasing into a
   /// neighbouring row, which used to pile unrelated entities into one bucket
   /// and make the broad-phase quadratic.
-  SpatialHash({required this.cellSize, required double worldWidth});
+  SpatialHash({required this.cellSize, required double worldWidth})
+    : _invCellSize = 1.0 / cellSize;
 
   static int _clamp(int cell) => cell < 2 - _bias
       ? 2 - _bias
@@ -50,29 +45,23 @@ class SpatialHash {
 
   static int _pack(int cx, int cy) => (cy + _bias) * _stride + (cx + _bias);
 
-  int _keyFor(double x, double y) =>
-      _pack(_clamp((x / cellSize).floor()), _clamp((y / cellSize).floor()));
+  int _keyFor(double x, double y) => _pack(
+    _clamp((x * _invCellSize).floor()),
+    _clamp((y * _invCellSize).floor()),
+  );
 
   /// Resets this hash to empty, ready for the next `insert`/
   /// `forEachNearbyPair` cycle — recycles each active cell's bucket
-  /// `List` into [_bucketPool] (see its own doc comment for why
-  /// pooling like this, rather than either allocating fresh buckets
-  /// every cycle or leaving old ones sitting in `_cells` forever, is
-  /// what actually keeps this both allocation-light *and* bounded by
-  /// current occupancy). `CollisionSystem` (this hash's one real
-  /// caller) reuses one `SpatialHash` instance across ticks and calls
-  /// this between them instead of constructing a fresh instance every
-  /// single tick — confirmed measurably faster at realistic entity
-  /// counts via `collision_system_benchmark.dart`.
+  /// `List` into [_bucketPool].
   void clear() {
-    for (final key in _activeKeys) {
-      final bucket = _cells.remove(key);
-      if (bucket != null) {
-        bucket.clear();
-        _bucketPool.add(bucket);
-      }
+    for (var i = 0; i < _activeKeys.length; i++) {
+      _cells.remove(_activeKeys[i]);
+      final bucket = _activeBuckets[i];
+      bucket.clear();
+      _bucketPool.add(bucket);
     }
     _activeKeys.clear();
+    _activeBuckets.clear();
   }
 
   void insert(EntityId id, double x, double y) {
@@ -82,6 +71,7 @@ class SpatialHash {
       bucket = _bucketPool.isNotEmpty ? _bucketPool.removeLast() : <EntityId>[];
       _cells[key] = bucket;
       _activeKeys.add(key);
+      _activeBuckets.add(bucket);
     }
     bucket.add(id);
   }
@@ -89,24 +79,42 @@ class SpatialHash {
   /// Runs [onPair] for every entity pair that might collide (same or
   /// neighboring cell). Caller does the actual distance check.
   void forEachNearbyPair(void Function(EntityId a, EntityId b) onPair) {
-    for (final entry in _cells.entries) {
-      final cx = entry.key % _stride - _bias;
-      final cy = entry.key ~/ _stride - _bias;
-      for (var dx = 0; dx <= 1; dx++) {
-        for (var dy = -1; dy <= 1; dy++) {
-          if (dx == 0 && dy < 0) continue; // avoid double-visiting pairs
-          final neighborKey = _pack(cx + dx, cy + dy);
-          final neighbors = _cells[neighborKey];
-          if (neighbors == null) continue;
-          final sameCell = neighborKey == entry.key;
-          final bucket = entry.value;
-          for (var i = 0; i < bucket.length; i++) {
-            final startJ = sameCell ? i + 1 : 0;
-            for (var j = startJ; j < neighbors.length; j++) {
-              onPair(bucket[i], neighbors[j]);
-            }
-          }
+    final cellCount = _activeKeys.length;
+    for (var c = 0; c < cellCount; c++) {
+      final key = _activeKeys[c];
+      final bucket = _activeBuckets[c];
+      final len = bucket.length;
+
+      // Same-cell pairs (no hash lookup needed).
+      for (var i = 0; i < len; i++) {
+        final a = bucket[i];
+        for (var j = i + 1; j < len; j++) {
+          onPair(a, bucket[j]);
         }
+      }
+
+      // Forward-half neighbor cells: (0, +1), (+1, -1), (+1, 0), (+1, +1).
+      // Because _clamp keeps coordinates 2 cells away from +/- _bias, constant
+      // key offsets never wrap across rows.
+      _visitNeighbor(bucket, len, _cells[key + _stride], onPair);
+      _visitNeighbor(bucket, len, _cells[key + 1 - _stride], onPair);
+      _visitNeighbor(bucket, len, _cells[key + 1], onPair);
+      _visitNeighbor(bucket, len, _cells[key + 1 + _stride], onPair);
+    }
+  }
+
+  static void _visitNeighbor(
+    List<EntityId> bucket,
+    int len,
+    List<EntityId>? neighbors,
+    void Function(EntityId a, EntityId b) onPair,
+  ) {
+    if (neighbors == null) return;
+    final nLen = neighbors.length;
+    for (var i = 0; i < len; i++) {
+      final a = bucket[i];
+      for (var j = 0; j < nLen; j++) {
+        onPair(a, neighbors[j]);
       }
     }
   }

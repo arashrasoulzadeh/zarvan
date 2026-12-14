@@ -9,7 +9,8 @@ description: "نتایج قابل تکرار بنچمارک P0 برای ZARVAN �
 
 - **داده‌های خوانا برای ماشین**:
   - **P0 (قبل)**: [`p0_baseline_aot.json`](../data/p0_baseline_aot.json)، [`p0_baseline_aot.csv`](../data/p0_baseline_aot.csv)، [`p0_baseline_jit.json`](../data/p0_baseline_jit.json)، [`p0_baseline_android_sm_s731b.json`](../data/p0_baseline_android_sm_s731b.json)
-  - **P1 (بعد)**: [`p1_baseline_aot.json`](../data/p1_baseline_aot.json)، [`p1_baseline_aot.csv`](../data/p1_baseline_aot.csv)، [`p1_baseline_android_sm_s731b.json`](../data/p1_baseline_android_sm_s731b.json)
+  - **P1 (بعد از P1)**: [`p1_baseline_aot.json`](../data/p1_baseline_aot.json)، [`p1_baseline_aot.csv`](../data/p1_baseline_aot.csv)، [`p1_baseline_android_sm_s731b.json`](../data/p1_baseline_android_sm_s731b.json)
+  - **P2 (بعد از P2)**: [`p2_baseline_aot.json`](../data/p2_baseline_aot.json)، [`p2_baseline_android_sm_s731b.json`](../data/p2_baseline_android_sm_s731b.json) — بهبود کل CPU از P0 تا P2: **-۶۷.۶٪ (۳.۰۸× سریع‌تر)** روی دسکتاپ M1 Pro و **-۸۲.۶٪ (۵.۷۶× سریع‌تر)** روی گوشی اندروید SM-S731B.
 - **اجراکننده یکپارچه**: `python3 tool/run_benchmarks.py --mode=smoke|full [--aot] [--compare=<baseline.json>]`
 - **جریان CI**: `.github/workflows/benchmarks.yml`
 

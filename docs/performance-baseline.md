@@ -9,7 +9,8 @@ This report establishes ZARVAN's reproducible P0 performance baseline and priori
 
 - **Machine-readable datasets**:
   - **P0 (Before)**: [`p0_baseline_aot.json`](data/p0_baseline_aot.json), [`p0_baseline_aot.csv`](data/p0_baseline_aot.csv), [`p0_baseline_jit.json`](data/p0_baseline_jit.json), [`p0_baseline_android_sm_s731b.json`](data/p0_baseline_android_sm_s731b.json)
-  - **P1 (After)**: [`p1_baseline_aot.json`](data/p1_baseline_aot.json), [`p1_baseline_aot.csv`](data/p1_baseline_aot.csv), [`p1_baseline_android_sm_s731b.json`](data/p1_baseline_android_sm_s731b.json)
+  - **P1 (After P1)**: [`p1_baseline_aot.json`](data/p1_baseline_aot.json), [`p1_baseline_aot.csv`](data/p1_baseline_aot.csv), [`p1_baseline_android_sm_s731b.json`](data/p1_baseline_android_sm_s731b.json)
+  - **P2 (After P2 safe batch)**: [`p2_baseline_aot.json`](data/p2_baseline_aot.json), [`p2_baseline_android_sm_s731b.json`](data/p2_baseline_android_sm_s731b.json) — cumulative P0 → P2 CPU improvement: **-67.6% (3.08× faster)** on Apple M1 Pro AOT and **-82.6% (5.76× faster)** on Samsung SM-S731B Android 17 Profile AOT.
 - **Unified runner**: `python3 tool/run_benchmarks.py --mode=smoke|full [--aot] [--compare=<baseline.json>]`
 - **CI workflow**: `.github/workflows/benchmarks.yml`
 

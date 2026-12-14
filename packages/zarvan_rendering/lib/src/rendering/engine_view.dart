@@ -384,6 +384,7 @@ class _EngineViewState extends State<EngineView>
   /// Cache of combined normal mapping textures (diffuse left half, normal right half).
   /// Key is "${diffuseAtlasId}:${normalAtlasId}".
   final Map<String, ui.Image> _combinedTextureCache = {};
+  final _SpriteBatchPool _spriteBatchPool = _SpriteBatchPool();
 
   /// Viewport manager for aspect-ratio and safe-area handling.
   ViewportManager? _viewportManager;
@@ -737,6 +738,7 @@ class _EngineViewState extends State<EngineView>
       autoGpuShadows: widget.autoGpuShadows,
       showAutoTileBitmask: widget.showAutoTileBitmask,
       combinedTextureCache: _combinedTextureCache,
+      spriteBatchPool: _spriteBatchPool,
       effectShaders: _effectShaders,
       textPainters: _textPainters,
       textDirection: widget.textDirection,
@@ -1119,6 +1121,7 @@ class _EnginePainter extends CustomPainter {
   /// Cache of combined normal mapping textures (diffuse left half, normal right half).
   /// Key is "${diffuseAtlasId}:${normalAtlasId}".
   final Map<String, ui.Image> combinedTextureCache;
+  final _SpriteBatchPool? spriteBatchPool;
   final _EffectShaderCache effectShaders;
   final TextPainterCache textPainters;
 
@@ -1144,6 +1147,7 @@ class _EnginePainter extends CustomPainter {
     this.autoGpuShadows = true,
     this.showAutoTileBitmask = false,
     required this.combinedTextureCache,
+    this.spriteBatchPool,
     required this.effectShaders,
     required this.textPainters,
   }) : super(repaint: null);
@@ -1166,6 +1170,7 @@ class _EnginePainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final paintStopwatch = Stopwatch()..start();
+    spriteBatchPool?.reset();
     frameStats?.lightingMs =
         0; // accumulated across every _drawLighting call this frame
     final positions = world.componentsOf<Position>();
@@ -2649,7 +2654,10 @@ class _EnginePainter extends CustomPainter {
           continue;
         }
         final batch = (tint == null ? batchesByImage : tintedByImage)
-            .putIfAbsent(atlas.image, () => _SpriteBatch());
+            .putIfAbsent(
+              atlas.image,
+              () => spriteBatchPool?.acquire() ?? _SpriteBatch(),
+            );
         batch.add(
           srcRect,
           rotation: sprite.rotation,
@@ -3208,10 +3216,11 @@ class _EnginePainter extends CustomPainter {
 
     for (final zEntry in indicesByZ.entries) {
       final z = zEntry.key;
-      final transforms = <RSTransform>[];
-      final rects = <Rect>[];
-      final colors = <Color>[];
+      _SpriteBatch? batch;
       final individual = <int>[];
+      const dotSize = ParticleDotTexture.size;
+      final dotRect = Rect.fromLTWH(0, 0, dotSize.toDouble(), dotSize.toDouble());
+      const invHalfDot = 1.0 / (dotSize / 2);
 
       for (final i in zEntry.value) {
         final entity = particles.entityAt(i);
@@ -3240,35 +3249,26 @@ class _EnginePainter extends CustomPainter {
           continue;
         }
 
-        transforms.add(
-          RSTransform.fromComponents(
-            rotation: 0,
-            scale: radius / (ParticleDotTexture.size / 2),
-            anchorX: ParticleDotTexture.size / 2,
-            anchorY: ParticleDotTexture.size / 2,
-            translateX: screenPos.dx,
-            translateY: screenPos.dy,
-          ),
+        final b = batch ??= (spriteBatchPool?.acquire() ?? _SpriteBatch());
+        b.add(
+          dotRect,
+          rotation: 0,
+          scale: radius * invHalfDot,
+          translateX: screenPos.dx,
+          translateY: screenPos.dy,
+          colorArgb: base.withValues(alpha: alpha * base.a).toARGB32(),
         );
-        rects.add(
-          Rect.fromLTWH(
-            0,
-            0,
-            ParticleDotTexture.size.toDouble(),
-            ParticleDotTexture.size.toDouble(),
-          ),
-        );
-        colors.add(base.withValues(alpha: alpha * base.a));
       }
 
-      if (transforms.isNotEmpty) {
+      if (batch != null && batch._count > 0) {
+        final b = batch;
         items.add(
           _DrawItem(z, order++, (canvas) {
-            canvas.drawAtlas(
+            canvas.drawRawAtlas(
               dot!,
-              transforms,
-              rects,
-              colors,
+              b.transforms,
+              b.rects,
+              b.colors,
               BlendMode.modulate,
               null,
               Paint(),
@@ -4582,6 +4582,7 @@ class _ClipShapeInfo {
 /// frame, only to have the engine copy them into these same arrays.
 class _SpriteBatch {
   var _count = 0;
+  var _hasColors = false;
   var _transforms = Float32List(64 * 4);
   var _rects = Float32List(64 * 4);
   Int32List? _colors;
@@ -4614,6 +4615,7 @@ class _SpriteBatch {
     _rects[o + 2] = src.right;
     _rects[o + 3] = src.bottom;
     if (colorArgb != null) {
+      _hasColors = true;
       var colors = _colors ??= Int32List(_transforms.length ~/ 4);
       if (colors.length * 4 < _transforms.length) {
         colors = _colors = Int32List(_transforms.length ~/ 4)
@@ -4627,11 +4629,42 @@ class _SpriteBatch {
   static Float32List _grow(Float32List old) =>
       Float32List(old.length * 2)..setRange(0, old.length, old);
 
+  void reset() {
+    _count = 0;
+    _hasColors = false;
+  }
+
   Float32List get transforms =>
       Float32List.sublistView(_transforms, 0, _count * 4);
   Float32List get rects => Float32List.sublistView(_rects, 0, _count * 4);
   Int32List? get colors =>
-      _colors == null ? null : Int32List.sublistView(_colors!, 0, _count);
+      (!_hasColors || _colors == null)
+          ? null
+          : Int32List.sublistView(_colors!, 0, _count);
+}
+
+/// Frame-scoped pool of [_SpriteBatch] buffers owned by `_EngineViewState`.
+/// Eliminates per-frame `Float32List`/`Int32List` reallocation and repeated
+/// doubling copies on sprite- and particle-heavy scenes.
+class _SpriteBatchPool {
+  final List<_SpriteBatch> _pool = [];
+  int _used = 0;
+
+  void reset() {
+    _used = 0;
+  }
+
+  _SpriteBatch acquire() {
+    if (_used < _pool.length) {
+      final batch = _pool[_used++];
+      batch.reset();
+      return batch;
+    }
+    final batch = _SpriteBatch();
+    _pool.add(batch);
+    _used++;
+    return batch;
+  }
 }
 
 /// Horizontally mirrored sprites sharing a source image, drawn with one

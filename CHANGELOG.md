@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+- Deliver safe P2 performance optimizations across physics, concurrency, and rendering
+  (bringing cumulative P0 → P2 CPU improvement to **-67.6% / 3.08× faster** on macOS
+  M1 Pro AOT and **-82.6% / 5.76× faster** on Android SM-S731B Profile AOT):
+  - `SpatialHash` (`zarvan_physics`): iterate parallel `_activeKeys`/`_activeBuckets`
+    without `MapEntry` allocations, precompute `_invCellSize`, and use constant
+    neighbor key offsets (`SpatialHash` 10k: **-32.3%**; dense 5k collision on
+    Android: **-34.1%**; mixed-radius 2k on Android: **44.46 ms → 1.38 ms, 32.2× faster**).
+  - `raycastEntities` (`zarvan_physics`): defer `sqrt` and allocate `RaycastHit`
+    once per ray (`10k` entities: **-18.5%**).
+  - `JobSystem` (`zarvan_core`): reuse one persistent `ReceivePort` per pool
+    instead of creating/closing a `ReceivePort` per dispatch (`PathfindingJob`
+    batch=32 on 4 workers: **-37.1%** on top of P1).
+  - `EngineView` (`zarvan_rendering`): pool `_SpriteBatch` typed buffers across
+    frames (`_SpriteBatchPool`) and batch dot particles via `drawRawAtlas`
+    instead of `drawAtlas` (5k culled sprites CPU paint **-43.8%**; 10k sprites
+    Android paint **-31.1%**; 50 particle emitters Android paint **-23%** vs P0).
+
 - Deliver P1 performance optimizations across ECS, physics, snapshots, and rendering
   (cutting total CPU benchmark time by **65.3% / 2.88×** on macOS M1 Pro AOT and
   **83.5% / 6.08×** on Android SM-S731B Profile AOT):

@@ -127,12 +127,12 @@ isolate concurrency, real-world gameplay workloads, and on-device Android Profil
 AOT + Impeller Vulkan `FrameTiming` measurements on a physical **Samsung SM-S731B**
 (Exynos 2400e, Android 17, 1080×2340 @ 450 dpi):
 
-- **Total P0 → P1 CPU improvement**:
-  - **Desktop (Apple M1 Pro AOT)**: **-65.3% (2.88× faster)** across all 106 CPU benchmarks (**-82.1% / 5.60× faster** on targeted P1 cases).
-  - **Mobile (Samsung SM-S731B Android 17 Profile AOT)**: **-83.5% (6.08× faster)** across all 13 CPU benchmarks (**-85.9% / 7.08× faster** on targeted P1 cases).
-- **100,000-entity fixed-step simulation**: **0.236 ms** median (macOS M1 Pro AOT) / **0.757 ms** median (Android SM-S731B AOT) — comfortably inside 144 FPS.
-- **Mixed-radius collision (`1x r=200 + 2,000x r=4`)**: **42.43 ms → 1.64 ms** (M1 Pro, **26.0× faster**) and **44.46 ms → 1.87 ms** (Android, **23.7× faster**).
-- **10,000 visible batched sprites on Android**: **1.31 ms** GPU raster median, **3.12 ms** UI median, **0 / 90 dropped frames** at 60 FPS.
+- **Total P0 → P2 CPU improvement**:
+  - **Desktop (Apple M1 Pro AOT)**: **-67.6% (3.08× faster)** across all 106 CPU benchmarks.
+  - **Mobile (Samsung SM-S731B Android 17 Profile AOT)**: **-82.6% (5.76× faster)** across all 13 CPU benchmarks, with **0 / 90 dropped frames** across all 10 GPU scenes.
+- **Mixed-radius collision (`1x r=200 + 2,000x r=4`)**: **42.43 ms → 0.95 ms** (M1 Pro, **44.6× faster**) and **44.46 ms → 1.38 ms** (Android, **32.2× faster**).
+- **Dense 5,000-entity collision on Android**: **2.92 ms → 1.97 ms (-32.5%)**.
+- **10,000 visible batched sprites on Android**: **1.09 ms** GPU raster median, **3.46 ms** avg paint (pooled `_SpriteBatchPool`), **0 / 90 dropped frames** at 60 FPS.
 - **8-light 48-ray CPU shadows on Android**: UI median **2.32 ms → 1.32 ms (-43%)**, GPU median **4.14 ms**, **0 / 90 dropped frames**.
 - **Reproduce all suites**: `python3 tool/run_benchmarks.py --mode=full --aot` (desktop) or `packages/zarvan_flutter/benchmark/mobile_profile_benchmark.dart` (on-device `--profile`).
 

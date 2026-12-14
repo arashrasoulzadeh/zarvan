@@ -149,7 +149,7 @@ RaycastHit? raycastEntities(
   final lenSq = dx * dx + dy * dy;
   if (lenSq < 1e-9) return null;
 
-  RaycastHit? best;
+  EntityId? bestEntity;
   var bestT = double.infinity;
   for (var i = 0; i < colliders.length; i++) {
     final entity = colliders.entityAt(i);
@@ -161,15 +161,16 @@ RaycastHit? raycastEntities(
     final t = _raySphereT(fromX, fromY, dx, dy, lenSq, pos, radius);
     if (t != null && t < bestT) {
       bestT = t;
-      best = RaycastHit(
-        x: fromX + dx * t,
-        y: fromY + dy * t,
-        distance: sqrt(lenSq) * t,
-        entity: entity,
-      );
+      bestEntity = entity;
     }
   }
-  return best;
+  if (bestEntity == null) return null;
+  return RaycastHit(
+    x: fromX + dx * bestT,
+    y: fromY + dy * bestT,
+    distance: sqrt(lenSq) * bestT,
+    entity: bestEntity,
+  );
 }
 
 /// The segment-parameter `t` (0..1 along `from` -> `from + (dx,dy)`)

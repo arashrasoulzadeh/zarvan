@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- `EngineView` now snapshots positions only before the final fixed simulation
+  step of a rendered frame, and reuses an empty snapshot for empty worlds.
+  The fixed-step count, backlog cap and interpolation values are unchanged;
+  intermediate catch-up snapshots no longer allocate discarded position copies.
+
 - Deliver safe P2 performance optimizations across physics, concurrency, and rendering
   (bringing cumulative P0 → P2 CPU improvement to **-67.6% / 3.08× faster** on macOS
   M1 Pro AOT and **-82.6% / 5.76× faster** on Android SM-S731B Profile AOT):

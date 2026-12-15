@@ -6,8 +6,8 @@ homepage: https://github.com/arashrasoulzadeh/zarvan
 repository: https://github.com/arashrasoulzadeh/zarvan
 
 environment:
-  sdk: ^3.9.0
-  flutter: ">=3.0.0"
+  sdk: ^3.10.0
+  flutter: ">=3.38.1"
 
 dependencies:
   flutter:
@@ -53,7 +53,7 @@ dependencies:
   # openUrl: links out of the game (e.g. the maker's page)
   url_launcher: ^6.3.0
   # The native share sheet behind shareText (so games need no Flutter import).
-  share_plus: ^10.1.4
+  share_plus: ^13.3.1
   # For error reporting backends (Sentry, custom HTTP endpoints)
   http: ^1.2.0
   web: ^1.1.1

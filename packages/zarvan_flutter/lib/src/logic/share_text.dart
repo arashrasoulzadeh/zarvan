@@ -24,7 +24,9 @@ Future<ShareOutcome> shareText(
   Future<void> Function(String text)? copier,
 }) async {
   try {
-    await (sharer ?? (t) => Share.share(t))(text);
+    await (sharer ?? (t) async {
+      await SharePlus.instance.share(ShareParams(text: t));
+    })(text);
     return ShareOutcome.shared;
   } on Object {
     // Fall through to copying.

@@ -22,10 +22,12 @@ class PushableSystem implements System {
 
   @override
   void update(World world, double dt) {
+    final pushables = world.componentsOf<Pushable>();
+    if (pushables.length == 0) return;
     final positions = world.componentsOf<Position>();
     final velocities = world.componentsOf<Velocity>();
     final colliders = world.componentsOf<Collider>();
-    final pushables = world.componentsOf<Pushable>();
+    final colliderCount = colliders.length;
 
     for (var i = 0; i < pushables.length; i++) {
       final entity = pushables.entityAt(i);
@@ -35,21 +37,25 @@ class PushableSystem implements System {
       final collider = colliders.get(entity);
       if (pos == null || vel == null || collider == null) continue;
 
+      final px = pos.x;
+      final py = pos.y;
+      final r = collider.radius;
       var pushDirection = 0;
-      for (var j = 0; j < colliders.length; j++) {
+      for (var j = 0; j < colliderCount; j++) {
         final other = colliders.entityAt(j);
         if (other == entity) continue;
         final otherPos = positions.get(other);
         if (otherPos == null) continue;
-        final otherCollider = colliders.denseAt(j);
 
-        final dx = pos.x - otherPos.x;
-        final dy = pos.y - otherPos.y;
-        if (dy.abs() > collider.radius) continue; // not roughly level
+        final dy = py - otherPos.y;
+        if (dy > r || dy < -r) continue; // not roughly level
 
-        final minDist = collider.radius + otherCollider.radius;
-        if (dx == 0 || dx.abs() >= minDist)
+        final dx = px - otherPos.x;
+        if (dx == 0) continue;
+        final minDist = r + colliders.denseAt(j).radius;
+        if (dx >= minDist || dx <= -minDist) {
           continue; // not overlapping horizontally
+        }
 
         pushDirection += dx > 0 ? 1 : -1;
       }

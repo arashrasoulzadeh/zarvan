@@ -10,7 +10,7 @@ description: "نتایج قابل تکرار بنچمارک P0 برای ZARVAN �
 - **داده‌های خوانا برای ماشین**:
   - **P0 (قبل)**: [`p0_baseline_aot.json`](../data/p0_baseline_aot.json)، [`p0_baseline_aot.csv`](../data/p0_baseline_aot.csv)، [`p0_baseline_jit.json`](../data/p0_baseline_jit.json)، [`p0_baseline_android_sm_s731b.json`](../data/p0_baseline_android_sm_s731b.json)
   - **P1 (بعد از P1)**: [`p1_baseline_aot.json`](../data/p1_baseline_aot.json)، [`p1_baseline_aot.csv`](../data/p1_baseline_aot.csv)، [`p1_baseline_android_sm_s731b.json`](../data/p1_baseline_android_sm_s731b.json)
-  - **P2 (بعد از P2)**: [`p2_baseline_aot.json`](../data/p2_baseline_aot.json)، [`p2_baseline_android_sm_s731b.json`](../data/p2_baseline_android_sm_s731b.json) — بهبود کل CPU از P0 تا P2: **-۶۷.۶٪ (۳.۰۸× سریع‌تر)** روی دسکتاپ M1 Pro و **-۸۲.۶٪ (۵.۷۶× سریع‌تر)** روی گوشی اندروید SM-S731B.
+  - **P2 (بعد از P2-A و P2-B)**: [`p2_baseline_aot.json`](../data/p2_baseline_aot.json)، [`p2_baseline_aot.csv`](../data/p2_baseline_aot.csv)، [`p2_baseline_android_sm_s731b.json`](../data/p2_baseline_android_sm_s731b.json) — بهبود کل CPU از P0 تا P2: **-۶۸.۰٪ (۳.۱۲× سریع‌تر)** روی دسکتاپ M1 Pro و **-۸۲.۶٪ (۵.۷۶× سریع‌تر)** روی گوشی اندروید SM-S731B (دسته P2-A؛ گوشی در اجرای P2-B متصل نبود).
 - **اجراکننده یکپارچه**: `python3 tool/run_benchmarks.py --mode=smoke|full [--aot] [--compare=<baseline.json>]`
 - **جریان CI**: `.github/workflows/benchmarks.yml`
 
@@ -64,6 +64,19 @@ description: "نتایج قابل تکرار بنچمارک P0 برای ZARVAN �
 | **P1-4** | `WorldSnapshot.restoreInto` (۵٬۰۰۰ موجودیت) | 28.763 ← **4.300 ms** (**۶.۷×**) | 27.459 ← **3.825 ms** (**۷.۲×**) |
 | **P1-5** | سایه ۴۸ پرتویی ۸ چراغ + ۰ هشدار شیدر ویندوز | ۴ هشدار ← **۰ هشدار** | UI **2.32 ← 1.32 ms (-43%)** |
 | **P1-6** | `WorldView.entitiesWith<Position>` (۱۰٬۰۰۰) | 0.363 ← **0.009 ms** (**۴۰.۳×**) | — |
+
+### نتایج واقعی قبل و بعد از بهینه‌سازی‌های P2-A و P2-B (اجرا و تأیید شده)
+
+| دسته | بهینه‌سازی | سناریو | قبل ← بعد (دسکتاپ AOT / CPU Paint) | بهبود |
+|---|---|---|---|---|
+| **P2-A** | بهینه‌سازی `SpatialHash` + `_invCellSize` | `SpatialHash` 10k / برخورد متراکم 5k موبایل | 0.562 ← **0.380 ms** · موبایل 4.05 ← **2.67 ms** | **-۳۲.۳٪ / -۳۴.۱٪** |
+| **P2-A** | بهینه‌سازی `raycastEntities` | ۵۰ پرتو روی ۱۰٬۰۰۰ موجودیت | 3.423 ← **2.789 ms** | **-۱۸.۵٪** |
+| **P2-A** | `ReceivePort` پایدار در `JobSystem` | دسته ۳۲تایی `PathfindingJob` (۴ هسته) | 1.323 ← **0.833 ms** | **-۳۷.۱٪** |
+| **P2-A** | `_SpriteBatchPool` + `drawRawAtlas` ذرات | ۱۰٬۰۰۰ اسپرایت موبایل / ۵٬۰۰۰ کالد CPU | موبایل 3.05 ← **2.10 ms** · CPU 1.18 ← **0.66 ms** | **-۳۱.۱٪ / -۴۳.۸٪** |
+| **P2-B** | دسته‌بندی کاشی‌های `TileMap` با `drawRawAtlas` | `TileMap 128×128 (uncached)` | 0.282 ← **0.102 ms** (سریع‌تر از کش 0.161 ms) | **-۶۳.۸٪ (۲.۷۶×)** |
+| **P2-B** | حذف تخصیص تیک به تیک در `Pushable`/`Teleporter`/`Joint`/`Factory` | `PushableSystem` (۵۰×۲٬۰۰۰) / کارخانه ۱k قطعه | 0.707 ← **0.599 ms** (از 1.003 در P0) · کارخانه **0.070 ms** | **-۱۵.۳٪ (-۴۰.۳٪ از P0)** |
+| **P2-B** | خروجی دلتای اختیاری `WorldDeltaExporter` | ۱۰٬۰۰۰ موجودیت (۵٪ تغییر) + `jsonEncode` | 24.203 ms (1.39 MB) ← **1.200 ms (70 KB)** | **-۹۵.۰٪ (۲۰.۲×)** |
+| **P2-B** | `PackedBroadphaseJob` با `TransferableTypedData` | Broadphase روی Isolate (`n=5,000`، ۷۶٬۸۳۵ جفت) | 10.863 ms ← **2.081 ms** | **-۸۰.۸٪ (۵.۲۲×)** |
 
 برای جدول کامل شواهد، تحلیل حافظه (AoS در برابر SoA)، تحلیل همزمانی و نقشه راه P2 به نسخه انگلیسی [P0/P1 Performance Baseline](../performance-baseline.md) مراجعه کنید.
 

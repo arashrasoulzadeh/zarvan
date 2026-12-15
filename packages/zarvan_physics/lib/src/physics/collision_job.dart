@@ -1,3 +1,4 @@
+import 'dart:isolate';
 import 'dart:typed_data';
 
 import 'package:zarvan_core/zarvan_core.dart';
@@ -80,6 +81,142 @@ class CollisionBroadphaseOutput {
   final List<CollisionPair> pairs;
 
   CollisionBroadphaseOutput(this.pairs);
+}
+
+/// Zero-copy [TransferableTypedData]-backed input for [PackedBroadphaseJob].
+///
+/// Unlike [CollisionBroadphaseInput], which copies a `List<CollisionEntity>`
+/// and `Map<int, CollisionEntity>` across isolate boundaries, this packs
+/// entity IDs into an `Int32List` and interleaved `(x, y)` coordinates into a
+/// `Float64List` so isolate hand-off stays O(1) regardless of entity count.
+class PackedBroadphaseInput {
+  final double cellSize;
+  final double worldWidth;
+  final int entityCount;
+  final TransferableTypedData ids;
+  final TransferableTypedData positions;
+
+  PackedBroadphaseInput({
+    required this.cellSize,
+    required this.worldWidth,
+    required this.entityCount,
+    required this.ids,
+    required this.positions,
+  });
+
+  /// Packs parallel [ids] (`length == count`) and interleaved [positions]
+  /// (`length == count * 2`, `[x0, y0, x1, y1, ...]`) into transferable
+  /// buffers.
+  factory PackedBroadphaseInput.pack({
+    required double cellSize,
+    required double worldWidth,
+    required Int32List ids,
+    required Float64List positions,
+  }) {
+    assert(positions.length >= ids.length * 2);
+    return PackedBroadphaseInput(
+      cellSize: cellSize,
+      worldWidth: worldWidth,
+      entityCount: ids.length,
+      ids: TransferableTypedData.fromList([ids]),
+      positions: TransferableTypedData.fromList([positions]),
+    );
+  }
+
+  /// Convenience packer from a list of [CollisionEntity] records.
+  factory PackedBroadphaseInput.fromEntities({
+    required double cellSize,
+    required double worldWidth,
+    required List<CollisionEntity> entities,
+  }) {
+    final n = entities.length;
+    final ids = Int32List(n);
+    final positions = Float64List(n * 2);
+    for (var i = 0; i < n; i++) {
+      final e = entities[i];
+      ids[i] = e.id;
+      positions[i * 2] = e.x;
+      positions[i * 2 + 1] = e.y;
+    }
+    return PackedBroadphaseInput.pack(
+      cellSize: cellSize,
+      worldWidth: worldWidth,
+      ids: ids,
+      positions: positions,
+    );
+  }
+}
+
+/// Zero-copy [TransferableTypedData]-backed output of [PackedBroadphaseJob].
+///
+/// Pairs are stored as a flat `Int32List` of length `pairCount * 2`:
+/// `[a0, b0, a1, b1, ...]`.
+class PackedBroadphaseOutput {
+  final int pairCount;
+  final TransferableTypedData pairs;
+
+  PackedBroadphaseOutput({required this.pairCount, required this.pairs});
+
+  /// Materializes the flat `[a0, b0, a1, b1, ...]` pair list.
+  ///
+  /// Like all [TransferableTypedData], materialize this at most once.
+  Int32List materializePairs() =>
+      pairs.materialize().asInt32List(0, pairCount * 2);
+}
+
+/// High-throughput broadphase job that transfers packed typed arrays via
+/// [TransferableTypedData] instead of copying Dart object graphs.
+///
+/// Produces the exact same deterministic pair ordering as
+/// [CollisionBroadphaseJob].
+class PackedBroadphaseJob
+    implements Job<PackedBroadphaseInput, PackedBroadphaseOutput> {
+  const PackedBroadphaseJob();
+
+  @override
+  PackedBroadphaseOutput run(PackedBroadphaseInput input) {
+    final n = input.entityCount;
+    if (n <= 1) {
+      return PackedBroadphaseOutput(
+        pairCount: 0,
+        pairs: TransferableTypedData.fromList([Int32List(0)]),
+      );
+    }
+
+    final ids = input.ids.materialize().asInt32List(0, n);
+    final positions = input.positions.materialize().asFloat64List(0, n * 2);
+    final hash = SpatialHash(
+      cellSize: input.cellSize,
+      worldWidth: input.worldWidth,
+    );
+
+    for (var i = 0; i < n; i++) {
+      hash.insert(ids[i], positions[i * 2], positions[i * 2 + 1]);
+    }
+
+    var capacity = n * 2;
+    if (capacity < 64) capacity = 64;
+    var pairBuf = Int32List(capacity);
+    var writeIdx = 0;
+
+    hash.forEachNearbyPair((a, b) {
+      if (writeIdx + 2 > capacity) {
+        capacity *= 2;
+        final next = Int32List(capacity);
+        next.setRange(0, writeIdx, pairBuf);
+        pairBuf = next;
+      }
+      pairBuf[writeIdx++] = a;
+      pairBuf[writeIdx++] = b;
+    });
+
+    return PackedBroadphaseOutput(
+      pairCount: writeIdx ~/ 2,
+      pairs: TransferableTypedData.fromList([
+        Int32List.sublistView(pairBuf, 0, writeIdx),
+      ]),
+    );
+  }
 }
 
 /// A job for pathfinding: A* over a tile grid, four-way, each step costing one.

@@ -10,7 +10,7 @@ This report establishes ZARVAN's reproducible P0 performance baseline and priori
 - **Machine-readable datasets**:
   - **P0 (Before)**: [`p0_baseline_aot.json`](data/p0_baseline_aot.json), [`p0_baseline_aot.csv`](data/p0_baseline_aot.csv), [`p0_baseline_jit.json`](data/p0_baseline_jit.json), [`p0_baseline_android_sm_s731b.json`](data/p0_baseline_android_sm_s731b.json)
   - **P1 (After P1)**: [`p1_baseline_aot.json`](data/p1_baseline_aot.json), [`p1_baseline_aot.csv`](data/p1_baseline_aot.csv), [`p1_baseline_android_sm_s731b.json`](data/p1_baseline_android_sm_s731b.json)
-  - **P2 (After P2 safe batch)**: [`p2_baseline_aot.json`](data/p2_baseline_aot.json), [`p2_baseline_android_sm_s731b.json`](data/p2_baseline_android_sm_s731b.json) — cumulative P0 → P2 CPU improvement: **-67.6% (3.08× faster)** on Apple M1 Pro AOT and **-82.6% (5.76× faster)** on Samsung SM-S731B Android 17 Profile AOT.
+  - **P2 (After P2-A + P2-B safe batches)**: [`p2_baseline_aot.json`](data/p2_baseline_aot.json), [`p2_baseline_aot.csv`](data/p2_baseline_aot.csv), [`p2_baseline_android_sm_s731b.json`](data/p2_baseline_android_sm_s731b.json) — cumulative P0 → P2 CPU improvement: **-68.0% (3.12× faster)** on Apple M1 Pro AOT (106 common cases) and **-82.6% (5.76× faster)** on Samsung SM-S731B Android 17 Profile AOT (P2-A; phone disconnected during P2-B run).
 - **Unified runner**: `python3 tool/run_benchmarks.py --mode=smoke|full [--aot] [--compare=<baseline.json>]`
 - **CI workflow**: `.github/workflows/benchmarks.yml`
 
@@ -228,6 +228,19 @@ All 6 P1 bottlenecks (`P1-1` through `P1-6`) have been implemented and verified 
 | **P1-4** | `WorldSnapshot.capture` (5k) | 19.423 → **3.489 ms** (-82.0%, **5.6×**) | 18.629 → **9.277 ms** (-50.2%, **2.0×**) |
 | **P1-5** | 8-light 48-ray CPU shadows (Android UI / paint) | 0 Windows shader warnings (4 → 0) | UI **2.32 → 1.32 ms (-43%)**, paint **1.88 → 1.06 ms (-44%)** |
 | **P1-6** | `WorldView.entitiesWith<Position>` (10k) | 0.363 → **0.009 ms** (-97.5%, **40.3×**) | — |
+
+### P2-A & P2-B Verified Before vs. After Results (Shipped)
+
+| Batch | Optimization | Benchmark | Before → After (Desktop AOT / CPU Paint) | Improvement |
+|---|---|---|---|---|
+| **P2-A** | `SpatialHash` active-bucket iteration + `_invCellSize` | `SpatialHash` 10k / Android dense 5k | 0.562 → **0.380 ms** (AOT) · 4.05 → **2.67 ms** (Android) | **-32.3% / -34.1%** |
+| **P2-A** | `raycastEntities` deferred `sqrt` + single hit alloc | `raycastEntities` (50 rays, 10k) | 3.423 → **2.789 ms** | **-18.5%** |
+| **P2-A** | `JobSystem` persistent `ReceivePort` | `PathfindingJob` batch=32 (4 workers) | 1.323 → **0.833 ms** | **-37.1%** |
+| **P2-A** | `_SpriteBatchPool` + particle `drawRawAtlas` | 10k sprites (Android paint) / 5k culled (CPU) | 3.05 → **2.10 ms** (Android) · 1.18 → **0.66 ms** (CPU) | **-31.1% / -43.8%** |
+| **P2-B** | `TileMap` atlas batching (`drawRawAtlas` via `_SpriteBatchPool`) | `TileMap 128×128 (uncached)` CPU paint | 0.282 → **0.102 ms** (faster than `StaticTileMapCache` 0.161 ms) | **-63.8% (2.76×)** |
+| **P2-B** | `PushableSystem` / `TeleporterSystem` / `JointSystem` / `FactoryPartRoutingSystem` | `PushableSystem` (50×2,000) / Factory 1k parts | 0.707 → **0.599 ms** (1.003 ms at P0) · Factory **0.070 ms/tick** | **-15.3% (-40.3% vs P0)** |
+| **P2-B** | Opt-in `WorldDeltaExporter` (`zarvan_core`) | 10k entities (5% dirty) + `jsonEncode` | 24.203 ms (1.39 MB) → **1.200 ms (70 KB)** | **-95.0% (20.2×)** |
+| **P2-B** | `PackedBroadphaseJob` (`TransferableTypedData`, `zarvan_physics`) | Isolate broadphase (`n=5,000`, 76,835 pairs) | 10.863 ms (`CollisionBroadphaseJob`) → **2.081 ms** | **-80.8% (5.22×)** |
 
 ## 5. Prioritized P1 (Completed) & P2 Optimization Roadmap
 

@@ -962,16 +962,18 @@ class FactoryPartSpawnerSystem implements System {
   /// Creates the deterministic part-spawn scheduler.
   const FactoryPartSpawnerSystem();
 
+  static final Expando<Map<String, Position>> _nodePositionCache =
+      Expando<Map<String, Position>>('factorySpawnerNodes');
+
   @override
   String get name => 'factoryPartSpawner';
 
   @override
   void update(World world, double dt) {
-    final nodePositions = <String, Position>{};
-    for (final (_, node, position)
-        in world.query2<FactoryTrackNode, Position>()) {
-      nodePositions[node.nodeId] = position;
-    }
+    final spawners = world.componentsOf<FactoryPartSpawner>();
+    if (spawners.length == 0) return;
+
+    Map<String, Position>? nodePositions;
     for (final (_, spawner) in world.query<FactoryPartSpawner>()) {
       if (!spawner.active || spawner.nextPartIndex >= spawner.partKinds.length)
         continue;
@@ -979,6 +981,15 @@ class FactoryPartSpawnerSystem implements System {
       if (spawner.elapsedSeconds < spawner.intervalSeconds &&
           spawner.nextPartIndex > 0)
         continue;
+      if (nodePositions == null) {
+        final cache = _nodePositionCache[world] ??= <String, Position>{};
+        cache.clear();
+        for (final (_, node, position)
+            in world.query2<FactoryTrackNode, Position>()) {
+          cache[node.nodeId] = position;
+        }
+        nodePositions = cache;
+      }
       final position = nodePositions[spawner.spawnNodeId];
       if (position == null) continue;
       final partKind = spawner.partKinds[spawner.nextPartIndex++];
@@ -999,28 +1010,46 @@ class FactoryPartRoutingSystem implements System {
   /// Creates the deterministic part-routing system.
   const FactoryPartRoutingSystem();
 
+  static final Expando<Map<String, (EntityId, FactoryTrackNode, Position)>>
+      _nodeCache = Expando<Map<String, (EntityId, FactoryTrackNode, Position)>>(
+    'factoryRoutingNodes',
+  );
+
   @override
   String get name => 'factoryPartRouting';
 
   @override
   void update(World world, double dt) {
-    final nodes = <String, (EntityId, FactoryTrackNode, Position)>{};
+    final parts = world.componentsOf<FactoryPart>();
+    if (parts.length == 0) return;
+    final wave = _firstWave(world);
+    if (wave?.ended == true) return;
+
+    final nodes = _nodeCache[world] ??=
+        <String, (EntityId, FactoryTrackNode, Position)>{};
+    nodes.clear();
     for (final (id, node, position)
         in world.query2<FactoryTrackNode, Position>()) {
       nodes[node.nodeId] = (id, node, position);
     }
-    final wave = _firstWave(world);
+
+    final stations = world.componentsOf<RobotAssemblyStation>();
+    final glitches = world.componentsOf<FactoryGlitch>();
+    final switches = world.componentsOf<FactoryRouteSwitch>();
+    final surge = _firstSurge(world);
+    final surgeSpeed = surge?.isSurging == true
+        ? surge!.speedMultiplier
+        : 1.0;
 
     for (final (partId, part, position)
         in world.query2<FactoryPart, Position>()) {
+      if (wave?.ended == true) break;
       final current = nodes[part.currentNodeId];
-      if (current == null || wave?.ended == true) continue;
+      if (current == null) continue;
       final (nodeEntity, node, nodePosition) = current;
 
       if (node.kind == FactoryNodeKind.station) {
-        final station = world.componentsOf<RobotAssemblyStation>().get(
-          nodeEntity,
-        );
+        final station = stations.get(nodeEntity);
         if (station != null && station.recipe.containsKey(part.partKind)) {
           station.inventory[part.partKind] =
               (station.inventory[part.partKind] ?? 0) + 1;
@@ -1047,16 +1076,12 @@ class FactoryPartRoutingSystem implements System {
       }
       if (node.outgoingNodeIds.isEmpty) continue;
 
-      final glitch = world.componentsOf<FactoryGlitch>().get(nodeEntity);
+      final glitch = glitches.get(nodeEntity);
       if (glitch?.kind == FactoryGlitchKind.jammedRoller) continue;
 
-      final surge = _firstSurge(world);
-      final surgeSpeed = surge?.isSurging == true
-          ? surge!.speedMultiplier
-          : 1.0;
       part.edgeProgressSeconds += dt * part.speedMultiplier * surgeSpeed;
       part.selectedNextNodeId ??=
-          node.outgoingNodeIds[_routeIndex(world, nodeEntity, node)];
+          node.outgoingNodeIds[_routeIndex(world, switches, nodeEntity, node)];
       final destinationId = part.selectedNextNodeId!;
       final destination = nodes[destinationId];
       if (destination == null) continue;
@@ -1078,13 +1103,14 @@ class FactoryPartRoutingSystem implements System {
     }
   }
 
-  int _routeIndex(World world, EntityId nodeEntity, FactoryTrackNode node) {
+  int _routeIndex(
+    World world,
+    ComponentStore<FactoryRouteSwitch> switches,
+    EntityId nodeEntity,
+    FactoryTrackNode node,
+  ) {
     if (node.kind == FactoryNodeKind.routeSwitch) {
-      return (world
-                  .componentsOf<FactoryRouteSwitch>()
-                  .get(nodeEntity)
-                  ?.routeIndex ??
-              0)
+      return (switches.get(nodeEntity)?.routeIndex ?? 0)
           .clamp(0, node.outgoingNodeIds.length - 1)
           .toInt();
     }

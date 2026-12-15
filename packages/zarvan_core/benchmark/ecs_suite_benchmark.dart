@@ -456,6 +456,45 @@ void main(List<String> args) {
         },
       ),
     );
+
+    if (n >= 1000) {
+      late World dw;
+      late WorldDeltaExporter exporter;
+      late List<EntityId> dirtyIds;
+      var deltaEncoded = '';
+      results.add(
+        runBenchmarkCase(
+          id: 'ecs.serialize.delta_5pct.n$n',
+          suite: 'ecs',
+          name: 'WorldDeltaExporter (5% dirty) + jsonEncode (n=$n)',
+          entityCount: n,
+          seed: cli.seed,
+          warmupIterations: 2,
+          measuredIterations: n >= 10000 ? 10 : (cli.isSmoke ? 10 : 20),
+          opsPerSample: n ~/ 20,
+          unit: 'ms/delta',
+          evaluateFrameBudget: true,
+          setup: () {
+            dw = _makeCoreWorld(n, cli.seed);
+            exporter = WorldDeltaExporter();
+            exporter.export(dw, compareValues: false);
+            final all = dw.entities.all.toList();
+            dirtyIds = [
+              for (var i = 0; i < all.length; i += 20) all[i],
+            ];
+          },
+          body: () {
+            for (final id in dirtyIds) {
+              dw.getComponent<Position>(id)!.x += 1.0;
+            }
+            deltaEncoded = jsonEncode(
+              exporter.export(dw, dirtyEntities: dirtyIds, compareValues: false),
+            );
+          },
+          extraMetricsProvider: () => {'jsonBytes': deltaEncoded.length},
+        ),
+      );
+    }
   }
 
   // 7. WorldSnapshot capture & restoreInto

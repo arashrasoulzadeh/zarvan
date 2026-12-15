@@ -102,7 +102,7 @@ class JointSystem extends System {
     if (joints.length == 0 || dt <= 0) return;
     final positions = world.componentsOf<Position>();
     final velocities = world.componentsOf<Velocity>();
-    final broken = <EntityId>[];
+    List<EntityId>? broken;
     for (var i = 0; i < joints.length; i++) {
       final aId = joints.entityAt(i);
       final j = joints.denseAt(i);
@@ -117,7 +117,7 @@ class JointSystem extends System {
       final dy = by - a.y;
       final dist = math.sqrt(dx * dx + dy * dy);
       if (j.breakDistance > 0 && dist > j.breakDistance) {
-        broken.add(aId);
+        (broken ??= <EntityId>[]).add(aId);
         continue;
       }
       if (dist < 1e-9) continue;
@@ -166,10 +166,12 @@ class JointSystem extends System {
         vb.y -= ny * accel * dt * share;
       }
     }
-    for (final id in broken) {
-      final other = joints.get(id)?.other;
-      joints.remove(id);
-      world.events.emit(JointBroken(entity: id, other: other));
+    if (broken != null) {
+      for (final id in broken) {
+        final other = joints.get(id)?.other;
+        joints.remove(id);
+        world.events.emit(JointBroken(entity: id, other: other));
+      }
     }
   }
 }

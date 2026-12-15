@@ -107,5 +107,65 @@ void main() {
       expect(hasPair(giant, small[2]), isTrue);
       expect(events.length, 2);
     });
+
+    test('PackedBroadphaseJob matches CollisionBroadphaseJob sequentially and across JobSystem', () async {
+      final rng = DeterministicRandom(12345);
+      final entities = <CollisionEntity>[];
+      final entityMap = <int, CollisionEntity>{};
+      for (var i = 1; i <= 250; i++) {
+        final e = CollisionEntity(
+          id: i,
+          x: rng.nextDouble() * 400.0,
+          y: rng.nextDouble() * 400.0,
+          radius: 8.0,
+          collisionGroup: 1,
+          collisionMask: 1,
+          pushable: true,
+        );
+        entities.add(e);
+        entityMap[i] = e;
+      }
+
+      final baseline = CollisionBroadphaseJob().run(
+        CollisionBroadphaseInput(
+          cellSize: 32.0,
+          worldWidth: 400.0,
+          entities: entities,
+          entityMap: entityMap,
+        ),
+      );
+      final expectedFlat = <int>[
+        for (final p in baseline.pairs) ...[p.a.id, p.b.id],
+      ];
+
+      // Synchronous packed run
+      final packedSync = const PackedBroadphaseJob().run(
+        PackedBroadphaseInput.fromEntities(
+          cellSize: 32.0,
+          worldWidth: 400.0,
+          entities: entities,
+        ),
+      );
+      expect(packedSync.pairCount, baseline.pairs.length);
+      expect(packedSync.materializePairs(), equals(expectedFlat));
+
+      // Worker-isolate packed run via JobSystem
+      final jobs = JobSystem(workerCount: 2);
+      await jobs.start();
+      try {
+        final out = await jobs.dispatch(
+          const PackedBroadphaseJob(),
+          PackedBroadphaseInput.fromEntities(
+            cellSize: 32.0,
+            worldWidth: 400.0,
+            entities: entities,
+          ),
+        );
+        expect(out.pairCount, baseline.pairs.length);
+        expect(out.materializePairs(), equals(expectedFlat));
+      } finally {
+        jobs.shutdown();
+      }
+    });
   });
 }

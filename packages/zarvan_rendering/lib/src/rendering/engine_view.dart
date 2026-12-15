@@ -3676,14 +3676,33 @@ class _EnginePainter extends CustomPainter {
             return;
           }
 
-          // Draws one tile face at [col]/[row] for raw (pre-animation) id
-          // [rawTileId] -- shared by the background/main/foreground
-          // passes below so texture/color resolution and destRect math
-          // isn't triplicated. [colorFallback] is a background/
-          // foreground layer's own flat color when it has no atlas
-          // region (those layers are purely visual, so collision-kind
-          // colors like "one-way blue" don't apply to them the way they
-          // do for the main layer).
+          // Batch uniform-scale atlas tiles per layer into one drawRawAtlas
+          // call using the frame-scoped _SpriteBatchPool; fall back to
+          // drawImageRect / drawRect (flushing any pending batch first to keep
+          // exact painter's order) for non-uniform or untextured tiles.
+          final tileScreenW = map.tileWidth * camera.zoom;
+          final tileScreenH = map.tileHeight * camera.zoom;
+          final originScreen = camera.worldToScreen(origin.x, origin.y, size);
+          final tilePaint = Paint();
+          final fallbackPaint = Paint();
+          final layerBatch = atlas != null
+              ? (spriteBatchPool?.acquire() ?? _SpriteBatch())
+              : null;
+
+          void flushLayerBatch() {
+            if (layerBatch == null || layerBatch._count == 0) return;
+            canvas.drawRawAtlas(
+              atlas!.image,
+              layerBatch.transforms,
+              layerBatch.rects,
+              null,
+              null,
+              null,
+              tilePaint,
+            );
+            layerBatch.reset();
+          }
+
           void drawTile(
             int rawTileId,
             int col,
@@ -3692,47 +3711,62 @@ class _EnginePainter extends CustomPainter {
           ) {
             if (rawTileId == 0) return;
             final tileId = map.currentTileId(rawTileId);
+            final screenX = originScreen.dx + col * tileScreenW;
+            final screenY = originScreen.dy + row * tileScreenH;
 
-            final left = origin.x + col * map.tileWidth;
-            final top = origin.y + row * map.tileHeight;
-            final screenPos = camera.worldToScreen(left, top, size);
-            final destRect = Rect.fromLTWH(
-              screenPos.dx,
-              screenPos.dy,
-              map.tileWidth * camera.zoom,
-              map.tileHeight * camera.zoom,
-            );
-
-            // A tile id with a real, loaded atlas region draws the
-            // actual texture; anything else (no atlasId set on this
-            // TileMap at all, the atlas hasn't loaded yet, or this
-            // particular tile id just has no region entry) falls back
-            // to a flat color, so a level using textures for most tiles
-            // can still leave some ids (an invisible trigger marker,
-            // say) as plain color.
             final regionName = map.regionByTileId[tileId];
             final region = atlas != null && regionName != null
                 ? atlas.regions[regionName]
                 : null;
             if (region != null) {
-              canvas.drawImageRect(atlas!.image, region, destRect, Paint());
+              if (layerBatch != null &&
+                  region.width > 0 &&
+                  region.height > 0) {
+                final sx = tileScreenW / region.width;
+                final sy = tileScreenH / region.height;
+                if ((sx - sy).abs() < 1e-4) {
+                  layerBatch.add(
+                    region,
+                    rotation: 0,
+                    scale: sx,
+                    translateX: screenX + tileScreenW * 0.5,
+                    translateY: screenY + tileScreenH * 0.5,
+                  );
+                  return;
+                }
+              }
+              flushLayerBatch();
+              canvas.drawImageRect(
+                atlas!.image,
+                region,
+                Rect.fromLTWH(screenX, screenY, tileScreenW, tileScreenH),
+                tilePaint,
+              );
               return;
             }
 
-            canvas.drawRect(destRect, Paint()..color = colorFallback());
+            flushLayerBatch();
+            fallbackPaint.color = colorFallback();
+            canvas.drawRect(
+              Rect.fromLTWH(screenX, screenY, tileScreenW, tileScreenH),
+              fallbackPaint,
+            );
           }
 
           const backgroundForegroundFallback = Color(0xFF4A4A4A);
 
-          for (var row = minRow; row <= maxRow; row++) {
-            for (var col = minCol; col <= maxCol; col++) {
-              drawTile(
-                map.backgroundTileAt(col, row),
-                col,
-                row,
-                () => backgroundForegroundFallback,
-              );
+          if (map.backgroundTiles != null) {
+            for (var row = minRow; row <= maxRow; row++) {
+              for (var col = minCol; col <= maxCol; col++) {
+                drawTile(
+                  map.backgroundTileAt(col, row),
+                  col,
+                  row,
+                  () => backgroundForegroundFallback,
+                );
+              }
             }
+            flushLayerBatch();
           }
 
           for (var row = minRow; row <= maxRow; row++) {
@@ -3750,6 +3784,7 @@ class _EnginePainter extends CustomPainter {
               });
             }
           }
+          flushLayerBatch();
 
           // Draw auto-tile bitmask debug overlay on top of main tiles
           if (showAutoTileBitmask) {
@@ -3765,15 +3800,18 @@ class _EnginePainter extends CustomPainter {
             );
           }
 
-          for (var row = minRow; row <= maxRow; row++) {
-            for (var col = minCol; col <= maxCol; col++) {
-              drawTile(
-                map.foregroundTileAt(col, row),
-                col,
-                row,
-                () => backgroundForegroundFallback,
-              );
+          if (map.foregroundTiles != null) {
+            for (var row = minRow; row <= maxRow; row++) {
+              for (var col = minCol; col <= maxCol; col++) {
+                drawTile(
+                  map.foregroundTileAt(col, row),
+                  col,
+                  row,
+                  () => backgroundForegroundFallback,
+                );
+              }
             }
+            flushLayerBatch();
           }
         }),
       );

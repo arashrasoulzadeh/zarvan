@@ -2,6 +2,26 @@
 
 ## Unreleased
 
+- Deliver safe P2-B performance optimizations across rendering, physics, gameplay,
+  and core serialization (bringing cumulative P0 → P2 Desktop AOT CPU improvement
+  across 106 common benchmarks to **-68.0% / 3.12× faster**):
+  - `EngineView` (`zarvan_rendering`): batch visible uniform-scale `TileMap` atlas
+    tiles per layer via `_SpriteBatchPool` + `canvas.drawRawAtlas` (`TileMap 128x128`
+    uncached CPU paint: 0.282 ms → **0.102 ms, -63.8% / 2.76× faster**, outperforming
+    `StaticTileMapCache` at 0.161 ms).
+  - `TeleporterSystem`, `ConveyorZoneSystem`, `JointSystem`, `PushableSystem`
+    (`zarvan_physics`) and `FactoryPartSpawnerSystem`/`FactoryPartRoutingSystem`
+    (`zarvan_gameplay`): eliminated per-tick temporary list/map allocations and
+    hoisted invariant loop lookups (`PushableSystem` 50×2,000: 0.707 ms → **0.599 ms**,
+    **-40.3%** vs P0; `Factory` 1,000 parts: **0.070 ms/tick**).
+  - `WorldDeltaExporter` (`zarvan_core`): added opt-in incremental JSON exporter
+    with `dirtyEntities` fast path and `World.applyPatch`-compatible output (10,000
+    entities, 5% dirty: 24.203 ms / 1.39 MB → **1.200 ms / 70 KB, -95.0% / 20.2× faster**).
+  - `PackedBroadphaseJob` (`zarvan_physics`): added `TransferableTypedData`-backed
+    broadphase job alongside `CollisionBroadphaseJob` with identical deterministic
+    pair ordering (`n=5,000`, 76,835 pairs over `JobSystem`: 10.863 ms → **2.081 ms,
+    -80.8% / 5.22× faster**).
+
 - Deliver safe P2 performance optimizations across physics, concurrency, and rendering
   (bringing cumulative P0 → P2 CPU improvement to **-67.6% / 3.08× faster** on macOS
   M1 Pro AOT and **-82.6% / 5.76× faster** on Android SM-S731B Profile AOT):

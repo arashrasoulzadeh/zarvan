@@ -91,9 +91,6 @@ class Teleported {
   final EntityId teleporter;
 }
 
-bool _inside(Position c, double w, double h, Position p) =>
-    (p.x - c.x).abs() <= w / 2 && (p.y - c.y).abs() <= h / 2;
-
 /// Applies every [ConveyorZone]. Register it before `MovementSystem` /
 /// collision so the drift is resolved against walls in the same step.
 class ConveyorZoneSystem extends System {
@@ -111,13 +108,23 @@ class ConveyorZoneSystem extends System {
       final z = zones.denseAt(i);
       final c = positions.get(zid);
       if (c == null) continue;
+      final halfW = z.width * 0.5;
+      final halfH = z.height * 0.5;
+      final cx = c.x;
+      final cy = c.y;
+      final dx = z.speedX * dt;
+      final dy = z.speedY * dt;
       for (var k = 0; k < velocities.length; k++) {
         final id = velocities.entityAt(k);
         if (id == zid) continue;
         final p = positions.get(id);
-        if (p == null || !_inside(c, z.width, z.height, p)) continue;
-        p.x += z.speedX * dt;
-        p.y += z.speedY * dt;
+        if (p == null ||
+            (p.x - cx).abs() > halfW ||
+            (p.y - cy).abs() > halfH) {
+          continue;
+        }
+        p.x += dx;
+        p.y += dy;
       }
     }
   }
@@ -133,9 +140,11 @@ class TeleporterSystem extends System {
   @override
   void update(World world, double dt) {
     final tele = world.componentsOf<Teleporter>();
-    _cooling.removeWhere((_, left) => left - dt <= 0);
-    for (final k in _cooling.keys.toList()) {
-      _cooling[k] = _cooling[k]! - dt;
+    if (_cooling.isNotEmpty) {
+      _cooling.removeWhere((_, left) => left - dt <= 0);
+      if (_cooling.isNotEmpty) {
+        _cooling.updateAll((_, left) => left - dt);
+      }
     }
     if (tele.length == 0) return;
     final positions = world.componentsOf<Position>();
@@ -154,11 +163,19 @@ class TeleporterSystem extends System {
         tx = dest.x;
         ty = dest.y;
       }
+      final halfW = t.width * 0.5;
+      final halfH = t.height * 0.5;
+      final cx = c.x;
+      final cy = c.y;
       for (var k = 0; k < velocities.length; k++) {
         final id = velocities.entityAt(k);
         if (id == tid || _cooling.containsKey(id)) continue;
         final p = positions.get(id);
-        if (p == null || !_inside(c, t.width, t.height, p)) continue;
+        if (p == null ||
+            (p.x - cx).abs() > halfW ||
+            (p.y - cy).abs() > halfH) {
+          continue;
+        }
         p.x = tx;
         p.y = ty;
         if (t.cooldown > 0) _cooling[id] = t.cooldown;

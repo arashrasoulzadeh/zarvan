@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:zarvan_core/benchmark.dart';
 import 'package:zarvan_core/zarvan_core.dart';
@@ -101,7 +102,7 @@ TileMap _mazeTileMap(int cols, int rows, int seed) {
   );
 }
 
-void main(List<String> args) {
+Future<void> main(List<String> args) async {
   var mode = 'full';
   String? jsonOut;
   String? csvOut;
@@ -435,6 +436,100 @@ void main(List<String> args) {
         body: () => w.step(1 / 60),
       ),
     );
+  }
+
+  // 7. Isolate broadphase: CollisionBroadphaseJob (object graph copy) vs
+  //    PackedBroadphaseJob (TransferableTypedData zero-copy).
+  {
+    final n = isSmoke ? 1000 : 5000;
+    final rng = DeterministicRandom(seed);
+    final entities = <CollisionEntity>[];
+    final entityMap = <int, CollisionEntity>{};
+    final ids = Int32List(n);
+    final positions = Float64List(n * 2);
+    for (var i = 0; i < n; i++) {
+      final x = rng.nextDouble() * 1200.0;
+      final y = rng.nextDouble() * 1200.0;
+      final e = CollisionEntity(
+        id: i + 1,
+        x: x,
+        y: y,
+        radius: 8.0,
+        collisionGroup: 1,
+        collisionMask: 1,
+        pushable: true,
+      );
+      entities.add(e);
+      entityMap[e.id] = e;
+      ids[i] = e.id;
+      positions[i * 2] = x;
+      positions[i * 2 + 1] = y;
+    }
+
+    final jobs = JobSystem(workerCount: 2);
+    await jobs.start();
+    try {
+      var legacyPairs = 0;
+      results.add(
+        await runAsyncBenchmarkCase(
+          id: 'physics.broadphase_job.legacy.n$n',
+          suite: 'physics',
+          name: 'CollisionBroadphaseJob via JobSystem (n=$n)',
+          entityCount: n,
+          seed: seed,
+          warmupIterations: 2,
+          measuredIterations: isSmoke ? 5 : 15,
+          opsPerSample: n,
+          unit: 'ms/job',
+          evaluateFrameBudget: true,
+          body: () async {
+            final out = await jobs.dispatch(
+              CollisionBroadphaseJob(),
+              CollisionBroadphaseInput(
+                cellSize: 32.0,
+                worldWidth: 1200.0,
+                entities: entities,
+                entityMap: entityMap,
+              ),
+            );
+            legacyPairs = out.pairs.length;
+          },
+          extraMetricsProvider: () => {'pairs': legacyPairs},
+        ),
+      );
+
+      var packedPairs = 0;
+      results.add(
+        await runAsyncBenchmarkCase(
+          id: 'physics.broadphase_job.packed.n$n',
+          suite: 'physics',
+          name: 'PackedBroadphaseJob (TransferableTypedData) via JobSystem (n=$n)',
+          entityCount: n,
+          seed: seed,
+          warmupIterations: 2,
+          measuredIterations: isSmoke ? 5 : 15,
+          opsPerSample: n,
+          unit: 'ms/job',
+          evaluateFrameBudget: true,
+          body: () async {
+            final out = await jobs.dispatch(
+              const PackedBroadphaseJob(),
+              PackedBroadphaseInput.pack(
+                cellSize: 32.0,
+                worldWidth: 1200.0,
+                ids: ids,
+                positions: positions,
+              ),
+            );
+            packedPairs = out.pairCount;
+            out.materializePairs();
+          },
+          extraMetricsProvider: () => {'pairs': packedPairs},
+        ),
+      );
+    } finally {
+      jobs.shutdown();
+    }
   }
 
   final report = BenchmarkReport(

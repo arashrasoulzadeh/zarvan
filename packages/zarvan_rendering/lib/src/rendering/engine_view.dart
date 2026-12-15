@@ -494,7 +494,13 @@ class _EngineViewState extends State<EngineView>
       _accumulator += dt;
       var steps = 0;
       while (_accumulator >= fixedDt && steps < _maxStepsPerFrame) {
-        _previousPositions = _snapshotPositions();
+        // Only the last executed step's starting positions reach the painter.
+        // Use the same subtraction and cap as the loop, rather than estimating
+        // the step count with division (which can round differently).
+        if (_accumulator - fixedDt < fixedDt ||
+            steps + 1 == _maxStepsPerFrame) {
+          _previousPositions = _snapshotPositions();
+        }
         widget.world.step(fixedDt);
         _accumulator -= fixedDt;
         steps++;
@@ -660,6 +666,7 @@ class _EngineViewState extends State<EngineView>
   /// was taken). Only fixed-timestep mode calls this.
   Map<EntityId, Position> _snapshotPositions() {
     final positions = widget.world.componentsOf<Position>();
+    if (positions.length == 0) return const {};
     final snapshot = <EntityId, Position>{};
     for (var i = 0; i < positions.length; i++) {
       final entity = positions.entityAt(i);

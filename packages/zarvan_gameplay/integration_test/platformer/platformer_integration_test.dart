@@ -65,7 +65,11 @@ void main() {
           ),
         );
 
-        await tester.pumpAndSettle();
+        final controller = world.componentsOf<PlatformerController>().get(
+          player,
+        )!;
+        await _pumpUntil(tester, () => controller.grounded);
+        expect(controller.grounded, isTrue);
 
         // Move right
         input.pressedActions.add('right');
@@ -83,14 +87,10 @@ void main() {
         final velAfterJump = world.componentsOf<Velocity>().get(player)!;
         expect(velAfterJump.y, lessThan(0)); // moving up
 
-        // Wait for landing
-        for (int i = 0; i < 30; i++) {
-          await tester.pump(const Duration(milliseconds: 16));
-        }
-
-        final controller = world.componentsOf<PlatformerController>().get(
-          player,
-        )!;
+        expect(controller.grounded, isFalse);
+        input.pressedActions.remove('jump');
+        // Wait for landing without waiting for the continuous ticker to stop.
+        await _pumpUntil(tester, () => controller.grounded);
         expect(controller.grounded, isTrue);
       },
     );
@@ -168,7 +168,9 @@ void main() {
         ),
       );
 
-      await tester.pumpAndSettle();
+      // EngineView continuously schedules frames; settling is not possible.
+      final initialEnemyX = world.componentsOf<Position>().get(enemy)!.x;
+      await tester.pump(const Duration(milliseconds: 16));
 
       // Let enemy patrol
       for (int i = 0; i < 20; i++) {
@@ -176,10 +178,18 @@ void main() {
       }
 
       final enemyPos = world.componentsOf<Position>().get(enemy)!;
+      expect(enemyPos.x, isNot(initialEnemyX));
       expect(enemyPos.x, greaterThan(100));
       expect(enemyPos.x, lessThan(300));
     });
   });
+}
+
+Future<void> _pumpUntil(WidgetTester tester, bool Function() ready) async {
+  for (var frame = 0; frame < 300 && !ready(); frame++) {
+    await tester.pump(const Duration(milliseconds: 16));
+  }
+  expect(ready(), isTrue, reason: 'Condition not reached within 300 frames');
 }
 
 Future<ui.Image> _createTestImage() async {

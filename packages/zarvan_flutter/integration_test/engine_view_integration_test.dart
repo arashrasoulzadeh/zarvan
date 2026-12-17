@@ -128,8 +128,10 @@ void main() {
           .world;
       // loadScene rebuilds the World from scratch...
       expect(identical(worldAfter, worldBefore), isFalse);
-      // ...but GameState (where sceneB asserts score/level survived) is
-      // the one thing `GameRunner` deliberately carries across the swap.
+      // Assert after pumping, outside the asynchronous populate callback.
+      expect(sceneB.receivedState, isNotNull);
+      expect(sceneB.receivedState!.data['score'], 100);
+      expect(sceneB.receivedState!.data['level'], 1);
     });
   });
 }
@@ -152,6 +154,8 @@ class _TestSceneA extends Scene {
 }
 
 class _TestSceneB extends Scene {
+  GameState? receivedState;
+
   @override
   Future<void> populate(
     World world,
@@ -160,8 +164,7 @@ class _TestSceneB extends Scene {
   ) async {
     registerCoreComponents(world);
     registerFlutterComponents(world);
-    expect(state.data['score'], 100);
-    expect(state.data['level'], 1);
+    receivedState = state;
     final e = world.spawn();
     world.componentsOf<Position>().set(e, Position(200, 200));
   }

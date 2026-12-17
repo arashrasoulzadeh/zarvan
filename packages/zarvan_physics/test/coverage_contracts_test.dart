@@ -3,6 +3,28 @@ import 'package:zarvan_core/zarvan_core.dart';
 import 'package:zarvan_physics/zarvan_physics.dart';
 
 void main() {
+  test('packed broadphase returns no pairs for zero or one entity', () {
+    final entity = CollisionEntity(
+      id: 7,
+      x: 10,
+      y: 10,
+      radius: 5,
+      collisionGroup: 1,
+      collisionMask: 1,
+      pushable: false,
+    );
+    for (final entities in <List<CollisionEntity>>[[], [entity]]) {
+      final input = PackedBroadphaseInput.fromEntities(
+        cellSize: 10,
+        worldWidth: 100,
+        entities: entities,
+      );
+      final output = const PackedBroadphaseJob().run(input);
+      expect(output.pairCount, 0);
+      expect(output.materializePairs(), isEmpty);
+    }
+  });
+
   test('registered physics components preserve their data through JSON', () {
     final world = World(width: 100, height: 100);
     registerCoreComponents(world);

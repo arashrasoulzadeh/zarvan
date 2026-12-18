@@ -13,6 +13,7 @@ description: "کتابخانه‌های ویژگی برای گیم‌پلی پل
 | استراتژی | `package:zarvan_gameplay/strategy.dart` | [استراتژی](../gameplay/strategy.md) |
 | بازی Idle | `package:zarvan_gameplay/idle.dart` | [Idle](../gameplay/idle.md) |
 | آزمون | `package:zarvan_gameplay/quiz.dart` | [آزمون](../gameplay/quiz.md) |
+| مچ‌۳ | `package:zarvan_gameplay/match3.dart` | [تشخیص تطبیق مچ‌۳](../gameplay/match-3.md) |
 | معمای کارخانه | `package:zarvan_gameplay/factory_puzzle.dart` | [نوار نقاله، اختلال، موج سرعت و مونتاژ ربات](../gameplay/factory-puzzle.md) |
 | دستاوردها | `package:zarvan_gameplay/achievements.dart` | [دستاوردها](../gameplay/achievements.md) |
 

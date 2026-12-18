@@ -20,6 +20,7 @@ This package contains no genre-specific gameplay rules.
 - [Parallax backgrounds](#parallax-backgrounds)
 - [Particle effects](#particle-effects)
 - [Draw order (z-index)](#draw-order-z-index)
+- [Fitting world-space text](#fitting-world-space-text)
 - [Masking/clipping (`ClipShape`)](#maskingclipping-clipshape)
 - [Flat shapes (`Shape`)](#flat-shapes-shape)
 - [Game-owned fragment shaders](#game-owned-fragment-shaders)
@@ -163,6 +164,28 @@ not change the device-wide auto-rotate setting.
 
 `onScreenControls` is one of `"auto"` (shown on Android/iOS, hidden
 elsewhere), `"on"`, `"off"` — see [Mobile touch controls](#mobile-touch-controls).
+
+## Fitting world-space text
+
+`WorldTextFitter` uses Flutter font metrics to shrink text to a fixed box. It
+supports right-to-left labels and either single-line or wrapped text, which is
+useful when prices or localized copy change at runtime:
+
+```dart
+const fitter = WorldTextFitter(
+  width: 140,
+  height: 28,
+  fontSize: 18,
+  rtl: true,
+  fontFamily: 'MyGameFont',
+);
+final fittedFontSize = fitter.fit('A changing localized label');
+```
+
+Use `WorldTextFitter.singleLine(label)` when creating or updating a label that
+must not contain line breaks. The fitter only measures text; apply its returned
+font size to the game's `Text` component when the label changes, rather than
+measuring it every frame.
 
 ### Startup splash hand-off
 

@@ -109,6 +109,9 @@ layout or deciding how a game draws its pages:
 - `ResponsiveWorldLayout` maps design-canvas rectangles to the current world
   using one scale factor. `fromTop` distributes extra height by a share, while
   `fromBottom` keeps controls attached to the viewport bottom.
+- `WorldTextFitter` measures labels with Flutter font metrics and fits them to
+  a fixed box. It supports RTL and wrapped text; measure when the label changes,
+  then assign the returned size to the game's `Text` component.
 - `ViewportScrollController` clamps offsets, accepts cumulative drag distance,
   and eases toward requested offsets using simulation `dt`.
 - `TabTransitionController` exposes a fractional tab position and a brief blur

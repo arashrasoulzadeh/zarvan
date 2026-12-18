@@ -6,10 +6,28 @@ Flutter game features grouped by gameplay domain. Import the feature library you
 - `package:zarvan_gameplay/strategy.dart`
 - `package:zarvan_gameplay/idle.dart`
 - `package:zarvan_gameplay/quiz.dart`
+- `package:zarvan_gameplay/match3.dart`
 - `package:zarvan_gameplay/factory_puzzle.dart`
 - `package:zarvan_gameplay/achievements.dart`
 
 Generic physics and renderer implementations remain in `zarvan_physics` and `zarvan_rendering`. The feature package supplies genre-specific rules, systems, visual adapters, and UI.
+
+## Match-3 board matching
+
+Import `package:zarvan_gameplay/match3.dart` to find horizontal and vertical
+equal-value runs on a row-major board. `Match3Matcher.findMatches` merges
+overlapping runs, such as a T or L intersection, into one group. It leaves
+swapping, special pieces, clearing, scoring, refill, and animation to the game:
+
+```dart
+final matches = Match3Matcher.findMatches(
+  board,
+  width: boardWidth,
+);
+```
+
+See the [match-3 API guide](../../docs/gameplay/match-3.md) for grid indexing
+and behavior details.
 
 ## Factory puzzles
 

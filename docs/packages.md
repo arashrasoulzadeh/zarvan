@@ -19,7 +19,7 @@ ZARVAN groups its engine around nine dependency boundaries. Feature libraries ke
 | [`zarvan_physics`](packages/zarvan_physics.md) | Generic deterministic movement, collision, navigation, and spatial queries. | Pure Dart |
 | [`zarvan_rendering`](packages/zarvan_rendering.md) | Shared renderer, cameras, render systems, effects, lighting, and shaders. | Flutter |
 | [`zarvan_flutter`](packages/zarvan_flutter.md) | Scene lifecycle, input, audio, persistence, and platform services. | Flutter |
-| [`zarvan_gameplay`](packages/zarvan_gameplay.md) | Platformer, strategy, idle, quiz, factory-puzzle, and achievements feature libraries. Includes genre-specific systems, screens, and adapters. | Flutter |
+| [`zarvan_gameplay`](packages/zarvan_gameplay.md) | Platformer, strategy, idle, quiz, match-3, factory-puzzle, and achievements feature libraries. Includes genre-specific systems, screens, and adapters. | Flutter |
 | [`zarvan_tools`](packages/zarvan_tools.md) | `zarvan` CLI, MCP/HTTP API, shared operations, and build pipelines. | Pure Dart |
 | [`zarvan_studio`](packages/zarvan_studio.md) | Desktop editor, UI, extensions, and project authoring. | Flutter desktop |
 | [`zarvan_ads`](packages/zarvan_ads.md) | Optional ads providers, consent, and pacing. | Flutter |
@@ -60,7 +60,7 @@ The graph has 15 direct package edges and no cycles. Ads and Analytics stay opti
 | General collision, movement, or pathfinding | `zarvan_physics` |
 | The shared 2D rendering implementation | `zarvan_rendering` |
 | App lifecycle, input, audio, or platform integration | `zarvan_flutter` |
-| Platformer, strategy, idle, quiz, factory-puzzle, or achievement features | `zarvan_gameplay` and its focused feature library |
+| Platformer, strategy, idle, quiz, match-3, factory-puzzle, or achievement features | `zarvan_gameplay` and its focused feature library |
 | CLI, MCP/HTTP API, operation handlers, or build pipeline | `zarvan_tools` |
 | Desktop authoring or extension UI | `zarvan_studio` |
 | Ads or analytics integrations | `zarvan_ads` or `zarvan_analytics` |

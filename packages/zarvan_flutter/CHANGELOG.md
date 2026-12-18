@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Added `WorldTextFitter` for measuring single-line and wrapped world-space labels with RTL support.
 - Scene load failures show a dedicated customizable error screen instead of the splash.
 - Game exposes its runner-managed loading controller through `game.loadingController`.
 - Loading overlay shows progress for multiple concurrent tasks.

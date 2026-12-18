@@ -71,4 +71,31 @@ void main() {
     expect(back.shadowArgb, 0xFF000000);
     expect(Text('y').toJson().containsKey('fontFamily'), isFalse);
   });
+
+  test('WorldTextFitter normalizes and fits a long single-line label', () {
+    const fitter = WorldTextFitter(
+      width: 90,
+      height: 24,
+      fontSize: 20,
+      rtl: true,
+      fontFamily: 'Ahem',
+    );
+
+    expect(WorldTextFitter.singleLine('  long\nlabel\t  '), 'long label');
+    expect(fitter.fit('A very long localized label'), lessThan(20));
+    expect(fitter.fit(''), 20);
+  });
+
+  test('WorldTextFitter fits wrapped text to the box height', () {
+    const fitter = WorldTextFitter(
+      width: 54,
+      height: 30,
+      fontSize: 20,
+      rtl: false,
+      fontFamily: 'Ahem',
+      wrap: true,
+    );
+
+    expect(fitter.fit('Several words wrap into the next line'), lessThan(20));
+  });
 }

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Added `Match3Matcher` for grouping horizontal and vertical matches on a row-major board.
 - Added serializable factory-puzzle routing, part spawning, robot recipe
   assembly, wave scoring, timed glitches, seeded glitch scheduling, surge
   bonuses, repair actions, between-wave upgrades, and typed gameplay events.

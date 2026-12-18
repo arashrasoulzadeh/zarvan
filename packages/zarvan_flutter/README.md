@@ -179,6 +179,31 @@ using the platform app icon, followed by the branded ZARVAN splash. Existing
 projects must update their native launch resources separately; a Dart package
 cannot change them early enough during process startup.
 
+### Branded loading artwork
+
+`Game.splash` can use full-screen artwork and place its logo, title and loading
+progress over a clear part of the image. `SplashConfig` also controls the image
+fit, content alignment, progress track, bar thickness, corner radius and
+percentage label:
+
+```dart
+@override
+SplashConfig get splash => SplashConfig(
+  title: 'My Game',
+  backgroundImage: const AssetImage('assets/splash.jpg'),
+  contentAlignment: Alignment.bottomCenter,
+  accentColor: const Color(0xFFFFD12A),
+  progressTrackColor: const Color(0x88333333),
+  progressBarHeight: 12,
+  progressBorderRadius: 8,
+  showProgressPercent: true,
+);
+```
+
+Add the image to the app's Flutter asset manifest. With no background image,
+the existing solid-color splash remains the default. Override
+`Game.buildLoadingScreen` only when the default layout itself needs replacing.
+
 ## Components/systems this package adds
 
 Registered via `registerFlutterComponents(world)` (called automatically

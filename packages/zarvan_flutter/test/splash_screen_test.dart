@@ -98,6 +98,42 @@ void main() {
     expect(images.first.image, same(logo));
     expect(images, hasLength(2), reason: 'the engine credit logo stays too');
   });
+
+  testWidgets('background artwork and loading style are configurable', (
+    tester,
+  ) async {
+    final background = MemoryImage(_pixel);
+    final progress = LoadingProgress()..report(0.65, 'Preparing race');
+    await tester.pumpWidget(
+      _host(
+        SplashScreen(
+          config: SplashConfig(
+            backgroundImage: background,
+            contentAlignment: Alignment.bottomCenter,
+            progressTrackColor: const Color(0xFF123456),
+            progressBarHeight: 12,
+            progressBorderRadius: 8,
+            showProgressPercent: true,
+          ),
+          progress: progress,
+        ),
+      ),
+    );
+
+    expect(
+      find.byWidgetPredicate(
+        (widget) => widget is Image && identical(widget.image, background),
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('65%'), findsOneWidget);
+    final bar = tester.widget<LinearProgressIndicator>(
+      find.byType(LinearProgressIndicator),
+    );
+    expect(bar.backgroundColor, const Color(0xFF123456));
+    expect(bar.minHeight, 12);
+    expect(find.text('Preparing race'), findsOneWidget);
+  });
 }
 
 final _pixel = Uint8List.fromList(const [

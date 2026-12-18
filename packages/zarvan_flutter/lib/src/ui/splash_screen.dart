@@ -38,6 +38,18 @@ class SplashConfig {
   /// The logo. Null shows the bundled ZARVAN logo.
   final ImageProvider? logo;
 
+  /// Full-screen artwork behind the splash content. Null uses
+  /// [backgroundColor] as a solid fill.
+  final ImageProvider? backgroundImage;
+
+  /// How [backgroundImage] fills the available viewport.
+  final BoxFit backgroundFit;
+
+  /// Alignment for the logo, title and progress group in the space above the
+  /// engine footer. Use `Alignment.bottomCenter` when artwork reserves a
+  /// clear area at the bottom for loading UI.
+  final AlignmentGeometry contentAlignment;
+
   /// Logo edge length in logical pixels (the logo is square-fitted).
   final double logoSize;
 
@@ -50,6 +62,21 @@ class SplashConfig {
   /// Progress bar and label accent colour.
   final Color accentColor;
 
+  /// Empty progress-track colour. Defaults to a subtle white tint.
+  final Color progressTrackColor;
+
+  /// Progress-track thickness in logical pixels.
+  final double progressBarHeight;
+
+  /// Rounded corner radius of the progress track.
+  final double progressBorderRadius;
+
+  /// Whether to show the numeric percentage beside the current stage label.
+  final bool showProgressPercent;
+
+  /// Spacing between the logo, title and progress group.
+  final double contentGap;
+
   /// Whether the footer credit also shows the engine commit this build used.
   /// The credit itself (the ZARVAN logo and name) is always shown: every game
   /// built on the engine says so.
@@ -61,10 +88,18 @@ class SplashConfig {
 
   const SplashConfig({
     this.logo,
+    this.backgroundImage,
+    this.backgroundFit = BoxFit.cover,
+    this.contentAlignment = Alignment.center,
     this.logoSize = 160,
     this.title,
     this.backgroundColor,
     this.accentColor = const Color(0xFFC8A66A),
+    this.progressTrackColor = const Color(0x33FFFFFF),
+    this.progressBarHeight = 6,
+    this.progressBorderRadius = 4,
+    this.showProgressPercent = false,
+    this.contentGap = 20,
     this.showEngineVersion = true,
     this.minDuration = Duration.zero,
   });
@@ -75,17 +110,35 @@ class SplashConfig {
   factory SplashConfig.fromArgb({
     String? title,
     String? logoAsset,
+    String? backgroundImageAsset,
+    BoxFit backgroundFit = BoxFit.cover,
+    AlignmentGeometry contentAlignment = Alignment.center,
     double logoSize = 160,
     int? backgroundArgb,
     int accentArgb = 0xFFC8A66A,
+    int progressTrackArgb = 0x33FFFFFF,
+    double progressBarHeight = 6,
+    double progressBorderRadius = 4,
+    bool showProgressPercent = false,
+    double contentGap = 20,
     bool showEngineVersion = true,
     Duration minDuration = Duration.zero,
   }) => SplashConfig(
     logo: logoAsset == null ? null : AssetImage(logoAsset),
+    backgroundImage: backgroundImageAsset == null
+        ? null
+        : AssetImage(backgroundImageAsset),
+    backgroundFit: backgroundFit,
+    contentAlignment: contentAlignment,
     logoSize: logoSize,
     title: title,
     backgroundColor: backgroundArgb == null ? null : Color(backgroundArgb),
     accentColor: Color(accentArgb),
+    progressTrackColor: Color(progressTrackArgb),
+    progressBarHeight: progressBarHeight,
+    progressBorderRadius: progressBorderRadius,
+    showProgressPercent: showProgressPercent,
+    contentGap: contentGap,
     showEngineVersion: showEngineVersion,
     minDuration: minDuration,
   );
@@ -129,85 +182,124 @@ class SplashScreen extends StatelessWidget {
       decoration: TextDecoration.none,
       fontWeight: FontWeight.normal,
     );
-    return ColoredBox(
-      color: config.backgroundColor ?? const Color(0xFF101216),
-      child: SafeArea(
-        child: Column(
-          children: [
-            Expanded(
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 320),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Image(
-                        image: config.logo ?? _logoAsset,
-                        width: config.logoSize,
-                        height: config.logoSize,
-                        fit: BoxFit.contain,
-                        errorBuilder: (_, _, _) =>
-                            SizedBox(height: config.logoSize),
-                      ),
-                      if (config.title != null) ...[
-                        const SizedBox(height: 20),
-                        Text(
-                          config.title!,
-                          textAlign: TextAlign.center,
-                          style: text.copyWith(
-                            fontSize: 22,
-                            color: Colors.white,
-                            fontWeight: FontWeight.w600,
+    final background = config.backgroundColor ?? const Color(0xFF101216);
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        if (config.backgroundImage case final image?)
+          Image(
+            image: image,
+            fit: config.backgroundFit,
+            errorBuilder: (_, _, _) => ColoredBox(color: background),
+          )
+        else
+          ColoredBox(color: background),
+        SafeArea(
+          child: Column(
+            children: [
+              Expanded(
+                child: Align(
+                  alignment: config.contentAlignment,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 320),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Image(
+                          image: config.logo ?? _logoAsset,
+                          width: config.logoSize,
+                          height: config.logoSize,
+                          fit: BoxFit.contain,
+                          errorBuilder: (_, _, _) =>
+                              SizedBox(height: config.logoSize),
+                        ),
+                        if (config.title != null) ...[
+                          SizedBox(height: config.contentGap),
+                          Text(
+                            config.title!,
+                            textAlign: TextAlign.center,
+                            style: text.copyWith(
+                              fontSize: 22,
+                              color: Colors.white,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                        SizedBox(height: config.contentGap),
+                        ListenableBuilder(
+                          listenable: progress,
+                          builder: (_, _) => Column(
+                            children: [
+                              if (progress.label.isNotEmpty ||
+                                  config.showProgressPercent)
+                                Padding(
+                                  padding: const EdgeInsets.only(bottom: 8),
+                                  child: Row(
+                                    children: [
+                                      Expanded(
+                                        child: Text(
+                                          progress.label,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: text,
+                                        ),
+                                      ),
+                                      if (config.showProgressPercent) ...[
+                                        const SizedBox(width: 12),
+                                        Text(
+                                          '${(progress.fraction * 100).round()}%',
+                                          style: text.copyWith(
+                                            color: config.accentColor,
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                        ),
+                                      ],
+                                    ],
+                                  ),
+                                ),
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(
+                                  config.progressBorderRadius,
+                                ),
+                                child: LinearProgressIndicator(
+                                  value: progress.fraction,
+                                  minHeight: config.progressBarHeight,
+                                  color: config.accentColor,
+                                  backgroundColor: config.progressTrackColor,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       ],
-                      const SizedBox(height: 32),
-                      ListenableBuilder(
-                        listenable: progress,
-                        builder: (_, _) => Column(
-                          children: [
-                            ClipRRect(
-                              borderRadius: BorderRadius.circular(4),
-                              child: LinearProgressIndicator(
-                                value: progress.fraction,
-                                minHeight: 6,
-                                color: config.accentColor,
-                                backgroundColor: const Color(0x33FFFFFF),
-                              ),
-                            ),
-                            const SizedBox(height: 10),
-                            Text(progress.label, style: text),
-                          ],
-                        ),
-                      ),
-                    ],
+                    ),
                   ),
                 ),
               ),
-            ),
-            Padding(
-              padding: const EdgeInsets.only(bottom: 16),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Image(image: _logoAsset, width: 18, height: 18),
-                  const SizedBox(width: 8),
-                  Text(
-                    footer ??
-                        (config.showEngineVersion
-                            ? footerFor(kEngineCommit)
-                            : creditOnly),
-                    style: text.copyWith(
-                      fontSize: 11,
-                      color: config.accentColor,
+              Padding(
+                padding: const EdgeInsets.only(bottom: 16),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Image(image: _logoAsset, width: 18, height: 18),
+                    const SizedBox(width: 8),
+                    Text(
+                      footer ??
+                          (config.showEngineVersion
+                              ? footerFor(kEngineCommit)
+                              : creditOnly),
+                      style: text.copyWith(
+                        fontSize: 11,
+                        color: config.accentColor,
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
-      ),
+      ],
     );
   }
 }

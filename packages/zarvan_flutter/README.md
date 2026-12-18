@@ -184,7 +184,8 @@ cannot change them early enough during process startup.
 `Game.splash` can use full-screen artwork and place its logo, title and loading
 progress over a clear part of the image. `SplashConfig` also controls the image
 fit, content alignment, progress track, bar thickness, corner radius and
-percentage label:
+percentage label. Games can also provide a version label beneath the progress
+bar:
 
 ```dart
 @override
@@ -197,6 +198,7 @@ SplashConfig get splash => SplashConfig(
   progressBarHeight: 12,
   progressBorderRadius: 8,
   showProgressPercent: true,
+  versionLabel: 'Version 1.2.3',
 );
 ```
 

@@ -82,6 +82,9 @@ class SplashConfig {
   /// built on the engine says so.
   final bool showEngineVersion;
 
+  /// Optional application version shown immediately below the loading bar.
+  final String? versionLabel;
+
   /// Keeps the splash up at least this long, so a fast load does not flash
   /// it. Applies to the first scene only.
   final Duration minDuration;
@@ -101,6 +104,7 @@ class SplashConfig {
     this.showProgressPercent = false,
     this.contentGap = 20,
     this.showEngineVersion = true,
+    this.versionLabel,
     this.minDuration = Duration.zero,
   });
 
@@ -122,6 +126,7 @@ class SplashConfig {
     bool showProgressPercent = false,
     double contentGap = 20,
     bool showEngineVersion = true,
+    String? versionLabel,
     Duration minDuration = Duration.zero,
   }) => SplashConfig(
     logo: logoAsset == null ? null : AssetImage(logoAsset),
@@ -140,6 +145,7 @@ class SplashConfig {
     showProgressPercent: showProgressPercent,
     contentGap: contentGap,
     showEngineVersion: showEngineVersion,
+    versionLabel: versionLabel,
     minDuration: minDuration,
   );
 }
@@ -271,6 +277,17 @@ class SplashScreen extends StatelessWidget {
                             ],
                           ),
                         ),
+                        if (config.versionLabel case final versionLabel?) ...[
+                          const SizedBox(height: 8),
+                          Text(
+                            versionLabel,
+                            textAlign: TextAlign.center,
+                            style: text.copyWith(
+                              fontSize: 11,
+                              color: config.accentColor,
+                            ),
+                          ),
+                        ],
                       ],
                     ),
                   ),

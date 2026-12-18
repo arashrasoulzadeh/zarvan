@@ -4,7 +4,7 @@
 
 - Extend `zarvan_flutter`'s `SplashConfig` with full-screen background artwork,
   content alignment, configurable progress-track colors and dimensions, and an
-  optional percentage label for branded loading screens.
+  optional percentage label and app-version line for branded loading screens.
 
 - Deliver safe P2-B performance optimizations across rendering, physics, gameplay,
   and core serialization (bringing cumulative P0 → P2 Desktop AOT CPU improvement

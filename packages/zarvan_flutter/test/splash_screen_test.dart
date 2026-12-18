@@ -60,6 +60,24 @@ void main() {
     );
   });
 
+  testWidgets('SplashScreen places the app version below the progress bar', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _host(
+        SplashScreen(
+          config: const SplashConfig(versionLabel: 'Version 1.2.3'),
+          progress: LoadingProgress(),
+        ),
+      ),
+    );
+    expect(find.text('Version 1.2.3'), findsOneWidget);
+    expect(
+      SplashConfig.fromArgb(versionLabel: 'Version 1.2.3').versionLabel,
+      'Version 1.2.3',
+    );
+  });
+
   testWidgets(
     'showEngineVersion: false still credits the engine, minus the commit',
     (tester) async {

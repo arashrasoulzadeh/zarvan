@@ -108,6 +108,11 @@ class _SlowLoadingGame extends _TestGame {
   Scene createInitialScene() => _SlowLoadingScene();
 }
 
+class _FadingLoadingGame extends _SlowLoadingGame {
+  @override
+  Duration get loadingScreenExitDuration => const Duration(milliseconds: 420);
+}
+
 class _CustomLoadingScreenGame extends _SlowLoadingGame {
   @override
   Widget buildLoadingScreen(BuildContext context) =>
@@ -210,6 +215,8 @@ void main() {
     // (no override) doesn't throw.
     game.onPause();
     game.onResume();
+    await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+    await tester.pump();
   });
 
   testWidgets('runGame wraps GameRunner in a MaterialApp/Scaffold', (
@@ -424,6 +431,32 @@ void main() {
 
     expect(find.byType(EngineView), findsOneWidget);
     expect(find.byType(SplashScreen), findsNothing);
+  });
+
+  testWidgets('loading screen fades into the first scene when configured', (
+    tester,
+  ) async {
+    final game = _FadingLoadingGame();
+    await tester.pumpWidget(MaterialApp(home: GameRunner(game: game)));
+    await tester.pump();
+    expect(find.byType(SplashScreen), findsOneWidget);
+
+    await tester.pump(const Duration(milliseconds: 60));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(find.byType(SplashScreen), findsOneWidget);
+    expect(find.byType(EngineView), findsOneWidget);
+    expect(
+      tester
+          .widgetList<FadeTransition>(find.byType(FadeTransition))
+          .any((transition) => transition.opacity.value > 0),
+      isTrue,
+    );
+
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byType(SplashScreen), findsNothing);
+    await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+    await tester.pump();
   });
 
   testWidgets(

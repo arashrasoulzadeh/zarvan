@@ -173,6 +173,10 @@ abstract class Game {
     return SplashScreen(config: splash, progress: loadingProgress);
   }
 
+  /// Fade duration when the initial loading screen gives way to the first
+  /// scene. Zero keeps the existing immediate handoff.
+  Duration get loadingScreenExitDuration => Duration.zero;
+
   /// Shown when the initial scene or a later scene fails to load. Override to
   /// present game-specific recovery actions or diagnostics. The raw [error] is
   /// also available from `loadingMonitor.error`.
@@ -1012,19 +1016,25 @@ class _GameRunnerState extends State<GameRunner> with WidgetsBindingObserver {
           );
         }
         if (snapshot.hasError) {
-          return ColoredBox(
-            color: widget.game.config.backgroundColor,
-            child: widget.game.buildLoadingErrorScreen(
-              context,
-              snapshot.error!,
+          return _transitionContent(
+            'error',
+            ColoredBox(
+              color: widget.game.config.backgroundColor,
+              child: widget.game.buildLoadingErrorScreen(
+                context,
+                snapshot.error!,
+              ),
             ),
           );
         }
         final loaded = snapshot.data;
         if (loaded == null) {
-          return ColoredBox(
-            color: widget.game.config.backgroundColor,
-            child: widget.game.buildLoadingScreen(context),
+          return _transitionContent(
+            'loading',
+            ColoredBox(
+              color: widget.game.config.backgroundColor,
+              child: widget.game.buildLoadingScreen(context),
+            ),
           );
         }
         final overlay = _overlays.isEmpty ? null : _overlays.last;
@@ -1193,8 +1203,24 @@ class _GameRunnerState extends State<GameRunner> with WidgetsBindingObserver {
         final shown = children.length == 1
             ? engineView
             : Stack(children: children);
-        return AbsorbPointer(absorbing: _inputLocked || loading, child: shown);
+        return _transitionContent(
+          'loaded',
+          AbsorbPointer(absorbing: _inputLocked || loading, child: shown),
+        );
       },
+    );
+  }
+
+  Widget _transitionContent(String state, Widget child) {
+    final duration = widget.game.loadingScreenExitDuration;
+    if (duration == Duration.zero) return child;
+    return AnimatedSwitcher(
+      duration: duration,
+      switchInCurve: Curves.easeOutCubic,
+      switchOutCurve: Curves.easeInCubic,
+      transitionBuilder: (child, animation) =>
+          FadeTransition(opacity: animation, child: child),
+      child: KeyedSubtree(key: ValueKey(state), child: child),
     );
   }
 

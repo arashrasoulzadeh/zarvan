@@ -185,7 +185,7 @@ cannot change them early enough during process startup.
 progress over a clear part of the image. `SplashConfig` also controls the image
 fit, content alignment, progress track, bar thickness, corner radius and
 percentage label. Games can also provide a version label beneath the progress
-bar:
+bar. When the first scene is ready, the loading screen fades smoothly into it:
 
 ```dart
 @override

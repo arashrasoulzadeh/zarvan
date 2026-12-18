@@ -443,14 +443,28 @@ void main() {
 
     await tester.pump(const Duration(milliseconds: 60));
     await tester.pump();
+    expect(find.byType(EngineView), findsOneWidget);
+    expect(find.byType(SplashScreen), findsOneWidget);
+    final splashOpacity = find.descendant(
+      of: find.byType(AnimatedOpacity),
+      matching: find.byType(FadeTransition),
+    );
+    expect(splashOpacity, findsOneWidget);
+    expect(
+      tester.widget<FadeTransition>(splashOpacity).opacity.value,
+      1.0,
+      reason:
+          'keep the splash fully visible until the first scene frame paints',
+    );
+
     await tester.pump(const Duration(milliseconds: 200));
     expect(find.byType(SplashScreen), findsOneWidget);
     expect(find.byType(EngineView), findsOneWidget);
+    final opacity = tester.widget<FadeTransition>(splashOpacity).opacity.value;
     expect(
-      tester
-          .widgetList<FadeTransition>(find.byType(FadeTransition))
-          .any((transition) => transition.opacity.value > 0),
-      isTrue,
+      opacity,
+      allOf(greaterThan(0), lessThan(1)),
+      reason: 'fade starts after the scene has had a frame to paint',
     );
 
     await tester.pump(const Duration(milliseconds: 300));

@@ -260,6 +260,9 @@ class _GameRunnerState extends State<GameRunner> with WidgetsBindingObserver {
   late final GameState _gameState;
   late Future<_LoadedGame> _future;
   bool _paused = false;
+  bool _initialSceneFadeScheduled = false;
+  bool _initialSceneFadeStarted = false;
+  bool _initialSceneFadeComplete = false;
 
   /// Pushed overlays, bottom first; only the last one takes taps, the ones
   /// beneath stay visible but frozen.
@@ -1203,6 +1206,42 @@ class _GameRunnerState extends State<GameRunner> with WidgetsBindingObserver {
         final shown = children.length == 1
             ? engineView
             : Stack(children: children);
+        final exitDuration = widget.game.loadingScreenExitDuration;
+        if (!_initialSceneFadeComplete && exitDuration != Duration.zero) {
+          if (!_initialSceneFadeScheduled) {
+            _initialSceneFadeScheduled = true;
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (!mounted) return;
+              setState(() => _initialSceneFadeStarted = true);
+            });
+          }
+          return Stack(
+            fit: StackFit.expand,
+            children: [
+              AbsorbPointer(
+                absorbing: true,
+                child: ColoredBox(
+                  color: widget.game.config.backgroundColor,
+                  child: shown,
+                ),
+              ),
+              AnimatedOpacity(
+                opacity: _initialSceneFadeStarted ? 0 : 1,
+                duration: exitDuration,
+                curve: Curves.easeInCubic,
+                onEnd: () {
+                  if (!mounted || _initialSceneFadeComplete) return;
+                  setState(() => _initialSceneFadeComplete = true);
+                },
+                child: ColoredBox(
+                  color: widget.game.config.backgroundColor,
+                  child: widget.game.buildLoadingScreen(context),
+                ),
+              ),
+            ],
+          );
+        }
+        _initialSceneFadeComplete = true;
         return _transitionContent(
           'loaded',
           AbsorbPointer(absorbing: _inputLocked || loading, child: shown),

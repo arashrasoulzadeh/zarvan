@@ -6,6 +6,7 @@ import 'package:zarvan_core/zarvan_core.dart';
 import 'package:zarvan_physics/zarvan_physics.dart' show registerPhysicsComponents;
 import 'package:flutter/foundation.dart'
     show TargetPlatform, defaultTargetPlatform, kReleaseMode;
+import 'package:flutter/animation.dart' as flutter_animation show Tween;
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart' show SchedulerBinding;
 import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
@@ -250,6 +251,47 @@ class GameRunner extends StatefulWidget {
 
   @override
   State<GameRunner> createState() => _GameRunnerState();
+}
+
+class _PixelDissolveClipper extends CustomClipper<Path> {
+  const _PixelDissolveClipper(this.progress);
+
+  final double progress;
+  static const double tileSize = 14;
+
+  @override
+  Path getClip(Size size) {
+    final path = Path();
+    final columns = (size.width / tileSize).ceil();
+    final rows = (size.height / tileSize).ceil();
+    final cellWidth = size.width / columns;
+    final cellHeight = size.height / rows;
+    for (var row = 0; row < rows; row++) {
+      for (var column = 0; column < columns; column++) {
+        final noise =
+            ((column * 92837111) ^
+                (row * 689287499) ^
+                ((column + 1) * (row + 3) * 283923481)) &
+            0x7FFFFFFF;
+        final revealAt = noise / 0x80000000;
+        if (revealAt >= progress) {
+          path.addRect(
+            Rect.fromLTWH(
+              column * cellWidth,
+              row * cellHeight,
+              cellWidth + 0.5,
+              cellHeight + 0.5,
+            ),
+          );
+        }
+      }
+    }
+    return path;
+  }
+
+  @override
+  bool shouldReclip(_PixelDissolveClipper oldClipper) =>
+      oldClipper.progress != progress;
 }
 
 class _GameRunnerState extends State<GameRunner> with WidgetsBindingObserver {
@@ -1225,14 +1267,26 @@ class _GameRunnerState extends State<GameRunner> with WidgetsBindingObserver {
                   child: shown,
                 ),
               ),
-              AnimatedOpacity(
-                opacity: _initialSceneFadeStarted ? 0 : 1,
+              TweenAnimationBuilder<double>(
+                tween: flutter_animation.Tween(
+                  begin: 0,
+                  end: _initialSceneFadeStarted ? 1 : 0,
+                ),
                 duration: exitDuration,
-                curve: Curves.easeInCubic,
+                curve: Curves.easeInOutCubic,
                 onEnd: () {
-                  if (!mounted || _initialSceneFadeComplete) return;
+                  if (!mounted ||
+                      !_initialSceneFadeStarted ||
+                      _initialSceneFadeComplete) {
+                    return;
+                  }
                   setState(() => _initialSceneFadeComplete = true);
                 },
+                builder: (context, progress, child) => ClipPath(
+                  clipper: _PixelDissolveClipper(progress),
+                  clipBehavior: Clip.hardEdge,
+                  child: child,
+                ),
                 child: ColoredBox(
                   color: widget.game.config.backgroundColor,
                   child: widget.game.buildLoadingScreen(context),

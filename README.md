@@ -52,22 +52,47 @@ The generated Flutter app extends `Game`, supplies a starting `Scene`, then call
 - **Agent-accessible tools:** the operation registry exposes consistent schemas and errors across MCP, HTTP, JSON-RPC, and CLI transports.
 - **Modular engine:** use the pure-Dart core alone, add Flutter rendering, or choose focused packages for a genre or service.
 
-## Benchmarks
+## ZARVAN Runtime Benchmarks (19 Dec 2026)
 
-The latest checked-in ZARVAN runtime baseline (14 Dec 2026) reports a **68.0% reduction in total CPU time (3.12× speedup)** across 106 shared desktop AOT cases on Apple M1 Pro. The available Android Profile AOT run reports **82.6% (5.76×)** across 13 CPU cases on Samsung SM-S731B; this is P2-A because the phone was unavailable for the later P2-B run. These are ZARVAN before/after measurements, not comparisons against other engines.
+A fresh full run measured **138 cases across six suites** on an Apple M1 Pro (macOS 27.2.1, Dart 3.14.2, Flutter 3.50.2). The pure-Dart ECS, physics, memory, and concurrency suites use native AOT; rendering and gameplay use Flutter's headless test harness in JIT mode. The rendering suite measures Dart CPU paint work, not GPU raster time.
 
-### Cross-engine comparison: CEGame-Bench
+| Suite | Cases in fresh run | Representative workload | Median | P95 |
+|---|---:|---|---:|---:|
+| ECS · AOT | 56 | Dense `Position` query · 1M entities | 3.927 ms/pass | 4.062 ms |
+| Physics · AOT | 29 | Dense movement + collision · 10k entities | 2.857 ms/tick | 3.915 ms |
+| Memory · AOT | 7 | Entity allocation footprint · 100k entities | See raw dataset | Single-sample probe |
+| Concurrency · AOT | 25 | Pathfinding batch · 32 jobs, sequential | 2.474 ms/batch | 2.612 ms |
+| Rendering · Flutter test JIT CPU | 10 | Batched sprites · 10k | 1.552 ms/paint | 1.917 ms |
+| Gameplay · Flutter test JIT | 11 | Top-down action · 5k entities | 1.354 ms/tick | 1.682 ms |
 
-[CEGame-Bench](https://arxiv.org/abs/2610.26098) evaluates coding agents building games from design briefs. The table reports mean completion score **F** and the study's integration (**D1**) and gameplay (**D2–D5**) score shares across seven model-and-tool configurations per engine:
+Across **106 shared ECS, physics, and concurrency CPU cases**, the sum of each case's median fell from **609.804 ms** in the P0 baseline to **178.543 ms** in this fresh run: **70.7% lower (3.42×)**. This sum is a benchmark aggregate, not the time for one game frame. The P0-to-fresh chart and detailed workload graphs are below; the [full benchmark report](https://meetarash.ir/zarvan/benchmarks/) includes methodology and limitations.
+
+| Suite | Shared cases | P0 sum of medians | Fresh sum of medians | Reduction |
+|---|---:|---:|---:|---:|
+| ECS | 54 | 396.647 ms | 106.466 ms | 73.2% |
+| Physics | 27 | 117.931 ms | 32.092 ms | 72.8% |
+| Concurrency | 25 | 95.225 ms | 39.986 ms | 58.0% |
+| **Total** | **106** | **609.804 ms** | **178.543 ms** | **70.7%** |
+
+![ZARVAN P0 baseline compared with the fresh runtime capture](docs/img/runtime-suite-comparison.svg)
+
+![Fresh gameplay and rendering benchmark medians and p95](docs/img/runtime-workload-snapshot.svg)
+
+![ECS query and collision scaling across workload sizes](docs/img/runtime-scaling.svg)
+
+Raw data: [138-case JSON](docs/data/zarvan_runtime_2026-12-19.json), [CSV](docs/data/zarvan_runtime_2026-12-19.csv), and [P0 baseline JSON](docs/data/p0_baseline_aot.json). The fresh JSON records per-suite timestamps, SDKs, compilation modes, sample counts, and p95/p99 values.
+
+### Cross-engine context: CEGame-Bench
+
+[CEGame-Bench](https://arxiv.org/abs/2610.26098) measures coding agents building games from design briefs, not engine runtime speed. Its mean completion score **F** and integration (**D1**) and gameplay (**D2–D5**) shares are:
 
 | Engine | Mean completion score F / 100 | Integration D1 | Gameplay D2–D5 |
 |---|---:|---:|---:|
 | Godot | 27.6 | 88.7% | 23.4% |
 | Unity | 55.2 | 97.0% | 56.9% |
 | Unreal Engine | 33.7 | 94.6% | 30.4% |
-| ZARVAN | Not evaluated | — | — |
 
-These are **agent game-creation scores, not engine frame-rate or runtime-performance scores**. ZARVAN was not included in the study, so it has no comparable score. See the [full benchmark report](https://meetarash.ir/zarvan/benchmarks/) for methodology, datasets, caveats, and the same-scene comparison reference.
+ZARVAN's runtime measurements are reported separately above because CEGame-Bench did not run ZARVAN and its agent scores cannot be compared with milliseconds per operation. These engine rows are **not frame-rate or runtime-performance rankings**.
 
 A small simulation looks like this:
 

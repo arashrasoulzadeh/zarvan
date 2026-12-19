@@ -31,7 +31,7 @@ Use this page to find the authoritative docs, packages, systems, and source area
 - [TODO.md](TODO.md), [REMAINING.md](REMAINING.md), [CHANGELOG.md](CHANGELOG.md) — plans and completed work.
 - [tool/site_nav.yaml](tool/site_nav.yaml) — unified bilingual website navigation manifest (100% EN + FA parity).
 - `blog/en/` and `blog/fa/` — paired editorial posts, separate from technical docs and rendered by `tool/build_site.py` into `/blog/` plus landing-page cards.
-- `tool/` — repository maintenance, validation scripts, the unified P0 benchmark runner (`tool/run_benchmarks.py`), and the unified AI-native website builder (`tool/build_site.py`, `tool/build_api_docs.py`, `tool/site_assets/`, `tool/install_hooks.sh`).
+- `tool/` — repository maintenance, validation scripts, the benchmark runner (`tool/run_benchmarks.py`) and dependency-free runtime chart/data generator (`tool/gen_runtime_benchmark_charts.py`), plus the unified AI-native website builder (`tool/build_site.py`, `tool/build_api_docs.py`, `tool/site_assets/`, `tool/install_hooks.sh`).
 - `.githooks/` — versioned Git hooks (including `pre-push` bilingual website & style check).
 
 ### Packages and source roots

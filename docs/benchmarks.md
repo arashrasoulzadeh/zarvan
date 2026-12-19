@@ -14,7 +14,7 @@ ZARVAN keeps performance notes close to the feature they measure. This page sepa
 <div class="zv-metrics">
 <div class="zv-metric-card"><strong>3.14 ms</strong><span>Web avg · 400 seeded sprites · Post-FX off</span></div>
 <div class="zv-metric-card"><strong>4.55 ms</strong><span>Android avg · 400 sprites · real device FrameTiming</span></div>
-<div class="zv-metric-card"><strong>3.12× faster</strong><span>Desktop AOT CPU · P0 → P2 · 106 shared cases</span></div>
+<div class="zv-metric-card"><strong>3.42× faster</strong><span>Desktop AOT CPU · P0 → fresh run · 106 shared cases</span></div>
 </div>
 
 ## Cross-engine benchmark comparison
@@ -29,13 +29,39 @@ ZARVAN keeps performance notes close to the feature they measure. This page sepa
 | Unity | 55.2 | 97.0% | 56.9% |
 | Unreal Engine | 33.7 | 94.6% | 30.4% |
 
-These are **game-creation agent scores, not frame rate or runtime performance**. The study does not include ZARVAN, so it provides no comparable F score for ZARVAN. Its engine-swap experiment also found that the same game scored 10.4 points higher on Unity than Godot and 21.5 points higher on Unreal Engine than Godot; those results describe this benchmark's build, checks, and agent workflow, not a universal engine ranking. See the [paper and methodology](https://arxiv.org/abs/2610.26098) for task counts, score definitions, versions, and limitations.
+These are **game-creation agent scores, not frame rate or runtime performance**. CEGame-Bench did not run ZARVAN; the ZARVAN runtime results below are measured separately in milliseconds per operation. The study's engine-swap experiment also found that the same game scored 10.4 points higher on Unity than Godot and 21.5 points higher on Unreal Engine than Godot; those results describe this benchmark's build, checks, and agent workflow, not a universal engine ranking. See the [paper and methodology](https://arxiv.org/abs/2610.26098) for task counts, score definitions, versions, and limitations.
 
 ## ZARVAN's latest checked-in runtime results
 
-The latest machine-readable baseline in this repository was captured on **14 Dec 2026**. On an Apple M1 Pro, the P0 → P2 update reduced the combined time across 106 shared desktop AOT CPU cases by **68.0% (3.12× faster)**. On a Samsung SM-S731B, the latest available P2-A Android Profile AOT run reduced the combined time across 13 CPU cases by **82.6% (5.76× faster)**. The phone was unavailable for the later P2-B run, so that mobile result is P2-A. These are before/after ZARVAN measurements; they are not cross-engine scores.
+### Fresh desktop capture · 19 Dec 2026
 
-The [latest desktop dataset](data/p2_baseline_aot.json), [Android P2-A dataset](data/p2_baseline_android_sm_s731b.json), and [full P0/P1/P2 report](performance-baseline.md) include raw results and host metadata.
+The full run measured **138 cases across six suites** on an Apple M1 Pro (macOS 27.2.1, Dart 3.14.2, Flutter 3.50.2). ECS, physics, memory, and concurrency use native Dart AOT. The rendering and gameplay suites use Flutter's headless test harness in JIT mode; rendering numbers are Dart CPU paint time, not GPU raster time. Each case records its iteration count in the raw dataset.
+
+| Suite | Cases | Representative workload | Median | P95 |
+|---|---:|---|---:|---:|
+| ECS · AOT | 56 | Dense `Position` query · 1M entities | 3.927 ms/pass | 4.062 ms |
+| Physics · AOT | 29 | Dense movement + collision · 10k entities | 2.857 ms/tick | 3.915 ms |
+| Memory · AOT | 7 | Entity allocation footprint · 100k entities | See raw dataset | Single-sample probe |
+| Concurrency · AOT | 25 | Pathfinding batch · 32 jobs, sequential | 2.474 ms/batch | 2.612 ms |
+| Rendering · Flutter test JIT CPU | 10 | Batched sprites · 10k | 1.552 ms/paint | 1.917 ms |
+| Gameplay · Flutter test JIT | 11 | Top-down action · 5k entities | 1.354 ms/tick | 1.682 ms |
+
+Across **106 shared ECS, physics, and concurrency CPU cases**, the sum of case medians decreased from **609.804 ms** in the P0 capture to **178.543 ms** in the fresh run: **70.7% lower (3.42×)**. This sum aggregates separate tests; it is not one game's frame time. Memory probes are reported separately and are excluded from the 106-case aggregate.
+
+| Suite | Shared cases | P0 sum of medians | Fresh sum of medians | Reduction |
+|---|---:|---:|---:|---:|
+| ECS | 54 | 396.647 ms | 106.466 ms | 73.2% |
+| Physics | 27 | 117.931 ms | 32.092 ms | 72.8% |
+| Concurrency | 25 | 95.225 ms | 39.986 ms | 58.0% |
+| **Total** | **106** | **609.804 ms** | **178.543 ms** | **70.7%** |
+
+![P0 baseline compared with the fresh ZARVAN runtime capture](img/runtime-suite-comparison.svg)
+
+![Fresh gameplay and rendering benchmark medians and p95](img/runtime-workload-snapshot.svg)
+
+![ECS query and collision scaling across workload sizes](img/runtime-scaling.svg)
+
+The fresh [138-case JSON dataset](data/zarvan_runtime_2026-12-19.json) and [CSV](data/zarvan_runtime_2026-12-19.csv) record per-suite timestamps, SDKs, compilation modes, sample counts, and p95/p99 values. The previous [P0 baseline](data/p0_baseline_aot.json), [Android P2-A dataset](data/p2_baseline_android_sm_s731b.json), and [full P0/P1/P2 report](performance-baseline.md) remain available for other comparisons.
 
 ## Post-processing cost
 
@@ -65,6 +91,19 @@ Run the benchmark suite from the package that owns the hot path, then compare
 the output with the checked-in dataset. For rendering work, use a profile build
 and record device, resolution, Flutter version, warm-up, sample count, and
 whether the run is web/CanvasKit or native/Impeller.
+
+To capture all six suites and regenerate the combined data and graphs, resolve
+the package dependencies first, then run:
+
+```bash
+python3 tool/run_benchmarks.py --mode=full --aot --suites=ecs,physics,memory,concurrency,rendering --out-dir=build/benchmarks/YYYY-MM-DD
+python3 tool/run_benchmarks.py --mode=full --suites=gameplay --out-dir=build/benchmarks/YYYY-MM-DD
+python3 tool/gen_runtime_benchmark_charts.py --input-dir=build/benchmarks/YYYY-MM-DD --date=YYYY-MM-DD
+```
+
+The chart generator writes a dated JSON and CSV snapshot to `docs/data/` and
+three SVGs to `docs/img/`. Keep the capture date and benchmark environment in
+the documentation when refreshing the checked-in charts.
 
 ```bash
 cd packages/zarvan_flutter

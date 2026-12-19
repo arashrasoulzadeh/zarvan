@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="title desc" viewBox="0 0 1040 420" width="1040" height="420">
+<title id="title">ZARVAN CPU benchmarks: P0 baseline vs fresh run</title><desc id="desc">Sum of median times by suite across 106 shared cases. Lower is better. P0 was captured December 14, 2026; the fresh run was captured December 19, 2026 on the same Apple M1 Pro.</desc>
+<rect width="1040" height="420" rx="18" fill="#10151d"/>
+<style>text{font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}.axis{fill:#a6adba;font-size:13px}.label{fill:#f2eee5;font-size:15px}.small{fill:#a6adba;font-size:12px}.title{fill:#f2eee5;font-size:22px;font-weight:700}.value{fill:#f2eee5;font-size:13px;font-weight:600}</style>
+<text x="40" y="42" class="title">P0 baseline vs fresh runtime capture</text>
+<text x="40" y="66" class="small">Sum of case medians · same Apple M1 Pro · 106 shared CPU cases · lower is better</text>
+<rect x="690" y="84" width="13" height="13" rx="3" fill="#81a8e3"/><text x="710" y="95" class="small">P0 · 14 Dec</text>
+<rect x="825" y="84" width="13" height="13" rx="3" fill="#d8b46d"/><text x="845" y="95" class="small">Fresh · 19 Dec</text>
+<line x1="285.0" y1="112" x2="285.0" y2="330" stroke="#303844" stroke-width="1"/>
+<text x="285.0" y="352" text-anchor="middle" class="axis">0</text>
+<line x1="391.2" y1="112" x2="391.2" y2="330" stroke="#303844" stroke-width="1"/>
+<text x="391.2" y="352" text-anchor="middle" class="axis">100</text>
+<line x1="497.3" y1="112" x2="497.3" y2="330" stroke="#303844" stroke-width="1"/>
+<text x="497.3" y="352" text-anchor="middle" class="axis">200</text>
+<line x1="603.5" y1="112" x2="603.5" y2="330" stroke="#303844" stroke-width="1"/>
+<text x="603.5" y="352" text-anchor="middle" class="axis">300</text>
+<line x1="709.6" y1="112" x2="709.6" y2="330" stroke="#303844" stroke-width="1"/>
+<text x="709.6" y="352" text-anchor="middle" class="axis">400</text>
+<line x1="815.8" y1="112" x2="815.8" y2="330" stroke="#303844" stroke-width="1"/>
+<text x="815.8" y="352" text-anchor="middle" class="axis">500</text>
+<line x1="921.9" y1="112" x2="921.9" y2="330" stroke="#303844" stroke-width="1"/>
+<text x="921.9" y="352" text-anchor="middle" class="axis">600</text>
+<text x="40" y="142" class="label">ECS &amp; world</text><text x="40" y="161" class="small">54 matched cases · 3.73×</text>
+<rect x="285" y="123" width="421.1" height="17" rx="5" fill="#81a8e3"/>
+<text x="714.1" y="136" class="value">396.6 ms</text>
+<rect x="285" y="148" width="113.0" height="17" rx="5" fill="#d8b46d"/>
+<text x="406.0" y="161" class="value">106.5 ms</text>
+<text x="40" y="212" class="label">Physics</text><text x="40" y="231" class="small">27 matched cases · 3.67×</text>
+<rect x="285" y="193" width="125.2" height="17" rx="5" fill="#81a8e3"/>
+<text x="418.2" y="206" class="value">117.9 ms</text>
+<rect x="285" y="218" width="34.1" height="17" rx="5" fill="#d8b46d"/>
+<text x="327.1" y="231" class="value">32.1 ms</text>
+<text x="40" y="282" class="label">Concurrency</text><text x="40" y="301" class="small">25 matched cases · 2.38×</text>
+<rect x="285" y="263" width="101.1" height="17" rx="5" fill="#81a8e3"/>
+<text x="394.1" y="276" class="value">95.2 ms</text>
+<rect x="285" y="288" width="42.4" height="17" rx="5" fill="#d8b46d"/>
+<text x="335.4" y="301" class="value">40.0 ms</text>
+<text x="40" y="374" class="label">All three suites · 106 cases</text>
+<text x="680" y="374" class="value">609.8 → 178.5 ms · 70.7% lower · 3.42×</text>
+<text x="40" y="401" class="small">The sum is an aggregate over separate tests, not one game frame or a cross-engine score.</text>
+</svg>

@@ -101,3 +101,13 @@ class TestAudit(unittest.TestCase):
                                  self.tmp.name, '--output', str(output)], capture_output=True)
         self.assertEqual(result.returncode, 1)
         self.assertTrue(json.loads(output.read_text())[0]['integrity_errors'])
+
+    def test_cli_prints_failed_test_name_and_path(self):
+        self.write(self.start(name='broken renderer', url='test/renderer_test.dart'),
+                   self.finish(result='failure'), self.done(False))
+        output = Path(self.tmp.name) / 'audit.json'
+        result = subprocess.run([sys.executable, str(Path(__file__).with_name('audit_tests.py')),
+                                 self.tmp.name, '--output', str(output)],
+                                capture_output=True, text=True)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn('failed test: test/renderer_test.dart: broken renderer', result.stdout)

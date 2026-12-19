@@ -67,12 +67,16 @@ python tool/build_site.py --strict --check
 
 Use the `full_validation` Actions workflow (including manual dispatch) to
 validate all nine packages at a single revision. It runs both minimum SDK
-lanes (Flutter 3.35.0 for the Dart 3.9 packages; Flutter 3.47.0 for Gameplay
-and Studio) and the pinned current SDK (Flutter 3.50.3), all four checked-in
+lanes (Flutter 3.35.0 for the Dart 3.9 packages; Flutter 3.38.1 for
+`zarvan_flutter`, which requires Dart 3.10; Flutter 3.47.0 for Gameplay and
+Studio) and the pinned current SDK (Flutter 3.50.3), all four checked-in
 integration paths, and the repository tooling audit. Actual SDK versions
 and checkout SHA are retained in artifacts. A minimum-lane failure is a
 compatibility defect to investigate, not permission to silently raise the
-manifest minimum.
+manifest minimum. The legacy Flutter-compatible packages and generated
+game templates retain SDK Material imports for pre-3.47 compatibility;
+only the specific deprecated Material import diagnostics are suppressed.
+All other analyzer diagnostics remain fatal.
 
 For local coverage, select a compatible SDK and run:
 

@@ -3,7 +3,10 @@ import 'package:zarvan_physics/zarvan_physics.dart';
 
 import 'package:zarvan_core/zarvan_core.dart';
 import 'package:zarvan_flutter/zarvan_flutter.dart';
+// Keep the legacy SDK import for Flutter versions before 3.47.
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart' hide Action, Text, Velocity;
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart' as m show Text;
 import 'package:flutter_test/flutter_test.dart';
 

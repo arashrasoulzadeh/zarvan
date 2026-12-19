@@ -7,6 +7,8 @@ import 'package:zarvan_physics/zarvan_physics.dart' show registerPhysicsComponen
 import 'package:flutter/foundation.dart'
     show TargetPlatform, defaultTargetPlatform, kReleaseMode;
 import 'package:flutter/animation.dart' as flutter_animation show Tween;
+// Keep the legacy SDK import for Flutter versions before 3.47.
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart' show SchedulerBinding;
 import 'package:flutter/rendering.dart' show RenderRepaintBoundary;

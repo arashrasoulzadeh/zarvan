@@ -92,6 +92,8 @@ def main():
         print(report['report'], report['counts'], 'complete:', report['complete'])
         for error in report['integrity_errors']:
             print(f'  integrity error: {error}')
+        for failure in report['failures']:
+            print(f'  failed test: {failure["path"]}: {failure["name"]}')
         for skip in report['unexplained_skips']:
             print(f'  skip without reason: {skip["path"]}: {skip["name"]}')
     if not reports or any(not r['complete'] or not r['success'] or not r['counts']['passed'] for r in reports):

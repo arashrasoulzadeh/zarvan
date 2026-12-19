@@ -2,6 +2,8 @@ import 'dart:io';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+// Keep the legacy SDK import for Flutter versions before 3.47.
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart' hide Velocity;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:zarvan_core/benchmark.dart';

@@ -16,6 +16,9 @@ on:
       - '.github/workflows/full_validation.yml'
 permissions:
   contents: read
+defaults:
+  run:
+    shell: bash
 concurrency:
   group: full-validation-${{ github.ref }}
   cancel-in-progress: true
@@ -58,7 +61,7 @@ jobs:
             sdk: '3.50.3'
             lane: current
           - package: zarvan_flutter
-            sdk: '3.35.0'
+            sdk: '3.38.1'
             lane: minimum
           - package: zarvan_flutter
             sdk: '3.50.3'

@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Fix GitHub validation for `zarvan_flutter`'s declared minimum Flutter SDK,
+  retain pre-3.47 Material import compatibility under strict analysis, and run
+  shader/browser checks independently of earlier test failures. Correct the
+  z-banded lighting regression fixture so foreground sprites cannot obscure
+  the sampled background pixels. Preserve failing pipeline exit codes and
+  report failed test names in validation logs.
+
 - Extend `zarvan_flutter`'s `SplashConfig` with full-screen background artwork,
   content alignment, configurable progress-track colors and dimensions, and an
   optional percentage label and app-version line for branded loading screens;

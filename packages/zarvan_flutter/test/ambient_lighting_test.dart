@@ -2,6 +2,8 @@ import 'dart:ui' as ui;
 
 import 'package:zarvan_core/zarvan_core.dart';
 import 'package:zarvan_flutter/zarvan_flutter.dart';
+// Keep the legacy SDK import for Flutter versions before 3.47.
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart' hide Velocity;
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -387,19 +389,19 @@ void main() {
         }),
       );
 
-      // Two sprites at different zIndex
+      // Non-overlapping 80px sprites, both within the light's full-reveal radius.
       final litEntity = world.spawn();
       world.componentsOf<Position>().set(litEntity, Position(0, 0));
       world.componentsOf<Sprite>().set(
         litEntity,
-        Sprite('atlas', 'white', zIndex: 0, scaleX: 50, scaleY: 50),
+        Sprite('atlas', 'white', zIndex: 0, scaleX: 20, scaleY: 20),
       );
 
       final unlitEntity = world.spawn();
       world.componentsOf<Position>().set(unlitEntity, Position(100, 0));
       world.componentsOf<Sprite>().set(
         unlitEntity,
-        Sprite('atlas', 'white', zIndex: 1, scaleX: 50, scaleY: 50),
+        Sprite('atlas', 'white', zIndex: 1, scaleX: 20, scaleY: 20),
       );
 
       // Light scoped to zIndex 0 only
@@ -407,7 +409,7 @@ void main() {
       world.componentsOf<Position>().set(light, Position(0, 0));
       world.componentsOf<Light2D>().set(
         light,
-        Light2D(radius: 80, intensity: 1, minZIndex: 0, maxZIndex: 0),
+        Light2D(radius: 200, intensity: 1, minZIndex: 0, maxZIndex: 0),
       );
 
       final boundaryKey = UniqueKey();
@@ -446,6 +448,7 @@ void main() {
         greaterThan(0.9),
         reason: 'zIndex-0 sprite inside light z-range should be revealed',
       );
+      expect(unlitPixel.a, greaterThan(0.9), reason: 'unlit sprite is present');
       expect(
         unlitPixel.r,
         lessThan(0.1),

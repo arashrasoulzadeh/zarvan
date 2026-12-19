@@ -1,0 +1,189 @@
+{
+  "schemaVersion": 1,
+  "suite": "godot_official_bunnymark_port",
+  "mode": "five_second_60hz",
+  "publicComparison": {
+    "source": "https://github.com/godotengine/godot-benchmarks-results/blob/main/2026-11-10_e6e2a8742.md",
+    "sourceDate": "2026-11-10",
+    "godotBenchmarks": {
+      "5000": {
+        "amd": {"renderCpuMs": 0.3537, "renderGpuMs": 0.3479},
+        "intel": {"renderCpuMs": 0.3719, "renderGpuMs": 1.878},
+        "nvidia": {"renderCpuMs": 4.512, "renderGpuMs": 5.445}
+      },
+      "10000": {
+        "amd": {"renderCpuMs": 0.7375, "renderGpuMs": 0.6892},
+        "intel": {"renderCpuMs": 0.8237, "renderGpuMs": 3.78},
+        "nvidia": {"renderCpuMs": 8.773, "renderGpuMs": 9.519}
+      },
+      "20000": {
+        "amd": {"renderCpuMs": 1.859, "renderGpuMs": 1.375},
+        "intel": {"renderCpuMs": 2.54, "renderGpuMs": 7.71},
+        "nvidia": {"renderCpuMs": 16.41, "renderGpuMs": 17.8}
+      }
+    },
+    "otherEngines": {
+      "unity": "No public result for this exact workload found in official documentation.",
+      "unreal": "No public result for this exact workload found in official documentation."
+    },
+    "comparisonCaveat": "Different hardware, engine versions, graphics backends, build modes, and measurement harnesses; these values are context, not a controlled ranking."
+  },
+  "environment": {
+    "platform": "macos",
+    "osVersion": "Version 27.2.1 (Build 26B131)",
+    "cpuModel": "Apple Silicon / macOS",
+    "cpuCores": 8,
+    "memoryBytes": 0,
+    "dartVersion": "3.14.2",
+    "compilationMode": "flutter_test_jit",
+    "rendererBackend": "flutter_test_canvas_cpu_only",
+    "timestampUtc": "2026-12-19T09:23:05.720155Z",
+    "extra": {
+      "upstream": "godotengine/godot-benchmarks benchmarks/rendering/bunnymark.gd",
+      "upstream_cases": [
+        "Bunnymark Sprite 2d 5000",
+        "Bunnymark Sprite 2d 10000",
+        "Bunnymark Sprite 2d 20000"
+      ],
+      "measurement_scope": "CPU paint only; GPU raster excluded",
+      "simulation_scope": "reported separately as avgSimulationMs"
+    }
+  },
+  "results": [
+    {
+      "id": "render.bunnymark.sprite2d.5000",
+      "suite": "rendering",
+      "name": "Official Godot Bunnymark Sprite2D 5000 port",
+      "entityCount": 5000,
+      "seed": 42,
+      "warmupIterations": 30,
+      "measuredIterations": 300,
+      "initMs": 0.0,
+      "unit": "ms/paint(cpu)",
+      "stats": {
+        "count": 300,
+        "meanUs": 766.4933,
+        "medianUs": 721.0,
+        "minUs": 631.0,
+        "maxUs": 2539.0,
+        "p95Us": 974.1,
+        "p99Us": 1416.84,
+        "stdDevUs": 194.3427,
+        "meanMs": 0.7665,
+        "medianMs": 0.721,
+        "p95Ms": 0.9741,
+        "p99Ms": 1.4168,
+        "opsPerSecond": 1304.6428,
+        "ticksPerSecond": 1304.6428
+      },
+      "rssBytesAfter": 264306688,
+      "evaluateFrameBudget": true,
+      "frameBudgetCompliance": {
+        "30fps": true,
+        "60fps": true,
+        "90fps": true,
+        "120fps": true,
+        "144fps": true
+      },
+      "highestPassingFps": 144,
+      "extraMetrics": {
+        "avgSimulationMs": 0.0741,
+        "spriteWidth": 26,
+        "spriteHeight": 37,
+        "gravityPxPerSecondSquared": 980,
+        "horizontalBoundsPx": 400,
+        "floorY": 400
+      }
+    },
+    {
+      "id": "render.bunnymark.sprite2d.10000",
+      "suite": "rendering",
+      "name": "Official Godot Bunnymark Sprite2D 10000 port",
+      "entityCount": 10000,
+      "seed": 42,
+      "warmupIterations": 30,
+      "measuredIterations": 300,
+      "initMs": 0.0,
+      "unit": "ms/paint(cpu)",
+      "stats": {
+        "count": 300,
+        "meanUs": 1517.1633,
+        "medianUs": 1405.0,
+        "minUs": 1258.0,
+        "maxUs": 6667.0,
+        "p95Us": 1923.45,
+        "p99Us": 3285.5,
+        "stdDevUs": 430.9042,
+        "meanMs": 1.5172,
+        "medianMs": 1.405,
+        "p95Ms": 1.9235,
+        "p99Ms": 3.2855,
+        "opsPerSecond": 659.1248,
+        "ticksPerSecond": 659.1248
+      },
+      "rssBytesAfter": 292110336,
+      "evaluateFrameBudget": true,
+      "frameBudgetCompliance": {
+        "30fps": true,
+        "60fps": true,
+        "90fps": true,
+        "120fps": true,
+        "144fps": true
+      },
+      "highestPassingFps": 144,
+      "extraMetrics": {
+        "avgSimulationMs": 0.19158,
+        "spriteWidth": 26,
+        "spriteHeight": 37,
+        "gravityPxPerSecondSquared": 980,
+        "horizontalBoundsPx": 400,
+        "floorY": 400
+      }
+    },
+    {
+      "id": "render.bunnymark.sprite2d.20000",
+      "suite": "rendering",
+      "name": "Official Godot Bunnymark Sprite2D 20000 port",
+      "entityCount": 20000,
+      "seed": 42,
+      "warmupIterations": 30,
+      "measuredIterations": 300,
+      "initMs": 0.0,
+      "unit": "ms/paint(cpu)",
+      "stats": {
+        "count": 300,
+        "meanUs": 5546.5333,
+        "medianUs": 5096.5,
+        "minUs": 3788.0,
+        "maxUs": 60591.0,
+        "p95Us": 6713.65,
+        "p99Us": 17326.33,
+        "stdDevUs": 3850.6296,
+        "meanMs": 5.5465,
+        "medianMs": 5.0965,
+        "p95Ms": 6.7137,
+        "p99Ms": 17.3263,
+        "opsPerSecond": 180.2928,
+        "ticksPerSecond": 180.2928
+      },
+      "rssBytesAfter": 273825792,
+      "evaluateFrameBudget": true,
+      "frameBudgetCompliance": {
+        "30fps": true,
+        "60fps": true,
+        "90fps": true,
+        "120fps": true,
+        "144fps": true
+      },
+      "highestPassingFps": 144,
+      "extraMetrics": {
+        "avgSimulationMs": 1.0962766666666666,
+        "spriteWidth": 26,
+        "spriteHeight": 37,
+        "gravityPxPerSecondSquared": 980,
+        "horizontalBoundsPx": 400,
+        "floorY": 400
+      }
+    }
+  ]
+}

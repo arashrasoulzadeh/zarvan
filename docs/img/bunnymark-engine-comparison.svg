@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="820" height="390" viewBox="0 0 820 390">
+<rect width="100%" height="100%" fill="#fff"/>
+<style>text{font-family:Arial,sans-serif;fill:#253247}.title{font-size:19px;font-weight:700}.small{font-size:12px}.axis{font-size:11px}</style>
+<text x="70" y="27" class="title">Official Bunnymark 2D · render CPU / CPU paint (ms per frame)</text>
+<text x="70" y="47" class="axis">Godot dedicated server vs ZARVAN local Flutter test; different hardware and renderers</text>
+<line x1="70" y1="320.0" x2="792" y2="320.0" stroke="#d8dee8"/>
+<text x="58" y="324.0" text-anchor="end" class="axis">0</text>
+<line x1="70" y1="255.5" x2="792" y2="255.5" stroke="#d8dee8"/>
+<text x="58" y="259.5" text-anchor="end" class="axis">2</text>
+<line x1="70" y1="191.0" x2="792" y2="191.0" stroke="#d8dee8"/>
+<text x="58" y="195.0" text-anchor="end" class="axis">4</text>
+<line x1="70" y1="126.5" x2="792" y2="126.5" stroke="#d8dee8"/>
+<text x="58" y="130.5" text-anchor="end" class="axis">6</text>
+<line x1="70" y1="62.0" x2="792" y2="62.0" stroke="#d8dee8"/>
+<text x="58" y="66.0" text-anchor="end" class="axis">8</text>
+<rect x="128.3" y="308.6" width="25" height="11.4" rx="3" fill="#3976c5"/>
+<text x="140.8" y="303.6" text-anchor="middle" class="axis">0.35</text>
+<rect x="161.3" y="308.0" width="25" height="12.0" rx="3" fill="#65a4e8"/>
+<text x="173.8" y="303.0" text-anchor="middle" class="axis">0.37</text>
+<rect x="194.3" y="296.7" width="25" height="23.3" rx="3" fill="#df8b32"/>
+<text x="206.8" y="291.7" text-anchor="middle" class="axis">0.72</text>
+<rect x="227.3" y="288.6" width="25" height="31.4" rx="3" fill="#e8bb78"/>
+<text x="239.8" y="283.6" text-anchor="middle" class="axis">0.97</text>
+<text x="190.3" y="344" text-anchor="middle" class="small">5000 sprites</text>
+<rect x="369.0" y="296.2" width="25" height="23.8" rx="3" fill="#3976c5"/>
+<text x="381.5" y="291.2" text-anchor="middle" class="axis">0.74</text>
+<rect x="402.0" y="293.4" width="25" height="26.6" rx="3" fill="#65a4e8"/>
+<text x="414.5" y="288.4" text-anchor="middle" class="axis">0.82</text>
+<rect x="435.0" y="274.7" width="25" height="45.3" rx="3" fill="#df8b32"/>
+<text x="447.5" y="269.7" text-anchor="middle" class="axis">1.41</text>
+<rect x="468.0" y="258.0" width="25" height="62.0" rx="3" fill="#e8bb78"/>
+<text x="480.5" y="253.0" text-anchor="middle" class="axis">1.92</text>
+<text x="431.0" y="344" text-anchor="middle" class="small">10000 sprites</text>
+<rect x="609.7" y="260.0" width="25" height="60.0" rx="3" fill="#3976c5"/>
+<text x="622.2" y="255.0" text-anchor="middle" class="axis">1.86</text>
+<rect x="642.7" y="238.1" width="25" height="81.9" rx="3" fill="#65a4e8"/>
+<text x="655.2" y="233.1" text-anchor="middle" class="axis">2.54</text>
+<rect x="675.7" y="155.6" width="25" height="164.4" rx="3" fill="#df8b32"/>
+<text x="688.2" y="150.6" text-anchor="middle" class="axis">5.10</text>
+<rect x="708.7" y="103.5" width="25" height="216.5" rx="3" fill="#e8bb78"/>
+<text x="721.2" y="98.5" text-anchor="middle" class="axis">6.71</text>
+<text x="671.7" y="344" text-anchor="middle" class="small">20000 sprites</text>
+<rect x="70" y="356" width="12" height="12" rx="2" fill="#3976c5"/>
+<text x="88" y="367" class="small">Godot AMD</text>
+<rect x="254" y="356" width="12" height="12" rx="2" fill="#65a4e8"/>
+<text x="272" y="367" class="small">Godot Intel</text>
+<rect x="438" y="356" width="12" height="12" rx="2" fill="#df8b32"/>
+<text x="456" y="367" class="small">ZARVAN median</text>
+<rect x="622" y="356" width="12" height="12" rx="2" fill="#e8bb78"/>
+<text x="640" y="367" class="small">ZARVAN P95</text>
+</svg>

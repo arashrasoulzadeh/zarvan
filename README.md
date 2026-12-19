@@ -56,9 +56,18 @@ The generated Flutter app extends `Game`, supplies a starting `Scene`, then call
 
 The latest checked-in ZARVAN runtime baseline (14 Dec 2026) reports a **68.0% reduction in total CPU time (3.12× speedup)** across 106 shared desktop AOT cases on Apple M1 Pro. The available Android Profile AOT run reports **82.6% (5.76×)** across 13 CPU cases on Samsung SM-S731B; this is P2-A because the phone was unavailable for the later P2-B run. These are ZARVAN before/after measurements, not comparisons against other engines.
 
-For cross-engine context, [CEGame-Bench](https://arxiv.org/abs/2610.26098) evaluates coding agents building games from briefs. Its mean completion scores are **Godot 27.6**, **Unity 55.2**, and **Unreal Engine 33.7** (out of 100). These are agent game-creation scores, **not engine frame-rate or runtime-performance scores**, and the study does not include ZARVAN.
+### Cross-engine comparison: CEGame-Bench
 
-See the [full benchmark report](https://meetarash.ir/zarvan/benchmarks/) for methodology, datasets, caveats, and the same-scene comparison reference.
+[CEGame-Bench](https://arxiv.org/abs/2610.26098) evaluates coding agents building games from design briefs. The table reports mean completion score **F** and the study's integration (**D1**) and gameplay (**D2–D5**) score shares across seven model-and-tool configurations per engine:
+
+| Engine | Mean completion score F / 100 | Integration D1 | Gameplay D2–D5 |
+|---|---:|---:|---:|
+| Godot | 27.6 | 88.7% | 23.4% |
+| Unity | 55.2 | 97.0% | 56.9% |
+| Unreal Engine | 33.7 | 94.6% | 30.4% |
+| ZARVAN | Not evaluated | — | — |
+
+These are **agent game-creation scores, not engine frame-rate or runtime-performance scores**. ZARVAN was not included in the study, so it has no comparable score. See the [full benchmark report](https://meetarash.ir/zarvan/benchmarks/) for methodology, datasets, caveats, and the same-scene comparison reference.
 
 A small simulation looks like this:
 

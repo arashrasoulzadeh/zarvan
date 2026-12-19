@@ -2591,6 +2591,12 @@ class _EnginePainter extends CustomPainter {
       (indicesByZ[sprite.zIndex] ??= []).add(i);
     }
 
+    final cameraX = camera.x;
+    final cameraY = camera.y;
+    final cameraZoom = camera.zoom;
+    final cameraShake = camera.shakeOffset;
+    final shakeFreeFromZ = camera.shakeFreeFromZ;
+
     for (final zEntry in indicesByZ.entries) {
       final z = zEntry.key;
       final batchesByImage = <ui.Image, _SpriteBatch>{};
@@ -2620,28 +2626,44 @@ class _EnginePainter extends CustomPainter {
         }
         final atlas = lastAtlas!;
         final srcRect = lastSrcRect!;
-        final worldPos = _interpolated(entity, pos);
-        final anchorPos = Offset(
-          worldPos.dx + sprite.offsetX * sprite.scaleX,
-          worldPos.dy + sprite.offsetY * sprite.scaleY,
-        );
-        final screenPos = sprite.screenSpace
-            ? anchorPos
-            : camera.worldToScreen(
-                anchorPos.dx,
-                anchorPos.dy,
-                size,
-                zIndex: sprite.zIndex,
-              );
-        final zoom = sprite.screenSpace ? 1.0 : camera.zoom;
-        if (!spriteOnScreen(
-          screenPos,
-          srcRect.width,
-          srcRect.height,
-          max(sprite.scaleX.abs(), sprite.scaleY.abs()) * zoom,
-          size,
-          cullBufferPx,
-        )) {
+        final previousPosition = previousPositions[entity];
+        final worldX = previousPosition == null
+            ? pos.x
+            : previousPosition.x +
+                  (pos.x - previousPosition.x) * interpolationAlpha;
+        final worldY = previousPosition == null
+            ? pos.y
+            : previousPosition.y +
+                  (pos.y - previousPosition.y) * interpolationAlpha;
+        final anchorX = worldX + sprite.offsetX * sprite.scaleX;
+        final anchorY = worldY + sprite.offsetY * sprite.scaleY;
+        final zoom = sprite.screenSpace ? 1.0 : cameraZoom;
+        final still =
+            !sprite.screenSpace &&
+            shakeFreeFromZ != null &&
+            sprite.zIndex >= shakeFreeFromZ;
+        final screenX = sprite.screenSpace
+            ? anchorX
+            : (anchorX - cameraX) * cameraZoom +
+                  size.width / 2 +
+                  (still ? 0 : cameraShake.dx * cameraZoom);
+        final screenY = sprite.screenSpace
+            ? anchorY
+            : (anchorY - cameraY) * cameraZoom +
+                  size.height / 2 +
+                  (still ? 0 : cameraShake.dy * cameraZoom);
+        final cullRadius =
+            sqrt(
+              srcRect.width * srcRect.width + srcRect.height * srcRect.height,
+            ) /
+            2 *
+            max(sprite.scaleX.abs(), sprite.scaleY.abs()) *
+            zoom;
+        final cullReach = cullRadius + cullBufferPx;
+        if (!(screenX + cullReach > 0 &&
+            screenY + cullReach > 0 &&
+            screenX - cullReach < size.width &&
+            screenY - cullReach < size.height)) {
           continue;
         }
 
@@ -2663,8 +2685,8 @@ class _EnginePainter extends CustomPainter {
                 srcRect,
                 rotation: sprite.rotation,
                 scale: -sprite.scaleX * zoom,
-                translateX: screenPos.dx,
-                translateY: screenPos.dy,
+                translateX: screenX,
+                translateY: screenY,
                 colorArgb: tint,
               );
           continue;
@@ -2686,8 +2708,8 @@ class _EnginePainter extends CustomPainter {
           srcRect,
           rotation: sprite.rotation,
           scale: sprite.scaleX * zoom,
-          translateX: screenPos.dx,
-          translateY: screenPos.dy,
+          translateX: screenX,
+          translateY: screenY,
           colorArgb: tint,
         );
       }

@@ -92,22 +92,7 @@ Raw data: [138-case JSON](docs/data/zarvan_runtime_2026-12-19.json), [CSV](docs/
 | Unity | 55.2 | 97.0% | 56.9% |
 | Unreal Engine | 33.7 | 94.6% | 30.4% |
 
-ZARVAN's runtime measurements are reported separately above because CEGame-Bench agent scores cannot be compared with milliseconds per operation. These engine rows are **not frame-rate or runtime-performance rankings**.
-
-#### Public task rerun: Arrow Escape on ZARVAN
-
-We ported CEGame-Bench task `unity.arrow_escape_reconstruction.v2` to the current ZARVAN engine. All **9/9 named gameplay trajectory scenarios passed** in the ZARVAN-side test run. This is not an official CEGame score: the released evaluator is Unity-specific, and no Arrow Escape task score is published for the other engines.
-
-| Engine | Arrow Escape task result |
-|---|---|
-| ZARVAN | **9/9 ported gameplay trajectory checks passed** |
-| Godot | No per-task score published |
-| Unity | No per-task score published |
-| Unreal Engine | No per-task score published |
-
-![Nine public Arrow Escape gameplay trajectories passed in the ZARVAN port](docs/img/cegame-arrow-escape-zarvan.svg)
-
-The engine-wide means above cover different task tracks and are not comparable to this one task. The port uses text key/lock badges because the supplied images were unavailable, so supplied-asset compliance is excluded. [Fixture and test instructions](benchmark/cegame/arrow_escape/README.md) · [Raw run record](docs/data/cegame-arrow-escape-zarvan-2026-12-19.json).
+ZARVAN's runtime measurements are reported separately above because CEGame-Bench did not run ZARVAN and its agent scores cannot be compared with milliseconds per operation. These engine rows are **not frame-rate or runtime-performance rankings**.
 
 A small simulation looks like this:
 

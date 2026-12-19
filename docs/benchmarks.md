@@ -29,22 +29,7 @@ ZARVAN keeps performance notes close to the feature they measure. This page sepa
 | Unity | 55.2 | 97.0% | 56.9% |
 | Unreal Engine | 33.7 | 94.6% | 30.4% |
 
-These are **game-creation agent scores, not frame rate or runtime performance**. The study's engine-swap experiment also found that the same game scored 10.4 points higher on Unity than Godot and 21.5 points higher on Unreal Engine than Godot; those results describe this benchmark's build, checks, and agent workflow, not a universal engine ranking. See the [paper and methodology](https://arxiv.org/abs/2610.26098) for task counts, score definitions, versions, and limitations.
-
-### Public Arrow Escape task rerun on ZARVAN
-
-We ported CEGame-Bench's public task `unity.arrow_escape_reconstruction.v2` to the current ZARVAN engine and ran its nine named gameplay trajectories as engine-side tests. All **9/9 trajectory scenarios passed** in the ZARVAN fixture. The tests cover the canonical win, four-direction movement, blocked failure, budget terminal states, dependency chain, AND prerequisites, restart during motion, Hint stability, input boundaries, and a real click routed through `EngineView`.
-
-![Nine public Arrow Escape gameplay trajectories passed in the ZARVAN port](img/cegame-arrow-escape-zarvan.svg)
-
-| Engine | Arrow Escape task result |
-|---|---|
-| ZARVAN | **9/9 ported gameplay trajectory checks passed** |
-| Godot | No per-task Arrow Escape score published |
-| Unity | No per-task Arrow Escape score published; the released evaluator is Unity-specific |
-| Unreal Engine | No per-task Arrow Escape score published |
-
-This is a reproducible **ZARVAN task rerun**, not an official CEGame-Bench score: the released evaluator targets Unity, and no same-task score for the other engines is published. The table above deliberately does not compare the ZARVAN result with the study's per-engine means, which aggregate different tasks. The port also uses readable text key/lock badges because the supplied badge images were not available in the public fixture; supplied-asset compliance is therefore not included in the pass count. See the [fixture, test source, and rerun instructions](https://github.com/arashrasoulzadeh/zarvan/blob/main/benchmark/cegame/arrow_escape/README.md) and [raw run record](data/cegame-arrow-escape-zarvan-2026-12-19.json).
+These are **game-creation agent scores, not frame rate or runtime performance**. CEGame-Bench did not run ZARVAN; the ZARVAN runtime results below are measured separately in milliseconds per operation. The study's engine-swap experiment also found that the same game scored 10.4 points higher on Unity than Godot and 21.5 points higher on Unreal Engine than Godot; those results describe this benchmark's build, checks, and agent workflow, not a universal engine ranking. See the [paper and methodology](https://arxiv.org/abs/2610.26098) for task counts, score definitions, versions, and limitations.
 
 ## ZARVAN's latest checked-in runtime results
 

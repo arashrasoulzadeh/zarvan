@@ -44,7 +44,9 @@ On every `git push` that touches `docs/`, `landing/`, `tool/`, or schema/API sou
 
 - One idea per page. State the audience, prerequisites, public import, expected result, and limitations where applicable.
 - **Keep English and Persian in lockstep**: when you add or update `docs/<path>.md`, add or update `docs/fa/<path>.md` in the same change and register it in `tool/site_nav.yaml`.
+- **Write a blog post for major releases**: when docs accompany a major user-facing engine update (new public capability, notable behavior/performance change, platform support, compatibility or security change), add matching `blog/en/<slug>.md` and `blog/fa/<slug>.md` files in the same change. The editorial blog is separate from the technical docs and is rendered automatically by `tool/build_site.py`; minor fixes and docs-only edits do not need posts. Include quoted `title`, `description`, and ISO `date` frontmatter.
 - Quote YAML frontmatter values (`title: "..."`, `description: "..."`) so colons never break parsing.
+- Keep `blog/en/` and `blog/fa/` filenames and dates paired. The builder publishes `/blog/`, `/fa/blog/`, each post, and up to three recent post cards on the landing page.
 - Link to other docs with relative `.md` paths. Links leaving `docs/` (to source files or package READMEs) are rewritten automatically to GitHub URLs by `tool/build_site.py`.
 - Diagrams are Mermaid fenced blocks (` ```mermaid `) — automatically themed for Dark and Light mode.
 - Callouts use `!!! note|tip|warning|info` admonitions.

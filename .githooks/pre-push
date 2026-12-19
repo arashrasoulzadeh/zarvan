@@ -32,7 +32,7 @@ NEEDS_SITE_CHECK=0
 SCHEMA_OR_API_CHANGED=0
 while IFS= read -r f; do
   case "$f" in
-    docs/*|landing/*|showcase_web/*|tool/*|Makefile|.githooks/*|CONTRIBUTING.md|AGENTS.md|FOR_AGENTS.MD|package.json|.github/workflows/docs.yml|packages/*/pubspec.yaml|packages/*/lib/*|packages/zarvan_studio/assets/studio_docs/*)
+    docs/*|blog/*|landing/*|showcase_web/*|tool/*|Makefile|.githooks/*|CONTRIBUTING.md|AGENTS.md|FOR_AGENTS.MD|package.json|.github/workflows/docs.yml|packages/*/pubspec.yaml|packages/*/lib/*|packages/zarvan_studio/assets/studio_docs/*)
       NEEDS_SITE_CHECK=1
       ;;
   esac

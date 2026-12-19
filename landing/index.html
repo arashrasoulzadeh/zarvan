@@ -899,6 +899,15 @@
     }
     .card h3 { font-size: 21px; letter-spacing: -.02em; margin: 12px 0 8px; }
     .card p { color: var(--muted); font-size: 15px; margin: 0; }
+    .blog-posts-en, .blog-posts-fa { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+    .blog-posts-fa { display: none; }
+    :root[lang="fa"] .blog-posts-en { display: none; }
+    :root[lang="fa"] .blog-posts-fa { display: grid; }
+    .blog-post-card { display: flex; flex-direction: column; min-height: 210px; }
+    .blog-post-card h3 { margin: 12px 0 8px; font-size: 20px; }
+    .blog-post-card p { color: var(--muted); margin: 0; font-size: 14px; }
+    .blog-post-card .blog-read { margin-top: auto; padding-top: 18px; color: var(--gold-2); font-weight: 600; }
+    :root[lang="fa"] .blog-post-card { text-align: right; }
 
     .frame-pipe {
       margin-top: 18px;
@@ -1256,6 +1265,7 @@
       .telemetry { grid-template-columns: repeat(3, 1fr); }
       .tele-item:nth-child(4), :root[lang="fa"] .tele-item:nth-child(4) { border-left: 0; border-right: 0; padding-left: 0; padding-right: 0; }
       .bento, .steps { grid-template-columns: 1fr 1fr; }
+      .blog-posts-en, .blog-posts-fa { grid-template-columns: 1fr 1fr; }
       .pkg-grid { grid-template-columns: repeat(2, 1fr); }
       .routes, .foot-grid { grid-template-columns: 1fr 1fr; }
       .links { display: none; }
@@ -1280,6 +1290,7 @@
     @media (max-width: 640px) {
       .wrap { padding: 0 18px; }
       .telemetry, .bento, .steps, .loop-grid, .pkg-grid, .routes, .foot-grid { grid-template-columns: 1fr; }
+      .blog-posts-en, .blog-posts-fa { grid-template-columns: 1fr; }
       .tele-item, :root[lang="fa"] .tele-item { border-left: 0; border-right: 0; padding: 8px 0; border-top: 1px solid var(--line); }
       .tele-item:first-child { border-top: 0; }
       .stage { padding: 12px; }
@@ -1303,6 +1314,7 @@
         <a href="#play" data-i18n="nav.play">Play</a>
         <a href="#agents" data-i18n="nav.agents">Agents</a>
         <a href="#engine" data-i18n="nav.engine">Engine</a>
+        <a href="blog/" data-href-en="blog/" data-href-fa="fa/blog/" data-i18n="nav.blog">Blog</a>
         <a href="#studio" data-i18n="nav.studio">Studio</a>
         <a href="#packages" data-i18n="nav.packages">Packages</a>
         <a href="showcase/" data-href-en="showcase/" data-href-fa="fa/showcase/" data-i18n="nav.showcase">Showcase</a>
@@ -1629,6 +1641,21 @@ game.update(<span class="t">1</span> / <span class="t">60</span>);
       </div>
     </section>
 
+    <!-- ZARVAN Blog -->
+    <section id="blog">
+      <div class="wrap">
+        <div class="head-row reveal">
+          <div class="head">
+            <span class="eyebrow" data-i18n="blog.eyebrow">From the engine room</span>
+            <h2 data-i18n="blog.title">Notes on building ZARVAN.</h2>
+            <p data-i18n="blog.lead">Release stories and engineering decisions, separate from the reference docs.</p>
+          </div>
+          <a class="btn ghost" href="blog/" data-href-en="blog/" data-href-fa="fa/blog/" data-i18n="blog.cta">All blog posts →</a>
+        </div>
+        <div class="blog-feed"><!-- BLOG_POSTS --></div>
+      </div>
+    </section>
+
     <!-- ZARVAN Studio Spotlight -->
     <section id="studio">
       <div class="wrap">
@@ -1815,6 +1842,7 @@ game.update(<span class="t">1</span> / <span class="t">60</span>);
           <h4 data-i18n="foot.c2">Engine &amp; Tools</h4>
           <a href="packages/" data-href-en="packages/" data-href-fa="fa/packages/" data-i18n="foot.e1">All 9 packages</a>
           <a href="desktop-apps/" data-href-en="desktop-apps/" data-href-fa="fa/desktop-apps/" data-i18n="foot.e2">ZARVAN Studio</a>
+          <a href="blog/" data-href-en="blog/" data-href-fa="fa/blog/" data-i18n="foot.blog">Blog</a>
           <a href="showcase/" data-href-en="showcase/" data-href-fa="fa/showcase/" data-i18n="foot.e3">Live showcase</a>
           <a href="benchmarks/" data-href-en="benchmarks/" data-href-fa="fa/benchmarks/" data-i18n="foot.e4">Benchmarks</a>
         </div>
@@ -2132,6 +2160,7 @@ game.update(<span class="t">1</span> / <span class="t">60</span>);
       'nav.play': 'اجرای زنده',
       'nav.agents': 'عامل‌ها',
       'nav.engine': 'موتور',
+      'nav.blog': 'وبلاگ',
       'nav.studio': 'استودیو',
       'nav.packages': 'بسته‌ها',
       'nav.showcase': 'نمایشگاه',
@@ -2141,6 +2170,10 @@ game.update(<span class="t">1</span> / <span class="t">60</span>);
       'common.copy': 'کپی',
       'common.copyUrl': 'کپی لینک',
       'hero.eyebrow': 'جایی که جهان‌ها آغاز می‌شوند · <span class="fa-mark">ZARVAN</span>',
+      'blog.eyebrow': 'از دل موتور',
+      'blog.title': 'یادداشت‌هایی دربارهٔ ساخت زروان.',
+      'blog.lead': 'روایت انتشارها و تصمیم‌های مهندسی؛ جدا از مستندات مرجع.',
+      'blog.cta': 'همهٔ نوشته‌ها ←',
       'hero.title': 'موتور بازی دوبعدی <em>عامل‌محور</em> برای Dart.',
       'hero.lead': 'جهان‌های دوبعدی قطعی را به‌صورت دادهٔ شفاف JSON بسازید تا هم توسعه‌دهندگان و هم عامل‌های هوش مصنوعی بتوانند آن‌ها را بررسی، آزمون، بازپخش و طراحی کنند — با رندر Flutter روی Android، iOS، وب و دسکتاپ.',
       'hero.ctaStart': 'شروع ساخت ←',
@@ -2280,6 +2313,7 @@ game.update(<span class="t">1</span> / <span class="t">60</span>);
       'foot.e2': 'استودیوی زروان',
       'foot.e3': 'نمایشگاه زنده',
       'foot.e4': 'بنچمارک‌ها',
+      'foot.blog': 'وبلاگ',
       'foot.c3': 'عامل‌ها و پیوندها',
       'foot.a1': 'مرکز عامل‌ها',
       'foot.a2': 'مرجع عملیات',

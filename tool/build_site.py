@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """ZARVAN Unified Static Website & AI-Docs Builder (zero MkDocs dependency).
 
-Builds the complete bilingual (English + Persian) ZARVAN website into one cohesive
-design system shared with `landing/index.html`, along with all AI/agent discovery
+Builds the complete bilingual (English + Persian) ZARVAN website and paired editorial
+blog into one cohesive design system shared with `landing/index.html`, along with all AI/agent discovery
 artifacts (`llms.txt`, `llms-full.txt`, `agent-docs/manifest.json`, raw Markdown
 pages, per-group operation references, `search-index.json`, `sitemap.xml`, and
 `robots.txt`).
@@ -37,6 +37,7 @@ DOCS_DIR = REPO_ROOT / "docs"
 LANDING_FILE = REPO_ROOT / "landing" / "index.html"
 NAV_FILE = REPO_ROOT / "tool" / "site_nav.yaml"
 ASSETS_SRC = REPO_ROOT / "tool" / "site_assets"
+BLOG_DIR = REPO_ROOT / "blog"
 
 SUMMARY = (
     "An agent-native, simulation-first 2D game engine built with Dart. "
@@ -431,6 +432,9 @@ def _render_page_html(
         active = " is-active" if sec["id"] == page.section_id else ""
         label = html.escape(sec["fa"] if is_fa else sec["en"])
         top_links.append(f'<a class="{active.strip()}" href="{to_root}{sec_url}">{label}</a>')
+    blog_label = "وبلاگ" if is_fa else "Blog"
+    blog_url = ("fa/" if is_fa else "") + "blog/"
+    top_links.append(f'<a href="{to_root}{blog_url}">{blog_label}</a>')
 
     # Left sidebar nav groups
     side_groups = []
@@ -510,7 +514,7 @@ def _render_page_html(
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&family=Vazirmatn:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="{to_root}assets/site.css?v=1">
+  <link rel="stylesheet" href="{to_root}assets/site.css?v=2">
   <script>(function(){{try{{var t=localStorage.getItem('zv-theme');if(t)document.documentElement.setAttribute('data-theme',t);}}catch(e){{}}}})();</script>
 </head>
 <body>
@@ -600,6 +604,146 @@ def _render_page_html(
 </body>
 </html>
 """
+
+
+def _blog_page(site_cfg: dict, *, lang: str, title: str, description: str,
+               content: str, to_root: str, route: str, twin_route: str) -> str:
+    is_fa = lang == "fa"
+    labels = ("اجرا", "عامل‌ها", "موتور", "وبلاگ", "استودیو", "بسته‌ها", "نمایشگاه", "بنچمارک‌ها", "مستندات") if is_fa else (
+        "Play", "Agents", "Engine", "Blog", "Studio", "Packages", "Showcase", "Benchmarks", "Documentation")
+    lang_prefix = "fa/" if is_fa else ""
+    nav_items = (
+        ("showcase/app/?demo=pong", labels[0]), (lang_prefix + "agents/", labels[1]),
+        ("#engine", labels[2]), (lang_prefix + "blog/", labels[3]),
+        (lang_prefix + "desktop-apps/", labels[4]), (lang_prefix + "packages/", labels[5]),
+        (lang_prefix + "showcase/", labels[6]), (lang_prefix + "benchmarks/", labels[7]),
+        (lang_prefix + "getting-started/", labels[8]),
+    )
+    base = site_cfg["url"]
+    en_route, fa_route = (twin_route, route) if is_fa else (route, twin_route)
+    nav_html = "".join(
+        f'<a class="{"is-active" if href == lang_prefix + "blog/" else ""}" href="{to_root}{href}">{label}</a>'
+        for href, label in nav_items
+    )
+    return f'''<!doctype html><html lang="{lang}" dir="{'rtl' if is_fa else 'ltr'}" class="zv-blog-page" data-base="{to_root}">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{html.escape(title)} · ZARVAN</title><meta name="description" content="{html.escape(description, quote=True)}">
+<link rel="canonical" href="{html.escape(urljoin(base, route), quote=True)}">
+<link rel="alternate" hreflang="en" href="{html.escape(urljoin(base, en_route), quote=True)}">
+<link rel="alternate" hreflang="fa" href="{html.escape(urljoin(base, fa_route), quote=True)}">
+<link rel="icon" href="{to_root}assets/favicon.png"><link rel="stylesheet" href="{to_root}assets/site.css?v=2">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&family=Vazirmatn:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script>(function(){{try{{var t=localStorage.getItem('zv-theme');if(t)document.documentElement.setAttribute('data-theme',t);}}catch(e){{}}}})();</script></head>
+<body><div class="zv-cosmos" aria-hidden="true"></div><header class="zv-header"><div class="zv-header__inner">
+<a class="zv-brand" href="{to_root}?lang={lang}"><span class="zv-brand__mark"><img src="{to_root}assets/logo.png" alt=""></span>ZARVAN</a>
+<nav class="zv-topnav" aria-label="Primary">{nav_html}</nav>
+<div class="zv-header__actions"><div class="zv-lang-toggle" role="group" aria-label="Language"><a data-lang="en" class="{'on' if not is_fa else ''}" href="{to_root}{en_route}">EN</a><a data-lang="fa" class="{'on' if is_fa else ''}" href="{to_root}{fa_route}">فا</a></div><button type="button" class="zv-icon-btn" id="zv-theme" aria-label="Toggle theme">◐</button></div>
+</div></header><main class="zv-blog-main">{content}</main><footer class="zv-blog-footer">ZARVAN · <a href="{to_root}{'fa/' if is_fa else ''}blog/">{'همهٔ نوشته‌ها' if is_fa else 'All posts'}</a></footer>
+<script src="{to_root}assets/site.js?v=1" defer></script></body></html>'''
+
+
+def _build_blog(out_dir: Path, blog_dir: Path, site_cfg: dict, errors: list[str],
+                sitemap_urls: list[str], search_index: list[dict], landing_file: Path) -> None:
+    """Build the editorial blog independently from docs navigation and indexes."""
+    en_dir, fa_dir = blog_dir / "en", blog_dir / "fa"
+    en_files = {p.stem: p for p in en_dir.glob("*.md")} if en_dir.exists() else {}
+    fa_files = {p.stem: p for p in fa_dir.glob("*.md")} if fa_dir.exists() else {}
+    for slug in set(en_files) | set(fa_files):
+        if not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", slug):
+            errors.append(f"Invalid blog slug {slug!r}; use lowercase ASCII words separated by hyphens")
+            en_files.pop(slug, None)
+            fa_files.pop(slug, None)
+    if not en_files and not fa_files:
+        errors.append(f"Blog has no posts: {blog_dir}")
+        return
+    if set(en_files) != set(fa_files):
+        errors.append("Blog posts must have matching English and Persian files under blog/en and blog/fa")
+    md, posts = _make_markdown(), []
+    for slug in sorted(en_files.keys() & fa_files.keys()):
+        post = {"slug": slug}
+        for lang, files in (("en", en_files), ("fa", fa_files)):
+            src = files[slug]
+            meta, body = _parse_frontmatter(src.read_text(encoding="utf-8"), src.relative_to(REPO_ROOT).as_posix(), errors)
+            if not all(isinstance(meta.get(k), str) and meta[k].strip() for k in ("title", "description", "date")):
+                errors.append(f"{src.relative_to(REPO_ROOT)}: title, description, and date are required")
+                continue
+            if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", meta["date"]):
+                errors.append(f"{src.relative_to(REPO_ROOT)}: date must use ISO YYYY-MM-DD format")
+                continue
+            if not body.strip():
+                errors.append(f"{src.relative_to(REPO_ROOT)}: empty blog post")
+                continue
+            md.reset()
+            rendered = md.convert(_preprocess_markdown(body))
+            post[lang] = {"meta": meta, "body": rendered, "text": _strip_text(rendered)}
+        if "en" in post and "fa" in post:
+            if post["en"]["meta"]["date"] != post["fa"]["meta"]["date"]:
+                errors.append(f"blog/{slug}: English and Persian post dates must match")
+            posts.append(post)
+    posts.sort(key=lambda p: p["en"]["meta"]["date"], reverse=True)
+    base = site_cfg["url"].rstrip("/") + "/"
+
+    def card(post: dict, lang: str, href_prefix: str, home: bool = False) -> str:
+        item = post[lang]
+        if home:
+            return (f'<a class="blog-post-card card reveal" href="{href_prefix}{post["slug"]}/">'
+                    f'<span class="idx">{html.escape(item["meta"]["date"])}</span>'
+                    f'<h3>{html.escape(item["meta"]["title"])}</h3>'
+                    f'<p>{html.escape(item["meta"]["description"])}</p>'
+                    f'<span class="blog-read">{"ادامهٔ نوشته ←" if lang == "fa" else "Read the post →"}</span></a>')
+        return (f'<a class="zv-blog-card" href="{href_prefix}{post["slug"]}/">'
+                f'<span class="zv-blog-date">{html.escape(item["meta"]["date"])}</span>'
+                f'<h2>{html.escape(item["meta"]["title"])}</h2>'
+                f'<p>{html.escape(item["meta"]["description"])}</p>'
+                f'<span class="zv-blog-read">{"ادامهٔ نوشته ←" if lang == "fa" else "Read the post →"}</span></a>')
+
+    for lang in ("en", "fa"):
+        is_fa = lang == "fa"
+        route = "fa/blog/" if is_fa else "blog/"
+        root_prefix = "../../" if is_fa else "../"
+        subprefix = "../" if is_fa else ""
+        title = "وبلاگ زروان" if is_fa else "ZARVAN Blog"
+        description = "یادداشت‌هایی دربارهٔ ساخت، قابلیت‌ها و انتشارهای زروان." if is_fa else "Notes on building ZARVAN, its features, and major releases."
+        intro = "یادداشت‌های موتور و پشت‌صحنهٔ انتشارها" if is_fa else "Engine notes and release stories"
+        content = (f'<section class="zv-blog-index"><p class="zv-kicker">ZARVAN · BLOG</p><h1>{title}</h1>'
+                   f'<p class="zv-blog-lead">{intro}</p><div class="zv-blog-grid">'
+                   + "".join(card(p, lang, subprefix) for p in posts) + "</div></section>")
+        twin = "blog/" if is_fa else "fa/blog/"
+        target = out_dir / route / "index.html"
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(_blog_page(site_cfg, lang=lang, title=title, description=description,
+                                     content=content, to_root=root_prefix, route=route, twin_route=twin), encoding="utf-8")
+        sitemap_urls.append(urljoin(base, route))
+
+        for post in posts:
+            item = post[lang]
+            post_route = f"{'fa/' if is_fa else ''}blog/{post['slug']}/"
+            twin_route = f"{'blog/' if is_fa else 'fa/blog/'}{post['slug']}/"
+            article = (f'<article class="zv-blog-article"><a class="zv-blog-back" href="{root_prefix}{route}">← {title}</a>'
+                       f'<p class="zv-kicker">{html.escape(item["meta"]["date"])}</p><h1>{html.escape(item["meta"]["title"])}</h1>'
+                       f'<p class="zv-blog-lead">{html.escape(item["meta"]["description"])}</p><div class="zv-article">{item["body"]}</div></article>')
+            article_root = "../../../" if is_fa else "../../"
+            target = out_dir / post_route / "index.html"
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(_blog_page(site_cfg, lang=lang, title=item["meta"]["title"],
+                                         description=item["meta"]["description"], content=article,
+                                         to_root=article_root, route=post_route, twin_route=twin_route), encoding="utf-8")
+            canonical = urljoin(base, post_route)
+            sitemap_urls.append(canonical)
+            search_index.append({"title": item["meta"]["title"], "section": "وبلاگ" if is_fa else "Blog",
+                                 "url": post_route, "lang": lang, "desc": item["meta"]["description"],
+                                 "text": item["text"][:1200]})
+
+    landing = out_dir / "index.html"
+    if landing.exists():
+        source = landing.read_text(encoding="utf-8")
+        cards = ('<div class="blog-posts-en">' + "".join(card(p, "en", "blog/", True) for p in posts[:3]) + "</div>"
+                 '<div class="blog-posts-fa">' + "".join(card(p, "fa", "fa/blog/", True) for p in posts[:3]) + "</div>")
+        if "<!-- BLOG_POSTS -->" not in source:
+            errors.append(f"Landing page is missing <!-- BLOG_POSTS -->: {landing_file}")
+        else:
+            landing.write_text(source.replace("<!-- BLOG_POSTS -->", cards), encoding="utf-8")
 
 
 def _write_redirect(dest: Path, target_rel: str) -> None:
@@ -779,6 +923,9 @@ def _build_into(
     process_group(fa_specs)
     process_group([fa_hub])
     _validate_article_anchors(articles, errors)
+    landing_html = (out_dir / "index.html").read_text(encoding="utf-8") if (out_dir / "index.html").exists() else ""
+    if "<!-- BLOG_POSTS -->" in landing_html:
+        _build_blog(out_dir, BLOG_DIR, site_cfg, errors, sitemap_urls, search_index, landing_file)
 
     # Legacy Persian redirects
     for old_url, new_url in legacy_redirects.items():
@@ -844,7 +991,7 @@ def _build_into(
     # Bilingual 404 page
     (out_dir / "404.html").write_text(
         f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>404 — ZARVAN</title><link rel="stylesheet" href="{base_url}assets/site.css?v=1"></head>
+<title>404 — ZARVAN</title><link rel="stylesheet" href="{base_url}assets/site.css?v=2"></head>
 <body style="display:grid;place-items:center;min-height:100vh;padding:24px;text-align:center">
 <div class="zv-hero-panel" style="max-width:520px"><p class="zv-kicker">404 · PAGE NOT FOUND</p>
 <h1>World not found.</h1>

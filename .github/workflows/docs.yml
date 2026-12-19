@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - "docs/**"
+      - "blog/**"
       - "CONTRIBUTING.md"
       - "AGENTS.md"
       - "FOR_AGENTS.MD"
@@ -27,6 +28,7 @@ on:
   pull_request:
     paths:
       - "docs/**"
+      - "blog/**"
       - "CONTRIBUTING.md"
       - "AGENTS.md"
       - "FOR_AGENTS.MD"

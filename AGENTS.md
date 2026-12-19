@@ -27,6 +27,7 @@ the end of the map).
 - Register serializable components, provide JSON conversion and schema definitions where appropriate, and test registration and behavior.
 - Preserve deterministic simulation: fixed timestep, seeded randomness, explicit system ordering. Do not introduce wall-clock reads into simulation rules.
 - Follow the public API documentation and testing requirements in CLAUDE.md. Preserve unrelated changes and do not work through TODO.md unless asked.
+- When shipping a major user-facing engine update (new public capability, notable behavior/performance change, platform support, compatibility or security change), publish an editorial post alongside its docs: add matching English and Persian Markdown files under `blog/en/` and `blog/fa/`. Minor fixes and documentation-only corrections do not need a post. The site builder uses these files to update the Blog page and homepage cards.
 - Do not commit or push without authorization; report checks actually run and any that could not be completed.
 
 ## Workflow

@@ -30,6 +30,7 @@ Use this page to find the authoritative docs, packages, systems, and source area
 - [ARCHITECTURE.md](ARCHITECTURE.md) — package responsibilities and runtime flow.
 - [TODO.md](TODO.md), [REMAINING.md](REMAINING.md), [CHANGELOG.md](CHANGELOG.md) — plans and completed work.
 - [tool/site_nav.yaml](tool/site_nav.yaml) — unified bilingual website navigation manifest (100% EN + FA parity).
+- `blog/en/` and `blog/fa/` — paired editorial posts, separate from technical docs and rendered by `tool/build_site.py` into `/blog/` plus landing-page cards.
 - `tool/` — repository maintenance, validation scripts, the unified P0 benchmark runner (`tool/run_benchmarks.py`), and the unified AI-native website builder (`tool/build_site.py`, `tool/build_api_docs.py`, `tool/site_assets/`, `tool/install_hooks.sh`).
 - `.githooks/` — versioned Git hooks (including `pre-push` bilingual website & style check).
 
@@ -90,7 +91,7 @@ This list groups common areas; it is not an exhaustive source inventory. Use `rg
 - `docs/README.md` — documentation site's landing page; `landing/index.html` — separate marketing landing page.
 - `packages/*/test/` — package behavior and regression tests; check nearby tests before changing behavior.
 
-`tool/build_site.py --strict` builds the unified bilingual website (landing page + all English and Persian pages) from `landing/index.html`, `docs/`, and `tool/site_nav.yaml`. Generated `site/` output, `llms.txt`, `llms-full.txt`, `agent-docs/`, `search-index.json`, and `sitemap.xml` are build products; update source docs and `tool/build_site.py` instead of hand-editing generated output. Validate without changing generated output with `python tool/build_site.py --strict --check` after installing `tool/site_requirements.txt`. `tool/build_api_docs.py` builds required API pages, rejects warnings, and verifies all nine indexes; use the SDK groups described in [CONTRIBUTING.md](CONTRIBUTING.md). See [docs contributing](docs/contributing-docs.md).
+`tool/build_site.py --strict` builds the unified bilingual website (landing page + English and Persian technical docs + paired editorial blog) from `landing/index.html`, `docs/`, `blog/`, and `tool/site_nav.yaml`. Generated `site/` output, `llms.txt`, `llms-full.txt`, `agent-docs/`, `search-index.json`, and `sitemap.xml` are build products; update source docs, blog Markdown, and `tool/build_site.py` instead of hand-editing generated output. For a major user-facing engine update, add paired `blog/en/` and `blog/fa/` posts with the docs; minor fixes and docs-only edits do not need a post. Validate without changing generated output with `python tool/build_site.py --strict --check` after installing `tool/site_requirements.txt`. `tool/build_api_docs.py` builds required API pages, rejects warnings, and verifies all nine indexes; use the SDK groups described in [CONTRIBUTING.md](CONTRIBUTING.md). See [docs contributing](docs/contributing-docs.md).
 
 ## Keep this index current
 

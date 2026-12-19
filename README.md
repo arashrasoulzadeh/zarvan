@@ -82,21 +82,7 @@ Across **106 shared ECS, physics, and concurrency CPU cases**, the sum of each c
 
 Raw data: [138-case JSON](docs/data/zarvan_runtime_2026-12-19.json), [CSV](docs/data/zarvan_runtime_2026-12-19.csv), and [P0 baseline JSON](docs/data/p0_baseline_aot.json). The fresh JSON records per-suite timestamps, SDKs, compilation modes, sample counts, and p95/p99 values.
 
-### Cross-engine context: CEGame-Bench
-
-[CEGame-Bench](https://arxiv.org/abs/2610.26098) measures coding agents building games from design briefs, not engine runtime speed. Its mean completion score **F** and integration (**D1**) and gameplay (**D2–D5**) shares are:
-
-| Engine | Mean completion score F / 100 | Integration D1 | Gameplay D2–D5 |
-|---|---:|---:|---:|
-| Godot | 27.6 | 88.7% | 23.4% |
-| Unity | 55.2 | 97.0% | 56.9% |
-| Unreal Engine | 33.7 | 94.6% | 30.4% |
-
-ZARVAN's runtime measurements are reported separately above because CEGame-Bench did not run ZARVAN and its agent scores cannot be compared with milliseconds per operation. These engine rows are **not frame-rate or runtime-performance rankings**.
-
-### Same 2D rendering workload
-
-We ported all three sprite counts from Godot's official **Bunnymark Sprite2D** workload to ZARVAN: moving hue-tinted sprites, gravity, side bounds and floor bounce, measured for five seconds after warmup.
+### Bunnymark engine comparison
 
 <!-- BUNNYMARK_RESULTS_START -->
 | Sprite count | Godot render CPU · AMD / Intel / NVIDIA (ms) | ZARVAN desktop CPU paint · mean / median / P95 (ms) |
@@ -105,15 +91,6 @@ We ported all three sprite counts from Godot's official **Bunnymark Sprite2D** w
 | 10,000 | 0.738 / 0.824 / 8.773 | 1.437 / 1.375 / 1.729 |
 | 20,000 | 1.859 / 2.540 / 16.410 | 5.163 / 5.034 / 6.065 |
 <!-- BUNNYMARK_RESULTS_END -->
-
-Unity's Performance Testing package and Unreal's `stat unit` provide official measurement methods, but we found no published result for this exact scene from either engine.
-
-![Godot official Bunnymark CPU render results and ZARVAN CPU paint timings](docs/img/bunnymark-engine-comparison.svg)
-
-Godot publishes separate GPU render timings; ZARVAN's desktop test measures CPU-side `CustomPainter.paint` only and excludes GPU rasterization. A selected phone run uses profile-mode `FrameTiming` and records GPU raster separately. The scene uses a generated silhouette instead of Godot's source texture. Hardware, build mode, renderer, and harness differ; do not infer relative engine speed from these numbers. [Godot's benchmark definition](https://github.com/godotengine/godot-benchmarks/blob/main/benchmarks/rendering/bunnymark.gd) · [Godot's latest published run](https://github.com/godotengine/godot-benchmarks-results/blob/main/2026-11-10_e6e2a8742.md) · [ZARVAN raw result](docs/data/zarvan_godot_bunnymark.json) · [ZARVAN desktop reproduction](packages/zarvan_flutter/benchmark/bunnymark_benchmark_test.dart).
-
-Full methodology, GPU timings, and limitations are in the [benchmark documentation](docs/benchmarks.md#official-2d-bunnymark-reproduction).
-To repeat the desktop run and optionally add a selected Android/iOS phone profile run, use `make rebenchmark`. It refreshes the data, graph, README, and bilingual docs, prints the results, then asks whether to commit and push them.
 
 A small simulation looks like this:
 

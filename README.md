@@ -52,6 +52,14 @@ The generated Flutter app extends `Game`, supplies a starting `Scene`, then call
 - **Agent-accessible tools:** the operation registry exposes consistent schemas and errors across MCP, HTTP, JSON-RPC, and CLI transports.
 - **Modular engine:** use the pure-Dart core alone, add Flutter rendering, or choose focused packages for a genre or service.
 
+## Benchmarks
+
+The latest checked-in ZARVAN runtime baseline (14 Dec 2026) reports a **68.0% reduction in total CPU time (3.12× speedup)** across 106 shared desktop AOT cases on Apple M1 Pro. The available Android Profile AOT run reports **82.6% (5.76×)** across 13 CPU cases on Samsung SM-S731B; this is P2-A because the phone was unavailable for the later P2-B run. These are ZARVAN before/after measurements, not comparisons against other engines.
+
+For cross-engine context, [CEGame-Bench](https://arxiv.org/abs/2610.26098) evaluates coding agents building games from briefs. Its mean completion scores are **Godot 27.6**, **Unity 55.2**, and **Unreal Engine 33.7** (out of 100). These are agent game-creation scores, **not engine frame-rate or runtime-performance scores**, and the study does not include ZARVAN.
+
+See the [full benchmark report](https://meetarash.ir/zarvan/benchmarks/) for methodology, datasets, caveats, and the same-scene comparison reference.
+
 A small simulation looks like this:
 
 ```dart

@@ -3,7 +3,8 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:zarvan_core/zarvan_core.dart';
-import 'package:zarvan_physics/zarvan_physics.dart' show registerPhysicsComponents;
+import 'package:zarvan_physics/zarvan_physics.dart'
+    show registerPhysicsComponents;
 import 'package:flutter/foundation.dart'
     show TargetPlatform, defaultTargetPlatform, kReleaseMode;
 import 'package:flutter/animation.dart' as flutter_animation show Tween;
@@ -1119,6 +1120,9 @@ class _GameRunnerState extends State<GameRunner> with WidgetsBindingObserver {
             ambientBrightness:
                 loaded.scene.ambientBrightness ??
                 widget.game.config.ambientBrightness,
+            spriteRenderScale: widget.game.config.spriteRenderScale,
+            autoSpriteLod: widget.game.config.autoSpriteLod,
+            spriteLodMaxDimensionPx: widget.game.config.spriteLodMaxDimensionPx,
             dayNightCycle: loaded.scene.dayNightCycle,
             maxFps: widget.game.config.maxFps,
             fixedTimestepSeconds: widget.game.config.fixedTimestepSeconds,
@@ -1194,6 +1198,10 @@ class _GameRunnerState extends State<GameRunner> with WidgetsBindingObserver {
               paused: true,
               backgroundColor: const Color(0x99101018),
               maxFps: widget.game.config.maxFps,
+              spriteRenderScale: widget.game.config.spriteRenderScale,
+              autoSpriteLod: widget.game.config.autoSpriteLod,
+              spriteLodMaxDimensionPx:
+                  widget.game.config.spriteLodMaxDimensionPx,
               fixedTimestepSeconds: widget.game.config.fixedTimestepSeconds,
               singlePassLighting: widget.game.config.singlePassLighting,
             ),
@@ -1209,6 +1217,10 @@ class _GameRunnerState extends State<GameRunner> with WidgetsBindingObserver {
               // otherwise want back once resumed.
               backgroundColor: const Color(0x99101018),
               maxFps: widget.game.config.maxFps,
+              spriteRenderScale: widget.game.config.spriteRenderScale,
+              autoSpriteLod: widget.game.config.autoSpriteLod,
+              spriteLodMaxDimensionPx:
+                  widget.game.config.spriteLodMaxDimensionPx,
               fixedTimestepSeconds: widget.game.config.fixedTimestepSeconds,
               singlePassLighting: widget.game.config.singlePassLighting,
               onWorldTap: (worldPosition) => overlay.scene.handleTap(

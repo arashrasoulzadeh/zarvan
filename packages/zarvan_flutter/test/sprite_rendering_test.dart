@@ -18,6 +18,225 @@ Future<ui.Image> _tinyImage() async {
 
 void main() {
   testWidgets(
+    'auto sprite LOD shrinks large world sprites but keeps screen-space HUD',
+    (tester) async {
+      const viewport = Size(100, 80);
+      tester.view.physicalSize = viewport;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final world = World(width: 100, height: 80);
+      registerCoreComponents(world);
+      registerFlutterComponents(world);
+      final image = await _tinyImage();
+      final registry = AtlasRegistry()
+        ..register(
+          'atlas',
+          SpriteAtlas(image, {'a': const Rect.fromLTWH(0, 0, 8, 8)}),
+        );
+      final worldSprite = world.spawn();
+      world.componentsOf<Position>().set(worldSprite, Position(50, 40));
+      world.componentsOf<Sprite>().set(worldSprite, Sprite('atlas', 'a'));
+      final hudSprite = world.spawn();
+      world.componentsOf<Position>().set(hudSprite, Position(20, 20));
+      world.componentsOf<Sprite>().set(
+        hudSprite,
+        Sprite('atlas', 'a', screenSpace: true),
+      );
+      final stats = FrameStats()..collectSpriteDiagnostics = true;
+      final boundaryKey = UniqueKey();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Center(
+            child: RepaintBoundary(
+              key: boundaryKey,
+              child: SizedBox(
+                width: viewport.width,
+                height: viewport.height,
+                child: EngineView(
+                  world: world,
+                  atlasRegistry: registry,
+                  camera: Camera(x: 50, y: 40),
+                  autoSpriteLod: true,
+                  spriteLodMaxDimensionPx: 4,
+                  frameStats: stats,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 16));
+
+      final boundary = tester.renderObject<RenderRepaintBoundary>(
+        find.byKey(boundaryKey),
+      );
+      final rendered = (await tester.runAsync(() => boundary.toImage()))!;
+      final bytes = await tester.runAsync(
+        () => rendered.toByteData(format: ui.ImageByteFormat.rawRgba),
+      );
+      Color pixelAt(int x, int y) {
+        final index = (y * rendered.width + x) * 4;
+        return Color.fromARGB(
+          bytes!.getUint8(index + 3),
+          bytes.getUint8(index),
+          bytes.getUint8(index + 1),
+          bytes.getUint8(index + 2),
+        );
+      }
+
+      expect(pixelAt(50, 40), Colors.white);
+      expect(pixelAt(51, 40), Colors.white);
+      expect(pixelAt(52, 40), Colors.black);
+      expect(pixelAt(23, 20), Colors.white);
+      expect(pixelAt(24, 20), Colors.black);
+      expect(stats.estimatedSpriteCoverageRatio, closeTo(0.01, 1e-6));
+      rendered.dispose();
+      world.dispose();
+      image.dispose();
+    },
+  );
+
+  testWidgets('auto sprite LOD preserves near-viewport background art', (
+    tester,
+  ) async {
+    const viewport = Size(100, 80);
+    tester.view.physicalSize = viewport;
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final world = World(width: 100, height: 80);
+    registerCoreComponents(world);
+    registerFlutterComponents(world);
+    final image = await _tinyImage();
+    final registry = AtlasRegistry()
+      ..register(
+        'atlas',
+        SpriteAtlas(image, {'a': const Rect.fromLTWH(0, 0, 8, 8)}),
+      );
+    final entity = world.spawn();
+    world.componentsOf<Position>().set(entity, Position(50, 40));
+    world.componentsOf<Sprite>().set(
+      entity,
+      Sprite('atlas', 'a', scaleX: 11.5, scaleY: 9.2),
+    );
+    final boundaryKey = UniqueKey();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Center(
+          child: RepaintBoundary(
+            key: boundaryKey,
+            child: SizedBox(
+              width: viewport.width,
+              height: viewport.height,
+              child: EngineView(
+                world: world,
+                atlasRegistry: registry,
+                camera: Camera(x: 50, y: 40),
+                autoSpriteLod: true,
+                spriteLodMaxDimensionPx: 4,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 16));
+
+    final boundary = tester.renderObject<RenderRepaintBoundary>(
+      find.byKey(boundaryKey),
+    );
+    final rendered = (await tester.runAsync(() => boundary.toImage()))!;
+    final bytes = await tester.runAsync(
+      () => rendered.toByteData(format: ui.ImageByteFormat.rawRgba),
+    );
+    final pixel = (5 * rendered.width + 5) * 4;
+    expect(bytes!.getUint8(pixel + 3), 255);
+    expect(bytes.getUint8(pixel), 255);
+    rendered.dispose();
+    world.dispose();
+    image.dispose();
+  });
+
+  testWidgets(
+    'spriteRenderScale shrinks sprites around their existing center',
+    (tester) async {
+      const viewport = Size(100, 80);
+      tester.view.physicalSize = viewport;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final world = World(width: 100, height: 80);
+      registerCoreComponents(world);
+      registerFlutterComponents(world);
+      final image = await _tinyImage();
+      final registry = AtlasRegistry()
+        ..register(
+          'atlas',
+          SpriteAtlas(image, {'a': const Rect.fromLTWH(0, 0, 8, 8)}),
+        );
+      final entity = world.spawn();
+      world.componentsOf<Position>().set(entity, Position(50, 40));
+      world.componentsOf<Sprite>().set(
+        entity,
+        Sprite('atlas', 'a', offsetX: 2),
+      );
+      final stats = FrameStats()..collectSpriteDiagnostics = true;
+      final boundaryKey = UniqueKey();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Center(
+            child: RepaintBoundary(
+              key: boundaryKey,
+              child: SizedBox(
+                width: viewport.width,
+                height: viewport.height,
+                child: EngineView(
+                  world: world,
+                  atlasRegistry: registry,
+                  camera: Camera(x: 50, y: 40),
+                  spriteRenderScale: 0.5,
+                  frameStats: stats,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 16));
+
+      final boundary = tester.renderObject<RenderRepaintBoundary>(
+        find.byKey(boundaryKey),
+      );
+      final rendered = (await tester.runAsync(() => boundary.toImage()))!;
+      final bytes = await tester.runAsync(
+        () => rendered.toByteData(format: ui.ImageByteFormat.rawRgba),
+      );
+      Color pixelAt(int x, int y) {
+        final index = (y * rendered.width + x) * 4;
+        return Color.fromARGB(
+          bytes!.getUint8(index + 3),
+          bytes.getUint8(index),
+          bytes.getUint8(index + 1),
+          bytes.getUint8(index + 2),
+        );
+      }
+
+      // The 2-unit anchor offset still places the center at x=52; only the
+      // 8x8 art shrinks to 4x4 around it.
+      expect(pixelAt(52, 40), Colors.white);
+      expect(pixelAt(55, 40), Colors.black);
+      expect(stats.estimatedSpriteCoverageRatio, closeTo(0.002, 1e-6));
+      rendered.dispose();
+      world.dispose();
+      image.dispose();
+    },
+  );
+
+  testWidgets(
     'batched sprite coordinates preserve camera zoom, pan, offset, and screenSpace',
     (tester) async {
       const viewport = Size(120, 100);

@@ -103,6 +103,9 @@ void main() {
       pauseOnBackground: false,
       onScreenControls: OnScreenControlsMode.on,
       ambientBrightness: 0.3,
+      spriteRenderScale: 0.75,
+      autoSpriteLod: true,
+      spriteLodMaxDimensionPx: 96,
       maxFps: 60,
     );
 
@@ -121,6 +124,9 @@ void main() {
     expect(restored.pauseOnBackground, isFalse);
     expect(restored.onScreenControls, OnScreenControlsMode.on);
     expect(restored.ambientBrightness, 0.3);
+    expect(restored.spriteRenderScale, 0.75);
+    expect(restored.autoSpriteLod, isTrue);
+    expect(restored.spriteLodMaxDimensionPx, 96);
     expect(restored.maxFps, 60);
   });
 
@@ -143,6 +149,9 @@ void main() {
     expect(config.pauseOnBackground, isTrue);
     expect(config.onScreenControls, OnScreenControlsMode.auto);
     expect(config.ambientBrightness, 1.0);
+    expect(config.spriteRenderScale, 1.0);
+    expect(config.autoSpriteLod, isFalse);
+    expect(config.spriteLodMaxDimensionPx, 128);
     expect(config.maxFps, isNull);
   });
 

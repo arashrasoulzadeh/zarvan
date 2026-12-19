@@ -54,6 +54,23 @@ class EngineView extends StatefulWidget {
   final World world;
   final AtlasRegistry atlasRegistry;
   final Camera camera;
+
+  /// Multiplies the rendered width and height of every [Sprite] and frozen
+  /// animation-transition sprite. Values from `0` (exclusive) to `1`
+  /// (inclusive) trade sprite detail for lower GPU raster cost. Positions,
+  /// simulation, and sprite anchor offsets are unchanged. Defaults to `1`.
+  final double spriteRenderScale;
+
+  /// Automatically reduce only world-space sprites whose projected bounds
+  /// exceed [spriteLodMaxDimensionPx]. Disabled by default; screen-space
+  /// sprites and near-viewport layers are left alone. This is a
+  /// visual-quality tradeoff, so enable it deliberately and inspect the game
+  /// on target devices.
+  final bool autoSpriteLod;
+
+  /// Longest projected sprite dimension, in logical pixels, before automatic
+  /// LOD starts shrinking it. Only used when [autoSpriteLod] is true.
+  final double spriteLodMaxDimensionPx;
   final RenderingInputSource? inputController;
   final TextDirection textDirection;
   final EntityId? cameraFollowEntity;
@@ -277,6 +294,9 @@ class EngineView extends StatefulWidget {
     required this.world,
     required this.atlasRegistry,
     required this.camera,
+    this.spriteRenderScale = 1.0,
+    this.autoSpriteLod = false,
+    this.spriteLodMaxDimensionPx = 128.0,
     this.inputController,
     this.textDirection = TextDirection.ltr,
     this.cameraFollowEntity,
@@ -304,7 +324,8 @@ class EngineView extends StatefulWidget {
     this.shouldContinueTicking,
     this.frameRequests,
     this.viewportConfig,
-  });
+  }) : assert(spriteRenderScale > 0 && spriteRenderScale <= 1),
+       assert(spriteLodMaxDimensionPx > 0);
 
   @override
   State<EngineView> createState() => _EngineViewState();
@@ -721,6 +742,9 @@ class _EngineViewState extends State<EngineView>
       world: widget.world,
       atlasRegistry: widget.atlasRegistry,
       camera: widget.camera,
+      spriteRenderScale: widget.spriteRenderScale,
+      autoSpriteLod: widget.autoSpriteLod,
+      spriteLodMaxDimensionPx: widget.spriteLodMaxDimensionPx,
       backgroundColor: widget.backgroundColor,
       showColliderDebug: widget.showColliderDebug,
       previousPositions: _previousPositions,
@@ -983,6 +1007,9 @@ class _EnginePainter extends CustomPainter {
   final World world;
   final AtlasRegistry atlasRegistry;
   final Camera camera;
+  final double spriteRenderScale;
+  final bool autoSpriteLod;
+  final double spriteLodMaxDimensionPx;
   final Color backgroundColor;
   final TextDirection textDirection;
   final bool showColliderDebug;
@@ -1129,6 +1156,9 @@ class _EnginePainter extends CustomPainter {
     required this.world,
     required this.atlasRegistry,
     required this.camera,
+    this.spriteRenderScale = 1.0,
+    this.autoSpriteLod = false,
+    this.spriteLodMaxDimensionPx = 128.0,
     required this.backgroundColor,
     this.textDirection = TextDirection.ltr,
     this.showColliderDebug = false,
@@ -2579,6 +2609,60 @@ class _EnginePainter extends CustomPainter {
   /// expressed that way and falls back to the original per-sprite
   /// `drawImageRect` path instead. Tinted sprites (hit flashes) do batch:
   /// `drawAtlas` takes a colour per sprite and modulates it.
+  double _automaticLodScale({
+    required double width,
+    required double height,
+    required double rotation,
+    required double zoom,
+    required Size viewportSize,
+  }) {
+    if (!autoSpriteLod) return 1.0;
+    final scaledWidth = width * zoom * spriteRenderScale;
+    final scaledHeight = height * zoom * spriteRenderScale;
+    final double longestSide;
+    final double projectedWidth;
+    final double projectedHeight;
+    if (rotation == 0) {
+      longestSide = max(scaledWidth, scaledHeight);
+      projectedWidth = scaledWidth;
+      projectedHeight = scaledHeight;
+    } else {
+      final cosRotation = cos(rotation).abs();
+      final sinRotation = sin(rotation).abs();
+      projectedWidth = scaledWidth * cosRotation + scaledHeight * sinRotation;
+      projectedHeight = scaledWidth * sinRotation + scaledHeight * cosRotation;
+      longestSide = max(projectedWidth, projectedHeight);
+    }
+    // Fit/contain layouts can leave a full-screen background slightly inside
+    // the viewport bounds. Keep near-viewport layers at their authored size
+    // so LOD does not turn them into a small centered image with empty edges.
+    if (projectedWidth >= viewportSize.width * 0.8 &&
+        projectedHeight >= viewportSize.height * 0.8) {
+      return 1.0;
+    }
+    if (longestSide <= spriteLodMaxDimensionPx || longestSide <= 0) {
+      return 1.0;
+    }
+    return spriteLodMaxDimensionPx / longestSide;
+  }
+
+  double _effectiveSpriteRenderScale(
+    Sprite sprite,
+    Rect srcRect,
+    double zoom,
+    Size viewportSize,
+  ) {
+    if (sprite.screenSpace) return spriteRenderScale;
+    return spriteRenderScale *
+        _automaticLodScale(
+          width: srcRect.width * sprite.scaleX.abs(),
+          height: srcRect.height * sprite.scaleY.abs(),
+          rotation: sprite.rotation,
+          zoom: zoom,
+          viewportSize: viewportSize,
+        );
+  }
+
   int _collectSpriteItems(
     List<_DrawItem> items,
     int order,
@@ -2664,12 +2748,19 @@ class _EnginePainter extends CustomPainter {
             : (anchorY - cameraY) * cameraZoom +
                   size.height / 2 +
                   (still ? 0 : cameraShake.dy * cameraZoom);
+        final renderScale = _effectiveSpriteRenderScale(
+          sprite,
+          srcRect,
+          zoom,
+          size,
+        );
         final cullRadius =
             sqrt(
               srcRect.width * srcRect.width + srcRect.height * srcRect.height,
             ) /
             2 *
             max(sprite.scaleX.abs(), sprite.scaleY.abs()) *
+            renderScale *
             zoom;
         final cullReach = cullRadius + cullBufferPx;
         if (!(screenX + cullReach > 0 &&
@@ -2683,8 +2774,14 @@ class _EnginePainter extends CustomPainter {
           stats!.spritesVisible++;
           if (size.width > 0 && size.height > 0) {
             stats.estimatedSpriteCoverageRatio +=
-                srcRect.width * sprite.scaleX.abs() * zoom *
-                srcRect.height * sprite.scaleY.abs() * zoom /
+                srcRect.width *
+                sprite.scaleX.abs() *
+                renderScale *
+                zoom *
+                srcRect.height *
+                sprite.scaleY.abs() *
+                renderScale *
+                zoom /
                 (size.width * size.height);
           }
         }
@@ -2706,7 +2803,7 @@ class _EnginePainter extends CustomPainter {
               .add(
                 srcRect,
                 rotation: sprite.rotation,
-                scale: -sprite.scaleX * zoom,
+                scale: -sprite.scaleX * renderScale * zoom,
                 translateX: screenX,
                 translateY: screenY,
                 colorArgb: tint,
@@ -2729,7 +2826,7 @@ class _EnginePainter extends CustomPainter {
         batch.add(
           srcRect,
           rotation: sprite.rotation,
-          scale: sprite.scaleX * zoom,
+          scale: sprite.scaleX * renderScale * zoom,
           translateX: screenX,
           translateY: screenY,
           colorArgb: tint,
@@ -2806,6 +2903,12 @@ class _EnginePainter extends CustomPainter {
     final pos = positions.get(entity)!;
     final atlas = atlasRegistry.resolve(sprite.atlasId);
     final srcRect = atlas.regionFor(sprite.region);
+    final renderScale = _effectiveSpriteRenderScale(
+      sprite,
+      srcRect,
+      sprite.screenSpace ? 1.0 : camera.zoom,
+      size,
+    );
     final worldPos = _interpolated(entity, pos);
     final anchorPos = Offset(
       worldPos.dx + sprite.offsetX * sprite.scaleX,
@@ -2824,7 +2927,10 @@ class _EnginePainter extends CustomPainter {
     canvas.save();
     canvas.translate(screenPos.dx, screenPos.dy);
     if (sprite.rotation != 0) canvas.rotate(sprite.rotation);
-    canvas.scale(sprite.scaleX * zoom, sprite.scaleY * zoom);
+    canvas.scale(
+      sprite.scaleX * renderScale * zoom,
+      sprite.scaleY * renderScale * zoom,
+    );
     final destRect = ui.Rect.fromCenter(
       center: Offset.zero,
       width: srcRect.width,
@@ -2896,12 +3002,18 @@ class _EnginePainter extends CustomPainter {
                 zIndex: sprite.zIndex,
               );
         final zoom = sprite.screenSpace ? 1.0 : camera.zoom;
+        final renderScale = _effectiveSpriteRenderScale(
+          sprite,
+          srcRect,
+          zoom,
+          size,
+        );
 
         // Find lights that affect this sprite (within radius of sprite bounds)
         final spriteHalfWidth =
-            srcRect.width * sprite.scaleX.abs() * zoom * 0.5;
+            srcRect.width * sprite.scaleX.abs() * renderScale * zoom * 0.5;
         final spriteHalfHeight =
-            srcRect.height * sprite.scaleY.abs() * zoom * 0.5;
+            srcRect.height * sprite.scaleY.abs() * renderScale * zoom * 0.5;
         final affectingLights = <_LightRenderInfo>[];
         for (final light in lights) {
           final dx = (light.screenPos.dx - screenPos.dx).abs();
@@ -2947,6 +3059,7 @@ class _EnginePainter extends CustomPainter {
               normalSrcRect,
               screenPos,
               zoom,
+              renderScale,
               worldPos,
               affectingLights,
             ),
@@ -2966,6 +3079,7 @@ class _EnginePainter extends CustomPainter {
     ui.Rect normalSrcRect,
     Offset screenPos,
     double zoom,
+    double renderScale,
     Offset worldPos,
     List<_LightRenderInfo> lights,
   ) {
@@ -2980,6 +3094,7 @@ class _EnginePainter extends CustomPainter {
         srcRect,
         screenPos,
         zoom,
+        renderScale,
       );
       return;
     }
@@ -3054,8 +3169,8 @@ class _EnginePainter extends CustomPainter {
 
     // uSpriteScale - vec2
     shader
-      ..setFloat(u++, sprite.scaleX)
-      ..setFloat(u++, sprite.scaleY);
+      ..setFloat(u++, sprite.scaleX * renderScale)
+      ..setFloat(u++, sprite.scaleY * renderScale);
 
     // uSpriteRotation - float
     shader..setFloat(u++, sprite.rotation);
@@ -3066,8 +3181,8 @@ class _EnginePainter extends CustomPainter {
     // uSpriteScreenRect - vec4 (left, top, right, bottom)
     final destRect = ui.Rect.fromCenter(
       center: Offset.zero,
-      width: srcRect.width * sprite.scaleX.abs() * zoom,
-      height: srcRect.height * sprite.scaleY.abs() * zoom,
+      width: srcRect.width * sprite.scaleX.abs() * renderScale * zoom,
+      height: srcRect.height * sprite.scaleY.abs() * renderScale * zoom,
     );
     final left = screenPos.dx + destRect.left;
     final top = screenPos.dy + destRect.top;
@@ -3086,7 +3201,10 @@ class _EnginePainter extends CustomPainter {
     canvas.save();
     canvas.translate(screenPos.dx, screenPos.dy);
     if (sprite.rotation != 0) canvas.rotate(sprite.rotation);
-    canvas.scale(sprite.scaleX * zoom, sprite.scaleY * zoom);
+    canvas.scale(
+      sprite.scaleX * renderScale * zoom,
+      sprite.scaleY * renderScale * zoom,
+    );
     canvas.drawRect(
       ui.Rect.fromCenter(
         center: Offset.zero,
@@ -3172,11 +3290,15 @@ class _EnginePainter extends CustomPainter {
     ui.Rect srcRect,
     Offset screenPos,
     double zoom,
+    double renderScale,
   ) {
     canvas.save();
     canvas.translate(screenPos.dx, screenPos.dy);
     if (sprite.rotation != 0) canvas.rotate(sprite.rotation);
-    canvas.scale(sprite.scaleX * zoom, sprite.scaleY * zoom);
+    canvas.scale(
+      sprite.scaleX * renderScale * zoom,
+      sprite.scaleY * renderScale * zoom,
+    );
     final destRect = ui.Rect.fromCenter(
       center: Offset.zero,
       width: srcRect.width,
@@ -3212,14 +3334,23 @@ class _EnginePainter extends CustomPainter {
         _DrawItem(transition.zIndex, order++, (canvas) {
           final atlas = atlasRegistry.resolve(transition.atlasId);
           final srcRect = atlas.regionFor(transition.region);
+          final renderScale =
+              spriteRenderScale *
+              _automaticLodScale(
+                width: srcRect.width * transition.scaleX.abs(),
+                height: srcRect.height * transition.scaleY.abs(),
+                rotation: transition.rotation,
+                zoom: camera.zoom,
+                viewportSize: size,
+              );
           final screenPos = camera.worldToScreen(pos.x, pos.y, size);
 
           canvas.save();
           canvas.translate(screenPos.dx, screenPos.dy);
           if (transition.rotation != 0) canvas.rotate(transition.rotation);
           canvas.scale(
-            transition.scaleX * camera.zoom,
-            transition.scaleY * camera.zoom,
+            transition.scaleX * renderScale * camera.zoom,
+            transition.scaleY * renderScale * camera.zoom,
           );
           final destRect = ui.Rect.fromCenter(
             center: Offset.zero,
@@ -3294,7 +3425,12 @@ class _EnginePainter extends CustomPainter {
       _SpriteBatch? batch;
       final individual = <int>[];
       const dotSize = ParticleDotTexture.size;
-      final dotRect = Rect.fromLTWH(0, 0, dotSize.toDouble(), dotSize.toDouble());
+      final dotRect = Rect.fromLTWH(
+        0,
+        0,
+        dotSize.toDouble(),
+        dotSize.toDouble(),
+      );
       const invHalfDot = 1.0 / (dotSize / 2);
 
       for (final i in zEntry.value) {
@@ -3794,9 +3930,7 @@ class _EnginePainter extends CustomPainter {
                 ? atlas.regions[regionName]
                 : null;
             if (region != null) {
-              if (layerBatch != null &&
-                  region.width > 0 &&
-                  region.height > 0) {
+              if (layerBatch != null && region.width > 0 && region.height > 0) {
                 final sx = tileScreenW / region.width;
                 final sy = tileScreenH / region.height;
                 if ((sx - sy).abs() < 1e-4) {
@@ -4750,10 +4884,9 @@ class _SpriteBatch {
   Float32List get transforms =>
       Float32List.sublistView(_transforms, 0, _count * 4);
   Float32List get rects => Float32List.sublistView(_rects, 0, _count * 4);
-  Int32List? get colors =>
-      (!_hasColors || _colors == null)
-          ? null
-          : Int32List.sublistView(_colors!, 0, _count);
+  Int32List? get colors => (!_hasColors || _colors == null)
+      ? null
+      : Int32List.sublistView(_colors!, 0, _count);
 }
 
 /// Frame-scoped pool of [_SpriteBatch] buffers owned by `_EngineViewState`.
@@ -4910,6 +5043,7 @@ Future<Uint8List> captureWorldToPng(
     world: world,
     atlasRegistry: atlasRegistry ?? AtlasRegistry(),
     camera: camera ?? Camera(),
+    spriteRenderScale: 1.0,
     backgroundColor: backgroundColor,
     tileCullCache: {},
     combinedTextureCache: {},

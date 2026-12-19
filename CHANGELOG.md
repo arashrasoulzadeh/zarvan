@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Add opt-in sprite raster quality controls to `GameConfig` and `EngineView`:
+  `spriteRenderScale` and automatic world-space sprite LOD. Keep near-viewport
+  layers at authored size so fitted full-screen backgrounds do not collapse or
+  expose empty borders when LOD is enabled.
+
 - Extend `zarvan_flutter`'s `SplashConfig` with full-screen background artwork,
   content alignment, configurable progress-track colors and dimensions, and an
   optional percentage label and app-version line for branded loading screens;

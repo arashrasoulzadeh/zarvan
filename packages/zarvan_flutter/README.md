@@ -137,7 +137,10 @@ JSON-serializable app settings, loaded from a bundled asset:
   "showFpsOverlay": false,
   "pauseOnBackground": true,
   "onScreenControls": "auto",
-  "maxFps": 60
+  "maxFps": 60,
+  "spriteRenderScale": 0.75,
+  "autoSpriteLod": false,
+  "spriteLodMaxDimensionPx": 128
 }
 ```
 
@@ -149,6 +152,19 @@ each processed frame rather than the last raw callback's own timestamp,
 so a refresh rate that isn't an exact multiple of the cap (90Hz capped
 to 60fps, say) still gets a clean, consistent rate instead of
 alternating gaps.
+
+For GPU-bound scenes with large sprites, set `GameConfig.spriteRenderScale`
+(or `EngineView.spriteRenderScale` for a standalone view) to a value from
+greater than `0` through `1`. For example, `0.75` reduces each sprite's
+rendered width and height while preserving its center, world position, and
+simulation. The default `1.0` preserves existing visuals. This trades detail
+for raster work and does not change collision geometry.
+The separate `autoSpriteLod` option (default `false`) applies a size threshold
+to world-space sprites; screen-space HUD sprites are excluded. Sprites that
+cover at least 80% of the viewport in both dimensions keep their authored size,
+so slightly undersized full-screen backgrounds do not collapse into small
+centered images. Enable it deliberately and inspect the art in your game before
+shipping.
 
 `showFpsOverlay` shows a top-left debug panel (not just fps despite the
 name): fps, tick count, live entity/sprite/particle counts, and

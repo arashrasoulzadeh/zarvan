@@ -74,6 +74,20 @@ class GameConfig {
   /// scene, revealed again through each `Light2D` entity.
   final double ambientBrightness;
 
+  /// See `EngineView.spriteRenderScale` — render sprites at this fraction
+  /// of their authored width and height to trade visual detail for lower
+  /// raster cost. The default `1.0` preserves existing output.
+  final double spriteRenderScale;
+
+  /// Opt-in world-space size-based sprite LOD. Defaults to `false` because
+  /// shrinking art can change a game's intended look. See
+  /// `EngineView.autoSpriteLod`.
+  final bool autoSpriteLod;
+
+  /// Maximum projected sprite dimension in logical pixels before LOD starts.
+  /// Used only when [autoSpriteLod] is enabled.
+  final double spriteLodMaxDimensionPx;
+
   /// See `EngineView.maxFps`'s doc comment — `null` (default) runs at
   /// however fast the platform's raw display callback fires; set `60`
   /// for a stable, platform-independent rate instead of whatever a
@@ -150,6 +164,9 @@ class GameConfig {
     this.pauseOnBackground = true,
     this.onScreenControls = OnScreenControlsMode.auto,
     this.ambientBrightness = 1.0,
+    this.spriteRenderScale = 1.0,
+    this.autoSpriteLod = false,
+    this.spriteLodMaxDimensionPx = 128.0,
     this.maxFps,
     this.fixedTimestepSeconds,
     this.singlePassLighting = false,
@@ -157,7 +174,8 @@ class GameConfig {
     this.packedAtlasImage,
     this.packedAtlasManifest,
     this.packedAtlasSource,
-  });
+  }) : assert(spriteRenderScale > 0 && spriteRenderScale <= 1),
+       assert(spriteLodMaxDimensionPx > 0);
 
   Map<String, dynamic> toJson() => {
     'title': title,
@@ -174,6 +192,9 @@ class GameConfig {
     'pauseOnBackground': pauseOnBackground,
     'onScreenControls': onScreenControls.name,
     'ambientBrightness': ambientBrightness,
+    'spriteRenderScale': spriteRenderScale,
+    'autoSpriteLod': autoSpriteLod,
+    'spriteLodMaxDimensionPx': spriteLodMaxDimensionPx,
     'singlePassLighting': singlePassLighting,
     if (maxFps != null) 'maxFps': maxFps,
     if (fixedTimestepSeconds != null)
@@ -207,6 +228,10 @@ class GameConfig {
       orElse: () => OnScreenControlsMode.auto,
     ),
     ambientBrightness: (json['ambientBrightness'] as num?)?.toDouble() ?? 1.0,
+    spriteRenderScale: (json['spriteRenderScale'] as num?)?.toDouble() ?? 1.0,
+    autoSpriteLod: json['autoSpriteLod'] as bool? ?? false,
+    spriteLodMaxDimensionPx:
+        (json['spriteLodMaxDimensionPx'] as num?)?.toDouble() ?? 128.0,
     maxFps: (json['maxFps'] as num?)?.toInt(),
     fixedTimestepSeconds: (json['fixedTimestepSeconds'] as num?)?.toDouble(),
     singlePassLighting: json['singlePassLighting'] as bool? ?? false,

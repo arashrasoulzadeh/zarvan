@@ -174,6 +174,23 @@ def run_device_benchmark(device: dict[str, Any]) -> dict[str, Any]:
             "-t",
             "lib/main.dart",
         ]
+        sprite_render_scale = os.environ.get("ZARVAN_BENCH_SPRITE_RENDER_SCALE")
+        if sprite_render_scale:
+            command.insert(
+                command.index("-t"),
+                f"--dart-define=ZARVAN_BENCH_SPRITE_RENDER_SCALE={sprite_render_scale}",
+            )
+        if os.environ.get("ZARVAN_BENCH_AUTO_SPRITE_LOD", "").lower() in {"1", "true", "yes"}:
+            command.insert(
+                command.index("-t"),
+                "--dart-define=ZARVAN_BENCH_AUTO_SPRITE_LOD=true",
+            )
+        lod_limit = os.environ.get("ZARVAN_BENCH_SPRITE_LOD_MAX_DIMENSION_PX")
+        if lod_limit:
+            command.insert(
+                command.index("-t"),
+                f"--dart-define=ZARVAN_BENCH_SPRITE_LOD_MAX_DIMENSION_PX={lod_limit}",
+            )
         print(f"\n$ {' '.join(command)}", flush=True)
         process = subprocess.Popen(
             command,

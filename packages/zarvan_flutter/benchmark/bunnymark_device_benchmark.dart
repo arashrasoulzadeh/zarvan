@@ -13,6 +13,22 @@ import 'package:zarvan_flutter/zarvan_flutter.dart' hide Text;
 
 const _warmupFrames = 30;
 const _measurementDuration = Duration(seconds: 5);
+final _spriteRenderScale =
+    double.tryParse(
+      const String.fromEnvironment(
+        'ZARVAN_BENCH_SPRITE_RENDER_SCALE',
+        defaultValue: '1.0',
+      ),
+    ) ??
+    1.0;
+const _autoSpriteLod = bool.fromEnvironment(
+  'ZARVAN_BENCH_AUTO_SPRITE_LOD',
+  defaultValue: false,
+);
+const _spriteLodMaxDimensionPx = int.fromEnvironment(
+  'ZARVAN_BENCH_SPRITE_LOD_MAX_DIMENSION_PX',
+  defaultValue: 128,
+);
 
 double _percentile(List<double> values, double percentile) {
   final sorted = values.toList()..sort();
@@ -132,6 +148,9 @@ class _DeviceBenchmarkAppState extends State<_DeviceBenchmarkApp> {
         world: world,
         atlasRegistry: atlas,
         camera: Camera(),
+        spriteRenderScale: _spriteRenderScale,
+        autoSpriteLod: _autoSpriteLod,
+        spriteLodMaxDimensionPx: _spriteLodMaxDimensionPx.toDouble(),
         frameStats: frameStats,
         onPostTick: (dt, __) {
           final index = ticks++;
@@ -238,6 +257,8 @@ class _DeviceBenchmarkAppState extends State<_DeviceBenchmarkApp> {
         'gravityPxPerSecondSquared': 980,
         'horizontalBoundsPx': 400,
         'floorY': 400,
+        'spriteRenderScale': _spriteRenderScale,
+        'spriteLodMaxDimensionPx': _spriteLodMaxDimensionPx,
       },
     );
   }
@@ -273,6 +294,9 @@ class _DeviceBenchmarkAppState extends State<_DeviceBenchmarkApp> {
           'devicePixelRatio': devicePixelRatio,
           'logicalWidth': view.physicalSize.width / devicePixelRatio,
           'logicalHeight': view.physicalSize.height / devicePixelRatio,
+          'spriteRenderScale': _spriteRenderScale,
+          'autoSpriteLod': _autoSpriteLod,
+          'spriteLodMaxDimensionPx': _spriteLodMaxDimensionPx,
         },
       ),
       results: results,

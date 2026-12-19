@@ -1,0 +1,108 @@
+{
+  "schemaVersion": 1,
+  "experiment": "Bunnymark sprite render scale and automatic LOD",
+  "officialCrossEngineBenchmark": false,
+  "device": "SM S731B",
+  "platform": "android-arm64",
+  "renderer": "Vulkan / Impeller",
+  "mode": "profile AOT",
+  "screen": {
+    "physicalWidthPx": 1080,
+    "physicalHeightPx": 2340,
+    "devicePixelRatio": 2.8125,
+    "logicalWidth": 384,
+    "logicalHeight": 832
+  },
+  "measurement": {
+    "warmupFrames": 30,
+    "durationSecondsPerCase": 5,
+    "workload": "Godot official Bunnymark Sprite2D port",
+    "drawCallsMedian": 1,
+    "note": "One run per configuration. Manual 1.0 control followed 0.75; automatic LOD ran third. Thermal/order effects are not controlled. Treat as directional evidence, not a cross-device guarantee."
+  },
+  "runs": [
+    {
+      "spriteRenderScale": 0.75,
+      "capturedAtUtc": "2026-12-19T12:17:59.659370Z",
+      "cases": [
+        {
+          "sprites": 5000,
+          "samples": 601,
+          "rasterMedianMs": 1.439,
+          "rasterP95Ms": 2.29,
+          "estimatedCoverageRatioMedian": 6.9092461024
+        },
+        {
+          "sprites": 10000,
+          "samples": 594,
+          "rasterMedianMs": 1.4715,
+          "rasterP95Ms": 2.9962,
+          "estimatedCoverageRatioMedian": 13.8635094455
+        },
+        {
+          "sprites": 20000,
+          "samples": 541,
+          "rasterMedianMs": 3.446,
+          "rasterP95Ms": 11.143,
+          "estimatedCoverageRatioMedian": 27.2093206227
+        }
+      ]
+    },
+    {
+      "spriteRenderScale": 1.0,
+      "capturedAtUtc": "2026-12-19T12:20:13.027878Z",
+      "cases": [
+        {
+          "sprites": 5000,
+          "samples": 591,
+          "rasterMedianMs": 1.727,
+          "rasterP95Ms": 2.349,
+          "estimatedCoverageRatioMedian": 12.5279979714
+        },
+        {
+          "sprites": 10000,
+          "samples": 583,
+          "rasterMedianMs": 1.506,
+          "rasterP95Ms": 9.2459,
+          "estimatedCoverageRatioMedian": 25.0688008469
+        },
+        {
+          "sprites": 20000,
+          "samples": 447,
+          "rasterMedianMs": 10.123,
+          "rasterP95Ms": 13.5559,
+          "estimatedCoverageRatioMedian": 48.3289090009
+        }
+      ]
+    },
+    {
+      "spriteRenderScale": 1.0,
+      "autoSpriteLod": true,
+      "spriteLodMaxDimensionPx": 32,
+      "capturedAtUtc": "2026-12-19T12:33:41.731552Z",
+      "cases": [
+        {
+          "sprites": 5000,
+          "samples": 591,
+          "rasterMedianMs": 0.906,
+          "rasterP95Ms": 2.045,
+          "estimatedCoverageRatioMedian": 9.2702641306
+        },
+        {
+          "sprites": 10000,
+          "samples": 596,
+          "rasterMedianMs": 1.469,
+          "rasterP95Ms": 4.2115,
+          "estimatedCoverageRatioMedian": 18.6003904859
+        },
+        {
+          "sprites": 20000,
+          "samples": 516,
+          "rasterMedianMs": 8.1955,
+          "rasterP95Ms": 12.1538,
+          "estimatedCoverageRatioMedian": 35.9748026082
+        }
+      ]
+    }
+  ]
+}

@@ -69,6 +69,19 @@ large counts pile into one row and look quadratic), so read its growth as the sy
 - **Off-screen things are not drawn.** Sprites, shapes and particle dots wholly outside the view (plus
   `EngineView.cullBufferPx`, 96 by default, so a sprite is never popped at the edge) are skipped. The check is
   `spriteOnScreen` and is conservative: it uses the sprite's bounding circle, so it never hides a visible one.
+- **Reduce sprite coverage when raster-bound.** `GameConfig.spriteRenderScale` (or `EngineView.spriteRenderScale`)
+  scales sprite width and height without moving it or changing simulation/collision geometry. At `0.75`, each
+  sprite covers about 56% of its former pixel area; at `0.5`, about 25%. Check visual quality and raster timing
+  on target devices before choosing a value.
+  A single five-second profile run on the SM S731B with 20,000 Bunnymark sprites measured raster median/P95
+  of `10.123/13.556 ms` at `1.0` and `3.446/11.143 ms` at `0.75`; this is an experiment, not the official
+  cross-engine result, and needs repeat runs to quantify device and thermal variation. See the
+  [paired experiment data](../data/sprite-lod-android-sm-s731b-2026-12-19.json).
+  For automatic size-based reduction, opt in with `GameConfig.autoSpriteLod: true`; its default is `false`, and
+  `GameConfig.spriteLodMaxDimensionPx` sets the longest projected world-sprite side before reduction begins.
+  A Bunnymark device run with auto LOD forced to a 32 px threshold measured `8.196/12.154 ms` raster median/P95
+  at 20,000 sprites, versus `10.123/13.556 ms` in the same-harness 1.0 control. The default 128 px threshold
+  leaves Bunnymark's 37 px-high sprites unchanged; 32 px was used to exercise the feature. Both are single runs.
 - **Shaders compile before the first frame.** `EngineWarmup` primes lighting, GPU-shadow, normal-map and the
   shader effects a world uses (`effect:<kind>`), so the first use does not hitch. The loading screen
   also loads the post-processing shader when `Game.postFx` is already on; if you switch it on later, call

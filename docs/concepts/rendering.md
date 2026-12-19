@@ -320,3 +320,26 @@ The canvas is invisible to TalkBack and VoiceOver, so wrap the game view in `Wor
 aberration, pixelate, CRT and grain. `game.postFx.value` switches it at runtime. It snapshots the child each frame, so its
 cost depends on pixels, not on effects, and the snapshot is capped to 1.6 megapixels by default. Everything, with
 benchmarks and graphs, is in [Post-processing and screen effects](post-processing.md).
+
+## Lower sprite raster cost
+
+On GPU-bound scenes with many large sprites, `EngineView.spriteRenderScale` can reduce rendered sprite area while keeping gameplay positions, camera behavior, and simulation unchanged. It applies to regular sprites, normal-mapped sprites, and animation crossfades. The default `1.0` preserves authored dimensions; values such as `0.75` or `0.5` render sprites at that fraction of their width and height, so covered pixel area falls quadratically. Choose a value by checking visual quality on target devices.
+
+```dart
+EngineView(
+  // ...
+  spriteRenderScale: 0.75,
+)
+```
+
+The accepted range is greater than `0` through `1`. This is a visual quality/performance tradeoff: it does not lower texture resolution, reduce sprite count, or change collision and hit-test geometry.
+
+For automatic size-based LOD, enable `autoSpriteLod`. World-space sprites whose rotated, projected longest side exceeds `spriteLodMaxDimensionPx` are reduced to that logical-pixel limit. Screen-space sprites stay at their authored size. A world-space sprite that covers at least 80% of the viewport in both dimensions also keeps its authored size; this protects backgrounds whose dimensions end up slightly inside the viewport after camera fitting. This is disabled by default because it can change the look of prominent art; inspect the result in your own game before shipping it.
+
+```dart
+EngineView(
+  // ...
+  autoSpriteLod: true,
+  spriteLodMaxDimensionPx: 128, // default; logical pixels
+)
+```

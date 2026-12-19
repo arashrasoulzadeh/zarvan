@@ -1,0 +1,22 @@
+{
+  "benchmark": "CEGame-Bench Arrow Escape public task port",
+  "taskId": "unity.arrow_escape_reconstruction.v2",
+  "taskSource": "https://github.com/ZexDong/CEGame",
+  "engine": "ZARVAN",
+  "runDate": "2026-12-19",
+  "runner": "flutter test --reporter expanded",
+  "host": "Apple Silicon macOS development host",
+  "result": {
+    "localTestsPassed": 9,
+    "localTestsFailed": 0,
+    "namedGameplayTrajectoriesCovered": 9,
+    "namedGameplayTrajectoriesPassed": 9,
+    "officialCeGameScore": null,
+    "officialEvaluatorUsed": false
+  },
+  "limitations": [
+    "The released official evaluator is Unity-specific; this run ports the public task behaviors into ZARVAN-side tests.",
+    "No same-task Arrow Escape result is published for Unity, Godot, or Unreal Engine.",
+    "Supplied key/lock badge images were unavailable; readable text badges are used, so supplied-asset compliance is excluded."
+  ]
+}

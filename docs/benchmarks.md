@@ -1,6 +1,6 @@
 ---
-title: Performance and benchmarks
-description: Reproducible performance notes for ZARVAN's rendering and simulation paths.
+title: "Performance and benchmarks"
+description: "ZARVAN runtime measurements and a clearly scoped comparison of Unity, Godot, and Unreal Engine game-creation benchmark results."
 ---
 
 <div class="zv-hero-panel" markdown>
@@ -8,14 +8,34 @@ description: Reproducible performance notes for ZARVAN's rendering and simulatio
 
 # Performance and benchmarks
 
-ZARVAN keeps performance notes close to the feature they measure. The checked-in post-processing benchmark below is a representative profile, not a promise for every device or scene.
+ZARVAN keeps performance notes close to the feature they measure. This page separates ZARVAN's measured runtime data from an independent cross-engine benchmark of AI-built games; those scores measure different things and must not be read as a direct speed ranking.
 </div>
 
 <div class="zv-metrics">
 <div class="zv-metric-card"><strong>3.14 ms</strong><span>Web avg · 400 seeded sprites · Post-FX off</span></div>
 <div class="zv-metric-card"><strong>4.55 ms</strong><span>Android avg · 400 sprites · real device FrameTiming</span></div>
-<div class="zv-metric-card"><strong>2.5× faster</strong><span>Web <code>everything</code> preset cut from 36.03 ms → 14.53 ms at 1.6 MP cap</span></div>
+<div class="zv-metric-card"><strong>3.12× faster</strong><span>Desktop AOT CPU · P0 → P2 · 106 shared cases</span></div>
 </div>
+
+## Cross-engine benchmark comparison
+
+**Recent same-scene test.** The newest direct three-engine scene comparison we found is [Coding Quests' same-village test (11 Nov 2026)](https://www.youtube.com/watch?v=Xl7u9tSB6FU). It uses the same village assets and recorded camera path in Godot 4.7, Unity 6.6 URP, and Unreal Engine 5.8, then compares each engine's visual setup and performance tuning. The creator describes a built-in-features-only test with no plugins. The video description does not publish a machine-readable dataset, so we link it as context rather than turn its results into scores.
+
+**Quantitative game-creation scores.** The latest independent multi-engine dataset we found is [CEGame-Bench (arXiv, 19 Oct 2026)](https://arxiv.org/abs/2610.26098). It asks coding agents to build complete games from a design brief, then scores the resulting games by running them through real player input. The study has ten game tasks per engine. The table shows each engine's mean completion score **F** and the mean integration and gameplay score shares across seven model-and-tool configurations per engine.
+
+| Engine | Mean completion score F / 100 | Integration D1 | Gameplay D2–D5 |
+|---|---:|---:|---:|
+| Godot | 27.6 | 88.7% | 23.4% |
+| Unity | 55.2 | 97.0% | 56.9% |
+| Unreal Engine | 33.7 | 94.6% | 30.4% |
+
+These are **game-creation agent scores, not frame rate or runtime performance**. The study does not include ZARVAN, so it provides no comparable F score for ZARVAN. Its engine-swap experiment also found that the same game scored 10.4 points higher on Unity than Godot and 21.5 points higher on Unreal Engine than Godot; those results describe this benchmark's build, checks, and agent workflow, not a universal engine ranking. See the [paper and methodology](https://arxiv.org/abs/2610.26098) for task counts, score definitions, versions, and limitations.
+
+## ZARVAN's latest checked-in runtime results
+
+The latest machine-readable baseline in this repository was captured on **14 Dec 2026**. On an Apple M1 Pro, the P0 → P2 update reduced the combined time across 106 shared desktop AOT CPU cases by **68.0% (3.12× faster)**. On a Samsung SM-S731B, the latest available P2-A Android Profile AOT run reduced the combined time across 13 CPU cases by **82.6% (5.76× faster)**. The phone was unavailable for the later P2-B run, so that mobile result is P2-A. These are before/after ZARVAN measurements; they are not cross-engine scores.
+
+The [latest desktop dataset](data/p2_baseline_aot.json), [Android P2-A dataset](data/p2_baseline_android_sm_s731b.json), and [full P0/P1/P2 report](performance-baseline.md) include raw results and host metadata.
 
 ## Post-processing cost
 
@@ -128,7 +148,7 @@ AOT + Impeller Vulkan `FrameTiming` measurements on a physical **Samsung SM-S731
 (Exynos 2400e, Android 17, 1080×2340 @ 450 dpi):
 
 - **Total P0 → P2 CPU improvement**:
-  - **Desktop (Apple M1 Pro AOT)**: **-67.6% (3.08× faster)** across all 106 CPU benchmarks.
+  - **Desktop (Apple M1 Pro AOT)**: **-68.0% (3.12× faster)** across all 106 shared CPU benchmarks.
   - **Mobile (Samsung SM-S731B Android 17 Profile AOT)**: **-82.6% (5.76× faster)** across all 13 CPU benchmarks, with **0 / 90 dropped frames** across all 10 GPU scenes.
 - **Mixed-radius collision (`1x r=200 + 2,000x r=4`)**: **42.43 ms → 0.95 ms** (M1 Pro, **44.6× faster**) and **44.46 ms → 1.38 ms** (Android, **32.2× faster**).
 - **Dense 5,000-entity collision on Android**: **2.92 ms → 1.97 ms (-32.5%)**.

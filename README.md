@@ -92,6 +92,8 @@ Raw data: [138-case JSON](docs/data/zarvan_runtime_2026-12-19.json), [CSV](docs/
 | 20,000 | 1.859 / 2.540 / 16.410 | 6.136 / 5.936 / 8.155 | 7.041 / 13.021 |
 <!-- BUNNYMARK_RESULTS_END -->
 
+![Bunnymark engine comparison graph](docs/img/bunnymark-engine-comparison.svg)
+
 A small simulation looks like this:
 
 ```dart

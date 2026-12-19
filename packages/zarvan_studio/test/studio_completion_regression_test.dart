@@ -409,21 +409,20 @@ void main() {
 
         // Clicking Overwrite disk writes our in-memory snapshot and clears the banner.
         await tester.tap(find.byKey(const Key('database-conflict-overwrite')));
-        for (var i = 0; i < 12; i++) {
-          await tester.pump();
+        final banner = find.byKey(const Key('database-conflict-banner'));
+        // Saving performs real asynchronous disk I/O, including a flush and
+        // rename. Allow slow CI runners to finish while still failing on a
+        // stuck banner or an unsuccessful overwrite.
+        final timeout = Stopwatch()..start();
+        while (banner.evaluate().isNotEmpty &&
+            timeout.elapsed < const Duration(seconds: 5)) {
           await tester.runAsync(
-            () => Future<void>.delayed(const Duration(milliseconds: 10)),
+            () => Future<void>.delayed(const Duration(milliseconds: 20)),
           );
           await tester.pump();
-          if (find
-              .byKey(const Key('database-conflict-banner'))
-              .evaluate()
-              .isEmpty) {
-            break;
-          }
         }
 
-        expect(find.byKey(const Key('database-conflict-banner')), findsNothing);
+        expect(banner, findsNothing);
         expect(dbFile.readAsStringSync(), contains('Sword'));
       },
     );

@@ -5,6 +5,8 @@ import 'package:zarvan_flutter/zarvan_flutter.dart' hide Text;
 import 'package:zarvan_flutter/zarvan_flutter.dart'
     as engine
     show Text, TextAlignment;
+// Keep the legacy SDK import for Flutter versions before 3.47.
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';

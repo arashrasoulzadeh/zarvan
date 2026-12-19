@@ -1,4 +1,6 @@
 import 'package:flutter/gestures.dart';
+// Keep the legacy SDK import for Flutter versions before 3.47.
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';

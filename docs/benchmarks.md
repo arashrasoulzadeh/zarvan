@@ -37,17 +37,21 @@ Godot's official benchmark project includes `Bunnymark Sprite 2d` scenes with 5,
 
 ![Godot official Bunnymark CPU render results and ZARVAN CPU paint timings](img/bunnymark-engine-comparison.svg)
 
-| Sprite count | Godot render CPU · AMD / Intel / NVIDIA (ms) | ZARVAN paint CPU · mean / median / P95 (ms) |
-|---:|---:|---:|
-| 5,000 | 0.354 / 0.372 / 4.512 | 0.766 / 0.721 / 0.974 |
-| 10,000 | 0.738 / 0.824 / 8.773 | 1.517 / 1.405 / 1.923 |
-| 20,000 | 1.859 / 2.540 / 16.410 | 5.547 / 5.096 / 6.714 |
+<!-- BUNNYMARK_RESULTS_START -->
+| Sprite count | Godot render CPU · AMD / Intel / NVIDIA (ms) | ZARVAN desktop CPU paint · mean / median / P95 (ms) |
+|---:|---|---|
+| 5,000 | 0.354 / 0.372 / 4.512 | 0.790 / 0.743 / 1.008 |
+| 10,000 | 0.738 / 0.824 / 8.773 | 1.437 / 1.375 / 1.729 |
+| 20,000 | 1.859 / 2.540 / 16.410 | 5.163 / 5.034 / 6.065 |
+<!-- BUNNYMARK_RESULTS_END -->
 
 Godot also publishes render GPU timings for AMD / Intel / NVIDIA: **5k: 0.348 / 1.878 / 5.445 ms; 10k: 0.689 / 3.780 / 9.519 ms; 20k: 1.375 / 7.710 / 17.800 ms**. ZARVAN's local test does not measure GPU rasterization. Unity and Unreal have official profiling documentation, but we found no published result for this exact scene from either engine.
 
 Godot's [official benchmark repository](https://github.com/godotengine/godot-benchmarks/blob/main/benchmarks/rendering/bunnymark.gd) runs its rendering scenes for five seconds and reports average per-frame render CPU and GPU metrics. Its [published results repository](https://github.com/godotengine/godot-benchmarks-results/blob/main/2026-11-10_e6e2a8742.md) identifies the per-GPU values above. Unity's [Performance Testing package](https://docs.unity.cn/Packages/com.unity.test-framework.performance%403.2/manual/index.html) and Unreal's [`stat unit` documentation](https://dev.epicgames.com/documentation/unreal-engine/stat-commands-in-unreal-engine) describe measurement tools, but we found no published result for this exact scene from either engine.
 
 This is the same workload definition, not a controlled same-machine run: Godot's numbers come from its dedicated server and specific GPU runs, while ZARVAN was measured locally under Flutter test JIT. The local test measures CPU-side `CustomPainter.paint`, excludes GPU rasterization, uses a generated bunny silhouette rather than Godot's source texture, and reports movement separately for each sprite count. Hardware, build mode, renderer, and harness differ, so do not interpret ratios as an engine speed ranking. Reproduce the ZARVAN run from `packages/zarvan_flutter` with `flutter test benchmark/bunnymark_benchmark_test.dart --reporter expanded`; see the [benchmark implementation](https://github.com/arashrasoulzadeh/zarvan/blob/main/packages/zarvan_flutter/benchmark/bunnymark_benchmark_test.dart).
+
+The [raw dataset](data/zarvan_godot_bunnymark.json) includes the host, sample counts, public Godot reference values, and any optional phone run. Run `make rebenchmark` to repeat the desktop run. The command first asks whether to add a phone run; if selected, it lists connected Android/iOS devices and runs the same three cases in Flutter profile mode, recording UI build and GPU raster frame timings. It refreshes the raw dataset, chart, README, and bilingual benchmark pages, prints a summary, then asks whether to commit and push the generated update.
 
 ## ZARVAN's latest checked-in runtime results
 

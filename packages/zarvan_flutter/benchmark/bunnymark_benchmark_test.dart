@@ -1,3 +1,5 @@
+// ignore_for_file: deprecated_member_use
+
 import 'dart:io';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
@@ -48,7 +50,7 @@ Future<BenchmarkCaseResult> _measureBunnymark(
       rng.nextDouble() * 360,
       0.8,
       0.8,
-    ).toColor().value;
+    ).toColor().toARGB32();
   });
   final atlasImage = await _bunnyImage(tester);
   final atlas = AtlasRegistry()
@@ -104,7 +106,7 @@ Future<BenchmarkCaseResult> _measureBunnymark(
     for (var i = 0; i < count; i++) {
       positionStore.set(entities[i], positions[i]);
     }
-    await tester.pump(const Duration(milliseconds: 1000 ~/ 60));
+      await tester.pump(const Duration(microseconds: 1000000 ~/ 60));
     if (frame >= warmupFrames) {
       paintUs.add(frameStats.paintMs * 1000);
       simulationUs.add(updateWatch.elapsedMicroseconds.toDouble());

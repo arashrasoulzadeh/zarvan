@@ -37,17 +37,21 @@ description: "اندازه‌گیری‌های اجرای زروان و مقای
 
 ![نتایج رسمی CPU رندر Bunnymark در Godot و زمان CPU رسم در زروان](../img/bunnymark-engine-comparison.svg)
 
-| تعداد اسپرایت | CPU رندر Godot · AMD / Intel / NVIDIA (ms) | CPU رسم زروان · میانگین / میانه / P95 (ms) |
-|---:|---:|---:|
-| ۵٬۰۰۰ | 0.354 / 0.372 / 4.512 | 0.766 / 0.721 / 0.974 |
-| ۱۰٬۰۰۰ | 0.738 / 0.824 / 8.773 | 1.517 / 1.405 / 1.923 |
-| ۲۰٬۰۰۰ | 1.859 / 2.540 / 16.410 | 5.547 / 5.096 / 6.714 |
+<!-- BUNNYMARK_RESULTS_START -->
+| تعداد اسپرایت | CPU رندر Godot · AMD / Intel / NVIDIA (ms) | CPU رسم زروان دسکتاپ · میانگین / میانه / P95 (ms) |
+|---:|---|---|
+| 5,000 | 0.354 / 0.372 / 4.512 | 0.790 / 0.743 / 1.008 |
+| 10,000 | 0.738 / 0.824 / 8.773 | 1.437 / 1.375 / 1.729 |
+| 20,000 | 1.859 / 2.540 / 16.410 | 5.163 / 5.034 / 6.065 |
+<!-- BUNNYMARK_RESULTS_END -->
 
 Godot زمان GPU را هم جداگانه منتشر می‌کند؛ زروان در این آزمون رستر GPU را اندازه نمی‌گیرد. بستهٔ Performance Testing در Unity و `stat unit` در Unreal روش‌های رسمی اندازه‌گیری هستند، اما نتیجهٔ منتشرشده‌ای از همین صحنه در آن دو موتور پیدا نکردیم.
 
 مخزن [بنچمارک رسمی Godot](https://github.com/godotengine/godot-benchmarks/blob/main/benchmarks/rendering/bunnymark.gd) صحنه‌های رندر را پنج ثانیه اجرا می‌کند و میانگین زمان CPU و GPU هر فریم را گزارش می‌دهد. [دادهٔ منتشرشدهٔ رسمی](https://github.com/godotengine/godot-benchmarks-results/blob/main/2026-11-10_e6e2a8742.md) اعداد تفکیک‌شده بر اساس GPU را مشخص می‌کند. مستندات [بستهٔ Performance Testing در Unity](https://docs.unity.cn/Packages/com.unity.test-framework.performance%403.2/manual/index.html) و [دستور `stat unit` در Unreal](https://dev.epicgames.com/documentation/unreal-engine/stat-commands-in-unreal-engine) روش اندازه‌گیری را توضیح می‌دهند، اما نتیجهٔ منتشرشده‌ای از همین صحنه در این دو موتور پیدا نکردیم.
 
 تعریف بارکاری یکسان است، اما آزمون روی دستگاه مشترک انجام نشده: نتیجه‌های Godot از سرور اختصاصی و اجرای GPUهای مشخص‌اند؛ زروان محلی زیر Flutter test JIT سنجیده شده است. آزمون محلی فقط زمان CPU در `CustomPainter.paint` را می‌سنجد؛ تصویر خرگوش تولیدشده جایگزین تصویر منبع Godot است و شبیه‌سازی برای هر تعداد اسپرایت جداگانه گزارش شده. سخت‌افزار، حالت ساخت، رندرر و هارنس متفاوت‌اند؛ از نسبت اعداد رتبه‌بندی سرعت موتورها نسازید. برای بازتولید، از پوشهٔ `packages/zarvan_flutter` اجرا کنید: `flutter test benchmark/bunnymark_benchmark_test.dart --reporter expanded`؛ [پیاده‌سازی آزمون](https://github.com/arashrasoulzadeh/zarvan/blob/main/packages/zarvan_flutter/benchmark/bunnymark_benchmark_test.dart).
+
+[دادهٔ خام](../data/zarvan_godot_bunnymark.json) مشخصات میزبان، تعداد نمونه‌ها، مرجع Godot و اجرای اختیاری گوشی را نگه می‌دارد. برای اجرای دوبارهٔ دسکتاپ `make rebenchmark` را بزنید. ابتدا می‌پرسد بنچمارک گوشی هم اجرا شود یا نه؛ در صورت انتخاب، دستگاه‌های Android/iOS متصل را فهرست می‌کند و همان سه حالت را در Profile اندازه می‌گیرد. سپس دادهٔ خام، نمودار، README و داکیومنت‌های دو زبانه را به‌روز می‌کند، خلاصه را نشان می‌دهد و در پایان دربارهٔ commit و push می‌پرسد.
 
 ### اجرای تازهٔ دسکتاپ · ۱۹ دسامبر ۲۰۲۶
 

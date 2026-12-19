@@ -34,6 +34,30 @@ class FrameStats {
   /// direct subject of more than one live performance investigation.
   double lightingMs = 0;
 
+  /// Collects extra sprite counters during `EngineView.paint`. Disabled by
+  /// default; enable only while profiling because the per-sprite counters add
+  /// a small amount of CPU work.
+  bool collectSpriteDiagnostics = false;
+
+  /// Sprites that have a position and atlas and enter the regular sprite
+  /// culling/batching path during the most recent paint.
+  int spriteCandidates = 0;
+
+  /// Regular sprites kept after culling during the most recent paint.
+  int spritesVisible = 0;
+
+  /// Regular sprites rejected by viewport culling during the most recent paint.
+  int spritesCulled = 0;
+
+  /// Estimated sprite image area divided by viewport area. This is a geometric
+  /// coverage estimate, not a GPU overdraw counter; transparent texels and
+  /// overlap ordering are not measured.
+  double estimatedSpriteCoverageRatio = 0;
+
+  /// Canvas draw calls emitted for the regular sprite path: atlas batches plus
+  /// individual fallbacks.
+  int spriteDrawCalls = 0;
+
   /// Milliseconds between this and the previous *raw* ticker callback —
   /// the actual, unsmoothed frame interval (unlike
   /// `EngineView.showFpsOverlay`'s `fps` line, which averages over the
@@ -119,6 +143,13 @@ class FrameStats {
     'entities': entities,
     'sprites': sprites,
     'particles': particles,
+    if (collectSpriteDiagnostics) ...{
+      'spriteCandidates': spriteCandidates,
+      'spritesVisible': spritesVisible,
+      'spritesCulled': spritesCulled,
+      'estimatedSpriteCoverageRatio': estimatedSpriteCoverageRatio,
+      'spriteDrawCalls': spriteDrawCalls,
+    },
     if (followedSpeed != null) 'followedSpeed': followedSpeed,
   };
 

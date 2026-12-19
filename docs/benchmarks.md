@@ -40,10 +40,12 @@ Godot's official benchmark project includes `Bunnymark Sprite 2d` scenes with 5,
 <!-- BUNNYMARK_RESULTS_START -->
 | Sprite count | Godot CPU render · median / P95 (ms) · SM S731B · 2026-12-19 | ZARVAN CPU paint · median / P95 (ms) · SM S731B · 2026-12-19 | Godot GPU render · median / P95 (ms) · SM S731B · 2026-12-19 | ZARVAN GPU raster · median / P95 (ms) · SM S731B · 2026-12-19 |
 |---:|---|---|---|---|
-| 5,000 | 1.049 / 1.211 | 0.922 / 2.501 | 3.748 / 4.631 | 0.847 / 2.003 |
-| 10,000 | 1.371 / 1.546 | 3.188 / 3.913 | 5.112 / 5.860 | 1.514 / 7.376 |
-| 20,000 | 2.485 / 2.824 | 3.667 / 6.231 | 7.164 / 8.485 | 8.790 / 12.714 |
+| 5,000 | 1.049 / 1.211 | 0.950 / 2.653 | 3.748 / 4.631 | 0.911 / 2.195 |
+| 10,000 | 1.371 / 1.546 | 3.174 / 3.783 | 5.112 / 5.860 | 1.528 / 9.255 |
+| 20,000 | 2.485 / 2.824 | 3.736 / 6.060 | 7.164 / 8.485 | 10.048 / 13.270 |
 <!-- BUNNYMARK_RESULTS_END -->
+
+On-device profile captures also record visible and culled sprite counts, sprite draw-call count, and an estimated sprite-area/viewport-area ratio alongside Flutter `FrameTiming` raster duration. The ratio is a geometric fill estimate; it is not a GPU hardware overdraw counter and does not account for transparent texels.
 
 The table and graph use the same-phone captures. Godot's separately published AMD / Intel / NVIDIA values remain in the raw dataset for context; they are not mixed into this direct comparison. Unity and Unreal have official profiling documentation, but we found no published result for this exact scene from either engine.
 

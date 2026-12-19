@@ -87,9 +87,9 @@ Raw data: [138-case JSON](docs/data/zarvan_runtime_2026-12-19.json), [CSV](docs/
 <!-- BUNNYMARK_RESULTS_START -->
 | Sprite count | Godot CPU render · median / P95 (ms) · SM S731B · 2026-12-19 | ZARVAN CPU paint · median / P95 (ms) · SM S731B · 2026-12-19 | Godot GPU render · median / P95 (ms) · SM S731B · 2026-12-19 | ZARVAN GPU raster · median / P95 (ms) · SM S731B · 2026-12-19 |
 |---:|---|---|---|---|
-| 5,000 | 1.049 / 1.211 | 0.922 / 2.501 | 3.748 / 4.631 | 0.847 / 2.003 |
-| 10,000 | 1.371 / 1.546 | 3.188 / 3.913 | 5.112 / 5.860 | 1.514 / 7.376 |
-| 20,000 | 2.485 / 2.824 | 3.667 / 6.231 | 7.164 / 8.485 | 8.790 / 12.714 |
+| 5,000 | 1.049 / 1.211 | 0.950 / 2.653 | 3.748 / 4.631 | 0.911 / 2.195 |
+| 10,000 | 1.371 / 1.546 | 3.174 / 3.783 | 5.112 / 5.860 | 1.528 / 9.255 |
+| 20,000 | 2.485 / 2.824 | 3.736 / 6.060 | 7.164 / 8.485 | 10.048 / 13.270 |
 <!-- BUNNYMARK_RESULTS_END -->
 
 ![Bunnymark engine comparison graph](docs/img/bunnymark-engine-comparison.svg)

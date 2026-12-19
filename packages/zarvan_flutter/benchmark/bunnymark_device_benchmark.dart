@@ -14,6 +14,16 @@ import 'package:zarvan_flutter/zarvan_flutter.dart' hide Text;
 const _warmupFrames = 30;
 const _measurementDuration = Duration(seconds: 5);
 
+double _percentile(List<double> values, double percentile) {
+  final sorted = values.toList()..sort();
+  if (sorted.length == 1) return sorted.first;
+  final index = (sorted.length - 1) * percentile;
+  final lower = index.floor();
+  final upper = index.ceil();
+  if (lower == upper) return sorted[lower];
+  return sorted[lower] + (sorted[upper] - sorted[lower]) * (index - lower);
+}
+
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
   runApp(const _DeviceBenchmarkApp());
@@ -87,11 +97,16 @@ class _DeviceBenchmarkAppState extends State<_DeviceBenchmarkApp> {
       );
     }
 
-    final frameStats = FrameStats();
+    final frameStats = FrameStats()..collectSpriteDiagnostics = true;
     final rasterUs = <double>[];
     final buildUs = <double>[];
     final paintUs = <double>[];
     final simulationUs = <double>[];
+    final spriteCandidateSamples = <double>[];
+    final visibleSpriteSamples = <double>[];
+    final culledSpriteSamples = <double>[];
+    final spriteDrawCallSamples = <double>[];
+    final spriteCoverageSamples = <double>[];
     var timingFramesSeen = 0;
     var ticks = 0;
     var measurementWatch = Stopwatch();
@@ -148,6 +163,11 @@ class _DeviceBenchmarkAppState extends State<_DeviceBenchmarkApp> {
           if (isMeasuring) {
             paintUs.add(frameStats.paintMs * 1000);
             simulationUs.add(watch.elapsedMicroseconds.toDouble());
+            spriteCandidateSamples.add(frameStats.spriteCandidates.toDouble());
+            visibleSpriteSamples.add(frameStats.spritesVisible.toDouble());
+            culledSpriteSamples.add(frameStats.spritesCulled.toDouble());
+            spriteDrawCallSamples.add(frameStats.spriteDrawCalls.toDouble());
+            spriteCoverageSamples.add(frameStats.estimatedSpriteCoverageRatio);
           }
           if (measurementStarted &&
               measurementWatch.elapsed >= _measurementDuration &&
@@ -204,6 +224,15 @@ class _DeviceBenchmarkAppState extends State<_DeviceBenchmarkApp> {
         'cpuPaintP95Ms': paintStats.p95Ms,
         'simulationMedianMs': simulationStats.medianMs,
         'simulationP95Ms': simulationStats.p95Ms,
+        'spriteCandidatesMedian': _percentile(spriteCandidateSamples, 0.5),
+        'spriteCandidatesP95': _percentile(spriteCandidateSamples, 0.95),
+        'spritesVisibleMedian': _percentile(visibleSpriteSamples, 0.5),
+        'spritesVisibleP95': _percentile(visibleSpriteSamples, 0.95),
+        'spritesCulledMedian': _percentile(culledSpriteSamples, 0.5),
+        'spritesCulledP95': _percentile(culledSpriteSamples, 0.95),
+        'spriteDrawCallsMedian': _percentile(spriteDrawCallSamples, 0.5),
+        'spriteCoverageRatioMedian': _percentile(spriteCoverageSamples, 0.5),
+        'spriteCoverageRatioP95': _percentile(spriteCoverageSamples, 0.95),
         'spriteWidth': 26,
         'spriteHeight': 37,
         'gravityPxPerSecondSquared': 980,

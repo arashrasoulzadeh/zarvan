@@ -1171,6 +1171,15 @@ class _EnginePainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final paintStopwatch = Stopwatch()..start();
     spriteBatchPool?.reset();
+    final stats = frameStats;
+    if (stats?.collectSpriteDiagnostics == true) {
+      stats!
+        ..spriteCandidates = 0
+        ..spritesVisible = 0
+        ..spritesCulled = 0
+        ..estimatedSpriteCoverageRatio = 0
+        ..spriteDrawCalls = 0;
+    }
     frameStats?.lightingMs =
         0; // accumulated across every _drawLighting call this frame
     final positions = world.componentsOf<Position>();
@@ -2579,6 +2588,8 @@ class _EnginePainter extends CustomPainter {
   ) {
     final sprites = world.componentsOf<Sprite>();
     if (sprites.length == 0) return order;
+    final collectDiagnostics = frameStats?.collectSpriteDiagnostics == true;
+    final stats = frameStats;
 
     final indicesByZ = <int, List<int>>{};
     for (var i = 0; i < sprites.length; i++) {
@@ -2588,6 +2599,7 @@ class _EnginePainter extends CustomPainter {
       // Skip normal-mapped sprites (handled separately)
       if (sprite.normalAtlasId != null) continue;
       if (pos == null || !atlasRegistry.has(sprite.atlasId)) continue;
+      if (collectDiagnostics) stats!.spriteCandidates++;
       (indicesByZ[sprite.zIndex] ??= []).add(i);
     }
 
@@ -2664,7 +2676,17 @@ class _EnginePainter extends CustomPainter {
             screenY + cullReach > 0 &&
             screenX - cullReach < size.width &&
             screenY - cullReach < size.height)) {
+          if (collectDiagnostics) stats!.spritesCulled++;
           continue;
+        }
+        if (collectDiagnostics) {
+          stats!.spritesVisible++;
+          if (size.width > 0 && size.height > 0) {
+            stats.estimatedSpriteCoverageRatio +=
+                srcRect.width * sprite.scaleX.abs() * zoom *
+                srcRect.height * sprite.scaleY.abs() * zoom /
+                (size.width * size.height);
+          }
         }
 
         // `FacingSystem` flips with a negative scaleX of the same magnitude;
@@ -2714,6 +2736,13 @@ class _EnginePainter extends CustomPainter {
         );
       }
 
+      if (collectDiagnostics) {
+        stats!.spriteDrawCalls +=
+            batchesByImage.length +
+            tintedByImage.length +
+            mirroredByImage.length +
+            fallbackIndices.length;
+      }
       if (batchesByImage.isNotEmpty ||
           tintedByImage.isNotEmpty ||
           mirroredByImage.isNotEmpty) {

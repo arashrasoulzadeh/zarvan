@@ -18,28 +18,28 @@
 <line x1="117.0" y1="309.2" x2="117.0" y2="304.2" stroke="#253247" stroke-width="1.5"/>
 <line x1="112.0" y1="304.2" x2="122.0" y2="304.2" stroke="#253247" stroke-width="1.5"/>
 <text x="117.0" y="303.2" text-anchor="middle" class="axis">1.05</text>
-<rect x="163.0" y="313.2" width="32" height="28.8" rx="3" fill="#df8b32"/>
-<line x1="179.0" y1="313.2" x2="179.0" y2="263.8" stroke="#253247" stroke-width="1.5"/>
-<line x1="174.0" y1="263.8" x2="184.0" y2="263.8" stroke="#253247" stroke-width="1.5"/>
-<text x="179.0" y="307.2" text-anchor="middle" class="axis">0.92</text>
+<rect x="163.0" y="312.3" width="32" height="29.7" rx="3" fill="#df8b32"/>
+<line x1="179.0" y1="312.3" x2="179.0" y2="259.1" stroke="#253247" stroke-width="1.5"/>
+<line x1="174.0" y1="259.1" x2="184.0" y2="259.1" stroke="#253247" stroke-width="1.5"/>
+<text x="179.0" y="306.3" text-anchor="middle" class="axis">0.95</text>
 <text x="148.0" y="364" text-anchor="middle" class="small">5,000</text>
 <rect x="229.0" y="299.1" width="32" height="42.9" rx="3" fill="#3976c5"/>
 <line x1="245.0" y1="299.1" x2="245.0" y2="293.7" stroke="#253247" stroke-width="1.5"/>
 <line x1="240.0" y1="293.7" x2="250.0" y2="293.7" stroke="#253247" stroke-width="1.5"/>
 <text x="245.0" y="293.1" text-anchor="middle" class="axis">1.37</text>
-<rect x="291.0" y="242.4" width="32" height="99.6" rx="3" fill="#df8b32"/>
-<line x1="307.0" y1="242.4" x2="307.0" y2="219.7" stroke="#253247" stroke-width="1.5"/>
-<line x1="302.0" y1="219.7" x2="312.0" y2="219.7" stroke="#253247" stroke-width="1.5"/>
-<text x="307.0" y="236.4" text-anchor="middle" class="axis">3.19</text>
+<rect x="291.0" y="242.8" width="32" height="99.2" rx="3" fill="#df8b32"/>
+<line x1="307.0" y1="242.8" x2="307.0" y2="223.8" stroke="#253247" stroke-width="1.5"/>
+<line x1="302.0" y1="223.8" x2="312.0" y2="223.8" stroke="#253247" stroke-width="1.5"/>
+<text x="307.0" y="236.8" text-anchor="middle" class="axis">3.17</text>
 <text x="276.0" y="364" text-anchor="middle" class="small">10,000</text>
 <rect x="357.0" y="264.4" width="32" height="77.6" rx="3" fill="#3976c5"/>
 <line x1="373.0" y1="264.4" x2="373.0" y2="253.8" stroke="#253247" stroke-width="1.5"/>
 <line x1="368.0" y1="253.8" x2="378.0" y2="253.8" stroke="#253247" stroke-width="1.5"/>
 <text x="373.0" y="258.4" text-anchor="middle" class="axis">2.48</text>
-<rect x="419.0" y="227.4" width="32" height="114.6" rx="3" fill="#df8b32"/>
-<line x1="435.0" y1="227.4" x2="435.0" y2="147.3" stroke="#253247" stroke-width="1.5"/>
-<line x1="430.0" y1="147.3" x2="440.0" y2="147.3" stroke="#253247" stroke-width="1.5"/>
-<text x="435.0" y="221.4" text-anchor="middle" class="axis">3.67</text>
+<rect x="419.0" y="225.2" width="32" height="116.8" rx="3" fill="#df8b32"/>
+<line x1="435.0" y1="225.2" x2="435.0" y2="152.6" stroke="#253247" stroke-width="1.5"/>
+<line x1="430.0" y1="152.6" x2="440.0" y2="152.6" stroke="#253247" stroke-width="1.5"/>
+<text x="435.0" y="219.2" text-anchor="middle" class="axis">3.74</text>
 <text x="404.0" y="364" text-anchor="middle" class="small">20,000</text>
 <text x="566" y="78" class="panel">GPU render / raster</text>
 <line x1="566" y1="342.0" x2="950" y2="342.0" stroke="#d8dee8"/>
@@ -56,28 +56,28 @@
 <line x1="599.0" y1="275.1" x2="599.0" y2="259.3" stroke="#253247" stroke-width="1.5"/>
 <line x1="594.0" y1="259.3" x2="604.0" y2="259.3" stroke="#253247" stroke-width="1.5"/>
 <text x="599.0" y="269.1" text-anchor="middle" class="axis">3.75</text>
-<rect x="645.0" y="326.9" width="32" height="15.1" rx="3" fill="#df8b32"/>
-<line x1="661.0" y1="326.9" x2="661.0" y2="306.2" stroke="#253247" stroke-width="1.5"/>
-<line x1="656.0" y1="306.2" x2="666.0" y2="306.2" stroke="#253247" stroke-width="1.5"/>
-<text x="661.0" y="320.9" text-anchor="middle" class="axis">0.85</text>
+<rect x="645.0" y="325.7" width="32" height="16.3" rx="3" fill="#df8b32"/>
+<line x1="661.0" y1="325.7" x2="661.0" y2="302.8" stroke="#253247" stroke-width="1.5"/>
+<line x1="656.0" y1="302.8" x2="666.0" y2="302.8" stroke="#253247" stroke-width="1.5"/>
+<text x="661.0" y="319.7" text-anchor="middle" class="axis">0.91</text>
 <text x="630.0" y="364" text-anchor="middle" class="small">5,000</text>
 <rect x="711.0" y="250.7" width="32" height="91.3" rx="3" fill="#3976c5"/>
 <line x1="727.0" y1="250.7" x2="727.0" y2="237.4" stroke="#253247" stroke-width="1.5"/>
 <line x1="722.0" y1="237.4" x2="732.0" y2="237.4" stroke="#253247" stroke-width="1.5"/>
 <text x="727.0" y="244.7" text-anchor="middle" class="axis">5.11</text>
-<rect x="773.0" y="315.0" width="32" height="27.0" rx="3" fill="#df8b32"/>
-<line x1="789.0" y1="315.0" x2="789.0" y2="210.3" stroke="#253247" stroke-width="1.5"/>
-<line x1="784.0" y1="210.3" x2="794.0" y2="210.3" stroke="#253247" stroke-width="1.5"/>
-<text x="789.0" y="309.0" text-anchor="middle" class="axis">1.51</text>
+<rect x="773.0" y="314.7" width="32" height="27.3" rx="3" fill="#df8b32"/>
+<line x1="789.0" y1="314.7" x2="789.0" y2="176.7" stroke="#253247" stroke-width="1.5"/>
+<line x1="784.0" y1="176.7" x2="794.0" y2="176.7" stroke="#253247" stroke-width="1.5"/>
+<text x="789.0" y="308.7" text-anchor="middle" class="axis">1.53</text>
 <text x="758.0" y="364" text-anchor="middle" class="small">10,000</text>
 <rect x="839.0" y="214.1" width="32" height="127.9" rx="3" fill="#3976c5"/>
 <line x1="855.0" y1="214.1" x2="855.0" y2="190.5" stroke="#253247" stroke-width="1.5"/>
 <line x1="850.0" y1="190.5" x2="860.0" y2="190.5" stroke="#253247" stroke-width="1.5"/>
 <text x="855.0" y="208.1" text-anchor="middle" class="axis">7.16</text>
-<rect x="901.0" y="185.0" width="32" height="157.0" rx="3" fill="#df8b32"/>
-<line x1="917.0" y1="185.0" x2="917.0" y2="115.0" stroke="#253247" stroke-width="1.5"/>
-<line x1="912.0" y1="115.0" x2="922.0" y2="115.0" stroke="#253247" stroke-width="1.5"/>
-<text x="917.0" y="179.0" text-anchor="middle" class="axis">8.79</text>
+<rect x="901.0" y="162.6" width="32" height="179.4" rx="3" fill="#df8b32"/>
+<line x1="917.0" y1="162.6" x2="917.0" y2="105.0" stroke="#253247" stroke-width="1.5"/>
+<line x1="912.0" y1="105.0" x2="922.0" y2="105.0" stroke="#253247" stroke-width="1.5"/>
+<text x="917.0" y="156.6" text-anchor="middle" class="axis">10.05</text>
 <text x="886.0" y="364" text-anchor="middle" class="small">20,000</text>
 <rect x="420" y="397" width="12" height="12" rx="2" fill="#3976c5"/>
 <text x="438" y="407" class="small">Godot</text>

@@ -59,6 +59,10 @@ void main() {
         screenSprite,
         Sprite('atlas', 'a', screenSpace: true),
       );
+      final culledSprite = world.spawn();
+      world.componentsOf<Position>().set(culledSprite, Position(1000, 1000));
+      world.componentsOf<Sprite>().set(culledSprite, Sprite('atlas', 'a'));
+      final frameStats = FrameStats()..collectSpriteDiagnostics = true;
 
       final boundaryKey = UniqueKey();
       await tester.pumpWidget(
@@ -73,6 +77,7 @@ void main() {
                   world: world,
                   atlasRegistry: registry,
                   camera: camera,
+                  frameStats: frameStats,
                 ),
               ),
             ),
@@ -123,6 +128,11 @@ void main() {
       // screenSpace ignores the camera and keeps the sprite at (12, 10).
       expect(pixelAt(12, 10), Colors.white);
       expect(pixelAt(40, 48), Colors.black);
+      expect(frameStats.spriteCandidates, 4);
+      expect(frameStats.spritesVisible, 3);
+      expect(frameStats.spritesCulled, 1);
+      expect(frameStats.spriteDrawCalls, 2);
+      expect(frameStats.estimatedSpriteCoverageRatio, closeTo(0.048, 1e-6));
       image.dispose();
       world.dispose();
       atlasImage.dispose();

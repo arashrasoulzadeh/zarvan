@@ -22,6 +22,7 @@ DOC_PATHS = [
     ROOT / "docs/fa/benchmarks.md",
 ]
 FLUTTER = os.environ.get("FLUTTER", "flutter")
+SITE_PYTHON = ROOT / "venv/bin/python"
 START_MARKER = "<<<ZARVAN_BUNNYMARK_DEVICE_JSON_START>>>"
 END_MARKER = "<<<ZARVAN_BUNNYMARK_DEVICE_JSON_END>>>"
 CHUNK_PREFIX = "ZARVAN_BUNNYMARK_CHUNK:"
@@ -113,55 +114,104 @@ def run_desktop_benchmark() -> dict[str, Any]:
 def run_device_benchmark(device: dict[str, Any]) -> dict[str, Any]:
     device_id = str(device["id"])
     device_name = str(device.get("name", device_id))
-    command = [
-        FLUTTER,
-        "run",
-        "--profile",
-        "--no-pub",
-        "-d",
-        device_id,
-        f"--dart-define=ZARVAN_BENCH_DEVICE_NAME={device_name}",
-        "-t",
-        "benchmark/bunnymark_device_benchmark.dart",
-    ]
-    print(f"\n$ {' '.join(command)}", flush=True)
-    process = subprocess.Popen(
-        command,
-        cwd=PACKAGE,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.STDOUT,
-        text=True,
-        bufsize=1,
-    )
-    chunks: list[str] = []
-    started = False
-    complete = False
-    try:
-        assert process.stdout is not None
-        for line in process.stdout:
-            print(line, end="", flush=True)
-            if START_MARKER in line:
-                started = True
-                chunks.clear()
-            elif CHUNK_PREFIX in line and started:
-                chunks.append(line.split(CHUNK_PREFIX, 1)[1].strip())
-            elif END_MARKER in line and started:
-                complete = True
-                break
-        if complete and process.poll() is None:
-            process.send_signal(signal.SIGINT)
+    with tempfile.TemporaryDirectory(prefix="zarvan-bunnymark-host-") as temp_dir:
+        host = Path(temp_dir) / "app"
+        run(
+            [
+                FLUTTER,
+                "create",
+                "--no-pub",
+                "--platforms=android,ios",
+                "--project-name=zarvan_bunnymark_host",
+                "--org=ir.zarvan",
+                str(host),
+            ]
+        )
+        flutter_path = json.dumps(str(PACKAGE))
+        (host / "pubspec.yaml").write_text(
+            "name: zarvan_bunnymark_host\n"
+            "publish_to: none\n"
+            "environment:\n"
+            '  sdk: ">=3.10.0 <4.0.0"\n'
+            '  flutter: ">=3.38.1"\n'
+            "dependencies:\n"
+            "  flutter:\n"
+            "    sdk: flutter\n"
+            "  zarvan_flutter:\n"
+            f"    path: {flutter_path}\n"
+            "flutter:\n"
+            "  uses-material-design: true\n",
+            encoding="utf-8",
+        )
+        overrides = ["dependency_overrides:"]
+        for package in ("zarvan_core", "zarvan_physics", "zarvan_rendering"):
+            overrides.extend(
+                [
+                    f"  {package}:",
+                    f"    path: {json.dumps(str(ROOT / 'packages' / package))}",
+                ]
+            )
+        (host / "pubspec_overrides.yaml").write_text(
+            "\n".join(overrides) + "\n", encoding="utf-8"
+        )
+        (host / "lib/main.dart").write_text(
+            (PACKAGE / "benchmark/bunnymark_device_benchmark.dart").read_text(
+                encoding="utf-8"
+            ),
+            encoding="utf-8",
+        )
+        pub_env = os.environ.copy()
+        pub_env.setdefault("PUB_HOSTED_URL", "https://pub.flutter-io.cn")
+        run([FLUTTER, "pub", "get"], cwd=host, env=pub_env)
+        command = [
+            FLUTTER,
+            "run",
+            "--profile",
+            "--no-pub",
+            "-d",
+            device_id,
+            f"--dart-define=ZARVAN_BENCH_DEVICE_NAME={device_name}",
+            "-t",
+            "lib/main.dart",
+        ]
+        print(f"\n$ {' '.join(command)}", flush=True)
+        process = subprocess.Popen(
+            command,
+            cwd=host,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+            bufsize=1,
+        )
+        chunks: list[str] = []
+        started = False
+        complete = False
         try:
-            process.wait(timeout=12)
-        except subprocess.TimeoutExpired:
-            process.terminate()
-            process.wait(timeout=5)
-        if not complete:
-            raise RuntimeError("The phone run ended without a complete Bunnymark JSON report.")
-        report = json.loads("".join(chunks))
-    finally:
-        if process.poll() is None:
-            process.terminate()
-            process.wait(timeout=5)
+            assert process.stdout is not None
+            for line in process.stdout:
+                print(line, end="", flush=True)
+                if START_MARKER in line:
+                    started = True
+                    chunks.clear()
+                elif CHUNK_PREFIX in line and started:
+                    chunks.append(line.split(CHUNK_PREFIX, 1)[1].strip())
+                elif END_MARKER in line and started:
+                    complete = True
+                    break
+            if complete and process.poll() is None:
+                process.send_signal(signal.SIGINT)
+            try:
+                process.wait(timeout=12)
+            except subprocess.TimeoutExpired:
+                process.terminate()
+                process.wait(timeout=5)
+            if not complete:
+                raise RuntimeError("The phone run ended without a complete Bunnymark JSON report.")
+            report = json.loads("".join(chunks))
+        finally:
+            if process.poll() is None:
+                process.terminate()
+                process.wait(timeout=5)
 
     report["deviceName"] = device_name
     report["deviceId"] = device_id
@@ -260,8 +310,9 @@ def main() -> int:
     desktop = run_desktop_benchmark()
     device_report = run_device_benchmark(device) if device is not None else None
     update_dataset(desktop, device_report)
-    run([sys.executable, "tool/gen_bunnymark_comparison_chart.py"])
-    run([sys.executable, "tool/build_site.py", "--strict", "--check"])
+    python = str(SITE_PYTHON if SITE_PYTHON.exists() else Path(sys.executable))
+    run([python, "tool/gen_bunnymark_comparison_chart.py"])
+    run([python, "tool/build_site.py", "--strict", "--check"])
     latest = json.loads(DATA_PATH.read_text(encoding="utf-8"))
     print_results(latest)
     if ask_yes_no("Commit and push this benchmark data update to the current branch?"):

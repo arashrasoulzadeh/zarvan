@@ -18,6 +18,7 @@ dependencies:
   # Self-referencing git dependencies, same pattern as the engine packages (see
   # zarvan_core/pubspec.yaml). Local development uses pubspec_overrides.yaml.
   path: ^1.9.0
+  analyzer: ^12.1.0
   zarvan_core:
     git:
       url: https://github.com/arashrasoulzadeh/zarvan.git

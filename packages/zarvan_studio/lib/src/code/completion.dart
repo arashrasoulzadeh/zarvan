@@ -12,9 +12,26 @@ class CompletionItem {
   final String kind;
   final String label;
   final String? detail;
+  final String? filterText;
+  final String? sortText;
+  final List<CompletionTextEdit> textEdits;
 
-  CompletionItem(this.name, this.kind, {String? label, this.detail})
-    : label = label ?? name;
+  CompletionItem(
+    this.name,
+    this.kind, {
+    String? label,
+    this.detail,
+    this.filterText,
+    this.sortText,
+    this.textEdits = const [],
+  }) : label = label ?? name;
+}
+
+class CompletionTextEdit {
+  const CompletionTextEdit(this.start, this.end, this.newText);
+  final int start;
+  final int end;
+  final String newText;
 }
 
 /// The icon shown for a completion of [kind], so the list reads at a glance the

@@ -28,6 +28,11 @@ class ProjectOpenScreen extends StatefulWidget {
   /// tests pass their own.
   final void Function(BuildContext context, StudioProject project) onOpened;
 
+  /// Async form used by the standalone app so the opening indicator remains
+  /// visible until its project window has been created.
+  final Future<void> Function(BuildContext context, StudioProject project)?
+  onOpenProject;
+
   /// Where the "Updates" window checks. Null reads `updates` from `studio_prefs.json`; tests
   /// pass their own so no real file or network is involved.
   final UpdateConfig? Function()? updateConfig;
@@ -49,6 +54,7 @@ class ProjectOpenScreen extends StatefulWidget {
   const ProjectOpenScreen({
     super.key,
     required this.onOpened,
+    this.onOpenProject,
     this.updateConfig,
     this.prefsFile,
     this.createProject,
@@ -81,6 +87,12 @@ class ProjectOpenScreen extends StatefulWidget {
                   onOpenTools: onOpenTools,
                   prefsFile: prefsFile,
                 ),
+                onOpenProject: (homeContext, nextProject) => openProject(
+                  homeContext,
+                  nextProject,
+                  onOpenTools: onOpenTools,
+                  prefsFile: prefsFile,
+                ),
                 onOpenTools: onOpenTools,
               ),
             ),
@@ -98,6 +110,8 @@ class _ProjectOpenScreenState extends State<ProjectOpenScreen> {
   final _path = TextEditingController();
   final _pathFocus = FocusNode(debugLabel: 'project-home-search');
   String? _error;
+  bool _openingProject = false;
+  String _openingPath = '';
   late List<String> _recent;
   String _activeSection = 'Home';
   String _query = '';
@@ -183,19 +197,44 @@ class _ProjectOpenScreenState extends State<ProjectOpenScreen> {
     );
   }
 
-  void _open([String? path]) {
+  Future<void> _open([String? path]) async {
+    if (_openingProject) return;
     final target = (path ?? _path.text).trim();
     if (path != null) _path.text = target;
+    if (target.isEmpty) return;
+    setState(() {
+      _openingProject = true;
+      _openingPath = target;
+      _error = null;
+    });
     try {
+      // Let the progress overlay paint before scanning large project folders.
+      await Future<void>.delayed(const Duration(milliseconds: 80));
       final project = StudioProject.open(target);
+      if (!mounted) return;
       rememberRecentProject(project.root, _prefs);
       setState(() {
         _recent = loadRecentProjects(_prefs);
         _error = null;
       });
-      widget.onOpened(context, project);
+      final openProject = widget.onOpenProject;
+      if (openProject == null) {
+        widget.onOpened(context, project);
+      } else {
+        await openProject(context, project);
+      }
     } on ProjectOpenException catch (e) {
-      setState(() => _error = e.message);
+      if (mounted) setState(() => _error = e.message);
+    } on Object catch (error) {
+      if (mounted) {
+        setState(
+          () => _error = StudioStrings.t('studio.openProjectFailed', {
+            'error': '$error',
+          }),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _openingProject = false);
     }
   }
 
@@ -366,99 +405,146 @@ class _ProjectOpenScreenState extends State<ProjectOpenScreen> {
       child: Focus(
         autofocus: true,
         child: Scaffold(
-          body: Row(
+          body: Stack(
             children: [
-              SizedBox(
-                width: 220,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: ZarvanDesktopPalette.of(context).panel,
-                    border: BorderDirectional(
-                      end: BorderSide(color: Theme.of(context).dividerColor),
-                    ),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      const SizedBox(height: 22),
-                      const Padding(
-                        padding: EdgeInsets.symmetric(
-                          horizontal: 20,
-                          vertical: 12,
+              Row(
+                children: [
+                  SizedBox(
+                    width: 220,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: ZarvanDesktopPalette.of(context).panel,
+                        border: BorderDirectional(
+                          end: BorderSide(
+                            color: Theme.of(context).dividerColor,
+                          ),
                         ),
-                        child: _StudioBrand(),
                       ),
-                      const SizedBox(height: 28),
-                      for (final item in const [
-                        ('Home', Icons.home_outlined),
-                        ('Projects', Icons.folder_outlined),
-                        ('Documentation', Icons.menu_book_outlined),
-                        ('Settings', Icons.settings_outlined),
-                      ])
-                        Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 3,
-                          ),
-                          child: ui.navigationItem(
-                            ZarvanNavigationItem(
-                              label: StudioStrings.t(switch (item.$1) {
-                                'Home' => 'project_open_screen.home',
-                                'Projects' => 'project_open_screen.projects',
-                                'Documentation' =>
-                                  'project_open_screen.documentation',
-                                _ => 'project_open_screen.settings',
-                              }),
-                              icon: item.$2,
-                              selected: _activeSection == item.$1,
-                              onPressed: () => _showSection(item.$1),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          const SizedBox(height: 22),
+                          const Padding(
+                            padding: EdgeInsets.symmetric(
+                              horizontal: 20,
+                              vertical: 12,
                             ),
+                            child: _StudioBrand(),
                           ),
-                        ),
-                      const Spacer(),
-                      Padding(
-                        padding: const EdgeInsets.all(14),
-                        child: ui.surface(
-                          padding: const EdgeInsets.all(12),
-                          child: Row(
-                            children: [
-                              Icon(
-                                Icons.auto_awesome,
-                                color: Color(0xff81f0c4),
-                                size: 18,
+                          const SizedBox(height: 28),
+                          for (final item in const [
+                            ('Home', Icons.home_outlined),
+                            ('Projects', Icons.folder_outlined),
+                            ('Documentation', Icons.menu_book_outlined),
+                            ('Settings', Icons.settings_outlined),
+                          ])
+                            Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 3,
                               ),
-                              SizedBox(width: 9),
-                              Expanded(
-                                child: Text(
-                                  StudioStrings.t(
-                                    'project_open_screen.tagline',
-                                  ),
-                                  style: TextStyle(fontSize: 12, height: 1.4),
+                              child: ui.navigationItem(
+                                ZarvanNavigationItem(
+                                  label: StudioStrings.t(switch (item.$1) {
+                                    'Home' => 'project_open_screen.home',
+                                    'Projects' =>
+                                      'project_open_screen.projects',
+                                    'Documentation' =>
+                                      'project_open_screen.documentation',
+                                    _ => 'project_open_screen.settings',
+                                  }),
+                                  icon: item.$2,
+                                  selected: _activeSection == item.$1,
+                                  onPressed: () => _showSection(item.$1),
                                 ),
                               ),
-                            ],
+                            ),
+                          const Spacer(),
+                          Padding(
+                            padding: const EdgeInsets.all(14),
+                            child: ui.surface(
+                              padding: const EdgeInsets.all(12),
+                              child: Row(
+                                children: [
+                                  Icon(
+                                    Icons.auto_awesome,
+                                    color: Color(0xff81f0c4),
+                                    size: 18,
+                                  ),
+                                  SizedBox(width: 9),
+                                  Expanded(
+                                    child: Text(
+                                      StudioStrings.t(
+                                        'project_open_screen.tagline',
+                                      ),
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        height: 1.4,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
                           ),
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                    ],
-                  ),
-                ),
-              ),
-              Expanded(
-                child: Column(
-                  children: [
-                    _topBar(context),
-                    Expanded(
-                      child: SingleChildScrollView(
-                        key: const Key('project-entry-scroll'),
-                        padding: const EdgeInsets.fromLTRB(26, 20, 26, 22),
-                        child: _homeContent(context),
+                          const SizedBox(height: 8),
+                        ],
                       ),
                     ),
-                  ],
-                ),
+                  ),
+                  Expanded(
+                    child: Column(
+                      children: [
+                        _topBar(context),
+                        Expanded(
+                          child: SingleChildScrollView(
+                            key: const Key('project-entry-scroll'),
+                            padding: const EdgeInsets.fromLTRB(26, 20, 26, 22),
+                            child: _homeContent(context),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ),
+              if (_openingProject) ...[
+                ModalBarrier(
+                  key: const Key('opening-project-barrier'),
+                  dismissible: false,
+                  color: Colors.black54,
+                ),
+                Center(
+                  child: Card(
+                    key: const Key('opening-project-progress'),
+                    child: SizedBox(
+                      width: 340,
+                      child: Padding(
+                        padding: const EdgeInsets.all(24),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              StudioStrings.t('project_open_screen.opening'),
+                              style: Theme.of(context).textTheme.titleMedium,
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              p.basename(_openingPath),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
+                            const SizedBox(height: 18),
+                            const LinearProgressIndicator(),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ],
           ),
         ),

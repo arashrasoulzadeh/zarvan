@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:isolate';
 
-import 'package:flutter/foundation.dart' show ValueListenable;
+import 'package:flutter/foundation.dart' show ValueListenable, compute;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
@@ -16,6 +16,8 @@ import 'auto_indent.dart';
 import 'editor_settings.dart';
 import 'bracket_match.dart';
 import 'completion.dart';
+import 'code_flow.dart';
+import 'code_flow_panel.dart';
 import 'dart_highlighter.dart';
 import 'find_replace.dart';
 import 'marks.dart';
@@ -25,9 +27,28 @@ import '../prefs/shortcuts.dart';
 import '../project/atomic_file.dart';
 import 'folding.dart';
 import '../project/document_recovery.dart';
+import '../project/studio_project.dart';
 
 Future<ProjectSymbols> _scanProjectSymbolsInIsolate(String root) =>
     Isolate.run(() => ProjectSymbols.scan(root));
+
+typedef _CodeFlowLoadRequest = ({
+  String rootPath,
+  String scope,
+  String filePath,
+  String source,
+  Map<int, String> statuses,
+});
+
+Future<List<CodeFlowFunction>> _loadCodeFlowScopeInBackground(
+  _CodeFlowLoadRequest request,
+) => loadCodeFlowScope(
+  rootPath: request.rootPath,
+  scope: request.scope,
+  currentFile: request.filePath,
+  currentSource: request.source,
+  currentLineStatuses: request.statuses,
+);
 
 /// A request from the project workspace to move an already-mounted editor caret.
 @immutable
@@ -148,11 +169,21 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
   int _lastNavigationRequest = 0;
   late String _saved;
   String? _error;
+  String? _errorDetails;
   List<AnalysisIssue>? _issues;
   final FocusNode _editorFocus = FocusNode();
   final UndoHistoryController _undoHistory = UndoHistoryController();
   int _completionIndex = 0;
   bool _completionDismissed = false;
+  bool _showAllCompletions = false;
+  _CodeViewMode _viewMode = _CodeViewMode.codeAndFlow;
+  List<CodeFlowFunction> _flowFunctions = const [];
+  List<CodeFlowGroup> _flowGroups = const [];
+  CodeFlowGroup? _flowSelectedGroup;
+  bool _flowOverviewLoading = false;
+  bool _flowLoading = false;
+  int _flowScanRequest = 0;
+  Timer? _flowTimer;
   DartSession? _session;
   StreamSubscription<List<LiveDiagnostic>>? _liveSub;
   List<LiveDiagnostic>? _live;
@@ -170,6 +201,7 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
   List<CompletionItem>? _serverItems;
   int _serverRequest = 0;
   bool _analyzing = false;
+  bool _connectingServer = false;
   bool? _lastReportedDirty;
   bool _findOpen = false;
   bool _replaceOpen = false;
@@ -238,6 +270,7 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
     _text = _isDart
         ? DartHighlightController(text: _saved)
         : TextEditingController(text: _saved);
+    if (_isDart) _refreshFlow();
     _text.addListener(_onTextChanged);
     _editorScroll.addListener(_syncGutterScroll);
     if (widget.initialLine > 0 || widget.initialCharacter > 0) {
@@ -250,6 +283,7 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
       _settings = _settingsStore!.read();
     }
     if (_isDart && root != null && widget.useLanguageServer) {
+      _connectingServer = true;
       _startServer(root);
     }
     if (_isDart && root != null) unawaited(_loadProjectSymbols(root));
@@ -282,6 +316,117 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
     }
   }
 
+  Future<void> _quickOpen() async {
+    final root = widget.projectRoot;
+    if (root == null) return;
+    List<String> files;
+    try {
+      files = await Isolate.run(() => StudioProject.open(root).codeFiles());
+    } on Object catch (error) {
+      _reportLanguageRequestFailure(error);
+      return;
+    }
+    if (!mounted) return;
+    final selected = await showDialog<String>(
+      context: context,
+      builder: (context) => _QuickOpenDialog(
+        files: files,
+        currentFile: p.relative(widget.filePath, from: root),
+      ),
+    );
+    if (selected == null || !mounted) return;
+    final path = p.normalize(p.absolute(p.join(root, selected)));
+    if (p.equals(path, widget.filePath)) {
+      _jumpToPosition(0, 0);
+    } else if (widget.onOpenLocation case final openLocation?) {
+      openLocation(path, 0, 0);
+    } else {
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => CodeEditorScreen(
+            filePath: path,
+            projectRoot: root,
+            analyzer: widget.analyzer,
+            useLanguageServer: widget.useLanguageServer,
+          ),
+        ),
+      );
+    }
+  }
+
+  void _toggleLineComment() {
+    if (!_isDart) return;
+    final source = _text.text;
+    final selection = _text.selection;
+    if (!selection.isValid) return;
+    final first = selection.start.clamp(0, source.length).toInt();
+    final last = selection.end.clamp(0, source.length).toInt();
+    final start = source.lastIndexOf('\n', first - 1) + 1;
+    final lastSelected =
+        last > first &&
+            last <= source.length &&
+            source.substring(first, last).endsWith('\n')
+        ? last - 1
+        : last;
+    final endAt = source.indexOf('\n', lastSelected);
+    final end = endAt < 0 ? source.length : endAt;
+    final lines = source.substring(start, end).split('\n');
+    final nonEmpty = lines.where((line) => line.trim().isNotEmpty).toList();
+    final uncomment =
+        nonEmpty.isNotEmpty &&
+        nonEmpty.every((line) => line.trimLeft().startsWith('//'));
+    final changes = <int>[];
+    final updated = <String>[];
+    for (final line in lines) {
+      final indent = line.length - line.trimLeft().length;
+      if (uncomment) {
+        final marker = line.indexOf('//', indent);
+        if (marker >= 0) {
+          var removeLength = 2;
+          if (marker + 2 < line.length && line[marker + 2] == ' ') {
+            removeLength++;
+          }
+          updated.add(line.replaceRange(marker, marker + removeLength, ''));
+          changes.add(-removeLength);
+        } else {
+          updated.add(line);
+          changes.add(0);
+        }
+      } else {
+        updated.add(line.replaceRange(indent, indent, '// '));
+        changes.add(3);
+      }
+    }
+    final replacement = updated.join('\n');
+    final nextText = source.replaceRange(start, end, replacement);
+
+    int shifted(int position) {
+      var delta = 0;
+      var lineStart = start;
+      for (var index = 0; index < lines.length; index++) {
+        final lineEnd = lineStart + lines[index].length;
+        if (position < lineStart) break;
+        if (position <= lineEnd) {
+          final indent = lines[index].length - lines[index].trimLeft().length;
+          if (position >= lineStart + indent) delta += changes[index];
+          break;
+        }
+        delta += changes[index];
+        lineStart = lineEnd + 1;
+      }
+      return (position + delta).clamp(0, nextText.length).toInt();
+    }
+
+    _text.value = TextEditingValue(
+      text: nextText,
+      selection: TextSelection(
+        baseOffset: shifted(selection.baseOffset),
+        extentOffset: shifted(selection.extentOffset),
+      ),
+    );
+    _editorFocus.requestFocus();
+  }
+
   /// Starts the language server for the project and opens this file in it. If the
   /// server cannot start, completion falls back to the local list.
   Future<void> _startServer(String root) async {
@@ -305,6 +450,11 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
                 }
               });
               _underline(list);
+              _flowTimer?.cancel();
+              _flowTimer = Timer(
+                const Duration(milliseconds: 180),
+                _refreshFlow,
+              );
             },
             onDone: () {
               if (!mounted) return;
@@ -316,18 +466,28 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
                 _references = null;
                 _quickFixes = null;
                 _hover = null;
+                _connectingServer = false;
                 if (_activeDockPanel != _CodeDockPanel.problems) {
                   _activeDockPanel = null;
                 }
               });
+              _flowTimer?.cancel();
+              _flowTimer = Timer(
+                const Duration(milliseconds: 180),
+                _refreshFlow,
+              );
               _underline(const []);
             },
           );
-      setState(() => _session = session);
+      setState(() {
+        _session = session;
+        _connectingServer = false;
+      });
       final ranges = await session.foldingRanges(widget.filePath);
       if (mounted) setState(() => _foldingRanges = ranges);
     } on Object {
       // Fall back to the local list; the editor works without the server.
+      if (mounted) setState(() => _connectingServer = false);
     }
   }
 
@@ -339,12 +499,123 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
     setState(() {
       _completionIndex = 0;
       _completionDismissed = false;
+      _showAllCompletions = false;
       _serverItems = null;
     });
+    _flowTimer?.cancel();
+    _flowTimer = Timer(const Duration(milliseconds: 220), _refreshFlow);
     _requestServerCompletions();
     _updateSearchHighlights();
     _updateBracketHighlight();
     _maybeAutoClose();
+  }
+
+  Future<void> _refreshFlow() async {
+    if (!_isDart) return;
+    final selectedGroup = _flowSelectedGroup;
+    if (selectedGroup != null) {
+      if (selectedGroup.scope == 'Project') {
+        await _openFlowGroup(selectedGroup);
+      }
+      return;
+    }
+    if (_flowGroups.isNotEmpty || _flowOverviewLoading) return;
+    final request = ++_flowScanRequest;
+    _flowOverviewLoading = true;
+    if (mounted) setState(() {});
+    try {
+      final groups = await loadCodeFlowOverview(
+        widget.projectRoot ?? p.dirname(widget.filePath),
+      );
+      if (!mounted || request != _flowScanRequest) return;
+      setState(() {
+        _flowGroups = groups;
+        _flowOverviewLoading = false;
+      });
+    } on Object catch (error) {
+      if (mounted && request == _flowScanRequest) {
+        setState(() {
+          _flowOverviewLoading = false;
+          _error = StudioStrings.t('code.flowLoadFailed', {
+            'error': '$error'.split('\n').first,
+          });
+        });
+        _errorDetails = '$error';
+      }
+    }
+  }
+
+  Future<void> _openFlowGroup(CodeFlowGroup group) async {
+    final request = ++_flowScanRequest;
+    final statuses = <int, String>{
+      for (final diagnostic in _live ?? const <LiveDiagnostic>[])
+        diagnostic.line: diagnostic.isError ? 'error' : 'warning',
+    };
+    setState(() {
+      _flowSelectedGroup = group;
+      _flowFunctions = const [];
+      _flowLoading = true;
+    });
+    try {
+      final functions = await compute(_loadCodeFlowScopeInBackground, (
+        rootPath: group.rootPath,
+        scope: group.scope,
+        filePath: widget.filePath,
+        source: _text.text,
+        statuses: statuses,
+      ));
+      if (!mounted || request != _flowScanRequest) return;
+      setState(() => _flowFunctions = functions);
+    } on Object catch (error) {
+      if (mounted && request == _flowScanRequest) {
+        final shortError = '$error'.split('\n').first;
+        setState(() {
+          _error = StudioStrings.t('code.flowLoadFailed', {
+            'error': shortError.length > 180
+                ? '${shortError.substring(0, 177)}…'
+                : shortError,
+          });
+        });
+        _errorDetails = '$error';
+      }
+    } finally {
+      if (mounted && request == _flowScanRequest) {
+        setState(() => _flowLoading = false);
+      }
+    }
+  }
+
+  void _openFlowLocation(String filePath, int line) {
+    if (p.equals(
+      p.normalize(p.absolute(filePath)),
+      p.normalize(p.absolute(widget.filePath)),
+    )) {
+      _jumpToPosition(line, 0);
+      _editorFocus.requestFocus();
+      return;
+    }
+    if (widget.onOpenLocation case final openLocation?) {
+      openLocation(filePath, line, 0);
+    } else {
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => CodeEditorScreen(
+            filePath: filePath,
+            projectRoot: widget.projectRoot,
+            analyzer: widget.analyzer,
+            useLanguageServer: widget.useLanguageServer,
+          ),
+        ),
+      );
+    }
+  }
+
+  Future<void> _copyErrorText(String text) async {
+    await Clipboard.setData(ClipboardData(text: text));
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(StudioStrings.t('code.errorCopied'))),
+    );
   }
 
   void _scheduleRecovery() {
@@ -539,6 +810,16 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
               item.kind,
               label: item.label,
               detail: item.detail,
+              filterText: item.filterText,
+              sortText: item.sortText,
+              textEdits: [
+                for (final edit in item.textEdits)
+                  CompletionTextEdit(
+                    _offsetOf(edit.startLine, edit.startCharacter),
+                    _offsetOf(edit.endLine, edit.endCharacter),
+                    edit.newText,
+                  ),
+              ],
             ),
         ];
       });
@@ -551,6 +832,7 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
   void dispose() {
     _symbolScanRequest++;
     _recoveryTimer?.cancel();
+    _flowTimer?.cancel();
     if (widget.shouldSaveRecoveryOnDispose?.call() ?? true) {
       if (_dirty) _recovery?.write(_text.text);
     } else {
@@ -631,14 +913,14 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
   KeyEventResult _onEditorKey(FocusNode node, KeyEvent event) {
     if (event is KeyDownEvent) {
       final keyboard = HardwareKeyboard.instance;
-      if (event.logicalKey == LogicalKeyboardKey.f12) {
-        _goToDefinition();
-        return KeyEventResult.handled;
-      }
       final command = keyboard.isControlPressed || keyboard.isMetaPressed;
       if (keyboard.isShiftPressed &&
           event.logicalKey == LogicalKeyboardKey.f12) {
         _showReferences();
+        return KeyEventResult.handled;
+      }
+      if (event.logicalKey == LogicalKeyboardKey.f12) {
+        _goToDefinition();
         return KeyEventResult.handled;
       }
       if (!keyboard.isShiftPressed &&
@@ -652,6 +934,19 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
       }
       if (command && event.logicalKey == LogicalKeyboardKey.keyG) {
         _goToLine();
+        return KeyEventResult.handled;
+      }
+      if (command && event.logicalKey == LogicalKeyboardKey.space) {
+        setState(() {
+          _showAllCompletions = true;
+          _completionDismissed = false;
+          _completionIndex = 0;
+        });
+        _requestServerCompletions();
+        return KeyEventResult.handled;
+      }
+      if (command && event.logicalKey == LogicalKeyboardKey.slash) {
+        _toggleLineComment();
         return KeyEventResult.handled;
       }
       if (command && event.logicalKey == LogicalKeyboardKey.period) {
@@ -689,7 +984,7 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
       return KeyEventResult.handled;
     }
     if (key == LogicalKeyboardKey.enter || key == LogicalKeyboardKey.tab) {
-      _complete(items[_completionIndex.clamp(0, items.length - 1)].name);
+      _complete(items[_completionIndex.clamp(0, items.length - 1)]);
       return KeyEventResult.handled;
     }
     if (key == LogicalKeyboardKey.escape) {
@@ -707,7 +1002,11 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
     }
     final word = _wordBeforeCursor;
     final server = _serverItems;
-    if (server != null && word.isNotEmpty) {
+    final cursor = _text.selection.baseOffset;
+    final beforeCursor = cursor > 0 ? _text.text.substring(0, cursor) : '';
+    final memberContext = beforeCursor.trimRight().endsWith('.');
+    if (server != null &&
+        (word.isNotEmpty || _showAllCompletions || memberContext)) {
       return _rankedByMatch(server, word);
     }
     return completionsFor(word, _symbols);
@@ -720,12 +1019,19 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
     final needle = word.toLowerCase();
     final matches = [
       for (final item in items)
-        if (item.name.toLowerCase().contains(needle)) item,
+        if (needle.isEmpty ||
+            item.filterText?.toLowerCase().contains(needle) == true ||
+            item.name.toLowerCase().contains(needle))
+          item,
     ];
     matches.sort((a, b) {
       final aStarts = a.name.toLowerCase().startsWith(needle);
       final bStarts = b.name.toLowerCase().startsWith(needle);
       if (aStarts != bStarts) return aStarts ? -1 : 1;
+      final bySortText = (a.sortText ?? '').compareTo(b.sortText ?? '');
+      if (bySortText != 0 && (a.sortText != null || b.sortText != null)) {
+        return bySortText;
+      }
       return a.name.length.compareTo(b.name.length);
     });
     return matches;
@@ -1183,17 +1489,51 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
     _editorFocus.requestFocus();
   }
 
-  void _complete(String name) {
+  void _complete(CompletionItem item) {
     final cursor = _text.selection.baseOffset;
     final word = _wordBeforeCursor;
-    final start = cursor - word.length;
-    final updated = _text.text.replaceRange(start, cursor, name);
+    final fallbackStart = cursor - word.length;
+    final edits = item.textEdits.isEmpty
+        ? [CompletionTextEdit(fallbackStart, cursor, item.name)]
+        : item.textEdits;
+    final primary = edits.first;
+    final expanded = _expandCompletionSnippet(primary.newText);
+    final normalizedEdits = [
+      CompletionTextEdit(primary.start, primary.end, expanded.text),
+      for (final edit in edits.skip(1)) edit,
+    ]..sort((a, b) => b.start.compareTo(a.start));
+    var updated = _text.text;
+    var target = primary.start + expanded.cursorOffset;
+    for (final edit in normalizedEdits) {
+      final start = edit.start.clamp(0, updated.length);
+      final end = edit.end.clamp(start, updated.length);
+      updated = updated.replaceRange(start, end, edit.newText);
+      if (start < target) target += edit.newText.length - (end - start);
+    }
     _text.value = TextEditingValue(
       text: updated,
-      selection: TextSelection.collapsed(offset: start + name.length),
+      selection: TextSelection.collapsed(
+        offset: target.clamp(0, updated.length),
+      ),
     );
     // The text listener reopens the list on any text change, so this runs after it.
     setState(() => _completionDismissed = true);
+  }
+
+  ({String text, int cursorOffset}) _expandCompletionSnippet(String value) {
+    var cursor = -1;
+    var text = value.replaceAllMapped(RegExp(r'\$\{(\d+):([^}]*)\}|\$(\d+)'), (
+      match,
+    ) {
+      final index = int.tryParse(match[1] ?? match[3] ?? '1') ?? 1;
+      final content = match[2] ?? '';
+      if (index == 0) cursor = (match.start + content.length);
+      return content;
+    });
+    if (cursor < 0) cursor = text.length;
+    // Remove escaped snippet markers while retaining their displayed character.
+    text = text.replaceAll(r'\$', r'$');
+    return (text: text, cursorOffset: cursor.clamp(0, text.length));
   }
 
   /// Runs the Dart analyzer on the project and keeps the findings for this file. The
@@ -1485,7 +1825,7 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
                     textAlign: TextAlign.end,
                   ),
                 ),
-                onTap: () => _complete(items[i].name),
+                onTap: () => _complete(items[i]),
               ),
           ],
         ),
@@ -1686,6 +2026,13 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
                       '${issue.line}:${issue.column}  ${issue.message}',
                     ),
                     subtitle: Text(issue.code),
+                    trailing: IconButton(
+                      tooltip: StudioStrings.t('code.copyError'),
+                      icon: const Icon(Icons.copy_outlined, size: 17),
+                      onPressed: () => _copyErrorText(
+                        '${issue.line}:${issue.column} ${issue.severity.name} ${issue.code}: ${issue.message}',
+                      ),
+                    ),
                     onTap: () => _jumpTo(issue.line),
                   ),
               ],
@@ -2079,6 +2426,13 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
                     : theme.colorScheme.tertiary,
               ),
               title: Text('${d.line + 1}:${d.character + 1}  ${d.message}'),
+              trailing: IconButton(
+                tooltip: StudioStrings.t('code.copyError'),
+                icon: const Icon(Icons.copy_outlined, size: 17),
+                onPressed: () => _copyErrorText(
+                  '${p.basename(widget.filePath)}:${d.line + 1}:${d.character + 1} ${d.isError ? 'error' : 'warning'}: ${d.message}',
+                ),
+              ),
               onTap: () => _jumpToPosition(d.line, d.character),
             ),
         ],
@@ -2096,6 +2450,8 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
     final folders = p.split(relativePath);
     final analyzerColor = _readySession != null
         ? theme.colorScheme.tertiary
+        : _connectingServer
+        ? theme.colorScheme.primary
         : theme.colorScheme.onSurfaceVariant;
     final stateText = widget.externalConflict
         ? StudioStrings.t('project.changedOnDisk')
@@ -2160,6 +2516,30 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
             ),
           ),
           const SizedBox(width: 12),
+          if (_isDart)
+            PopupMenuButton<_CodeViewMode>(
+              key: const Key('code-view-mode'),
+              tooltip: 'Editor view',
+              initialValue: _viewMode,
+              onSelected: (mode) => setState(() => _viewMode = mode),
+              itemBuilder: (context) => [
+                for (final mode in _CodeViewMode.values)
+                  PopupMenuItem(value: mode, child: Text(mode.label())),
+              ],
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.view_quilt_outlined, size: 16),
+                    const SizedBox(width: 5),
+                    Text(_viewMode.label(), style: theme.textTheme.labelSmall),
+                    const Icon(Icons.arrow_drop_down, size: 16),
+                  ],
+                ),
+              ),
+            ),
+          if (_isDart) const SizedBox(width: 6),
           if (compact)
             Tooltip(
               message: stateText,
@@ -2191,7 +2571,9 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
             Tooltip(
               message: StudioStrings.t(
                 _readySession == null
-                    ? 'code.analyzerOffline'
+                    ? _connectingServer
+                          ? 'code.analyzerConnecting'
+                          : 'code.analyzerOffline'
                     : 'code.analyzerReady',
               ),
               child: Icon(Icons.circle, size: 8, color: analyzerColor),
@@ -2212,6 +2594,22 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
               tooltip: StudioStrings.t('code.find'),
               icon: Icons.search,
               onPressed: _openFind,
+            ),
+          if (widget.projectRoot != null)
+            _ideToolButton(
+              context,
+              key: const Key('code-quick-open'),
+              tooltip: StudioStrings.t('code.quickOpenHint'),
+              icon: Icons.folder_open_outlined,
+              onPressed: _quickOpen,
+            ),
+          if (_isDart)
+            _ideToolButton(
+              context,
+              key: const Key('code-toggle-comment'),
+              tooltip: StudioStrings.t('code.toggleComment'),
+              icon: Icons.comment_outlined,
+              onPressed: _toggleLineComment,
             ),
           if (widget.projectRoot != null)
             _ideToolButton(
@@ -2262,7 +2660,7 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
               ],
             ),
           ),
-          if (compact && (widget.projectRoot != null || _readySession != null))
+          if (widget.projectRoot != null || _isDart)
             PopupMenuButton<_CodeHeaderAction>(
               key: const Key('code-more-actions'),
               tooltip: StudioStrings.t('code.moreActions'),
@@ -2278,9 +2676,52 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
                   case _CodeHeaderAction.settings:
                     _showSettings();
                     break;
+                  case _CodeHeaderAction.quickOpen:
+                    _quickOpen();
+                    break;
+                  case _CodeHeaderAction.goToLine:
+                    _goToLine();
+                    break;
+                  case _CodeHeaderAction.toggleComment:
+                    _toggleLineComment();
+                    break;
+                  case _CodeHeaderAction.format:
+                    _format();
+                    break;
                 }
               },
               itemBuilder: (context) => [
+                if (widget.projectRoot != null)
+                  PopupMenuItem(
+                    value: _CodeHeaderAction.quickOpen,
+                    child: _codeActionMenuItem(
+                      Icons.folder_open_outlined,
+                      StudioStrings.t('code.quickOpen'),
+                    ),
+                  ),
+                PopupMenuItem(
+                  value: _CodeHeaderAction.goToLine,
+                  child: _codeActionMenuItem(
+                    Icons.format_list_numbered,
+                    StudioStrings.t('code.goToLineShortcut'),
+                  ),
+                ),
+                if (_isDart)
+                  PopupMenuItem(
+                    value: _CodeHeaderAction.toggleComment,
+                    child: _codeActionMenuItem(
+                      Icons.comment_outlined,
+                      StudioStrings.t('code.toggleComment'),
+                    ),
+                  ),
+                if (_isDart && _readySession != null)
+                  PopupMenuItem(
+                    value: _CodeHeaderAction.format,
+                    child: _codeActionMenuItem(
+                      Icons.auto_fix_high_outlined,
+                      StudioStrings.t('code.format'),
+                    ),
+                  ),
                 if (widget.projectRoot != null)
                   PopupMenuItem(
                     value: _CodeHeaderAction.analyze,
@@ -2338,6 +2779,120 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
           const SizedBox(width: 4),
         ],
       ),
+    );
+  }
+
+  Widget _codeEditorFrame(BuildContext context) => Padding(
+    padding: const EdgeInsets.all(8),
+    child: _workspaceFrame(
+      child: Directionality(
+        textDirection: TextDirection.ltr,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _gutter(context),
+            Expanded(
+              child: Focus(
+                focusNode: _editorFocus,
+                onKeyEvent: _onEditorKey,
+                child: TextField(
+                  key: const Key('code-text'),
+                  controller: _text,
+                  undoController: _undoHistory,
+                  scrollController: _editorScroll,
+                  textDirection: TextDirection.ltr,
+                  textAlignVertical: TextAlignVertical.top,
+                  expands: true,
+                  maxLines: null,
+                  minLines: null,
+                  keyboardType: TextInputType.multiline,
+                  autocorrect: false,
+                  enableSuggestions: false,
+                  textCapitalization: TextCapitalization.none,
+                  cursorColor: Theme.of(context).colorScheme.primary,
+                  strutStyle: const StrutStyle(fontSize: 0.01, height: 0.01),
+                  style: TextStyle(
+                    fontFamily: 'Menlo',
+                    fontSize: _fontSize,
+                    height: _editorLineHeightMultiplier,
+                  ),
+                  decoration: InputDecoration(
+                    border: InputBorder.none,
+                    contentPadding: const EdgeInsets.fromLTRB(14, 12, 18, 12),
+                    filled: true,
+                    fillColor: Theme.of(context).colorScheme.surface,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+
+  Widget _flowPane() {
+    if (_flowOverviewLoading || (_flowLoading && _flowFunctions.isEmpty)) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    final selectedGroup = _flowSelectedGroup;
+    if (selectedGroup == null) {
+      return CodeFlowOverviewPanel(
+        groups: _flowGroups,
+        currentFile: widget.filePath,
+        onOpenGroup: _openFlowGroup,
+      );
+    }
+    return CodeFlowPanel(
+      functions: _flowFunctions,
+      currentFile: widget.filePath,
+      onOpenLocation: _openFlowLocation,
+      onBack: () => setState(() {
+        _flowSelectedGroup = null;
+        _flowFunctions = const [];
+      }),
+    );
+  }
+
+  Widget _editorAndFlow(
+    BuildContext context,
+    List<CompletionItem> suggestions,
+  ) {
+    final mode = _isDart ? _viewMode : _CodeViewMode.code;
+    return Column(
+      children: [
+        if (suggestions.isNotEmpty && mode != _CodeViewMode.flow)
+          _completionList(suggestions),
+        Expanded(
+          child: switch (mode) {
+            _CodeViewMode.code => _codeEditorFrame(context),
+            _CodeViewMode.flow => Padding(
+              padding: const EdgeInsets.all(8),
+              child: _workspaceFrame(child: _flowPane()),
+            ),
+            _CodeViewMode.codeAndFlow => LayoutBuilder(
+              builder: (context, constraints) {
+                final horizontal = constraints.maxWidth >= 900;
+                return Flex(
+                  direction: horizontal ? Axis.horizontal : Axis.vertical,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(flex: 3, child: _codeEditorFrame(context)),
+                    Expanded(
+                      flex: 2,
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(0, 8, 8, 8),
+                        child: _workspaceFrame(child: _flowPane()),
+                      ),
+                    ),
+                  ],
+                );
+              },
+            ),
+          },
+        ),
+        if (_availableDockPanels.isNotEmpty && _dockVisible) _codeDock(context),
+      ],
     );
   }
 
@@ -2536,7 +3091,9 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
         children: [
           Icon(
             _readySession == null
-                ? Icons.cloud_off_outlined
+                ? _connectingServer
+                      ? Icons.sync
+                      : Icons.cloud_off_outlined
                 : Icons.check_circle_outline,
             size: 13,
             color: _readySession == null
@@ -2547,7 +3104,9 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
           Text(
             StudioStrings.t(
               _readySession == null
-                  ? 'code.analyzerOffline'
+                  ? _connectingServer
+                        ? 'code.analyzerConnecting'
+                        : 'code.analyzerOffline'
                   : 'code.analyzerReady',
             ),
             style: theme.textTheme.labelSmall?.copyWith(
@@ -2650,11 +3209,21 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
       canPop: !_dirty,
       onPopInvokedWithResult: _onPopInvoked,
       child: CallbackShortcuts(
-        bindings: ShortcutMap.current.bindings({
-          StudioAction.save: _save,
-          StudioAction.find: _openFind,
-          StudioAction.replace: _openReplace,
-        }),
+        bindings:
+            ShortcutMap.current.bindings({
+              StudioAction.save: _save,
+              StudioAction.find: _openFind,
+              StudioAction.replace: _openReplace,
+            })..addAll({
+              const SingleActivator(LogicalKeyboardKey.keyP, control: true):
+                  _quickOpen,
+              const SingleActivator(LogicalKeyboardKey.keyP, meta: true):
+                  _quickOpen,
+              const SingleActivator(LogicalKeyboardKey.slash, control: true):
+                  _toggleLineComment,
+              const SingleActivator(LogicalKeyboardKey.slash, meta: true):
+                  _toggleLineComment,
+            }),
         child: Column(
           key: const Key('code-ide-workspace'),
           children: [
@@ -2670,7 +3239,22 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
                 actions: [
                   context.zarvanUi.button(
                     variant: ZarvanActionVariant.quiet,
-                    onPressed: () => setState(() => _error = null),
+                    onPressed: () => _copyErrorText(_errorDetails ?? _error!),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.copy_outlined, size: 15),
+                        const SizedBox(width: 6),
+                        Text(StudioStrings.t('code.copyError')),
+                      ],
+                    ),
+                  ),
+                  context.zarvanUi.button(
+                    variant: ZarvanActionVariant.quiet,
+                    onPressed: () => setState(() {
+                      _error = null;
+                      _errorDetails = null;
+                    }),
                     child: Text(StudioStrings.t('common.close')),
                   ),
                 ],
@@ -2707,84 +3291,7 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
                   return Row(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Expanded(
-                        child: Column(
-                          children: [
-                            if (suggestions.isNotEmpty)
-                              _completionList(suggestions),
-                            Expanded(
-                              child: Padding(
-                                padding: const EdgeInsets.all(8),
-                                child: _workspaceFrame(
-                                  child: Directionality(
-                                    textDirection: TextDirection.ltr,
-                                    child: Row(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.stretch,
-                                      children: [
-                                        _gutter(context),
-                                        Expanded(
-                                          child: Focus(
-                                            focusNode: _editorFocus,
-                                            onKeyEvent: _onEditorKey,
-                                            child: TextField(
-                                              key: const Key('code-text'),
-                                              controller: _text,
-                                              undoController: _undoHistory,
-                                              scrollController: _editorScroll,
-                                              textDirection: TextDirection.ltr,
-                                              textAlignVertical:
-                                                  TextAlignVertical.top,
-                                              expands: true,
-                                              maxLines: null,
-                                              minLines: null,
-                                              keyboardType:
-                                                  TextInputType.multiline,
-                                              autocorrect: false,
-                                              enableSuggestions: false,
-                                              textCapitalization:
-                                                  TextCapitalization.none,
-                                              cursorColor: Theme.of(
-                                                context,
-                                              ).colorScheme.primary,
-                                              strutStyle: const StrutStyle(
-                                                fontSize: 0.01,
-                                                height: 0.01,
-                                              ),
-                                              style: TextStyle(
-                                                fontFamily: 'Menlo',
-                                                fontSize: _fontSize,
-                                                height:
-                                                    _editorLineHeightMultiplier,
-                                              ),
-                                              decoration: InputDecoration(
-                                                border: InputBorder.none,
-                                                contentPadding:
-                                                    const EdgeInsets.fromLTRB(
-                                                      14,
-                                                      12,
-                                                      18,
-                                                      12,
-                                                    ),
-                                                filled: true,
-                                                fillColor: Theme.of(
-                                                  context,
-                                                ).colorScheme.surface,
-                                              ),
-                                            ),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                            if (_availableDockPanels.isNotEmpty && _dockVisible)
-                              _codeDock(context),
-                          ],
-                        ),
-                      ),
+                      Expanded(child: _editorAndFlow(context, suggestions)),
                       if (showOutline) _outlineSidebar(context),
                     ],
                   );
@@ -2801,7 +3308,228 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
 
 enum _CodeDockPanel { problems, references, quickFixes, hover }
 
-enum _CodeHeaderAction { analyze, outline, settings }
+enum _CodeViewMode {
+  code('code.viewCode'),
+  flow('code.viewFlow'),
+  codeAndFlow('code.viewBoth');
+
+  const _CodeViewMode(this.labelKey);
+  final String labelKey;
+
+  String label() => StudioStrings.t(labelKey);
+}
+
+enum _CodeHeaderAction {
+  analyze,
+  outline,
+  settings,
+  quickOpen,
+  goToLine,
+  toggleComment,
+  format,
+}
+
+class _QuickOpenDialog extends StatefulWidget {
+  const _QuickOpenDialog({required this.files, required this.currentFile});
+
+  final List<String> files;
+  final String currentFile;
+
+  @override
+  State<_QuickOpenDialog> createState() => _QuickOpenDialogState();
+}
+
+class _QuickOpenDialogState extends State<_QuickOpenDialog> {
+  final TextEditingController _query = TextEditingController();
+  int _selectedIndex = 0;
+
+  List<String> get _results {
+    final query = _query.text.trim().toLowerCase();
+    final parts = query.split(RegExp(r'\s+')).where((part) => part.isNotEmpty);
+    final matches = widget.files.where((file) {
+      final normalized = file.toLowerCase();
+      return parts.every(normalized.contains);
+    }).toList();
+    matches.sort((a, b) {
+      if (a == b) return 0;
+      if (a == widget.currentFile) return -1;
+      if (b == widget.currentFile) return 1;
+      final aBase = p.basename(a).toLowerCase();
+      final bBase = p.basename(b).toLowerCase();
+      final aStarts = aBase.startsWith(query);
+      final bStarts = bBase.startsWith(query);
+      if (aStarts != bStarts) return aStarts ? -1 : 1;
+      return a.compareTo(b);
+    });
+    return matches.take(80).toList();
+  }
+
+  KeyEventResult _onKey(FocusNode node, KeyEvent event) {
+    if (event is! KeyDownEvent) return KeyEventResult.ignored;
+    final results = _results;
+    if (event.logicalKey == LogicalKeyboardKey.arrowDown &&
+        results.isNotEmpty) {
+      setState(() => _selectedIndex = (_selectedIndex + 1) % results.length);
+      return KeyEventResult.handled;
+    }
+    if (event.logicalKey == LogicalKeyboardKey.arrowUp && results.isNotEmpty) {
+      setState(
+        () => _selectedIndex =
+            (_selectedIndex - 1 + results.length) % results.length,
+      );
+      return KeyEventResult.handled;
+    }
+    if (event.logicalKey == LogicalKeyboardKey.enter && results.isNotEmpty) {
+      Navigator.of(context)
+          .pop(results[_selectedIndex.clamp(0, results.length - 1)]);
+      return KeyEventResult.handled;
+    }
+    if (event.logicalKey == LogicalKeyboardKey.escape) {
+      Navigator.of(context).pop();
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
+  }
+
+  @override
+  void dispose() {
+    _query.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final results = _results;
+    if (_selectedIndex >= results.length) _selectedIndex = 0;
+    return Dialog(
+      child: SizedBox(
+        width: 580,
+        height: 520,
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Icon(Icons.search, color: theme.colorScheme.primary),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Focus(
+                      onKeyEvent: _onKey,
+                      child: context.zarvanUi.textField(
+                        key: const Key('quick-open-search'),
+                        controller: _query,
+                        autofocus: true,
+                        hintText: StudioStrings.t('code.quickOpenSearch'),
+                        onChanged: (_) => setState(() => _selectedIndex = 0),
+                        onSubmitted: (_) {
+                          if (results.isNotEmpty) {
+                            Navigator.of(context).pop(
+                              results[_selectedIndex.clamp(
+                                0,
+                                results.length - 1,
+                              )],
+                            );
+                          }
+                        },
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Expanded(
+                child: results.isEmpty
+                    ? Center(
+                        child: Text(
+                          StudioStrings.t('code.quickOpenEmpty'),
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      )
+                    : ListView.builder(
+                        itemCount: results.length,
+                        itemBuilder: (context, index) {
+                          final path = results[index];
+                          final selected = index == _selectedIndex;
+                          return Material(
+                            color: selected
+                                ? theme.colorScheme.secondaryContainer
+                                : Colors.transparent,
+                            borderRadius: BorderRadius.circular(6),
+                            child: InkWell(
+                              key: Key(
+                                'quick-open-${path.replaceAll('/', '-')}',
+                              ),
+                              borderRadius: BorderRadius.circular(6),
+                              onTap: () => Navigator.of(context).pop(path),
+                              onHover: (hovering) {
+                                if (hovering) {
+                                  setState(() => _selectedIndex = index);
+                                }
+                              },
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 8,
+                                ),
+                                child: Row(
+                                  children: [
+                                    Icon(
+                                      Icons.code,
+                                      size: 17,
+                                      color: theme.colorScheme.primary,
+                                    ),
+                                    const SizedBox(width: 10),
+                                    Expanded(
+                                      child: Text(
+                                        p.basename(path),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: theme.textTheme.bodyMedium,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 12),
+                                    Flexible(
+                                      child: Text(
+                                        p.dirname(path),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        textAlign: TextAlign.end,
+                                        style: theme.textTheme.bodySmall
+                                            ?.copyWith(
+                                              color: theme
+                                                  .colorScheme
+                                                  .onSurfaceVariant,
+                                            ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                '${results.length} / ${widget.files.length}',
+                textAlign: TextAlign.end,
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
 
 class _GoToLineDialog extends StatefulWidget {
   const _GoToLineDialog({required this.currentLine, required this.lineCount});

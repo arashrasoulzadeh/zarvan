@@ -18,8 +18,34 @@ class ServerCompletion {
   final String insertText;
   final String kind;
   final String? detail;
+  final String? filterText;
+  final String? sortText;
+  final List<ServerCompletionEdit> textEdits;
 
-  const ServerCompletion(this.label, this.insertText, this.kind, {this.detail});
+  const ServerCompletion(
+    this.label,
+    this.insertText,
+    this.kind, {
+    this.detail,
+    this.filterText,
+    this.sortText,
+    this.textEdits = const [],
+  });
+}
+
+class ServerCompletionEdit {
+  const ServerCompletionEdit(
+    this.startLine,
+    this.startCharacter,
+    this.endLine,
+    this.endCharacter,
+    this.newText,
+  );
+  final int startLine;
+  final int startCharacter;
+  final int endLine;
+  final int endCharacter;
+  final String newText;
 }
 
 /// A running Dart analysis session for one project: the language server, with the
@@ -113,6 +139,16 @@ class DartSession {
           'applyEdit': true,
           'workspaceEdit': {'documentChanges': true},
         },
+        'textDocument': {
+          'completion': {
+            'completionItem': {
+              'snippetSupport': true,
+              'documentationFormat': ['markdown', 'plaintext'],
+              'deprecatedSupport': true,
+              'preselectSupport': true,
+            },
+          },
+        },
       },
       'workspaceFolders': [
         {
@@ -198,8 +234,31 @@ class DartSession {
               _insertFromLabel(item['label'] as String),
           _kindName(item['kind'] as int?),
           detail: item['detail'] as String?,
+          filterText: item['filterText'] as String?,
+          sortText: item['sortText'] as String?,
+          textEdits: [
+            if (item['textEdit'] case final Map edit?)
+              _parseCompletionEdit(edit),
+            for (final edit
+                in (item['additionalTextEdits'] as List? ?? const [])
+                    .whereType<Map>())
+              _parseCompletionEdit(edit),
+          ],
         ),
     ];
+  }
+
+  ServerCompletionEdit _parseCompletionEdit(Map edit) {
+    final range = edit['range'] as Map? ?? (edit['insert'] as Map?) ?? const {};
+    final start = range['start'] as Map? ?? const {};
+    final end = range['end'] as Map? ?? start;
+    return ServerCompletionEdit(
+      (start['line'] as int?) ?? 0,
+      (start['character'] as int?) ?? 0,
+      (end['line'] as int?) ?? 0,
+      (end['character'] as int?) ?? 0,
+      (edit['newText'] as String?) ?? '',
+    );
   }
 
   /// The analyzer's quick fixes at [line] and [character]. [diagnosticsJson] are the

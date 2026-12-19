@@ -56,6 +56,8 @@ Project Explorer available at the left:
 The Home screen keeps **New project** and **Open project** beside its heading and
 shows recent projects in a compact responsive grid. Each entry shows the folder
 name and path; a missing folder is marked so it can be removed from recents.
+Opening a project shows a progress panel while Studio checks the selected folder
+and resolves the game project root.
 
 Studio opens in a centered window sized to about two-thirds of the usable display
 area on macOS, Windows, and Linux; it does not start maximized or fullscreen.
@@ -407,8 +409,20 @@ Dart language-server features (completion, diagnostics, go to definition, rename
 when a Dart SDK is found.
 Use the Undo and Redo controls in the editor header, or the platform's standard text-editing
 shortcuts, to move through edits such as typing, formatting, and local refactors.
-On compact project windows, the editor keeps Save, Undo, and Redo visible and groups Analyze,
-Outline, and Settings under **More editor actions**.
+Use **Quick Open** or `Cmd/Ctrl+P` to search Dart files by name or path, and
+`Cmd/Ctrl+/` to comment or uncomment the current line or selection. The editor
+header also exposes Go to Line, formatting, analysis, outline, and settings
+actions. The analyzer indicator shows when the language server is starting,
+connected, or unavailable.
+Use the view menu to switch between **Code**, **Flow**, and **Code + Flow**. The
+default **Code + Flow** view pairs the editor with an immediate project-and-engine
+overview. Click the project or a resolved `zarvan_*` engine package to load its
+function graph on demand. Function cards show source location, known analysis
+status, control-flow steps, and links to called functions. Filter by current file,
+project, or engine, or search by function or file name. Click a card to open its
+source and a call link to open the called function. `Ctrl/Cmd+Space` opens the completion list, including
+member completions, and accepting a language-server completion applies its
+replacement and import edits together.
 When a rename or quick fix updates another open, clean code tab, Studio refreshes its buffer and
 saved state in place. Save or resolve a dirty/conflicted tab before applying a project-wide edit.
 Use the cursor position at the bottom or `Cmd/Ctrl+G` to go to a line. Click a reference to

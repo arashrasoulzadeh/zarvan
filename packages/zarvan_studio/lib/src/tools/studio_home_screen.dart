@@ -128,6 +128,11 @@ class _StudioHomeScreenState extends State<StudioHomeScreen> {
       project,
       onOpenTools: _showTools,
     ),
+    onOpenProject: (context, project) => ProjectOpenScreen.openProject(
+      context,
+      project,
+      onOpenTools: _showTools,
+    ),
     onOpenTools: _showTools,
   );
 }

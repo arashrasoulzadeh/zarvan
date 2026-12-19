@@ -85,11 +85,11 @@ Raw data: [138-case JSON](docs/data/zarvan_runtime_2026-12-19.json), [CSV](docs/
 ### Bunnymark engine comparison
 
 <!-- BUNNYMARK_RESULTS_START -->
-| Sprite count | Godot render CPU · AMD / Intel / NVIDIA (ms) | ZARVAN desktop CPU paint · mean / median / P95 (ms) | Phone GPU raster · median / P95 (ms) · SM S731B · 2026-12-19 |
-|---:|---|---|---|
-| 5,000 | 0.354 / 0.372 / 4.512 | 1.247 / 1.125 / 1.951 | 1.324 / 2.302 |
-| 10,000 | 0.738 / 0.824 / 8.773 | 1.500 / 1.415 / 1.823 | 1.237 / 6.593 |
-| 20,000 | 1.859 / 2.540 / 16.410 | 6.136 / 5.936 / 8.155 | 7.041 / 13.021 |
+| Sprite count | Godot CPU render · median / P95 (ms) · SM S731B · 2026-12-19 | ZARVAN CPU paint · median / P95 (ms) · SM S731B · 2026-12-19 | Godot GPU render · median / P95 (ms) · SM S731B · 2026-12-19 | ZARVAN GPU raster · median / P95 (ms) · SM S731B · 2026-12-19 |
+|---:|---|---|---|---|
+| 5,000 | 1.049 / 1.211 | 1.096 / 2.761 | 3.748 / 4.631 | 3.264 / 4.646 |
+| 10,000 | 1.371 / 1.546 | 3.239 / 3.804 | 5.112 / 5.860 | 1.427 / 7.760 |
+| 20,000 | 2.485 / 2.824 | 4.025 / 14.110 | 7.164 / 8.485 | 7.919 / 12.428 |
 <!-- BUNNYMARK_RESULTS_END -->
 
 ![Bunnymark engine comparison graph](docs/img/bunnymark-engine-comparison.svg)

@@ -224,6 +224,8 @@ def update_dataset(desktop: dict[str, Any], device_report: dict[str, Any] | None
     previous = json.loads(DATA_PATH.read_text(encoding="utf-8")) if DATA_PATH.exists() else {}
     if previous.get("publicComparison"):
         desktop["publicComparison"] = previous["publicComparison"]
+    if previous.get("sameDeviceComparison"):
+        desktop["sameDeviceComparison"] = previous["sameDeviceComparison"]
     if device_report is not None:
         desktop["deviceRuns"] = {
             "deviceName": device_report.get("deviceName"),

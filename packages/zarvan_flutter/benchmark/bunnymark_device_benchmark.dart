@@ -215,6 +215,8 @@ class _DeviceBenchmarkAppState extends State<_DeviceBenchmarkApp> {
 
   Future<void> _run() async {
     final image = await _createBunnyImage();
+    final view = WidgetsBinding.instance.platformDispatcher.views.first;
+    final devicePixelRatio = view.devicePixelRatio;
     final results = <BenchmarkCaseResult>[];
     for (final count in const [5000, 10000, 20000]) {
       results.add(await _measureCase(count, image));
@@ -233,10 +235,15 @@ class _DeviceBenchmarkAppState extends State<_DeviceBenchmarkApp> {
         compilationMode: 'flutter_profile_aot',
         rendererBackend: 'device FrameTiming raster + UI build',
         timestampUtc: DateTime.now().toUtc().toIso8601String(),
-        extra: const {
+        extra: {
           'measurementScope':
               'five seconds of FrameTiming samples after 30 warmup frames',
           'deviceName': String.fromEnvironment('ZARVAN_BENCH_DEVICE_NAME'),
+          'physicalWidthPx': view.physicalSize.width,
+          'physicalHeightPx': view.physicalSize.height,
+          'devicePixelRatio': devicePixelRatio,
+          'logicalWidth': view.physicalSize.width / devicePixelRatio,
+          'logicalHeight': view.physicalSize.height / devicePixelRatio,
         },
       ),
       results: results,

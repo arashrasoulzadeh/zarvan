@@ -2597,13 +2597,29 @@ class _EnginePainter extends CustomPainter {
       final tintedByImage = <ui.Image, _SpriteBatch>{};
       final mirroredByImage = <ui.Image, _MirrorBatch>{};
       final fallbackIndices = <int>[];
+      String? lastAtlasId;
+      SpriteAtlas? lastAtlas;
+      String? lastRegion;
+      Rect? lastSrcRect;
+      ui.Image? lastBatchImage;
+      bool? lastBatchTinted;
+      _SpriteBatch? lastBatch;
 
       for (final i in zEntry.value) {
         final entity = sprites.entityAt(i);
         final sprite = sprites.denseAt(i);
         final pos = positions.get(entity)!;
-        final atlas = atlasRegistry.resolve(sprite.atlasId);
-        final srcRect = atlas.regionFor(sprite.region);
+        if (sprite.atlasId != lastAtlasId) {
+          lastAtlasId = sprite.atlasId;
+          lastAtlas = atlasRegistry.resolve(sprite.atlasId);
+          lastRegion = null;
+        }
+        if (sprite.region != lastRegion) {
+          lastRegion = sprite.region;
+          lastSrcRect = lastAtlas!.regionFor(sprite.region);
+        }
+        final atlas = lastAtlas!;
+        final srcRect = lastSrcRect!;
         final worldPos = _interpolated(entity, pos);
         final anchorPos = Offset(
           worldPos.dx + sprite.offsetX * sprite.scaleX,
@@ -2653,11 +2669,19 @@ class _EnginePainter extends CustomPainter {
               );
           continue;
         }
-        final batch = (tint == null ? batchesByImage : tintedByImage)
-            .putIfAbsent(
-              atlas.image,
-              () => spriteBatchPool?.acquire() ?? _SpriteBatch(),
-            );
+        final isTinted = tint != null;
+        final _SpriteBatch batch;
+        if (atlas.image == lastBatchImage && isTinted == lastBatchTinted) {
+          batch = lastBatch!;
+        } else {
+          batch = (isTinted ? tintedByImage : batchesByImage).putIfAbsent(
+            atlas.image,
+            () => spriteBatchPool?.acquire() ?? _SpriteBatch(),
+          );
+          lastBatchImage = atlas.image;
+          lastBatchTinted = isTinted;
+          lastBatch = batch;
+        }
         batch.add(
           srcRect,
           rotation: sprite.rotation,
@@ -4639,8 +4663,8 @@ class _SpriteBatch {
       _transforms = _grow(_transforms);
       _rects = _grow(_rects);
     }
-    final c = cos(rotation) * scale;
-    final s = sin(rotation) * scale;
+    final c = rotation == 0 ? scale : cos(rotation) * scale;
+    final s = rotation == 0 ? 0.0 : sin(rotation) * scale;
     final anchorX = src.width / 2;
     final anchorY = src.height / 2;
     final o = _count * 4;

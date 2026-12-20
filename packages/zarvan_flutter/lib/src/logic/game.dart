@@ -1157,6 +1157,14 @@ class _GameRunnerState extends State<GameRunner> with WidgetsBindingObserver {
                     ended,
                   )
                 : null,
+            onWorldScroll: overlay == null && !loading
+                ? (worldPosition, scrollDelta) => loaded.scene.handleScroll(
+                    loaded.world,
+                    _sceneController,
+                    worldPosition,
+                    scrollDelta,
+                  )
+                : null,
             // Call scene's update method after each world step for per-frame logic
             onPostTick: (dt, world) => loaded.scene.update(dt, world),
             shouldContinueTicking: () => loaded.scene.needsContinuousUpdates,
@@ -1242,6 +1250,13 @@ class _GameRunnerState extends State<GameRunner> with WidgetsBindingObserver {
                 delta,
                 ended,
               ),
+              onWorldScroll: (worldPosition, scrollDelta) =>
+                  overlay.scene.handleScroll(
+                    overlay.world,
+                    _sceneController,
+                    worldPosition,
+                    scrollDelta,
+                  ),
               onPostTick: (dt, world) => overlay.scene.update(dt, world),
             ),
         ];

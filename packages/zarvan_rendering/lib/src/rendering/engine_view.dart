@@ -9,6 +9,7 @@ import 'package:zarvan_physics/zarvan_physics.dart' show raycastTileMap;
 // the same name; every use of the physics one below is unambiguous.
 import 'package:flutter/widgets.dart' hide Velocity;
 import 'package:flutter/foundation.dart' show ValueListenable, kIsWeb;
+import 'package:flutter/gestures.dart' show PointerScrollEvent;
 import 'package:flutter/scheduler.dart';
 
 import 'backdrop_blur.dart';
@@ -147,6 +148,11 @@ class EngineView extends StatefulWidget {
   /// Null (the default) leaves drags unhandled, at no cost.
   final void Function(Offset worldStart, Offset worldDelta, bool ended)?
   onWorldDrag;
+
+  /// Called when a mouse wheel or trackpad scroll signal fires over the view,
+  /// with the pointer's world position and raw scroll delta in logical pixels.
+  /// Null (the default) leaves scroll signals unhandled.
+  final void Function(Offset worldPosition, Offset scrollDelta)? onWorldScroll;
 
   /// When set, decouples simulation from display refresh rate: instead
   /// of calling `world.step(dt)` once per rendered frame with whatever
@@ -310,6 +316,7 @@ class EngineView extends StatefulWidget {
     this.onWorldTap,
     this.onWorldPointerDown,
     this.onWorldDrag,
+    this.onWorldScroll,
     this.fixedTimestepSeconds,
     this.ambientBrightness = 1.0,
     this.dayNightCycle,
@@ -876,9 +883,11 @@ class _EngineViewState extends State<EngineView>
     final onWorldTap = widget.onWorldTap;
     final onWorldDrag = widget.onWorldDrag;
     final onWorldPointerDown = widget.onWorldPointerDown;
+    final onWorldScroll = widget.onWorldScroll;
     if (onWorldTap != null ||
         onWorldDrag != null ||
-        onWorldPointerDown != null) {
+        onWorldPointerDown != null ||
+        onWorldScroll != null) {
       Offset toWorld(Offset local) {
         final box = context.findRenderObject() as RenderBox?;
         final layout = _viewportLayout;
@@ -890,13 +899,26 @@ class _EngineViewState extends State<EngineView>
               );
       }
 
-      if (onWorldPointerDown != null) {
+      if (onWorldPointerDown != null || onWorldScroll != null) {
         child = Listener(
           behavior: HitTestBehavior.translucent,
-          onPointerDown: (event) {
-            _wakeTicker();
-            onWorldPointerDown(toWorld(event.localPosition));
-          },
+          onPointerDown: onWorldPointerDown == null
+              ? null
+              : (event) {
+                  _wakeTicker();
+                  onWorldPointerDown(toWorld(event.localPosition));
+                },
+          onPointerSignal: onWorldScroll == null
+              ? null
+              : (event) {
+                  if (event is PointerScrollEvent) {
+                    _wakeTicker();
+                    onWorldScroll(
+                      toWorld(event.localPosition),
+                      event.scrollDelta,
+                    );
+                  }
+                },
           child: child,
         );
       }
@@ -2790,6 +2812,10 @@ class _EnginePainter extends CustomPainter {
         // `drawRawAtlas` cannot mirror, so those go through one
         // `drawVertices` per image with mirrored texture coordinates.
         final mirrored = sprite.scaleX < 0 && -sprite.scaleX == sprite.scaleY;
+        if (sprite.clipTop > 0 || sprite.clipBottom < 1) {
+          fallbackIndices.add(i);
+          continue;
+        }
         if (!mirrored &&
             (sprite.scaleX != sprite.scaleY || sprite.scaleX <= 0)) {
           fallbackIndices.add(i);
@@ -2931,6 +2957,19 @@ class _EnginePainter extends CustomPainter {
       sprite.scaleX * renderScale * zoom,
       sprite.scaleY * renderScale * zoom,
     );
+    final clipTop = sprite.clipTop.clamp(0.0, 1.0).toDouble();
+    final clipBottom = sprite.clipBottom.clamp(0.0, 1.0).toDouble();
+    if (clipBottom <= clipTop) {
+      canvas.restore();
+      return;
+    }
+    if (clipTop > 0 || clipBottom < 1) {
+      final top = -srcRect.height / 2 + srcRect.height * clipTop;
+      final bottom = -srcRect.height / 2 + srcRect.height * clipBottom;
+      canvas.clipRect(
+        Rect.fromLTRB(-srcRect.width / 2, top, srcRect.width / 2, bottom),
+      );
+    }
     final destRect = ui.Rect.fromCenter(
       center: Offset.zero,
       width: srcRect.width,

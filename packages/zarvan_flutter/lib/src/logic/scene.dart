@@ -252,6 +252,16 @@ abstract class Scene {
     bool ended,
   ) {}
 
+  /// Called when a mouse wheel or trackpad scroll signal fires over the scene,
+  /// with the pointer's [worldPosition] and [scrollDelta] in logical pixels.
+  /// Does nothing by default; scrollable hubs/menus override it.
+  void handleScroll(
+    World world,
+    SceneController scenes,
+    Offset worldPosition,
+    Offset scrollDelta,
+  ) {}
+
   /// Optional per-frame update for scene-specific logic (e.g. dialogue typewriter).
   /// Called once per frame with the time delta and current world.
   /// Default implementation does nothing.

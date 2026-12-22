@@ -44,4 +44,25 @@ void main() {
     expect(store.length, 2);
     expect({store.get(2)!.x, store.get(3)!.x}, {2.0, 3.0});
   });
+
+  test('bulk Int32List growth preserves -1 sentinels and dense mapping', () {
+    final store = ComponentStore<Position>();
+    final ids = [0, 17, 1024, 33, 5000, 100];
+    for (final id in ids) {
+      store.set(id, Position(id.toDouble(), id.toDouble()));
+    }
+    expect(store.length, ids.length);
+    expect(store.get(1), isNull);
+    expect(store.has(500), isFalse);
+    expect(store.get(5001), isNull);
+    for (final id in ids) {
+      expect(store.get(id)!.x, id.toDouble());
+    }
+    store.remove(1024);
+    expect(store.has(1024), isFalse);
+    expect(store.length, ids.length - 1);
+    for (final id in ids.where((e) => e != 1024)) {
+      expect(store.get(id)!.x, id.toDouble());
+    }
+  });
 }

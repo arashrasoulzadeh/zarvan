@@ -131,8 +131,13 @@ class ComponentRegistry {
   final Map<Type, ComponentRegistration> _byType = {};
   final Map<String, ComponentRegistration> _byName = {};
   final List<ComponentRegistration> _allList = [];
+  int _registrationVersion = 0;
   final Set<EntityId> _pendingArchetypeEntities = {};
   ArchetypeManager? _archetypeManager;
+
+  /// Incremented whenever a component type is registered or replaced so
+  /// callers can cache store references without per-call map lookups.
+  int get registrationVersion => _registrationVersion;
 
   /// [schema] is optional so existing registrations keep working, but the
   /// studio's inspector and validator can only see components that declare
@@ -159,6 +164,7 @@ class ComponentRegistry {
     _byType[T] = reg;
     _byName[name] = reg;
     _allList.add(reg);
+    _registrationVersion++;
   }
 
   /// The schema registered under [name], or null if that component has

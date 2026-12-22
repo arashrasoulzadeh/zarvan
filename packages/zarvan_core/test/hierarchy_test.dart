@@ -69,4 +69,21 @@ void main() {
     copy.load(data);
     expect(copy.parentOf(b), a);
   });
+
+  test('registering Parent after earlier destroys refreshes cached store', () {
+    final world = World(width: 100, height: 100);
+    final first = world.spawn();
+    world.destroy(first); // warms cache with null Parent store
+    world.components.register<Parent>(
+      'parent',
+      (p) => p.toJson(),
+      Parent.fromJson,
+    );
+    final parent = world.spawn();
+    final child = world.spawn();
+    world.addChild(parent, child);
+    world.destroy(parent);
+    expect(world.entities.isAlive(parent), isFalse);
+    expect(world.entities.isAlive(child), isFalse);
+  });
 }

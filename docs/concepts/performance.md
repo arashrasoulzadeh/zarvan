@@ -112,6 +112,13 @@ large counts pile into one row and look quadratic), so read its growth as the sy
   count as entities and show up in `entityCount`.
 - **Avoid per-step allocation** in systems you write (build lists once, reuse them); `Archetype`
   gives dense iteration over entities that share a component set when a hot loop needs it.
+- **Cache `ComponentStore` handles outside hot loops.** `world.componentsOf<T>()` performs a single
+  `Map<Type>` lookup once, whereas calling `world.getComponent<T>(id)` inside a per-entity loop
+  repeats that lookup on every entity.
+- **Built-in ECS fast paths.** `ComponentStore` backs its sparse and dense-to-entity indices with
+  geometrically growing `Int32List` buffers, `world.query3` specializes its iterator by the smallest
+  store and short-circuits on the first missing component, and `World.destroy` caches the `Parent`
+  store reference so worlds without parented entities skip the lookup and list allocation.
 
 ## Background work: `JobSystem`
 

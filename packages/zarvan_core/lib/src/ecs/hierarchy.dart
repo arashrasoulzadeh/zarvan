@@ -1,4 +1,5 @@
 import '../world/position.dart';
+import 'component_store.dart';
 import 'entity.dart';
 import 'world.dart';
 
@@ -22,16 +23,34 @@ class Parent {
       Parent(json['entity'] as int);
 }
 
+final Expando<({int version, ComponentStore<Parent>? store})>
+_parentStoreCache = Expando<({int version, ComponentStore<Parent>? store})>(
+  'parentStoreCache',
+);
+
 /// Direct children of [id], or an empty list when [Parent] is not registered
 /// or nothing is attached. Internal: used by [World.destroy].
 List<EntityId> destroyChildrenOf(World world, EntityId id) {
-  if (world.components.getRegistration(Parent) == null) return const [];
-  final parents = world.componentsOf<Parent>();
-  if (parents.length == 0) return const [];
-  return [
-    for (var i = 0; i < parents.length; i++)
-      if (parents.denseAt(i).entity == id) parents.entityAt(i),
-  ];
+  final version = world.components.registrationVersion;
+  var cached = _parentStoreCache[world];
+  if (cached == null || cached.version != version) {
+    final reg = world.components.getRegistration(Parent);
+    cached = (
+      version: version,
+      store: reg == null ? null : reg.store as ComponentStore<Parent>,
+    );
+    _parentStoreCache[world] = cached;
+  }
+  final parents = cached.store;
+  if (parents == null || parents.length == 0) return const [];
+  final length = parents.length;
+  List<EntityId>? found;
+  for (var i = 0; i < length; i++) {
+    if (parents.denseAt(i).entity == id) {
+      (found ??= <EntityId>[]).add(parents.entityAt(i));
+    }
+  }
+  return found ?? const [];
 }
 
 /// Parent/child helpers on [World].

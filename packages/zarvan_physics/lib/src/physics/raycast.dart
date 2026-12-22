@@ -148,6 +148,12 @@ RaycastHit? raycastEntities(
   final dy = toY - fromY;
   final lenSq = dx * dx + dy * dy;
   if (lenSq < 1e-9) return null;
+  final invLenSq = 1.0 / lenSq;
+
+  final minX = fromX < toX ? fromX : toX;
+  final maxX = fromX < toX ? toX : fromX;
+  final minY = fromY < toY ? fromY : toY;
+  final maxY = fromY < toY ? toY : fromY;
 
   EntityId? bestEntity;
   var bestT = double.infinity;
@@ -157,8 +163,14 @@ RaycastHit? raycastEntities(
     final pos = positions.get(entity);
     if (pos == null) continue;
     final radius = colliders.denseAt(i).radius;
+    if (pos.x + radius < minX ||
+        pos.x - radius > maxX ||
+        pos.y + radius < minY ||
+        pos.y - radius > maxY) {
+      continue;
+    }
 
-    final t = _raySphereT(fromX, fromY, dx, dy, lenSq, pos, radius);
+    final t = _raySphereT(fromX, fromY, dx, dy, lenSq, invLenSq, pos, radius);
     if (t != null && t < bestT) {
       bestT = t;
       bestEntity = entity;
@@ -183,22 +195,22 @@ double? _raySphereT(
   double dx,
   double dy,
   double lenSq,
+  double invLenSq,
   Position center,
   double radius,
 ) {
   final ocx = fromX - center.x;
   final ocy = fromY - center.y;
-  final b = 2 * (ocx * dx + ocy * dy);
+  final halfB = ocx * dx + ocy * dy;
   final c = ocx * ocx + ocy * ocy - radius * radius;
-  final discriminant = b * b - 4 * lenSq * c;
+  final discriminant = halfB * halfB - lenSq * c;
   if (discriminant < 0) return null;
 
   final sqrtDisc = sqrt(discriminant);
-  var t = (-b - sqrtDisc) / (2 * lenSq);
-  if (t < 0)
-    t =
-        (-b + sqrtDisc) /
-        (2 * lenSq); // `from` may already be inside the circle
+  var t = (-halfB - sqrtDisc) * invLenSq;
+  if (t < 0) {
+    t = (-halfB + sqrtDisc) * invLenSq; // `from` may already be inside the circle
+  }
   if (t < 0 || t > 1) return null;
   return t;
 }

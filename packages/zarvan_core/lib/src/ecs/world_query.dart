@@ -122,48 +122,140 @@ class _Query3<A, B, C> extends Iterable<(EntityId, A, B, C)> {
   _Query3(this._as, this._bs, this._cs);
 
   @override
-  Iterator<(EntityId, A, B, C)> get iterator =>
-      _Query3Iterator<A, B, C>(_as, _bs, _cs);
+  Iterator<(EntityId, A, B, C)> get iterator {
+    final a = _as.length, b = _bs.length, c = _cs.length;
+    if (a <= b && a <= c) {
+      return _Query3ByA<A, B, C>(_as, _bs, _cs, checkBFirst: b <= c);
+    }
+    if (b <= c) {
+      return _Query3ByB<A, B, C>(_as, _bs, _cs, checkAFirst: a <= c);
+    }
+    return _Query3ByC<A, B, C>(_as, _bs, _cs, checkAFirst: a <= b);
+  }
 }
 
-class _Query3Iterator<A, B, C> implements Iterator<(EntityId, A, B, C)> {
+class _Query3ByA<A, B, C> implements Iterator<(EntityId, A, B, C)> {
   final ComponentStore<A> _as;
   final ComponentStore<B> _bs;
   final ComponentStore<C> _cs;
-  // 0, 1 or 2: which collection drives (the smallest).
-  late final int _driver;
-  late final int _length;
+  final bool _checkBFirst;
+  final int _length;
   int _i = -1;
 
-  _Query3Iterator(this._as, this._bs, this._cs) {
-    final a = _as.length, b = _bs.length, c = _cs.length;
-    _driver = (a <= b && a <= c) ? 0 : (b <= c ? 1 : 2);
-    _length = _driver == 0 ? a : (_driver == 1 ? b : c);
-  }
+  _Query3ByA(this._as, this._bs, this._cs, {required bool checkBFirst})
+    : _checkBFirst = checkBFirst,
+      _length = _as.length;
 
   @override
   late (EntityId, A, B, C) current;
 
-  int get _driverLength =>
-      _driver == 0 ? _as.length : (_driver == 1 ? _bs.length : _cs.length);
+  @override
+  bool moveNext() {
+    assert(_as.length == _length, _mutatedMessage<A>());
+    if (_checkBFirst) {
+      while (++_i < _as.length) {
+        final id = _as.entityAt(_i);
+        final b = _bs.get(id);
+        if (b == null) continue;
+        final c = _cs.get(id);
+        if (c == null) continue;
+        current = (id, _as.denseAt(_i), b, c);
+        return true;
+      }
+    } else {
+      while (++_i < _as.length) {
+        final id = _as.entityAt(_i);
+        final c = _cs.get(id);
+        if (c == null) continue;
+        final b = _bs.get(id);
+        if (b == null) continue;
+        current = (id, _as.denseAt(_i), b, c);
+        return true;
+      }
+    }
+    return false;
+  }
+}
+
+class _Query3ByB<A, B, C> implements Iterator<(EntityId, A, B, C)> {
+  final ComponentStore<A> _as;
+  final ComponentStore<B> _bs;
+  final ComponentStore<C> _cs;
+  final bool _checkAFirst;
+  final int _length;
+  int _i = -1;
+
+  _Query3ByB(this._as, this._bs, this._cs, {required bool checkAFirst})
+    : _checkAFirst = checkAFirst,
+      _length = _bs.length;
+
+  @override
+  late (EntityId, A, B, C) current;
 
   @override
   bool moveNext() {
-    assert(
-      _driverLength == _length,
-      _driver == 0
-          ? _mutatedMessage<A>()
-          : (_driver == 1 ? _mutatedMessage<B>() : _mutatedMessage<C>()),
-    );
-    while (++_i < _driverLength) {
-      final id = _driver == 0
-          ? _as.entityAt(_i)
-          : (_driver == 1 ? _bs.entityAt(_i) : _cs.entityAt(_i));
-      final a = _driver == 0 ? _as.denseAt(_i) : _as.get(id);
-      final b = _driver == 1 ? _bs.denseAt(_i) : _bs.get(id);
-      final c = _driver == 2 ? _cs.denseAt(_i) : _cs.get(id);
-      if (a != null && b != null && c != null) {
-        current = (id, a, b, c);
+    assert(_bs.length == _length, _mutatedMessage<B>());
+    if (_checkAFirst) {
+      while (++_i < _bs.length) {
+        final id = _bs.entityAt(_i);
+        final a = _as.get(id);
+        if (a == null) continue;
+        final c = _cs.get(id);
+        if (c == null) continue;
+        current = (id, a, _bs.denseAt(_i), c);
+        return true;
+      }
+    } else {
+      while (++_i < _bs.length) {
+        final id = _bs.entityAt(_i);
+        final c = _cs.get(id);
+        if (c == null) continue;
+        final a = _as.get(id);
+        if (a == null) continue;
+        current = (id, a, _bs.denseAt(_i), c);
+        return true;
+      }
+    }
+    return false;
+  }
+}
+
+class _Query3ByC<A, B, C> implements Iterator<(EntityId, A, B, C)> {
+  final ComponentStore<A> _as;
+  final ComponentStore<B> _bs;
+  final ComponentStore<C> _cs;
+  final bool _checkAFirst;
+  final int _length;
+  int _i = -1;
+
+  _Query3ByC(this._as, this._bs, this._cs, {required bool checkAFirst})
+    : _checkAFirst = checkAFirst,
+      _length = _cs.length;
+
+  @override
+  late (EntityId, A, B, C) current;
+
+  @override
+  bool moveNext() {
+    assert(_cs.length == _length, _mutatedMessage<C>());
+    if (_checkAFirst) {
+      while (++_i < _cs.length) {
+        final id = _cs.entityAt(_i);
+        final a = _as.get(id);
+        if (a == null) continue;
+        final b = _bs.get(id);
+        if (b == null) continue;
+        current = (id, a, b, _cs.denseAt(_i));
+        return true;
+      }
+    } else {
+      while (++_i < _cs.length) {
+        final id = _cs.entityAt(_i);
+        final b = _bs.get(id);
+        if (b == null) continue;
+        final a = _as.get(id);
+        if (a == null) continue;
+        current = (id, a, b, _cs.denseAt(_i));
         return true;
       }
     }

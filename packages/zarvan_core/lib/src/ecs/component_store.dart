@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'entity.dart';
 
 /// Sparse-set storage for one component type: O(1) get/set/remove, and
@@ -6,34 +8,59 @@ import 'entity.dart';
 /// enough for the entity counts this engine targets (thousands, not
 /// millions) — revisit only if profiling says otherwise.
 ///
-/// The sparse side is a `List<int>` indexed directly by entity id
-/// (`-1` = absent), not a `Map<EntityId, int>` — `EntityId` is a small,
-/// densely-recycled int (see `EntityManager`), so every `get`/`set`/
-/// `has`/`remove` (the hottest path in the engine: every component
-/// touch, every tick) skips hashing entirely. Grows on demand as ids
-/// increase and never shrinks, the standard sparse-set tradeoff at the
-/// entity counts this engine targets.
+/// The sparse side is an `Int32List` indexed directly by entity id
+/// (`-1` = absent), not a `Map<EntityId, int>` or boxed `List<int>` —
+/// `EntityId` is a small, densely-recycled int (see `EntityManager`), so
+/// every `get`/`set`/`has`/`remove` (the hottest path in the engine: every
+/// component touch, every tick) skips hashing and GC pointer scanning.
+/// Grows geometrically in bulk as ids increase and never shrinks, the
+/// standard sparse-set tradeoff at the entity counts this engine targets.
 class ComponentStore<T> {
   final List<T> _dense = [];
-  final List<EntityId> _denseToEntity = [];
-  final List<int> _sparse = [];
+  Int32List _denseToEntity = Int32List(0);
+  Int32List _sparse = Int32List(0);
 
   void _growSparse(int minLength) {
-    while (_sparse.length < minLength) {
-      _sparse.add(-1);
+    final oldLength = _sparse.length;
+    if (oldLength >= minLength) return;
+    var newLength = oldLength == 0 ? 16 : oldLength * 2;
+    while (newLength < minLength) {
+      newLength *= 2;
     }
+    final next = Int32List(newLength);
+    if (oldLength > 0) {
+      next.setRange(0, oldLength, _sparse);
+    }
+    next.fillRange(oldLength, newLength, -1);
+    _sparse = next;
+  }
+
+  void _growDenseToEntity(int minLength) {
+    final oldLength = _denseToEntity.length;
+    if (oldLength >= minLength) return;
+    var newLength = oldLength == 0 ? 16 : oldLength * 2;
+    while (newLength < minLength) {
+      newLength *= 2;
+    }
+    final next = Int32List(newLength);
+    if (oldLength > 0) {
+      next.setRange(0, oldLength, _denseToEntity);
+    }
+    _denseToEntity = next;
   }
 
   void set(EntityId entity, T value) {
-    _growSparse(entity + 1);
+    if (entity >= _sparse.length) _growSparse(entity + 1);
     final existing = _sparse[entity];
     if (existing != -1) {
       _dense[existing] = value;
       return;
     }
-    _sparse[entity] = _dense.length;
+    final idx = _dense.length;
+    if (idx >= _denseToEntity.length) _growDenseToEntity(idx + 1);
+    _sparse[entity] = idx;
     _dense.add(value);
-    _denseToEntity.add(entity);
+    _denseToEntity[idx] = entity;
   }
 
   T? get(EntityId entity) {
@@ -67,7 +94,6 @@ class ComponentStore<T> {
       _sparse[lastEntity] = idx;
     }
     _dense.removeLast();
-    _denseToEntity.removeLast();
   }
 
   /// Dense iteration — cache-friendly, no gaps, safe to call in hot loops.

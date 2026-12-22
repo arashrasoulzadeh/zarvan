@@ -232,5 +232,36 @@ void main() {
       final hit = raycastEntities(world, fromX: 0, fromY: 0, toX: 100, toY: 0);
       expect(hit, isNull);
     });
+
+    test('hits circle when ray starts inside it (exit intersection)', () {
+      final world = buildWorld();
+      final id = world.spawn();
+      world.componentsOf<Position>().set(id, Position(0, 0));
+      world.componentsOf<Collider>().set(id, Collider(25));
+
+      final hit = raycastEntities(world, fromX: 0, fromY: 0, toX: 100, toY: 0);
+      expect(hit, isNotNull);
+      expect(hit!.entity, id);
+      expect(hit.x, closeTo(25, 1e-6));
+      expect(hit.y, closeTo(0, 1e-6));
+    });
+
+    test('handles reverse-direction rays (toX < fromX, toY < fromY)', () {
+      final world = buildWorld();
+      final id = world.spawn();
+      world.componentsOf<Position>().set(id, Position(-50, -50));
+      world.componentsOf<Collider>().set(id, Collider(10));
+
+      final hit = raycastEntities(
+        world,
+        fromX: 0,
+        fromY: 0,
+        toX: -100,
+        toY: -100,
+      );
+      expect(hit, isNotNull);
+      expect(hit!.entity, id);
+      expect(hit.distance, closeTo(50 * 1.4142135623730951 - 10, 1e-6));
+    });
   });
 }

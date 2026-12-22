@@ -56,6 +56,14 @@ class EventBus {
 
   void emit(Object event) => _queue.add(event);
 
+  /// Whether at least one handler is registered for events of exact type [T]
+  /// (or [onUnhandled] is attached).
+  bool hasListeners<T>() {
+    if (onUnhandled != null) return true;
+    final list = _handlers[T];
+    return list != null && list.isNotEmpty;
+  }
+
   /// Cap on cascading rounds within one `flush()` call (see below) — a
   /// safety net against a genuine handler cycle (A's handler emits B,
   /// B's handler emits A, forever), not a limit any normal chain of

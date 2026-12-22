@@ -12,25 +12,38 @@ class MovementSystem implements System {
     final positions = world.componentsOf<Position>();
     final velocities = world.componentsOf<Velocity>();
     final colliders = world.componentsOf<Collider>();
+    final hasColliders = colliders.length > 0;
+    final worldW = world.width;
+    final worldH = world.height;
 
     for (var i = 0; i < velocities.length; i++) {
       final entity = velocities.entityAt(i);
       final pos = positions.get(entity);
       if (pos == null) continue;
       final vel = velocities.denseAt(i);
-      final radius = colliders.get(entity)?.radius ?? 0;
+      final radius = hasColliders ? (colliders.get(entity)?.radius ?? 0.0) : 0.0;
 
-      pos.x += vel.x * dt;
-      pos.y += vel.y * dt;
+      var x = pos.x + vel.x * dt;
+      var y = pos.y + vel.y * dt;
 
-      if (pos.x - radius < 0 || pos.x + radius > world.width) {
+      final maxX = worldW - radius;
+      if (x < radius) {
         vel.x = -vel.x;
-        pos.x = pos.x.clamp(radius, world.width - radius);
+        x = radius;
+      } else if (x > maxX) {
+        vel.x = -vel.x;
+        x = maxX;
       }
-      if (pos.y - radius < 0 || pos.y + radius > world.height) {
+      final maxY = worldH - radius;
+      if (y < radius) {
         vel.y = -vel.y;
-        pos.y = pos.y.clamp(radius, world.height - radius);
+        y = radius;
+      } else if (y > maxY) {
+        vel.y = -vel.y;
+        y = maxY;
       }
+      pos.x = x;
+      pos.y = y;
     }
   }
 }

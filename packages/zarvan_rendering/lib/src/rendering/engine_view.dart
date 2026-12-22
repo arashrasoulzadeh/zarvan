@@ -3850,6 +3850,8 @@ class _EnginePainter extends CustomPainter {
             // background cover a translucent foreground tile in an earlier
             // chunk.
             for (var layer = 0; layer < 3; layer++) {
+              if (layer == 0 && map.backgroundTiles == null) continue;
+              if (layer == 2 && map.foregroundTiles == null) continue;
               for (
                 var chunkRow = minChunkRow;
                 chunkRow <= maxChunkRow;

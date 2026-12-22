@@ -486,15 +486,18 @@ class World {
   };
 
   /// Full world snapshot as plain JSON — the agent-facing read path.
-  Map<String, dynamic> toJson() => {
-    'tick': _tick,
-    'width': width,
-    'height': height,
-    'entities': [
-      for (final id in entities.all)
-        {'id': id, 'components': components.serializeEntity(id)},
-    ],
-  };
+  Map<String, dynamic> toJson() {
+    final active = components.activeRegistrations();
+    return {
+      'tick': _tick,
+      'width': width,
+      'height': height,
+      'entities': [
+        for (final id in entities.all)
+          {'id': id, 'components': components.serializeEntityWith(id, active)},
+      ],
+    };
+  }
 
   /// Everything wrong with [patch], without applying any of it; empty means
   /// `applyPatch(patch, strict: true)` would succeed.

@@ -241,6 +241,30 @@ class ComponentRegistry {
     return out;
   }
 
+  /// Non-empty component registrations, for bulk serialization loops that
+  /// should skip checking empty stores on every entity.
+  List<ComponentRegistration> activeRegistrations() => [
+    for (var i = 0; i < _allList.length; i++)
+      if (_allList[i].store.length > 0) _allList[i],
+  ];
+
+  /// Dumps components from pre-filtered [active] registrations attached to
+  /// [entity] as `{name: json}`.
+  Map<String, dynamic> serializeEntityWith(
+    EntityId entity,
+    List<ComponentRegistration> active,
+  ) {
+    final out = <String, dynamic>{};
+    for (var i = 0; i < active.length; i++) {
+      final reg = active[i];
+      final json = reg.serialize(entity);
+      if (json != null) {
+        out[reg.name] = json;
+      }
+    }
+    return out;
+  }
+
   /// Whether [value] could be applied as component [name], without applying
   /// it: null when it is fine, otherwise a one-line reason (unknown name, not
   /// an object, or the component's own `fromJson` rejecting it).

@@ -1,4 +1,6 @@
 
+import 'dart:typed_data';
+
 import 'package:zarvan_core/zarvan_core.dart';
 /// One waypoint of a path from `findPath` -- a tile cell's world-space
 /// center.
@@ -80,133 +82,156 @@ List<PathPoint> findPath(
     return [];
   }
 
-  int key(int col, int row) => row * map.cols + col;
-  final startKey = key(startCol, startRow);
-  final goalKey = key(goalCol, goalRow);
+  final cols = map.cols;
+  final rows = map.rows;
+  final total = cols * rows;
+  final startKey = startRow * cols + startCol;
+  final goalKey = goalRow * cols + goalCol;
 
-  final gScore = <int, double>{startKey: 0};
-  final cameFrom = <int, int>{};
-  final open = _MinHeap()
-    ..add(
-      _Node(
-        startCol,
-        startRow,
-        _heuristic(startCol, startRow, goalCol, goalRow),
-      ),
-    );
-  final closed = <int>{};
-  const dirs = [(-1, 0), (1, 0), (0, -1), (0, 1)];
+  final scratch = _findPathScratch..prepare(total);
+  final gScore = scratch.gScore;
+  final cameFrom = scratch.cameFrom;
+  final seenStamp = scratch.seenStamp;
+  final closedStamp = scratch.closedStamp;
+  final gen = scratch.generation;
 
-  while (open.isNotEmpty) {
-    final current = open.removeMin();
-    final currentKey = key(current.col, current.row);
+  gScore[startKey] = 0;
+  seenStamp[startKey] = gen;
+  scratch.heapPush(
+    startKey,
+    (startCol - goalCol).abs() + (startRow - goalRow).abs(),
+  );
+
+  void visit(int nCol, int nRow, int currentKey, int tentativeG) {
+    if (blocked(nCol, nRow)) return;
+    final nKey = nRow * cols + nCol;
+    if (closedStamp[nKey] == gen) return;
+    if (seenStamp[nKey] != gen || tentativeG < gScore[nKey]) {
+      seenStamp[nKey] = gen;
+      gScore[nKey] = tentativeG;
+      cameFrom[nKey] = currentKey;
+      scratch.heapPush(
+        nKey,
+        tentativeG + (nCol - goalCol).abs() + (nRow - goalRow).abs(),
+      );
+    }
+  }
+
+  while (scratch.heapLen > 0) {
+    final currentKey = scratch.heapPop();
     if (currentKey == goalKey) {
-      return _reconstructPath(cameFrom, startKey, currentKey, map, origin);
+      return _reconstructPathTyped(cameFrom, startKey, currentKey, map, origin);
     }
-    if (!closed.add(currentKey)) continue;
+    if (closedStamp[currentKey] == gen) continue;
+    closedStamp[currentKey] = gen;
 
-    for (final (dc, dr) in dirs) {
-      final nCol = current.col + dc;
-      final nRow = current.row + dr;
-      if (blocked(nCol, nRow)) continue;
-      final nKey = key(nCol, nRow);
-      if (closed.contains(nKey)) continue;
-
-      final tentativeG = gScore[currentKey]! + 1;
-      if (tentativeG < (gScore[nKey] ?? double.infinity)) {
-        gScore[nKey] = tentativeG;
-        cameFrom[nKey] = currentKey;
-        open.add(
-          _Node(
-            nCol,
-            nRow,
-            tentativeG + _heuristic(nCol, nRow, goalCol, goalRow),
-          ),
-        );
-      }
-    }
+    final col = currentKey % cols;
+    final row = currentKey ~/ cols;
+    final tentativeG = gScore[currentKey] + 1;
+    visit(col - 1, row, currentKey, tentativeG);
+    visit(col + 1, row, currentKey, tentativeG);
+    visit(col, row - 1, currentKey, tentativeG);
+    visit(col, row + 1, currentKey, tentativeG);
   }
   return []; // goal unreachable
 }
 
-List<PathPoint> _reconstructPath(
-  Map<int, int> cameFrom,
+List<PathPoint> _reconstructPathTyped(
+  Int32List cameFrom,
   int startKey,
   int goalKey,
   TileMap map,
   Position origin,
 ) {
+  final cols = map.cols;
+  final tw = map.tileWidth;
+  final th = map.tileHeight;
+  final halfW = tw * 0.5;
+  final halfH = th * 0.5;
   final path = <PathPoint>[];
   var k = goalKey;
   while (k != startKey) {
-    final col = k % map.cols;
-    final row = k ~/ map.cols;
+    final col = k % cols;
+    final row = k ~/ cols;
     path.add(
-      PathPoint(
-        origin.x + col * map.tileWidth + map.tileWidth / 2,
-        origin.y + row * map.tileHeight + map.tileHeight / 2,
-      ),
+      PathPoint(origin.x + col * tw + halfW, origin.y + row * th + halfH),
     );
-    k = cameFrom[k]!;
+    k = cameFrom[k];
   }
   return path.reversed.toList();
 }
 
-double _heuristic(int c1, int r1, int c2, int r2) =>
-    (c1 - c2).abs().toDouble() +
-    (r1 - r2).abs().toDouble(); // Manhattan -- matches 4-directional movement
+/// Per-isolate reusable generation-stamped scratch buffers for [findPath].
+class _FindPathScratch {
+  Int32List gScore = Int32List(0);
+  Int32List cameFrom = Int32List(0);
+  Uint32List seenStamp = Uint32List(0);
+  Uint32List closedStamp = Uint32List(0);
+  int generation = 0;
 
-class _Node {
-  final int col;
-  final int row;
-  final double f;
-  _Node(this.col, this.row, this.f);
-}
+  Int32List heapKeys = Int32List(256);
+  Int32List heapF = Int32List(256);
+  int heapLen = 0;
 
-/// A plain binary min-heap on `_Node.f`, array-backed -- the standard
-/// shape (parent at `i`, children at `2i+1`/`2i+2`), nothing fancier.
-/// No decrease-key: see `findPath`'s doc comment for why that's fine
-/// here.
-class _MinHeap {
-  final List<_Node> _items = [];
+  void prepare(int total) {
+    if (gScore.length < total) {
+      gScore = Int32List(total);
+      cameFrom = Int32List(total);
+      seenStamp = Uint32List(total);
+      closedStamp = Uint32List(total);
+      generation = 0;
+    }
+    generation++;
+    if (generation == 0xFFFFFFFF) {
+      seenStamp.fillRange(0, seenStamp.length, 0);
+      closedStamp.fillRange(0, closedStamp.length, 0);
+      generation = 1;
+    }
+    heapLen = 0;
+  }
 
-  bool get isNotEmpty => _items.isNotEmpty;
-
-  void add(_Node node) {
-    _items.add(node);
-    var i = _items.length - 1;
+  void heapPush(int k, int f) {
+    var i = heapLen;
+    if (i == heapKeys.length) {
+      final nextLen = heapKeys.length * 2;
+      heapKeys = Int32List(nextLen)..setRange(0, i, heapKeys);
+      heapF = Int32List(nextLen)..setRange(0, i, heapF);
+    }
+    heapLen = i + 1;
     while (i > 0) {
-      final parent = (i - 1) ~/ 2;
-      if (_items[i].f >= _items[parent].f) break;
-      _swap(i, parent);
-      i = parent;
+      final p = (i - 1) >> 1;
+      if (f >= heapF[p]) break;
+      heapKeys[i] = heapKeys[p];
+      heapF[i] = heapF[p];
+      i = p;
     }
+    heapKeys[i] = k;
+    heapF[i] = f;
   }
 
-  _Node removeMin() {
-    final min = _items[0];
-    final last = _items.removeLast();
-    if (_items.isNotEmpty) {
-      _items[0] = last;
+  int heapPop() {
+    final top = heapKeys[0];
+    final len = --heapLen;
+    if (len > 0) {
+      final lastKey = heapKeys[len];
+      final lastF = heapF[len];
       var i = 0;
-      final n = _items.length;
       while (true) {
-        final left = 2 * i + 1;
-        final right = 2 * i + 2;
-        var smallest = i;
-        if (left < n && _items[left].f < _items[smallest].f) smallest = left;
-        if (right < n && _items[right].f < _items[smallest].f) smallest = right;
-        if (smallest == i) break;
-        _swap(i, smallest);
-        i = smallest;
+        final left = (i << 1) + 1;
+        if (left >= len) break;
+        var best = left;
+        final right = left + 1;
+        if (right < len && heapF[right] < heapF[left]) best = right;
+        if (heapF[best] >= lastF) break;
+        heapKeys[i] = heapKeys[best];
+        heapF[i] = heapF[best];
+        i = best;
       }
+      heapKeys[i] = lastKey;
+      heapF[i] = lastF;
     }
-    return min;
-  }
-
-  void _swap(int a, int b) {
-    final tmp = _items[a];
-    _items[a] = _items[b];
-    _items[b] = tmp;
+    return top;
   }
 }
+
+final _FindPathScratch _findPathScratch = _FindPathScratch();

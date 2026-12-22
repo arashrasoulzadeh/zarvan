@@ -118,14 +118,18 @@ class CollisionSystem implements System {
       _hasLargeHint = false;
     }
 
-    void resolvePair(EntityId a, EntityId b) {
-      final posA = positions.get(a);
+    final emitEvents = world.events.hasListeners<CollisionEvent>();
+
+    void resolveResolvedPair(
+      EntityId a,
+      EntityId b,
+      Position posA,
+      Collider colA,
+      Velocity? velA,
+    ) {
       final posB = positions.get(b);
-      final colA = colliders.get(a);
       final colB = colliders.get(b);
-      if (posA == null || posB == null || colA == null || colB == null) {
-        return;
-      }
+      if (posB == null || colB == null) return;
 
       if ((colA.collisionGroup & colB.collisionMask) == 0 ||
           (colB.collisionGroup & colA.collisionMask) == 0) {
@@ -138,17 +142,27 @@ class CollisionSystem implements System {
       final distSq = dx * dx + dy * dy;
       if (distSq >= minDist * minDist || distSq < 0.0001) return;
 
-      final velA = velocities.get(a);
-      final velB = velocities.get(b);
-      if (velA != null && velB != null && colA.pushable && colB.pushable) {
-        final tmpX = velA.x, tmpY = velA.y;
-        velA.x = velB.x;
-        velA.y = velB.y;
-        velB.x = tmpX;
-        velB.y = tmpY;
+      if (velA != null && colA.pushable && colB.pushable) {
+        final velB = velocities.get(b);
+        if (velB != null) {
+          final tmpX = velA.x, tmpY = velA.y;
+          velA.x = velB.x;
+          velA.y = velB.y;
+          velB.x = tmpX;
+          velB.y = tmpY;
+        }
       }
 
-      world.events.emit(CollisionEvent(a, b));
+      if (emitEvents) {
+        world.events.emit(CollisionEvent(a, b));
+      }
+    }
+
+    void resolvePair(EntityId a, EntityId b) {
+      final posA = positions.get(a);
+      final colA = colliders.get(a);
+      if (posA == null || colA == null) return;
+      resolveResolvedPair(a, b, posA, colA, velocities.get(a));
     }
 
     hash.forEachNearbyPair(resolvePair);
@@ -160,11 +174,15 @@ class CollisionSystem implements System {
       final smallCount = _smallEntities.length;
       for (var i = 0; i < largeCount; i++) {
         final large = _largeEntities[i];
+        final posA = positions.get(large);
+        final colA = colliders.get(large);
+        if (posA == null || colA == null) continue;
+        final velA = velocities.get(large);
         for (var j = 0; j < smallCount; j++) {
-          resolvePair(large, _smallEntities[j]);
+          resolveResolvedPair(large, _smallEntities[j], posA, colA, velA);
         }
         for (var j = i + 1; j < largeCount; j++) {
-          resolvePair(large, _largeEntities[j]);
+          resolveResolvedPair(large, _largeEntities[j], posA, colA, velA);
         }
       }
     }

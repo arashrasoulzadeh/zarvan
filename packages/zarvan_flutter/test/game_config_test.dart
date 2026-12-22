@@ -28,13 +28,13 @@ void main() {
   });
 
   test(
-    'applyOrientation requests the platform orientation for portrait/landscape/auto',
+    'applyOrientation requests platform orientation for portrait/landscape and is a no-op for auto',
     () async {
-      final requests = <String>[];
+      final requests = <List<dynamic>>[];
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(SystemChannels.platform, (call) async {
             if (call.method == 'SystemChrome.setPreferredOrientations') {
-              requests.add(call.method);
+              requests.add(call.arguments as List<dynamic>);
             }
             return null;
           });
@@ -43,15 +43,29 @@ void main() {
             .setMockMethodCallHandler(SystemChannels.platform, null);
       });
 
-      for (final orientation in GameOrientation.values) {
-        await GameConfig(
-          orientation: orientation,
-          worldWidth: 1,
-          worldHeight: 1,
-        ).applyOrientation();
-      }
+      await const GameConfig(
+        orientation: GameOrientation.portrait,
+        worldWidth: 1,
+        worldHeight: 1,
+      ).applyOrientation();
+      await const GameConfig(
+        orientation: GameOrientation.landscape,
+        worldWidth: 1,
+        worldHeight: 1,
+      ).applyOrientation();
+      await const GameConfig(
+        orientation: GameOrientation.auto,
+        worldWidth: 1,
+        worldHeight: 1,
+      ).applyOrientation();
 
-      expect(requests.length, GameOrientation.values.length);
+      expect(requests, [
+        ['DeviceOrientation.portraitUp', 'DeviceOrientation.portraitDown'],
+        [
+          'DeviceOrientation.landscapeLeft',
+          'DeviceOrientation.landscapeRight',
+        ],
+      ]);
     },
   );
 

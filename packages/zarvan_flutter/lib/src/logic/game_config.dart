@@ -261,10 +261,9 @@ class GameConfig {
           DeviceOrientation.landscapeRight,
         ]);
       case GameOrientation.auto:
-        // Clear any previous Activity-level lock and let the platform apply
-        // its default policy. This changes the app's requested orientation,
-        // never the device-wide auto-rotate setting.
-        return SystemChrome.setPreferredOrientations(const []);
+        // Leave the platform / native manifest orientation policy untouched
+        // instead of overriding Activity orientation at startup.
+        return Future<void>.value();
     }
   }
 

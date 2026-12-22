@@ -1,5 +1,6 @@
 import 'package:zarvan_core/zarvan_core.dart';
 import 'raycast.dart';
+import 'spatial_hash.dart';
 
 /// Spatial questions on [World] without wiring a [SpatialHash] by hand.
 extension WorldSpatial on World {
@@ -11,6 +12,8 @@ extension WorldSpatial on World {
     double toX,
     double toY, {
     EntityId? exclude,
+    SpatialHash? spatialHash,
+    double maxColliderRadius = 0,
   }) => raycastEntities(
     this,
     fromX: fromX,
@@ -18,6 +21,8 @@ extension WorldSpatial on World {
     toX: toX,
     toY: toY,
     exclude: exclude,
+    spatialHash: spatialHash,
+    maxColliderRadius: maxColliderRadius,
   );
 
   /// Entities with a [Position] within [radius] of ([x], [y]), nearest first.

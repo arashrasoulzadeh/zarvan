@@ -1,7 +1,8 @@
 import 'dart:math';
 
-
 import 'package:zarvan_core/zarvan_core.dart';
+
+import 'spatial_hash.dart';
 /// Where a ray first hit something — a `TileMap` cell (`raycastTileMap`)
 /// or an entity (`raycastEntities`). [entity] is set only for the
 /// latter; a tile hit has no entity of its own (the `TileMap`'s own
@@ -133,6 +134,10 @@ RaycastHit? raycastTileMap(
 /// ([toX], [toY]) intersects (standard ray-vs-circle math), or `null`
 /// if it misses everything. Pass [exclude] to skip an entity (typically
 /// the one casting the ray, so it doesn't hit itself).
+///
+/// When [spatialHash] is provided (populated with collider entity positions),
+/// traverses only the grid cells crossed by the ray (plus a cell margin derived
+/// from [maxColliderRadius]) instead of scanning every collider in the world.
 RaycastHit? raycastEntities(
   World world, {
   required double fromX,
@@ -140,6 +145,8 @@ RaycastHit? raycastEntities(
   required double toX,
   required double toY,
   EntityId? exclude,
+  SpatialHash? spatialHash,
+  double maxColliderRadius = 0,
 }) {
   final positions = world.componentsOf<Position>();
   final colliders = world.componentsOf<Collider>();
@@ -152,19 +159,111 @@ RaycastHit? raycastEntities(
 
   EntityId? bestEntity;
   var bestT = double.infinity;
-  for (var i = 0; i < colliders.length; i++) {
-    final entity = colliders.entityAt(i);
-    if (entity == exclude) continue;
-    final pos = positions.get(entity);
-    if (pos == null) continue;
-    final radius = colliders.denseAt(i).radius;
 
-    final t = _raySphereT(fromX, fromY, dx, dy, lenSq, invLenSq, pos, radius);
-    if (t != null && t < bestT) {
-      bestT = t;
-      bestEntity = entity;
+  if (spatialHash != null) {
+    final cellSize = spatialHash.cellSize;
+    final invCell = 1.0 / cellSize;
+    var col = (fromX * invCell).floor();
+    var row = (fromY * invCell).floor();
+    final endCol = (toX * invCell).floor();
+    final endRow = (toY * invCell).floor();
+
+    final margin = maxColliderRadius > 0
+        ? (maxColliderRadius * invCell).ceil()
+        : 0;
+    final marginT = margin > 0
+        ? (margin * cellSize) / sqrt(lenSq)
+        : 0.0;
+
+    final stepX = dx > 0 ? 1 : (dx < 0 ? -1 : 0);
+    final stepY = dy > 0 ? 1 : (dy < 0 ? -1 : 0);
+
+    double tMaxX, tDeltaX;
+    if (dx != 0) {
+      final nextBoundaryX = (stepX > 0 ? col + 1 : col) * cellSize;
+      tMaxX = (nextBoundaryX - fromX) / dx;
+      tDeltaX = cellSize / dx.abs();
+    } else {
+      tMaxX = double.infinity;
+      tDeltaX = double.infinity;
+    }
+
+    double tMaxY, tDeltaY;
+    if (dy != 0) {
+      final nextBoundaryY = (stepY > 0 ? row + 1 : row) * cellSize;
+      tMaxY = (nextBoundaryY - fromY) / dy;
+      tDeltaY = cellSize / dy.abs();
+    } else {
+      tMaxY = double.infinity;
+      tDeltaY = double.infinity;
+    }
+
+    void testCell(int cx, int cy) {
+      final bucket = spatialHash.bucketAtCell(cx, cy);
+      if (bucket == null) return;
+      for (var i = 0; i < bucket.length; i++) {
+        final entity = bucket[i];
+        if (entity == exclude) continue;
+        final collider = colliders.get(entity);
+        if (collider == null) continue;
+        final pos = positions.get(entity);
+        if (pos == null) continue;
+        final t = _raySphereT(
+          fromX,
+          fromY,
+          dx,
+          dy,
+          lenSq,
+          invLenSq,
+          pos,
+          collider.radius,
+        );
+        if (t != null && t < bestT) {
+          bestT = t;
+          bestEntity = entity;
+        }
+      }
+    }
+
+    while (true) {
+      if (margin == 0) {
+        testCell(col, row);
+      } else {
+        for (var oy = -margin; oy <= margin; oy++) {
+          for (var ox = -margin; ox <= margin; ox++) {
+            testCell(col + ox, row + oy);
+          }
+        }
+      }
+      if (col == endCol && row == endRow) break;
+      final nextT = tMaxX < tMaxY ? tMaxX : tMaxY;
+      if (nextT > 1.0 || (bestEntity != null && nextT - marginT > bestT)) {
+        break;
+      }
+      if (tMaxX < tMaxY) {
+        col += stepX;
+        tMaxX += tDeltaX;
+      } else {
+        row += stepY;
+        tMaxY += tDeltaY;
+      }
+    }
+  } else {
+    for (var i = 0; i < colliders.length; i++) {
+      final entity = colliders.entityAt(i);
+      if (entity == exclude) continue;
+      final pos = positions.get(entity);
+      if (pos == null) continue;
+      final radius = colliders.denseAt(i).radius;
+
+      final t = _raySphereT(fromX, fromY, dx, dy, lenSq, invLenSq, pos, radius);
+      if (t != null && t < bestT) {
+        bestT = t;
+        bestEntity = entity;
+      }
     }
   }
+
   if (bestEntity == null) return null;
   return RaycastHit(
     x: fromX + dx * bestT,

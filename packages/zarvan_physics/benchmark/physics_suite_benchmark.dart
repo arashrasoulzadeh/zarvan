@@ -288,6 +288,52 @@ Future<void> main(List<String> args) async {
         extraMetricsProvider: () => {'hits': found},
       ),
     );
+
+    late SpatialHash rayHash;
+    var spatialFound = 0;
+    results.add(
+      runBenchmarkCase(
+        id: 'physics.raycast.entities_spatial.n$n',
+        suite: 'physics',
+        name: 'raycastEntities with SpatialHash (50 rays, n=$n)',
+        entityCount: n,
+        seed: seed,
+        warmupIterations: 3,
+        measuredIterations: isSmoke ? 6 : 15,
+        opsPerSample: 50,
+        unit: 'ms/50rays',
+        evaluateFrameBudget: true,
+        setup: () {
+          w = _collisionWorld(n, seed, spacing: 24.0);
+          rayHash = SpatialHash(cellSize: 48.0, worldWidth: w.width);
+          final pos = w.componentsOf<Position>();
+          final col = w.componentsOf<Collider>();
+          for (var i = 0; i < col.length; i++) {
+            final e = col.entityAt(i);
+            final p = pos.get(e);
+            if (p != null) rayHash.insert(e, p.x, p.y);
+          }
+        },
+        body: () {
+          var hits = 0;
+          for (var r = 0; r < 50; r++) {
+            final angle = r * (math.pi * 2 / 50);
+            final hit = raycastEntities(
+              w,
+              fromX: w.width / 2,
+              fromY: w.height / 2,
+              toX: w.width / 2 + math.cos(angle) * 500,
+              toY: w.height / 2 + math.sin(angle) * 500,
+              spatialHash: rayHash,
+              maxColliderRadius: 12.0,
+            );
+            if (hit != null) hits++;
+          }
+          spatialFound = hits;
+        },
+        extraMetricsProvider: () => {'hits': spatialFound},
+      ),
+    );
   }
 
   // 5. TileMap raycast + line-of-sight + A* pathfinding (findPath vs PathfindingJob)

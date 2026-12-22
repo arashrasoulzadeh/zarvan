@@ -263,5 +263,58 @@ void main() {
       expect(hit!.entity, id);
       expect(hit.distance, closeTo(50 * 1.4142135623730951 - 10, 1e-6));
     });
+
+    test('spatialHash path matches linear scan across nearest and adjacent-cell hits', () {
+      final world = buildWorld();
+      final hash = SpatialHash(cellSize: 32, worldWidth: world.width);
+      void addCollider(double x, double y, double r) {
+        final id = world.spawn();
+        world.componentsOf<Position>().set(id, Position(x, y));
+        world.componentsOf<Collider>().set(id, Collider(r));
+        hash.insert(id, x, y);
+      }
+
+      // Near hit on the ray.
+      addCollider(80, 16, 10);
+      // Far hit behind the near hit.
+      addCollider(200, 16, 10);
+      // Collider centered in an adjacent cell whose radius reaches across y=16.
+      addCollider(40, 35, 22);
+
+      final linear = raycastEntities(
+        world,
+        fromX: 0,
+        fromY: 16,
+        toX: 300,
+        toY: 16,
+      );
+      final spatial = raycastEntities(
+        world,
+        fromX: 0,
+        fromY: 16,
+        toX: 300,
+        toY: 16,
+        spatialHash: hash,
+        maxColliderRadius: 22,
+      );
+      expect(spatial, isNotNull);
+      expect(linear, isNotNull);
+      expect(spatial!.entity, linear!.entity);
+      expect(spatial.distance, closeTo(linear.distance, 1e-9));
+
+      // Also verify miss when ray passes far from all colliders.
+      expect(
+        raycastEntities(
+          world,
+          fromX: 0,
+          fromY: 500,
+          toX: 300,
+          toY: 500,
+          spatialHash: hash,
+          maxColliderRadius: 22,
+        ),
+        isNull,
+      );
+    });
   });
 }

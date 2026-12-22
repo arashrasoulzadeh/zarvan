@@ -76,6 +76,11 @@ class SpatialHash {
     bucket.add(id);
   }
 
+  /// Returns the entities currently stored in cell `(cx, cy)`, or `null` if
+  /// that cell is empty. Does not allocate.
+  List<EntityId>? bucketAtCell(int cx, int cy) =>
+      _cells[_pack(_clamp(cx), _clamp(cy))];
+
   /// Runs [onPair] for every entity pair that might collide (same or
   /// neighboring cell). Caller does the actual distance check.
   void forEachNearbyPair(void Function(EntityId a, EntityId b) onPair) {

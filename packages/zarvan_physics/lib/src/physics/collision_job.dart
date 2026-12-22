@@ -226,6 +226,101 @@ class PackedBroadphaseJob
 /// or no route exists. It knows nothing about gravity: [PathPoint.jumpRequired] and
 /// [PathPoint.climbRequired] are always false, so this is for top-down or flying movement. For
 /// platformer-aware paths use the platformer pathfinding on the main isolate.
+/// Per-isolate reusable scratch buffers for [PathfindingJob].
+///
+/// Generation-stamping (`_seenStamp` / `_closedStamp`) turns per-query array
+/// allocation and `fillRange` clears into O(1) counter increments while keeping
+/// [PathfindingJob] stateless and trivially sendable across isolates.
+class _PathfindingScratch {
+  Int32List cost = Int32List(0);
+  Int32List from = Int32List(0);
+  Uint32List seenStamp = Uint32List(0);
+  Uint32List closedStamp = Uint32List(0);
+  int generation = 0;
+
+  Int32List heapKeys = Int32List(256);
+  Int32List heapF = Int32List(256);
+  int heapLen = 0;
+
+  void prepare(int total) {
+    if (cost.length < total) {
+      cost = Int32List(total);
+      from = Int32List(total);
+      seenStamp = Uint32List(total);
+      closedStamp = Uint32List(total);
+      generation = 0;
+    }
+    generation++;
+    if (generation == 0xFFFFFFFF) {
+      seenStamp.fillRange(0, seenStamp.length, 0);
+      closedStamp.fillRange(0, closedStamp.length, 0);
+      generation = 1;
+    }
+    heapLen = 0;
+  }
+
+  void heapPush(int k, int f) {
+    var i = heapLen;
+    if (i == heapKeys.length) {
+      final nextLen = heapKeys.length * 2;
+      final nextKeys = Int32List(nextLen)..setRange(0, i, heapKeys);
+      final nextF = Int32List(nextLen)..setRange(0, i, heapF);
+      heapKeys = nextKeys;
+      heapF = nextF;
+    }
+    heapLen = i + 1;
+    while (i > 0) {
+      final p = (i - 1) >> 1;
+      final pf = heapF[p];
+      if (f < pf || (f == pf && k < heapKeys[p])) {
+        heapKeys[i] = heapKeys[p];
+        heapF[i] = pf;
+        i = p;
+      } else {
+        break;
+      }
+    }
+    heapKeys[i] = k;
+    heapF[i] = f;
+  }
+
+  int heapPop() {
+    final top = heapKeys[0];
+    final len = --heapLen;
+    if (len > 0) {
+      final lastKey = heapKeys[len];
+      final lastF = heapF[len];
+      var i = 0;
+      while (true) {
+        final left = (i << 1) + 1;
+        if (left >= len) break;
+        var best = left;
+        final right = left + 1;
+        if (right < len) {
+          final lf = heapF[left];
+          final rf = heapF[right];
+          if (rf < lf || (rf == lf && heapKeys[right] < heapKeys[left])) {
+            best = right;
+          }
+        }
+        final bf = heapF[best];
+        if (bf < lastF || (bf == lastF && heapKeys[best] < lastKey)) {
+          heapKeys[i] = heapKeys[best];
+          heapF[i] = bf;
+          i = best;
+        } else {
+          break;
+        }
+      }
+      heapKeys[i] = lastKey;
+      heapF[i] = lastF;
+    }
+    return top;
+  }
+}
+
+final _PathfindingScratch _pathfindingScratch = _PathfindingScratch();
+
 class PathfindingJob implements Job<PathfindingInput, PathfindingOutput> {
   @override
   PathfindingOutput run(PathfindingInput input) {
@@ -236,82 +331,48 @@ class PathfindingJob implements Job<PathfindingInput, PathfindingOutput> {
     final sc = (input.startX / tw).floor(), sr = (input.startY / th).floor();
     final gc = (input.goalX / tw).floor(), gr = (input.goalY / th).floor();
 
-    bool open(int c, int r) =>
-        c >= 0 && r >= 0 && c < cols && r < rows && grid[r][c] == 0;
-    if (!open(sc, sr) || !open(gc, gr)) return PathfindingOutput(const []);
+    if (sc < 0 || sr < 0 || sc >= cols || sr >= rows || grid[sr][sc] != 0) {
+      return PathfindingOutput(const []);
+    }
+    if (gc < 0 || gr < 0 || gc >= cols || gr >= rows || grid[gr][gc] != 0) {
+      return PathfindingOutput(const []);
+    }
 
     final total = rows * cols;
-    const inf = 0x3FFFFFFF;
-    final cost = Int32List(total)..fillRange(0, total, inf);
-    final from = Int32List(total)..fillRange(0, total, -1);
-    final closed = Uint8List(total);
+    final scratch = _pathfindingScratch..prepare(total);
+    final cost = scratch.cost;
+    final from = scratch.from;
+    final seenStamp = scratch.seenStamp;
+    final closedStamp = scratch.closedStamp;
+    final gen = scratch.generation;
 
     final startKey = sr * cols + sc;
     final goalKey = gr * cols + gc;
     cost[startKey] = 0;
+    from[startKey] = -1;
+    seenStamp[startKey] = gen;
 
     // Binary min-heap ordered by (f, tileKey) so tie-breaking stays strictly
     // deterministic while reducing frontier extraction from O(V) to O(log V).
-    final heapKeys = <int>[startKey];
-    final heapF = <int>[(sc - gc).abs() + (sr - gr).abs()];
+    scratch.heapPush(startKey, (sc - gc).abs() + (sr - gr).abs());
 
-    void heapPush(int k, int f) {
-      var i = heapKeys.length;
-      heapKeys.add(k);
-      heapF.add(f);
-      while (i > 0) {
-        final p = (i - 1) >> 1;
-        final pf = heapF[p];
-        if (f < pf || (f == pf && k < heapKeys[p])) {
-          heapKeys[i] = heapKeys[p];
-          heapF[i] = pf;
-          i = p;
-        } else {
-          break;
-        }
+    void visit(int nc, int nr, int cur, int ng) {
+      if (nc < 0 || nr < 0 || nc >= cols || nr >= rows) return;
+      if (grid[nr][nc] != 0) return;
+      final nk = nr * cols + nc;
+      if (closedStamp[nk] == gen) return;
+      if (seenStamp[nk] != gen || ng < cost[nk]) {
+        seenStamp[nk] = gen;
+        cost[nk] = ng;
+        from[nk] = cur;
+        scratch.heapPush(nk, ng + (nc - gc).abs() + (nr - gr).abs());
       }
-      heapKeys[i] = k;
-      heapF[i] = f;
     }
 
-    int heapPop() {
-      final top = heapKeys[0];
-      final lastKey = heapKeys.removeLast();
-      final lastF = heapF.removeLast();
-      final len = heapKeys.length;
-      if (len > 0) {
-        var i = 0;
-        while (true) {
-          final left = (i << 1) + 1;
-          if (left >= len) break;
-          var best = left;
-          final right = left + 1;
-          if (right < len) {
-            final lf = heapF[left];
-            final rf = heapF[right];
-            if (rf < lf || (rf == lf && heapKeys[right] < heapKeys[left])) {
-              best = right;
-            }
-          }
-          final bf = heapF[best];
-          if (bf < lastF || (bf == lastF && heapKeys[best] < lastKey)) {
-            heapKeys[i] = heapKeys[best];
-            heapF[i] = bf;
-            i = best;
-          } else {
-            break;
-          }
-        }
-        heapKeys[i] = lastKey;
-        heapF[i] = lastF;
-      }
-      return top;
-    }
-
-    while (heapKeys.isNotEmpty) {
-      final cur = heapPop();
-      if (closed[cur] != 0) continue;
-      closed[cur] = 1;
+    while (scratch.heapLen > 0) {
+      final cur = scratch.heapPop();
+      if (closedStamp[cur] == gen) continue;
+      closedStamp[cur] = gen;
       if (cur == goalKey) {
         final tiles = <int>[cur];
         var prev = from[cur];
@@ -319,29 +380,23 @@ class PathfindingJob implements Job<PathfindingInput, PathfindingOutput> {
           tiles.add(prev);
           prev = from[prev];
         }
+        final halfW = tw * 0.5;
+        final halfH = th * 0.5;
         return PathfindingOutput([
           for (var i = tiles.length - 1; i >= 0; i--)
             PathfindingJobPoint(
-              x: (tiles[i] % cols + 0.5) * tw,
-              y: (tiles[i] ~/ cols + 0.5) * th,
+              x: (tiles[i] % cols) * tw + halfW,
+              y: (tiles[i] ~/ cols) * th + halfH,
             ),
         ]);
       }
       final c = cur % cols;
       final r = cur ~/ cols;
       final ng = cost[cur] + 1;
-      for (final (dc, dr) in const [(0, -1), (1, 0), (0, 1), (-1, 0)]) {
-        final nc = c + dc;
-        final nr = r + dr;
-        if (!open(nc, nr)) continue;
-        final nk = nr * cols + nc;
-        if (closed[nk] != 0) continue;
-        if (ng < cost[nk]) {
-          cost[nk] = ng;
-          from[nk] = cur;
-          heapPush(nk, ng + (nc - gc).abs() + (nr - gr).abs());
-        }
-      }
+      visit(c, r - 1, cur, ng);
+      visit(c + 1, r, cur, ng);
+      visit(c, r + 1, cur, ng);
+      visit(c - 1, r, cur, ng);
     }
     return PathfindingOutput(const []);
   }

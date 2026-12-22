@@ -119,6 +119,9 @@ large counts pile into one row and look quadratic), so read its growth as the sy
   geometrically growing `Int32List` buffers, `world.query3` specializes its iterator by the smallest
   store and short-circuits on the first missing component, and `World.destroy` caches the `Parent`
   store reference so worlds without parented entities skip the lookup and list allocation.
+- **Export deltas instead of full worlds on hot ticks.** For periodic agent or network snapshots,
+  prefer `WorldDeltaExporter` over calling `jsonEncode(world.toJson())`, which can cause multi-ms
+  frame spikes as entity counts grow.
 
 ## Background work: `JobSystem`
 
@@ -147,7 +150,9 @@ jobs.shutdown();
 - It costs a copy of the input and output per job, so it pays off for work that takes noticeably
   longer than that (broadphase over thousands of entities, large searches), not for small tasks.
 - Isolates are unavailable on the web: do not use it in a game that ships there.
-- Two ready-made jobs: `CollisionBroadphaseJob` and `PathfindingJob` (four-way A* over a tile grid,
-  returning tile centres; it knows nothing about gravity, so it is for top-down or flying movement).
+- Ready-made jobs: prefer `PackedBroadphaseJob` (`TransferableTypedData` zero-copy typed arrays)
+  over the legacy `CollisionBroadphaseJob` for off-thread broadphase, and `PathfindingJob` (four-way
+  A* over a tile grid using per-isolate generation-stamped scratch buffers; returning tile centres;
+  it knows nothing about gravity, so it is for top-down or flying movement).
 
 These behaviours are tested in `packages/zarvan_core/test/job_system_test.dart`.

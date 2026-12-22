@@ -206,6 +206,23 @@ void main() {
       )).path;
       expect(path.length, 3);
     });
+
+    test('repeated calls with different grids do not leak scratch state', () {
+      final job = PathfindingJob();
+      final open3x3 = [
+        [0, 0, 0],
+        [0, 0, 0],
+        [0, 0, 0],
+      ];
+      final walled3x3 = [
+        [0, 1, 0],
+        [0, 1, 0],
+        [0, 1, 0],
+      ];
+      expect(job.run(input(open3x3, 5, 5, 25, 5)).path.length, 3);
+      expect(job.run(input(walled3x3, 5, 5, 25, 5)).path, isEmpty);
+      expect(job.run(input(open3x3, 5, 5, 25, 25)).path.length, 5);
+    });
   });
 
   test('shutdown can be followed by a fresh start', () async {

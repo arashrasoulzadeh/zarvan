@@ -150,11 +150,6 @@ RaycastHit? raycastEntities(
   if (lenSq < 1e-9) return null;
   final invLenSq = 1.0 / lenSq;
 
-  final minX = fromX < toX ? fromX : toX;
-  final maxX = fromX < toX ? toX : fromX;
-  final minY = fromY < toY ? fromY : toY;
-  final maxY = fromY < toY ? toY : fromY;
-
   EntityId? bestEntity;
   var bestT = double.infinity;
   for (var i = 0; i < colliders.length; i++) {
@@ -163,12 +158,6 @@ RaycastHit? raycastEntities(
     final pos = positions.get(entity);
     if (pos == null) continue;
     final radius = colliders.denseAt(i).radius;
-    if (pos.x + radius < minX ||
-        pos.x - radius > maxX ||
-        pos.y + radius < minY ||
-        pos.y - radius > maxY) {
-      continue;
-    }
 
     final t = _raySphereT(fromX, fromY, dx, dy, lenSq, invLenSq, pos, radius);
     if (t != null && t < bestT) {

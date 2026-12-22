@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:zarvan_core/schemas.dart';
 
 import 'dev_warnings.dart';
@@ -135,6 +137,85 @@ class ComponentRegistry {
   final Set<EntityId> _pendingArchetypeEntities = {};
   ArchetypeManager? _archetypeManager;
 
+  // Web-safe per-entity presence bitmasks for the first 64 registered
+  // component types (0..31 in _maskLo, 32..63 in _maskHi). Stores at index
+  // >= 64 fall back to scanning only that tail.
+  Uint32List _maskLo = Uint32List(0);
+  Uint32List _maskHi = Uint32List(0);
+  bool _hasOverflowStores = false;
+
+  void _growMasks(int minLength) {
+    final oldLen = _maskLo.length;
+    if (oldLen >= minLength) return;
+    var newLen = oldLen == 0 ? 64 : oldLen * 2;
+    while (newLen < minLength) {
+      newLen *= 2;
+    }
+    final nextLo = Uint32List(newLen);
+    final nextHi = Uint32List(newLen);
+    if (oldLen > 0) {
+      nextLo.setRange(0, oldLen, _maskLo);
+      nextHi.setRange(0, oldLen, _maskHi);
+    }
+    _maskLo = nextLo;
+    _maskHi = nextHi;
+  }
+
+  void _wireMaskHooks(ComponentRegistration reg, int index) {
+    if (index < 32) {
+      final bit = 1 << index;
+      final clearBit = ~bit;
+      reg.store.onAdded = (entity) {
+        if (entity >= _maskLo.length) _growMasks(entity + 1);
+        _maskLo[entity] |= bit;
+      };
+      reg.store.onRemoved = (entity) {
+        if (entity < _maskLo.length) _maskLo[entity] &= clearBit;
+      };
+    } else if (index < 64) {
+      final bit = 1 << (index - 32);
+      final clearBit = ~bit;
+      reg.store.onAdded = (entity) {
+        if (entity >= _maskHi.length) _growMasks(entity + 1);
+        _maskHi[entity] |= bit;
+      };
+      reg.store.onRemoved = (entity) {
+        if (entity < _maskHi.length) _maskHi[entity] &= clearBit;
+      };
+    } else {
+      reg.store.onAdded = null;
+      reg.store.onRemoved = null;
+      _hasOverflowStores = true;
+    }
+  }
+
+  void _rebuildAllMasks() {
+    _maskLo.fillRange(0, _maskLo.length, 0);
+    _maskHi.fillRange(0, _maskHi.length, 0);
+    _hasOverflowStores = _allList.length > 64;
+    for (var i = 0; i < _allList.length; i++) {
+      final reg = _allList[i];
+      _wireMaskHooks(reg, i);
+      final store = reg.store;
+      final len = store.length;
+      if (i < 32) {
+        final bit = 1 << i;
+        for (var d = 0; d < len; d++) {
+          final entity = store.entityAt(d);
+          if (entity >= _maskLo.length) _growMasks(entity + 1);
+          _maskLo[entity] |= bit;
+        }
+      } else if (i < 64) {
+        final bit = 1 << (i - 32);
+        for (var d = 0; d < len; d++) {
+          final entity = store.entityAt(d);
+          if (entity >= _maskHi.length) _growMasks(entity + 1);
+          _maskHi[entity] |= bit;
+        }
+      }
+    }
+  }
+
   /// Incremented whenever a component type is registered or replaced so
   /// callers can cache store references without per-call map lookups.
   int get registrationVersion => _registrationVersion;
@@ -148,6 +229,7 @@ class ComponentRegistry {
     T Function(Map<String, dynamic>) fromJson, {
     ComponentSchema? schema,
   }) {
+    var replaced = false;
     if (_byName.containsKey(name) || _byType.containsKey(T)) {
       warnings?.warn(
         'Component "$name" ($T) was registered again and replaced the earlier '
@@ -155,6 +237,7 @@ class ComponentRegistry {
         'old store.',
       );
       _allList.removeWhere((r) => r.type == T || r.name == name);
+      replaced = true;
     }
     final reg = ComponentRegistration<T>(name, toJson, fromJson, schema);
     final mgr = _archetypeManager;
@@ -163,7 +246,13 @@ class ComponentRegistry {
     }
     _byType[T] = reg;
     _byName[name] = reg;
+    final index = _allList.length;
     _allList.add(reg);
+    if (replaced) {
+      _rebuildAllMasks();
+    } else {
+      _wireMaskHooks(reg, index);
+    }
     _registrationVersion++;
   }
 
@@ -213,13 +302,46 @@ class ComponentRegistry {
     return mgr;
   }
 
-  /// Removes [entity] from every non-empty component store in this registry
-  /// and notifies [ArchetypeManager] only if it has been lazily instantiated.
+  /// Removes [entity] from every component store holding it (via per-entity
+  /// presence bitmasks for the first 64 registered types, plus any overflow
+  /// tail) and notifies [ArchetypeManager] only if it has been instantiated.
   void removeEntityFromAll(EntityId entity) {
-    for (var i = 0; i < _allList.length; i++) {
-      final reg = _allList[i];
-      if (reg.store.length == 0) continue;
-      reg.removeEntity(entity);
+    if (entity < _maskLo.length) {
+      var lo = _maskLo[entity];
+      var i = 0;
+      while (lo != 0) {
+        if ((lo & 0xff) == 0) {
+          lo >>>= 8;
+          i += 8;
+          continue;
+        }
+        if ((lo & 1) != 0) {
+          _allList[i].removeEntity(entity);
+        }
+        lo >>>= 1;
+        i++;
+      }
+      var hi = _maskHi[entity];
+      var j = 32;
+      while (hi != 0) {
+        if ((hi & 0xff) == 0) {
+          hi >>>= 8;
+          j += 8;
+          continue;
+        }
+        if ((hi & 1) != 0) {
+          _allList[j].removeEntity(entity);
+        }
+        hi >>>= 1;
+        j++;
+      }
+    }
+    if (_hasOverflowStores) {
+      for (var i = 64; i < _allList.length; i++) {
+        final reg = _allList[i];
+        if (reg.store.length == 0) continue;
+        reg.removeEntity(entity);
+      }
     }
     if (_pendingArchetypeEntities.isNotEmpty) {
       _pendingArchetypeEntities.remove(entity);

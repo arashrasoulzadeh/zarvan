@@ -20,6 +20,11 @@ class ComponentStore<T> {
   Int32List _denseToEntity = Int32List(0);
   Int32List _sparse = Int32List(0);
 
+  /// Optional presence-tracking hooks wired by `ComponentRegistry` so
+  /// `World.destroy` can skip stores that do not hold the entity.
+  void Function(EntityId entity)? onAdded;
+  void Function(EntityId entity)? onRemoved;
+
   void _growSparse(int minLength) {
     final oldLength = _sparse.length;
     if (oldLength >= minLength) return;
@@ -61,6 +66,7 @@ class ComponentStore<T> {
     _sparse[entity] = idx;
     _dense.add(value);
     _denseToEntity[idx] = entity;
+    onAdded?.call(entity);
   }
 
   T? get(EntityId entity) {
@@ -94,6 +100,7 @@ class ComponentStore<T> {
       _sparse[lastEntity] = idx;
     }
     _dense.removeLast();
+    onRemoved?.call(entity);
   }
 
   /// Dense iteration — cache-friendly, no gaps, safe to call in hot loops.

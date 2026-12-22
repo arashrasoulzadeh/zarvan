@@ -6,6 +6,11 @@ import 'package:zarvan_core/zarvan_core.dart';
 import 'spatial_hash.dart';
 
 /// A job that processes a chunk of collision pairs for the broadphase.
+///
+/// For off-thread isolate execution with large entity counts, prefer
+/// [PackedBroadphaseJob], which uses `TransferableTypedData` instead of
+/// copying `List<CollisionEntity>` and `Map<int, CollisionEntity>` across
+/// isolate boundaries (~8x faster at n=5,000).
 class CollisionBroadphaseJob
     implements Job<CollisionBroadphaseInput, CollisionBroadphaseOutput> {
   @override
@@ -15,16 +20,19 @@ class CollisionBroadphaseJob
       cellSize: input.cellSize,
       worldWidth: input.worldWidth,
     );
+    final entities = input.entities;
+    final entityMap = input.entityMap;
 
     // Insert entities into spatial hash
-    for (final entity in input.entities) {
+    for (var i = 0; i < entities.length; i++) {
+      final entity = entities[i];
       hash.insert(entity.id, entity.x, entity.y);
     }
 
     // Find nearby pairs
     hash.forEachNearbyPair((a, b) {
-      final entityA = input.entityMap[a]!;
-      final entityB = input.entityMap[b]!;
+      final entityA = entityMap[a]!;
+      final entityB = entityMap[b]!;
       pairs.add(CollisionPair(entityA, entityB));
     });
 

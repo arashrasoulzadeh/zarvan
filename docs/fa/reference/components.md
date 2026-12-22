@@ -1,6 +1,6 @@
 ---
-title: مرجع مؤلفه‌ها (۱۱۴ مؤلفه)
-description: مرجع کامل تمام ۱۱۴ مؤلفهٔ داخلی ZARVAN و ساختار دقیق JSON آن‌ها در World.toJson و Level.loadInto.
+title: مرجع مؤلفه‌ها (۱۲۵ مؤلفه)
+description: مرجع کامل تمام ۱۲۵ مؤلفهٔ داخلی ZARVAN و ساختار دقیق JSON آن‌ها در World.toJson و Level.loadInto.
 ---
 
 # مرجع مؤلفه‌ها
@@ -9,7 +9,7 @@ description: مرجع کامل تمام ۱۱۴ مؤلفهٔ داخلی ZARVAN و
 
 تمامی مؤلفه‌های داخلی موتور و دقیقاً همان ساختار JSON که در `World.toJson()` تولید می‌شود و توسط `applyPatch` و `Level.loadInto` پذیرفته می‌شود. این مرجع مستقیماً از روی طرح‌واره‌های `zarvan_core/schemas.dart` ساخته شده است — همان طرح‌واره‌هایی که Studio و `zarvan lint` برای اعتبارسنجی استفاده می‌کنند.
 
-**۱۱۴ مؤلفه**، گروه‌بندی‌شده بر پایهٔ دامنهٔ داده. طرح‌واره‌ها در Core نگهداری می‌شوند و کتابخانه‌های مالک، مؤلفه‌های خود را ثبت می‌کنند. پرش سریع به: [Core](#zarvan_core) · [رندرینگ و پوسته](#renderer-and-shell) · [گیم‌پلی · پلتفرمر](#gameplay-platformer) · [گیم‌پلی · Idle و نبرد موجی](#gameplay-idle)
+**۱۲۵ مؤلفه**، گروه‌بندی‌شده بر پایهٔ دامنهٔ داده. طرح‌واره‌ها در Core نگهداری می‌شوند و کتابخانه‌های مالک، مؤلفه‌های خود را ثبت می‌کنند. پرش سریع به: [Core](#zarvan_core) · [رندرینگ و پوسته](#renderer-and-shell) · [گیم‌پلی · پلتفرمر](#gameplay-platformer) · [گیم‌پلی · Idle و نبرد موجی](#gameplay-idle)
 
 ## zarvan_core
 
@@ -531,6 +531,8 @@ description: مرجع کامل تمام ۱۱۴ مؤلفهٔ داخلی ZARVAN و
 | `screenSpace` | `bool` | پیش‌فرض `false` |
 | `offsetX` | `double` | پیش‌فرض `0` |
 | `offsetY` | `double` | پیش‌فرض `0` |
+| `clipTop` | `double` | پیش‌فرض `0` |
+| `clipBottom` | `double` | پیش‌فرض `1` |
 | `zIndex` | `int` | پیش‌فرض `0` |
 | `normalAtlasId` | `string` | may be null |
 | `tintArgb` | `int` | may be null |
@@ -719,6 +721,13 @@ description: مرجع کامل تمام ۱۱۴ مؤلفهٔ داخلی ZARVAN و
 | فیلد | نوع | توضیحات |
 |---|---|---|
 | `colorArgb` | `int` | الزامی |
+
+### `staticTileMapCache`
+
+| فیلد | نوع | توضیحات |
+|---|---|---|
+| `chunkSizeCells` | `int` | 1 تا 64; پیش‌فرض `8` |
+| `revision` | `int` | 0 تا ∞; پیش‌فرض `0` |
 
 ### `clipShape`
 
@@ -1203,4 +1212,104 @@ description: مرجع کامل تمام ۱۱۴ مؤلفهٔ داخلی ZARVAN و
 | `popSeconds` | `double` | 0 تا ∞; پیش‌فرض `0.15` |
 | `driftX` | `double` | پیش‌فرض `0` |
 | `age` | `double` | 0 تا ∞; پیش‌فرض `0` |
+
+### `factoryTrackNode`
+
+| فیلد | نوع | توضیحات |
+|---|---|---|
+| `nodeId` | `string` | الزامی |
+| `kind` | `enumeration` | الزامی; یکی از `spawn`، `belt`، `switch`، `splitter`، `station`، `reject` |
+| `outgoingNodeIds` | `list` | الزامی |
+| `travelSeconds` | `double` | 0 تا ∞; پیش‌فرض `0.5` |
+
+### `factoryRouteSwitch`
+
+| فیلد | نوع | توضیحات |
+|---|---|---|
+| `routeIndex` | `int` | 0 تا ∞; پیش‌فرض `0` |
+| `lockSeconds` | `double` | 0 تا ∞; پیش‌فرض `0.18` |
+| `lockRemainingSeconds` | `double` | 0 تا ∞; پیش‌فرض `0` |
+
+### `factoryPart`
+
+| فیلد | نوع | توضیحات |
+|---|---|---|
+| `partKind` | `string` | الزامی |
+| `currentNodeId` | `string` | الزامی |
+| `edgeProgressSeconds` | `double` | 0 تا ∞; پیش‌فرض `0` |
+| `speedMultiplier` | `double` | 0 تا ∞; پیش‌فرض `1` |
+| `selectedNextNodeId` | `string` | ممکن است null باشد |
+
+### `factoryPartSpawner`
+
+| فیلد | نوع | توضیحات |
+|---|---|---|
+| `partKinds` | `list` | الزامی |
+| `spawnNodeId` | `string` | الزامی |
+| `intervalSeconds` | `double` | 0 تا ∞; پیش‌فرض `1.5` |
+| `elapsedSeconds` | `double` | 0 تا ∞; پیش‌فرض `0` |
+| `nextPartIndex` | `int` | 0 تا ∞; پیش‌فرض `0` |
+| `active` | `bool` | پیش‌فرض `true` |
+
+### `robotAssemblyStation`
+
+| فیلد | نوع | توضیحات |
+|---|---|---|
+| `robotKind` | `string` | الزامی |
+| `recipe` | `object` | الزامی; مقادیر نگاشت `int` |
+| `inventory` | `object` | پیش‌فرض `{}`; مقادیر نگاشت `int` |
+| `assemblySeconds` | `double` | 0 تا ∞; پیش‌فرض `0.75` |
+| `assemblyProgressSeconds` | `double` | 0 تا ∞; پیش‌فرض `0` |
+| `scrapPerBot` | `int` | 0 تا ∞; پیش‌فرض `10` |
+| `botsCompleted` | `int` | 0 تا ∞; پیش‌فرض `0` |
+
+### `factoryWaveState`
+
+| فیلد | نوع | توضیحات |
+|---|---|---|
+| `botQuota` | `int` | الزامی; 1 تا ∞ |
+| `botsAssembled` | `int` | 0 تا ∞; پیش‌فرض `0` |
+| `efficiency` | `double` | 0 تا 100; پیش‌فرض `100` |
+| `combo` | `int` | 0 تا ∞; پیش‌فرض `0` |
+| `scrap` | `int` | 0 تا ∞; پیش‌فرض `0` |
+| `ended` | `bool` | پیش‌فرض `false` |
+
+### `factoryGlitch`
+
+| فیلد | نوع | توضیحات |
+|---|---|---|
+| `kind` | `enumeration` | الزامی; یکی از `jammedRoller`، `sparkingWire`، `overheatedBot` |
+| `remainingSeconds` | `double` | الزامی; 0 تا ∞ |
+| `efficiencyDrainPerSecond` | `double` | 0 تا ∞; پیش‌فرض `0` |
+
+### `factoryGlitchDirector`
+
+| فیلد | نوع | توضیحات |
+|---|---|---|
+| `eligibleNodeIds` | `list` | الزامی |
+| `maxConcurrent` | `int` | 0 تا ∞; پیش‌فرض `1` |
+| `cooldownSeconds` | `double` | 0 تا ∞; پیش‌فرض `12` |
+| `glitchDurationSeconds` | `double` | 0 تا ∞; پیش‌فرض `8` |
+| `efficiencyDrainPerSecond` | `double` | 0 تا ∞; پیش‌فرض `2` |
+| `elapsedSeconds` | `double` | 0 تا ∞; پیش‌فرض `0` |
+| `active` | `bool` | پیش‌فرض `true` |
+
+### `factorySurgeDirector`
+
+| فیلد | نوع | توضیحات |
+|---|---|---|
+| `intervalSeconds` | `double` | 0 تا ∞; پیش‌فرض `20` |
+| `durationSeconds` | `double` | 0 تا ∞; پیش‌فرض `6` |
+| `speedMultiplier` | `double` | 0 تا ∞; پیش‌فرض `1.5` |
+| `scrapBonusPerBot` | `int` | 0 تا ∞; پیش‌فرض `5` |
+| `secondsUntilSurge` | `double` | 0 تا ∞; پیش‌فرض `20` |
+| `remainingSeconds` | `double` | 0 تا ∞; پیش‌فرض `0` |
+| `active` | `bool` | پیش‌فرض `true` |
+
+### `factoryUpgradeProgression`
+
+| فیلد | نوع | توضیحات |
+|---|---|---|
+| `scrapBalance` | `int` | 0 تا ∞; پیش‌فرض `0` |
+| `levels` | `object` | پیش‌فرض `{}`; مقادیر نگاشت `int` |
 

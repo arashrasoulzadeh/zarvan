@@ -585,6 +585,10 @@ card before an enemy arrives) override `handlePointerDown`, which fires the
 instant the pointer touches, with the world position. `EngineView` exposes it
 as `onWorldPointerDown`.
 
+For mouse wheel or trackpad scrolling over a scene (for example, scrollable
+hubs or menus), override `Scene.handleScroll(world, scenes, worldPosition, scrollDelta)`.
+`EngineView` exposes the raw signal as `onWorldScroll`.
+
 ## Capturing an image
 
 `captureWorldToPng` renders a world once, off screen, to PNG bytes of an exact

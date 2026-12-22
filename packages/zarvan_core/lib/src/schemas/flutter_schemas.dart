@@ -18,6 +18,8 @@ const spriteSchema = ComponentSchema('sprite', [
   FieldSchema('screenSpace', FieldType.bool, defaultValue: false),
   FieldSchema('offsetX', FieldType.double, defaultValue: 0),
   FieldSchema('offsetY', FieldType.double, defaultValue: 0),
+  FieldSchema('clipTop', FieldType.double, defaultValue: 0),
+  FieldSchema('clipBottom', FieldType.double, defaultValue: 1),
   FieldSchema('zIndex', FieldType.int, defaultValue: 0),
   FieldSchema('normalAtlasId', FieldType.string, optional: true),
   FieldSchema('tintArgb', FieldType.int, optional: true),
@@ -321,7 +323,13 @@ const screenTintSchema = ComponentSchema('screenTint', [
 ]);
 
 const staticTileMapCacheSchema = ComponentSchema('staticTileMapCache', [
-  FieldSchema('chunkSizeCells', FieldType.int, min: 1, max: 64, defaultValue: 8),
+  FieldSchema(
+    'chunkSizeCells',
+    FieldType.int,
+    min: 1,
+    max: 64,
+    defaultValue: 8,
+  ),
   FieldSchema('revision', FieldType.int, min: 0, defaultValue: 0),
 ]);
 

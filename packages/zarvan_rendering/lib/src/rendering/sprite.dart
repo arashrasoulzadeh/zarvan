@@ -60,6 +60,12 @@ class Sprite {
   double offsetX;
   double offsetY;
 
+  /// Normalized vertical draw window for wipe transitions. The default
+  /// `[0, 1]` draws the whole sprite; values crop the rendered image without
+  /// changing its anchor or scale.
+  double clipTop;
+  double clipBottom;
+
   /// Draw order relative to every other renderable (`Sprite`,
   /// `ParallaxLayer`, `TileMap`, `Particle`) in the world — lower draws
   /// first (further back), higher draws last (further forward). Ties
@@ -94,6 +100,8 @@ class Sprite {
     this.screenSpace = false,
     this.offsetX = 0,
     this.offsetY = 0,
+    this.clipTop = 0,
+    this.clipBottom = 1,
     this.zIndex = 0,
     this.normalAtlasId,
     this.tintArgb,
@@ -108,6 +116,8 @@ class Sprite {
     'screenSpace': screenSpace,
     'offsetX': offsetX,
     'offsetY': offsetY,
+    'clipTop': clipTop,
+    'clipBottom': clipBottom,
     'zIndex': zIndex,
     if (normalAtlasId != null) 'normalAtlasId': normalAtlasId,
     if (tintArgb != null) 'tintArgb': tintArgb,
@@ -122,6 +132,8 @@ class Sprite {
     screenSpace: json['screenSpace'] as bool? ?? false,
     offsetX: (json['offsetX'] as num?)?.toDouble() ?? 0,
     offsetY: (json['offsetY'] as num?)?.toDouble() ?? 0,
+    clipTop: (json['clipTop'] as num?)?.toDouble() ?? 0,
+    clipBottom: (json['clipBottom'] as num?)?.toDouble() ?? 1,
     zIndex: (json['zIndex'] as num?)?.toInt() ?? 0,
     normalAtlasId: json['normalAtlasId'] as String?,
     tintArgb: (json['tintArgb'] as num?)?.toInt(),

@@ -31,7 +31,7 @@ Use this page to find the authoritative docs, packages, systems, and source area
 - [TODO.md](TODO.md), [REMAINING.md](REMAINING.md), [CHANGELOG.md](CHANGELOG.md) — plans and completed work.
 - [tool/site_nav.yaml](tool/site_nav.yaml) — unified bilingual website navigation manifest (100% EN + FA parity).
 - `blog/en/` and `blog/fa/` — paired editorial posts, separate from technical docs and rendered by `tool/build_site.py` into `/blog/` plus landing-page cards.
-- `tool/` — repository maintenance, validation scripts, the benchmark runner (`tool/run_benchmarks.py`) and dependency-free runtime chart/data generator (`tool/gen_runtime_benchmark_charts.py`), plus the unified AI-native website builder (`tool/build_site.py`, `tool/build_api_docs.py`, `tool/site_assets/`, `tool/install_hooks.sh`).
+- `tool/` — repository maintenance, validation scripts, the benchmark runner (`tool/run_benchmarks.py`), dependency-free runtime chart/data generator (`tool/gen_runtime_benchmark_charts.py`), FluidSynth + FFmpeg audio synthesizer (`tool/audio_synth.py`), plus the unified AI-native website builder (`tool/build_site.py`, `tool/build_api_docs.py`, `tool/site_assets/`, `tool/install_hooks.sh`).
 - `.githooks/` — versioned Git hooks (including `pre-push` bilingual website & style check).
 
 ### Packages and source roots
@@ -64,7 +64,8 @@ Core public libraries are exported from `packages/zarvan_core/lib/zarvan_core*.d
 | Turn-based strategy: turns, orders, combat, fog, navigation, economy | `src/turn/` | [Turn-based strategy](docs/concepts/turn-based-strategy.md), [real-time strategy](docs/concepts/realtime-strategy.md) |
 | AI behaviors and state machines | `src/ai/`, plus `Behavior` and `Action` APIs in `src/ecs/` | [AI](docs/concepts/ai.md), [agent API](docs/concepts/agent-api.md) |
 | Idle and quiz simulation/data rules | `src/idle/`, `src/quiz/` | [Idle games](docs/concepts/idle-games.md), [quiz games](docs/concepts/quiz-games.md) |
-| Content, levels, dialogue, localization, and schemas | `src/content/`, `src/validation/` | [Authoring](docs/concepts/authoring.md), [content as data](docs/concepts/content-as-data.md), [dialogue](docs/concepts/dialogue.md), [localization](docs/concepts/localization.md) |
+| Content, levels, dialogue, localization, calendar dates, text formatting, and schemas | `src/content/`, `src/validation/` | [Authoring](docs/concepts/authoring.md), [content as data](docs/concepts/content-as-data.md), [dialogue](docs/concepts/dialogue.md), [localization](docs/concepts/localization.md), [Core README](packages/zarvan_core/README.md) |
+| Lightweight performance and audio telemetry counters | `src/diagnostics/` | [Core README](packages/zarvan_core/README.md) |
 | Operation registry, safety, file operations, generated docs | `src/ops/` | [Agent hub](docs/agents.md), [operations](docs/reference/operations.md), [operation extension guide](docs/guides/extending-operations.md) |
 | Networking and rollback | `src/net/` | [Networking](docs/concepts/networking.md) |
 | Atomic saves and file locking | `src/io/` | [Content as data](docs/concepts/content-as-data.md), [save/load examples](docs/examples/README.md) |

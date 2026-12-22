@@ -522,6 +522,8 @@ A marker: present or absent, no fields.
 | `screenSpace` | `bool` | default `false` |
 | `offsetX` | `double` | default `0` |
 | `offsetY` | `double` | default `0` |
+| `clipTop` | `double` | default `0` |
+| `clipBottom` | `double` | default `1` |
 | `zIndex` | `int` | default `0` |
 | `normalAtlasId` | `string` | may be null |
 | `tintArgb` | `int` | may be null |

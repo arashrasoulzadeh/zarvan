@@ -410,5 +410,13 @@ libraries inside this package, so consumers share one engine dependency:
 | `package:zarvan_core/assets.dart` | `.zarvanasset` archive inspection and deterministic pack builders. |
 | `package:zarvan_core/assets_runtime.dart` | Web-safe runtime catalogs, remote pack loading, and worker helpers. |
 
+### Shared Calendar, Text Formatting & Diagnostics
+
+Re-exported from `package:zarvan_core/zarvan_core.dart`:
+
+- **Calendar dates (`calendar_dates.dart`)**: `dayKey`, `parseDayKey`, `daysBetween`, and zero-dependency Solar Hijri conversion `jalaliDayKey`.
+- **Text formatting (`text_format.dart`)**: `localizeDigits`, BiDi-safe `formatPercent`, and `fitFontSize`.
+- **Diagnostics (`diagnostics.dart`)**: lightweight `PerformanceDiagnostics` and `AudioDiagnostics` telemetry counters.
+
 All four libraries are pure Dart. Detailed guides live in
 [`docs/core`](../../docs/core/).

@@ -104,8 +104,10 @@ jobs.shutdown();
 - **به‌جای خروجی کامل دنیا در تیک‌های داغ، فقط دلتا بفرستید.** برای اسنپ‌شات‌های دوره‌ای ایجنت یا
   شبکه از `WorldDeltaExporter` به‌جای `jsonEncode(world.toJson())` استفاده کنید تا جهش‌های چند
   میلی‌ثانیه‌ای زمان فریم حذف شوند.
-- **در دنیاهای بزرگ یک `SpatialHash` به `raycastEntities` / `world.raycast` بدهید** تا پرتوها به‌جای
-  اسکن تمام colliderهای دنیا فقط سلول‌های عبوری شبکه را (با حاشیهٔ `maxColliderRadius`) بررسی کنند.
+- **در دنیاهای بزرگ یک `SpatialHash` به `raycastEntities` / `world.raycast` و `world.findNear`
+  بدهید** تا جستجوها به‌جای اسکن تمام موجودیت‌ها فقط سلول‌های مرتبط شبکه را بررسی کنند.
+  `SpatialHash` از یک جدول open-addressing مسطح با `clear()` مبتنی بر generation استفاده می‌کند تا
+  از هزینهٔ `Map.remove` در هر تیک جلوگیری شود.
 
 - این بهینه‌سازی‌های داخلی ECS: `ComponentStore` اندیس‌های sparse و dense-to-entity را با
   بافرهای `Int32List` با رشد هندسی نگهداری می‌کند، `world.query3` ایتراتور خود را بر اساس

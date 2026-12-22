@@ -24,6 +24,29 @@ void main() {
     },
   );
 
+  test('findNear with SpatialHash matches linear scan and honors exclude', () {
+    final world = w();
+    final hash = SpatialHash(cellSize: 32, worldWidth: 100);
+    for (final (x, y) in const [
+      (50.0, 0.0),
+      (3.0, 0.0),
+      (0.0, 10.0),
+      (500.0, 500.0),
+      (-12.0, 8.0),
+    ]) {
+      final id = world.spawnAt(x, y);
+      hash.insert(id, x, y);
+    }
+    expect(
+      world.findNear(0, 0, 60, spatialHash: hash),
+      world.findNear(0, 0, 60),
+    );
+    expect(
+      world.findNear(0, 0, 15, spatialHash: hash, exclude: 2),
+      world.findNear(0, 0, 15, exclude: 2),
+    );
+  });
+
   test('raycast hits the nearest collider and honors exclude', () {
     final world = w();
     final caster = world.spawnWith([Position(0, 0), Collider(2)]);

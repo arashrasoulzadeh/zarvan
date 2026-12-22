@@ -122,9 +122,10 @@ large counts pile into one row and look quadratic), so read its growth as the sy
 - **Export deltas instead of full worlds on hot ticks.** For periodic agent or network snapshots,
   prefer `WorldDeltaExporter` over calling `jsonEncode(world.toJson())`, which can cause multi-ms
   frame spikes as entity counts grow.
-- **Pass a `SpatialHash` to `raycastEntities` / `world.raycast`** in large worlds so entity rays
-  traverse only the crossed grid cells (with `maxColliderRadius` padding) instead of scanning every
-  collider in the world.
+- **Pass a `SpatialHash` to `raycastEntities` / `world.raycast` and `world.findNear`** in large
+  worlds so queries inspect only the touched grid cells instead of scanning every entity.
+  `SpatialHash` uses a flat open-addressing table with generation-stamped `clear()` to avoid
+  per-tick `Map.remove` churn.
 
 ## Background work: `JobSystem`
 

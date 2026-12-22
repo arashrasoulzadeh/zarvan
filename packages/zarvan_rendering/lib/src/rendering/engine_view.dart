@@ -3711,18 +3711,19 @@ class _EnginePainter extends CustomPainter {
   ) {
     final tileMaps = world.componentsOf<TileMap>();
     final staticCache = staticTileMapChunkCache;
-    final liveStaticMaps = <EntityId>{};
+    final staticCacheStore = staticCache != null
+        ? world.componentsOf<StaticTileMapCache>()
+        : null;
+    Set<EntityId>? liveStaticMaps;
     for (var m = 0; m < tileMaps.length; m++) {
       final mapEntity = tileMaps.entityAt(m);
       final map = tileMaps.denseAt(m);
-      final cacheConfig = world.componentsOf<StaticTileMapCache>().get(
-        mapEntity,
-      );
+      final cacheConfig = staticCacheStore?.get(mapEntity);
       if (cacheConfig != null &&
           map.tileAnimations.isEmpty &&
           !showAutoTileBitmask &&
           staticCache != null) {
-        liveStaticMaps.add(mapEntity);
+        (liveStaticMaps ??= <EntityId>{}).add(mapEntity);
       }
 
       items.add(
@@ -3817,9 +3818,6 @@ class _EnginePainter extends CustomPainter {
               ? atlasRegistry.resolve(map.atlasId!)
               : null;
 
-          final cacheConfig = world.componentsOf<StaticTileMapCache>().get(
-            mapEntity,
-          );
           final rasterScale =
               camera.zoom *
               (ui.PlatformDispatcher.instance.implicitView?.devicePixelRatio ??
@@ -3838,44 +3836,46 @@ class _EnginePainter extends CustomPainter {
           if (cacheable) {
             final config = cacheConfig;
             final cache = staticCache;
+            final chunkCells = config.chunkSizeCells;
+            final minChunkRow = minRow ~/ chunkCells;
+            final maxChunkRow = maxRow ~/ chunkCells;
+            final minChunkCol = minCol ~/ chunkCells;
+            final maxChunkCol = maxCol ~/ chunkCells;
+            final tileW = map.tileWidth;
+            final tileH = map.tileHeight;
+            final zoom = camera.zoom;
+            final atlasImage = atlas?.image;
             // Keep the map's original layer-major compositing order. Combining
             // all three layers into each chunk would let a later chunk's
             // background cover a translucent foreground tile in an earlier
             // chunk.
             for (var layer = 0; layer < 3; layer++) {
               for (
-                var chunkRow = minRow ~/ config.chunkSizeCells;
-                chunkRow <= maxRow ~/ config.chunkSizeCells;
+                var chunkRow = minChunkRow;
+                chunkRow <= maxChunkRow;
                 chunkRow++
               ) {
+                final startRow = chunkRow * chunkCells;
+                final endRow = min(startRow + chunkCells, map.rows);
+                final chunkHeight = (endRow - startRow) * tileH;
+                final pixelHeight = max(1, (chunkHeight * rasterScale).ceil());
+                final worldTop = origin.y + startRow * tileH;
+                final drawHeight = chunkHeight * zoom;
                 for (
-                  var chunkCol = minCol ~/ config.chunkSizeCells;
-                  chunkCol <= maxCol ~/ config.chunkSizeCells;
+                  var chunkCol = minChunkCol;
+                  chunkCol <= maxChunkCol;
                   chunkCol++
                 ) {
-                  final startCol = chunkCol * config.chunkSizeCells;
-                  final startRow = chunkRow * config.chunkSizeCells;
-                  final endCol = min(
-                    startCol + config.chunkSizeCells,
-                    map.cols,
-                  );
-                  final endRow = min(
-                    startRow + config.chunkSizeCells,
-                    map.rows,
-                  );
-                  final chunkWidth = (endCol - startCol) * map.tileWidth;
-                  final chunkHeight = (endRow - startRow) * map.tileHeight;
+                  final startCol = chunkCol * chunkCells;
+                  final endCol = min(startCol + chunkCells, map.cols);
+                  final chunkWidth = (endCol - startCol) * tileW;
                   final pixelWidth = max(1, (chunkWidth * rasterScale).ceil());
-                  final pixelHeight = max(
-                    1,
-                    (chunkHeight * rasterScale).ceil(),
-                  );
                   final image = cache.imageFor(
                     entity: mapEntity,
                     map: map,
                     revision: config.revision,
-                    chunkSizeCells: config.chunkSizeCells,
-                    atlasImage: atlas?.image,
+                    chunkSizeCells: chunkCells,
+                    atlasImage: atlasImage,
                     rasterScale: rasterScale,
                     chunkCol: chunkCol,
                     chunkRow: chunkRow,
@@ -3896,8 +3896,7 @@ class _EnginePainter extends CustomPainter {
                     ),
                   );
                   if (image == null) continue;
-                  final worldLeft = origin.x + startCol * map.tileWidth;
-                  final worldTop = origin.y + startRow * map.tileHeight;
+                  final worldLeft = origin.x + startCol * tileW;
                   final screen = camera.worldToScreen(
                     worldLeft,
                     worldTop,
@@ -3915,8 +3914,8 @@ class _EnginePainter extends CustomPainter {
                     Rect.fromLTWH(
                       screen.dx,
                       screen.dy,
-                      chunkWidth * camera.zoom,
-                      chunkHeight * camera.zoom,
+                      chunkWidth * zoom,
+                      drawHeight,
                     ),
                     Paint(),
                   );
@@ -4064,7 +4063,7 @@ class _EnginePainter extends CustomPainter {
         }),
       );
     }
-    staticCache?.retainOnly(liveStaticMaps);
+    staticCache?.retainOnly(liveStaticMaps ?? const <EntityId>{});
     return order;
   }
 

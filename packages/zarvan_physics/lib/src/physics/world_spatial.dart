@@ -27,25 +27,50 @@ extension WorldSpatial on World {
 
   /// Entities with a [Position] within [radius] of ([x], [y]), nearest first.
   ///
-  /// A plain scan of every positioned entity (O(n)), which is fine for the
-  /// occasional "what is near the player" question; per-frame all-pairs work
-  /// belongs in a system using a `SpatialHash`. [exclude] skips one entity.
+  /// When [spatialHash] is provided (populated with entity positions), scans
+  /// only the grid cells overlapping the query circle's bounding box instead of
+  /// every positioned entity in the world. Without it, performs a plain O(n)
+  /// scan. [exclude] skips one entity.
   List<EntityId> findNear(
     double x,
     double y,
     double radius, {
     EntityId? exclude,
+    SpatialHash? spatialHash,
   }) {
     final positions = componentsOf<Position>();
     final limit = radius * radius;
     final hits = <(double, EntityId)>[];
-    for (var i = 0; i < positions.length; i++) {
-      final id = positions.entityAt(i);
-      if (id == exclude) continue;
-      final p = positions.denseAt(i);
-      final dx = p.x - x, dy = p.y - y;
-      final d = dx * dx + dy * dy;
-      if (d <= limit) hits.add((d, id));
+    if (spatialHash != null) {
+      final invCell = 1.0 / spatialHash.cellSize;
+      final minCx = ((x - radius) * invCell).floor();
+      final maxCx = ((x + radius) * invCell).floor();
+      final minCy = ((y - radius) * invCell).floor();
+      final maxCy = ((y + radius) * invCell).floor();
+      for (var cy = minCy; cy <= maxCy; cy++) {
+        for (var cx = minCx; cx <= maxCx; cx++) {
+          final bucket = spatialHash.bucketAtCell(cx, cy);
+          if (bucket == null) continue;
+          for (var i = 0; i < bucket.length; i++) {
+            final id = bucket[i];
+            if (id == exclude) continue;
+            final p = positions.get(id);
+            if (p == null) continue;
+            final dx = p.x - x, dy = p.y - y;
+            final d = dx * dx + dy * dy;
+            if (d <= limit) hits.add((d, id));
+          }
+        }
+      }
+    } else {
+      for (var i = 0; i < positions.length; i++) {
+        final id = positions.entityAt(i);
+        if (id == exclude) continue;
+        final p = positions.denseAt(i);
+        final dx = p.x - x, dy = p.y - y;
+        final d = dx * dx + dy * dy;
+        if (d <= limit) hits.add((d, id));
+      }
     }
     hits.sort((a, b) {
       final c = a.$1.compareTo(b.$1);

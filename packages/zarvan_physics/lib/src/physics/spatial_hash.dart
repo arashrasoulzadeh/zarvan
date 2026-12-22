@@ -1,32 +1,36 @@
 
+import 'dart:typed_data';
+
 import 'package:zarvan_core/zarvan_core.dart';
+
 /// Uniform grid spatial hash for broad-phase collision — O(n) average
 /// instead of O(n^2) pairwise checks. Validated at 10k entities in the
 /// stress-test prototype before this engine was built.
+///
+/// Backed by a flat power-of-two open-addressing table with generation stamps
+/// so [clear] is O(active cells) without `Map.remove` churn or linked-list
+/// overhead.
 class SpatialHash {
   final double cellSize;
   final double _invCellSize;
-  final Map<int, List<EntityId>> _cells = {};
 
-  /// Offset added to a cell coordinate so negative cells pack into a
-  /// non-negative key, and the stride one row of cells is spread over. Keys
-  /// stay below 2^42, inside the 53 bits an `int` keeps exactly on the web.
+  /// Cell coordinate clamp bounds so biased coords fit inside 21 bits and
+  /// remain exact on both native VM and web.
   static const _bias = 1 << 20;
-  static const _stride = 1 << 21;
 
-  /// Keys and buckets actually touched since the last [clear] — stored in
-  /// parallel lists so [forEachNearbyPair] and [clear] iterate directly
-  /// without allocating `_cells.entries` wrappers.
-  final List<int> _activeKeys = [];
-  final List<List<EntityId>> _activeBuckets = [];
+  Int32List _tableCx = Int32List(64);
+  Int32List _tableCy = Int32List(64);
+  Int32List _tableBucketIdx = Int32List(64);
+  Uint32List _tableStamps = Uint32List(64);
+  int _tableMask = 63;
+  int _generation = 1;
 
-  /// Emptied buckets [clear] recycles here instead of discarding, so
-  /// [insert] can hand a cell that's newly active *this* cycle an
-  /// already-allocated `List` instead of allocating a fresh one —
-  /// bounded by the largest number of simultaneously-active cells this
-  /// instance has ever seen in one cycle, not by total cells ever
-  /// touched across its lifetime.
-  final List<List<EntityId>> _bucketPool = [];
+  /// Active cells touched since the last [clear], stored in parallel dense
+  /// arrays so [forEachNearbyPair] and [clear] iterate linearly.
+  Int32List _activeCx = Int32List(32);
+  Int32List _activeCy = Int32List(32);
+  final List<List<EntityId>> _buckets = [];
+  int _activeCount = 0;
 
   /// [worldWidth] is kept for source compatibility and no longer matters:
   /// cells are keyed by their own (column, row), so positions outside
@@ -43,51 +47,114 @@ class SpatialHash {
       ? _bias - 2
       : cell;
 
-  static int _pack(int cx, int cy) => (cy + _bias) * _stride + (cx + _bias);
+  static int _hashCell(int cx, int cy) => (cx * 73856093) ^ (cy * 19349663);
 
-  int _keyFor(double x, double y) => _pack(
-    _clamp((x * _invCellSize).floor()),
-    _clamp((y * _invCellSize).floor()),
-  );
+  void _growTable() {
+    final newCap = _tableStamps.length * 2;
+    final newMask = newCap - 1;
+    final newCx = Int32List(newCap);
+    final newCy = Int32List(newCap);
+    final newBucketIdx = Int32List(newCap);
+    final newStamps = Uint32List(newCap);
+    final gen = _generation;
+
+    for (var i = 0; i < _activeCount; i++) {
+      final cx = _activeCx[i];
+      final cy = _activeCy[i];
+      var slot = _hashCell(cx, cy) & newMask;
+      while (newStamps[slot] == gen) {
+        slot = (slot + 1) & newMask;
+      }
+      newStamps[slot] = gen;
+      newCx[slot] = cx;
+      newCy[slot] = cy;
+      newBucketIdx[slot] = i;
+    }
+
+    _tableCx = newCx;
+    _tableCy = newCy;
+    _tableBucketIdx = newBucketIdx;
+    _tableStamps = newStamps;
+    _tableMask = newMask;
+  }
 
   /// Resets this hash to empty, ready for the next `insert`/
-  /// `forEachNearbyPair` cycle — recycles each active cell's bucket
-  /// `List` into [_bucketPool].
+  /// `forEachNearbyPair` cycle — empties active bucket lists in place and
+  /// advances the table generation without `Map.remove` churn.
   void clear() {
-    for (var i = 0; i < _activeKeys.length; i++) {
-      _cells.remove(_activeKeys[i]);
-      final bucket = _activeBuckets[i];
-      bucket.clear();
-      _bucketPool.add(bucket);
+    for (var i = 0; i < _activeCount; i++) {
+      _buckets[i].clear();
     }
-    _activeKeys.clear();
-    _activeBuckets.clear();
+    _activeCount = 0;
+    _generation++;
+    if (_generation == 0xFFFFFFFF) {
+      _tableStamps.fillRange(0, _tableStamps.length, 0);
+      _generation = 1;
+    }
   }
 
   void insert(EntityId id, double x, double y) {
-    final key = _keyFor(x, y);
-    var bucket = _cells[key];
-    if (bucket == null) {
-      bucket = _bucketPool.isNotEmpty ? _bucketPool.removeLast() : <EntityId>[];
-      _cells[key] = bucket;
-      _activeKeys.add(key);
-      _activeBuckets.add(bucket);
+    final cx = _clamp((x * _invCellSize).floor());
+    final cy = _clamp((y * _invCellSize).floor());
+
+    if ((_activeCount + 1) * 2 > _tableStamps.length) {
+      _growTable();
     }
-    bucket.add(id);
+
+    final gen = _generation;
+    final mask = _tableMask;
+    var slot = _hashCell(cx, cy) & mask;
+    while (_tableStamps[slot] == gen) {
+      if (_tableCx[slot] == cx && _tableCy[slot] == cy) {
+        _buckets[_tableBucketIdx[slot]].add(id);
+        return;
+      }
+      slot = (slot + 1) & mask;
+    }
+
+    final bucketIdx = _activeCount++;
+    if (bucketIdx == _buckets.length) {
+      _buckets.add(<EntityId>[]);
+    }
+    if (bucketIdx == _activeCx.length) {
+      final nextCap = _activeCx.length * 2;
+      _activeCx = Int32List(nextCap)..setRange(0, bucketIdx, _activeCx);
+      _activeCy = Int32List(nextCap)..setRange(0, bucketIdx, _activeCy);
+    }
+    _activeCx[bucketIdx] = cx;
+    _activeCy[bucketIdx] = cy;
+
+    _tableStamps[slot] = gen;
+    _tableCx[slot] = cx;
+    _tableCy[slot] = cy;
+    _tableBucketIdx[slot] = bucketIdx;
+
+    _buckets[bucketIdx].add(id);
   }
 
   /// Returns the entities currently stored in cell `(cx, cy)`, or `null` if
   /// that cell is empty. Does not allocate.
-  List<EntityId>? bucketAtCell(int cx, int cy) =>
-      _cells[_pack(_clamp(cx), _clamp(cy))];
+  List<EntityId>? bucketAtCell(int cx, int cy) {
+    final gen = _generation;
+    final mask = _tableMask;
+    var slot = _hashCell(cx, cy) & mask;
+    while (_tableStamps[slot] == gen) {
+      if (_tableCx[slot] == cx && _tableCy[slot] == cy) {
+        return _buckets[_tableBucketIdx[slot]];
+      }
+      slot = (slot + 1) & mask;
+    }
+    return null;
+  }
 
   /// Runs [onPair] for every entity pair that might collide (same or
   /// neighboring cell). Caller does the actual distance check.
   void forEachNearbyPair(void Function(EntityId a, EntityId b) onPair) {
-    final cellCount = _activeKeys.length;
+    final cellCount = _activeCount;
     for (var c = 0; c < cellCount; c++) {
-      final key = _activeKeys[c];
-      final bucket = _activeBuckets[c];
+      final cx = _activeCx[c];
+      final cy = _activeCy[c];
+      final bucket = _buckets[c];
       final len = bucket.length;
 
       // Same-cell pairs (no hash lookup needed).
@@ -99,12 +166,10 @@ class SpatialHash {
       }
 
       // Forward-half neighbor cells: (0, +1), (+1, -1), (+1, 0), (+1, +1).
-      // Because _clamp keeps coordinates 2 cells away from +/- _bias, constant
-      // key offsets never wrap across rows.
-      _visitNeighbor(bucket, len, _cells[key + _stride], onPair);
-      _visitNeighbor(bucket, len, _cells[key + 1 - _stride], onPair);
-      _visitNeighbor(bucket, len, _cells[key + 1], onPair);
-      _visitNeighbor(bucket, len, _cells[key + 1 + _stride], onPair);
+      _visitNeighbor(bucket, len, bucketAtCell(cx, cy + 1), onPair);
+      _visitNeighbor(bucket, len, bucketAtCell(cx + 1, cy - 1), onPair);
+      _visitNeighbor(bucket, len, bucketAtCell(cx + 1, cy), onPair);
+      _visitNeighbor(bucket, len, bucketAtCell(cx + 1, cy + 1), onPair);
     }
   }
 

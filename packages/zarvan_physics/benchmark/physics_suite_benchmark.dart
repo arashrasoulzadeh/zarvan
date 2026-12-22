@@ -257,6 +257,47 @@ Future<void> main(List<String> args) async {
       ),
     );
 
+    late SpatialHash nearHash;
+    var spatialNearFound = 0;
+    results.add(
+      runBenchmarkCase(
+        id: 'physics.spatial.find_near_spatial.n$n',
+        suite: 'physics',
+        name: 'WorldSpatial.findNear with SpatialHash (20 queries, n=$n)',
+        entityCount: n,
+        seed: seed,
+        warmupIterations: 3,
+        measuredIterations: isSmoke ? 6 : 15,
+        opsPerSample: 20,
+        unit: 'ms/20queries',
+        evaluateFrameBudget: true,
+        setup: () {
+          w = _collisionWorld(n, seed, spacing: 24.0);
+          nearHash = SpatialHash(cellSize: 64.0, worldWidth: w.width);
+          final pos = w.componentsOf<Position>();
+          for (var i = 0; i < pos.length; i++) {
+            final p = pos.denseAt(i);
+            nearHash.insert(pos.entityAt(i), p.x, p.y);
+          }
+        },
+        body: () {
+          var count = 0;
+          for (var q = 0; q < 20; q++) {
+            count += w
+                .findNear(
+                  100.0 + q * 30,
+                  100.0 + q * 20,
+                  120.0,
+                  spatialHash: nearHash,
+                )
+                .length;
+          }
+          spatialNearFound = count;
+        },
+        extraMetricsProvider: () => {'hits': spatialNearFound},
+      ),
+    );
+
     results.add(
       runBenchmarkCase(
         id: 'physics.raycast.entities.n$n',

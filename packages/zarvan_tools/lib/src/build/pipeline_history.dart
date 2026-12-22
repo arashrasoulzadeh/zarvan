@@ -49,6 +49,33 @@ class PipelineHistoryRun {
   /// Last recorded terminal timestamp, if any.
   DateTime? get finishedAt => _terminal?.timestamp;
 
+  /// Total recorded duration in milliseconds when both start and finish exist.
+  int? get durationMs {
+    final terminalDuration = _terminal?.durationMs;
+    if (terminalDuration != null) return terminalDuration;
+    final start = startedAt;
+    final end = finishedAt;
+    if (start == null || end == null) return null;
+    final diff = end.difference(start).inMilliseconds;
+    return diff < 0 ? 0 : diff;
+  }
+
+  /// Latest recorded duration in milliseconds for each step that emitted one.
+  Map<String, int> get stepDurations {
+    final result = <String, int>{};
+    for (final event in events) {
+      final id = event.stepId;
+      final duration = event.durationMs;
+      if (id == null || duration == null) continue;
+      if (event.kind == PipelineEventKind.stepSucceeded ||
+          event.kind == PipelineEventKind.stepFailed ||
+          event.kind == PipelineEventKind.stepCacheHit) {
+        result[id] = duration;
+      }
+    }
+    return Map.unmodifiable(result);
+  }
+
   /// Status inferred from recorded terminal events, not live process state.
   PipelineHistoryStatus get status => switch (_terminal?.kind) {
     PipelineEventKind.pipelineSucceeded => PipelineHistoryStatus.succeeded,

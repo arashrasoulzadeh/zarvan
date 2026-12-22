@@ -179,6 +179,22 @@ class PrintSummaryHandler implements PipelineStepHandler {
 !!! warning "نبود تفسیر شل در گام‌های `command`"
     `CommandStepHandler` فرایندها را با `runInShell: false` اجرا می‌کند. فایل اجرایی را در `with.command` و هر آرگومان را به عنوان یک رشتهٔ جداگانه در `with.args` قرار دهید؛ عملگرهای شل مانند `&&`، پایپ‌ها یا globها توسط شل تفسیر نمی‌شوند.
 
+## قابلیت‌های سازگار با عامل (Agent)، خلاصه‌ها و نگهداری کش
+
+`zarvan build` پرچم‌های زیر را برای خروجی فشرده، بازرسی و مدیریت کش اضافه می‌کند:
+
+- `--json-summary` — چاپ یک شیء JSON فشرده در پایان اجرا (`version`، `runId`، `status`، `exitCode`، `durationMs`، اطلاعات هر گام شامل `state`/`durationMs`/`cacheStatus`/`cacheReason`/`exitCode`/`errorTail` و `artifacts`) به‌جای جریان کامل خطوط `stepLog`.
+- `--no-color` — غیرفعال کردن رنگ‌های ANSI در خروجی ترمینال (همراه با پشتیبانی از متغیر محیطی `NO_COLOR`).
+- `--dry-run --format=mermaid|dot` — خروجی گراف وابستگی اعتبارسنجی‌شده در قالب Mermaid یا Graphviz DOT. حالت متنی و JSON دستور `--dry-run` در صورت فعال بودن `--cache` وضعیت کش هر گام را نیز بررسی می‌کند.
+- `--schema` — چاپ JSON Schema برای `zarvan.build.yaml`.
+- `--explain <stepId>` — نمایش پیکربندی نهایی، وابستگی‌ها، نتیجهٔ بررسی کش و آخرین وضعیت ثبت‌شدهٔ یک گام.
+- `--prune-cache` — حذف ورودی‌های منقضی یا اضافی از `.zarvan/cache/build` با `--cache-max-age-days` و `--cache-max-bytes`.
+- فیلترهای `--history` — ترکیب `--latest`، `--limit <N>`، `--status <succeeded|failed|incomplete>` و `--step <id>` برای محدود کردن تاریخچه.
+
+در خروجی متنی، `zarvan build` یک جدول خلاصهٔ پایانی شامل وضعیت، زمان اجرا، وضعیت کش و اندازهٔ مصنوعات به‌همراه انتهای `stderr` گام‌های شکست‌خورده چاپ می‌کند. هنگام فعال بودن `--json` یا `--json-summary` خطاهای اعتبارسنجی پرچم‌ها نیز به‌صورت JSON ساختاریافته چاپ می‌شوند.
+
+`PipelineEvent` در نسخهٔ `1` فیلدهای اختیاری `durationMs`، `cacheStatus` و `cacheReason` را می‌پذیرد و `PipelineRunner.run` از `stepDurationHints` برای زمان‌بندی بر اساس مسیر بحرانی (critical path) پشتیبانی می‌کند. `FilePipelineCache` نیز از هش جریانی (streaming SHA-256)، کپی+هش تک‌گذره، هش هم‌زمان ورودی‌ها و کش سریع `(size, modifiedMicros)` بهره می‌برد.
+
 ## گام‌های بعدی
 
 - [`zarvan_tools`](../packages/zarvan_tools.md) و [مرجع CLI (`build`)](../reference/cli.md#build) — اجرای `zarvan build --json` و `zarvan build-release`

@@ -366,6 +366,22 @@ On a cache hit, `PipelineRunner` restores the cached files/directories, skips ex
 !!! warning "No shell interpolation in `command` steps"
     `CommandStepHandler` spawns processes with `runInShell: false`. Pass the executable in `with.command` and each argument as a separate string in `with.args`; shell operators like `&&`, pipes, or globs are not parsed by a shell.
 
+## Agent-friendly CLI, summaries, and maintenance
+
+`zarvan build` adds compact output, inspection, and cache maintenance flags:
+
+- `--json-summary` — emit a single compact JSON object at the end of the run (`version`, `runId`, `status`, `exitCode`, `durationMs`, per-step `state`/`durationMs`/`cacheStatus`/`cacheReason`/`exitCode`/`errorTail`, and `artifacts`) instead of streaming every `stepLog` line.
+- `--no-color` — disable ANSI colors in terminal output (also honors `NO_COLOR`).
+- `--dry-run --format=mermaid|dot` — export the validated dependency graph in Mermaid or Graphviz DOT format. Text and JSON `--dry-run` reports also probe the local cache when `--cache` is enabled.
+- `--schema` — print the JSON Schema for `zarvan.build.yaml`.
+- `--explain <stepId>` — inspect a single step's resolved config, dependencies, cache probe outcome, and last recorded run state.
+- `--prune-cache` — evict expired or excess entries from `.zarvan/cache/build` using `--cache-max-age-days` and `--cache-max-bytes`.
+- `--history` filters — combine `--latest`, `--limit <N>`, `--status <succeeded|failed|incomplete>`, and `--step <id>` to narrow history queries.
+
+In human output mode, `zarvan build` prints an end-of-run summary table with step status, duration, cache outcome, and artifact sizes, plus the last stderr lines for any failed step. When `--json` or `--json-summary` is set, argument validation errors are also emitted as structured JSON (`type: "error"`, `code`, `message`, `hint`, `exitCode`).
+
+`PipelineEvent` adds optional `durationMs`, `cacheStatus`, and `cacheReason` fields in protocol version `1`. `PipelineRunner.run` also accepts optional `stepDurationHints` (loaded automatically by `zarvan build` from prior runs) to schedule ready steps longest-critical-path first. `FilePipelineCache` uses streaming SHA-256 hashing, single-pass copy+hash on `store()`, bounded concurrent input hashing, and an in-memory `(size, modifiedMicros)` stat fast-path.
+
 ## Next steps
 
 - [`zarvan_tools`](../packages/zarvan_tools.md) and [CLI reference (`build`)](../reference/cli.md#build) — running `zarvan build --json` and `zarvan build-release`

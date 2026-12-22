@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -5,6 +6,63 @@ import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
 
 import 'pipeline_config.dart';
+
+/// Read-only result of probing the cache for one step without modifying files.
+class CacheProbeResult {
+  /// Creates a probe result.
+  const CacheProbeResult({
+    required this.hit,
+    required this.reason,
+    this.cacheKey,
+  });
+
+  /// Whether a valid cache manifest exists for this step.
+  final bool hit;
+
+  /// Machine-readable reason describing the probe outcome.
+  final String reason;
+
+  /// Computed cache key, when the step is cacheable.
+  final String? cacheKey;
+
+  /// Serializes this probe result for `--dry-run` and `--explain`.
+  Map<String, Object?> toJson() => {
+    'hit': hit,
+    'reason': reason,
+    if (cacheKey != null) 'cacheKey': cacheKey,
+  };
+}
+
+/// Summary returned by [FilePipelineCache.prune].
+class CachePruneResult {
+  /// Creates a prune summary.
+  const CachePruneResult({
+    required this.removedEntries,
+    required this.freedBytes,
+    required this.remainingEntries,
+    required this.remainingBytes,
+  });
+
+  /// Number of cache entry directories removed.
+  final int removedEntries;
+
+  /// Total bytes freed across removed entries.
+  final int freedBytes;
+
+  /// Number of cache entry directories remaining.
+  final int remainingEntries;
+
+  /// Total bytes remaining in the cache.
+  final int remainingBytes;
+
+  /// Serializes this summary for CLI `--json` output.
+  Map<String, Object?> toJson() => {
+    'removedEntries': removedEntries,
+    'freedBytes': freedBytes,
+    'remainingEntries': remainingEntries,
+    'remainingBytes': remainingBytes,
+  };
+}
 
 /// A cache entry for one successful pipeline step.
 class CachedStepResult {
@@ -49,6 +107,119 @@ class FilePipelineCache implements PipelineCache {
 
   final String _projectDirectory;
   final String _directory;
+  final Map<String, ({int size, int modifiedMicros, String sha256})>
+  _statHashCache = {};
+
+  /// Absolute path to the local cache directory.
+  String get directory => _directory;
+
+  /// Probes whether [step] would hit or miss the cache without restoring files.
+  Future<CacheProbeResult> probe(
+    PipelineStepConfig step,
+    Map<String, Map<String, Object?>> dependencyOutputs,
+  ) async {
+    if (step.inputs.isEmpty || step.outputs.isEmpty) {
+      return const CacheProbeResult(
+        hit: false,
+        reason: 'no-inputs-or-outputs',
+      );
+    }
+    final key = await keyFor(step, dependencyOutputs);
+    if (key == null) {
+      return const CacheProbeResult(hit: false, reason: 'input-unavailable');
+    }
+    final entry = Directory(p.join(_directory, key));
+    final manifestFile = File(p.join(entry.path, 'manifest.json'));
+    if (!manifestFile.existsSync()) {
+      return CacheProbeResult(hit: false, reason: 'no-entry', cacheKey: key);
+    }
+    try {
+      final manifest = jsonDecode(await manifestFile.readAsString());
+      if (manifest is! Map || manifest['version'] != 1) {
+        return CacheProbeResult(
+          hit: false,
+          reason: 'invalid-entry',
+          cacheKey: key,
+        );
+      }
+      final declaredOutputs = manifest['declaredOutputs'];
+      if (declaredOutputs is! List ||
+          declaredOutputs.length != step.outputs.length ||
+          !List.generate(
+            step.outputs.length,
+            (index) => index,
+          ).every((index) => declaredOutputs[index] == step.outputs[index])) {
+        return CacheProbeResult(
+          hit: false,
+          reason: 'outputs-changed',
+          cacheKey: key,
+        );
+      }
+      return CacheProbeResult(hit: true, reason: 'hit', cacheKey: key);
+    } on Object {
+      return CacheProbeResult(
+        hit: false,
+        reason: 'invalid-entry',
+        cacheKey: key,
+      );
+    }
+  }
+
+  /// Removes old or excess cache entries using LRU/mtime order.
+  Future<CachePruneResult> prune({Duration? maxAge, int? maxBytes}) async {
+    final root = Directory(_directory);
+    if (!root.existsSync()) {
+      return const CachePruneResult(
+        removedEntries: 0,
+        freedBytes: 0,
+        remainingEntries: 0,
+        remainingBytes: 0,
+      );
+    }
+    final entries = <({Directory dir, DateTime modified, int bytes})>[];
+    for (final entity in root.listSync(followLinks: false)) {
+      if (entity is! Directory) continue;
+      final name = p.basename(entity.path);
+      if (!RegExp(r'^[a-f0-9]{64}$').hasMatch(name)) continue;
+      final manifest = File(p.join(entity.path, 'manifest.json'));
+      final modified = manifest.existsSync()
+          ? manifest.statSync().modified
+          : entity.statSync().modified;
+      var bytes = 0;
+      for (final child in entity.listSync(
+        recursive: true,
+        followLinks: false,
+      )) {
+        if (child is File) bytes += child.lengthSync();
+      }
+      entries.add((dir: entity, modified: modified, bytes: bytes));
+    }
+    // Oldest entries first so they are evicted before newer ones.
+    entries.sort((a, b) => a.modified.compareTo(b.modified));
+    final cutoff = maxAge == null ? null : DateTime.now().subtract(maxAge);
+    var totalBytes = entries.fold<int>(0, (sum, entry) => sum + entry.bytes);
+    var removedEntries = 0;
+    var freedBytes = 0;
+    var remainingEntries = entries.length;
+
+    for (final entry in entries) {
+      final expired = cutoff != null && entry.modified.isBefore(cutoff);
+      final overBudget = maxBytes != null && totalBytes > maxBytes;
+      if (!expired && !overBudget) continue;
+      await entry.dir.delete(recursive: true);
+      removedEntries++;
+      remainingEntries--;
+      freedBytes += entry.bytes;
+      totalBytes -= entry.bytes;
+    }
+
+    return CachePruneResult(
+      removedEntries: removedEntries,
+      freedBytes: freedBytes,
+      remainingEntries: remainingEntries,
+      remainingBytes: totalBytes,
+    );
+  }
 
   @override
   Future<String?> keyFor(
@@ -58,23 +229,33 @@ class FilePipelineCache implements PipelineCache {
     if (step.inputs.isEmpty || step.outputs.isEmpty) return null;
     final inputs = <String, Object?>{};
     final orderedInputs = [...step.inputs]..sort();
-    for (final input in orderedInputs) {
-      final path = _resolveProjectPath(input);
-      final type = FileSystemEntity.typeSync(path, followLinks: false);
-      if (type == FileSystemEntityType.notFound ||
-          type == FileSystemEntityType.link) {
-        return null;
+    const concurrency = 8;
+    for (var start = 0; start < orderedInputs.length; start += concurrency) {
+      final slice = orderedInputs.skip(start).take(concurrency).toList();
+      final results = await Future.wait(
+        slice.map((input) async {
+          final path = _resolveProjectPath(input);
+          final type = FileSystemEntity.typeSync(path, followLinks: false);
+          if (type == FileSystemEntityType.notFound ||
+              type == FileSystemEntityType.link) {
+            return null;
+          }
+          if (type == FileSystemEntityType.directory &&
+              (path == _directory ||
+                  p.isWithin(path, _directory) ||
+                  p.isWithin(_directory, path) ||
+                  Directory(path)
+                      .listSync(recursive: true, followLinks: false)
+                      .any((entity) => entity is Link))) {
+            return null;
+          }
+          return MapEntry(input, await _hashPath(path, type));
+        }),
+      );
+      for (final entry in results) {
+        if (entry == null) return null;
+        inputs[entry.key] = entry.value;
       }
-      if (type == FileSystemEntityType.directory &&
-          (path == _directory ||
-              p.isWithin(path, _directory) ||
-              p.isWithin(_directory, path) ||
-              Directory(path)
-                  .listSync(recursive: true, followLinks: false)
-                  .any((entity) => entity is Link))) {
-        return null;
-      }
-      inputs[input] = await _hashPath(path, type);
     }
     final document = <String, Object?>{
       'version': 1,
@@ -152,8 +333,7 @@ class FilePipelineCache implements PipelineCache {
         }
         final source = File(sourcePath);
         if (!source.existsSync()) return null;
-        if (sha256.convert(await source.readAsBytes()).toString() !=
-            record['sha256']) {
+        if (await _hashFileStream(source) != record['sha256']) {
           return null;
         }
         validated.add({
@@ -240,7 +420,7 @@ class FilePipelineCache implements PipelineCache {
           final cachePath = p.join('files_$index', relative);
           final target = File(p.join(temporary.path, cachePath));
           target.parent.createSync(recursive: true);
-          await File(path).copy(target.path);
+          final digest = await _copyAndHash(File(path), target);
           records.add({
             'output': output,
             'file': 'files_$index',
@@ -248,7 +428,7 @@ class FilePipelineCache implements PipelineCache {
             'kind': type == FileSystemEntityType.directory
                 ? 'directory'
                 : 'file',
-            'sha256': sha256.convert(await File(path).readAsBytes()).toString(),
+            'sha256': digest,
           });
         }
       }
@@ -314,7 +494,7 @@ class FilePipelineCache implements PipelineCache {
 
   Future<String> _hashPath(String path, FileSystemEntityType type) async {
     if (type == FileSystemEntityType.file) {
-      return sha256.convert(await File(path).readAsBytes()).toString();
+      return _hashFileWithStatCache(File(path));
     }
     final files =
         Directory(path)
@@ -329,9 +509,53 @@ class FilePipelineCache implements PipelineCache {
     final chunks = <String>[];
     for (final file in files) {
       chunks.add(p.relative(file.path, from: path));
-      chunks.add(sha256.convert(await file.readAsBytes()).toString());
+      chunks.add(await _hashFileWithStatCache(file));
     }
     return sha256.convert(utf8.encode(jsonEncode(chunks))).toString();
+  }
+
+  Future<String> _hashFileWithStatCache(File file) async {
+    final stat = await file.stat();
+    final modifiedMicros = stat.modified.microsecondsSinceEpoch;
+    final cached = _statHashCache[file.path];
+    if (cached != null &&
+        cached.size == stat.size &&
+        cached.modifiedMicros == modifiedMicros) {
+      return cached.sha256;
+    }
+    final digest = await _hashFileStream(file);
+    _statHashCache[file.path] = (
+      size: stat.size,
+      modifiedMicros: modifiedMicros,
+      sha256: digest,
+    );
+    return digest;
+  }
+
+  Future<String> _hashFileStream(File file) async {
+    final digest = await sha256.bind(file.openRead()).first;
+    return digest.toString();
+  }
+
+  Future<String> _copyAndHash(File source, File destination) async {
+    final output = destination.openWrite();
+    final digestCompleter = Completer<Digest>();
+    final hashSink = sha256.startChunkedConversion(
+      ChunkedConversionSink<Digest>.withCallback(
+        (digests) => digestCompleter.complete(digests.single),
+      ),
+    );
+    try {
+      await for (final chunk in source.openRead()) {
+        hashSink.add(chunk);
+        output.add(chunk);
+      }
+      hashSink.close();
+      await output.flush();
+    } finally {
+      await output.close();
+    }
+    return (await digestCompleter.future).toString();
   }
 }
 

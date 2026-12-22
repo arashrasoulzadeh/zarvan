@@ -70,6 +70,24 @@ enum PipelineArtifactKind {
   directory,
 }
 
+/// Outcome of cache evaluation for a single step execution.
+enum PipelineCacheStatus {
+  /// Restored from cache without running the handler.
+  hit,
+
+  /// No valid cache entry matched the computed key.
+  miss,
+
+  /// Cache lookup was skipped because of `--rerun-step` or downstream invalidation.
+  bypass,
+
+  /// Step does not declare both `inputs` and `outputs`, or could not be keyed.
+  uncached,
+
+  /// Cache was disabled for this run (`--no-cache`).
+  disabled,
+}
+
 /// Metadata identifying an artifact published by a particular run and step.
 /// This is not a download URL or permission to access the host filesystem.
 /// A consumer must resolve the reference through a trusted artifact service.
@@ -132,6 +150,9 @@ class PipelineEvent {
     this.overallProgress,
     this.sequence,
     this.artifactKind,
+    this.durationMs,
+    this.cacheStatus,
+    this.cacheReason,
   });
 
   /// Current wire protocol version; unversioned historical events are accepted.
@@ -181,6 +202,15 @@ class PipelineEvent {
 
   /// File or directory type, when known for an artifact event.
   final PipelineArtifactKind? artifactKind;
+
+  /// Elapsed duration in milliseconds for terminal step or pipeline events.
+  final int? durationMs;
+
+  /// Structured cache evaluation outcome for step events.
+  final PipelineCacheStatus? cacheStatus;
+
+  /// Short machine-readable reason explaining [cacheStatus].
+  final String? cacheReason;
 
   /// Correlated artifact metadata, if the event supplies all required fields.
   PipelineArtifactReference? get artifactReference {
@@ -236,9 +266,11 @@ class PipelineEvent {
     final timestamp = rawTimestamp == null ? null : DateTime.tryParse(rawTimestamp);
     final sequence = optional<int>('sequence');
     final size = optional<int>('artifactSize');
+    final durationMs = optional<int>('durationMs');
     if (kind == null || timestamp == null ||
         (sequence != null && sequence < 1) ||
-        (size != null && size < 0)) {
+        (size != null && size < 0) ||
+        (durationMs != null && durationMs < 0)) {
       throw const FormatException('Invalid pipeline event metadata.');
     }
     return PipelineEvent(
@@ -257,6 +289,9 @@ class PipelineEvent {
       cacheKey: optional<String>('cacheKey'),
       overallProgress: fraction('overallProgress'),
       sequence: sequence,
+      durationMs: durationMs,
+      cacheStatus: enumValue('cacheStatus', PipelineCacheStatus.values),
+      cacheReason: optional<String>('cacheReason'),
     );
   }
 
@@ -278,6 +313,9 @@ class PipelineEvent {
     if (artifactKind != null) 'artifactKind': artifactKind!.name,
     if (cacheKey != null) 'cacheKey': cacheKey,
     if (overallProgress != null) 'overallProgress': overallProgress,
+    if (durationMs != null) 'durationMs': durationMs,
+    if (cacheStatus != null) 'cacheStatus': cacheStatus!.name,
+    if (cacheReason != null) 'cacheReason': cacheReason,
   };
 
   /// Copies this event with a host-assigned run ID.
@@ -307,6 +345,9 @@ class PipelineEvent {
         cacheKey: cacheKey,
         overallProgress: overallProgress ?? this.overallProgress,
         sequence: sequence ?? this.sequence,
+        durationMs: durationMs,
+        cacheStatus: cacheStatus,
+        cacheReason: cacheReason,
       );
 }
 

@@ -64,8 +64,20 @@ zarvan build --project-dir path/to/game
 ```
 
 Use `--json` to stream one JSON event per line to stdout for an agent or build
-panel. Interactive terminals show the overall pipeline percentage and active
-step on a single updating status line; redirected output stays plain text.
+panel, or `--json-summary` to emit a single compact summary JSON object at the
+end of the run without `stepLog` noise. Interactive terminals show the overall
+pipeline percentage and active step on a single updating status line (respecting
+`--no-color` and `NO_COLOR`); redirected output stays plain text. After a run,
+human output prints a summary table with durations, cache status, and artifact
+sizes, plus the stderr tail of any failed step.
+
+Additional inspection and maintenance flags:
+
+- `--dry-run --format=mermaid|dot` — export the dependency graph in Mermaid or DOT format (and probe cache status in `text`/`json` modes).
+- `--schema` — print the JSON Schema for `zarvan.build.yaml`.
+- `--explain <stepId>` — inspect a step's config, cache probe outcome, and last recorded run state.
+- `--prune-cache [--cache-max-age-days N] [--cache-max-bytes N]` — evict old or excess entries from `.zarvan/cache/build`.
+- `--history [--latest] [--limit N] [--status succeeded|failed|incomplete] [--step ID]` — filter persisted run history.
 
 ```yaml
 version: 1
@@ -174,6 +186,8 @@ zarvan build-release --no-android --ios --team-id ABCDE12345 --dry-run
 | `--[no-]split-per-abi` | Smaller per-ABI downloads. |
 | `-f/--flavor`, `-t/--target`, `-d/--project-dir` | Flutter build selection. |
 | `--[no-]dry-run`, `-v/--[no-]verbose` | Print instead of run / more output. |
+| `--json` | Write structured pipeline events as JSON Lines to stdout. |
+| `--[no-]parallel` | Run Android and iOS builds concurrently on macOS after `assets` (default on). |
 
 Flutter has no `--keystore` flag, so Android signing works through `android/key.properties`: the command
 writes it for the build (and deletes it afterwards, since it holds passwords) and **refuses to build
@@ -206,6 +220,9 @@ device automatically; use `--device-id` when several are connected. Use
 `--no-pub` to reuse the current package resolution. `--base-href`, `--pwa-strategy`,
 `--target`, `--build-name`, `--build-number`, and repeated `--dart-define`
 options map to Flutter flags. Repeat `--flutter-arg` for additional flags.
+Pass `--json` to emit structured JSON Lines phase events (`phaseStarted`,
+`phaseLog`, `phaseSucceeded`, `phaseFailed`, `buildSucceeded`) and forward
+`--json` to any configured `zarvan.build.yaml` pipeline.
 
 ## idle validate
 

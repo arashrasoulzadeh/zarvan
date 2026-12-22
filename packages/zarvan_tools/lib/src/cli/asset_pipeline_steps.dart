@@ -56,6 +56,7 @@ class ZarvanAssetPackStepHandler implements PipelineStepHandler {
       outputDirectory: outputDirectory,
     );
     for (var index = 0; index < outputs.length; index++) {
+      context.cancellation.throwIfCancelled();
       context.reportProgress(
         (index + 1) / outputs.length,
         'Writing ${p.basename(outputs[index])}',

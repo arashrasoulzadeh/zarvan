@@ -45,8 +45,15 @@ class FlutterBuildCommand extends Command<int> {
       ..addMultiOption(
         'flutter-arg',
         help: 'Extra argument forwarded to Flutter. May be repeated.',
+      )
+      ..addFlag(
+        'json',
+        help: 'Write structured build events as JSON Lines to stdout.',
+        defaultsTo: false,
       );
   }
+
+  bool _jsonOutput = false;
 
   final bool installAfterBuild;
 
@@ -70,10 +77,12 @@ class FlutterBuildCommand extends Command<int> {
     if (target == null || argResults!.rest.length > 1) {
       usageException('Provide exactly one Flutter build target.');
     }
+    _jsonOutput = argResults!['json'] as bool;
     final projectDirectory = p.absolute(argResults!['project-dir'] as String);
     if (!Directory(projectDirectory).existsSync()) {
-      stderr.writeln(
-        'Error: Project directory $projectDirectory does not exist.',
+      _emitError(
+        'Project directory $projectDirectory does not exist.',
+        code: 'PROJECT_NOT_FOUND',
       );
       return 1;
     }
@@ -108,9 +117,13 @@ class FlutterBuildCommand extends Command<int> {
     final stalePackageGraph =
         skipPub && _hasStalePackageGraph(projectDirectory);
     if (stalePackageGraph) {
-      stdout.writeln(
-        '==> Cached package graph is stale; refreshing dependencies.',
-      );
+      if (_jsonOutput) {
+        _emitJson({'type': 'notice', 'message': 'Cached package graph is stale; refreshing dependencies.'});
+      } else {
+        stdout.writeln(
+          '==> Cached package graph is stale; refreshing dependencies.',
+        );
+      }
     }
     if (!skipPub || stalePackageGraph) {
       if (await _runFlutter(projectDirectory, ['pub', 'get'], 'Dependencies') !=
@@ -120,9 +133,12 @@ class FlutterBuildCommand extends Command<int> {
     }
     final pipelineConfig = File(p.join(projectDirectory, 'zarvan.build.yaml'));
     if (pipelineConfig.existsSync()) {
-      stdout.writeln('==> Project pipeline: ${pipelineConfig.path}');
+      if (!_jsonOutput) {
+        stdout.writeln('==> Project pipeline: ${pipelineConfig.path}');
+      }
       final pipelineExitCode = await BuildCommand().runForProject(
         projectDirectory,
+        jsonOutput: _jsonOutput,
       );
       if (pipelineExitCode != 0) return pipelineExitCode;
     }
@@ -137,7 +153,11 @@ class FlutterBuildCommand extends Command<int> {
         return 1;
       }
     }
-    stdout.writeln('ZARVAN build completed successfully.');
+    if (_jsonOutput) {
+      _emitJson({'type': 'buildSucceeded', 'target': target});
+    } else {
+      stdout.writeln('ZARVAN build completed successfully.');
+    }
     return 0;
   }
 
@@ -190,7 +210,15 @@ class FlutterBuildCommand extends Command<int> {
     List<String> arguments,
     String label,
   ) async {
-    stdout.writeln('==> $label: flutter ${arguments.join(' ')}');
+    if (_jsonOutput) {
+      _emitJson({
+        'type': 'phaseStarted',
+        'phase': label,
+        'command': [flutterExecutable, ...arguments],
+      });
+    } else {
+      stdout.writeln('==> $label: flutter ${arguments.join(' ')}');
+    }
     final stopwatch = Stopwatch()..start();
     try {
       final process = await Process.start(
@@ -200,18 +228,35 @@ class FlutterBuildCommand extends Command<int> {
         // Windows Flutter is distributed as a batch launcher (flutter.bat).
         runInShell: Platform.isWindows,
       );
-      final stdoutDone = _forward(process.stdout, stdout, 'out');
-      final stderrDone = _forward(process.stderr, stderr, 'err');
+      final stdoutDone = _forward(process.stdout, stdout, 'out', label);
+      final stderrDone = _forward(process.stderr, stderr, 'err', label);
       final exitCode = await process.exitCode;
       await Future.wait([stdoutDone, stderrDone]);
       if (exitCode != 0) {
-        stderr.writeln('==> $label failed after ${stopwatch.elapsed}.');
+        if (_jsonOutput) {
+          _emitJson({
+            'type': 'phaseFailed',
+            'phase': label,
+            'exitCode': exitCode,
+            'durationMs': stopwatch.elapsedMilliseconds,
+          });
+        } else {
+          stderr.writeln('==> $label failed after ${stopwatch.elapsed}.');
+        }
         return exitCode;
       }
-      stdout.writeln('==> $label finished in ${stopwatch.elapsed}.');
+      if (_jsonOutput) {
+        _emitJson({
+          'type': 'phaseSucceeded',
+          'phase': label,
+          'durationMs': stopwatch.elapsedMilliseconds,
+        });
+      } else {
+        stdout.writeln('==> $label finished in ${stopwatch.elapsed}.');
+      }
       return 0;
     } on ProcessException catch (error) {
-      stderr.writeln('Error: Could not start Flutter: $error');
+      _emitError('Could not start Flutter: $error', code: 'FLUTTER_START_FAILED');
       return error.errorCode;
     }
   }
@@ -220,7 +265,20 @@ class FlutterBuildCommand extends Command<int> {
     Stream<List<int>> stream,
     IOSink sink,
     String source,
+    String phase,
   ) async {
+    if (_jsonOutput) {
+      await for (final line
+          in stream.transform(utf8.decoder).transform(const LineSplitter())) {
+        _emitJson({
+          'type': 'phaseLog',
+          'phase': phase,
+          'stream': source == 'err' ? 'stderr' : 'stdout',
+          'message': line,
+        });
+      }
+      return;
+    }
     var atLineStart = true;
     await for (final chunk in stream.transform(utf8.decoder)) {
       final lines = chunk.split('\n');
@@ -237,5 +295,17 @@ class FlutterBuildCommand extends Command<int> {
       }
     }
     if (!atLineStart) sink.writeln();
+  }
+
+  void _emitJson(Map<String, Object?> payload) {
+    stdout.writeln(jsonEncode({'version': 1, ...payload}));
+  }
+
+  void _emitError(String message, {String code = 'BUILD_ERROR'}) {
+    if (_jsonOutput) {
+      _emitJson({'type': 'error', 'code': code, 'message': message});
+    } else {
+      stderr.writeln('Error: $message');
+    }
   }
 }

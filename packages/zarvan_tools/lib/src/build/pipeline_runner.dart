@@ -220,6 +220,53 @@ class PipelineInspection {
     ],
     'batches': batches,
   };
+
+  /// Renders the validated dependency graph as a Mermaid flowchart.
+  String toMermaid() {
+    final buffer = StringBuffer('flowchart TD\n');
+    for (var i = 0; i < batches.length; i++) {
+      buffer.writeln('  subgraph batch_${i + 1}["Batch ${i + 1}"]');
+      for (final id in batches[i]) {
+        final safe = _mermaidId(id);
+        final step = config.steps.firstWhere((s) => s.id == id);
+        final res = step.resources.isEmpty
+            ? ''
+            : ' [${step.resources.join(', ')}]';
+        buffer.writeln('    $safe["$id (${step.uses})$res"]');
+      }
+      buffer.writeln('  end');
+    }
+    for (final step in config.steps) {
+      for (final dep in step.needs) {
+        buffer.writeln('  ${_mermaidId(dep)} --> ${_mermaidId(step.id)}');
+      }
+    }
+    return buffer.toString();
+  }
+
+  /// Renders the validated dependency graph in Graphviz DOT format.
+  String toDot() {
+    final buffer = StringBuffer('digraph zarvan_build {\n  rankdir=LR;\n');
+    for (final step in config.steps) {
+      final label = step.resources.isEmpty
+          ? '${step.id}\\n(${step.uses})'
+          : '${step.id}\\n(${step.uses})\\n[${step.resources.join(', ')}]';
+      buffer.writeln('  "${_escapeDot(step.id)}" [label="${_escapeDot(label)}"];');
+    }
+    for (final step in config.steps) {
+      for (final dep in step.needs) {
+        buffer.writeln('  "${_escapeDot(dep)}" -> "${_escapeDot(step.id)}";');
+      }
+    }
+    buffer.writeln('}');
+    return buffer.toString();
+  }
+
+  String _mermaidId(String id) =>
+      's_${id.replaceAll(RegExp(r'[^a-zA-Z0-9_]'), '_')}';
+
+  String _escapeDot(String value) =>
+      value.replaceAll('\\', '\\\\').replaceAll('"', '\\"');
 }
 
 /// Validates and executes a pipeline with bounded parallelism.
@@ -313,11 +360,45 @@ class PipelineRunner {
     );
   }
 
+  (PipelineConfig, LinkedHashMap<String, PipelineStepConfig>) _selectAndValidate(
+    PipelineConfig config,
+    Set<String> targets,
+  ) {
+    final allSteps = _validate(config);
+    if (targets.isEmpty) return (config, allSteps);
+    final selected = <String>{};
+    void include(String id) {
+      final step = allSteps[id];
+      if (step == null) throw FormatException('Unknown target "$id".');
+      if (!selected.add(id)) return;
+      for (final dependency in step.needs) {
+        include(dependency);
+      }
+    }
+    for (final id in targets) {
+      include(id);
+    }
+    final filteredSteps = LinkedHashMap<String, PipelineStepConfig>.fromEntries(
+      allSteps.entries.where((entry) => selected.contains(entry.key)),
+    );
+    return (
+      PipelineConfig(
+        version: config.version,
+        maxParallel: config.maxParallel,
+        onFailure: config.onFailure,
+        steps: filteredSteps.values.toList(),
+      ),
+      filteredSteps,
+    );
+  }
+
   /// Runs [config], forwarding structured events to [onEvent].
   /// Nonempty [targets] restrict execution to those steps and prerequisites.
   /// [useCache] false disables both cache reads and writes for this run.
   /// [rerunSteps] bypasses cache reads for named steps and their selected
   /// downstream dependents, while allowing successful results to be stored.
+  /// [stepDurationHints] optionally supplies historical durations (in ms) so
+  /// ready steps are scheduled longest-critical-path first.
   /// A cancellation request blocks pending steps and waits for active work
   /// to settle. Custom handlers must cooperate to stop promptly.
   Future<PipelineResult> run(
@@ -328,12 +409,18 @@ class PipelineRunner {
     Set<String> targets = const {},
     Set<String> rerunSteps = const {},
     bool useCache = true,
+    Map<String, int> stepDurationHints = const {},
   }) async {
-    config = _select(config, targets);
+    final selected = _selectAndValidate(config, targets);
+    config = selected.$1;
+    final steps = selected.$2;
     final token = cancellation ?? PipelineCancellation();
     final actualRunId =
         runId ?? 'local-${DateTime.now().toUtc().microsecondsSinceEpoch}';
-    final steps = _validate(config);
+    final runStopwatch = Stopwatch()..start();
+    final criticalPath = stepDurationHints.isEmpty
+        ? null
+        : _criticalPathCosts(steps, stepDurationHints);
     final forced = <String>{...rerunSteps};
     for (final id in forced) {
       if (!steps.containsKey(id)) {
@@ -451,7 +538,11 @@ class PipelineRunner {
       }
 
       if (!stopScheduling) {
-        for (final step in steps.values) {
+        final orderedSteps = criticalPath == null
+            ? steps.values
+            : (steps.values.toList()
+                ..sort((a, b) => (criticalPath[b.id] ?? 0).compareTo(criticalPath[a.id] ?? 0)));
+        for (final step in orderedSteps) {
           if (token.isCancelled || running.length >= config.maxParallel) break;
           if (states[step.id] != PipelineStepState.pending) continue;
           if (!step.needs.every(
@@ -527,12 +618,14 @@ class PipelineRunner {
           ),
       },
     );
+    runStopwatch.stop();
     emit(
       PipelineEvent(
         kind: result.succeeded
             ? PipelineEventKind.pipelineSucceeded
             : PipelineEventKind.pipelineFailed,
         timestamp: DateTime.now().toUtc(),
+        durationMs: runStopwatch.elapsedMilliseconds,
       ),
     );
     await persistedEvents?.flush();
@@ -554,6 +647,7 @@ class PipelineRunner {
     PipelineCancellation cancellation,
     void Function() stop,
   ) async {
+    final stepStopwatch = Stopwatch()..start();
     try {
       cancellation.throwIfCancelled();
       final dependencyOutputs = {
@@ -568,23 +662,41 @@ class PipelineRunner {
       );
       String? cacheKey;
       CachedStepResult? cached;
+      PipelineCacheStatus cacheStatus = cache == null
+          ? PipelineCacheStatus.disabled
+          : PipelineCacheStatus.uncached;
+      String? cacheReason = cache == null ? 'cache-disabled' : null;
       if (cache != null) {
         try {
           cacheKey = await cache.keyFor(step, dependencyOutputs);
           cancellation.throwIfCancelled();
           if (forceExecution) {
+            cacheStatus = PipelineCacheStatus.bypass;
+            cacheReason = 'rerun-requested';
             context.log('Cache bypassed: requested rerun or downstream dependency.');
           } else if (cacheKey != null) {
             cached = await cache.restore(step, cacheKey);
             if (cached == null) {
+              cacheStatus = PipelineCacheStatus.miss;
+              cacheReason = 'no-valid-entry';
               context.log('Cache miss: no valid entry for $cacheKey.');
+            } else {
+              cacheStatus = PipelineCacheStatus.hit;
+              cacheReason = 'hit';
             }
           } else if (step.inputs.isNotEmpty && step.outputs.isNotEmpty) {
+            cacheStatus = PipelineCacheStatus.uncached;
+            cacheReason = 'input-unavailable';
             context.log('Cache unavailable: declared inputs could not be keyed.');
+          } else {
+            cacheStatus = PipelineCacheStatus.uncached;
+            cacheReason = 'no-inputs-or-outputs';
           }
         } on PipelineCancelledException {
           rethrow;
         } on Object catch (error) {
+          cacheStatus = PipelineCacheStatus.uncached;
+          cacheReason = 'read-error';
           emit(
             PipelineEvent(
               kind: PipelineEventKind.stepLog,
@@ -605,6 +717,9 @@ class PipelineRunner {
             stepId: step.id,
             timestamp: DateTime.now().toUtc(),
             cacheKey: cacheKey,
+            cacheStatus: cacheStatus,
+            cacheReason: cacheReason,
+            durationMs: stepStopwatch.elapsedMilliseconds,
           ),
         );
       } else {
@@ -631,14 +746,19 @@ class PipelineRunner {
       await _emitArtifacts(step, projectDirectory, runId, emit);
       cancellation.throwIfCancelled();
       states[step.id] = PipelineStepState.succeeded;
+      stepStopwatch.stop();
       emit(
         PipelineEvent(
           kind: PipelineEventKind.stepSucceeded,
           stepId: step.id,
           timestamp: DateTime.now().toUtc(),
+          durationMs: stepStopwatch.elapsedMilliseconds,
+          cacheStatus: cacheStatus,
+          cacheReason: cacheReason,
         ),
       );
     } on Object catch (error) {
+      stepStopwatch.stop();
       if (error is PipelineCancelledException) outputs.remove(step.id);
       errors[step.id] = error;
       states[step.id] = PipelineStepState.failed;
@@ -649,6 +769,7 @@ class PipelineRunner {
           timestamp: DateTime.now().toUtc(),
           message: error.toString(),
           exitCode: error is ProcessException ? error.errorCode : null,
+          durationMs: stepStopwatch.elapsedMilliseconds,
         ),
       );
       if ((step.onFailure ?? config.onFailure) == FailurePolicy.stop) stop();
@@ -776,16 +897,18 @@ class PipelineRunner {
         continue;
       }
       if (type == FileSystemEntityType.file) {
-        final bytes = await File(path).readAsBytes();
+        final file = File(path);
+        final size = await file.length();
+        final digest = await sha256.bind(file.openRead()).first;
         emit(
           PipelineEvent(
             kind: PipelineEventKind.artifactPublished,
             stepId: step.id,
             timestamp: DateTime.now().toUtc(),
             artifactPath: output,
-            artifactSize: bytes.length,
+            artifactSize: size,
             artifactKind: PipelineArtifactKind.file,
-            artifactSha256: sha256.convert(bytes).toString(),
+            artifactSha256: digest.toString(),
           ),
         );
       } else if (type == FileSystemEntityType.directory) {
@@ -798,10 +921,10 @@ class PipelineRunner {
         final digests = <String>[];
         var size = 0;
         for (final file in files) {
-          final bytes = await file.readAsBytes();
-          size += bytes.length;
+          size += await file.length();
+          final digest = await sha256.bind(file.openRead()).first;
           digests.add(p.relative(file.path, from: path));
-          digests.add(sha256.convert(bytes).toString());
+          digests.add(digest.toString());
         }
         emit(
           PipelineEvent(
@@ -893,6 +1016,37 @@ class PipelineRunner {
     for (final id in steps.keys) {
       visit(id);
     }
+  }
+
+  Map<String, int> _criticalPathCosts(
+    Map<String, PipelineStepConfig> steps,
+    Map<String, int> hints,
+  ) {
+    final dependents = <String, List<String>>{
+      for (final id in steps.keys) id: [],
+    };
+    for (final step in steps.values) {
+      for (final dep in step.needs) {
+        dependents[dep]!.add(step.id);
+      }
+    }
+    final memo = <String, int>{};
+    int cost(String id) {
+      if (memo.containsKey(id)) return memo[id]!;
+      var maxChild = 0;
+      for (final child in dependents[id]!) {
+        final childCost = cost(child);
+        if (childCost > maxChild) maxChild = childCost;
+      }
+      final total = (hints[id] ?? 0) + maxChild;
+      memo[id] = total;
+      return total;
+    }
+
+    for (final id in steps.keys) {
+      cost(id);
+    }
+    return memo;
   }
 
   void _validateDeclaredPaths(PipelineStepConfig step) {

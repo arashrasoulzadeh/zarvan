@@ -107,8 +107,20 @@ class BuildReleaseCommand extends Command<int> {
         'dry-run',
         help: 'Print commands without executing.',
         defaultsTo: false,
+      )
+      ..addFlag(
+        'json',
+        help: 'Write structured pipeline events as JSON Lines to stdout.',
+        defaultsTo: false,
+      )
+      ..addFlag(
+        'parallel',
+        help: 'Run Android and iOS builds concurrently on macOS after assets.',
+        defaultsTo: true,
       );
   }
+
+  bool _jsonOutput = false;
 
   @override
   Future<int> run() async {
@@ -116,6 +128,8 @@ class BuildReleaseCommand extends Command<int> {
     final projectDir = Directory(p.absolute(args['project-dir'] as String));
     final buildAndroid = args['android'] as bool;
     final buildIOS = args['ios'] as bool;
+    final parallel = args['parallel'] as bool;
+    _jsonOutput = args['json'] as bool;
     final flavor = args['flavor'] as String?;
     final target = args['target'] as String;
     final verbose = args['verbose'] as bool;
@@ -143,7 +157,7 @@ class BuildReleaseCommand extends Command<int> {
         PipelineStepConfig(
           id: 'ios',
           uses: 'release.ios',
-          needs: [buildAndroid ? 'android' : 'assets'],
+          needs: [buildAndroid && !parallel ? 'android' : 'assets'],
         ),
       );
     }
@@ -219,7 +233,7 @@ class BuildReleaseCommand extends Command<int> {
         ).run(
           PipelineConfig(
             steps: steps,
-            maxParallel: 1,
+            maxParallel: parallel && buildAndroid && buildIOS ? 2 : 1,
             onFailure: FailurePolicy.stop,
           ),
           onEvent: _writePipelineEvent,
@@ -265,6 +279,10 @@ class BuildReleaseCommand extends Command<int> {
   }
 
   void _writePipelineEvent(PipelineEvent event) {
+    if (_jsonOutput) {
+      stdout.writeln(jsonEncode(event.toJson()));
+      return;
+    }
     final step = event.stepId == null ? '' : '[${event.stepId}] ';
     switch (event.kind) {
       case PipelineEventKind.pipelineStarted:
@@ -433,7 +451,7 @@ class BuildReleaseCommand extends Command<int> {
       args.first,
       args.sublist(1),
       workingDirectory: workingDir,
-      runInShell: true,
+      runInShell: Platform.isWindows,
     );
 
     final stdoutStream = _forwardCommandOutput(

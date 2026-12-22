@@ -135,4 +135,7 @@ export 'src/turn/carry.dart';
 export 'src/turn/fog_of_war.dart';
 export 'src/turn/ai_turn.dart';
 
+export 'src/content/calendar_dates.dart';
+export 'src/content/text_format.dart';
+export 'src/diagnostics/diagnostics.dart';
 export 'src/ecs/register_core_components.dart';

@@ -39,7 +39,10 @@ class ParticleSystem implements System {
 
   void _emit(World world, double dt) {
     final emitters = world.componentsOf<ParticleEmitter>();
+    if (emitters.length == 0) return;
     final positions = world.componentsOf<Position>();
+    final velocities = world.componentsOf<Velocity>();
+    final particles = world.componentsOf<Particle>();
 
     for (var i = 0; i < emitters.length; i++) {
       final entity = emitters.entityAt(i);
@@ -60,13 +63,24 @@ class ParticleSystem implements System {
       }
 
       for (var n = 0; n < toSpawn; n++) {
-        _spawnParticle(world, emitter, origin, entity);
+        _spawnParticle(
+          world,
+          positions,
+          velocities,
+          particles,
+          emitter,
+          origin,
+          entity,
+        );
       }
     }
   }
 
   void _spawnParticle(
     World world,
+    ComponentStore<Position> positions,
+    ComponentStore<Velocity> velocities,
+    ComponentStore<Particle> particles,
     ParticleEmitter emitter,
     Position origin,
     EntityId emitterEntityId,
@@ -111,12 +125,9 @@ class ParticleSystem implements System {
     final lifetime = _randomBetween(emitter.lifetimeMin, emitter.lifetimeMax);
 
     final id = world.spawn();
-    world.componentsOf<Position>().set(id, Position(spawnX, spawnY));
-    world.componentsOf<Velocity>().set(
-      id,
-      Velocity(cos(angle) * speed, sin(angle) * speed),
-    );
-    world.componentsOf<Particle>().set(
+    positions.set(id, Position(spawnX, spawnY));
+    velocities.set(id, Velocity(cos(angle) * speed, sin(angle) * speed));
+    particles.set(
       id,
       Particle(
           lifetime: lifetime,
@@ -210,12 +221,14 @@ class ParticleSystem implements System {
 
   void _age(World world, double dt) {
     final particles = world.componentsOf<Particle>();
-    final expired = <EntityId>[];
+    if (particles.length == 0) return;
+    List<EntityId>? expired;
     for (var i = 0; i < particles.length; i++) {
       final particle = particles.denseAt(i);
       particle.age += dt;
-      if (particle.isExpired) expired.add(particles.entityAt(i));
+      if (particle.isExpired) (expired ??= <EntityId>[]).add(particles.entityAt(i));
     }
+    if (expired == null) return;
     for (final id in expired) {
       world.destroy(id);
     }

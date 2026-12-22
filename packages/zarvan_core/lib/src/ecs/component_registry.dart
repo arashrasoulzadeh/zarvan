@@ -275,7 +275,9 @@ class ComponentRegistry {
           '(registered: ${(_byName.keys.toList()..sort()).join(', ')})';
     }
     if (value is! Map) return 'expected an object, got ${value.runtimeType}';
-    final data = value.cast<String, dynamic>();
+    final data = value is Map<String, dynamic>
+        ? value
+        : value.cast<String, dynamic>();
     try {
       reg.fromJson(data);
     } catch (cause) {
@@ -289,6 +291,8 @@ class ComponentRegistry {
   /// than throwing, so partial/forward-compatible patches from an agent
   /// don't hard-fail the whole apply.
   void applyToEntity(EntityId entity, Map<String, dynamic> components) {
+    final trackPending = _archetypeManager == null;
+    var addedPending = false;
     for (final entry in components.entries) {
       final reg = _byName[entry.key];
       if (reg == null) continue;
@@ -300,11 +304,14 @@ class ComponentRegistry {
           'expected an object, got ${rawValue.runtimeType}',
         );
       }
-      final data = rawValue.cast<String, dynamic>();
+      final data = rawValue is Map<String, dynamic>
+          ? rawValue
+          : rawValue.cast<String, dynamic>();
       try {
         reg.applyJson(entity, data);
-        if (_archetypeManager == null) {
+        if (trackPending && !addedPending) {
           _pendingArchetypeEntities.add(entity);
+          addedPending = true;
         }
       } on ComponentApplyException {
         rethrow;

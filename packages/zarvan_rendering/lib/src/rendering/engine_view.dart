@@ -1525,6 +1525,8 @@ class _EnginePainter extends CustomPainter {
   ) {
     final lights = world.componentsOf<Light2D>();
     final infos = <_LightRenderInfo>[];
+    if (lights.length == 0) return infos;
+    final fullRect = Offset.zero & size;
     for (var i = 0; i < lights.length; i++) {
       final entity = lights.entityAt(i);
       final light = lights.denseAt(i);
@@ -1542,7 +1544,6 @@ class _EnginePainter extends CustomPainter {
       final worldPos = Position(interpolated.dx, interpolated.dy);
       final screenPos = camera.worldToScreen(worldPos.x, worldPos.y, size);
       final screenRadius = light.radius * camera.zoom;
-      final fullRect = Offset.zero & size;
       if (!_circleIntersectsRect(screenPos, screenRadius, fullRect)) continue;
       final useGpu = _useGpuShadowsFor(
         light,

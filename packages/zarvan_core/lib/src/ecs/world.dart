@@ -607,7 +607,7 @@ class World {
           'entities[$i] must be an object, got ${raw.runtimeType}',
         );
       }
-      final e = raw.cast<String, dynamic>();
+      final e = raw is Map<String, dynamic> ? raw : raw.cast<String, dynamic>();
       final rawId = e['id'];
       if (rawId is! int) {
         throw WorldPatchException(

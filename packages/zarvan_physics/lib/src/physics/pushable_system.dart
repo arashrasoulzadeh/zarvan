@@ -1,5 +1,8 @@
 
 import 'package:zarvan_core/zarvan_core.dart';
+
+import 'spatial_hash.dart';
+
 /// Sets a `Pushable` entity's `Velocity.x` from whether something solid
 /// is currently overlapping it horizontally — see `Pushable`'s doc
 /// comment for the "no wall-blocking here, pair with
@@ -17,6 +20,10 @@ import 'package:zarvan_core/zarvan_core.dart';
 /// Harmless (a no-op loop) in a world with no `Pushable` entities, so
 /// it's fine to always register alongside other genre-general systems.
 class PushableSystem implements System {
+  SpatialHash? _hash;
+  double? _hashCellSize;
+  double? _hashWorldWidth;
+
   @override
   String get name => 'pushable';
 
@@ -28,7 +35,33 @@ class PushableSystem implements System {
     final velocities = world.componentsOf<Velocity>();
     final colliders = world.componentsOf<Collider>();
     final colliderCount = colliders.length;
+    if (colliderCount == 0) return;
 
+    var maxRadius = 0.0;
+    for (var j = 0; j < colliderCount; j++) {
+      final r = colliders.denseAt(j).radius;
+      if (r > maxRadius) maxRadius = r;
+    }
+    final cellSize = maxRadius > 12.0 ? maxRadius * 2.0 : 24.0;
+    if (_hash == null ||
+        _hashCellSize != cellSize ||
+        _hashWorldWidth != world.width) {
+      _hash = SpatialHash(cellSize: cellSize, worldWidth: world.width);
+      _hashCellSize = cellSize;
+      _hashWorldWidth = world.width;
+    } else {
+      _hash!.clear();
+    }
+    final hash = _hash!;
+    for (var j = 0; j < colliderCount; j++) {
+      final other = colliders.entityAt(j);
+      final otherPos = positions.get(other);
+      if (otherPos != null) {
+        hash.insert(other, otherPos.x, otherPos.y);
+      }
+    }
+
+    final invCell = 1.0 / cellSize;
     for (var i = 0; i < pushables.length; i++) {
       final entity = pushables.entityAt(i);
       final pushable = pushables.denseAt(i);
@@ -40,24 +73,38 @@ class PushableSystem implements System {
       final px = pos.x;
       final py = pos.y;
       final r = collider.radius;
+      final searchX = r + maxRadius;
+      final minCx = ((px - searchX) * invCell).floor();
+      final maxCx = ((px + searchX) * invCell).floor();
+      final minCy = ((py - r - maxRadius) * invCell).floor();
+      final maxCy = ((py + r + maxRadius) * invCell).floor();
+
       var pushDirection = 0;
-      for (var j = 0; j < colliderCount; j++) {
-        final other = colliders.entityAt(j);
-        if (other == entity) continue;
-        final otherPos = positions.get(other);
-        if (otherPos == null) continue;
+      for (var cy = minCy; cy <= maxCy; cy++) {
+        for (var cx = minCx; cx <= maxCx; cx++) {
+          final bucket = hash.bucketAtCell(cx, cy);
+          if (bucket == null) continue;
+          for (var j = 0; j < bucket.length; j++) {
+            final other = bucket[j];
+            if (other == entity) continue;
+            final otherPos = positions.get(other);
+            if (otherPos == null) continue;
 
-        final dy = py - otherPos.y;
-        if (dy > r || dy < -r) continue; // not roughly level
+            final dy = py - otherPos.y;
+            if (dy > r || dy < -r) continue; // not roughly level
 
-        final dx = px - otherPos.x;
-        if (dx == 0) continue;
-        final minDist = r + colliders.denseAt(j).radius;
-        if (dx >= minDist || dx <= -minDist) {
-          continue; // not overlapping horizontally
+            final dx = px - otherPos.x;
+            if (dx == 0) continue;
+            final otherCol = colliders.get(other);
+            if (otherCol == null) continue;
+            final minDist = r + otherCol.radius;
+            if (dx >= minDist || dx <= -minDist) {
+              continue; // not overlapping horizontally
+            }
+
+            pushDirection += dx > 0 ? 1 : -1;
+          }
         }
-
-        pushDirection += dx > 0 ? 1 : -1;
       }
 
       vel.x = pushDirection == 0

@@ -454,5 +454,62 @@ void main() {
       results.add(res);
       expect(res.stats.medianMs, greaterThanOrEqualTo(0));
     });
+
+    test('agent-controlled simulation delta export ($agents agents)', () {
+      late World w;
+      late WorldDeltaExporter exporter;
+      var stepIndex = 0;
+      var lastJsonBytes = 0;
+      final res = runBenchmarkCase(
+        id: 'gameplay.agent_sim_delta.n$agents',
+        suite: 'gameplay',
+        name:
+            'Agent-controlled sim ($agents AI agents + Movement + DeltaJSON/10 ticks)',
+        entityCount: agents,
+        seed: seed,
+        warmupIterations: 5,
+        measuredIterations: isSmoke ? 12 : 30,
+        unit: 'ms/tick',
+        evaluateFrameBudget: true,
+        setup: () {
+          w = World(width: 4000, height: 4000, seed: seed);
+          registerCoreComponents(w);
+          registerPhysicsComponents(w);
+          final behaviors = BehaviorRegistry()
+            ..register('wander', _AgentWanderBehavior());
+          w.addSystem(AISystem(behaviors));
+          w.addSystem(MovementSystem());
+          final pos = w.componentsOf<Position>();
+          final vel = w.componentsOf<Velocity>();
+          final ai = w.componentsOf<AIState>();
+          final rng = WorldRandom(seed);
+          for (var i = 0; i < agents; i++) {
+            final e = w.spawn();
+            pos.set(e, Position(rng.nextDouble() * 4000, rng.nextDouble() * 4000));
+            vel.set(e, Velocity(0, 0));
+            ai.set(e, AIState('wander'));
+          }
+          exporter = WorldDeltaExporter();
+          exporter.export(w); // baseline snapshot
+        },
+        body: () {
+          w.step(1 / 60);
+          stepIndex++;
+          if (stepIndex % 10 == 0) {
+            lastJsonBytes = jsonEncode(
+              exporter.export(
+                w,
+                dirtyEntities: [for (var i = 1; i <= agents; i += 20) i],
+                compareValues: false,
+              ),
+            ).length;
+          }
+        },
+        teardown: () => w.dispose(),
+        extraMetricsProvider: () => {'lastJsonBytes': lastJsonBytes},
+      );
+      results.add(res);
+      expect(res.stats.medianMs, greaterThanOrEqualTo(0));
+    });
   }
 }

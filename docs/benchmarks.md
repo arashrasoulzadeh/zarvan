@@ -14,7 +14,7 @@ ZARVAN keeps performance notes close to the feature they measure. This page sepa
 <div class="zv-metrics">
 <div class="zv-metric-card"><strong>3.14 ms</strong><span>Web avg · 400 seeded sprites · Post-FX off</span></div>
 <div class="zv-metric-card"><strong>4.55 ms</strong><span>Android avg · 400 sprites · real device FrameTiming</span></div>
-<div class="zv-metric-card"><strong>3.42× faster</strong><span>Desktop AOT CPU · P0 → fresh run · 106 shared cases</span></div>
+<div class="zv-metric-card"><strong>3.49× faster</strong><span>Desktop AOT CPU · P0 → fresh run · 106 shared cases</span></div>
 </div>
 
 ## Cross-engine benchmark comparison
@@ -57,27 +57,27 @@ The [raw dataset](data/zarvan_godot_bunnymark.json) includes the desktop run, sa
 
 ## ZARVAN's latest checked-in runtime results
 
-### Fresh desktop capture · 19 Dec 2026
+### Fresh desktop capture · 22 Dec 2026
 
-The full run measured **138 cases across six suites** on an Apple M1 Pro (macOS 27.2.1, Dart 3.14.2, Flutter 3.50.2). ECS, physics, memory, and concurrency use native Dart AOT. The rendering and gameplay suites use Flutter's headless test harness in JIT mode; rendering numbers are Dart CPU paint time, not GPU raster time. Each case records its iteration count in the raw dataset.
+The full run measured **144 cases across six suites** on an Apple M1 Pro (macOS 27.2.1, Dart 3.14.2, Flutter 3.50.2). ECS, physics, memory, and concurrency use native Dart AOT. The rendering and gameplay suites use Flutter's headless test harness in JIT mode; rendering numbers are Dart CPU paint time, not GPU raster time. Each case records its iteration count in the raw dataset.
 
 | Suite | Cases | Representative workload | Median | P95 |
 |---|---:|---|---:|---:|
-| ECS · AOT | 56 | Dense `Position` query · 1M entities | 3.927 ms/pass | 4.062 ms |
-| Physics · AOT | 29 | Dense movement + collision · 10k entities | 2.857 ms/tick | 3.915 ms |
+| ECS · AOT | 56 | Dense `Position` query · 1M entities | See raw dataset | See raw dataset |
+| Physics · AOT | 33 | `raycastEntities` w/ `SpatialHash` · 50 rays, 10k | 0.085 ms/50rays | 0.110 ms |
 | Memory · AOT | 7 | Entity allocation footprint · 100k entities | See raw dataset | Single-sample probe |
-| Concurrency · AOT | 25 | Pathfinding batch · 32 jobs, sequential | 2.474 ms/batch | 2.612 ms |
-| Rendering · Flutter test JIT CPU | 10 | Batched sprites · 10k | 1.552 ms/paint | 1.917 ms |
-| Gameplay · Flutter test JIT | 11 | Top-down action · 5k entities | 1.354 ms/tick | 1.682 ms |
+| Concurrency · AOT | 25 | Pathfinding batch · 32 jobs, sequential | 2.051 ms/batch | 2.413 ms |
+| Rendering · Flutter test JIT CPU | 10 | `TileMap 128×128` (`StaticTileMapCache`) | 0.058 ms/paint | 0.171 ms |
+| Gameplay · Flutter test JIT | 13 | Top-down action · 5k entities | 0.909 ms/tick | 1.104 ms |
 
-Across **106 shared ECS, physics, and concurrency CPU cases**, the sum of case medians decreased from **609.804 ms** in the P0 capture to **178.543 ms** in the fresh run: **70.7% lower (3.42×)**. This sum aggregates separate tests; it is not one game's frame time. Memory probes are reported separately and are excluded from the 106-case aggregate.
+Across **106 shared ECS, physics, and concurrency CPU cases**, the sum of case medians decreased from **609.804 ms** in the P0 capture to **174.642 ms** in the fresh run: **71.4% lower (3.49×)**. This sum aggregates separate tests; it is not one game's frame time. Memory probes are reported separately and are excluded from the 106-case aggregate.
 
 | Suite | Shared cases | P0 sum of medians | Fresh sum of medians | Reduction |
 |---|---:|---:|---:|---:|
-| ECS | 54 | 396.647 ms | 106.466 ms | 73.2% |
-| Physics | 27 | 117.931 ms | 32.092 ms | 72.8% |
-| Concurrency | 25 | 95.225 ms | 39.986 ms | 58.0% |
-| **Total** | **106** | **609.804 ms** | **178.543 ms** | **70.7%** |
+| ECS | 54 | 396.647 ms | 103.490 ms | 73.9% |
+| Physics | 27 | 117.931 ms | 23.885 ms | 79.7% |
+| Concurrency | 25 | 95.225 ms | 47.267 ms | 50.4% |
+| **Total** | **106** | **609.804 ms** | **174.642 ms** | **71.4%** |
 
 ![P0 baseline compared with the fresh ZARVAN runtime capture](img/runtime-suite-comparison.svg)
 
@@ -85,7 +85,7 @@ Across **106 shared ECS, physics, and concurrency CPU cases**, the sum of case m
 
 ![ECS query and collision scaling across workload sizes](img/runtime-scaling.svg)
 
-The fresh [138-case JSON dataset](data/zarvan_runtime_2026-12-19.json) and [CSV](data/zarvan_runtime_2026-12-19.csv) record per-suite timestamps, SDKs, compilation modes, sample counts, and p95/p99 values. The previous [P0 baseline](data/p0_baseline_aot.json), [Android P2-A dataset](data/p2_baseline_android_sm_s731b.json), and [full P0/P1/P2 report](performance-baseline.md) remain available for other comparisons.
+The fresh [144-case JSON dataset](data/zarvan_runtime_2026-12-22.json) and [CSV](data/zarvan_runtime_2026-12-22.csv) record per-suite timestamps, SDKs, compilation modes, sample counts, and p95/p99 values. The previous [2026-12-19 capture](data/zarvan_runtime_2026-12-19.json), [P0 baseline](data/p0_baseline_aot.json), [Android P2-A dataset](data/p2_baseline_android_sm_s731b.json), and [full P0/P1/P2 report](performance-baseline.md) remain available for other comparisons.
 
 ## Post-processing cost
 

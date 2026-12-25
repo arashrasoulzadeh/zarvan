@@ -8,6 +8,8 @@ library;
 export 'src/physics/collision_system.dart';
 export 'src/physics/collision_job.dart';
 export 'src/physics/joint.dart';
+export 'src/physics/rigid_body_2d.dart';
+export 'src/physics/verlet_rope.dart';
 export 'src/physics/level_mechanics.dart';
 export 'src/physics/movement_system.dart';
 export 'src/physics/pathfinding.dart';

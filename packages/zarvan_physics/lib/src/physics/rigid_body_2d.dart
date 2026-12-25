@@ -1,0 +1,340 @@
+import 'dart:math' as math;
+
+import 'verlet_rope.dart';
+
+/// Deterministic 2D circular rigid body with linear/angular velocity, mass,
+/// moment of inertia, restitution, and drag.
+class RigidBody2D {
+  /// Creates a circular rigid body at `(x, y)`.
+  RigidBody2D({
+    required this.x,
+    required this.y,
+    this.vx = 0,
+    this.vy = 0,
+    this.angle = 0,
+    this.angularVel = 0,
+    this.radius = 15.0,
+    this.mass = 1.0,
+    this.restitution = 0.65,
+    this.linearDrag = 0.85,
+    this.angularDrag = 1.4,
+    this.isStatic = false,
+    this.tag = '',
+  }) : invMass = (isStatic || mass <= 0) ? 0.0 : 1.0 / mass,
+       inertia = (isStatic || mass <= 0) ? 0.0 : 0.5 * mass * radius * radius,
+       invInertia = (isStatic || mass <= 0 || radius <= 0)
+           ? 0.0
+           : 2.0 / (mass * radius * radius);
+
+  /// World X coordinate.
+  double x;
+
+  /// World Y coordinate.
+  double y;
+
+  /// Linear velocity along X.
+  double vx;
+
+  /// Linear velocity along Y.
+  double vy;
+
+  /// Rotation angle in radians.
+  double angle;
+
+  /// Angular velocity in radians per second.
+  double angularVel;
+
+  /// Circle collision radius in world units.
+  double radius;
+
+  /// Body mass (ignored when [isStatic] is true).
+  double mass;
+
+  /// Precomputed inverse mass (`0` for static bodies).
+  double invMass;
+
+  /// Moment of inertia for a uniform solid disc (`0.5 * m * r^2`).
+  double inertia;
+
+  /// Precomputed inverse moment of inertia (`0` for static bodies).
+  double invInertia;
+
+  /// Bounce coefficient in `[0, 1]`.
+  double restitution;
+
+  /// Exponential linear velocity damping rate per second.
+  double linearDrag;
+
+  /// Exponential angular velocity damping rate per second.
+  double angularDrag;
+
+  /// Static bodies never move or receive impulses.
+  bool isStatic;
+
+  /// Optional caller-defined tag.
+  String tag;
+
+  double _forceX = 0;
+  double _forceY = 0;
+  double _torque = 0;
+
+  /// Accumulates a world-space force to be integrated during the next step.
+  @pragma('vm:prefer-inline')
+  void applyForce(double fx, double fy) {
+    if (isStatic) return;
+    _forceX += fx;
+    _forceY += fy;
+  }
+
+  /// Accumulates torque in world units squared.
+  @pragma('vm:prefer-inline')
+  void applyTorque(double t) {
+    if (isStatic) return;
+    _torque += t;
+  }
+
+  /// Immediately changes linear velocity by `(ix, iy) / mass`.
+  @pragma('vm:prefer-inline')
+  void applyImpulse(double ix, double iy) {
+    if (isStatic) return;
+    vx += ix * invMass;
+    vy += iy * invMass;
+  }
+
+  /// Immediately changes angular velocity by `j / inertia`.
+  @pragma('vm:prefer-inline')
+  void applyAngularImpulse(double j) {
+    if (isStatic) return;
+    angularVel += j * invInertia;
+  }
+
+  /// Resets accumulated forces and torque.
+  void clearAccumulators() {
+    _forceX = 0;
+    _forceY = 0;
+    _torque = 0;
+  }
+
+  /// Semi-implicit Euler integration over [dt] seconds.
+  void integrate(double dt) {
+    if (isStatic || dt <= 0) {
+      clearAccumulators();
+      return;
+    }
+
+    vx += (_forceX * invMass) * dt;
+    vy += (_forceY * invMass) * dt;
+    angularVel += (_torque * invInertia) * dt;
+
+    final linDamp = math.exp(-linearDrag * dt);
+    final angDamp = math.exp(-angularDrag * dt);
+    vx *= linDamp;
+    vy *= linDamp;
+    angularVel *= angDamp;
+
+    x += vx * dt;
+    y += vy * dt;
+    angle += angularVel * dt;
+
+    clearAccumulators();
+  }
+}
+
+/// Callback invoked once per colliding pair on the first solver iteration.
+typedef CollisionCallback2D =
+    void Function(RigidBody2D a, RigidBody2D b, double impactSpeed);
+
+/// Pure-Dart 2D rigid-body physics world with shared [PhysicsForce] fields,
+/// circle–circle impulse resolution, friction spin transfer, horizontal bounds,
+/// and radial explosion shockwaves.
+class RigidBodyWorld2D {
+  /// Creates a rigid-body world bounded horizontally between [leftBound] and [rightBound].
+  RigidBodyWorld2D({
+    required this.leftBound,
+    required this.rightBound,
+    this.wallRestitution = 0.55,
+    this.friction = 0.25,
+    List<PhysicsForce>? forces,
+  }) : forces = forces ?? [];
+
+  /// Left horizontal wall coordinate.
+  double leftBound;
+
+  /// Right horizontal wall coordinate.
+  double rightBound;
+
+  /// Bounce coefficient for horizontal wall rebounds.
+  double wallRestitution;
+
+  /// Coulomb friction coefficient for tangential spin transfer.
+  double friction;
+
+  /// Bodies simulated in this world.
+  final List<RigidBody2D> bodies = [];
+
+  /// Global external forces applied to every dynamic body each step.
+  final List<PhysicsForce> forces;
+
+  final ForceAccumulator _accum = ForceAccumulator();
+
+  /// Optional collision listener fired once per contacting pair per step.
+  CollisionCallback2D? onCollision;
+
+  /// Registers [body] in the world.
+  void add(RigidBody2D body) => bodies.add(body);
+
+  /// Removes [body] from the world.
+  void remove(RigidBody2D body) => bodies.remove(body);
+
+  /// Removes all bodies from the world.
+  void clear() => bodies.clear();
+
+  /// Applies a radial impulse shockwave to all dynamic bodies inside [radius].
+  void applyRadialExplosion({
+    required double cx,
+    required double cy,
+    required double radius,
+    required double impulseStrength,
+    RigidBody2D? ignore,
+  }) {
+    final rSq = radius * radius;
+    for (var i = 0; i < bodies.length; i++) {
+      final b = bodies[i];
+      if (b.isStatic || identical(b, ignore)) continue;
+      final dx = b.x - cx;
+      final dy = b.y - cy;
+      final dSq = dx * dx + dy * dy;
+      if (dSq >= rSq || dSq < 1e-6) continue;
+      final dist = math.sqrt(dSq);
+      final falloff = 1.0 - dist / radius;
+      final mag = impulseStrength * falloff * falloff;
+      b.applyImpulse((dx / dist) * mag, (dy / dist) * mag);
+      b.applyAngularImpulse((dx >= 0 ? 1 : -1) * mag * 0.45);
+    }
+  }
+
+  /// Advances forces, integrates bodies, and resolves wall and pair collisions.
+  void step(double dt, {double time = 0.0, int velocityIterations = 2}) {
+    if (dt <= 0) return;
+    final clampedDt = dt < (1 / 25) ? dt : (1 / 25);
+    final forceCount = forces.length;
+
+    for (var i = 0; i < bodies.length; i++) {
+      final b = bodies[i];
+      if (b.isStatic) continue;
+
+      if (forceCount > 0) {
+        _accum.reset();
+        for (var f = 0; f < forceCount; f++) {
+          forces[f].apply(
+            x: b.x,
+            y: b.y,
+            vx: b.vx,
+            vy: b.vy,
+            mass: b.mass,
+            time: time,
+            out: _accum,
+          );
+        }
+        b.applyForce(_accum.fx, _accum.fy);
+      }
+
+      b.integrate(clampedDt);
+
+      final minX = leftBound + b.radius;
+      final maxX = rightBound - b.radius;
+      if (b.x < minX) {
+        b.x = minX;
+        if (b.vx < 0) {
+          b.vx = -b.vx * wallRestitution;
+          b.angularVel += b.vy * 0.015;
+        }
+      } else if (b.x > maxX) {
+        b.x = maxX;
+        if (b.vx > 0) {
+          b.vx = -b.vx * wallRestitution;
+          b.angularVel -= b.vy * 0.015;
+        }
+      }
+    }
+
+    final count = bodies.length;
+    for (var iter = 0; iter < velocityIterations; iter++) {
+      for (var i = 0; i < count; i++) {
+        final a = bodies[i];
+        for (var j = i + 1; j < count; j++) {
+          final b = bodies[j];
+          if (a.isStatic && b.isStatic) continue;
+
+          final dx = b.x - a.x;
+          final dy = b.y - a.y;
+          final minDist = a.radius + b.radius;
+          final distSq = dx * dx + dy * dy;
+          if (distSq >= minDist * minDist) continue;
+
+          final dist = distSq > 1e-9 ? math.sqrt(distSq) : 0.001;
+          final nx = dx / dist;
+          final ny = dy / dist;
+          final invMassSum = a.invMass + b.invMass;
+          if (invMassSum <= 0) continue;
+
+          final penetration = minDist - dist;
+          const slop = 0.25;
+          const percent = 0.72;
+          if (penetration > slop) {
+            final corr = ((penetration - slop) / invMassSum) * percent;
+            if (!a.isStatic) {
+              a.x -= nx * corr * a.invMass;
+              a.y -= ny * corr * a.invMass;
+            }
+            if (!b.isStatic) {
+              b.x += nx * corr * b.invMass;
+              b.y += ny * corr * b.invMass;
+            }
+          }
+
+          final rvx = b.vx - a.vx;
+          final rvy = b.vy - a.vy;
+          final velAlongNormal = rvx * nx + rvy * ny;
+          if (velAlongNormal > 0) continue;
+
+          final e = math.min(a.restitution, b.restitution);
+          final jNormal = -(1.0 + e) * velAlongNormal / invMassSum;
+
+          final ix = nx * jNormal;
+          final iy = ny * jNormal;
+          if (!a.isStatic) {
+            a.vx -= ix * a.invMass;
+            a.vy -= iy * a.invMass;
+          }
+          if (!b.isStatic) {
+            b.vx += ix * b.invMass;
+            b.vy += iy * b.invMass;
+          }
+
+          final tx = -ny;
+          final ty = nx;
+          final vt = rvx * tx + rvy * ty;
+          final jt = (-vt / invMassSum).clamp(
+            -jNormal * friction,
+            jNormal * friction,
+          );
+          if (!a.isStatic) {
+            a.vx -= tx * jt * a.invMass;
+            a.vy -= ty * jt * a.invMass;
+            a.angularVel -= jt * a.radius * a.invInertia * 0.6;
+          }
+          if (!b.isStatic) {
+            b.vx += tx * jt * b.invMass;
+            b.vy += ty * jt * b.invMass;
+            b.angularVel += jt * b.radius * b.invInertia * 0.6;
+          }
+
+          if (iter == 0 && onCollision != null) {
+            onCollision!(a, b, -velAlongNormal);
+          }
+        }
+      }
+    }
+  }
+}

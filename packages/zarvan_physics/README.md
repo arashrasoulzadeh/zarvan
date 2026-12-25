@@ -15,3 +15,7 @@ contracts in `zarvan_core`. Tiled TMX conversion also stays with core content
 formats. Register the shared components with
 `registerCoreComponents`; install physics systems explicitly with
 `installPhysicsSystems`.
+
+For dynamic tether/ribbon and impulse-based circular rigid-body simulations,
+use `VerletRope`, `PhysicsForce` (`GravityForce`, `FluidDragForce`,
+`WindForce`, `VortexForce`), `RigidBody2D`, and `RigidBodyWorld2D`.

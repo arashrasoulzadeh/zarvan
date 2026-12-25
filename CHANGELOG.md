@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Audit all tracked Markdown documents against current code and tests; move
+  overlooked proposed RTS research, post-FX, build cancellation and Studio
+  debugging work into the canonical `TODO.md`. Correct stale transport,
+  authentication and multi-cell footprint documentation in both languages and
+  the Studio offline copies.
+
 - Consolidate open repository work into the single `TODO.md` backlog. Remove
   retired planning/audit files and completed checklist entries; retain genuine
   verification gaps, fix documentation links, and regenerate the Agent inventory.

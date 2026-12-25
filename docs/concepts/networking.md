@@ -60,9 +60,9 @@ drops 30% of packets, reorders and lags, and the client converges exactly.
 | `WebSocketEndpoint` | `zarvan_core_io.dart` | Real play on desktop/mobile/server. Bad frames are dropped, never thrown. |
 
 `zarvan_core_io.dart` is separate from the main library on purpose, so
-`zarvan_core` keeps compiling for the web. For a browser client, implement
-`NetEndpoint` over `package:web_socket_channel`; `WebSocketEndpoint` (about 60 lines)
-is the template.
+`zarvan_core` keeps compiling for the web. Browser clients use
+`connectBrowserWebSocket` from `zarvan_core_web.dart`; native clients can also
+use `connectUdp` from `zarvan_core_io.dart`. Both expose `NetEndpoint`.
 
 ## Protocol
 
@@ -132,8 +132,9 @@ unchanged and share one.
 
 - **No NAT traversal or matchmaking.** A host must be reachable (LAN, port-forward,
   or a server).
-- **No encryption or authentication.** Use `wss://` behind a reverse proxy; the host
-  trusts a connection to be one player.
+- **Transport encryption is external; authentication is optional.** Use `wss://`
+  behind a reverse proxy and configure `HostSession.authenticate` to validate
+  joining clients when required. Without that callback, joining is unauthenticated.
 - **Full-world snapshots by default.** Fine for hundreds of entities; use the interest rules
   above for larger worlds.
 - **Reliable ordering** is assumed from WebSockets (TCP). Over UDP-like transports

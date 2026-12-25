@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Audit all tracked Markdown documents against current code and tests; move
+  overlooked proposed RTS research, post-FX, build cancellation and Studio
+  debugging work into the canonical `TODO.md`. Correct stale transport,
+  authentication and multi-cell footprint documentation in both languages and
+  the Studio offline copies.
+
 - Completed the remaining engineering work across `zarvan_studio` (`TODO.md`
   Studio items 1–9):
   - **Engine Workspace, Docs & Localization:** Fixed duplicate widget keys and

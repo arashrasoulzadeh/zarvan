@@ -27,8 +27,21 @@ and executable-line coverage rules in [AGENTS.md](AGENTS.md) and
   [post-processing limitations](docs/concepts/post-processing.md).
 - [ ] Verify remaining real-device GPU/shadow/post-FX behavior, fallback
   correctness and rendering performance on supported platforms, including
-  Android and iOS. Use device/profile evidence rather than desktop-only
-  measurements.
+  Android and iOS. Capture comparable Windows/Linux desktop baselines where
+  missing; use device/profile evidence rather than desktop-only measurements.
+- [ ] Evaluate additional post-FX: depth of field, motion blur, and localized
+  shockwave/heat-haze distortion (distinct from the shipped CRT curvature).
+  Define visual, accessibility and performance requirements before implementing;
+  verify supported backends and compatibility fallbacks. See
+  [post-processing limitations](docs/concepts/post-processing.md).
+
+## Strategy gameplay
+
+- [ ] Design and, once authorized, implement first-class timed RTS research:
+  spend team resources, enforce prerequisites, progress deterministically, and
+  grant technologies on completion. Cover rejected/duplicate requests, save and
+  rollback, events and unit tests; preserve existing `grantTech` and producer
+  contracts. See [RTS tech trees](docs/concepts/realtime-strategy.md#tech-trees).
 
 ## Idle polish
 
@@ -48,6 +61,11 @@ and executable-line coverage rules in [AGENTS.md](AGENTS.md) and
   with isolated build workspaces, authorization, integrity verification and
   retention limits. Reuse the local history/artifact contracts; do not expose
   arbitrary filesystem paths or treat artifact references as access tokens.
+- [ ] Extend build cancellation and timeout handling to descendant process
+  trees, standalone Flutter compilation/install and the legacy release command.
+  Define platform-appropriate process termination and cleanup; test cancellation,
+  timeout, terminal events and cache/artifact integrity without orphaned jobs.
+  See [build pipeline documentation](docs/tools/build.md).
 - [ ] Add further reusable built-in validation, release or packaging step
   types when concrete pipelines require them; keep the versioned registry,
   deterministic cache semantics and existing CLI behavior.
@@ -59,7 +77,8 @@ and executable-line coverage rules in [AGENTS.md](AGENTS.md) and
 
 - [ ] Run a first-user usability session: create a project, build a level
   containing a tilemap, ten entities and a trigger, and play-test it in
-  under ten minutes. Record friction and address verified issues.
+  under ten minutes. Record friction and address verified issues, including
+  guided missing-tool/SDK setup, tool-settings retry and error recovery.
 - [ ] Run the complete [manual level-editor QA procedure](docs/studio/qa-level-editor.md)
   on macOS, including separate play-test window lifecycle and packaged
   Create Project wizard / bundled CLI setup.
@@ -71,6 +90,14 @@ and executable-line coverage rules in [AGENTS.md](AGENTS.md) and
   manifest after authorization; verify installation, signing, download,
   integrity checks and update behavior on each desktop target. Keep updates
   disabled unless configured.
+
+### Deferred IDE capability
+
+- [ ] Design a separate Studio Dart debugger phase, then implement only after
+  authorization; evaluate integration with standard Dart debugging tools,
+  breakpoint/step/inspect workflows, launch/attach and session teardown, and
+  platform acceptance. This is separate from the shipped IDE/LSP phase. See
+  [Studio status](docs/studio/studio.md) and [design](docs/studio/design.md).
 
 ## Repository validation and technical debt
 

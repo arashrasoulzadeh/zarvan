@@ -100,7 +100,8 @@ The pieces fit together with the networking foundation in
 `zarvan_core/lib/src/net/` (`WorldSnapshot`, `RollbackSession`, `StateSyncServer`):
 send only *orders* (tiny JSON) with the tick they apply on, run every client at the
 same fixed `dt`, and use `WorldSnapshot` for late joiners and desync recovery.
-A real socket transport is still to be written (see the roadmap).
+Real WebSocket (including browser clients) and UDP transports are available;
+see [Networking](networking.md) for transport and session details.
 
 ## Formations
 
@@ -254,7 +255,11 @@ the same question for your own UI.
 
 There is no built-in *research* mechanic (spend resources over time to get a tech); model it with a
 `Producer`-like building of your own that calls `grantTech` when it completes.
+First-class timed research is a proposed item in the [canonical TODO](https://github.com/arashrasoulzadeh/zarvan/blob/main/TODO.md#strategy-gameplay).
 
-## Not built yet
+## Multi-cell units
 
-Unit collision radii beyond one unit per cell.
+`GridFootprint(size)` gives a unit a square `size × size` grid footprint anchored
+at its `GridPosition`; absent means one cell. The real-time and turn-based
+strategy layers use this footprint for occupancy, pathfinding and attack-range
+checks. It is grid-based, not a continuous physics collision radius.

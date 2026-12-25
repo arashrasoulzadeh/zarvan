@@ -273,7 +273,9 @@ and throw away any run where the no-effect preset is not steady.
   shader with no snapshot at all; that path is not built yet. See [TODO](https://github.com/arashrasoulzadeh/zarvan/blob/main/TODO.md).
 - **One frame behind.** The overlay shows the previous frame's snapshot. For a CRT or bloom this is invisible; do not
   use it for a hit flash that must land on the exact frame (use `PostProcessed`, or accept 16 ms).
-- **No depth of field, motion blur or distortion yet** (shockwaves, heat haze).
+- **No depth of field, motion blur or localized distortion yet** (shockwaves,
+  heat haze); CRT curvature is already supported. Proposed effects are tracked in
+  the [canonical TODO](https://github.com/arashrasoulzadeh/zarvan/blob/main/TODO.md#engine-performance-and-rendering).
 - **Web.** Measured and tested on the CanvasKit renderer only; the older HTML renderer has no fragment shaders.
 - **One phone only.** See the warning above.
 

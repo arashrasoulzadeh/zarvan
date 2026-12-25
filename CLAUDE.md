@@ -2,6 +2,18 @@
 
 Guidance for Claude (or any AI agent) working in this repository.
 
+## Mandatory agent navigation and coverage
+
+[AGENTS.md](AGENTS.md) is canonical, including its **100% agent-reference
+coverage rule**. Read [FOR_AGENTS.MD](FOR_AGENTS.MD) for task navigation,
+[ENGINE_SYSTEMS.md](ENGINE_SYSTEMS.md) for mechanics, ownership, docs and
+related tests, and [agent-index/README.md](agent-index/README.md) for the
+complete generated file inventory. Use the relevant package shard before
+editing. Keep semantic navigation, docs and tests updated with every new or
+changed capability; regenerate the inventory after staged path changes and
+run `python3 tool/update_agent_index.py --check` on every change. It is an
+independent tracked-path check, not an assertion that runtime tests pass.
+
 ## What this repo is
 
 ZARVAN is an agent-native, simulation-first game engine built with Dart: a pure-Dart 2D game engine, built to be **AI-agent-friendly** as a
@@ -23,10 +35,10 @@ made explicitly (see the "Remove root sample app" commit).
 | Package | What | Depends on |
 |---|---|---|
 | `packages/zarvan_core` | ECS, world state, content, schemas, database, assets, and operation contracts. Pure Dart. | `archive`, `crypto`, `cryptography`, `path`, `xml`, `yaml` |
-| `packages/zarvan_physics` | Reusable collision, movement, tile queries, pathfinding, and physics systems. Pure Dart. | `zarvan_core` |
+| `packages/zarvan_physics` | Reusable collision, movement, tile queries, pathfinding, joints, ropes, force fields, rigid bodies, loop/trail geometry and physics systems. Pure Dart. | `zarvan_core` |
 | `packages/zarvan_rendering` | Renderer, cameras, render systems, lighting, effects, shaders, and render assets. | `zarvan_core`, `zarvan_physics`, Flutter SDK |
 | `packages/zarvan_flutter` | Scene lifecycle, input, audio, persistence, and platform services. | `zarvan_core`, `zarvan_physics`, `zarvan_rendering` |
-| `packages/zarvan_gameplay` | Focused platformer, strategy, idle, quiz, and achievement feature libraries. | `zarvan_core`, `zarvan_physics`, `zarvan_rendering`, `zarvan_flutter` |
+| `packages/zarvan_gameplay` | Focused platformer, strategy, idle, quiz, match-3, factory-puzzle and achievement feature libraries. | `zarvan_core`, `zarvan_physics`, `zarvan_rendering`, `zarvan_flutter` |
 | `packages/zarvan_tools` | `zarvan` CLI, MCP/HTTP API, shared operation handlers, and build pipeline. Pure Dart. | `zarvan_core`, `zarvan_physics` |
 | `packages/zarvan_studio` | Desktop editor, shared UI, extension contracts, and project tools. | `zarvan_core`, `zarvan_flutter`, `zarvan_gameplay` |
 | `packages/zarvan_ads` | Optional ads providers, consent, and pacing. | `google_mobile_ads` |

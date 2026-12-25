@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Require complete repository-agent navigation: a mechanics and systems map,
+  generated per-package inventory of every tracked path (including tests and
+  docs), and an always-on CI drift check. Keep Claude, Codex, Gemini, and the
+  bilingual agent guides synchronized without conflating file inventory or
+  runtime test coverage.
+
 - Add opt-in sprite raster quality controls to `GameConfig` and `EngineView`:
   `spriteRenderScale` and automatic world-space sprite LOD. Keep near-viewport
   layers at authored size so fitted full-screen backgrounds do not collapse or

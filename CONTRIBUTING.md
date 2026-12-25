@@ -3,6 +3,10 @@
 Start with [README.md](README.md) for the project overview,
 [ARCHITECTURE.md](ARCHITECTURE.md) for package boundaries, and
 [CLAUDE.md](CLAUDE.md) for the established engineering conventions.
+For repository agents, [AGENTS.md](AGENTS.md) is mandatory;
+[FOR_AGENTS.MD](FOR_AGENTS.MD) routes tasks, [ENGINE_SYSTEMS.md](ENGINE_SYSTEMS.md)
+maps mechanics and systems to docs and tests, and [agent-index/README.md](agent-index/README.md)
+indexes every tracked path.
 
 ## Local setup
 
@@ -62,6 +66,26 @@ python -m unittest discover -s tool -p 'test_build_site.py'
 python -m unittest discover -s tool -p 'test_build_api_docs.py'
 python tool/build_site.py --strict --check
 ```
+
+### Agent-reference coverage (required for every change)
+
+When a capability, mechanic, system, public API, schema, operation or test suite
+changes, review the [systems map](ENGINE_SYSTEMS.md) and update affected docs,
+tests and navigation in the same change. After staging any additions, deletions
+or renames, regenerate and stage the path inventory:
+
+```bash
+python3 tool/update_agent_index.py
+git add -A agent-index/
+python3 -m unittest discover -s tool -p 'test_update_agent_index.py'
+python3 tool/update_agent_index.py --check
+```
+
+Run the final check even for edits with no file-path changes. The dedicated
+[agent-inventory workflow](.github/workflows/agent_inventory.yml) runs for every
+main push and PR without path filters. It verifies 100% tracked-path coverage,
+not execution/line coverage. Do not edit generated shards by hand or include
+ignored local games/build outputs. See [AGENTS.md](AGENTS.md) for the rule.
 
 ### Full validation and coverage
 

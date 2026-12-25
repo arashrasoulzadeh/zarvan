@@ -25,7 +25,7 @@ description: نقاط ورود، مرزهای دسترسی و حلقه‌های 
 | بازیکن استراتژی بیرونی | [آموزش ۳](tutorials/03-agent-driven-game.md) | مشاهدات فیلترشده و فرمان‌های اعتبارسنجی‌شده |
 | رفتار (Behavior) زمان اجرای مورد اعتماد | [API عامل زمان اجرا](concepts/agent-api.md) | `Behavior.decide(WorldView, EntityId)` یک `Action` برمی‌گرداند |
 
-برای نقشهٔ دایرکتوری‌به‌دایرکتوری از مستندات مخزن، بسته‌ها، کتابخانه‌های عمومی و سیستم‌های اصلی، [FOR_AGENTS.MD در GitHub](https://github.com/arashrasoulzadeh/zarvan/blob/main/FOR_AGENTS.MD) را ببینید.
+عامل‌های کدنویس مخزن باید از [AGENTS.md](../../AGENTS.md) پیروی کنند. برای یافتن مسیر مناسب هر وظیفه [FOR_AGENTS.MD](https://github.com/arashrasoulzadeh/zarvan/blob/main/FOR_AGENTS.MD)، برای مکانیک‌ها، سیستم‌ها، مستندات و آزمون‌ها [ENGINE_SYSTEMS.md](https://github.com/arashrasoulzadeh/zarvan/blob/main/ENGINE_SYSTEMS.md)، و برای مسیر دقیق فایل‌ها در همهٔ بسته‌ها [فهرست کامل فایل‌های تحت کنترل نسخه](https://github.com/arashrasoulzadeh/zarvan/blob/main/agent-index/README.md) را بخوانید. این مراجع را در همان تغییر مخزن به‌روز نگه دارید. این فهرست پوشش مسیر فایل‌ها را می‌سنجد، نه موفقیت آزمون‌های زمان اجرا؛ عامل‌های اپراتور و NPC همچنان باید API زندهٔ خود را کشف کنند.
 
 ## قرارداد را کشف کنید
 

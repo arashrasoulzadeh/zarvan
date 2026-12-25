@@ -87,5 +87,7 @@ and device validation of optional GPU shadows. See
 
 [CONTRIBUTING.md](CONTRIBUTING.md) covers setup and verification.
 [AGENTS.md](AGENTS.md) and [CLAUDE.md](CLAUDE.md) cover repository working
-conventions. Local `test_game/` content is ignored and is not part of the
+conventions. See [ENGINE_SYSTEMS.md](ENGINE_SYSTEMS.md) for mechanics and
+system ownership, and [agent-index/README.md](agent-index/README.md) for all
+tracked source, tests, documentation and supporting files. Local `test_game/` content is ignored and is not part of the
 distributed engine.

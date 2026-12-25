@@ -25,8 +25,13 @@ Choose the role before choosing an API. A repository coding agent, a game-conten
 | External strategy player | [Tutorial 3](tutorials/03-agent-driven-game.md) | Filtered observations and validated orders |
 | Trusted runtime behavior | [Runtime agent API](concepts/agent-api.md) | `Behavior.decide(WorldView, EntityId)` returns an `Action` |
 
-For a directory-by-directory map of repository documentation, packages, public
-libraries, and major systems, see [FOR_AGENTS.MD on GitHub](https://github.com/arashrasoulzadeh/zarvan/blob/main/FOR_AGENTS.MD).
+Repository coding agents must follow [AGENTS.md](../AGENTS.md). Use
+[FOR_AGENTS.MD](https://github.com/arashrasoulzadeh/zarvan/blob/main/FOR_AGENTS.MD) for task navigation,
+[ENGINE_SYSTEMS.md](https://github.com/arashrasoulzadeh/zarvan/blob/main/ENGINE_SYSTEMS.md) for mechanics, systems, docs and tests, and the
+[complete tracked-file inventory](https://github.com/arashrasoulzadeh/zarvan/blob/main/agent-index/README.md) for exact paths across all packages.
+Keep these references current in the same repository change. This inventory
+measures path coverage, not runtime test success; operator and NPC agents
+must still discover their live API.
 
 ## Discover the contract
 

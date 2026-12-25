@@ -4,14 +4,16 @@ ZARVAN is a Dart 2D game engine with a Flutter application shell. This file is f
 
 ## Start here
 
-Use [FOR_AGENTS.MD](FOR_AGENTS.MD) as the repository-wide map of documentation,
-packages, public libraries, and major source systems. Keep that map current
-whenever repository structure or documentation navigation changes (details at
-the end of the map).
+Read [FOR_AGENTS.MD](FOR_AGENTS.MD) for task-based navigation,
+[ENGINE_SYSTEMS.md](ENGINE_SYSTEMS.md) for mechanics, systems, ownership and
+related tests/docs, and [agent-index/README.md](agent-index/README.md) for the
+complete generated per-package repository inventory. Load only relevant
+shards, then read the current source, public exports, manifests and tests.
 
 | Task | Read first |
 |---|---|
 | Understand the engine and package boundaries | [Architecture](ARCHITECTURE.md), [package map](docs/packages.md) |
+| Find any mechanic, system, source, shader, test, fixture, documentation page, or asset | [Engine systems map](ENGINE_SYSTEMS.md), [100% file inventory](agent-index/README.md) |
 | Modify the engine | [Engineering conventions](CLAUDE.md), [local setup and validation](CONTRIBUTING.md) |
 | Use the public Dart API | [Developer guide](docs/guides/for-developers.md), [API reference](docs/api-reference.md) |
 | Drive a game or author content via tools | [Agent hub](docs/agents.md), [operations](docs/reference/operations.md), [transports](docs/reference/transports.md) |
@@ -30,11 +32,39 @@ the end of the map).
 - When shipping a major user-facing engine update (new public capability, notable behavior/performance change, platform support, compatibility or security change), publish an editorial post alongside its docs: add matching English and Persian Markdown files under `blog/en/` and `blog/fa/`. Minor fixes and documentation-only corrections do not need a post. The site builder uses these files to update the Blog page and homepage cards.
 - Do not commit or push without authorization; report checks actually run and any that could not be completed.
 
+## Mandatory 100% agent-reference coverage
+
+- **No undocumented or undiscoverable engine capability.** Every tracked
+  repository path must be indexed, including all mechanics and systems,
+  internal/public libraries, components, operation/schema contracts, docs
+  (EN and FA), tests, integration/coverage artifacts, benchmarks, tooling,
+  shaders, native runners, assets, generated and bundled files. The generated
+  index is exhaustive by path; it is not proof of passing tests or 100% line
+  coverage.
+- Before changing behavior, locate it in `ENGINE_SYSTEMS.md` and the relevant
+  inventory shard. When adding, removing, renaming or changing a capability,
+  API, system, mechanic, component, operation, schema, package boundary,
+  test suite, or documentation area, review/update the semantic map, task
+  map, owning package README/API docs, references and regression tests in the
+  **same change**. If existing navigation is still accurate, verify it;
+  never rely solely on a generated file list to document behavior.
+- Whenever paths are added, deleted or renamed, stage intended path changes,
+  run `python3 tool/update_agent_index.py`, stage `agent-index/`, and run
+  `python3 tool/update_agent_index.py --check`. Run the check for every change
+  before declaring work complete, even if no paths changed. Do not edit the
+  generated shards by hand. The always-on `agent-inventory` CI workflow fails
+  on any missing, stale or extra entry. Keep ignored/untracked local games and
+  build outputs out of the committed map.
+- All agent entrypoints (Claude, Codex, Gemini, repo docs) obey this rule;
+  `AGENTS.md` is canonical. Existing source and manifests outrank stale prose.
+  Report the index check and actual tests run separately; never claim coverage
+  of unverified runtime behavior. If a check cannot run, report that explicitly.
+
 ## Workflow
 
 1. Read the relevant package README, public exports, implementation and nearby tests. Source and manifests take precedence over stale prose.
 2. Identify affected packages and downstream dependents. Make the smallest change that satisfies the task.
-3. Add a regression or behavior test for code changes. Update docs and generated references in the same change when applicable.
+3. Add a regression or behavior test for code changes. Update the systems map, applicable docs and generated references in the same change; verify the complete agent inventory per the rule above.
 4. Run affected package tests and analysis (see CONTRIBUTING.md); for docs install `tool/site_requirements.txt` and run `python tool/build_site.py --strict --check` plus the documentation tests in CONTRIBUTING.md. Verify examples against actual signatures.
 5. Report changed files, validation results, limitations and any unresolved work.
 

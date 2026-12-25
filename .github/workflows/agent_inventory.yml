@@ -1,0 +1,23 @@
+name: agent-inventory
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  agent-inventory:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Test agent inventory generation and drift detection
+        run: python3 -m unittest discover -s tool -p 'test_update_agent_index.py'
+      - name: Require 100% tracked repository path coverage
+        run: python3 tool/update_agent_index.py --check

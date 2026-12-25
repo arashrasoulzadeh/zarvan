@@ -14,7 +14,7 @@
 
 [Documentation](https://meetarash.ir/zarvan/) · [Getting started](docs/getting-started.md) · [Package map](docs/packages.md) · [فارسی](docs/fa/index.md)
 
-Working on this repository with an AI coding agent? Start with the [agent repository map](FOR_AGENTS.MD) and [contributor guide](AGENTS.md).
+Working on this repository with an AI coding agent? Start with [mandatory agent rules](AGENTS.md), the [task map](FOR_AGENTS.MD), the [engine mechanics and systems map](ENGINE_SYSTEMS.md), and the [complete tracked-file inventory](agent-index/README.md).
 
 ZARVAN keeps game rules in a **pure-Dart simulation** and uses Flutter as the cross-platform shell for app lifecycle, input, audio, and packaging. Rendering and physics are separate engine packages. Fixed-step updates and seeded randomness make worlds reproducible. ECS state is serializable and can be inspected or changed through validated operations shared by the CLI and agent APIs.
 

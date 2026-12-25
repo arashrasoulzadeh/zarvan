@@ -1,6 +1,6 @@
 # For AI agents
 
-Use this guide if you are building an agent that reads, changes or plays a ZARVAN world. If you are modifying the engine repository itself, read [AGENTS.md](../../AGENTS.md) instead.
+Use this guide if you are building an agent that reads, changes or plays a ZARVAN world. If you are modifying the engine repository itself, read [AGENTS.md](../../AGENTS.md) instead. Then use the [engine systems map](https://github.com/arashrasoulzadeh/zarvan/blob/main/ENGINE_SYSTEMS.md) and [complete tracked-file inventory](https://github.com/arashrasoulzadeh/zarvan/blob/main/agent-index/README.md) to locate mechanics, source, docs and tests. Maintaining 100% tracked-path coverage is a repository coding rule, not a runtime API requirement.
 
 ## Choose a role
 

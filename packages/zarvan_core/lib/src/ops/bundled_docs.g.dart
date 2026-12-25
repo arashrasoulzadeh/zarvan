@@ -30,8 +30,13 @@ Choose the role before choosing an API. A repository coding agent, a game-conten
 | External strategy player | [Tutorial 3](tutorials/03-agent-driven-game.md) | Filtered observations and validated orders |
 | Trusted runtime behavior | [Runtime agent API](concepts/agent-api.md) | `Behavior.decide(WorldView, EntityId)` returns an `Action` |
 
-For a directory-by-directory map of repository documentation, packages, public
-libraries, and major systems, see [FOR_AGENTS.MD on GitHub](https://github.com/arashrasoulzadeh/zarvan/blob/main/FOR_AGENTS.MD).
+Repository coding agents must follow [AGENTS.md](../AGENTS.md). Use
+[FOR_AGENTS.MD](https://github.com/arashrasoulzadeh/zarvan/blob/main/FOR_AGENTS.MD) for task navigation,
+[ENGINE_SYSTEMS.md](https://github.com/arashrasoulzadeh/zarvan/blob/main/ENGINE_SYSTEMS.md) for mechanics, systems, docs and tests, and the
+[complete tracked-file inventory](https://github.com/arashrasoulzadeh/zarvan/blob/main/agent-index/README.md) for exact paths across all packages.
+Keep these references current in the same repository change. This inventory
+measures path coverage, not runtime test success; operator and NPC agents
+must still discover their live API.
 
 ## Discover the contract
 
@@ -101,7 +106,7 @@ For a linear workflow, see [For AI agents](guides/for-ai-agents.md).
 
   'guides/for-ai-agents.md': '''# For AI agents
 
-Use this guide if you are building an agent that reads, changes or plays a ZARVAN world. If you are modifying the engine repository itself, read [AGENTS.md](../../AGENTS.md) instead.
+Use this guide if you are building an agent that reads, changes or plays a ZARVAN world. If you are modifying the engine repository itself, read [AGENTS.md](../../AGENTS.md) instead. Then use the [engine systems map](https://github.com/arashrasoulzadeh/zarvan/blob/main/ENGINE_SYSTEMS.md) and [complete tracked-file inventory](https://github.com/arashrasoulzadeh/zarvan/blob/main/agent-index/README.md) to locate mechanics, source, docs and tests. Maintaining 100% tracked-path coverage is a repository coding rule, not a runtime API requirement.
 
 ## Choose a role
 
@@ -6165,8 +6170,20 @@ zarvan build --project-dir path/to/game
 ```
 
 Use `--json` to stream one JSON event per line to stdout for an agent or build
-panel. Interactive terminals show the overall pipeline percentage and active
-step on a single updating status line; redirected output stays plain text.
+panel, or `--json-summary` to emit a single compact summary JSON object at the
+end of the run without `stepLog` noise. Interactive terminals show the overall
+pipeline percentage and active step on a single updating status line (respecting
+`--no-color` and `NO_COLOR`); redirected output stays plain text. After a run,
+human output prints a summary table with durations, cache status, and artifact
+sizes, plus the stderr tail of any failed step.
+
+Additional inspection and maintenance flags:
+
+- `--dry-run --format=mermaid|dot` — export the dependency graph in Mermaid or DOT format (and probe cache status in `text`/`json` modes).
+- `--schema` — print the JSON Schema for `zarvan.build.yaml`.
+- `--explain <stepId>` — inspect a step\'s config, cache probe outcome, and last recorded run state.
+- `--prune-cache [--cache-max-age-days N] [--cache-max-bytes N]` — evict old or excess entries from `.zarvan/cache/build`.
+- `--history [--latest] [--limit N] [--status succeeded|failed|incomplete] [--step ID]` — filter persisted run history.
 
 ```yaml
 version: 1
@@ -6275,6 +6292,8 @@ zarvan build-release --no-android --ios --team-id ABCDE12345 --dry-run
 | `--[no-]split-per-abi` | Smaller per-ABI downloads. |
 | `-f/--flavor`, `-t/--target`, `-d/--project-dir` | Flutter build selection. |
 | `--[no-]dry-run`, `-v/--[no-]verbose` | Print instead of run / more output. |
+| `--json` | Write structured pipeline events as JSON Lines to stdout. |
+| `--[no-]parallel` | Run Android and iOS builds concurrently on macOS after `assets` (default on). |
 
 Flutter has no `--keystore` flag, so Android signing works through `android/key.properties`: the command
 writes it for the build (and deletes it afterwards, since it holds passwords) and **refuses to build
@@ -6307,6 +6326,9 @@ device automatically; use `--device-id` when several are connected. Use
 `--no-pub` to reuse the current package resolution. `--base-href`, `--pwa-strategy`,
 `--target`, `--build-name`, `--build-number`, and repeated `--dart-define`
 options map to Flutter flags. Repeat `--flutter-arg` for additional flags.
+Pass `--json` to emit structured JSON Lines phase events (`phaseStarted`,
+`phaseLog`, `phaseSucceeded`, `phaseFailed`, `buildSucceeded`) and forward
+`--json` to any configured `zarvan.build.yaml` pipeline.
 
 ## idle validate
 

@@ -2,11 +2,20 @@
 
 Use this page to find the authoritative docs, packages, systems, and source areas before changing the repository. It is an index, not a replacement for package READMEs, API docs, manifests, tests, or the engineering rules in [AGENTS.md](AGENTS.md) and [CLAUDE.md](CLAUDE.md). When guidance conflicts, current source, package manifests, and tests take precedence over this index.
 
+**Complete coverage:** for a detailed mechanic/system-to-source/docs/test map, read
+[ENGINE_SYSTEMS.md](ENGINE_SYSTEMS.md). For exact paths (all nine packages,
+public exports, internals, tests, integration suites, benchmarks, all docs,
+assets, CI and tooling), use the [generated agent inventory](agent-index/README.md).
+Both are mandatory to maintain per [AGENTS.md](AGENTS.md#mandatory-100-agent-reference-coverage).
+This task map remains intentionally concise; the generated inventory covers
+100% of tracked repository paths.
+
 ## First stop by task
 
 | Task | Start with |
 |---|---|
 | Understand the engine shape and dependency boundaries | [Architecture](ARCHITECTURE.md), [package guide](docs/packages.md), then the affected `pubspec.yaml` files |
+| Find any mechanic, system, source file, test or doc | [Systems map](ENGINE_SYSTEMS.md), [Complete file inventory](agent-index/README.md) |
 | Change engine code | [AGENTS.md](AGENTS.md), [engineering conventions](CLAUDE.md), [contributing and validation](CONTRIBUTING.md) |
 | Find a public Dart API | [API reference](docs/api-reference.md), then the package README and public `lib/*.dart` exports |
 | Change ECS, simulation, physics, or shared gameplay rules | [Core](packages/zarvan_core/README.md) for shared systems, [Gameplay](packages/zarvan_gameplay/README.md) for genre rules, [ECS concept](docs/concepts/ecs.md), relevant source and tests |
@@ -23,6 +32,8 @@ Use this page to find the authoritative docs, packages, systems, and source area
 ### Top-level engine and project guidance
 
 - [AGENTS.md](AGENTS.md) — mandatory rules and workflow for coding agents.
+- [ENGINE_SYSTEMS.md](ENGINE_SYSTEMS.md) — detailed capability, mechanic, system, source, docs and test navigation for every package.
+- [agent-index/README.md](agent-index/README.md) — generated inventory covering every tracked repository path, grouped by role and directory.
 - [CLAUDE.md](CLAUDE.md) — engineering conventions and implementation lessons.
 - [GEMINI.md](GEMINI.md) — Gemini CLI and Antigravity entrypoint and Gemini-specific reminders.
 - [CONTRIBUTING.md](CONTRIBUTING.md) — setup, validation, and contribution flow.
@@ -41,7 +52,7 @@ Each package's manifest defines its real dependencies. Public imports use the do
 | Package | Source / role | Main reference |
 |---|---|---|
 | `zarvan_core` | `packages/zarvan_core/lib/` — pure-Dart ECS, simulation, content, schemas, storage, assets, operation registry | [README](packages/zarvan_core/README.md), [guide](docs/packages/zarvan_core.md) |
-| `zarvan_physics` | `packages/zarvan_physics/lib/` — reusable 2D collision, movement, navigation, and spatial queries | [README](packages/zarvan_physics/README.md), [guide](docs/packages/zarvan_physics.md) |
+| `zarvan_physics` | `packages/zarvan_physics/lib/` — reusable 2D collision, movement, navigation, joints, Verlet ropes, force fields, rigid bodies, loop/trail geometry, and spatial queries | [README](packages/zarvan_physics/README.md), [guide](docs/packages/zarvan_physics.md) |
 | `zarvan_rendering` | `packages/zarvan_rendering/lib/` — renderer, cameras, render systems, effects, lighting, and shaders | [Rendering concept](docs/concepts/rendering.md) |
 | `zarvan_flutter` | `packages/zarvan_flutter/lib/` — Flutter shell, scene lifecycle, input, audio, persistence, and platform services | [README](packages/zarvan_flutter/README.md), [guide](docs/packages/zarvan_flutter.md) |
 | `zarvan_gameplay` | `packages/zarvan_gameplay/lib/` — feature libraries for platformer, strategy, idle, quiz, match-3, factory puzzles, and achievements | [README](packages/zarvan_gameplay/README.md), [guide](docs/packages/zarvan_gameplay.md) |
@@ -60,7 +71,7 @@ Core public libraries are exported from `packages/zarvan_core/lib/zarvan_core*.d
 |---|---|---|
 | ECS, world, entities, components, systems, deterministic random, replay | `src/ecs/` | [ECS](docs/concepts/ecs.md), [components reference](docs/reference/components.md), [events](docs/reference/events.md) |
 | Shared world and tile data | `src/world/` | [Architecture](docs/concepts/architecture.md), [platformer](docs/concepts/platformer.md) |
-| Physics, movement, collision, pathfinding, raycasting, spatial systems | `packages/zarvan_physics/lib/src/physics/` | [Physics package](docs/packages/zarvan_physics.md), [platformer](docs/concepts/platformer.md) |
+| Physics, movement, collision, pathfinding, raycasting, joints, Verlet ropes, force fields, rigid bodies, loop/trail geometry, spatial systems | `packages/zarvan_physics/lib/src/physics/` | [Physics package](docs/packages/zarvan_physics.md), [platformer](docs/concepts/platformer.md) |
 | Turn-based strategy: turns, orders, combat, fog, navigation, economy | `src/turn/` | [Turn-based strategy](docs/concepts/turn-based-strategy.md), [real-time strategy](docs/concepts/realtime-strategy.md) |
 | AI behaviors and state machines | `src/ai/`, plus `Behavior` and `Action` APIs in `src/ecs/` | [AI](docs/concepts/ai.md), [agent API](docs/concepts/agent-api.md) |
 | Idle and quiz simulation/data rules | `src/idle/`, `src/quiz/` | [Idle games](docs/concepts/idle-games.md), [quiz games](docs/concepts/quiz-games.md) |
@@ -76,7 +87,7 @@ Core public libraries are exported from `packages/zarvan_core/lib/zarvan_core*.d
 | Asset distribution and bundles | `src/distribution/` | [Build-time asset optimisation](docs/concepts/build-time-assets.md) |
 | Headless test and golden helpers | `src/testing/` | [Core README testing section](packages/zarvan_core/README.md#testing) |
 
-This list groups common areas; it is not an exhaustive source inventory. Use `rg --files packages/zarvan_core/lib` to find current files and the public export files to locate supported APIs.
+This table is a quick routing view. [ENGINE_SYSTEMS.md](ENGINE_SYSTEMS.md) expands all packages and mechanics, and [agent-index/README.md](agent-index/README.md) lists every tracked file, including smaller systems and tests. The public export files define supported APIs.
 
 ### Documentation, examples, and design records
 
@@ -96,7 +107,16 @@ This list groups common areas; it is not an exhaustive source inventory. Use `rg
 
 ## Keep this index current
 
-After any change that adds, removes, renames, or reorganizes a package, public library, major system/source area, documentation section, or repository workflow, update this file in the same change. Update the matching README, architecture/package docs, MkDocs navigation, or landing links as needed. Do not update it for routine implementation edits that do not change navigation or repository structure.
+[AGENTS.md](AGENTS.md#mandatory-100-agent-reference-coverage) defines the mandatory coverage rule. Review the capability map for every mechanic/system/API/operation/schema or behavior change; update it and relevant tests/docs when the contract or navigation changes. Any added, removed or renamed tracked path requires regenerating the exact inventory in the same change:
+
+```bash
+# Stage intended path changes first.
+python3 tool/update_agent_index.py
+git add -A agent-index/  # stage only generated inventory changes
+python3 tool/update_agent_index.py --check
+```
+
+The check is required for every change and runs on every main push and pull request. Never manually edit generated shards. The path inventory is not a test coverage report. Maintain matching package READMEs, architecture/package docs, unified site navigation, generated references and Studio bundled docs as applicable.
 
 
 ### Full repository validation

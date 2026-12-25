@@ -12,6 +12,11 @@ enum ShapeKind {
 
   /// A four-point diamond whose width and height are the supplied bounds.
   diamond,
+
+  /// A smooth, seamless quadratic-curve polyline stroked with
+  /// [Shape.strokeWidth] and round caps/joins through [Shape.points]
+  /// (`[dx0, dy0, dx1, dy1, ...]` relative to the entity's `Position`).
+  ribbon,
 }
 
 /// A flat, code-drawn geometric primitive (circle, rounded rectangle, ring)
@@ -45,6 +50,9 @@ class Shape {
   /// Draw order relative to every other renderable -- see `Sprite.zIndex`.
   int zIndex;
 
+  /// Relative vertices `[dx0, dy0, dx1, dy1, ...]` used by [ShapeKind.ribbon].
+  List<double>? points;
+
   Shape({
     this.kind = ShapeKind.circle,
     this.width = 40,
@@ -58,6 +66,7 @@ class Shape {
     this.screenSpace = false,
     this.alpha = 1,
     this.zIndex = 0,
+    this.points,
   });
 
   /// Whether the outline is drawn as dashes rather than a solid line.
@@ -76,6 +85,7 @@ class Shape {
     'screenSpace': screenSpace,
     'alpha': alpha,
     'zIndex': zIndex,
+    if (points != null) 'points': points,
   };
 
   factory Shape.fromJson(Map<String, dynamic> json) => Shape(
@@ -94,5 +104,8 @@ class Shape {
     screenSpace: json['screenSpace'] as bool? ?? false,
     alpha: (json['alpha'] as num?)?.toDouble() ?? 1,
     zIndex: (json['zIndex'] as num?)?.toInt() ?? 0,
+    points: (json['points'] as List<dynamic>?)
+        ?.map((v) => (v as num).toDouble())
+        .toList(),
   );
 }

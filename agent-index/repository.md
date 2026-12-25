@@ -2,7 +2,7 @@
 
 # Repository, tooling, CI and supporting assets
 
-[Inventory home](README.md) · 122 paths · Exact paths relative to repository root.
+[Inventory home](README.md) · 116 paths · Exact paths relative to repository root.
 
 Use the public entrypoints, implementation, docs and corresponding tests together. Presence here is not a claim that a file is public API or that its tests pass.
 
@@ -46,7 +46,7 @@ Use the public entrypoints, implementation, docs and corresponding tests togethe
 - `tool/site_assets/site.css`
 - `tool/site_assets/site.js`
 
-## Repository guidance and configuration (40)
+## Repository guidance and configuration (34)
 
 ### `.`
 
@@ -74,17 +74,11 @@ Use the public entrypoints, implementation, docs and corresponding tests togethe
 - `LICENSE`
 - `Makefile`
 - `README.md`
-- `REMAINING.md`
 - `TODO.md`
-- `be_resolved.md`
 - `bunfig.toml`
-- `clean_packages.md`
-- `engine_mcp.md`
 - `package-lock.json`
 - `package.json`
-- `package_cleanup.md`
 - `pnpm-lock.yaml`
-- `todo_builder.md`
 - `yarn.lock`
 
 ### `.claude`

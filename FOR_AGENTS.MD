@@ -39,7 +39,7 @@ This task map remains intentionally concise; the generated inventory covers
 - [CONTRIBUTING.md](CONTRIBUTING.md) — setup, validation, and contribution flow.
 - [Makefile](Makefile) — build and launch the Studio desktop app from the repository root.
 - [ARCHITECTURE.md](ARCHITECTURE.md) — package responsibilities and runtime flow.
-- [TODO.md](TODO.md), [REMAINING.md](REMAINING.md), [CHANGELOG.md](CHANGELOG.md) — plans and completed work.
+- [TODO.md](TODO.md) — the single active backlog for unfinished/proposed work; [CHANGELOG.md](CHANGELOG.md) — delivered changes. Historical design records and QA/benchmark procedures belong in documentation, not duplicate task lists.
 - [tool/site_nav.yaml](tool/site_nav.yaml) — unified bilingual website navigation manifest (100% EN + FA parity).
 - `blog/en/` and `blog/fa/` — paired editorial posts, separate from technical docs and rendered by `tool/build_site.py` into `/blog/` plus landing-page cards.
 - `tool/` — repository maintenance, validation scripts, the benchmark runner (`tool/run_benchmarks.py`), dependency-free runtime chart/data generator (`tool/gen_runtime_benchmark_charts.py`), FluidSynth + FFmpeg audio synthesizer (`tool/audio_synth.py`), plus the unified AI-native website builder (`tool/build_site.py`, `tool/build_api_docs.py`, `tool/site_assets/`, `tool/install_hooks.sh`).

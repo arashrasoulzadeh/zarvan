@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Consolidate open repository work into the single `TODO.md` backlog. Remove
+  retired planning/audit files and completed checklist entries; retain genuine
+  verification gaps, fix documentation links, and regenerate the Agent inventory.
+
 - Require complete repository-agent navigation: a mechanics and systems map,
   generated per-package inventory of every tracked path (including tests and
   docs), and an always-on CI drift check. Keep Claude, Codex, Gemini, and the
@@ -1061,7 +1065,7 @@ pubspec.yaml.
 - Read operations on the registry (phase 3 of `engine_mcp.md`): `project.*` (open, close, info, tree, search, validate, git_status), `level.*` (list, read, validate, diff, lock_status), `schema.*`, `idle.validate/simulate/format_number`, `release.plan`. The project model, tree, search, git status and release planner moved from `zarvan_studio`/`zarvan_cli` into `zarvan_core` (old paths re-export them).
 - Operation write safety (phase 2 of `engine_mcp.md`): every write goes through a pipeline that validates the changed files, respects advisory locks, builds a diff, previews destructive changes behind an HMAC confirmation token (bound to the call, the files' content and an expiry), writes atomically with rollback and journals the change in `.studio/undo/` (last 100). `undo.list`, `undo.undo` and `undo.redo` operations.
 - Operation registry core (`package:zarvan_core/zarvan_core_ops.dart`, phase 1 of `engine_mcp.md`): typed `Operation`s with a validating, policy-enforcing, write-serializing dispatcher, a uniform result/error envelope with stable error codes, JSON Schema generation, the project path sandbox and the `engine.health/capabilities/operations/operation` operations.
-- `packages/zarvan_api` scaffold (phase 0 of [engine_mcp.md](engine_mcp.md)): package, CI workflow, version/`--version` smoke tests. The operation registry, CLI parity and the MCP/HTTP server follow in later phases.
+- `packages/zarvan_api` scaffold (phase 0 of [original MCP design (historical)](https://github.com/arashrasoulzadeh/zarvan/blob/1b2489c33ea78fbf5c0859a3ff6d639efc4734d0/engine_mcp.md)): package, CI workflow, version/`--version` smoke tests. The operation registry, CLI parity and the MCP/HTTP server follow in later phases.
 - Idle challenges: restricted runs (`noUpgrades`, `noGenerator:<id>`, `incomeMultiplier:<x>`) with a goal and a permanent reward; `Challenge` component, `startChallenge`/`abandonChallenge`/`checkChallenges` (settled by `checkAchievements`), `ChallengeCompletedEvent`, `BuyFailure.challenge`, `"challenges"` in definitions and `ChallengePanel`.
 - Idle golden offers end to end: `"golden"` block in definitions (validated with paths), `GoldenOffer` widget and `IdleController.claimGoldenOffer`; the `idle_game` template includes them.
 - Idle prestige layers: several `PrestigeRule`s with an `id` (`"prestiges": [...]` in definitions), `resetsCurrencies` for ascensions that wipe lower layers, per-layer bonuses (`prestige:<id>`), `performPrestige`/`prestigeGainNow`/`PrestigePanel(ruleId:)`. Behaviour change: after a prestige the run stats now hold the prestige currency just earned (they used to be empty), which is what lets the next layer be based on it.

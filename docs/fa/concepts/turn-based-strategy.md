@@ -338,4 +338,4 @@ aiTeams: {'blue': TacticalAI(navigator: nav, retreatBelow: 0.3, defendWhenIdle: 
 ## موارد هنوز ساخته‌نشده
 
 به دنبال استراتژی هم‌زمان هستید؟ [استراتژی هم‌زمان](realtime-strategy.md) را ببینید.
-ببینید: [نقشهٔ راه](https://github.com/arashrasoulzadeh/zarvan/blob/main/TODO.md#turn-based-strategy).
+ببینید: [نقشهٔ راه](https://github.com/arashrasoulzadeh/zarvan/blob/main/TODO.md).

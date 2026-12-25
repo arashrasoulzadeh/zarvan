@@ -83,8 +83,8 @@ python3 tool/update_agent_index.py --check
 
 Run the final check even for edits with no file-path changes. The dedicated
 [agent-inventory workflow](.github/workflows/agent_inventory.yml) runs for every
-main push and PR without path filters. It verifies 100% tracked-path coverage,
-not execution/line coverage. Do not edit generated shards by hand or include
+main push and PR without path filters. It verifies 100% tracked-path coverage, canonical guide links, and a single
+open-only `TODO.md` backlog, not execution/line coverage. Do not edit generated shards by hand or include
 ignored local games/build outputs. See [AGENTS.md](AGENTS.md) for the rule.
 
 ### Full validation and coverage
@@ -178,7 +178,9 @@ is not supplied by a fresh clone. Keep local sample games out of commits.
 
 Keep changes focused, document public API changes in the relevant package
 README, and update [CHANGELOG.md](CHANGELOG.md) for completed work.
-Use [TODO.md](TODO.md) for remaining tasks and
-[TODO.md](TODO.md)'s "Parked decisions" for parked rendering discussions.
+Use [TODO.md](TODO.md) as the sole active backlog; remove an item after its
+required acceptance checks pass and record delivered work in CHANGELOG.md.
+Keep design records, benchmark evidence and reusable QA instructions in the
+appropriate docs, not parallel worklists.
 Describe the problem, resulting behavior, and checks performed in a pull
 request. Explain why a fix works and identify any unverified device behavior.

@@ -199,4 +199,4 @@ class PrintSummaryHandler implements PipelineStepHandler {
 
 - [`zarvan_tools`](../packages/zarvan_tools.md) و [مرجع CLI (`build`)](../reference/cli.md#build) — اجرای `zarvan build --json` و `zarvan build-release`
 - [`zarvan_core/assets.dart`](../core/assets.md) و [بسته‌های دارایی زروان](../concepts/zarvan-assets.md) — پیکربندی گام‌های `zarvan.assets.*`
-- [README بسته](../../../packages/zarvan_tools/README.md) و [نقشهٔ راه خط‌لولهٔ بیلد](../../../todo_builder.md)
+- [README بسته](../../../packages/zarvan_tools/README.md) و [کارهای باقی‌ماندهٔ خط‌لولهٔ بیلد](../../../TODO.md#build-pipeline-and-remote-execution)

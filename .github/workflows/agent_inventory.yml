@@ -19,5 +19,5 @@ jobs:
           python-version: "3.12"
       - name: Test agent inventory generation and drift detection
         run: python3 -m unittest discover -s tool -p 'test_update_agent_index.py'
-      - name: Require 100% tracked repository path coverage
+      - name: Require complete inventory and a single open-only backlog
         run: python3 tool/update_agent_index.py --check

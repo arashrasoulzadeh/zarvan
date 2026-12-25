@@ -2,7 +2,7 @@
 
 # zarvan_studio
 
-[Inventory home](README.md) · 447 paths · Exact paths relative to repository root.
+[Inventory home](README.md) · 446 paths · Exact paths relative to repository root.
 
 Use the public entrypoints, implementation, docs and corresponding tests together. Presence here is not a claim that a file is public API or that its tests pass.
 
@@ -312,7 +312,7 @@ Use the public entrypoints, implementation, docs and corresponding tests togethe
 - `packages/zarvan_studio/pubspec.yaml`
 - `packages/zarvan_studio/pubspec_overrides.yaml`
 
-## Bundled Studio documentation (179)
+## Bundled Studio documentation (178)
 
 ### `packages/zarvan_studio/assets/studio_docs`
 
@@ -320,7 +320,6 @@ Use the public entrypoints, implementation, docs and corresponding tests togethe
 - `packages/zarvan_studio/assets/studio_docs/CHANGELOG.md`
 - `packages/zarvan_studio/assets/studio_docs/CONTRIBUTING.md`
 - `packages/zarvan_studio/assets/studio_docs/README.md`
-- `packages/zarvan_studio/assets/studio_docs/TODO.md`
 - `packages/zarvan_studio/assets/studio_docs/index.json`
 
 ### `packages/zarvan_studio/assets/studio_docs/docs`

@@ -5,7 +5,7 @@ description: "Reproducible P0 benchmark baseline for ZARVAN across ECS, physics,
 
 # ZARVAN P0 Performance Baseline & Optimization Roadmap
 
-This report establishes ZARVAN's reproducible P0 performance baseline and prioritizes P1/P2 architectural improvements using measured data rather than assumptions.
+This report establishes ZARVAN's reproducible P0 performance baseline and prioritizes P1/P2 architectural improvements using measured data rather than assumptions. It is a historical benchmark/design record; the single live list of unfinished work is [TODO.md](../TODO.md), not the historical recommendations below.
 
 - **Machine-readable datasets**:
   - **P0 (Before)**: [`p0_baseline_aot.json`](data/p0_baseline_aot.json), [`p0_baseline_aot.csv`](data/p0_baseline_aot.csv), [`p0_baseline_jit.json`](data/p0_baseline_jit.json), [`p0_baseline_android_sm_s731b.json`](data/p0_baseline_android_sm_s731b.json)

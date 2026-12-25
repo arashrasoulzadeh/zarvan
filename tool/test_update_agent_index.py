@@ -97,6 +97,35 @@ class AgentIndexTest(unittest.TestCase):
             self.assertEqual(run(), 1)
             self.assertEqual((root / INDEX / "manual.md").read_text(), "Do not delete me")
 
+    def test_single_backlog_rejects_completed_and_duplicate_lists(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            def git(*args):
+                subprocess.run(["git", *args], cwd=root, check=True, capture_output=True)
+            def run(check=False):
+                with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+                    return update(root, check=check)
+
+            git("init", "-q")
+            for guide in GUIDES:
+                (root / guide).write_text("# Guide", encoding="utf-8")
+            (root / "TODO.md").write_text("- [ ] Open item\n", encoding="utf-8")
+            git("add", ".")
+            self.assertEqual(run(), 0)
+            git("add", INDEX)
+            self.assertEqual(run(check=True), 0)
+
+            (root / "TODO.md").write_text("- [x] Already shipped\n", encoding="utf-8")
+            self.assertEqual(run(check=True), 1)
+            (root / "TODO.md").write_text("- [ ] Open item\n", encoding="utf-8")
+            duplicate = root / "packages" / "example" / "TODO.md"
+            duplicate.parent.mkdir(parents=True)
+            duplicate.write_text("- [ ] Other task\n", encoding="utf-8")
+            git("add", "packages")
+            self.assertEqual(run(), 0)
+            git("add", INDEX)
+            self.assertEqual(run(check=True), 1)
+
 
 if __name__ == "__main__":
     unittest.main()

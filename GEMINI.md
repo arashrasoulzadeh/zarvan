@@ -16,6 +16,8 @@ Read these before making changes (when prose conflicts with code, current `pubsp
 
 ## Gemini-specific notes
 
+- **Single backlog:** [TODO.md](TODO.md) is the only active task list. Remove completed items after acceptance; record shipped work in CHANGELOG.md and do not create competing backlog files.
+
 - **Git and attribution:** Do not copy the `Co-Authored-By: Claude ...` trailer from `CLAUDE.md`. Do not commit or push without explicit user authorization. Preserve unrelated local edits in the working tree.
 - **Mandatory 100% agent-reference coverage:** follow [AGENTS.md](AGENTS.md#mandatory-100-agent-reference-coverage). Before editing use the systems map and relevant inventory shard. Review/update semantic navigation, docs and tests for changed capabilities; stage path changes, regenerate with `python3 tool/update_agent_index.py`, stage `agent-index/`, and always run `python3 tool/update_agent_index.py --check`. This does not substitute for actual test coverage.
 - **Keep docs and generated files in sync** (matching the reminders configured for other agents):

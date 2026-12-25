@@ -148,17 +148,19 @@ made explicitly (see the "Remove root sample app" commit).
   yet (see "Don't add features... beyond what the task requires"
   elsewhere in this file's spirit). When refactoring existing code
   toward this bar, keep the change behavior-preserving, keep 100% test
-  coverage passing (see Validation in TODO.md), and re-run the
+  coverage passing (see [CONTRIBUTING.md](CONTRIBUTING.md#full-validation-and-coverage)), and re-run the
   benchmark suite for anything on a hot path (`packages/zarvan_core/benchmark/`,
   `packages/zarvan_gameplay/benchmark/`) to confirm a "cleaner"
   version didn't regress performance.
 
 ## TODO.md
 
-Tracks remaining engine work, checked off as items land. Check it
-before starting new work — it's the source of truth for "what's left,"
-kept current as items are completed. Add newly discovered work to it
-rather than letting it go untracked.
+The sole active backlog for all unfinished engine, tooling, Studio,
+validation, and explicitly tracked consumer work. Check it before starting
+new work. Add newly discovered tasks there; remove completed items once
+acceptance checks pass, and record shipped work in CHANGELOG.md. Do not
+create separate remaining-work, cleanup, audit or roadmap task lists, or
+start implementing the backlog without authorization.
 
 ## If you're extending the ECS
 

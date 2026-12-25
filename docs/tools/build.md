@@ -386,4 +386,4 @@ In human output mode, `zarvan build` prints an end-of-run summary table with ste
 
 - [`zarvan_tools`](../packages/zarvan_tools.md) and [CLI reference (`build`)](../reference/cli.md#build) — running `zarvan build --json` and `zarvan build-release`
 - [`zarvan_core/assets.dart`](../core/assets.md) and [ZARVAN asset packs](../concepts/zarvan-assets.md) — configuring `zarvan.assets.*` steps
-- [Package README](../../packages/zarvan_tools/README.md) and [build-pipeline roadmap](../../todo_builder.md)
+- [Package README](../../packages/zarvan_tools/README.md) and [active build-pipeline backlog](../../TODO.md#build-pipeline-and-remote-execution)

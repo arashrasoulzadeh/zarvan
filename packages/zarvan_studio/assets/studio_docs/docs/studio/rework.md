@@ -3,7 +3,7 @@
 This document sets the interaction model for the Studio rework. The intent is
 to make project work, level editing, and engine preview feel like one coherent
 tool while keeping the engine's data and behavior as the source of truth. It is
-the design brief for the ordered Studio work in [TODO.md](../../TODO.md).
+the design brief for the ordered Studio work in [TODO.md](https://github.com/arashrasoulzadeh/zarvan/blob/main/TODO.md).
 
 ## Audit of the current experience
 

@@ -112,7 +112,7 @@ Start with the [agent hub](docs/agents.md), then see the [MCP/API guide](docs/tu
 
 This repository contains the engine packages and tools, not a standalone consumer game. Use `zarvan create` for a runnable app; see [CONTRIBUTING.md](CONTRIBUTING.md) to work on the engine.
 
-All packages are currently **0.1.0, pre-1.0**. Public APIs may change before the first stable release. See [CHANGELOG.md](CHANGELOG.md) for shipped work and [TODO.md](TODO.md) for current plans.
+All packages are currently **0.1.0, pre-1.0**. Public APIs may change before the first stable release. See [CHANGELOG.md](CHANGELOG.md) for shipped work and [TODO.md](https://github.com/arashrasoulzadeh/zarvan/blob/main/TODO.md) for current plans.
 
 ## License
 

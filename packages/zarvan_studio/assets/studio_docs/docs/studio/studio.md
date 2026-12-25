@@ -21,7 +21,7 @@ ZARVAN Studio is the desktop application for editing game content (`macOS`, `Win
 | Build &amp; package desktop binaries | [Desktop apps &amp; ZARVAN Studio](../desktop-apps.md) |
 | Review UX rework model | [Studio UX rework](rework.md) |
 | Understand implementation decisions | [Technical design and delivered phases](design.md) |
-| Find unfinished tasks | [Repository TODO](../../TODO.md) |
+| Find unfinished tasks | [Repository TODO](https://github.com/arashrasoulzadeh/zarvan/blob/main/TODO.md) |
 | Automate an edit | [Agent operator tutorial](../tutorials/06-agent-api.md) |
 | Verify current implementation | [Studio package](../packages/zarvan_studio.md) |
 
@@ -59,7 +59,7 @@ flutter test test/studio_plugins_test.dart
 ```
 
 !!! note "Historical design vs shipped API"
-    The [technical design](design.md) records historical proposals as well as shipped work. Use the [user guide](user-guide.md) and source for current behavior, and the [repository TODO](../../TODO.md) for the live backlog. Do not treat unchecked design proposals as implemented APIs.
+    The [technical design](design.md) records historical proposals as well as shipped work. Use the [user guide](user-guide.md) and source for current behavior, and the [repository TODO](https://github.com/arashrasoulzadeh/zarvan/blob/main/TODO.md) for the live backlog. Do not treat unchecked design proposals as implemented APIs.
 
 ## Next steps
 

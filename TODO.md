@@ -1,144 +1,150 @@
-# TODO
+# TODO — ZARVAN
 
-Open and proposed work only. Completed work belongs in [CHANGELOG.md](CHANGELOG.md).
-For Studio, the detailed manual test cases remain in the [level editor QA
-checklist](docs/studio/qa-level-editor.md); this file tracks the unfinished
-Studio work at a project level.
+This is the single active backlog for unfinished and proposed work. Remove an
+item once its implementation **and required acceptance checks** are complete;
+record shipped changes in [CHANGELOG.md](CHANGELOG.md). Do not recreate
+separate TODO, remaining-work, cleanup, or issue-audit lists. Historical
+design decisions, benchmark evidence and reusable QA procedures remain in
+their respective documentation; the outstanding actions are tracked here.
 
-## Engine
+Do not implement an item, alter public dependencies, publish a release or
+start work on a consumer game without the owner's authorization. Use
+[ENGINE_SYSTEMS.md](ENGINE_SYSTEMS.md) and the [complete agent inventory](agent-index/README.md)
+to find the relevant source, tests and docs. Keep the 100% agent-reference
+and executable-line coverage rules in [AGENTS.md](AGENTS.md) and
+[CONTRIBUTING.md](CONTRIBUTING.md).
 
-### Core and runtime
+## Engine performance and rendering
 
-- [x] Add the local `.zarvanasset` container, shared/per-scene pack builder,
-  runtime loading with loose-asset fallback, remote range downloads with
-  content-addressed caching, and dry-run manifest proposal. See the [build pipeline roadmap](todo_builder.md).
-- [ ] Add asynchronous, level-scoped asset streaming with progress, cancellation,
-  and explicit release of unused assets.
-- [ ] Add a Web Worker implementation for CPU-heavy asset work; native Flutter
-  targets already use the platform worker abstraction with Dart isolates.
-- [ ] Add runtime input action contexts so a game can switch bindings for
-  gameplay, menus, dialogue, and other modes. Keyboard and gamepad remapping
-  and persistence are already available.
+- [ ] Profile remaining large-level zone scans in `TeleporterSystem` and
+  `ConveyorZoneSystem`; introduce spatial filtering or additional
+  allocation/lookup improvements only where the data supports them. Preserve
+  deterministic visitation and behavior; compare representative workloads
+  against the [P0/P1/P2 benchmark report](docs/performance-baseline.md).
+- [ ] Evaluate the direct `ImageFilter.shader` route for Impeller post-FX
+  without frame snapshots; measure Android/iOS device frame times and keep
+  the existing compatibility path where required. See
+  [post-processing limitations](docs/concepts/post-processing.md).
+- [ ] Verify remaining real-device GPU/shadow/post-FX behavior, fallback
+  correctness and rendering performance on supported platforms, including
+  Android and iOS. Use device/profile evidence rather than desktop-only
+  measurements.
 
-### Performance roadmap (from P0 baseline)
+## Idle polish
 
-See [P0/P1 Performance Baseline & Optimization Roadmap](docs/performance-baseline.md)
-and the machine-readable baselines under `docs/data/p0_baseline_*.json` and
-`docs/data/p1_baseline_*.json`.
+- [ ] Run idle gameplay performance and lifecycle checks on actual devices;
+  exercise offline progression, return/resume and cloud-save conflict/
+  recovery flows end-to-end.
+- [ ] Complete or verify a real cloud-save walkthrough and device localization/
+  RTL review for the existing idle menus, research and progression screens;
+  fix only demonstrated gaps.
 
-- [x] **P1-1 (Critical)**: Fix `CollisionSystem` mixed-radius cell-size blowup
-  (two-tier broad-phase: 42.43 ms → 1.64 ms AOT / 44.46 ms → 1.87 ms Android SM-S731B).
-- [x] **P1-2 (Critical)**: Replace `PathfindingJob`'s $O(V^2)$ linear frontier
-  scan with a deterministic binary min-heap + typed arrays (31.10 ms → 1.64 ms AOT / 29.02 ms → 1.68 ms Android).
-- [x] **P1-3 (High)**: Make `ArchetypeManager` truly lazy and skip empty stores
-  in `World.destroy` / `serializeEntity` (24.37 ms → 3.51 ms AOT / 30.24 ms → 3.70 ms Android at 10k).
-- [x] **P1-4 (High)**: Replace `WorldSnapshot` double `jsonDecode(jsonEncode)`
-  round-trips and key-sorted stringification with direct structural deep copy
-  and equality (28.76 ms → 4.30 ms AOT / 27.46 ms → 3.83 ms Android restore at 5k).
-- [x] **P1-5 (High)**: Reuse collected lights across `paint()` and `_drawLighting()`
-  in `EngineView` (-43% mobile UI shadow cost), dispose `_combinedTextureCache` and
-  `Picture`, and resolve Windows multi-return shader warnings in `orb.frag`,
-  `normal_mapping.frag`, `normal_mapping_combined.frag`, and `post_fx.frag`.
-- [x] **P1-6 (High)**: Back `WorldView` queries with direct zero-`sync*` iterators
-  (0.363 ms → 0.009 ms AOT at 10k, 40.3× faster).
-- [x] **P2 (safe batch)**: Optimized `SpatialHash` active-bucket iteration &
-  constant neighbor offsets, deferred `raycastEntities` `sqrt`/allocation,
-  switched `JobSystem` to a persistent `ReceivePort`, pooled `_SpriteBatch`
-  typed buffers (`_SpriteBatchPool`), and migrated particle dots to `drawRawAtlas`.
-- [ ] **P2 (remaining)**: Add dirty-entity delta JSON export (`toDeltaJson`) and
-  typed-data `CollisionBroadphaseJob` via `TransferableTypedData`.
+## Build pipeline and remote execution
+
+- [ ] Implement a server-side `PipelineRunner` executor and build panel able
+  to run the same versioned graph, stream typed events/logs/progress,
+  cancel work and report terminal results.
+- [ ] Expose authenticated remote run history and retained artifact downloads,
+  with isolated build workspaces, authorization, integrity verification and
+  retention limits. Reuse the local history/artifact contracts; do not expose
+  arbitrary filesystem paths or treat artifact references as access tokens.
+- [ ] Add further reusable built-in validation, release or packaging step
+  types when concrete pipelines require them; keep the versioned registry,
+  deterministic cache semantics and existing CLI behavior.
+  See [build pipeline documentation](docs/tools/build.md).
 
 ## Studio
 
-### UX, usability, and engine fit
+### Usability and desktop acceptance
 
-Rework is the first Studio task. Start by revisiting the full workflow and
-information architecture; use that work to refine the follow-up items below.
+- [ ] Run a first-user usability session: create a project, build a level
+  containing a tilemap, ten entities and a trigger, and play-test it in
+  under ten minutes. Record friction and address verified issues.
+- [ ] Run the complete [manual level-editor QA procedure](docs/studio/qa-level-editor.md)
+  on macOS, including separate play-test window lifecycle and packaged
+  Create Project wizard / bundled CLI setup.
+- [ ] Run the same manual procedure on Windows, including packaged installer,
+  project creation, native file dialogs and play-test.
+- [ ] Run the same manual procedure on Linux, including packaged installer,
+  project creation, native file dialogs and play-test.
+- [ ] Configure the Studio release server and publish a signed update
+  manifest after authorization; verify installation, signing, download,
+  integrity checks and update behavior on each desktop target. Keep updates
+  disabled unless configured.
 
-1. [x] **Rework Studio's UI/UX and usability first.** Completed across Home,
-   Explorer, Level Editor, Graph Editor, Clip Editor, Code Editor, Asset Viewer,
-   Database Editor, Documentation, Settings, Engine Workspace, and Ads pages
-   (see [Studio UX rework](docs/studio/rework.md) and [CHANGELOG.md](CHANGELOG.md)).
-   Engine Workspace now deduplicates dependency chips and widget keys, includes
-   `Factory puzzle`, localizes Physics/Rendering/Factory Puzzle descriptions and
-   manifest errors, and links synced bundled docs (`assets/studio_docs/`).
-   RTL collapse/expand arrows, LTR JSON/code surfaces, and language-aware
-   documentation directionality are aligned across all editors.
-2. [x] **Make the project-creation wizard work reliably in desktop installs.**
-   Desktop release scripts bundle the self-contained ZARVAN CLI and starter
-   templates; the wizard discovers bundled, configured, and PATH CLIs, re-reads
-   `StudioToolPaths` on every attempt so in-dialog Settings updates take effect
-   immediately, shows upfront CLI + Flutter SDK preflight status with guided
-   setup actions, and supports cancellable generation with localized errors.
-   Cross-OS packaged installer checks remain tracked under Platform QA below.
-3. [x] **Unify navigation across levels, graphs, animation clips, assets, and code.**
-   Open documents stay mounted in tabs with active/dirty/conflict state across
-   tabs, Open Documents menu, file tree, and Explorer headers (including level
-   disk conflicts). In-place line jumps preserve dirty buffers for all open text
-   files, atlas tabs confirm before leaving dirty package pages, `Cmd/Ctrl+W`
-   guards Engine Workspace, RTL Explorer dragging is aligned, project search
-   re-runs non-empty queries on reopen, and project switches reset tab state.
-4. [x] **Rework the level canvas workflow.**
-   Includes pan/zoom/fit, compact tool bar with active Tile ID picker for Paint
-   Tile and Fill, Scene hierarchy groups with visibility/lock, zoom-scaled
-   sprite resize handles and marker pick radii, min-scale center stability,
-   synchronized Undo/Redo selection transitions, grid-snapped drag previews,
-   key-repeat arrow nudges, clean Escape/cancel reversion (including legend
-   tile-map flatten), and hidden-layer edit guards.
-5. [x] **Finish the schema-driven inspector experience.**
-   Covers typed scalar/list/object/discriminator editors, working optional-field
-   Set/Clear controls, dynamic-map schema initialization, finite-number
-   validation (`NaN`/`Infinity` rejection), sibling-merged multi-field
-   validation, entity-keyed draft state, `StudioPlugins` per-field schema
-   overrides for custom payloads, and all built-in component schemas including
-   the 10 Factory Puzzle components in `zarvan_core/schemas.dart`.
-6. [x] **Make the editor preview reliably match runtime rendering and setup.**
-   Uses `EngineView`, runtime painter, loaded `AtlasCatalog` + `GameConfig`
-   packed atlases, profiler, and `GameConfig` stepping/lighting/background
-   settings. Registers core, physics, idle, Flutter, platformer, wave-combat,
-   and factory-puzzle components in `PreviewWorld.of`, supports opting out of
-   default platformer systems via `PreviewRuntimeSettings.installDefaultPlatformerSystems`,
-   and releases `InputController` actions on focus/background loss.
-7. [x] **Define and document the supported path for engine and game extensions.**
-   `zarvan_studio.dart` exports `ZarvanStudioApp` and the `StudioPlugin` API
-   (schemas, per-field overrides, custom field editors with `projectRoot` and
-   `atlasRegions`, graph node kinds, project pages, and staged Preview hooks)
-   with eager `fieldSchemas` validation at registration time and the built-in
-   Ads setup page.
-8. [x] **Unify validation, build, and play-test feedback into actionable diagnostics.**
-   Project Problems, `ValidationPanel`, terminal output, and play-test logs
-   route directly to the affected file, line, entity, component, and nested
-   field (including extended sprite/atlas asset references). Diagnostics strip
-   `flutter:`/`I/flutter` prefixes, parse Dart/Flutter/Xcode/clang/ld/CocoaPods/
-   Pub/CMake/Gradle/Kotlin(`.kt`/`.kts`)/Java/MSVC/.NET failures, cache parsed
-   output and `package_config.json`, and deduplicate pipeline step errors.
-9. [x] **Make save, autosave recovery, external file changes, edit conflicts, and play-test lifecycle states consistent.**
-   Pre-write disk-stamp checks guard code, graph, clip, level, and database
-   saves; atomic temporary-file writes are shared across editors and play-test
-   snapshots; explicit Discard and Reload actions clear recovery drafts instead
-   of resurrecting them on dispose; unreadable/malformed code and graph files
-   report localized errors instead of crashing; nested graphs resolve recovery
-   and exports under `projectRoot`; `DatabaseEditorScreen` offers Reload and
-   Overwrite conflict recovery banners; and `PlayTest` exposes full lifecycle
-   phases with `dispose()`.
-10. [ ] Verify the redesign with a new-user usability run: create a project,
-    build a level with a tilemap, ten entities, and a trigger, then play-test it
-    in under ten minutes (Studio design §1.6). Record findings and update this
-    checklist from the results.
+## Repository validation and technical debt
 
-### Platform QA and releases
+The validation infrastructure is already present. The [historical audit evidence](https://github.com/arashrasoulzadeh/zarvan/blob/1b2489c33ea78fbf5c0859a3ff6d639efc4734d0/be_resolved.md) is retained in Git history, not as a second backlog. The following items track
+outstanding evidence, coverage gaps and follow-up review, not work to recreate
+the existing workflows. See the [full validation workflow](.github/workflows/full_validation.yml),
+[coverage tool](tool/coverage.sh) and [contributor validation guide](CONTRIBUTING.md#full-validation-and-coverage).
 
-- [ ] Run the complete manual QA checklist on macOS, including launching a
-  play-test in its separate game window and confirming it returns to Studio.
-- [ ] Run the complete manual QA checklist on Windows and record the result.
-- [ ] Run the complete manual QA checklist on Linux and record the result.
-- [ ] Set up the release server and publish a signed update manifest so Studio's
-  already-implemented update client can receive real releases. Updates currently
-  have no official server and remain off unless configured.
+- [ ] **TST-001 / TST-006 — Complete full-matrix validation and coverage.**
+  Run all nine packages at one revision with minimum-supported and pinned
+  current SDKs; record exact SDKs, analyzer/format/test results and per-package
+  coverage artifacts. Resolve uncovered lines and platform/SDK failures
+  without lowering the existing 100% line target, suppressing analyzer infos,
+  silently raising manifest minimums or ignoring missing production sources.
+- [ ] **TST-002 — Verify coverage provenance and executable-line completeness.**
+  Retain raw VM versus LCOV checks, source hashes and malformed/truncated/
+  stale report regressions; establish independent instrumentable-line
+  evidence for Flutter and separate evidence for browser/native-only code.
+  Do not equate sealed collector records with every executable line.
+- [ ] **TST-004 — Finish integration verification.** Run each checked-in
+  Flutter, Gameplay, Rendering and Tools integration suite on an appropriate
+  supported host/device/browser; preserve machine-readable reports, exact
+  paths and real outcomes, including any platform-specific failures.
+- [ ] **TST-005 — Finish external-consumer validation.** Generate each of the
+  four templates outside the monorepo without local overrides; verify
+  published Git lockfile refs, analyze/test/build, actual upgrade behavior
+  and WebP/asset transformation end-to-end.
+- [ ] **TST-008 — Audit conditional, skipped and flaky tests.** Collect complete
+  machine-readable reports for all packages and platforms. Map every skip,
+  restriction, retry, quarantine and unexplained result to its test, reason
+  and replacement coverage; resolve or explicitly justify it.
+- [ ] **TST-009 — Audit scripts and native tooling.** Map each command, input,
+  output, side effect, cleanup and error path to a test. Confirm Python,
+  JavaScript/browser, Bash/ShellCheck, Dart and native packaging checks in
+  isolated fixtures and real installer runs as appropriate.
+- [ ] **TST-010 — Complete the source/behavior audit.** Inspect every package's
+  public contracts, implementation, tests, benchmarks, Showcase and platform
+  code for untested behavior, errors, determinism, lifecycle, persistence and
+  concurrency. Run representative benchmarks and investigate branch/mutation
+  coverage and device-only behavior; record concrete findings and reproducing
+  regressions rather than claiming success from the file inventory.
+- [ ] Verify analytics durable-store ordering, crash/restart recovery, and
+  server event-ID deduplication / retry semantics with actual failure cases.
+- [ ] Audit dependency usage and public/API ownership using real call sites:
+  Core authoring versus runtime operations, generic Flutter helpers, and
+  idle wave-combat versus general platformer logic. Verify direct dependencies,
+  acyclic ownership, consumer imports, external template compatibility and
+  docs/test registration. Preserve the current nine-package structure; only
+  consider further extraction when an independent consumer and actual
+  boundary defect justify it and the owner authorizes it.
 
-## Tracking notes
+## Engine publication (requires authorization)
 
-- Review this file when a feature ships; remove its completed item and record
-  the delivered change in `CHANGELOG.md`.
-- Keep detailed manual steps in `docs/studio/qa-level-editor.md`; link them here
-  instead of duplicating the checklist.
+- [ ] Prepare and verify pub.dev release readiness for all nine packages:
+  validate metadata, dry-run publication in dependency order, plan consistent
+  version dependencies and self-referencing Git ref migration, and validate
+  generated external consumers. Do not remove `publish_to: none`, publish,
+  tag or push a release until explicitly authorized. Follow the
+  [engine release checklist](docs/engine-releasing.md).
+
+## Shaer consumer-game QA (separate project)
+
+These issues belong to the Shaer game, not automatically to the ZARVAN engine.
+Verify against that consumer project and its target devices before touching
+engine code. Their completion is not established by this repository.
+
+- [ ] Visually review the Endless and Race game screens, lives, and the
+  continue-with-ad offer.
+- [ ] Investigate the 120 Hz device running at 115–120 fps despite
+  `maxFps: 60`; confirm battery-friendly 60 fps behavior on-device.
+- [ ] Fix long four-line poems overlapping the lower-left blossom when
+  reproduced.
+- [ ] Re-measure first-open and back-navigation lag in the poet dialog.
+- [ ] Verify the armed-hint gold glow and author-label guard on-device.
+- [ ] Review accessibility: larger poem-text option and contrast of
+  cream-on-lapis labels.
+- [ ] Check Persian digits and RTL layout on every screen.

@@ -80,10 +80,9 @@ The full site is published at <https://meetarash.ir/zarvan/> (source in `docs/`;
 ## Status and further reading
 
 All package manifests currently declare version `0.1.0`. Follow
-[TODO.md](TODO.md) for remaining work, especially rendering performance
-and device validation of optional GPU shadows. See
-[TODO.md](TODO.md) ("Parked decisions") for rendering design discussions and
-[CHANGELOG.md](CHANGELOG.md) for completed changes.
+[TODO.md](TODO.md) as the single active backlog, including remaining
+performance and device validation. See [the benchmark report](docs/performance-baseline.md)
+for historical performance evidence and [CHANGELOG.md](CHANGELOG.md) for completed changes.
 
 [CONTRIBUTING.md](CONTRIBUTING.md) covers setup and verification.
 [AGENTS.md](AGENTS.md) and [CLAUDE.md](CLAUDE.md) cover repository working

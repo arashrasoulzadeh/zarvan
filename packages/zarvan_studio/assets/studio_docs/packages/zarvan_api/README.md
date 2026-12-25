@@ -1,7 +1,7 @@
 # zarvan_tools
 
 An MCP server and an HTTP / JSON-RPC API for the engine. Every operation (every studio command, engine function and project
-function) is declared once in a registry in `zarvan_core`. Operations are available via CLI, MCP, REST and JSON-RPC. The three Flutter-dependent operations are delegated by the API to the configured `zarvan` CLI child process. The full specification is [engine_mcp.md](../../engine_mcp.md).
+function) is declared once in a registry in `zarvan_core`. Operations are available via CLI, MCP, REST and JSON-RPC. The three Flutter-dependent operations are delegated by the API to the configured `zarvan` CLI child process. The full specification is [original MCP design (historical)](https://github.com/arashrasoulzadeh/zarvan/blob/1b2489c33ea78fbf5c0859a3ff6d639efc4734d0/engine_mcp.md).
 
 ## Run it
 

@@ -60,6 +60,8 @@ zero-allocation typed-array helpers for dynamic simulations:
 - `RigidBody2D` and `RigidBodyWorld2D`: linear/angular velocity, restitution,
   tangential friction spin transfer, horizontal wall rebounds, and
   `applyRadialExplosion`.
+- `segmentIntersection2D` and `pointInClosedTrail2D`: zero-allocation 2D loop
+  and trail intersection utilities for lasso, tether, and selection mechanics.
 
 ```dart
 final vortex = VortexForce(centerX: 200, centerY: 160, radius: 120);

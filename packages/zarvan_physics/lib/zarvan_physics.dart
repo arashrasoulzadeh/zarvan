@@ -7,6 +7,7 @@ library;
 
 export 'src/physics/collision_system.dart';
 export 'src/physics/collision_job.dart';
+export 'src/physics/geometry_2d.dart';
 export 'src/physics/joint.dart';
 export 'src/physics/rigid_body_2d.dart';
 export 'src/physics/verlet_rope.dart';

@@ -16,6 +16,7 @@ formats. Register the shared components with
 `registerCoreComponents`; install physics systems explicitly with
 `installPhysicsSystems`.
 
-For dynamic tether/ribbon and impulse-based circular rigid-body simulations,
-use `VerletRope`, `PhysicsForce` (`GravityForce`, `FluidDragForce`,
-`WindForce`, `VortexForce`), `RigidBody2D`, and `RigidBodyWorld2D`.
+For dynamic tether/ribbon, loop geometry, and impulse-based circular
+rigid-body simulations, use `VerletRope`, `PhysicsForce` (`GravityForce`,
+`FluidDragForce`, `WindForce`, `VortexForce`), `segmentIntersection2D`,
+`pointInClosedTrail2D`, `RigidBody2D`, and `RigidBodyWorld2D`.

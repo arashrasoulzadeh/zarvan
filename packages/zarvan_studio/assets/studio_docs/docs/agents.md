@@ -4,7 +4,7 @@ description: Entry points, permission boundaries and verified control loops for 
 ---
 
 <div class="zv-hero-panel" markdown>
-<p class="zv-kicker">AGENT-NATIVE INFRASTRUCTURE · 115+ OPERATIONS · 17 GROUPS</p>
+<p class="zv-kicker">AGENT-NATIVE INFRASTRUCTURE · 123 OPERATIONS · 19 GROUPS</p>
 
 # Agent hub
 
@@ -44,6 +44,22 @@ zarvan engine operation level.list --json
 ```
 
 See [operations](reference/operations.md), [components](reference/components.md), [events](reference/events.md), and [transports](reference/transports.md). Published discovery resources: [llms.txt](https://meetarash.ir/zarvan/llms.txt) (index) and [llms-full.txt](https://meetarash.ir/zarvan/llms-full.txt) (complete technical Markdown). See [API reference](api-reference.md) for public Dart libraries.
+
+## Build games through the engine
+
+Use `game.build` through the live operation registry for game compilation.
+Preview the operation, then set `apply: true` to execute. For signed store
+outputs use `release.build`. These operations delegate to the ZARVAN CLI and
+return pipeline events, the run ID and the exit code. The returned event list
+is bounded. Full events are persisted in `.zarvan/build/runs.jsonl`.
+
+For CLI access use `zarvan build web --release --json` or
+`zarvan build-release --android --json`. Inspect `--plan` or `--preflight`
+on a platform build before execution when needed. Use
+`zarvan build --history --json` to inspect prior runs. Do not run Flutter
+build, pub get or install directly. Custom project steps should use
+`zarvan.flutter` to capture their output in the same run. See the
+[build pipeline](tools/build.md).
 
 ## Retrieve only the context you need
 
@@ -100,8 +116,21 @@ For a linear workflow, see [For AI agents](guides/for-ai-agents.md).
 
 ### Extending a build
 
-Use `zarvan build --capabilities` to discover handlers and
-`zarvan build --dry-run --build-profile ci --json` to inspect a project graph.
-Profiles, plugin aliases, lifecycle hooks, conditions and matrices are documented
-in the [build guide](tools/build.md). Obtain owner approval before enabling
-deployment. Keep secret values out of YAML and command arguments.
+Query `zarvan build --capabilities` for the installed handler types, then inspect
+`zarvan build --dry-run --build-profile ci --json` against the project config.
+Use `pipeline.plugins` for versioned aliases, `pipeline.hooks` for lifecycle
+steps, `when` for structured conditions and `matrix` for bounded expansion.
+Use `--build-profile` to select overlays. Skipped steps report `outputs.skipped`.
+Require owner approval before enabling `ZARVAN_ALLOW_DEPLOY=1`; use declared
+secret aliases and never put secret values in YAML or command arguments. See the
+[build guide](tools/build.md#profiles-plugins-and-lifecycle-hooks) for the schema
+and delivery restrictions.
+
+### Build operations
+
+Use `zarvan build --doctor` before a locked build and
+`zarvan build --profile-report --run-id RUN_ID` to inspect recorded timing.
+`zarvan build-ops` provides lock, reproduce, provenance, SBOM, cache service
+and release operations. Discover installed handlers with
+`zarvan build --capabilities`. Read the [build guide](tools/build.md#build-operations-and-release-infrastructure)
+before configuring trusted plugins, workers, signing or deployment.

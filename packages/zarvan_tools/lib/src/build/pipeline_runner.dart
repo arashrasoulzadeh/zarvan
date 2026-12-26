@@ -755,10 +755,16 @@ class PipelineRunner {
             useCache &&
                     config.secrets.isEmpty &&
                     step.runOn == PipelineRunOn.success &&
+                    !step.uses.contains('@') &&
                     !const {
                       'zarvan.notify',
                       'zarvan.deploy.http',
                       'zarvan.deploy.command',
+                      'zarvan.sign',
+                      'zarvan.device-test',
+                      'zarvan.worker',
+                      'zarvan.release.promote',
+                      'zarvan.release.rollback',
                     }.contains(step.uses)
                 ? cache
                 : null,

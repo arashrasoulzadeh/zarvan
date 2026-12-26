@@ -526,9 +526,16 @@ void main() => File('game.bin').writeAsStringSync('original');
         'zarvan.coverage',
         'zarvan.deploy.command',
         'zarvan.deploy.http',
+        'zarvan.device-test',
         'zarvan.flutter',
         'zarvan.notify',
+        'zarvan.provenance',
         'zarvan.quality',
+        'zarvan.release.promote',
+        'zarvan.release.rollback',
+        'zarvan.sbom',
+        'zarvan.sign',
+        'zarvan.worker',
       ]);
       final features = report['features'] as Map<String, dynamic>;
       expect(features['cacheEnabled'], isTrue);

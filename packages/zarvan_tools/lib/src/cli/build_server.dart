@@ -9,6 +9,9 @@ import 'package:path/path.dart' as p;
 import 'package:yaml/yaml.dart';
 
 import '../build/command_step.dart';
+import '../build/build_extensions.dart';
+import '../build/build_insights.dart';
+import '../build/pipeline_modules.dart';
 import '../build/flutter_step.dart';
 import '../build/pipeline_artifact_store.dart';
 import '../build/pipeline_config.dart';
@@ -95,6 +98,17 @@ class BuildServer {
         return;
       }
       final parts = request.uri.pathSegments;
+      if (parts.length == 1 &&
+          parts[0] == 'identity' &&
+          request.method == 'GET') {
+        final identity = await buildProvenance(project, artifacts: const []);
+        await _json(request, 200, {
+          'version': 1,
+          'commit': identity['commit'],
+          'dirty': identity['dirty'],
+        });
+        return;
+      }
       if (parts.length == 1 && parts[0] == 'runs') {
         if (request.method == 'POST') {
           if (_active != null || _starting) {
@@ -187,7 +201,8 @@ class BuildServer {
             final snapshot = List<PipelineEvent>.of(_liveEvents);
             final queue = StreamController<List<int>>();
             final subscription = live.stream.listen(
-              (event) => queue.add(utf8.encode('${jsonEncode(event.toJson())}\n')),
+              (event) =>
+                  queue.add(utf8.encode('${jsonEncode(event.toJson())}\n')),
               onDone: queue.close,
             );
             Stream<List<int>> bytes() async* {
@@ -196,6 +211,7 @@ class BuildServer {
               }
               yield* queue.stream;
             }
+
             request.response.bufferOutput = false;
             try {
               await request.response.addStream(bytes());
@@ -382,12 +398,15 @@ class BuildServer {
       );
       final runner = PipelineRunner(
         projectDirectory: root,
-        handlers: const [
-          CommandStepHandler(),
-          FlutterStepHandler(),
-          ZarvanAssetValidateStepHandler(),
-          ZarvanAssetPackStepHandler(),
-          ZarvanRemoteAssetManifestStepHandler(),
+        handlers: [
+          const CommandStepHandler(),
+          const FlutterStepHandler(),
+          const ZarvanAssetValidateStepHandler(),
+          const ZarvanAssetPackStepHandler(),
+          const ZarvanRemoteAssetManifestStepHandler(),
+          ...builtInPipelineModules(),
+          ...buildExtensionHandlers(),
+          ...installedBuildPlugins(),
         ],
         eventLogFile: '.zarvan/build/runs.jsonl',
         artifactStore: FilePipelineArtifactStore(projectDirectory: root),
@@ -486,6 +505,7 @@ class BuildServerCommand extends Command<int> {
       void stop(ProcessSignal _) {
         if (!stopped.isCompleted) stopped.complete();
       }
+
       final signals = [
         ProcessSignal.sigint.watch().listen(stop),
         if (!Platform.isWindows) ProcessSignal.sigterm.watch().listen(stop),

@@ -62,8 +62,11 @@ Future<StepResult> runFlutterProcess(
 }) async {
   context.cancellation.throwIfCancelled();
   context.log('Starting Flutter ${args.isEmpty ? 'command' : args.first}.');
+  final resolvedExecutable = executable == 'flutter'
+      ? Platform.environment['ZARVAN_TOOL_FLUTTER'] ?? executable
+      : executable;
   final process = await Process.start(
-    executable,
+    resolvedExecutable,
     args,
     workingDirectory: context.projectDirectory,
     runInShell: Platform.isWindows,

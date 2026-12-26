@@ -2,7 +2,7 @@
 
 # zarvan_tools
 
-[Inventory home](README.md) · 151 paths · Exact paths relative to repository root.
+[Inventory home](README.md) · 156 paths · Exact paths relative to repository root.
 
 Use the public entrypoints, implementation, docs and corresponding tests together. Presence here is not a claim that a file is public API or that its tests pass.
 
@@ -15,7 +15,7 @@ Use the public entrypoints, implementation, docs and corresponding tests togethe
 - `packages/zarvan_tools/lib/cli.dart`
 - `packages/zarvan_tools/lib/zarvan_tools.dart`
 
-## Library implementation (54)
+## Library implementation (58)
 
 ### `packages/zarvan_tools/lib/src/api`
 
@@ -44,6 +44,8 @@ Use the public entrypoints, implementation, docs and corresponding tests togethe
 
 ### `packages/zarvan_tools/lib/src/build`
 
+- `packages/zarvan_tools/lib/src/build/build_extensions.dart`
+- `packages/zarvan_tools/lib/src/build/build_insights.dart`
 - `packages/zarvan_tools/lib/src/build/command_step.dart`
 - `packages/zarvan_tools/lib/src/build/flutter_step.dart`
 - `packages/zarvan_tools/lib/src/build/pipeline_artifact_store.dart`
@@ -56,12 +58,14 @@ Use the public entrypoints, implementation, docs and corresponding tests togethe
 - `packages/zarvan_tools/lib/src/build/pipeline_modules.dart`
 - `packages/zarvan_tools/lib/src/build/pipeline_runner.dart`
 - `packages/zarvan_tools/lib/src/build/process_tree.dart`
+- `packages/zarvan_tools/lib/src/build/remote_cache.dart`
 
 ### `packages/zarvan_tools/lib/src/cli`
 
 - `packages/zarvan_tools/lib/src/cli/asset_pipeline_steps.dart`
 - `packages/zarvan_tools/lib/src/cli/build_command.dart`
 - `packages/zarvan_tools/lib/src/cli/build_console.dart`
+- `packages/zarvan_tools/lib/src/cli/build_ops_command.dart`
 - `packages/zarvan_tools/lib/src/cli/build_pack.dart`
 - `packages/zarvan_tools/lib/src/cli/build_release_command.dart`
 - `packages/zarvan_tools/lib/src/cli/build_server.dart`
@@ -86,7 +90,7 @@ Use the public entrypoints, implementation, docs and corresponding tests togethe
 - `packages/zarvan_tools/lib/src/cli/upgrade_command.dart`
 - `packages/zarvan_tools/lib/src/cli/webp_transform.dart`
 
-## Tests and test support (57)
+## Tests and test support (58)
 
 ### `packages/zarvan_tools/test`
 
@@ -98,6 +102,7 @@ Use the public entrypoints, implementation, docs and corresponding tests togethe
 - `packages/zarvan_tools/test/build_event_protocol_test.dart`
 - `packages/zarvan_tools/test/build_history_test.dart`
 - `packages/zarvan_tools/test/build_inspection_test.dart`
+- `packages/zarvan_tools/test/build_operations_test.dart`
 - `packages/zarvan_tools/test/build_resource_locks_test.dart`
 - `packages/zarvan_tools/test/build_retry_test.dart`
 - `packages/zarvan_tools/test/build_server_test.dart`

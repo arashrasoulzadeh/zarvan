@@ -437,3 +437,53 @@ python3 tool/benchmark_game_build.py --project path/to/game --offline --change-f
 شناخته‌شده در پیام رویدادها پوشانده می‌شوند و کش در این اجراها غیرفعال است.
 فرمان مورد اعتماد همچنان به محیط میزبان دسترسی دارد. از نوشتن مقدار محرمانه در
 آرگومان‌ها و خروجی‌ها خودداری کنید.
+
+## عملیات ساخت و انتشار
+
+فرمان‌های `zarvan build-ops lock` و `zarvan build --doctor` نسخه ابزارها را
+ثبت و بررسی می‌کنند. در صورت وجود فایل قفل، ساخت نسخه‌ها را پیش از اجرا بررسی
+می‌کند. با `--tool dart=dart` و `--tool flutter=flutter` ابزارها را انتخاب کنید.
+مسیر ابزار را می‌توان با `ZARVAN_TOOL_FLUTTER` و متغیرهای مشابه تغییر داد.
+
+`zarvan build --profile-report` مسیر بحرانی تخمینی را از تاریخچه و گراف فعلی
+گزارش می‌کند. `--explain-cache STEP` وضعیت کش را توضیح می‌دهد.
+`zarvan build --watch web` تغییر ورودی‌ها را بررسی می‌کند. با Ctrl+C متوقف شوید.
+
+`zarvan build-ops provenance --artifact build/web` گزارش بدون امضا و
+`zarvan build-ops sbom` فهرست وابستگی‌های Dart در قالب CycloneDX را می‌سازد.
+`zarvan build-ops reproduce --platform web --release --artifact build/web`
+دو نسخه موقت را بدون کش خط لوله می‌سازد و مقایسه می‌کند.
+`zarvan build --verify-reproducible --first A --second B` خروجی‌های موجود را
+مقایسه می‌کند. ساخت تکراری به پروژه مستقل و وابستگی‌های محلی آماده نیاز دارد.
+
+### افزونه و زیرساخت مورد اعتماد
+
+با `zarvan build plugins install --registry PATH --name check@1 --executable ABS_PATH`
+افزونه محلی را ثبت کنید. متغیر `ZARVAN_PLUGIN_REGISTRY` مسیر رجیستری را مشخص
+می‌کند. هش فایل اجرایی پیش از اجرا بررسی می‌شود. افزونه با مجوزهای میزبان اجرا
+می‌شود. قرارداد JSON ورودی و خروجی نسخه ۱ در راهنمای انگلیسی آمده است.
+
+`zarvan build-ops cache-serve --directory PATH` سرویس کش محلی را راه‌اندازی
+می‌کند. توکن حداقل ۳۲ نویسه‌ای را در `ZARVAN_REMOTE_CACHE_TOKEN` قرار دهید.
+برای اتصال از HTTPS یا HTTP حلقه محلی و `ZARVAN_REMOTE_CACHE_URL` استفاده
+کنید. نویسندگان کش باید مورد اعتماد باشند. خطای سرویس به اجرای محلی منجر می‌شود.
+
+گام `zarvan.worker` خط لوله میزبان را با توکن و نسخه پاک Git اجرا می‌کند و
+فایل‌های تأییدشده با SHA-256 را دریافت می‌کند. گام‌های مستقل می‌توانند همزمان
+اجرا شوند. دستگاه واقعی یا شبیه‌ساز برای `zarvan.device-test` لازم است.
+`zarvan.sign` به ابزار معتبر و `ZARVAN_ALLOW_SIGNING=1` نیاز دارد.
+
+### ارتقا و بازگشت
+
+`zarvan release record --file PATH` فایل را با هش ذخیره می‌کند.
+`zarvan release promote ID --env staging` اشاره‌گر محیط را تغییر می‌دهد.
+`zarvan release rollback --env staging` نسخه پیشین را بازیابی می‌کند.
+برای انتشار واقعی از گام‌های `zarvan.release.promote` و
+`zarvan.release.rollback` با ابزار ارائه‌دهنده و مجوز
+`ZARVAN_ALLOW_DEPLOY=1` استفاده کنید. جزئیات گزینه‌ها و محدودیت‌های امنیتی
+در [راهنمای انگلیسی](../../tools/build.md#build-operations-and-release-infrastructure) آمده است.
+
+برای بسته Dart محلی، نسخه و metadata با نام `zarvan_plugin` و فیلدهای
+`protocol: 1` و `executable` را در pubspec تعریف کنید. پس از حل وابستگی‌ها
+از گزینه `--package-dir` در فرمان نصب افزونه استفاده کنید. نسخه اصلی افزونه
+باید با نسخه اصلی بسته یکسان باشد. نصب، فایل اجرایی را محلی کامپایل می‌کند.

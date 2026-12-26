@@ -14,8 +14,11 @@ import 'build_console.dart';
 class FlutterBuildCommand extends Command<int> {
   FlutterBuildCommand({
     this.installAfterBuild = false,
-    this.flutterExecutable = 'flutter',
-  }) {
+    String? flutterExecutable,
+  }) : flutterExecutable =
+           flutterExecutable ??
+           Platform.environment['ZARVAN_TOOL_FLUTTER'] ??
+           'flutter' {
     argParser
       ..addOption(
         'project-dir',

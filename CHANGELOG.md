@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Add toolchain locks, profiling, reproducibility checks, provenance and Dart
+  SBOM reports, watch mode, trusted plugins, remote caching and workers,
+  signing and device hooks, and release promotion and rollback.
+
 - Add build profiles, versioned plugin aliases, lifecycle hooks, conditions, matrices, quality gates, packaging, notifications and opt-in deployment handlers.
 
 - Stream periodic heartbeats during silent Flutter builds and add `zarvan build --verbose` to forward Flutter diagnostic output.

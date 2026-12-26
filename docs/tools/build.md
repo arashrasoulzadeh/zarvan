@@ -718,3 +718,174 @@ host environment and known values are redacted from event messages. Cache is
 disabled for runs declaring secrets. Trusted subprocesses can still access the
 host environment and may transform secrets before logging them. Keep secrets
 out of YAML, arguments, artifacts and benchmark files.
+
+## Build operations and release infrastructure
+
+The following commands emit JSON and return nonzero on failure unless noted.
+Paths passed to `--output` and `--artifact` are project-relative.
+
+```bash
+zarvan build-ops lock --tool dart=dart --tool flutter=flutter
+zarvan build --doctor
+zarvan build web --release
+zarvan build --profile-report --run-id RUN_ID
+zarvan build --explain-cache compile --json
+zarvan build-ops provenance --artifact build/web --tool flutter=flutter --output evidence/provenance.json
+zarvan build-ops sbom --output evidence/sbom.json
+zarvan build-ops reproduce --platform web --release --artifact build/web
+zarvan build --verify-reproducible --first ./first.zip --second ./second.zip
+zarvan build --watch web
+```
+
+The lock command writes exact first-line tool versions to
+`zarvan.toolchain.lock.json`. Builds enforce the lock when present. Override a
+tool executable with `ZARVAN_TOOL_DART`, `ZARVAN_TOOL_FLUTTER` or the
+corresponding uppercase tool name. Add native tools with repeated `--tool`
+options when creating the lock. Commit the lockfile with the project.
+
+The profiler uses recorded durations and the current configured DAG. It
+reports the dependency critical path and cache outcomes. Resource contention,
+older configurations and generated platform steps can make the estimate differ
+from elapsed wall time. Watch polls declared inputs plus the project config,
+`lib` and pubspec files, and uses the normal cache for incremental work.
+Stop it with Ctrl+C.
+
+Reproduction builds two temporary source copies with the pipeline cache disabled.
+Platform builds resolve dependencies offline. Known delivery, signing, worker, device and plugin steps are rejected during
+reproduction. Trusted command steps can still have external effects.
+The copies exclude Git metadata,
+build outputs, tool state and links are rejected. Projects requiring Git metadata,
+external path dependencies or symlinks may need a self-contained fixture.
+Directory comparisons hash sorted file paths and contents and ignore metadata
+such as timestamps and empty directories. The two-file verification command
+compares existing artifacts and does not build them. Provenance is unsigned
+and is not an attestation of publisher identity. The SBOM lists resolved Dart
+packages from the lockfile, including development dependencies. Native
+dependencies need separate inventories.
+
+### Pipeline evidence, signing and device tests
+
+```yaml
+pipeline:
+  steps:
+    sbom:
+      uses: zarvan.sbom
+      with: {output: evidence/sbom.json}
+    device:
+      uses: zarvan.device-test
+      with: {device: emulator-5554, test: integration_test/smoke_test.dart}
+    provenance:
+      uses: zarvan.provenance
+      needs: [sbom, device]
+      with:
+        artifacts: [build/game.zip]
+        toolchain: {flutter: flutter, dart: dart}
+        output: evidence/provenance.json
+    sign:
+      uses: zarvan.sign
+      needs: [provenance]
+      with:
+        platform: android
+        command: apksigner
+        args: [verify, build/app.apk]
+```
+
+Device tests require an available Flutter device and an integration test in the
+project. Signing commands are trusted external tools and require
+`ZARVAN_ALLOW_SIGNING=1`. Configure the actual signing command for the
+platform, including secure credential access. The example verifies an existing
+Android signature. Use platform-native signing and verification in production.
+The runner never caches signing, device tests, remote workers or delivery steps.
+
+### Trusted executable plugins
+
+```bash
+zarvan build plugins install --registry /trusted/plugins.json --name mycheck@1 --executable /trusted/bin/mycheck
+export ZARVAN_PLUGIN_REGISTRY=/trusted/plugins.json
+zarvan build plugins list --registry /trusted/plugins.json
+zarvan build plugins inspect --registry /trusted/plugins.json --name mycheck@1
+```
+
+A step can use `uses: mycheck@1`. The registry pins the executable's SHA-256
+and protocol version. Installation records an already obtained local executable.
+Review and protect both the registry and executable. Plugins run with the
+host's permissions and environment. The executable receives
+`--zarvan-plugin-v1` and one JSON request on stdin with `version`, `step`,
+`options` and `dependencies`. Emit JSON lines containing `{"log":"..."}`
+or a final `{"outputs":{...}}`, then exit zero. A changed executable is
+rejected until explicitly reinstalled. Plugin results are not cached.
+
+### Remote cache and workers
+
+```bash
+# On the trusted cache host, use a securely provisioned token of at least 32 characters.
+zarvan build-ops cache-serve --directory /srv/zarvan-cache --port 7423
+# On a trusted worker, after configuring the same token:
+export ZARVAN_REMOTE_CACHE_URL=https://cache.example.org
+zarvan build web --release
+```
+
+Set `ZARVAN_REMOTE_CACHE_TOKEN` securely on both hosts. The service binds to
+loopback. Use an authenticated TLS reverse proxy for remote access. The client
+accepts HTTPS or loopback HTTP, verifies transport digests and uses the local
+cache's output validation. Remote errors become misses. Cache writers must be
+trusted because they can supply build outputs. Payloads are limited to 128 MiB.
+Protect and monitor disk usage on the service host.
+
+A `zarvan.worker` step delegates to an existing authenticated
+`zarvan build-server` with a preconfigured project. The worker must report the
+requested clean Git revision. The worker executes its own configured pipeline,
+and can return named retained file artifacts after SHA-256 verification.
+
+```yaml
+pipeline:
+  secrets: {worker: ZARVAN_WORKER_TOKEN}
+  steps:
+    remote:
+      uses: zarvan.worker
+      with:
+        url: https://worker.example.org
+        revision: 0123456789abcdef0123456789abcdef01234567
+        tokenSecret: worker
+        artifacts: {build/game.zip: downloads/game.zip}
+```
+
+Provide HTTPS or loopback HTTP and the same bearer token configured on the
+worker. Worker projects and credentials must be provisioned by their owner.
+Multiple independent worker steps can run in parallel. This uses fixed,
+trusted worker pipelines and does not provision machines or transmit source.
+Only file artifacts are downloadable. Remote cancellation is best effort.
+
+### Release promotion and rollback
+
+```bash
+zarvan release record --project-dir . --file build/game.zip
+zarvan release promote ARTIFACT_SHA256 --env staging
+zarvan release rollback --env staging
+```
+
+The local release store copies and verifies artifacts by digest under
+`.zarvan/releases`. Environment pointers track the previous artifact for
+rollback. These commands update local records. To perform a provider operation,
+use `zarvan.release.promote` or `zarvan.release.rollback` with the same
+`provider`, `command`, `args` and optional `secretEnv` options as
+`zarvan.deploy.command`. The trusted provider CLI must support the requested
+operation and requires `ZARVAN_ALLOW_DEPLOY=1`. Configure its arguments to
+select the exact verified artifact and environment. Provider-side rollback
+support and authorization remain the operator's responsibility.
+
+For a local Dart package plugin, declare `version` and the following metadata
+in its pubspec, resolve its dependencies, then install it with
+`zarvan build plugins install --registry PATH --name check@1 --package-dir PATH_TO_PACKAGE`.
+
+```yaml
+name: check_plugin
+version: 1.2.0
+zarvan_plugin:
+  protocol: 1
+  executable: bin/check.dart
+```
+
+The installer compiles the trusted package locally and pins the resulting
+executable digest. The requested plugin major must match the package major.
+No packages are fetched from a registry automatically.

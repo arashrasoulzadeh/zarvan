@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'build_ops_command.dart';
+
 import 'package:args/command_runner.dart';
 import 'package:crypto/crypto.dart' as crypto;
 import 'package:path/path.dart' as p;
@@ -29,6 +31,7 @@ class ReleaseCommand extends Command<int> {
     addSubcommand(ReleaseKeygenCommand());
     addSubcommand(ReleaseStageCommand(environment: env));
     addSubcommand(ReleaseVerifyCommand());
+    BuildReleaseEnvironmentCommands.register(this);
   }
 }
 

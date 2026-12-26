@@ -12,3 +12,4 @@ export 'src/cli/pack_assets_command.dart';
 export 'src/cli/pack_configured_assets_command.dart';
 export 'src/cli/studio_command.dart';
 export 'src/cli/upgrade_command.dart';
+export 'src/cli/build_ops_command.dart';

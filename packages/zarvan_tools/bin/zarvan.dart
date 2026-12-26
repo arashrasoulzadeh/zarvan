@@ -13,6 +13,7 @@ import 'package:zarvan_tools/src/cli/pack_configured_assets_command.dart';
 import 'package:zarvan_tools/src/cli/upgrade_command.dart';
 import 'package:zarvan_tools/src/cli/build_release_command.dart';
 import 'package:zarvan_tools/src/cli/build_command.dart';
+import 'package:zarvan_tools/src/cli/build_ops_command.dart';
 import 'package:zarvan_tools/src/cli/build_server.dart';
 import 'package:zarvan_tools/src/cli/flutter_build_command.dart';
 import 'package:zarvan_tools/src/cli/studio_command.dart';
@@ -31,6 +32,8 @@ Future<void> main(List<String> arguments) async {
         ..addCommand(PackConfiguredAssetsCommand())
         ..addCommand(BuildReleaseCommand())
         ..addCommand(BuildCommand())
+        ..addCommand(BuildOpsCommand())
+        ..addCommand(BuildPluginsCommand())
         ..addCommand(BuildServerCommand())
         ..addCommand(FlutterBuildCommand())
         ..addCommand(FlutterBuildCommand(installAfterBuild: true))
@@ -48,6 +51,22 @@ Future<void> main(List<String> arguments) async {
   // was invisible for create/upgrade (their failures already throw and
   // crash the process) but would have silently broken `lint`, whose
   // entire purpose is a scriptable pass/fail exit code.
-  final code = await runner.run(arguments);
+  // Keep the existing positional platform syntax while offering grouped
+  // aliases for build operations without making build require a subcommand.
+  final normalized = [
+    if (arguments.length >= 2 &&
+        arguments[0] == 'build' &&
+        arguments[1] == 'plugins') ...[
+      'build-plugins',
+      ...arguments.skip(2),
+    ] else if (arguments.length >= 2 &&
+        arguments[0] == 'build' &&
+        arguments[1] == 'ops') ...[
+      'build-ops',
+      ...arguments.skip(2),
+    ] else
+      ...arguments,
+  ];
+  final code = await runner.run(normalized);
   exitCode = code ?? 0;
 }

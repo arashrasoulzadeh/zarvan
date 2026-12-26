@@ -86,7 +86,10 @@ class QualityStepHandler implements PipelineStepHandler {
         step: PipelineStepConfig(
           id: context.step.id,
           uses: 'command',
-          options: {'command': 'dart', 'args': args},
+          options: {
+            'command': Platform.environment['ZARVAN_TOOL_DART'] ?? 'dart',
+            'args': args,
+          },
         ),
         dependencyOutputs: context.dependencyOutputs,
         emit: context.emit,

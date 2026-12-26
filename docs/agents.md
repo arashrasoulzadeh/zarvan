@@ -125,3 +125,12 @@ Require owner approval before enabling `ZARVAN_ALLOW_DEPLOY=1`; use declared
 secret aliases and never put secret values in YAML or command arguments. See the
 [build guide](tools/build.md#profiles-plugins-and-lifecycle-hooks) for the schema
 and delivery restrictions.
+
+### Build operations
+
+Use `zarvan build --doctor` before a locked build and
+`zarvan build --profile-report --run-id RUN_ID` to inspect recorded timing.
+`zarvan build-ops` provides lock, reproduce, provenance, SBOM, cache service
+and release operations. Discover installed handlers with
+`zarvan build --capabilities`. Read the [build guide](tools/build.md#build-operations-and-release-infrastructure)
+before configuring trusted plugins, workers, signing or deployment.

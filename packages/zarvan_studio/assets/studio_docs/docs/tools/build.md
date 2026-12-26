@@ -30,6 +30,19 @@ dependencies:
 import 'package:zarvan_tools/build.dart';
 ```
 
+## Build a game from the CLI
+
+```bash
+zarvan build web --project-dir ../my_game --release
+zarvan build android --project-dir ../my_game --release
+```
+
+The command resolves Flutter dependencies, runs the optional project pipeline,
+then compiles the target. Android selects an App Bundle. Set
+`gameBuild.defaultTarget` in the pipeline YAML to build without a positional
+target. The YAML must also contain `pipeline.steps`, which may be an empty map.
+See the [CLI reference](../reference/cli.md#build) for targets and options.
+
 ## Quick start: run a pipeline in Dart
 
 ```dart
@@ -72,13 +85,6 @@ Future<void> main() async {
   print('Run ${result.runId} succeeded: ${result.succeeded}');
 }
 ```
-
-## Verbose Flutter builds
-
-Use `zarvan build web --release --verbose` to forward Flutter's verbose output.
-Silent Flutter commands emit a heartbeat about every 15 seconds. The progress
-percentage counts completed steps and can stay at 75% during compilation.
-Review verbose logs for sensitive arguments before sharing them.
 
 ## Pipeline YAML schema (`zarvan.build.yaml`)
 
@@ -130,7 +136,50 @@ pipeline:
 | `steps.<id>.with` | Step | Arbitrary YAML mapping passed to the handler via `context.step.options`. |
 
 !!! note "Host-specific step handlers"
-    `zarvan_tools` itself ships `CommandStepHandler` (`uses: command`) with no Flutter or `zarvan_core` dependency. The `zarvan build` CLI host registers `zarvan.assets.validate`, `zarvan.assets.pack`, and `zarvan.assets.remote-manifest` alongside `command`; `zarvan build-release` routes `release.preflight`, `release.assets`, and platform builds through the same `PipelineRunner`.
+    `zarvan_tools` itself ships `CommandStepHandler` (`uses: command`) with no Flutter or `zarvan_core` dependency. The CLI registers `zarvan.flutter`, `zarvan.assets.validate`, `zarvan.assets.pack`, and `zarvan.assets.remote-manifest` alongside `command`. Platform builds and `zarvan build-release` use the same `PipelineRunner` for dependencies, preparation, compilation and installation where applicable.
+
+## Flutter steps and build tracing
+
+Use `zarvan build web --release --verbose` to forward Flutter's verbose logging.
+Flutter output is streamed into the console, JSONL events and build history.
+When Flutter is silent, a heartbeat is emitted about every 15 seconds. The
+progress percentage counts completed steps and can remain at 75% during compilation.
+Verbose output may contain paths or command arguments, so review logs before sharing.
+
+
+`zarvan build <platform> --json` runs dependency resolution, the configured
+project pipeline and compilation under one run ID. `build-install` also
+records installation, and `build-release --json` records release preparation
+and platform builds. Flutter stdout and stderr become `stepLog` events.
+Lifecycle events include the step ID, run ID and sequence. The CLI persists
+events in `.zarvan/build/runs.jsonl`. Use `zarvan build --history --json` to
+inspect previous runs. Platform builds explicitly resolve dependencies before
+passing `--no-pub` to compilation.
+For a cached offline dependency resolution, run
+`zarvan build web --release --offline`. Missing cached packages still cause
+the dependency step to fail.
+
+For custom Flutter commands inside a project pipeline, use the built-in handler.
+
+```yaml
+version: 1
+pipeline:
+  steps:
+    compile_web:
+      uses: zarvan.flutter
+      with:
+        args: [build, web, --release, --no-pub]
+```
+
+This example compiles explicitly when running `zarvan build` without a platform.
+When using `zarvan build web`, compilation is already added automatically.
+The handler accepts `pub get`, `build` and `install`. Custom build steps
+require `--no-pub`. Declare a `pub get` prerequisite when dependencies need
+refreshing. Direct Flutter executables
+in `command` steps are rejected. Agents should use the engine commands or
+`game.build` and `release.build` operations. Trusted shell commands and
+external processes remain outside this enforcement boundary. Avoid printing
+secrets, since subprocess output is recorded in the build log.
 
 Named resources prevent conflicting steps from running at the same time within
 one pipeline run. For example, give two steps `resources: [flutter-sdk]` to
@@ -139,6 +188,32 @@ in parallel. Names are case-sensitive, non-empty, trimmed and unique per step.
 All requested resources are acquired together; a failed step releases them.
 These are scheduler locks, not filesystem or cross-process locks. Resource
 names do not change the content-cache key.
+
+## Console output
+
+The default `--console=auto` displays a progress bar and colored step results
+on an interactive terminal. Redirected output, CI and dumb terminals use
+one line per event with fields such as `event`, `run`, `seq`, `time`,
+`step`, `progress` and `message`. String values use JSON quoting. Errors and
+subprocess stderr go to stderr. Terminal control sequences are removed from
+human-readable subprocess messages.
+
+```bash
+zarvan build web --release --console=plain
+zarvan build web --release --ascii --no-color
+zarvan build web --release --json > build-events.jsonl
+```
+
+`--console=plain` forces line-oriented output even on a terminal.
+`--console=pretty` enables the interactive display in CI when stdout is a
+capable terminal. It still uses plain records for pipes and `TERM=dumb`.
+`--no-color` and `NO_COLOR` disable colors. Interactive progress can still
+use cursor control. `--ascii` selects ASCII symbols for the display.
+The same options work with `build-flutter`, `build-install` and
+`build-release`. Use `--json` for the versioned event protocol or
+`--json-summary` for a single summary for a configured pipeline. JSON events preserve the original
+subprocess messages and remain on stdout.
+
 
 ## Extending with a custom `PipelineStepHandler`
 
@@ -393,24 +468,424 @@ In human output mode, `zarvan build` prints an end-of-run summary table with ste
 
 - [`zarvan_tools`](../packages/zarvan_tools.md) and [CLI reference (`build`)](../reference/cli.md#build) — running `zarvan build --json` and `zarvan build-release`
 - [`zarvan_core/assets.dart`](../core/assets.md) and [ZARVAN asset packs](../concepts/zarvan-assets.md) — configuring `zarvan.assets.*` steps
-- [Package README](../../packages/zarvan_tools/README.md) and [active build-pipeline backlog](https://github.com/arashrasoulzadeh/zarvan/blob/main/TODO.md#build-pipeline-and-remote-execution)
+- [Package README](../../packages/zarvan_tools/README.md) and [active build-pipeline backlog](../../TODO.md#build-pipeline-and-remote-execution)
+
+## Build assistance for agents
+
+```bash
+zarvan build web --plan --json
+zarvan build web --preflight --json
+zarvan build --plan --json --target package
+zarvan build --diagnose=RUN_ID --json
+zarvan build --compare=RUN_A --against=RUN_B --json
+zarvan build --resume=FAILED_RUN_ID --json
+```
+
+Planning and preflight return one versioned JSON object and never run build
+handlers. Planning hashes declared inputs and probes local cache manifests where
+possible. It defers dependent steps and tool-version queries until execution.
+The critical-path estimate uses historical step durations and can be absent.
+Preflight checks executable availability, the project pubspec, host compatibility
+and SDK constraints when Flutter reports its versions. It cannot certify
+signing or complete platform toolchains. Mobile signing requires manual verification.
+
+Failure events include a `diagnostic` with a stable code, retryability and
+suggested actions. Event streams may include `estimatedRemainingMs` when
+historical durations are available for the remaining work. Estimates are
+approximate and omit external Flutter compilation time. Comparison reports
+include per-step durations, cache outcomes and artifact digest changes.
+
+Resume runs the current pipeline with caching enabled. Previously successful
+steps must restore a verified cache entry or fail with
+`RESUME_CACHE_UNAVAILABLE`. Declare inputs and outputs for reusable,
+side-effect-free steps. Unfinished steps run normally. Resume does not restore
+external side effects or guarantee that unrelated work has not started before
+a missing cache entry is discovered.
+
+## Cache correctness and resource limits
+
+```yaml
+version: 1
+pipeline:
+  maxParallel: 4
+  resourceLimits:
+    memoryUnits: 4
+  steps:
+    validate:
+      uses: command
+      inputs: [assets, zarvan.assets.yaml]
+      outputs: [build/validation.txt]
+      cacheEnv: [BUILD_VARIANT]
+      cacheTools: [dart]
+      resourceCosts: {memoryUnits: 1}
+      with:
+        command: dart
+        args: [tool/validate_assets.dart]
+```
+
+Cache keys include the Dart runtime, host OS, declared inputs, options,
+dependency outputs, named environment values and the output of `--version` for
+each declared trusted tool. Version queries run during execution and time out
+after ten seconds. An unavailable tool disables caching for that step. Declare
+all relevant tools and environment variables for reproducible results. Avoid
+caching commands with external side effects. Existing exclusive `resources`
+locks continue to work alongside capacity limits.
+
+Use `--cache-dir=/trusted/shared/cache` to share a filesystem cache between
+trusted CI workers. Entries are content-addressed, verified on restore and
+published without replacing existing entries. This directory must be protected
+from untrusted writers. Cache hashes provide integrity checks, not publisher
+authentication. Coordinate pruning with active workers. Remove corrupted
+entries through trusted cache maintenance before retrying.
+
+Asset packs reuse unchanged per-pack archives using content fingerprints and
+verify the existing archive before reuse. Set `incremental: false` in the
+`zarvan.assets.pack` step's `with` mapping to disable this optimization.
+
+## Benchmark cold and incremental builds
+
+From `packages/zarvan_tools`, run
+
+```bash
+dart run tool/build_pipeline_benchmark.dart 100
+```
+
+The benchmark prints JSON timings and execution counts for cold, unchanged and
+single-input-change builds. It checks the expected execution counts and uses
+a temporary project. Results depend on the machine and filesystem.
+
+## Trusted build service
+
+Run a service for a host-owned project with a `zarvan.build.yaml`:
+
+```bash
+export ZARVAN_BUILD_TOKEN="$(openssl rand -hex 32)"
+zarvan build-server --project-dir /srv/game --state-dir /srv/zarvan-builds
+```
+
+The token must contain at least 32 characters. Keep it secret and enter it
+in Studio under **Project tools → Build service**. The service listens on
+`127.0.0.1:7422` by default. For remote access, configure an authenticated
+TLS reverse proxy and use its HTTPS origin in Studio. The proxy must forward
+the Authorization header and restrict access to trusted users.
+
+Each run copies the project into a separate state directory and executes its
+configured pipeline. The service accepts no client-supplied commands or
+project paths. It is intended for trusted projects and operators. A build
+can execute arbitrary code with the service account's permissions. Separate
+directories do not provide an operating-system sandbox. Use a dedicated
+account or an isolated build host, protect the state directory and avoid
+putting secrets in logs. Project symlinks are rejected.
+
+The API requires a bearer token. `POST /runs` starts a run,
+`GET /runs` lists history, `GET /runs/{id}/events?offset=0` returns up to
+500 events with a `nextOffset`. `GET /runs/{id}/stream` replays and streams
+JSON Lines events until the run ends. `POST /runs/{id}/cancel` requests
+cancellation. `GET /runs/{id}/artifacts/{index}` downloads a retained file.
+Studio verifies its SHA-256 digest and limits downloads to 256 MiB. Directory
+artifacts are listed in history and cannot be downloaded through this API.
+Only one build runs at a time. The service retains the 20 most recent runs.
+A run is cancelled after 100,000 live events to bound memory use.
+
+Cancellation terminates subprocess trees on Windows with `taskkill` and on
+Unix using a process-table snapshot. Detached processes and processes created
+after the snapshot may survive. If process inspection is unavailable, only
+the direct child can be stopped. Custom handlers must cooperate with cancellation.
+
+## Real game benchmarks
+
+Measure a disposable copy of a project with an installed CLI:
+
+```bash
+python3 tool/benchmark_game_build.py --project path/to/game --target web --offline
+python3 tool/benchmark_game_build.py --project path/to/game --offline --change-file lib/main.dart
+```
+
+The script measures release builds with a fresh project copy, then an unchanged
+build. The optional third run appends a newline to the specified Dart file in
+the copy. It reports wall time and step summaries as JSON. The original
+project is not modified. The Flutter SDK and package cache may be shared
+between runs. Local override paths are resolved relative to the original
+project. The script rejects symlinks.
+
+### Recorded example
+
+On macOS arm64 with Flutter 3.50.2 and Dart 3.14.2, one offline
+`adad_bazi` web release benchmark on a disposable copy took 83.1 s cold,
+52.0 s unchanged and 51.3 s after a Dart source change. Flutter compilation
+accounted for about 65.8 s, 43.8 s and 43.8 s respectively. Asset packing
+fell from 3.0 s to 0.4 s and 0.3 s through its incremental path.
+This was a single run with other tests active, so timings are indicative.
 
 ## Profiles, plugins and lifecycle hooks
 
-Select a named profile with `--build-profile ci`. Top-level `profiles` entries
-recursively override `pipeline` settings. `pipeline.plugins` defines versioned
-aliases for registered handlers. A step's `with` values override plugin defaults.
-`pipeline.hooks` accepts ordered lists of step IDs without `needs` for `before`,
-`after`, `onFailure` and `finally`. Cleanup runs after cancellation as well.
+Select a named profile with `zarvan build web --build-profile ci --release`.
+Profiles are mappings under the top-level `profiles` key and recursively
+override `pipeline` settings. Lists are replaced. Set `pipeline.profile` for a
+default. Use `--build-profile` with `zarvan build --dry-run` to inspect the
+resolved graph. `--profile` still selects Flutter's profiling build mode.
 
-Use `when` with `profile`, `platform`, `env`, `output`, `all`, `any` or `not`.
-Skipped steps succeed with `outputs.skipped: true`. A `matrix` mapping expands
-one step per combination, up to 64. Use `${matrix.target}` in step values.
-See the [build guide](https://meetarash.ir/zarvan/tools/build/) for examples.
+```yaml
+version: 1
+pipeline:
+  maxParallel: 3
+  plugins:
+    analyze@1:
+      uses: zarvan.quality
+      with: {tool: flutter, check: analyze}
+  hooks:
+    before: [announce]
+    onFailure: [failed]
+    finally: [cleanup]
+  steps:
+    announce: {uses: zarvan.notify, with: {message: Build starting}}
+    analyze: {uses: analyze@1}
+    test:
+      uses: zarvan.quality
+      needs: [analyze]
+      with: {tool: flutter, check: test}
+    variant:
+      uses: zarvan.flutter
+      needs: [test]
+      matrix: {target: [web, apk]}
+      resources: [flutter-sdk]
+      with:
+        args: [build, '${matrix.target}', --release, --no-pub]
+    failed: {uses: zarvan.notify, with: {message: Build failed}}
+    cleanup: {uses: command, with: {command: dart, args: [run, tool/cleanup.dart]}}
+profiles:
+  ci:
+    maxParallel: 2
+```
 
-Built-in modules include `zarvan.quality`, `zarvan.coverage`, `zarvan.benchmark`,
-`zarvan.archive`, `zarvan.artifact.manifest`, `zarvan.notify`,
-`zarvan.deploy.http` and `zarvan.deploy.command`. Deployment requires
-`ZARVAN_ALLOW_DEPLOY=1`. HTTPS delivery also requires `allowedHosts`.
-Declare environment secret aliases in `pipeline.secrets` and use `tokenSecret`
-or `secretEnv` to pass them to trusted handlers. Runs with secrets disable cache.
+This example runs explicit Flutter builds with `zarvan build --build-profile ci`.
+Resolve Flutter dependencies first or add a `zarvan.flutter` step with
+`args: [pub, get]` as a prerequisite. Platform builds such as `zarvan build web`
+also append their own compilation step. Replace the cleanup command with a
+project script. Matrix axes accept nonempty lists of simple strings, with at
+most 64 combinations. Expanded IDs use `variant__target_web` and
+`variant__target_apk`. A dependency on `variant` waits for every combination.
+Use resource locks when builds share mutable files.
+
+Plugins in YAML are versioned aliases for registered handlers. The step's
+`with` mapping overrides plugin defaults. New executable handler code must be
+registered by the trusted Dart host. YAML does not load arbitrary Dart code.
+Unknown handlers and plugin cycles fail validation.
+
+Hook lists refer to ordinary step IDs without `needs`. `before` runs in order
+before the graph, `after` runs after success, `onFailure` runs after a failed
+step, and `finally` runs after the other phases, including on cancellation.
+Cleanup receives an independent cancellation token and can have a timeout.
+Use `when` with a boolean or one structured condition. Supported keys are
+`profile`, `platform`, `env`, `output`, `all`, `any` and `not`. An output
+condition requires a direct dependency, for example
+`when: {output: {step: inspect, key: ready, equals: true}}`. An environment
+condition compares strings, for example `when: {env: {CI: 'true'}}`.
+A skipped step succeeds with `outputs.skipped: true`, allowing dependents to
+continue. Platform conditions use the Flutter target name and are unset for
+platform-free runs.
+
+## Built-in quality and delivery modules
+
+Use `zarvan build --capabilities` to discover registered step types. The
+following options go in each step's `with` mapping.
+
+| Handler | Options |
+|---|---|
+| `zarvan.quality` | `tool: dart` or `flutter`, `check: analyze` or `test`, optional string `args` |
+| `zarvan.coverage` | `report` LCOV path, `minimum` percentage from 0 to 100 |
+| `zarvan.benchmark` | `baseline` and `current` JSON paths with `metrics` maps, `maxRegressionPercent` for lower-is-better metrics |
+| `zarvan.archive` | `source` file or directory and `output` ZIP path |
+| `zarvan.artifact.manifest` | `files` list and `output` JSON path for sizes and SHA-256 hashes |
+| `zarvan.notify` | `message`, optional HTTPS `url`, `allowedHosts` and `tokenSecret` |
+| `zarvan.deploy.http` | `file`, HTTPS `url`, `allowedHosts`, optional `tokenSecret`; uploads with PUT, up to 64 MiB |
+| `zarvan.deploy.command` | `provider` of `web`, `appstore` or `cdn`, trusted `command`, `args` and optional `secretEnv` |
+
+Benchmark files use `{"metrics":{"durationMs":100}}`. LCOV checks count
+unique source lines with at least one hit. They do not establish completeness
+of the report. Archive and manifest paths are project-relative and reject links.
+
+Network delivery and deployment commands require the host environment variable
+`ZARVAN_ALLOW_DEPLOY=1`. HTTP delivery requires an explicitly allowlisted HTTPS
+host and rejects redirects, URL credentials and query strings. Configure a
+trusted provider CLI for store, hosting or CDN deployment commands. Review
+its arguments and obtain authorization before enabling delivery.
+
+Declare secret aliases under `pipeline.secrets`, for example
+`deploy_token: ZARVAN_DEPLOY_TOKEN`. Use `tokenSecret: deploy_token` for HTTP or
+`secretEnv: {TOKEN: deploy_token}` for command steps. Values are read from the
+host environment and known values are redacted from event messages. Cache is
+disabled for runs declaring secrets. Trusted subprocesses can still access the
+host environment and may transform secrets before logging them. Keep secrets
+out of YAML, arguments, artifacts and benchmark files.
+
+## Build operations and release infrastructure
+
+The following commands emit JSON and return nonzero on failure unless noted.
+Paths passed to `--output` and `--artifact` are project-relative.
+
+```bash
+zarvan build-ops lock --tool dart=dart --tool flutter=flutter
+zarvan build --doctor
+zarvan build web --release
+zarvan build --profile-report --run-id RUN_ID
+zarvan build --explain-cache compile --json
+zarvan build-ops provenance --artifact build/web --tool flutter=flutter --output evidence/provenance.json
+zarvan build-ops sbom --output evidence/sbom.json
+zarvan build-ops reproduce --platform web --release --artifact build/web
+zarvan build --verify-reproducible --first ./first.zip --second ./second.zip
+zarvan build --watch web
+```
+
+The lock command writes exact first-line tool versions to
+`zarvan.toolchain.lock.json`. Builds enforce the lock when present. Override a
+tool executable with `ZARVAN_TOOL_DART`, `ZARVAN_TOOL_FLUTTER` or the
+corresponding uppercase tool name. Add native tools with repeated `--tool`
+options when creating the lock. Commit the lockfile with the project.
+
+The profiler uses recorded durations and the current configured DAG. It
+reports the dependency critical path and cache outcomes. Resource contention,
+older configurations and generated platform steps can make the estimate differ
+from elapsed wall time. Watch polls declared inputs plus the project config,
+`lib` and pubspec files, and uses the normal cache for incremental work.
+Stop it with Ctrl+C.
+
+Reproduction builds two temporary source copies with the pipeline cache disabled.
+Platform builds resolve dependencies offline. Known delivery, signing, worker, device and plugin steps are rejected during
+reproduction. Trusted command steps can still have external effects.
+The copies exclude Git metadata,
+build outputs, tool state and links are rejected. Projects requiring Git metadata,
+external path dependencies or symlinks may need a self-contained fixture.
+Directory comparisons hash sorted file paths and contents and ignore metadata
+such as timestamps and empty directories. The two-file verification command
+compares existing artifacts and does not build them. Provenance is unsigned
+and is not an attestation of publisher identity. The SBOM lists resolved Dart
+packages from the lockfile, including development dependencies. Native
+dependencies need separate inventories.
+
+### Pipeline evidence, signing and device tests
+
+```yaml
+pipeline:
+  steps:
+    sbom:
+      uses: zarvan.sbom
+      with: {output: evidence/sbom.json}
+    device:
+      uses: zarvan.device-test
+      with: {device: emulator-5554, test: integration_test/smoke_test.dart}
+    provenance:
+      uses: zarvan.provenance
+      needs: [sbom, device]
+      with:
+        artifacts: [build/game.zip]
+        toolchain: {flutter: flutter, dart: dart}
+        output: evidence/provenance.json
+    sign:
+      uses: zarvan.sign
+      needs: [provenance]
+      with:
+        platform: android
+        command: apksigner
+        args: [verify, build/app.apk]
+```
+
+Device tests require an available Flutter device and an integration test in the
+project. Signing commands are trusted external tools and require
+`ZARVAN_ALLOW_SIGNING=1`. Configure the actual signing command for the
+platform, including secure credential access. The example verifies an existing
+Android signature. Use platform-native signing and verification in production.
+The runner never caches signing, device tests, remote workers or delivery steps.
+
+### Trusted executable plugins
+
+```bash
+zarvan build plugins install --registry /trusted/plugins.json --name mycheck@1 --executable /trusted/bin/mycheck
+export ZARVAN_PLUGIN_REGISTRY=/trusted/plugins.json
+zarvan build plugins list --registry /trusted/plugins.json
+zarvan build plugins inspect --registry /trusted/plugins.json --name mycheck@1
+```
+
+A step can use `uses: mycheck@1`. The registry pins the executable's SHA-256
+and protocol version. Installation records an already obtained local executable.
+Review and protect both the registry and executable. Plugins run with the
+host's permissions and environment. The executable receives
+`--zarvan-plugin-v1` and one JSON request on stdin with `version`, `step`,
+`options` and `dependencies`. Emit JSON lines containing `{"log":"..."}`
+or a final `{"outputs":{...}}`, then exit zero. A changed executable is
+rejected until explicitly reinstalled. Plugin results are not cached.
+
+### Remote cache and workers
+
+```bash
+# On the trusted cache host, use a securely provisioned token of at least 32 characters.
+zarvan build-ops cache-serve --directory /srv/zarvan-cache --port 7423
+# On a trusted worker, after configuring the same token:
+export ZARVAN_REMOTE_CACHE_URL=https://cache.example.org
+zarvan build web --release
+```
+
+Set `ZARVAN_REMOTE_CACHE_TOKEN` securely on both hosts. The service binds to
+loopback. Use an authenticated TLS reverse proxy for remote access. The client
+accepts HTTPS or loopback HTTP, verifies transport digests and uses the local
+cache's output validation. Remote errors become misses. Cache writers must be
+trusted because they can supply build outputs. Payloads are limited to 128 MiB.
+Protect and monitor disk usage on the service host.
+
+A `zarvan.worker` step delegates to an existing authenticated
+`zarvan build-server` with a preconfigured project. The worker must report the
+requested clean Git revision. The worker executes its own configured pipeline,
+and can return named retained file artifacts after SHA-256 verification.
+
+```yaml
+pipeline:
+  secrets: {worker: ZARVAN_WORKER_TOKEN}
+  steps:
+    remote:
+      uses: zarvan.worker
+      with:
+        url: https://worker.example.org
+        revision: 0123456789abcdef0123456789abcdef01234567
+        tokenSecret: worker
+        artifacts: {build/game.zip: downloads/game.zip}
+```
+
+Provide HTTPS or loopback HTTP and the same bearer token configured on the
+worker. Worker projects and credentials must be provisioned by their owner.
+Multiple independent worker steps can run in parallel. This uses fixed,
+trusted worker pipelines and does not provision machines or transmit source.
+Only file artifacts are downloadable. Remote cancellation is best effort.
+
+### Release promotion and rollback
+
+```bash
+zarvan release record --project-dir . --file build/game.zip
+zarvan release promote ARTIFACT_SHA256 --env staging
+zarvan release rollback --env staging
+```
+
+The local release store copies and verifies artifacts by digest under
+`.zarvan/releases`. Environment pointers track the previous artifact for
+rollback. These commands update local records. To perform a provider operation,
+use `zarvan.release.promote` or `zarvan.release.rollback` with the same
+`provider`, `command`, `args` and optional `secretEnv` options as
+`zarvan.deploy.command`. The trusted provider CLI must support the requested
+operation and requires `ZARVAN_ALLOW_DEPLOY=1`. Configure its arguments to
+select the exact verified artifact and environment. Provider-side rollback
+support and authorization remain the operator's responsibility.
+
+For a local Dart package plugin, declare `version` and the following metadata
+in its pubspec, resolve its dependencies, then install it with
+`zarvan build plugins install --registry PATH --name check@1 --package-dir PATH_TO_PACKAGE`.
+
+```yaml
+name: check_plugin
+version: 1.2.0
+zarvan_plugin:
+  protocol: 1
+  executable: bin/check.dart
+```
+
+The installer compiles the trusted package locally and pins the resulting
+executable digest. The requested plugin major must match the package major.
+No packages are fetched from a registry automatically.

@@ -11,6 +11,7 @@ import '../build/process_tree.dart';
 
 import 'asset_pipeline_steps.dart';
 import 'build_console.dart';
+import 'build_ops_command.dart';
 import 'flutter_build_command.dart';
 
 /// Runs a project's versioned pipeline configuration.
@@ -31,7 +32,11 @@ class BuildCommand extends Command<int> {
       'Build a game for a platform or run its configured build pipeline.';
 
   /// Creates the `zarvan build` command.
-  BuildCommand({this.flutterExecutable = 'flutter'}) {
+  BuildCommand({String? flutterExecutable})
+    : flutterExecutable =
+          flutterExecutable ??
+          Platform.environment['ZARVAN_TOOL_FLUTTER'] ??
+          'flutter' {
     argParser
       ..addOption(
         'project-dir',
@@ -81,6 +86,35 @@ class BuildCommand extends Command<int> {
         negatable: false,
       )
       ..addOption('build-profile', help: 'Select a named pipeline profile.')
+      ..addFlag(
+        'doctor',
+        negatable: false,
+        help: 'Check the locked build toolchain.',
+      )
+      ..addFlag(
+        'profile-report',
+        negatable: false,
+        help: 'Report the recorded build critical path.',
+      )
+      ..addFlag(
+        'watch',
+        negatable: false,
+        help: 'Rebuild on declared input changes.',
+      )
+      ..addFlag(
+        'verify-reproducible',
+        negatable: false,
+        help: 'Compare two independently built artifacts.',
+      )
+      ..addOption(
+        'first',
+        help: 'First artifact for reproducibility comparison.',
+      )
+      ..addOption(
+        'second',
+        help: 'Second artifact for reproducibility comparison.',
+      )
+      ..addOption('explain-cache', help: 'Explain a step cache entry.')
       ..addOption('entrypoint', help: 'Dart entrypoint for a platform build.')
       ..addOption('base-href', help: 'Base URL for web builds.')
       ..addOption('pwa-strategy', help: 'PWA strategy for web builds.')
@@ -779,6 +813,33 @@ class BuildCommand extends Command<int> {
     if (_jsonOutput && _jsonSummary) {
       return _usageError('Choose either --json or --json-summary, not both.');
     }
+    final aliases = <String, bool>{
+      'doctor': argResults!['doctor'] as bool,
+      'profile': argResults!['profile-report'] as bool,
+      'watch': argResults!['watch'] as bool,
+      'verify': argResults!['verify-reproducible'] as bool,
+    }.entries.where((e) => e.value).map((e) => e.key).toList();
+    if (aliases.length > 1) return _usageError('Choose one build operation.');
+    if (aliases.isNotEmpty) {
+      final op = aliases.single;
+      final runner = CommandRunner<int>('zarvan', 'Build operations')
+        ..addCommand(BuildOpsCommand());
+      return await runner.run([
+            'build-ops',
+            op,
+            '--project-dir=$projectDirectory',
+            if (argResults!['run-id'] != null)
+              '--run-id=${argResults!['run-id']}',
+            if (argResults!['build-profile'] != null)
+              '--build-profile=${argResults!['build-profile']}',
+            if (argResults!['first'] != null) '--first=${argResults!['first']}',
+            if (argResults!['second'] != null)
+              '--second=${argResults!['second']}',
+            if (op == 'watch' && argResults!.rest.isNotEmpty)
+              '--platform=${argResults!.rest.first}',
+          ]) ??
+          1;
+    }
     final assistance = await _runAssistance(projectDirectory);
     if (assistance != null) return assistance;
     final platformResult = await _tryPlatformBuild(projectDirectory);
@@ -786,7 +847,8 @@ class BuildCommand extends Command<int> {
     final configPath = argResults!['config'] as String;
     final dryRun = argResults!['dry-run'] as bool;
     final format = argResults!['format'] as String;
-    final explainStep = argResults!['explain'] as String?;
+    final explainStep =
+        (argResults!['explain-cache'] ?? argResults!['explain']) as String?;
     final pruneCache = argResults!['prune-cache'] as bool;
     final maxAgeDaysRaw = argResults!['cache-max-age-days'] as String?;
     final maxBytesRaw = argResults!['cache-max-bytes'] as String?;
@@ -1114,7 +1176,7 @@ class BuildCommand extends Command<int> {
       final runner = _createRunner(
         projectDirectory,
         retainArtifacts: retainArtifacts,
-        cache: cache,
+        cache: useCache ? remoteCacheFromEnvironment(cache) : cache,
       );
       if (dryRun) {
         final inspection = runner.inspect(config, targets: targets);
@@ -1157,6 +1219,25 @@ class BuildCommand extends Command<int> {
         return 0;
       }
 
+      final lock = File(p.join(projectDirectory, 'zarvan.toolchain.lock.json'));
+      if (lock.existsSync()) {
+        final expected = readToolchainLock(await lock.readAsString());
+        final check = await inspectToolchain({
+          for (final name in expected.keys)
+            name:
+                Platform.environment['ZARVAN_TOOL_${name.toUpperCase()}'] ??
+                (name == 'flutter' ? flutterExecutable : name),
+        }, expected: expected);
+        if (check['healthy'] != true) {
+          _console.close();
+          _writeError(
+            'Toolchain differs from zarvan.toolchain.lock.json: ${jsonEncode(check)}',
+            code: 'TOOLCHAIN_MISMATCH',
+            hint: 'Run zarvan build --doctor.',
+          );
+          return 1;
+        }
+      }
       final durationHints = await _loadDurationHints(projectDirectory);
       result = await runner.run(
         config,
@@ -1489,6 +1570,8 @@ class BuildCommand extends Command<int> {
       const ZarvanRemoteAssetManifestStepHandler(),
       FlutterStepHandler(executable: flutterExecutable),
       ...builtInPipelineModules(),
+      ...buildExtensionHandlers(),
+      ...installedBuildPlugins(),
     ],
     cache:
         cache ??

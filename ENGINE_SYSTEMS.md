@@ -34,7 +34,7 @@ described in [ARCHITECTURE.md](ARCHITECTURE.md),
 
 | Capability | Source area / entry | Start with docs and tests |
 |---|---|---|
-| Scoped variables, hooks, listeners, triggers, batches and snapshots | `lib/src/variables/`, `lib/src/ecs/world.dart`, `lib/src/content/level.dart` | [Core guide](packages/zarvan_core/README.md#scoped-variable-store), [PRD](docs/proposals/variable-store-prd.md); `test/variable_store_test.dart`, `test/ops/world_ops_test.dart`, `benchmark/variable_store_benchmark.dart` |
+| Scoped variables, authored rules, hooks, listeners, signals, batches and snapshots | `lib/src/variables/`, `lib/src/ecs/world.dart`, `lib/src/content/level.dart` | [Core guide](packages/zarvan_core/README.md#scoped-variable-store), [PRD](docs/proposals/variable-store-prd.md); `test/variable_store_test.dart`, `test/ops/world_ops_test.dart`, `benchmark/variable_store_benchmark.dart` |
 | ECS entities, generation, pools, archetypes, component stores/registry and JSON | `lib/src/ecs/` (`entity*`, `archetype.dart`, `component_*`, `register_core_components.dart`) | [ECS](docs/concepts/ecs.md), [components](docs/reference/components.md); `test/entity_*_test.dart`, `component_*_test.dart` |
 | World lifecycle, hierarchy, names/tags, queries, builders, spawners, command buffering, snapshots/deltas/patches, serialization and save/restore | `ecs/world*.dart`, `hierarchy.dart`, `name.dart`, `tags.dart`, `game_builder.dart`, `spawner.dart`, `net/world_snapshot.dart` (all under `lib/src/`) | [ECS](docs/concepts/ecs.md), [content as data](docs/concepts/content-as-data.md); `test/world*_test.dart`, `hierarchy_test.dart`, `spawner_test.dart` |
 | Fixed stepping, system phases/order/groups/enabling, job execution, time scale, timers, event subscriptions, error diagnostics, profiling, deterministic RNG and replay | `lib/src/ecs/` (`fixed_stepper.dart`, `system*.dart`, `function_system.dart`, `job_system.dart`, `event_bus.dart`, `countdown_timer.dart`, `deterministic_random.dart`, `replay_recorder.dart`, `session_replay.dart`, `world_profiler.dart`, `dev_warnings.dart`, `engine_error.dart`, `ring_buffer.dart`, `world_timers.dart`) | [events](docs/reference/events.md), [replay diagnosis](docs/examples/debug-deterministic-replay.md), [performance](docs/concepts/performance.md); `test/system*_test.dart`, `fixed_stepper_test.dart`, `determinism_regression_test.dart`, `restore_determinism_test.dart`, `replay_recorder_test.dart`, `session_replay_test.dart` |
@@ -160,8 +160,9 @@ Use its inventory even when changing `zarvan_rendering`.
 
 ## 10. Repository-wide docs, integrations and validation
 
-- [Variable store PRD](docs/proposals/variable-store-prd.md) describes proposed
-  scoped gameplay variables and Studio editing. The feature is not implemented.
+- [Variable store PRD](docs/proposals/variable-store-prd.md) describes the
+  implemented scopes, Studio editing, runtime rules and persistence.
+  [Studio guide](docs/studio/user-guide.md) covers authoring and playtest.
 
 - [English documentation](agent-index/docs-en.md) and
   [Persian documentation](agent-index/docs-fa.md): every tracked concept,

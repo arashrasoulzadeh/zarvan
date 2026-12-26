@@ -18,6 +18,36 @@ void main() {
 
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
+  test('game variables survive save and continue into a new scene', () async {
+    final state = GameState();
+    final definitions = [
+      VariableDefinition(
+        id: 'coins',
+        name: 'Coins',
+        scope: VariableScope.game,
+        type: VariableType.integer,
+        defaultValue: 0,
+      ),
+    ];
+    final original = _buildWorld();
+    original
+        .ensureVariableStore(gameValues: state.variables)
+        .defineAll(definitions);
+    original.variables!.write(const VariableAddress('coins'), 12);
+    await SaveGame.save(original, gameState: state);
+    final restored = _buildWorld();
+    final restoredState = GameState();
+    expect(await SaveGame.load(restored, gameState: restoredState), isTrue);
+    expect(restored.variables!.read(const VariableAddress('coins')), 12);
+    final next = VariableStore(
+      definitions,
+      gameValues: restoredState.variables,
+    );
+    expect(next.read(const VariableAddress('coins')), 12);
+    original.dispose();
+    restored.dispose();
+  });
+
   test('hasSave is false before any save exists', () async {
     expect(await SaveGame.hasSave(), isFalse);
   });
@@ -48,13 +78,19 @@ void main() {
   test('save then load restores GameState data', () async {
     await SaveGame.save(
       _buildWorld()..spawn(),
-      gameState: GameState({'coins': 42, 'unlocked': ['forest']}),
+      gameState: GameState({
+        'coins': 42,
+        'unlocked': ['forest'],
+      }),
     );
 
     final restoredState = GameState({'coins': 0, 'temporary': true});
     await SaveGame.load(_buildWorld(), gameState: restoredState);
 
-    expect(restoredState.data, {'coins': 42, 'unlocked': ['forest']});
+    expect(restoredState.data, {
+      'coins': 42,
+      'unlocked': ['forest'],
+    });
     expect(restoredState.migrationVersion, 1);
   });
 
@@ -62,10 +98,7 @@ void main() {
     final savedWorld = _buildWorld();
     final savedEntity = savedWorld.spawn();
     savedWorld.componentsOf<Position>().set(savedEntity, Position(7, 9));
-    await SaveGame.save(
-      savedWorld,
-      gameState: GameState({'level': 3}),
-    );
+    await SaveGame.save(savedWorld, gameState: GameState({'level': 3}));
 
     final context = GameLoadingContext(
       scene: _SaveTestScene(),
@@ -78,7 +111,10 @@ void main() {
     final step = SaveGame.restoreStep(id: 'restore-save');
     var progress = 0.0;
 
-    await step.run(context, GameLoadingStepProgress((value) => progress = value));
+    await step.run(
+      context,
+      GameLoadingStepProgress((value) => progress = value),
+    );
 
     expect(context.restoredFromSave, isTrue);
     expect(context.world.entities.count, 1);
@@ -404,5 +440,9 @@ void main() {
 
 class _SaveTestScene extends Scene {
   @override
-  Future<void> populate(World world, SceneController scenes, GameState state) async {}
+  Future<void> populate(
+    World world,
+    SceneController scenes,
+    GameState state,
+  ) async {}
 }

@@ -1,5 +1,6 @@
 import 'component_registry.dart';
 import '../variables/variable_store.dart';
+import '../variables/variable_program.dart';
 import 'component_store.dart';
 import 'entity.dart';
 import 'dev_warnings.dart';
@@ -64,7 +65,57 @@ class World {
 
   /// Optional store owned by this scene world. Transfer game values explicitly
   /// when creating a replacement world, especially when scenes are suspended.
-  final VariableStore? variables;
+  VariableStore? _variables;
+  VariableStore? get variables => _variables;
+
+  /// Queues a named signal for delivery on the next event flush.
+  void signalVariables(String name) => events.emit(VariableSignal(name));
+
+  /// Creates a store if necessary, optionally sharing game-wide values.
+  VariableStore ensureVariableStore({Map<String, dynamic>? gameValues}) =>
+      _variables ??= VariableStore(const [], gameValues: gameValues);
+  final List<VariableRule> _variableRules = [];
+  final List<VariableSubscription> _variableSubscriptions = [];
+  final List<VariableHookBinding> _variableHooks = [];
+  final VariableHookRegistry variableHookRegistry;
+
+  /// Installs serialized hooks from the world's trusted registry.
+  void installVariableHooks(Iterable<VariableHookBinding> hooks) {
+    for (final hook in hooks) {
+      variableHookRegistry.install(_variables!, hook);
+      _variableHooks.add(hook);
+    }
+  }
+
+  /// Whether this world contains rules activated by named signals.
+  bool get hasVariableSignals => _hasVariableSignals;
+  bool _hasVariableSignals = false;
+
+  /// Authored rules installed in this world.
+  List<VariableRule> get variableRules => List.unmodifiable(_variableRules);
+
+  /// Adds definitions before loading entities from a level.
+  void defineVariables(Iterable<VariableDefinition> definitions) {
+    (_variables ??= VariableStore(const [])).defineAll(definitions);
+  }
+
+  /// Installs authored rules after their named entities have been bound.
+  void installVariableRules(
+    Iterable<VariableRule> rules,
+    Map<String, int> names,
+  ) {
+    final list = rules.toList();
+    final ids = {for (final rule in _variableRules) rule.id};
+    for (final rule in list) {
+      if (!ids.add(rule.id))
+        throw VariableError('duplicate', 'Duplicate rule ID.', id: rule.id);
+    }
+    if (list.isEmpty) return;
+    _variableSubscriptions.addAll(bindVariableRules(this, list, names));
+    _variableRules.addAll(list);
+    _hasVariableSignals |= list.any((rule) => rule.signal != null);
+  }
+
   final List<_SystemEntry> _systems = [];
 
   /// Job system for multithreaded work (collision broadphase, pathfinding, etc.).
@@ -102,8 +153,11 @@ class World {
     required this.width,
     required this.height,
     this.seed = 0,
-    this.variables,
-  }) : random = WorldRandom(seed) {
+    VariableStore? variables,
+    VariableHookRegistry? variableHookRegistry,
+  }) : _variables = variables,
+       variableHookRegistry = variableHookRegistry ?? VariableHookRegistry(),
+       random = WorldRandom(seed) {
     components.warnings = warnings;
   }
 
@@ -503,10 +557,18 @@ class World {
       'width': width,
       'height': height,
       if (variables case final store?)
-        'variables': {
-          'bindings': store.entityBindings(),
-          'values': store.snapshot(VariableScope.values.toSet()),
-        },
+        if (store.definitions.isNotEmpty)
+          'variables': {
+            'bindings': store.entityBindings(),
+            'values': store.snapshot(VariableScope.values.toSet()),
+          },
+      if (variables case final store?)
+        if (store.definitions.isNotEmpty || _variableRules.isNotEmpty)
+          'variableProgram': VariableProgram(
+            definitions: store.definitions.toList(),
+            rules: _variableRules,
+            hooks: _variableHooks,
+          ).toJson(),
       'entities': [
         for (final id in entities.all)
           {'id': id, 'components': components.serializeEntityWith(id, active)},
@@ -654,7 +716,14 @@ class World {
     _systems.clear();
     _timers = null;
     commands.clear();
-    variables?.clearScene();
+    for (final subscription in _variableSubscriptions) {
+      subscription.cancel();
+    }
+    _variableSubscriptions.clear();
+    _variableRules.clear();
+    _variableHooks.clear();
+    _hasVariableSignals = false;
+    variables?.dispose();
   }
 }
 

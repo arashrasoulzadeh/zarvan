@@ -6023,6 +6023,25 @@ zarvan variable preview <worldId>
 
 REST: `POST /v1/variable/preview` · MCP tool: `variable.preview` · JSON-RPC method: `variable.preview`
 
+### `variable.preview_batch`
+
+Preview a batch of variable writes.
+
+Each write contains id, optional entity, and value. Preview checks access and constraints without executing hooks.
+
+*read*.
+
+| Parameter | Type | Description |
+|---|---|---|
+| `worldId` | string; required | ID returned by world.build in the same server process. |
+| `writes` | json; required | List of variable writes. |
+
+```bash
+zarvan variable preview-batch <worldId>
+```
+
+REST: `POST /v1/variable/preview_batch` · MCP tool: `variable.preview_batch` · JSON-RPC method: `variable.preview_batch`
+
 ### `variable.read`
 
 Read one scoped variable in a sandbox world.
@@ -6063,6 +6082,25 @@ zarvan variable write <worldId>
 ```
 
 REST: `POST /v1/variable/write` · MCP tool: `variable.write` · JSON-RPC method: `variable.write`
+
+### `variable.write_batch`
+
+Apply an atomic batch of variable writes.
+
+Each write contains id, optional entity, and value. Preview checks access and constraints without executing hooks.
+
+*read*.
+
+| Parameter | Type | Description |
+|---|---|---|
+| `worldId` | string; required | ID returned by world.build in the same server process. |
+| `writes` | json; required | List of variable writes. |
+
+```bash
+zarvan variable write-batch <worldId>
+```
+
+REST: `POST /v1/variable/write_batch` · MCP tool: `variable.write_batch` · JSON-RPC method: `variable.write_batch`
 
 ## world
 
@@ -6546,7 +6584,7 @@ curl -H "Authorization: Bearer \$TOKEN" -H \'Content-Type: application/json\' -d
 
 ## Catalogue size
 
-This registry has **120** operations. The API serves all of them over MCP/HTTP when the configured `zarvan` CLI and Flutter SDK are available; three operations (`project.create`, `project.upgrade`, `release.build`) run as child processes.
+This registry has **122** operations. The API serves all of them over MCP/HTTP when the configured `zarvan` CLI and Flutter SDK are available; three operations (`project.create`, `project.upgrade`, `release.build`) run as child processes.
 
 ''',
 

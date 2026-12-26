@@ -35,6 +35,7 @@ import 'level_canvas.dart';
 import 'level_saver.dart';
 import 'level_editor.dart';
 import 'scene_panel.dart';
+import 'variable_editor.dart';
 import '../prefs/shortcuts.dart';
 import '../prefs/strings.dart';
 import '../studio_component_scope.dart';
@@ -2864,6 +2865,35 @@ class _LevelActionBar extends StatelessWidget {
       PlayTestPhase.failed => StudioStrings.t('level.retryGame'),
       _ => StudioStrings.t('level.runGame'),
     };
+    Future<void> editVariables() async {
+      final program = await showDialog<VariableProgram>(
+        context: context,
+        builder: (_) => VariableEditorDialog(
+          document: editor.document,
+          projectRoot: projectRoot,
+          hookRegistry: StudioPlugins.createVariableHookRegistry(),
+        ),
+      );
+      if (program != null) {
+        edit((e) => e.history.execute(SetVariableProgramCommand(program)));
+      }
+    }
+
+    Future<void> bindVariables() async {
+      final entity = editor.selected;
+      if (entity == null) return;
+      final result = await showDialog<({VariableBinding? binding})>(
+        context: context,
+        builder: (_) => VariableBindingDialog(
+          program: editor.document.variableProgram,
+          entity: entity,
+        ),
+      );
+      if (result != null) {
+        edit((e) => e.history.execute(SetVariableBindingCommand(entity, result.binding)));
+      }
+    }
+
     final toolbarContent = Row(
       mainAxisSize: inline || compact ? MainAxisSize.min : MainAxisSize.max,
       children: [
@@ -3021,6 +3051,10 @@ class _LevelActionBar extends StatelessWidget {
           tooltip: StudioStrings.t('level.moreActions'),
           onSelected: (action) {
             switch (action) {
+              case 'variables':
+                editVariables();
+              case 'bind-variables':
+                bindVariables();
               case 'output':
                 showPlayTestOutput();
               case 'diagnostics':
@@ -3061,6 +3095,16 @@ class _LevelActionBar extends StatelessWidget {
             }
           },
           itemBuilder: (context) => [
+            PopupMenuItem(
+              value: 'variables',
+              enabled: !locked,
+              child: Text(StudioStrings.isRtl ? 'متغیرها و قواعد' : 'Variables and rules'),
+            ),
+            PopupMenuItem(
+              value: 'bind-variables',
+              enabled: !locked && editor.selected != null,
+              child: Text(StudioStrings.isRtl ? 'متغیرهای موجودیت' : 'Entity variables'),
+            ),
             if (projectRoot != null)
               PopupMenuItem(
                 value: 'output',

@@ -175,7 +175,14 @@ class VariableAddress {
 
 /// A committed change or a proposed change passed to a before hook.
 class VariableChange {
-  const VariableChange(this.address, this.oldValue, this.newValue, this.source);
+  const VariableChange(
+    this.address,
+    this.oldValue,
+    this.newValue,
+    this.source, {
+    this.correlationId,
+    this.causeId,
+  });
 
   /// Owner and definition being changed.
   final VariableAddress address;
@@ -188,6 +195,12 @@ class VariableChange {
 
   /// Host supplied writer identity.
   final String source;
+
+  /// Sequence number within this store, when the change was committed.
+  final int? correlationId;
+
+  /// The change that caused a queued write, when known.
+  final int? causeId;
 }
 
 /// A write in a batch. All values are checked before any are committed.
@@ -232,13 +245,26 @@ class VariableStore {
   VariableStore(
     Iterable<VariableDefinition> definitions, {
     this.maxChainedBatches = 256,
-  }) {
+    Map<String, dynamic>? gameValues,
+  }) : _gameValues = gameValues ?? <String, dynamic>{} {
     if (maxChainedBatches < 1) {
       throw ArgumentError.value(maxChainedBatches, 'maxChainedBatches');
     }
-    final names = <(VariableScope, String?, String)>{};
+    defineAll(definitions);
+  }
+
+  /// Adds definitions from a loaded level. Repeated identical definitions are
+  /// accepted so several scenes can share a game definition.
+  void defineAll(Iterable<VariableDefinition> definitions) {
+    final names = {
+      for (final d in _definitions.values) (d.scope, d.entityTemplate, d.name),
+    };
+    final additions = <VariableDefinition>[];
     for (final definition in definitions) {
-      if (_definitions.containsKey(definition.id) ||
+      final existing = _definitions[definition.id];
+      if (existing != null && _sameDefinition(existing, definition)) continue;
+      if (existing != null ||
+          additions.any((d) => d.id == definition.id) ||
           !names.add((
             definition.scope,
             definition.entityTemplate,
@@ -250,11 +276,24 @@ class VariableStore {
           id: definition.id,
         );
       }
+      if (definition.scope == VariableScope.game &&
+          _gameValues.containsKey(definition.id)) {
+        definition.validate(_gameValues[definition.id]);
+      }
+      additions.add(definition);
+    }
+    for (final definition in additions) {
       _definitions[definition.id] = definition;
       if (definition.scope == VariableScope.entity) {
         (_templates[definition.entityTemplate!] ??= []).add(definition);
       }
       if (definition.scope != VariableScope.entity) {
+        if (definition.scope == VariableScope.game) {
+          _gameValues.putIfAbsent(
+            definition.id,
+            () => definition.validate(definition.defaultValue),
+          );
+        }
         _values[VariableAddress(definition.id)] = definition.validate(
           definition.defaultValue,
         );
@@ -262,8 +301,25 @@ class VariableStore {
     }
   }
 
+  static bool _sameDefinition(VariableDefinition a, VariableDefinition b) =>
+      a.id == b.id &&
+      a.name == b.name &&
+      a.scope == b.scope &&
+      a.type == b.type &&
+      a.defaultValue == b.defaultValue &&
+      a.entityTemplate == b.entityTemplate &&
+      a.min == b.min &&
+      a.max == b.max &&
+      a.maxLength == b.maxLength &&
+      (a.writers == null
+          ? b.writers == null
+          : b.writers != null &&
+                a.writers!.length == b.writers!.length &&
+                a.writers!.containsAll(b.writers!));
+
   /// Maximum batches processed in one notification chain.
   final int maxChainedBatches;
+  final Map<String, dynamic> _gameValues;
   final _definitions = <String, VariableDefinition>{};
   final _templates = <String, List<VariableDefinition>>{};
   final _values = <VariableAddress, Object>{};
@@ -272,7 +328,9 @@ class VariableStore {
   final _after = <String, List<VariableListener>>{};
   final _listeners = <VariableAddress, List<VariableListener>>{};
   final _triggers = <VariableAddress, List<_VariableTrigger>>{};
-  final _pending = Queue<List<VariableWrite> Function()>();
+  final _pending = Queue<(List<VariableWrite> Function(), int?)>();
+  int _sequence = 0;
+  int? _activeCause;
   final _diagnostics = <String>[];
   bool _dispatching = false;
   bool _validating = false;
@@ -295,6 +353,9 @@ class VariableStore {
   /// Whether an entity has a bound template.
   bool isEntityBound(int entity) => _entities.containsKey(entity);
 
+  /// Template bound to an entity, or null when it has no variables.
+  String? entityTemplate(int entity) => _entities[entity];
+
   /// Entity template bindings needed to restore values after ID remapping.
   Map<String, String> entityBindings() => {
     for (final entry in _entities.entries) entry.key.toString(): entry.value,
@@ -302,8 +363,17 @@ class VariableStore {
 
   /// Reads a bound value, throwing if the target is missing.
   Object read(VariableAddress address) =>
-      _values[address] ??
+      ((address.entity == null &&
+              _definitions[address.id]?.scope == VariableScope.game
+          ? _gameValues[address.id] as Object?
+          : _values[address])) ??
       (throw VariableError('missing', 'No value for target.', id: address.id));
+
+  void _put(VariableAddress address, Object value) {
+    _values[address] = value;
+    if (definition(address.id).scope == VariableScope.game)
+      _gameValues[address.id] = value;
+  }
 
   /// Checks access without running custom hooks or changing values. A hook
   /// may transform the proposed value, so its final value is unknown here.
@@ -386,6 +456,16 @@ class VariableStore {
     }
   }
 
+  /// Releases callbacks and scene-owned values when the owning world exits.
+  /// Game values remain in the shared map for subsequent scenes.
+  void dispose() {
+    clearScene();
+    _listeners.clear();
+    _triggers.clear();
+    _before.clear();
+    _after.clear();
+  }
+
   void _removeAddresses(bool Function(VariableAddress) matches) {
     _values.removeWhere((a, _) => matches(a));
     _listeners.removeWhere((a, _) => matches(a));
@@ -403,6 +483,24 @@ class VariableStore {
         'Cannot change ownership during a write.',
       );
     }
+  }
+
+  /// Returns indexed runtime dependencies. Arbitrary Dart code cannot be indexed.
+  Map<String, Object?> inspect(String id) {
+    final d = definition(id);
+    return {
+      'definition': d.toJson(),
+      'beforeHooks': _before[id]?.length ?? 0,
+      'afterHooks': _after[id]?.length ?? 0,
+      'listeners': _listeners.entries
+          .where((entry) => entry.key.id == id)
+          .fold<int>(0, (n, entry) => n + entry.value.length),
+      'triggers': {
+        for (final entry in _triggers.entries)
+          if (entry.key.id == id) ...entry.value,
+      }.length,
+      'customCodeReferences': 'unknown',
+    };
   }
 
   /// Registers a transform for every instance of the definition.
@@ -507,7 +605,7 @@ class VariableStore {
     if (_validating) {
       throw const VariableError('busy', 'Before hooks cannot write variables.');
     }
-    _pending.add(prepare);
+    _pending.add((prepare, _activeCause));
     if (_dispatching) return;
     _dispatching = true;
     try {
@@ -516,7 +614,8 @@ class VariableStore {
         if (++count > maxChainedBatches) {
           throw const VariableError('cycle', 'Chained write limit exceeded.');
         }
-        final batch = _pending.removeFirst()();
+        final (prepareBatch, cause) = _pending.removeFirst();
+        final batch = prepareBatch();
         final changes = <VariableChange>[];
         final seen = <VariableAddress>{};
         _validating = true;
@@ -544,37 +643,97 @@ class VariableStore {
             }
             value = d.validate(value);
             if (value != old)
-              changes.add(VariableChange(w.address, old, value, w.source));
+              changes.add(
+                VariableChange(
+                  w.address,
+                  old,
+                  value,
+                  w.source,
+                  correlationId: ++_sequence,
+                  causeId: cause,
+                ),
+              );
           }
         } finally {
           _validating = false;
         }
         for (final change in changes) {
-          _values[change.address] = change.newValue;
+          _put(change.address, change.newValue);
         }
-        for (final change in changes) {
-          for (final callback in [
-            ...?_after[change.address.id],
-            ...?_listeners[change.address],
-          ]) {
-            _notify(() => callback(change));
-          }
-        }
-        final triggers = <_VariableTrigger>{
-          for (final change in changes) ...?_triggers[change.address],
-        };
-        for (final trigger in triggers) {
-          _notify(() {
-            final now = trigger.condition();
-            final fire = now && !trigger.wasTrue;
-            trigger.wasTrue = now;
-            if (fire) trigger.action();
-          });
-        }
+        _publish(changes);
       }
     } finally {
       _pending.clear();
       _dispatching = false;
+    }
+  }
+
+  /// Publishes game values changed by another scene while this store was paused.
+  void refreshGameValues() {
+    _checkLifecycle();
+    final changes = <VariableChange>[];
+    for (final d in definitions.where((d) => d.scope == VariableScope.game)) {
+      final address = VariableAddress(d.id);
+      final current = read(address);
+      final previous = _values[address]!;
+      if (current != previous) {
+        _values[address] = current;
+        changes.add(
+          VariableChange(
+            address,
+            previous,
+            current,
+            'scene',
+            correlationId: ++_sequence,
+          ),
+        );
+      }
+    }
+    if (changes.isEmpty) return;
+    _dispatching = true;
+    try {
+      _publish(changes);
+    } finally {
+      _dispatching = false;
+    }
+    _enqueue(() => const []);
+  }
+
+  void _publish(List<VariableChange> changes) {
+    for (final change in changes) {
+      for (final callback in [
+        ...?_after[change.address.id],
+        ...?_listeners[change.address],
+      ]) {
+        _withCause(change.correlationId, () => _notify(() => callback(change)));
+      }
+    }
+    final triggers = <_VariableTrigger>{
+      for (final change in changes) ...?_triggers[change.address],
+    };
+    for (final trigger in triggers) {
+      final cause = changes
+          .where((c) => trigger.dependencies.contains(c.address))
+          .firstOrNull;
+      _withCause(
+        cause?.correlationId,
+        () => _notify(() {
+          final now = trigger.condition();
+          final fire = now && !trigger.wasTrue;
+          trigger.wasTrue = now;
+          if (fire) trigger.action();
+        }),
+      );
+    }
+  }
+
+  void _withCause(int? cause, void Function() action) {
+    final previous = _activeCause;
+    _activeCause = cause;
+    try {
+      action();
+    } finally {
+      _activeCause = previous;
     }
   }
 
@@ -592,7 +751,7 @@ class VariableStore {
   List<Map<String, Object?>> snapshot(Set<VariableScope> scopes) => [
     for (final entry in _values.entries)
       if (scopes.contains(definition(entry.key.id).scope))
-        {...entry.key.toJson(), 'value': entry.value},
+        {...entry.key.toJson(), 'value': read(entry.key)},
   ];
 
   /// Restores values for already bound owners without firing hooks or
@@ -619,7 +778,9 @@ class VariableStore {
       }
       restored[address] = definition(address.id).validate(row['value']);
     }
-    _values.addAll(restored);
+    for (final entry in restored.entries) {
+      _put(entry.key, entry.value);
+    }
     for (final list in _triggers.values) {
       for (final trigger in list) {
         trigger.wasTrue = trigger.condition();

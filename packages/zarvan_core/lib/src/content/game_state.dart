@@ -16,24 +16,33 @@
 class GameState {
   final Map<String, dynamic> data;
 
+  /// Values shared by scoped variable stores across scene transitions.
+  final Map<String, dynamic> variables;
+
   /// Schema migration version for save/load. Increment this when
   /// [data] changes shape in a way that breaks old saves.
   /// `SaveGame.load` will call `migrate` if the save's version differs
   /// from this value.
   final int migrationVersion;
 
-  GameState([Map<String, dynamic>? data, this.migrationVersion = 1])
-    : data = data ?? <String, dynamic>{};
+  GameState([
+    Map<String, dynamic>? data,
+    this.migrationVersion = 1,
+    Map<String, dynamic>? variables,
+  ]) : data = data ?? <String, dynamic>{},
+       variables = variables ?? <String, dynamic>{};
 
   Map<String, dynamic> toJson() => {
     'data': data,
     'migrationVersion': migrationVersion,
+    if (variables.isNotEmpty) 'variables': variables,
   };
 
   factory GameState.fromJson(Map<String, dynamic> json) {
     return GameState(
       Map<String, dynamic>.from(json['data'] as Map? ?? {}),
       json['migrationVersion'] as int? ?? 1,
+      Map<String, dynamic>.from(json['variables'] as Map? ?? {}),
     );
   }
 }

@@ -41,6 +41,7 @@ OpOutcome _variableResult(OpOutcome Function() run) {
           ? ErrorCode.forbidden
           : ErrorCode.validationFailed,
       error.toString(),
+      details: error.toJson(),
     );
   }
 }
@@ -60,6 +61,76 @@ VariableAddress _variableAddress(Map<String, Object?> a) =>
     VariableAddress(a['id']! as String, entity: a['entity'] as int?);
 
 List<Operation> _variableOperations() => [
+  for (final preview in [true, false])
+    Operation(
+      name: preview ? 'variable.preview_batch' : 'variable.write_batch',
+      summary: preview
+          ? 'Preview a batch of variable writes.'
+          : 'Apply an atomic batch of variable writes.',
+      description:
+          'Each write contains id, optional entity, and value. '
+          'Preview checks access and constraints without executing hooks.',
+      kind: OperationKind.read,
+      scope: OperationScope.pure,
+      params: const [
+        _worldId,
+        Param(
+          'writes',
+          ParamType.json,
+          required: true,
+          description: 'List of variable writes.',
+        ),
+      ],
+      handler: (ctx, a) => _variableResult(() {
+        final store = _variables(ctx, a);
+        final rows = a['writes'];
+        if (rows is! List || rows.length > 1000) {
+          throw OpError(
+            ErrorCode.invalidParams,
+            'Expected at most 1000 writes.',
+          );
+        }
+        final writes = <VariableWrite>[];
+        final seen = <VariableAddress>{};
+        for (final row in rows) {
+          if (row is! Map ||
+              row['id'] is! String ||
+              row['value'] == null ||
+              (row['entity'] != null && row['entity'] is! int)) {
+            throw OpError(ErrorCode.invalidParams, 'Invalid variable write.');
+          }
+          final address = VariableAddress(
+            row['id'] as String,
+            entity: row['entity'] as int?,
+          );
+          if (!seen.add(address)) {
+            throw VariableError(
+              'duplicate',
+              'Duplicate batch target.',
+              id: address.id,
+            );
+          }
+          writes.add(
+            VariableWrite(address, row['value'] as Object, source: ctx.actor),
+          );
+        }
+        if (preview) {
+          return OpOutcome.data({
+            'writes': [
+              for (final write in writes)
+                store.preview(write.address, write.value, source: write.source),
+            ],
+          });
+        }
+        store.writeBatch(writes);
+        return OpOutcome.data({
+          'writes': [
+            for (final write in writes)
+              {...write.address.toJson(), 'value': store.read(write.address)},
+          ],
+        });
+      }),
+    ),
   Operation(
     name: 'variable.list',
     summary: 'List definitions and values in a sandbox world.',
@@ -73,6 +144,10 @@ List<Operation> _variableOperations() => [
       return OpOutcome.data({
         'definitions': [for (final d in store.definitions) d.toJson()],
         'values': store.snapshot(VariableScope.values.toSet()),
+        'hooks': [
+          for (final schema in _world(ctx, a).variableHookRegistry.schemas)
+            schema.toJson(),
+        ],
       });
     }),
   ),

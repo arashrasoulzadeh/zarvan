@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:zarvan_core/zarvan_core.dart';
 
@@ -84,5 +85,71 @@ void main() {
       store.releaseEntity(i);
     }
   }, samples: 10);
+  final world = World(width: 10, height: 10);
+  world.defineVariables([
+    VariableDefinition(
+      id: 'coins',
+      name: 'Coins',
+      scope: VariableScope.game,
+      type: VariableType.integer,
+      defaultValue: 0,
+    ),
+    VariableDefinition(
+      id: 'opened',
+      name: 'Opened',
+      scope: VariableScope.scene,
+      type: VariableType.boolean,
+      defaultValue: false,
+    ),
+  ]);
+  world.installVariableRules([
+    VariableRule(
+      id: 'door',
+      conditions: const [
+        VariableCondition(
+          VariableReference('coins'),
+          VariableComparison.greater,
+          0,
+        ),
+      ],
+      actions: const [
+        VariableAction(VariableReference('opened'), VariableOperation.toggle),
+      ],
+    ),
+  ], {});
+  measure('1000 authored rule activations', () {
+    for (var i = 0; i < 1000; i++) {
+      world.variables!.write(const VariableAddress('coins'), 1);
+      world.variables!.write(const VariableAddress('coins'), 0);
+    }
+  });
+  world.dispose();
+  final chain = VariableStore([
+    VariableDefinition(
+      id: 'n',
+      name: 'N',
+      scope: VariableScope.scene,
+      type: VariableType.integer,
+      defaultValue: 0,
+    ),
+  ]);
+  const n = VariableAddress('n');
+  chain.listen(n, (change) {
+    if ((change.newValue as int) < 100) chain.increment(n, 1);
+  });
+  measure('100 chained writes', () => chain.write(n, 1));
+  final beforeRss = ProcessInfo.currentRss;
+  for (var i = 0; i < 10000; i++) {
+    store.bindEntity(i, 'enemy');
+  }
+  final boundRss = ProcessInfo.currentRss;
+  for (var i = 0; i < 10000; i++) {
+    store.releaseEntity(i);
+  }
+  results['entity RSS bytes'] = {
+    'before': beforeRss,
+    'bound': boundRss,
+    'released': ProcessInfo.currentRss,
+  };
   print(jsonEncode({'results': results, 'checksum': checksum}));
 }

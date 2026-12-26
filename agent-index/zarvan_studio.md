@@ -2,7 +2,7 @@
 
 # zarvan_studio
 
-[Inventory home](README.md) · 446 paths · Exact paths relative to repository root.
+[Inventory home](README.md) · 448 paths · Exact paths relative to repository root.
 
 Use the public entrypoints, implementation, docs and corresponding tests together. Presence here is not a claim that a file is public API or that its tests pass.
 
@@ -15,7 +15,7 @@ Use the public entrypoints, implementation, docs and corresponding tests togethe
 - `packages/zarvan_studio/lib/studio_ui.dart`
 - `packages/zarvan_studio/lib/zarvan_studio.dart`
 
-## Library implementation (95)
+## Library implementation (96)
 
 ### `packages/zarvan_studio/lib/src`
 
@@ -86,6 +86,7 @@ Use the public entrypoints, implementation, docs and corresponding tests togethe
 - `packages/zarvan_studio/lib/src/level/level_saver.dart`
 - `packages/zarvan_studio/lib/src/level/level_screen.dart`
 - `packages/zarvan_studio/lib/src/level/scene_panel.dart`
+- `packages/zarvan_studio/lib/src/level/variable_editor.dart`
 
 ### `packages/zarvan_studio/lib/src/lsp`
 
@@ -178,7 +179,7 @@ Use the public entrypoints, implementation, docs and corresponding tests togethe
 
 - `packages/zarvan_studio/lib/src/validation/validation_panel.dart`
 
-## Tests and test support (89)
+## Tests and test support (90)
 
 ### `packages/zarvan_studio/test`
 
@@ -266,6 +267,7 @@ Use the public entrypoints, implementation, docs and corresponding tests togethe
 - `packages/zarvan_studio/test/textures_test.dart`
 - `packages/zarvan_studio/test/unsaved_work_safety_test.dart`
 - `packages/zarvan_studio/test/validation_panel_test.dart`
+- `packages/zarvan_studio/test/variable_editor_test.dart`
 - `packages/zarvan_studio/test/widget_test.dart`
 
 ### `packages/zarvan_studio/test/fixtures`

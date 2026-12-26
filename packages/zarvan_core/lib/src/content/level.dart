@@ -3,6 +3,8 @@ import '../ecs/entity.dart';
 import '../ecs/name.dart';
 import 'prefab_registry.dart';
 import '../ecs/world.dart';
+import '../variables/variable_program.dart';
+import '../variables/variable_store.dart';
 
 /// Thrown when level JSON fails validation. Carries a specific,
 /// human/agent-readable path to the bad field rather than a generic
@@ -62,16 +64,28 @@ class Level {
   /// still required. With [prefabs], entities carrying a `prefabRef` are
   /// replaced by that prefab (see [PrefabRegistry.expandRefs]); a named
   /// placeholder's name moves to the prefab's first entity.
+  ///
+  /// Set [restoreGameVariables] to false when restoring a scene snapshot
+  /// while preserving the current game's values.
   static Map<String, EntityId> loadInto(
     World world,
     Map<String, dynamic> json, {
     bool strict = false,
     PrefabRegistry? prefabs,
     bool defaults = false,
+    bool restoreGameVariables = true,
   }) {
     var entities = validate(json);
     if (defaults) entities = _withDefaults(world, entities);
     if (strict) _checkStrict(world, entities);
+    final rawProgram = json['variableProgram'];
+    final program = rawProgram is Map
+        ? VariableProgram.fromJson(rawProgram.cast<String, dynamic>())
+        : null;
+    if (program != null) {
+      world.defineVariables(program.definitions);
+      world.installVariableHooks(program.hooks);
+    }
     final named = <String, EntityId>{};
     final spawned = <EntityId>[];
     final remapped = <int, int>{};
@@ -85,9 +99,46 @@ class Level {
       if (entityJson['name'] case final String name) {
         named[name] = id;
         if (world.components.isRegistered('name')) world.setName(id, name);
+      } else if (world.components.isRegistered('name')) {
+        final name = world.nameOf(id);
+        if (name != null) named[name] = id;
+      }
+    }
+    if (prefabs != null) {
+      final replaced = prefabs.expandRefs(world, only: spawned);
+      for (var i = 0; i < spawned.length; i++) {
+        final instance = replaced[spawned[i]];
+        if (instance != null) spawned[i] = instance.root;
+      }
+      for (final entry in remapped.entries.toList()) {
+        final instance = replaced[entry.value];
+        if (instance != null) remapped[entry.key] = instance.root;
+      }
+      for (final entry in named.entries.toList()) {
+        final instance = replaced[entry.value];
+        if (instance == null) continue;
+        named[entry.key] = instance.root;
+        if (world.components.isRegistered('name')) {
+          world.setName(instance.root, entry.key);
+        }
       }
     }
     final store = world.variables;
+    for (var i = 0; i < entities.length; i++) {
+      final binding = entities[i]['variableBinding'];
+      if (binding is Map) {
+        if (store == null)
+          throw LevelLoadException('Variable binding requires definitions.');
+        final parsed = VariableBinding.fromJson(
+          binding.cast<String, dynamic>(),
+        );
+        store.bindEntity(
+          spawned[i],
+          parsed.template,
+          overrides: parsed.overrides,
+        );
+      }
+    }
     final saved = json['variables'];
     if (store != null && saved is Map<String, dynamic>) {
       final bindings = saved['bindings'] as Map? ?? const {};
@@ -102,7 +153,14 @@ class Level {
         store.bindEntity(newId, entry.value as String);
       }
       store.restore(
-        (saved['values'] as List? ?? const []).cast<Map<String, dynamic>>(),
+        (saved['values'] as List? ?? const [])
+            .cast<Map<String, dynamic>>()
+            .where(
+              (row) =>
+                  restoreGameVariables ||
+                  store.definition(row['id'] as String).scope !=
+                      VariableScope.game,
+            ),
         remapEntity: (id) =>
             remapped[id] ??
             (throw LevelLoadException(
@@ -110,17 +168,7 @@ class Level {
             )),
       );
     }
-    if (prefabs != null) {
-      final replaced = prefabs.expandRefs(world, only: spawned);
-      for (final entry in named.entries.toList()) {
-        final instance = replaced[entry.value];
-        if (instance == null) continue;
-        named[entry.key] = instance.root;
-        if (world.components.isRegistered('name')) {
-          world.setName(instance.root, entry.key);
-        }
-      }
-    }
+    if (program != null) world.installVariableRules(program.rules, named);
     return named;
   }
 

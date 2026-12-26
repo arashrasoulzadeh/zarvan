@@ -38,6 +38,7 @@ export 'src/ecs/entity.dart';
 export 'src/ecs/event_bus.dart';
 export 'src/content/game_state.dart';
 export 'src/variables/variable_store.dart';
+export 'src/variables/variable_program.dart';
 export 'src/content/big_number.dart';
 export 'src/content/save_codec.dart';
 export 'src/content/save_migrations.dart';

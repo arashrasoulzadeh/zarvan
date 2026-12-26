@@ -46,8 +46,10 @@ class FieldEditorContext {
 
 /// Builds a custom control for one component field in the inspector (a colour picker for an ARGB int, a
 /// curve editor for a list of points, ...).
-typedef FieldEditorBuilder =
-    Widget Function(BuildContext context, FieldEditorContext editing);
+typedef FieldEditorBuilder = Widget Function(
+  BuildContext context,
+  FieldEditorContext editing,
+);
 
 /// Values a package page needs while it is open inside a Studio project.
 void _ignorePageDirtyState(bool _) {}
@@ -90,15 +92,18 @@ class StudioProjectPageContext {
 }
 
 /// Builds a package-owned page in the open-project workspace.
-typedef StudioProjectPageBuilder =
-    Widget Function(BuildContext context, StudioProjectPageContext project);
+typedef StudioProjectPageBuilder = Widget Function(
+  BuildContext context,
+  StudioProjectPageContext project,
+);
 
 /// Builds a package-owned page label from the active Studio context.
 typedef StudioProjectPageLabelBuilder = String Function(BuildContext context);
 
 /// Builds an optional package-owned page description from Studio context.
-typedef StudioProjectPageDescriptionBuilder =
-    String? Function(BuildContext context);
+typedef StudioProjectPageDescriptionBuilder = String? Function(
+  BuildContext context,
+);
 
 /// An optional page contributed by a package to the open-project workspace.
 class StudioProjectPage {
@@ -273,6 +278,7 @@ class StudioPlugin {
     this.fieldEditors = const {},
     this.projectPages = const [],
     this.previewSetup,
+    this.variableHooks,
   });
 
   final String name;
@@ -296,6 +302,9 @@ class StudioPlugin {
 
   /// Optional setup for custom component registration and systems in Studio Preview.
   final PreviewSetup? previewSetup;
+
+  /// Registers trusted variable hook factories for editing and preview.
+  final void Function(VariableHookRegistry registry)? variableHooks;
 }
 
 /// The registered [StudioPlugin]s. Register at startup, before the first screen is built; a later plugin
@@ -307,6 +316,15 @@ class StudioPlugins {
 
   /// The registered plugins, oldest first.
   static List<StudioPlugin> get all => List.unmodifiable(_plugins);
+
+  /// Creates the hook registry used by the variable editor and preview worlds.
+  static VariableHookRegistry createVariableHookRegistry() {
+    final registry = VariableHookRegistry();
+    for (final plugin in _plugins) {
+      plugin.variableHooks?.call(registry);
+    }
+    return registry;
+  }
 
   /// Package pages in registration order, paired with their plugin names.
   static List<RegisteredStudioProjectPage> get projectPages => [

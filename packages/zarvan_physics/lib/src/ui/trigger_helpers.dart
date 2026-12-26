@@ -13,6 +13,8 @@ class TriggerEvent {
   TriggerEvent(this.triggerId, this.zone, this.other, this.data);
 }
 
+final _zoneSubscriptions = Expando<Subscription>();
+
 /// Wires up every `TriggerZone` in [world]: whenever something collides
 /// with one, emits `TriggerEvent`. Call once (e.g. from `Scene.populate`,
 /// after `CollisionSystem` is registered) — same "subscribe once at
@@ -25,19 +27,43 @@ class TriggerEvent {
 /// `onCollisionInvolving` handler would otherwise need, the same
 /// "menu is data, not code" shift `ButtonMenuScene` made for menus.
 void installTriggerZones(World world) {
-  world.events.on<CollisionEvent>((event) {
+  if (_zoneSubscriptions[world]?.isActive ?? false) return;
+  var lastTick = -2;
+  var previous = <(int, int, int, int)>{};
+  var current = <(int, int, int, int)>{};
+  void signalOnEnter(int zone, int other, String name) {
+    if (!world.hasVariableSignals) return;
+    final tick = world.tick;
+    if (tick != lastTick) {
+      previous = tick == lastTick + 1 ? current : {};
+      current = {};
+      lastTick = tick;
+    }
+    final pair = (
+      zone,
+      world.generationOf(zone),
+      other,
+      world.generationOf(other),
+    );
+    if (current.add(pair) && !previous.contains(pair))
+      world.signalVariables(name);
+  }
+
+  _zoneSubscriptions[world] = world.events.on<CollisionEvent>((event) {
     final zones = world.componentsOf<TriggerZone>();
     final zoneA = zones.get(event.a);
     if (zoneA != null) {
       world.events.emit(
         TriggerEvent(zoneA.triggerId, event.a, event.b, zoneA.data),
       );
+      signalOnEnter(event.a, event.b, zoneA.triggerId);
     }
     final zoneB = zones.get(event.b);
     if (zoneB != null) {
       world.events.emit(
         TriggerEvent(zoneB.triggerId, event.b, event.a, zoneB.data),
       );
+      signalOnEnter(event.b, event.a, zoneB.triggerId);
     }
   });
 }

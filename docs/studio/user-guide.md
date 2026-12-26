@@ -517,3 +517,30 @@ Every studio action has a CLI equivalent, which is what makes the editor agent-f
 `set-layer`, `paint-tile`, `fill-region`, `import-tmx`, `export-tmx`, `export-levels`,
 `save-prefab`, `place-prefab` and `project-manifest`. Run `zarvan studio --help` for
 the arguments.
+
+## Variables and rules
+
+Open **More actions → Variables and rules** in the level toolbar. Add definitions for game,
+scene or entity scope, choose a type and default, and optionally set bounds
+or allowed writer IDs. Entity definitions belong to a named template.
+Select an entity and use **More actions → Entity variables** to bind its template and set
+instance overrides. The editor shows references before changes and blocks
+deletion while a definition is referenced. Apply commits the edit to undo
+history. Use the import control to reuse game definitions from other levels
+under `assets/levels`.
+
+For a pickup, declare game integer `Coins` with default zero. Give the
+pickup a Position, Collider and TriggerZone with trigger ID `coin.touch`.
+Create a rule with that signal and an increment action of one on Coins.
+The signal fires on contact entry. The level needs a CollisionSystem, which
+the default platformer preview installs. A rule without a signal fires when
+its conditions change from false to true. For example, check Coins >= 10
+and set a declared scene boolean `DoorOpen` to true. Game systems can read
+DoorOpen to open the door.
+
+The Hooks section configures registered hooks such as numeric clamp.
+Hook availability depends on the trusted registry supplied by the host. A Studio host can register additional schemas and factories through `StudioPlugin.variableHooks`. The same hook IDs must be registered by the game.
+During playtest, open **Inspect variables** to edit live values and inspect
+dependencies and the bounded change history. History records the tick,
+source and causal change IDs when available. Stop or restart playtest to
+discard live edits. Custom Dart references cannot be indexed automatically.

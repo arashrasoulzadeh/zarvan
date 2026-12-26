@@ -158,13 +158,23 @@ class SaveGame {
       worldJson = migrate(worldJson, savedVersion);
     }
 
+    final savedState = decoded['gameState'];
+    if (gameState != null &&
+        savedState is Map &&
+        savedState['variables'] is Map) {
+      gameState.variables
+        ..clear()
+        ..addAll(Map<String, dynamic>.from(savedState['variables'] as Map));
+    }
+    if (gameState != null && worldJson['variableProgram'] != null) {
+      world.ensureVariableStore(gameValues: gameState.variables);
+    }
     Level.loadInto(world, worldJson);
 
     if (onCloudSync != null) {
       await onCloudSync(slot, worldJson);
     }
 
-    final savedState = decoded['gameState'];
     final savedStateData = savedState is Map<String, dynamic>
         ? savedState['data']
         : null;

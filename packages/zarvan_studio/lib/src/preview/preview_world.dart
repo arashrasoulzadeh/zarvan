@@ -6,7 +6,7 @@ import 'package:zarvan_gameplay/factory_puzzle.dart'
 import 'package:zarvan_gameplay/idle.dart' show registerWaveCombatComponents;
 import 'package:zarvan_gameplay/platformer.dart';
 import 'package:zarvan_physics/zarvan_physics.dart'
-    show registerPhysicsComponents;
+    show registerPhysicsComponents, installTriggerZones;
 
 import '../plugins/studio_plugins.dart';
 
@@ -36,8 +36,11 @@ class PreviewWorld {
     required double width,
     required double height,
   }) {
-    final world = World(width: width, height: height)
-      ..profiler = WorldProfiler();
+    final world = World(
+      width: width,
+      height: height,
+      variableHookRegistry: StudioPlugins.createVariableHookRegistry(),
+    )..profiler = WorldProfiler();
     final runtime = PreviewRuntimeSettings();
     registerCoreComponents(world);
     registerPhysicsComponents(world);
@@ -55,6 +58,7 @@ class PreviewWorld {
       ),
     );
     final named = Level.loadInto(world, document.toJson());
+    if (world.hasVariableSignals) installTriggerZones(world);
     final player = named['player'];
     runtime.cameraFollowEntity = player;
     InputState? input;

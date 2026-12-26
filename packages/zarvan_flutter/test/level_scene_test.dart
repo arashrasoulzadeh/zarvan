@@ -42,6 +42,22 @@ final _bundle = _Bundle({
 });
 
 void main() {
+  test('restoring a level scene reuses snapshot entities', () async {
+    final world = _world();
+    final entity = world.spawn();
+    world.setName(entity, 'player');
+    final scene = LevelScene(
+      asset: 'missing.json',
+      bundle: _bundle,
+      setup: (world, named, scenes, state) {
+        expect(named['player'], entity);
+      },
+    );
+    scene.bindRestoringFromSave(true);
+    await scene.populate(world, SceneController(), GameState());
+    expect(world.entities.count, 1);
+  });
+
   test(
     'populate loads the level, then runs setup with the named entities',
     () async {

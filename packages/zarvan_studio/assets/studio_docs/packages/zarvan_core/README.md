@@ -371,6 +371,14 @@ dart pub global run coverage:test_with_coverage
 # coverage/lcov.info
 ```
 
+## Scoped variable store
+
+The public `VariableStore` supports game, scene and entity values, typed
+definitions, hooks, listeners, triggers and atomic batches. Level documents
+carry authored rules and hook bindings. See the Studio user guide for editing
+and playtest workflows. Game values are shared through `GameState.variables`.
+The Flutter save API restores world snapshots and game state when supplied.
+
 ## Benchmarks
 
 `benchmark/` holds `package:benchmark_harness` micro-benchmarks for

@@ -1,5 +1,45 @@
 import '../content/level_document.dart';
+import '../variables/variable_program.dart';
 import 'edit_command.dart';
+
+/// Replaces authored definitions and rules as one undoable edit.
+class SetVariableProgramCommand implements EditCommand {
+  SetVariableProgramCommand(this.program);
+  final VariableProgram program;
+  VariableProgram? _previous;
+
+  @override
+  String get label => 'Edit variables and rules';
+
+  @override
+  void apply(LevelDocument document) {
+    _previous = document.variableProgram;
+    document.variableProgram = program;
+  }
+
+  @override
+  void revert(LevelDocument document) => document.variableProgram = _previous!;
+}
+
+/// Changes an entity's template and default overrides.
+class SetVariableBindingCommand implements EditCommand {
+  SetVariableBindingCommand(this.entity, this.binding);
+  final LevelEntity entity;
+  final VariableBinding? binding;
+  VariableBinding? _previous;
+
+  @override
+  String get label => 'Edit entity variables';
+
+  @override
+  void apply(LevelDocument document) {
+    _previous = entity.variableBinding;
+    entity.variableBinding = binding;
+  }
+
+  @override
+  void revert(LevelDocument document) => entity.variableBinding = _previous;
+}
 
 /// Adds [entity] to the end of the document, or at [index] when given.
 class AddEntityCommand implements EditCommand {

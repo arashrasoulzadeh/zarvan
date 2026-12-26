@@ -27,15 +27,23 @@ and vary with host load and runtime mode.
 
 | Workload | Median µs | P95 µs |
 |---|---:|---:|
-| 10,000 store reads | 293 | 1,130 |
-| 10,000 plain map reads | 281 | 308 |
-| 1,000 writes with 1,000 indexed triggers | 794 | 2,565 |
-| 1,000 writes to one of 1,000 trigger dependencies | 411 | 597 |
-| 10,000 entity binds and releases | 4,205 | 5,842 |
+| 10,000 store reads | 413 | 480 |
+| 10,000 plain map reads | 270 | 513 |
+| 1,000 writes with 1,000 indexed triggers | 1,145 | 3,941 |
+| 1,000 writes to one of 1,000 trigger dependencies | 672 | 974 |
+| 10,000 entity binds and releases | 4,204 | 5,378 |
+| 1,000 authored rule activations | 2,146 | 3,383 |
+| 100 chained writes | 94 | 97 |
 
-The map baseline measures lookup alone. These results do not establish a
-frame rate improvement. Run `dart run benchmark/variable_store_benchmark.dart`
-from `packages/zarvan_core` to collect a local result.
+The process RSS was 380,944,384 bytes before binding 10,000 entities,
+381,550,592 while bound and 381,583,360 after release. RSS includes the VM
+and allocator and does not measure retained variable objects precisely.
+
+The map baseline measures lookup alone. These local JIT results do not
+establish a frame rate improvement or a release budget. Run
+`dart run benchmark/variable_store_benchmark.dart` from
+`packages/zarvan_core` to collect a local result. Other platforms and AOT
+require separate measurements.
 
 ## Cross-engine benchmark comparison
 

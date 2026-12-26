@@ -2,7 +2,7 @@
 
 # zarvan_core
 
-[Inventory home](README.md) · 546 paths · Exact paths relative to repository root.
+[Inventory home](README.md) · 547 paths · Exact paths relative to repository root.
 
 Use the public entrypoints, implementation, docs and corresponding tests together. Presence here is not a claim that a file is public API or that its tests pass.
 
@@ -25,7 +25,7 @@ Use the public entrypoints, implementation, docs and corresponding tests togethe
 - `packages/zarvan_core/lib/zarvan_core_testing.dart`
 - `packages/zarvan_core/lib/zarvan_core_web.dart`
 
-## Library implementation (258)
+## Library implementation (259)
 
 ### `packages/zarvan_core/lib/src/ai`
 
@@ -346,6 +346,7 @@ Use the public entrypoints, implementation, docs and corresponding tests togethe
 
 ### `packages/zarvan_core/lib/src/variables`
 
+- `packages/zarvan_core/lib/src/variables/variable_program.dart`
 - `packages/zarvan_core/lib/src/variables/variable_store.dart`
 
 ### `packages/zarvan_core/lib/src/world`

@@ -18,6 +18,7 @@ import 'package:zarvan_studio/studio_extensions.dart' show PreviewInputControl;
 import 'package:zarvan_studio/studio_ui.dart';
 
 import '../level/level_geometry.dart';
+import '../level/variable_editor.dart';
 import '../textures/atlas_catalog.dart';
 import 'profiler_panel.dart';
 import 'preview_world.dart';
@@ -69,6 +70,7 @@ class _PreviewViewState extends State<PreviewView> with WidgetsBindingObserver {
   bool _fitWidth = true;
   bool _textures = true;
   bool _profiler = false;
+  bool _variables = false;
   Map<String, SpriteAtlas> _atlases = const {};
   final AtlasRegistry _atlasRegistry = AtlasRegistry();
   final AtlasRegistry _emptyAtlasRegistry = AtlasRegistry();
@@ -216,6 +218,7 @@ class _PreviewViewState extends State<PreviewView> with WidgetsBindingObserver {
       _gameConfig = _readGameConfig();
       _releaseAtlases();
       _atlases = const {};
+      _preview?.world.dispose();
       _preview = null;
       _error = null;
       if (widget.running) {
@@ -231,6 +234,7 @@ class _PreviewViewState extends State<PreviewView> with WidgetsBindingObserver {
 
   @override
   void dispose() {
+    _preview?.world.dispose();
     _atlasLoadGeneration++;
     _releaseAtlases();
     _focus.removeListener(_clearHeldActionsWhenUnfocused);
@@ -255,6 +259,8 @@ class _PreviewViewState extends State<PreviewView> with WidgetsBindingObserver {
       return;
     }
     try {
+      _preview?.world.dispose();
+      _preview = null;
       _preview = PreviewWorld.of(
         widget.document,
         width: _gameConfig.worldWidth,
@@ -358,6 +364,15 @@ class _PreviewViewState extends State<PreviewView> with WidgetsBindingObserver {
             onProfilerChanged: (value) => setState(() => _profiler = value),
             onHold: _hold,
           ),
+          if (preview.world.variables?.definitions.isNotEmpty ?? false)
+            TextButton(
+              onPressed: () => setState(() => _variables = !_variables),
+              child: Text(StudioStrings.isRtl ? 'بازرسی متغیرها' : 'Inspect variables'),
+            ),
+          if (_variables && preview.world.variables != null)
+            SizedBox(height: 180, child: VariableLivePanel(
+              key: ValueKey(preview), world: preview.world,
+            )),
           Expanded(
             child: LayoutBuilder(
               builder: (context, constraints) {

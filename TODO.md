@@ -73,11 +73,6 @@ and executable-line coverage rules in [AGENTS.md](AGENTS.md) and
 
 ## Studio
 
-- [ ] Complete the [variable store PRD](docs/proposals/variable-store-prd.md)
-  after the core store and sandbox operations. Add authored actions and
-  conditions, Studio definition editing and dependency inspection, a playtest
-  timeline, and automatic game and scene lifecycle integration. Verify the
-  pickup and door workflow, save migration and agent access before closing.
 
 ### Usability and desktop acceptance
 

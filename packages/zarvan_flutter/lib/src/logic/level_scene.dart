@@ -72,7 +72,21 @@ class LevelScene extends Scene {
     SceneController scenes,
     GameState state,
   ) async {
+    if (isRestoringFromSave) {
+      final named = <String, EntityId>{};
+      if (world.components.isRegistered('name')) {
+        for (final entity in world.entities.all) {
+          final name = world.nameOf(entity);
+          if (name != null) named[name] = entity;
+        }
+      }
+      await setup?.call(world, named, scenes, state);
+      return;
+    }
     final json = await LevelAsset.read(asset, bundle: bundle ?? assetBundle);
+    if (json['variableProgram'] != null) {
+      world.ensureVariableStore(gameValues: state.variables);
+    }
     final named = Level.loadInto(
       world,
       json,

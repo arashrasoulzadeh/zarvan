@@ -374,10 +374,11 @@ dart pub global run coverage:test_with_coverage
 ## Scoped variable store
 
 Use `VariableStore` for declared gameplay values shared by actions and
-conditions. Each world owns its store. Pass game values to a replacement store
-with `snapshot({VariableScope.game})` and `restore` when switching scenes.
-Keep separate stores for suspended scenes. Bind entity templates after spawning
-and let `World.destroy` release their values.
+conditions. Each world owns its scene and entity values. Pass a shared
+`gameValues` map when constructing stores for the same game. Call
+`refreshGameValues` when resuming a suspended world to publish changes made
+by another scene. Bind entity templates after spawning and let
+`World.destroy` release their values.
 
 ```dart
 final vars = VariableStore([
@@ -407,12 +408,24 @@ Callback failures are recorded in the bounded `diagnostics` buffer.
 Writer identities are trusted host context and are not a security boundary
 against arbitrary Dart code. World snapshots include values and template
 bindings when a store is attached. Restore with the same definitions using
-`Level.loadInto`. Store definitions and game lifecycle integration remain the
-host's responsibility.
+`Level.loadInto`. Level documents carry definitions, rules, hook bindings and
+entity overrides. Flutter's game runner shares game values through
+`GameState.variables` and restores scene snapshots through `SaveGame` when
+the caller passes the game state.
+
+Use `World.signalVariables` to queue a named signal. A `VariableRule` can
+listen for that signal or fire on a false-to-true condition transition.
+`installTriggerZones` connects collision zones to signals on entry.
+Register trusted hook factories with `VariableHookRegistry` and pass the
+registry to the world. The default registry includes a numeric clamp.
+For a scene-only snapshot restore, pass `restoreGameVariables: false`
+to `Level.loadInto` to preserve current game values. Full save restoration
+uses the default behavior.
+The [Studio guide](../../docs/studio/user-guide.md) covers authoring.
 
 For a persistent agent server, pass definitions to `world.build` and use
-`variable.list`, `variable.read`, `variable.preview`, `variable.write` and
-`variable.bind`. Preview does not run custom hooks. See the
+`variable.list`, `variable.read`, `variable.preview`, `variable.write`,
+`variable.preview_batch`, `variable.write_batch` and `variable.bind`. Preview does not run custom hooks. See the
 [operation reference](../../docs/reference/operations.md).
 
 ## Benchmarks

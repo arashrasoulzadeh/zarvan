@@ -2,6 +2,7 @@ import 'package:zarvan_core/zarvan_core.dart';
 import 'package:test/test.dart';
 
 import 'package:zarvan_physics/zarvan_physics.dart';
+
 World _buildWorld() {
   final world = World(width: 500, height: 500);
   registerCoreComponents(world);
@@ -48,6 +49,51 @@ void main() {
       expect(received!.data, {'lineId': 3});
     },
   );
+
+  test('trigger zones activate authored variable signal rules', () {
+    final world = _buildWorld();
+    world.defineVariables([
+      VariableDefinition(
+        id: 'coins',
+        name: 'Coins',
+        scope: VariableScope.game,
+        type: VariableType.integer,
+        defaultValue: 0,
+      ),
+    ]);
+    world.installVariableRules([
+      VariableRule(
+        id: 'pickup',
+        signal: 'coin.touch',
+        conditions: const [],
+        actions: const [
+          VariableAction(
+            VariableReference('coins'),
+            VariableOperation.increment,
+            value: 1,
+          ),
+        ],
+      ),
+    ], {});
+    final player = world.spawn();
+    world.componentsOf<Position>().set(player, Position(0, 0));
+    world.componentsOf<Collider>().set(player, Collider(10));
+    final zone = world.spawn();
+    world.componentsOf<Position>().set(zone, Position(5, 0));
+    world.componentsOf<Collider>().set(zone, Collider(10));
+    world.componentsOf<TriggerZone>().set(zone, TriggerZone('coin.touch'));
+    installTriggerZones(world);
+    world.step(0.016);
+    expect(world.variables!.read(const VariableAddress('coins')), 1);
+    world.step(0.016);
+    expect(world.variables!.read(const VariableAddress('coins')), 1);
+    world.componentsOf<Position>().get(player)!.x = 100;
+    world.step(0.016);
+    world.componentsOf<Position>().get(player)!.x = 0;
+    world.step(0.016);
+    expect(world.variables!.read(const VariableAddress('coins')), 2);
+    world.dispose();
+  });
 
   test(
     'a trigger zone never elastically swaps velocity (no Velocity component)',

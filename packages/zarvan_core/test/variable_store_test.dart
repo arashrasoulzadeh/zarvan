@@ -233,4 +233,181 @@ void main() {
     );
     expect(store.read(coins), 0);
   });
+
+  test('authored rules load, fire, and survive a world snapshot', () {
+    final program = VariableProgram(
+      definitions: [
+        definition('coins', VariableScope.game, VariableType.integer, 0),
+        definition(
+          'alert',
+          VariableScope.entity,
+          VariableType.boolean,
+          false,
+          template: 'enemy',
+        ),
+      ],
+      rules: [
+        VariableRule(
+          id: 'alertEnemy',
+          conditions: [
+            const VariableCondition(
+              VariableReference('coins'),
+              VariableComparison.greaterOrEqual,
+              10,
+            ),
+          ],
+          actions: [
+            const VariableAction(
+              VariableReference('alert', entityName: 'guard'),
+              VariableOperation.set,
+              value: true,
+            ),
+          ],
+        ),
+      ],
+    );
+    final doc = LevelDocument(
+      entities: [
+        LevelEntity(name: 'guard', variableBinding: VariableBinding('enemy')),
+      ],
+      variableProgram: program,
+    );
+    final decoded = LevelDocument.fromJson(
+      jsonDecode(jsonEncode(doc.toJson())) as Map<String, dynamic>,
+    );
+    final world = World(width: 10, height: 10);
+    registerCoreComponents(world);
+    final names = Level.loadInto(world, decoded.toJson());
+    world.variables!.write(coins, 10);
+    expect(
+      world.variables!.read(VariableAddress('alert', entity: names['guard'])),
+      true,
+    );
+    final snapshot =
+        jsonDecode(jsonEncode(world.toJson())) as Map<String, dynamic>;
+    final restored = World(width: 10, height: 10);
+    registerCoreComponents(restored);
+    Level.loadInto(restored, snapshot);
+    expect(restored.variables!.read(coins), 10);
+    restored.variables!.write(coins, 0);
+    restored.variables!.write(coins, 10);
+    final guard = restored.find('guard')!;
+    expect(
+      restored.variables!.read(VariableAddress('alert', entity: guard)),
+      true,
+    );
+    world.dispose();
+    restored.dispose();
+  });
+
+  test('serialized hooks use registered schemas and survive snapshots', () {
+    final world = World(width: 10, height: 10);
+    final program = VariableProgram(
+      definitions: [
+        definition('coins', VariableScope.game, VariableType.integer, 0),
+      ],
+      hooks: const [
+        VariableHookBinding('coins', 'clamp', {'min': 0, 'max': 10}),
+      ],
+    );
+    Level.loadInto(world, LevelDocument(variableProgram: program).toJson());
+    world.variables!.write(coins, 30);
+    expect(world.variables!.read(coins), 10);
+    final restored = World(width: 10, height: 10);
+    Level.loadInto(restored, world.toJson());
+    restored.variables!.write(coins, -5);
+    expect(restored.variables!.read(coins), 0);
+    world.dispose();
+    restored.dispose();
+  });
+
+  test('queued writes retain the change that caused them', () {
+    final changes = <VariableChange>[];
+    store.listen(coins, (change) {
+      changes.add(change);
+      store.write(const VariableAddress('wave'), 2);
+    });
+    store.listen(const VariableAddress('wave'), changes.add);
+    store.write(coins, 1);
+    expect(changes, hasLength(2));
+    expect(changes.first.correlationId, isNotNull);
+    expect(changes.last.causeId, changes.first.correlationId);
+  });
+
+  test('scene snapshots can preserve current game values', () {
+    final world = World(width: 10, height: 10, variables: store);
+    store.write(coins, 5);
+    store.write(wave, 3);
+    final snapshot = world.toJson();
+    store.write(coins, 9);
+    final next = World(width: 10, height: 10, variables: store);
+    Level.loadInto(next, snapshot, restoreGameVariables: false);
+    expect(store.read(coins), 9);
+    expect(store.read(wave), 3);
+    next.dispose();
+    world.dispose();
+  });
+
+  test('named signals evaluate conditions and run actions on event flush', () {
+    final world = World(width: 10, height: 10);
+    world.defineVariables([
+      definition('coins', VariableScope.game, VariableType.integer, 0),
+    ]);
+    world.installVariableRules([
+      VariableRule(
+        id: 'pickup',
+        signal: 'coin.touch',
+        conditions: [
+          const VariableCondition(
+            VariableReference('coins'),
+            VariableComparison.less,
+            10,
+          ),
+        ],
+        actions: [
+          const VariableAction(
+            VariableReference('coins'),
+            VariableOperation.increment,
+            value: 1,
+          ),
+        ],
+      ),
+    ], {});
+    world.signalVariables('other');
+    world.events.flush();
+    expect(world.variables!.read(coins), 0);
+    world.signalVariables('coin.touch');
+    expect(world.variables!.read(coins), 0);
+    world.events.flush();
+    expect(world.variables!.read(coins), 1);
+    world.variables!.write(coins, 10);
+    world.signalVariables('coin.touch');
+    world.events.flush();
+    expect(world.variables!.read(coins), 10);
+    world.dispose();
+  });
+
+  test(
+    'game values are shared across scene stores and serialized with game state',
+    () {
+      final state = GameState();
+      final defs = [
+        definition('coins', VariableScope.game, VariableType.integer, 0),
+      ];
+      final first = VariableStore(defs, gameValues: state.variables);
+      final second = VariableStore(defs, gameValues: state.variables);
+      first.write(coins, 5);
+      expect(second.read(coins), 5);
+      second.write(coins, 9);
+      expect(first.read(coins), 9);
+      final changes = <Object>[];
+      first.listen(coins, (change) => changes.add(change.newValue));
+      first.refreshGameValues();
+      expect(changes, [9]);
+      final saved = GameState.fromJson(
+        jsonDecode(jsonEncode(state)) as Map<String, dynamic>,
+      );
+      expect(VariableStore(defs, gameValues: saved.variables).read(coins), 9);
+    },
+  );
 }

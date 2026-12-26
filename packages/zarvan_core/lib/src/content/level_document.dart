@@ -1,4 +1,5 @@
 import 'level.dart';
+import '../variables/variable_program.dart';
 
 /// One entity in a [LevelDocument]: an optional name (how other code finds
 /// it, see [Level.loadInto]) and its components as plain JSON, keyed by
@@ -10,10 +11,14 @@ import 'level.dart';
 /// 0.6).
 class LevelEntity {
   String? name;
+  VariableBinding? variableBinding;
   final Map<String, Map<String, dynamic>> components;
 
-  LevelEntity({this.name, Map<String, Map<String, dynamic>>? components})
-    : components = components ?? {};
+  LevelEntity({
+    this.name,
+    this.variableBinding,
+    Map<String, Map<String, dynamic>>? components,
+  }) : components = components ?? {};
 
   /// Parses one already-validated entity. Callers should go through
   /// [LevelDocument.fromJson], which runs [Level.validate] first.
@@ -21,6 +26,11 @@ class LevelEntity {
     final rawComponents = json['components'] as Map? ?? const {};
     return LevelEntity(
       name: json['name'] as String?,
+      variableBinding: json['variableBinding'] is Map
+          ? VariableBinding.fromJson(
+              (json['variableBinding'] as Map).cast<String, dynamic>(),
+            )
+          : null,
       components: {
         for (final entry in rawComponents.entries)
           entry.key as String: (entry.value as Map).cast<String, dynamic>(),
@@ -32,6 +42,7 @@ class LevelEntity {
   /// was written.
   Map<String, dynamic> toJson() => {
     if (name != null) 'name': name,
+    if (variableBinding != null) 'variableBinding': variableBinding!.toJson(),
     'components': components,
   };
 }
@@ -45,12 +56,20 @@ class LevelEntity {
 /// structurally bad file is rejected with the same [LevelLoadException].
 class LevelDocument {
   final List<LevelEntity> entities;
+  VariableProgram variableProgram;
 
-  LevelDocument({List<LevelEntity>? entities}) : entities = entities ?? [];
+  LevelDocument({List<LevelEntity>? entities, VariableProgram? variableProgram})
+    : entities = entities ?? [],
+      variableProgram = variableProgram ?? VariableProgram();
 
   /// Validates [json] (throwing [LevelLoadException] on a structural
   /// problem), then parses every entity.
   factory LevelDocument.fromJson(Map<String, dynamic> json) => LevelDocument(
+    variableProgram: json['variableProgram'] is Map
+        ? VariableProgram.fromJson(
+            (json['variableProgram'] as Map).cast<String, dynamic>(),
+          )
+        : null,
     entities: [
       for (final entityJson in Level.validate(json))
         LevelEntity.fromJson(entityJson),
@@ -70,5 +89,6 @@ class LevelDocument {
   /// The level's JSON in the shape [Level.loadInto] reads.
   Map<String, dynamic> toJson() => {
     'entities': [for (final entity in entities) entity.toJson()],
+    if (!variableProgram.isEmpty) 'variableProgram': variableProgram.toJson(),
   };
 }

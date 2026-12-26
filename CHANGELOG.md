@@ -2,10 +2,10 @@
 
 ## Unreleased
 
-- Add a scoped variable store with typed definitions, hooks, listeners,
-  triggers, atomic batches, world snapshot restoration and sandbox agent
-  operations. Studio authoring and automatic game lifecycle integration remain
-  tracked in `TODO.md`.
+- Ship scoped variable authoring in Studio with typed definitions, reusable
+  entity templates, rules, signals, configurable hooks and live inspection.
+  Game values persist across scenes and saves, and scene and entity values
+  restore from snapshots. Agent operations support discovery and atomic batches.
 
 - Audit all tracked Markdown documents against current code and tests; move
   overlooked proposed RTS research, post-FX, build cancellation and Studio

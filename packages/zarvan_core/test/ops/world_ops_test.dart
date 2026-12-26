@@ -61,6 +61,22 @@ void main() {
         ErrorCode.validationFailed,
       );
       expect((await s.map('variable.read', args))['value'], 5);
+      final writes = [
+        {'id': 'coins', 'value': 7},
+      ];
+      expect(
+        (await s.map('variable.preview_batch', {
+          'worldId': worldId,
+          'writes': writes,
+        }))['writes'],
+        isNotEmpty,
+      );
+      expect((await s.map('variable.read', args))['value'], 5);
+      await s.map('variable.write_batch', {
+        'worldId': worldId,
+        'writes': writes,
+      });
+      expect((await s.map('variable.read', args))['value'], 7);
     },
   );
   test(

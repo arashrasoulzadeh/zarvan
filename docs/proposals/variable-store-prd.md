@@ -7,11 +7,30 @@ description: "Product requirements for scoped gameplay variables, runtime contro
 
 ## Status
 
-Draft for product review. All requirements below are in scope for the first release, including performance measurement, Studio inspection and agent operations. Persistence follows the scope rules below. API names and file formats remain proposals.
+Implemented for the first release. The requirements below describe the
+accepted scope. Studio edits the same level data consumed by the runtime.
+The [Studio guide](../studio/user-guide.md) describes the authoring workflow
+and [benchmarks](../benchmarks.md) record measured local results.
 
-The core store, world snapshot support and sandbox variable operations are
-implemented. Studio editing, authored actions and conditions, and automatic
-game and scene lifecycle integration remain open in [TODO.md](../../TODO.md).
+## Implementation decisions
+
+- Definitions, rules, hook bindings and entity overrides are stored in level JSON.
+  Stable IDs preserve references through display-name changes.
+- Game values live in `GameState.variables`. Scene and entity values live in
+  world snapshots. Fresh levels initialize defaults. Pass game state to
+  `SaveGame.save` and `SaveGame.load` for game-wide continuity.
+- Writes and notifications are synchronous in simulation order. Batches commit
+  before callbacks run. Callback writes are queued and bounded. Restoring a
+  snapshot establishes the trigger baseline without firing rules.
+- Named signals are delivered at event flush. Trigger zones produce a signal
+  on contact entry when the trigger-zone integration is installed.
+- Hook factories are trusted Dart registrations with typed parameter schemas.
+  Studio supplies the built-in clamp hook and accepts a custom registry.
+  Agent discovery includes registered schemas. Preview reports when hooks
+  prevent predicting the final value.
+- Values and rules refer to stable IDs. Changing a type can require a save
+  migration through the existing versioned save API. Graph and AI state remain
+  separate.
 
 ## Problem
 
@@ -190,9 +209,11 @@ The phases describe delivery boundaries for the first release. Performance measu
 - Track benchmark regressions on stable runners with platform specific budgets. Investigate noisy measurements before treating them as release failures.
 - Keep custom hooks synchronous within the simulation contract. Route external work through host integration and apply results at an explicit simulation boundary.
 
-## Open design decisions
+## Compatibility and validation
 
-- Choose the serialized location and naming convention for game variables within the existing save envelope and game state.
-- Define the exact write and notification timing relative to systems and queued commands.
-- Define how stable IDs are assigned and how imported projects or changed types are migrated.
-- Choose limits and diagnostics for chained writes and specify initial trigger evaluation on fresh start and restore.
+Older levels and saves without variable data retain their existing behavior.
+Use the save version and migration callback when changing a persisted type or
+removing a definition. Run the core, physics, Flutter save and Studio widget
+tests after changes. Run the variable benchmark on each target platform before
+setting a release budget. Creator usability sessions and measurements on other
+platforms remain to be collected.

@@ -153,7 +153,7 @@ sections:
     pages:
       - { path: reference/cheatsheet.md, en: Cheat sheet, fa: برگهٔ تقلب }
       - { path: reference/components.md, en: Components (125), fa: مؤلفه‌ها (۱۲۵ مؤلفه) }
-      - { path: reference/operations.md, en: Operations (120), fa: عملیات (۱۲۰ عملیات) }
+      - { path: reference/operations.md, en: Operations (122), fa: عملیات (۱۲۲ عملیات) }
       - { path: reference/transports.md, en: Transports quick start, fa: راهنمای سریع انتقال‌ها }
       - { path: reference/events.md, en: Events, fa: رویدادها }
       - { path: reference/cli.md, en: CLI, fa: خط فرمان (CLI) }

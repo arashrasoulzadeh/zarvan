@@ -17,6 +17,34 @@ ZARVAN keeps performance notes close to the feature they measure. The checked-in
 <div class="zv-metric-card"><strong>2.5× faster</strong><span>Web <code>everything</code> preset cut from 36.03 ms → 14.53 ms at 1.6 MP cap</span></div>
 </div>
 
+## Variable store microbenchmarks
+
+The [benchmark](../packages/zarvan_core/benchmark/variable_store_benchmark.dart)
+measures the core store with Dart 3.14.2 on macOS arm64. The local JIT run on
+26 December 2026 used three warmups and 20 samples, or 10 for entity churn.
+Times below are microseconds per workload. They are exploratory local results
+and vary with host load and runtime mode.
+
+| Workload | Median µs | P95 µs |
+|---|---:|---:|
+| 10,000 store reads | 413 | 480 |
+| 10,000 plain map reads | 270 | 513 |
+| 1,000 writes with 1,000 indexed triggers | 1,145 | 3,941 |
+| 1,000 writes to one of 1,000 trigger dependencies | 672 | 974 |
+| 10,000 entity binds and releases | 4,204 | 5,378 |
+| 1,000 authored rule activations | 2,146 | 3,383 |
+| 100 chained writes | 94 | 97 |
+
+The process RSS was 380,944,384 bytes before binding 10,000 entities,
+381,550,592 while bound and 381,583,360 after release. RSS includes the VM
+and allocator and does not measure retained variable objects precisely.
+
+The map baseline measures lookup alone. These local JIT results do not
+establish a frame rate improvement or a release budget. Run
+`dart run benchmark/variable_store_benchmark.dart` from
+`packages/zarvan_core` to collect a local result. Other platforms and AOT
+require separate measurements.
+
 ## Post-processing cost
 
 The benchmark uses 400 seeded procedural sprites and measures `FrameTiming`

@@ -4,7 +4,7 @@ import 'dart:ui' as ui;
 
 import 'package:zarvan_core/zarvan_core.dart';
 import 'package:zarvan_physics/zarvan_physics.dart'
-    show registerPhysicsComponents;
+    show registerPhysicsComponents, installTriggerZones;
 import 'package:flutter/foundation.dart'
     show TargetPlatform, defaultTargetPlatform, kReleaseMode;
 import 'package:flutter/animation.dart' as flutter_animation show Tween;
@@ -78,6 +78,13 @@ abstract class Game {
   /// comment). Defaults to an empty state; override to seed starting
   /// values (e.g. `GameState({'coinsCollected': 0})`).
   GameState createInitialState() => GameState();
+
+  /// Game variables available in every scene. Level documents may also
+  /// declare variables when a scene loads.
+  List<VariableDefinition> get variableDefinitions => const [];
+
+  /// Trusted factories available to authored variable hooks.
+  VariableHookRegistry createVariableHookRegistry() => VariableHookRegistry();
 
   /// Returns null (no keyboard input wired) by default — override to
   /// supply an `InputController` with custom key bindings. The same
@@ -440,6 +447,11 @@ class _GameRunnerState extends State<GameRunner> with WidgetsBindingObserver {
     final dropped = List<_LoadedGame>.of(_overlays);
     final (restored, restoredOverlays, restoredCancellation) = _suspended
         .removeLast();
+    restored.then((loaded) => loaded.world.variables?.refreshGameValues(),
+        onError: (_) {});
+    for (final overlay in restoredOverlays) {
+      overlay.world.variables?.refreshGameValues();
+    }
     _currentSceneLoadCancellation = restoredCancellation;
     setState(() {
       _future = restored;
@@ -634,6 +646,7 @@ class _GameRunnerState extends State<GameRunner> with WidgetsBindingObserver {
     try {
       loaded.scene.onExit(loaded.world);
     } finally {
+      loaded.world.dispose();
       _releaseSceneAssets(loaded.cancellation);
     }
   }
@@ -808,6 +821,11 @@ class _GameRunnerState extends State<GameRunner> with WidgetsBindingObserver {
     final world = World(
       width: widget.game.config.worldWidth,
       height: _worldHeightFor(widget.game),
+      variableHookRegistry: widget.game.createVariableHookRegistry(),
+      variables: VariableStore(
+        widget.game.variableDefinitions,
+        gameValues: _gameState.variables,
+      ),
     );
     registerCoreComponents(world);
     registerPhysicsComponents(world);
@@ -889,6 +907,7 @@ class _GameRunnerState extends State<GameRunner> with WidgetsBindingObserver {
     }
     progress.report(0.38, 'Building scene');
     await scene.populate(world, _sceneController, _gameState);
+    if (world.hasVariableSignals) installTriggerZones(world);
     cancellation.throwIfCancelled();
     _mark('populate');
 

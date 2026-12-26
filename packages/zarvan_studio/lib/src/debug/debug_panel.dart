@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import 'dart_adapter.dart';
+import 'dap_session.dart';
 import 'breakpoints.dart';
 
 /// Controls a user-initiated Dart debugging session.
@@ -193,6 +194,9 @@ class _DebugPanelState extends State<DebugPanel> {
   Future<void> _stop() async {
     final adapter = _adapter;
     _adapter = null;
+    _inspection++;
+    _variables = [];
+    _frames = [];
     _thread = null;
     _paused = false;
     await _events?.cancel();
@@ -252,7 +256,11 @@ class _DebugPanelState extends State<DebugPanel> {
               const Text('Variables'),
               for (final variable in _variables)
                 if (variable is Map)
-                  Text('${variable['name']}: ${variable['value']}'),
+                  _DebugVariable(
+                    key: ValueKey('${_selectedFrame}:${variable['name']}:${variable['variablesReference']}'),
+                    variable: variable,
+                    session: _adapter!.session,
+                  ),
             ],
             if (_adapter != null)
               Wrap(
@@ -295,4 +303,65 @@ class _DebugPanelState extends State<DebugPanel> {
         ),
     ],
   );
+}
+
+/// Lazily loads child values while a debugger frame is paused.
+class _DebugVariable extends StatefulWidget {
+  final Map variable;
+  final DapSession session;
+
+  const _DebugVariable({super.key, required this.variable, required this.session});
+
+  @override
+  State<_DebugVariable> createState() => _DebugVariableState();
+}
+
+class _DebugVariableState extends State<_DebugVariable> {
+  List<dynamic>? _children;
+  String? _error;
+  bool _loading = false;
+
+  Future<void> _expand(bool expanded) async {
+    final reference = widget.variable['variablesReference'];
+    if (!expanded || reference is! int || reference <= 0 ||
+        _children != null || _loading) return;
+    setState(() => _loading = true);
+    try {
+      final result = await widget.session.request('variables', {
+        'variablesReference': reference,
+      });
+      if (mounted) {
+        setState(() {
+          _children = (result['body'] as Map?)?['variables'] as List? ?? [];
+          _error = null;
+        });
+      }
+    } on Object catch (error) {
+      if (mounted) setState(() => _error = '$error');
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final label = "${widget.variable['name']}: ${widget.variable['value']}";
+    final reference = widget.variable['variablesReference'];
+    if (reference is! int || reference <= 0) return Text(label);
+    return ExpansionTile(
+      title: Text(label),
+      onExpansionChanged: _expand,
+      children: [
+        if (_loading) const CircularProgressIndicator(),
+        if (_error != null) Text(_error!),
+        for (final child in _children ?? const [])
+          if (child is Map)
+            _DebugVariable(
+              key: ValueKey('${child['name']}:${child['variablesReference']}'),
+              variable: child,
+              session: widget.session,
+            ),
+      ],
+    );
+  }
 }

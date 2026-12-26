@@ -7,6 +7,7 @@ import 'package:zarvan_analytics/zarvan_analytics.dart';
 class _Client extends http.BaseClient {
   final requests = <http.Request>[];
   bool fail = false;
+  bool invalidSession = false;
 
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
@@ -14,7 +15,7 @@ class _Client extends http.BaseClient {
     if (fail)
       return http.StreamedResponse(Stream.value(utf8.encode('no')), 500);
     final body = request.url.path.endsWith('/sessions')
-        ? '{"ID":"session-1"}'
+        ? (invalidSession ? '{}' : '{"ID":"session-1"}')
         : '{"accepted":1}';
     return http.StreamedResponse(Stream.value(utf8.encode(body)), 200);
   }
@@ -103,6 +104,20 @@ void main() {
       EyeClient.init(_options(transport)),
       throwsA(isA<EyeRequestException>().having(
         (e) => e.toString(), 'message', contains('create session failed: 500'),
+      )),
+    );
+  });
+
+  test('rejects a session response without a non-empty id', () async {
+    final transport = _Client()..invalidSession = true;
+    final client = EyeClient(_options(transport));
+    addTearDown(client.close);
+    await expectLater(
+      client.ensureSession(),
+      throwsA(isA<StateError>().having(
+        (error) => error.message,
+        'message',
+        contains('did not contain an id'),
       )),
     );
   });
@@ -249,6 +264,31 @@ void main() {
     expect(() => activity.activity(), throwsStateError);
     expect(() => activity.setFocused(true), throwsStateError);
     expect(() => activity.track('closed'), throwsStateError);
+  });
+
+  test('activity records focus, idle, resume and final active time', () async {
+    final client = await EyeClient.init(_options(_Client()));
+    addTearDown(client.close);
+    final activity = GameActivity(
+      client,
+      idleAfter: const Duration(milliseconds: 5),
+      heartbeat: const Duration(milliseconds: 2),
+    );
+    addTearDown(activity.close);
+    activity.setFocused(false);
+    activity.setFocused(true);
+    await Future<void>.delayed(const Duration(milliseconds: 15));
+    expect(activity.isIdle, isTrue);
+    activity.activity({'source': 'test'});
+    expect(activity.isIdle, isFalse);
+    activity.close();
+    expect(client.bufferedEvents.map((event) => event.eventName), containsAll([
+      'game_blurred',
+      'game_focused',
+      'game_idle',
+      'game_resumed',
+      'game_time',
+    ]));
   });
 
   test(

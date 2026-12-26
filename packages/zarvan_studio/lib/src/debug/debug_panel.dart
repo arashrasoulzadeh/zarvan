@@ -100,7 +100,7 @@ class _DebugPanelState extends State<DebugPanel> {
       final configured = initialized.future
           .timeout(const Duration(seconds: 15))
           .then((_) async {
-            await widget.breakpoints.synchronize(session, widget.program);
+            await widget.breakpoints.synchronize(session, _program.text.trim());
             await session.request('configurationDone', {});
           });
       await Future.wait([launch, configured]);

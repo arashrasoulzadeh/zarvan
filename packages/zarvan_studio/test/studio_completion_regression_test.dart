@@ -447,11 +447,13 @@ void main() {
         final pathField = find.byType(TextField).first;
         await tester.enterText(pathField, dbFile.path);
         await tester.pump();
-        await tester.runAsync(() async {
-          tester.widget<TextField>(pathField).onSubmitted!(dbFile.path);
-          await Future<void>.delayed(const Duration(milliseconds: 50));
-        });
-        await tester.pumpAndSettle();
+        tester.widget<TextField>(pathField).onSubmitted!(dbFile.path);
+        for (var i = 0; i < 100 && find.text('items').evaluate().isEmpty; i++) {
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 10)),
+          );
+          await tester.pump();
+        }
         expect(find.text('items'), findsOneWidget);
 
         // Modify file externally on disk with a different size/content.
@@ -468,10 +470,20 @@ void main() {
         // Trigger Save; conflict banner should appear and keep external file intact.
         await tester.tap(find.text('Save'));
         await tester.pump();
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 50)),
-        );
-        await tester.pumpAndSettle();
+        for (
+          var i = 0;
+          i < 100 &&
+              find
+                  .byKey(const Key('database-conflict-banner'))
+                  .evaluate()
+                  .isEmpty;
+          i++
+        ) {
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 10)),
+          );
+          await tester.pump();
+        }
 
         expect(
           find.byKey(const Key('database-conflict-banner')),

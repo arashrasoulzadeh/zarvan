@@ -1,0 +1,39 @@
+import 'dart:async';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:zarvan_studio/src/debug/dap_codec.dart';
+import 'package:zarvan_studio/src/debug/dap_session.dart';
+
+void main() {
+  test('matches responses and emits events', () async {
+    final input = StreamController<List<int>>();
+    final sent = <int>[];
+    final session = DapSession(input: input.stream, send: sent.addAll);
+    final response = session.request('threads', {});
+    final request = DapDecoder().add(sent).single;
+    final event = session.events.first;
+    input.add(encodeDapMessage({'type': 'event', 'event': 'initialized'}));
+    input.add(
+      encodeDapMessage({
+        'type': 'response',
+        'request_seq': request['seq'],
+        'success': true,
+        'body': {'threads': []},
+      }),
+    );
+    expect((await event)['event'], 'initialized');
+    expect((await response)['success'], true);
+    await session.close();
+    await input.close();
+  });
+
+  test('disconnect rejects pending requests', () async {
+    final input = StreamController<List<int>>();
+    final session = DapSession(input: input.stream, send: (_) {});
+    final response = session.request('threads', {});
+    final assertion = expectLater(response, throwsStateError);
+    await input.close();
+    await assertion;
+    await session.close();
+  });
+}

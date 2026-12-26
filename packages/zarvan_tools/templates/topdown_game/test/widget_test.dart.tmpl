@@ -13,5 +13,9 @@ void main() {
     await tester.pump();
 
     expect(find.byType(EngineView), findsOneWidget);
+    // Dispose the game loop and drain pending font relayout callbacks.
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump();
+    await tester.pump();
   });
 }

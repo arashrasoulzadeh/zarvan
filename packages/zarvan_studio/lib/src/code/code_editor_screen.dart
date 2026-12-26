@@ -11,6 +11,7 @@ import 'package:zarvan_studio/studio_ui.dart';
 
 import '../lsp/dart_session.dart';
 import '../debug/debug_panel.dart';
+import '../debug/breakpoints.dart';
 import '../lsp/edits.dart' show RenamePlan, TextEdit, applyEdits, planRename;
 import 'analysis.dart';
 import 'auto_close.dart';
@@ -160,6 +161,7 @@ class CodeEditorScreen extends StatefulWidget {
 const _editorLineHeightMultiplier = 1.4;
 
 class _CodeEditorScreenState extends State<CodeEditorScreen> {
+  final _breakpoints = BreakpointStore();
   late final TextEditingController _text;
   // Two separate controllers, not one shared: a ScrollController can only ever
   // attach to a single scroll view, so the text field's own scrolling is
@@ -2465,7 +2467,7 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
     return Container(
       key: const Key('editor-gutter'),
       width:
-          24.0 + digits * 8.0 + (hasFolds ? 16 : 0) + (hasDiagnostics ? 12 : 0),
+          40.0 + digits * 8.0 + (hasFolds ? 16 : 0) + (hasDiagnostics ? 12 : 0),
       color: theme.colorScheme.surfaceContainerHighest,
       child: SingleChildScrollView(
         controller: _gutterScroll,
@@ -2487,6 +2489,21 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.end,
                     children: [
+                      if (_isDart)
+                        SizedBox(
+                          width: 16,
+                          height: _lineHeight,
+                          child: InkWell(
+                            key: Key('breakpoint-${line + 1}'),
+                            onTap: () => setState(() {
+                              _breakpoints.toggle(widget.filePath, line + 1);
+                            }),
+                            child: _breakpoints.forSource(widget.filePath)
+                                    .any((point) => point.line == line + 1)
+                                ? Icon(Icons.circle, size: 10, color: theme.colorScheme.error)
+                                : const SizedBox.shrink(),
+                          ),
+                        ),
                       if (hasFolds)
                         SizedBox(
                           width: 16,
@@ -2861,6 +2878,7 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
                 builder: (_) => DebugPanel(
                   projectRoot: widget.projectRoot!,
                   program: widget.filePath,
+                  breakpoints: _breakpoints,
                 ),
               ),
             ),

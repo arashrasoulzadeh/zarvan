@@ -480,6 +480,27 @@ Analyze, SDK discovery, project file manager.
 Not in this phase (own phase): a debugger. Shipped later in the IDE track:
 git status marks, `flutter pub get`, and a project-root terminal drawer.
 
+### Proposed separate Dart debugger phase
+
+Design only. Implementation requires explicit authorization.
+
+Evaluate a Debug Adapter Protocol client using the Dart SDK debug adapter.
+Keep the adapter process and session lifecycle separate from the existing LSP
+connection. Support launching a Dart program and attaching to an explicitly
+selected VM service. Require user approval before launching project code.
+
+The proposed first increment includes source breakpoints, continue, pause,
+step over/into/out, stack frames and read-only variable inspection. Map
+workspace paths to adapter source locations and retain breakpoints per project.
+Show adapter errors and termination in the debugger panel. Stop owned processes
+when the session closes and disconnect without terminating attached processes
+unless explicitly requested.
+
+Acceptance checks should cover protocol framing, request cancellation,
+breakpoint verification, paused and terminated states, and disposal. Validate
+launch and attach on macOS, Windows and Linux with a small Dart fixture.
+Flutter-specific debugging and expression evaluation remain separate decisions.
+
 ### Phase 4 — Visual scripting and dialogue/cutscene graphs
 
 Goal: narrative and cutscene logic authored as graphs, running on

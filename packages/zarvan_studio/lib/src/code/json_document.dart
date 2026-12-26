@@ -134,11 +134,9 @@ class _PointerFrame {
   int index = 0;
 }
 
-/// Returns the RFC 6901 pointer at a UTF-16 cursor offset.
-/// The root pointer is an empty string. Invalid JSON returns null.
-String? jsonPointerAtOffset(String source, int offset) {
-  if (validateJson(source) != null) return null;
-  final cursor = offset.clamp(0, source.length);
+typedef _PointerToken = ({JsonToken token, String pointer, bool valueStart});
+
+Iterable<_PointerToken> _pointerTokens(String source) sync* {
   final stack = <_PointerFrame>[];
   var current = '';
   String escape(String value) =>
@@ -156,16 +154,16 @@ String? jsonPointerAtOffset(String source, int offset) {
 
   for (final token in scanJsonTokens(source)) {
     final text = source.substring(token.start, token.end);
+    var valueStart = false;
     if (token.kind == JsonTokenKind.plain) {
-      if (cursor < token.end) return current;
-      continue;
-    }
-    if (token.kind == JsonTokenKind.key) {
+      // Whitespace inherits the preceding pointer.
+    } else if (token.kind == JsonTokenKind.key) {
       final parent = stack.last;
       parent.key = jsonDecode(text) as String;
       current = '${parent.pointer}/${escape(parent.key!)}';
     } else if (text == '{' || text == '[') {
       current = consumeValue();
+      valueStart = true;
       stack.add(_PointerFrame(current, text == '{'));
     } else if (text == '}' || text == ']') {
       current = stack.removeLast().pointer;
@@ -175,7 +173,21 @@ String? jsonPointerAtOffset(String source, int offset) {
       // The key's pointer also identifies its value.
     } else {
       current = consumeValue();
+      valueStart = true;
     }
+    yield (token: token, pointer: current, valueStart: valueStart);
+  }
+}
+
+/// Returns the RFC 6901 pointer at a UTF-16 cursor offset.
+/// The root pointer is an empty string. Invalid JSON returns null.
+String? jsonPointerAtOffset(String source, int offset) {
+  if (validateJson(source) != null) return null;
+  final cursor = offset.clamp(0, source.length);
+  var current = '';
+  for (final location in _pointerTokens(source)) {
+    final token = location.token;
+    current = location.pointer;
     if (cursor < token.end ||
         (cursor == token.end &&
             (token.kind == JsonTokenKind.key ||
@@ -186,4 +198,20 @@ String? jsonPointerAtOffset(String source, int offset) {
     }
   }
   return current;
+}
+
+/// Finds the start of the value addressed by an RFC 6901 pointer.
+/// Returns null for invalid JSON, malformed pointers, and missing values.
+int? jsonOffsetForPointer(String source, String pointer) {
+  if (pointer.isNotEmpty &&
+      (!pointer.startsWith('/') || RegExp(r'~(?![01])').hasMatch(pointer))) {
+    return null;
+  }
+  if (validateJson(source) != null) return null;
+  for (final location in _pointerTokens(source)) {
+    if (location.valueStart && location.pointer == pointer) {
+      return location.token.start;
+    }
+  }
+  return null;
 }

@@ -634,6 +634,72 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
     }
   }
 
+  Future<void> _goToJsonPointer() async {
+    var pointer = '';
+    String? error;
+    final rtl = StudioStrings.isRtl;
+    final offset = await showDialog<int>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) {
+          void navigate() {
+            if (validateJson(_text.text) != null) {
+              setDialogState(
+                () => error = rtl
+                    ? 'ابتدا خطای JSON را برطرف کنید'
+                    : 'Fix JSON syntax before navigating',
+              );
+              return;
+            }
+            final target = jsonOffsetForPointer(_text.text, pointer);
+            if (target == null) {
+              setDialogState(
+                () => error = rtl
+                    ? 'مسیر نامعتبر است یا وجود ندارد'
+                    : 'Invalid or missing JSON Pointer',
+              );
+              return;
+            }
+            Navigator.of(dialogContext).pop(target);
+          }
+
+          return AlertDialog(
+            title: Text(rtl ? 'رفتن به مسیر JSON' : 'Go to JSON Pointer'),
+            content: TextFormField(
+              autofocus: true,
+              textDirection: TextDirection.ltr,
+              decoration: InputDecoration(
+                hintText: '/items/0',
+                helperText: rtl
+                    ? 'مسیر خالی به ریشه می‌رود'
+                    : 'Leave empty for the root',
+                errorText: error,
+              ),
+              onChanged: (value) {
+                pointer = value;
+                if (error != null) setDialogState(() => error = null);
+              },
+              onFieldSubmitted: (_) => navigate(),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(),
+                child: Text(StudioStrings.t('common.cancel')),
+              ),
+              FilledButton(
+                onPressed: navigate,
+                child: Text(rtl ? 'رفتن' : 'Go'),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+    if (offset == null || !mounted) return;
+    _text.selection = TextSelection.collapsed(offset: offset);
+    _editorFocus.requestFocus();
+  }
+
   Future<void> _copyJsonPointer() async {
     final pointer = jsonPointerAtOffset(_text.text, _text.selection.baseOffset);
     final rtl = StudioStrings.isRtl;
@@ -2826,6 +2892,9 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
                   case _CodeHeaderAction.copyJsonPointer:
                     _copyJsonPointer();
                     break;
+                  case _CodeHeaderAction.goToJsonPointer:
+                    _goToJsonPointer();
+                    break;
                 }
               },
               itemBuilder: (context) => [
@@ -2850,6 +2919,16 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
                     child: _codeActionMenuItem(
                       Icons.comment_outlined,
                       StudioStrings.t('code.toggleComment'),
+                    ),
+                  ),
+                if (_isJson)
+                  PopupMenuItem(
+                    value: _CodeHeaderAction.goToJsonPointer,
+                    child: _codeActionMenuItem(
+                      Icons.directions_outlined,
+                      StudioStrings.isRtl
+                          ? 'رفتن به مسیر JSON'
+                          : 'Go to JSON Pointer',
                     ),
                   ),
                 if (_isJson)
@@ -3511,6 +3590,7 @@ enum _CodeHeaderAction {
   toggleComment,
   format,
   copyJsonPointer,
+  goToJsonPointer,
 }
 
 class _QuickOpenDialog extends StatefulWidget {

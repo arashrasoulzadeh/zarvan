@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Add **Go to JSON Pointer** in Studio to navigate directly to a JSON value,
+  with feedback for invalid or missing paths.
+
 - Add Studio's **Copy JSON Pointer** action for nested JSON properties and
   array elements, including RFC 6901 escaping.
 

@@ -10,6 +10,7 @@ import 'package:path/path.dart' as p;
 import 'package:zarvan_studio/studio_ui.dart';
 
 import '../lsp/dart_session.dart';
+import '../debug/debug_panel.dart';
 import '../lsp/edits.dart' show RenamePlan, TextEdit, applyEdits, planRename;
 import 'analysis.dart';
 import 'auto_close.dart';
@@ -2849,6 +2850,20 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
               key: const Key('code-document-state'),
             ),
           const SizedBox(width: 10),
+          if (_isDart && widget.projectRoot != null)
+            _ideToolButton(
+              context,
+              key: const Key('code-debug-open'),
+              tooltip: 'Dart debugger',
+              icon: Icons.bug_report_outlined,
+              onPressed: () => showDialog<void>(
+                context: context,
+                builder: (_) => DebugPanel(
+                  projectRoot: widget.projectRoot!,
+                  program: widget.filePath,
+                ),
+              ),
+            ),
           if (_isDart && widget.projectRoot != null)
             Tooltip(
               message: StudioStrings.t(

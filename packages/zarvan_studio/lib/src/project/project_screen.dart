@@ -16,6 +16,7 @@ import '../assets/asset_index.dart';
 import '../assets/project_asset_scans.dart';
 import '../assets/atlas_view.dart';
 import '../code/code_editor_screen.dart';
+import '../workspace/content_workspace.dart';
 import '../graph/graph_canvas_screen.dart';
 import '../level/level_screen.dart';
 import '../playtest/play_test.dart';
@@ -48,6 +49,7 @@ typedef _DocumentMenuChoice = ({
 });
 
 enum _ProjectTool {
+  contentWorkspace,
   engineWorkspace,
   buildPanel,
   gitChanges,
@@ -583,6 +585,23 @@ class _ProjectScreenState extends State<ProjectScreen> {
       _problemsOpen = false;
       _searchOpen = false;
     });
+  }
+
+  void _openContentWorkspace() {
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => Dialog.fullscreen(
+        child: ContentWorkspace(
+          root: widget.project.root,
+          flutter: _toolPaths.flutterExecutable,
+          flutterSdk: _toolPaths.flutterSdk,
+          environment: _toolPaths.processEnvironment,
+          onOpenFile: _openDocument,
+          isFileOpen: (path) => _documents.any((document) => document.path == path),
+        ),
+      ),
+    );
   }
 
   void _toggleAssets() => setState(() {
@@ -1740,6 +1759,14 @@ class _ProjectScreenState extends State<ProjectScreen> {
                   selected: _assetsOpen,
                 ),
               ),
+              KeyedSubtree(
+                key: const Key('project-content-workspace-button'),
+                child: studioUiComponents(context).iconButton(
+                  tooltip: 'Project workspace',
+                  onPressed: _openContentWorkspace,
+                  icon: Icons.account_tree_outlined,
+                ),
+              ),
               PopupMenuButton<_ProjectCreateAction>(
                 key: const Key('project-new-menu'),
                 tooltip: StudioStrings.t('project.createNew'),
@@ -1804,6 +1831,8 @@ class _ProjectScreenState extends State<ProjectScreen> {
                 icon: const Icon(Icons.more_horiz),
                 onSelected: (tool) {
                   switch (tool) {
+                    case _ProjectTool.contentWorkspace:
+                      _openContentWorkspace();
                     case _ProjectTool.buildPanel:
                       showDialog<void>(context: context, builder: (_) => const StudioBuildPanel());
                     case _ProjectTool.engineWorkspace:
@@ -1832,6 +1861,11 @@ class _ProjectScreenState extends State<ProjectScreen> {
                         Text(StudioStrings.t('project.engineWorkspace')),
                       ],
                     ),
+                  ),
+                  PopupMenuItem(
+                    key: const Key('project-content-workspace'),
+                    value: _ProjectTool.contentWorkspace,
+                    child: const Text('Project workspace'),
                   ),
                   PopupMenuItem(
                     key: const Key('project-build-panel'),
@@ -2905,6 +2939,7 @@ class _ProjectScreenState extends State<ProjectScreen> {
     onCreateLevel: _createLevel,
     onOpenFile: _openDocument,
     onOpenEngineWorkspace: () => _openEngineWorkspace(),
+    onOpenWorkspace: _openContentWorkspace,
     onOpenFolder: _expandProjectFolder,
   );
 

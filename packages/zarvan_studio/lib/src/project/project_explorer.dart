@@ -26,6 +26,7 @@ class ProjectExplorer extends StatefulWidget {
     required this.onCreateLevel,
     required this.onOpenFile,
     required this.onOpenEngineWorkspace,
+    this.onOpenWorkspace,
     required this.onOpenFolder,
   });
 
@@ -40,6 +41,7 @@ class ProjectExplorer extends StatefulWidget {
   final VoidCallback onCreateLevel;
   final ValueChanged<String> onOpenFile;
   final VoidCallback onOpenEngineWorkspace;
+  final VoidCallback? onOpenWorkspace;
   final ValueChanged<String> onOpenFolder;
 
   @override
@@ -150,6 +152,7 @@ class _ProjectExplorerState extends State<ProjectExplorer> {
                         onCreateLevel: widget.onCreateLevel,
                         onOpenFile: widget.onOpenFile,
                         onOpenEngineWorkspace: widget.onOpenEngineWorkspace,
+                        onOpenWorkspace: widget.onOpenWorkspace,
                         onOpenFolder: widget.onOpenFolder,
                       ),
                     ),
@@ -197,6 +200,7 @@ class _ExplorerMain extends StatelessWidget {
     required this.onCreateLevel,
     required this.onOpenFile,
     required this.onOpenEngineWorkspace,
+    required this.onOpenWorkspace,
     required this.onOpenFolder,
   });
 
@@ -216,6 +220,7 @@ class _ExplorerMain extends StatelessWidget {
   final VoidCallback onCreateLevel;
   final ValueChanged<String> onOpenFile;
   final VoidCallback onOpenEngineWorkspace;
+  final VoidCallback? onOpenWorkspace;
   final ValueChanged<String> onOpenFolder;
 
   @override
@@ -273,6 +278,14 @@ class _ExplorerMain extends StatelessWidget {
                     ),
                   ],
                 ),
+                if (onOpenWorkspace != null) ...[
+                  const SizedBox(height: 12),
+                  Align(alignment: Alignment.centerLeft, child: FilledButton.icon(
+                    onPressed: onOpenWorkspace,
+                    icon: const Icon(Icons.account_tree_outlined),
+                    label: const Text('Open project workspace'),
+                  )),
+                ],
                 if (isIdleProject && configurationPath != null) ...[
                   const SizedBox(height: 18),
                   _IdleProjectSetup(

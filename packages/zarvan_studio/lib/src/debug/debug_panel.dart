@@ -27,6 +27,10 @@ class _DebugPanelState extends State<DebugPanel> {
   final _uri = TextEditingController();
   DartDebugAdapter? _adapter;
   StreamSubscription<Map<String, dynamic>>? _events;
+  List<dynamic> _frames = [];
+  List<dynamic> _variables = [];
+  int _inspection = 0;
+  int? _selectedFrame;
   int? _thread;
   bool _paused = false;
   bool _attach = false;
@@ -58,6 +62,10 @@ class _DebugPanelState extends State<DebugPanel> {
         if (event['event'] == 'initialized' && !initialized.isCompleted) {
           initialized.complete();
         }
+        if (event['event'] == 'stopped' && event['body'] is Map) {
+          final thread = (event['body'] as Map)['threadId'];
+          if (thread is int) unawaited(_inspect(thread));
+        }
         if (mounted) {
           setState(() {
             _status = 'Event: ${event['event']}';
@@ -68,6 +76,10 @@ class _DebugPanelState extends State<DebugPanel> {
             } else if (event['event'] == 'continued' ||
                 event['event'] == 'terminated') {
               _paused = false;
+              _inspection++;
+              _frames = [];
+              _variables = [];
+              _selectedFrame = null;
               if (event['event'] == 'terminated') _thread = null;
             }
           });
@@ -99,6 +111,57 @@ class _DebugPanelState extends State<DebugPanel> {
       if (mounted) setState(() => _status = '$error');
     } finally {
       if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _inspect(int thread) async {
+    final session = _adapter?.session;
+    if (session == null) return;
+    final generation = ++_inspection;
+    try {
+      final result = await session.request('stackTrace', {'threadId': thread});
+      if (!mounted || generation != _inspection) return;
+      final frames = (result['body'] as Map?)?['stackFrames'] as List? ?? [];
+      setState(() {
+        _frames = frames;
+        _variables = [];
+        _selectedFrame = null;
+      });
+      if (frames.isNotEmpty &&
+          frames.first is Map &&
+          frames.first['id'] is int) {
+        await _inspectFrame(frames.first['id'] as int);
+      }
+    } on Object catch (error) {
+      if (mounted && generation == _inspection)
+        setState(() => _status = '$error');
+    }
+  }
+
+  Future<void> _inspectFrame(int frame) async {
+    final session = _adapter?.session;
+    if (session == null) return;
+    final generation = ++_inspection;
+    setState(() {
+      _selectedFrame = frame;
+      _variables = [];
+    });
+    try {
+      final scopes = await session.request('scopes', {'frameId': frame});
+      final list = (scopes['body'] as Map?)?['scopes'] as List? ?? [];
+      final variables = <dynamic>[];
+      for (final scope in list) {
+        if (scope is! Map || scope['variablesReference'] is! int) continue;
+        final result = await session.request('variables', {
+          'variablesReference': scope['variablesReference'],
+        });
+        variables.addAll((result['body'] as Map?)?['variables'] as List? ?? []);
+      }
+      if (mounted && generation == _inspection)
+        setState(() => _variables = variables);
+    } on Object catch (error) {
+      if (mounted && generation == _inspection)
+        setState(() => _status = '$error');
     }
   }
 
@@ -161,6 +224,26 @@ class _DebugPanelState extends State<DebugPanel> {
             ),
             const SizedBox(height: 12),
             Text(_status),
+            if (_paused) ...[
+              const Text('Stack frames'),
+              for (final frame in _frames)
+                if (frame is Map && frame['id'] is int)
+                  TextButton(
+                    onPressed: () => _inspectFrame(frame['id'] as int),
+                    child: Text(
+                      '${frame['name']} · line ${frame['line']}',
+                      style: TextStyle(
+                        fontWeight: frame['id'] == _selectedFrame
+                            ? FontWeight.bold
+                            : FontWeight.normal,
+                      ),
+                    ),
+                  ),
+              const Text('Variables'),
+              for (final variable in _variables)
+                if (variable is Map)
+                  Text('${variable['name']}: ${variable['value']}'),
+            ],
             if (_adapter != null)
               Wrap(
                 children: [

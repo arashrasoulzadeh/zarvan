@@ -15,6 +15,17 @@ import build_site
 
 
 class BuildSiteTests(unittest.TestCase):
+    def test_blog_title_is_rendered_once(self):
+        for title in ("Build games", "ساخت بازی"):
+            with self.subTest(title=title):
+                body = f"# {title}\n\nIntroduction.\n\n## Details\n"
+                self.assertEqual(
+                    build_site._blog_body_without_duplicate_title(body, title),
+                    "Introduction.\n\n## Details\n",
+                )
+        body = "# A different heading\n\nText.\n"
+        self.assertEqual(build_site._blog_body_without_duplicate_title(body, "Title"), body)
+
     def test_docs_workflow_keeps_production_builds_running(self):
         workflow = yaml.safe_load(
             (build_site.REPO_ROOT / ".github/workflows/docs.yml").read_text(encoding="utf-8")

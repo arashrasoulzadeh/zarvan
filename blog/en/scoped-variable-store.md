@@ -3,9 +3,6 @@ title: "Scoped gameplay variables in ZARVAN"
 description: "Build coin pickups and doors with typed game, scene and entity variables, then inspect them in Studio and through agents."
 date: "2026-12-26"
 ---
-
-# Scoped gameplay variables in ZARVAN
-
 A coin counter, a door switch and an enemy's alert state all need a place to
 live. ZARVAN now gives them typed definitions, explicit lifetimes and a shared
 way to change and inspect values. Creators can author rules in Studio and

@@ -3,9 +3,6 @@ title: "Trace every game build in one pipeline"
 description: "Flutter dependency resolution, compilation, installation and signed releases now share ZARVAN build events."
 date: "2026-12-26"
 ---
-
-# Trace every game build in one pipeline
-
 A build is easier to diagnose when its preparation and compilation share a
 run ID. ZARVAN now records Flutter dependency resolution, build output and
 optional installation alongside project pipeline steps.

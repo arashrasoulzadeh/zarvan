@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'dart:ui' show FrameTiming;
 
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/scheduler.dart';

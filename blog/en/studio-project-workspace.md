@@ -3,9 +3,6 @@ title: "A project workspace for games with or without levels"
 description: "Explore content, file references and run controls across a ZARVAN project."
 date: "2026-12-26"
 ---
-
-# A project workspace for games with or without levels
-
 Studio's Project workspace brings content, dependencies and run controls
 together. Browse Dart, JSON, images, audio and configuration files from one
 project-wide list.

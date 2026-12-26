@@ -3,9 +3,6 @@ title: "Tune sprite raster cost without changing gameplay"
 description: "An opt-in sprite render scale reduces GPU pixel coverage on constrained devices while preserving gameplay positions and simulation."
 date: "2026-12-19"
 ---
-
-# Tune sprite raster cost without changing gameplay
-
 Large sprites can make a 2D game GPU-bound even when simulation and draw submission are inexpensive. ZARVAN now exposes `EngineView.spriteRenderScale` so a game can trade some sprite detail for lower raster work on constrained devices.
 
 The setting scales rendered sprite width and height while preserving world positions, anchor offsets, camera behavior, collisions, and simulation. The default `1.0` keeps existing visuals. A value of `0.75` draws each sprite at three quarters of its width and height, covering roughly 56% of its former pixel area; `0.5` covers roughly 25%. The setting also applies to normal-mapped sprites and animation crossfades.

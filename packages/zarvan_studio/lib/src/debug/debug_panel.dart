@@ -3,16 +3,19 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import 'dart_adapter.dart';
+import 'breakpoints.dart';
 
 /// Controls a user-initiated Dart debugging session.
 class DebugPanel extends StatefulWidget {
   final String projectRoot;
   final String program;
+  final BreakpointStore breakpoints;
 
   const DebugPanel({
     super.key,
     required this.projectRoot,
     required this.program,
+    required this.breakpoints,
   });
 
   @override
@@ -65,9 +68,13 @@ class _DebugPanelState extends State<DebugPanel> {
           ? adapter.attach(uri!)
           : adapter.launch(_program.text.trim(), cwd: widget.projectRoot);
       // Launch may finish only after configurationDone.
+      final session = adapter.session;
       final configured = initialized.future
           .timeout(const Duration(seconds: 15))
-          .then((_) => adapter!.session.request('configurationDone', {}));
+          .then((_) async {
+            await widget.breakpoints.synchronize(session, widget.program);
+            await session.request('configurationDone', {});
+          });
       await Future.wait([launch, configured]);
       if (mounted) setState(() => _status = 'Debugger connected');
     } on Object catch (error) {

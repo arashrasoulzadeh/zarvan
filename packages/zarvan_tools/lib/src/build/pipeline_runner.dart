@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:collection';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
@@ -10,6 +11,7 @@ import 'pipeline_config.dart';
 import 'pipeline_artifact_store.dart';
 import 'pipeline_cache.dart';
 import 'pipeline_event.dart';
+import 'pipeline_diagnostic.dart';
 
 typedef PipelineEventSink = void Function(PipelineEvent event);
 
@@ -169,6 +171,10 @@ class PipelineExecutorCapabilities {
       'timeouts': 'cooperative-per-attempt',
       'retries': true,
       'resourceLocks': 'run',
+      'resourceLimits': 'run',
+      'historicalEta': true,
+      'structuredDiagnostics': true,
+      'verifiedResume': true,
       'structuredEvents': true,
       'artifactMetadata': true,
       'artifactRetentionEnabled': artifactRetentionEnabled,
@@ -200,6 +206,7 @@ class PipelineInspection {
     'version': 1,
     'pipelineConfigVersion': config.version,
     'maxParallel': config.maxParallel,
+    'resourceLimits': config.resourceLimits,
     'steps': [
       for (final step in config.steps)
         {
@@ -207,6 +214,7 @@ class PipelineInspection {
           'uses': step.uses,
           'needs': step.needs,
           'resources': step.resources,
+          'resourceCosts': step.resourceCosts,
           'inputs': step.inputs,
           'outputs': step.outputs,
           'onFailure': (step.onFailure ?? config.onFailure) == FailurePolicy.stop
@@ -317,15 +325,18 @@ class PipelineRunner {
     final batches = <List<String>>[];
     while (completed.length < steps.length) {
       final resources = <String>{};
+      final costs = <String, int>{};
       final batch = <String>[];
       for (final step in steps.values) {
         if (batch.length >= config.maxParallel) break;
         if (completed.contains(step.id) ||
             !step.needs.every(completed.contains) ||
-            step.resources.any(resources.contains)) {
+            step.resources.any(resources.contains) ||
+            !_fitsResources(step, costs, config.resourceLimits)) {
           continue;
         }
         resources.addAll(step.resources);
+        _changeResources(step, costs, 1);
         batch.add(step.id);
       }
       if (batch.isEmpty) {
@@ -356,6 +367,7 @@ class PipelineRunner {
       version: config.version,
       maxParallel: config.maxParallel,
       onFailure: config.onFailure,
+      resourceLimits: config.resourceLimits,
       steps: config.steps.where((step) => selected.contains(step.id)).toList(),
     );
   }
@@ -386,6 +398,7 @@ class PipelineRunner {
         version: config.version,
         maxParallel: config.maxParallel,
         onFailure: config.onFailure,
+        resourceLimits: config.resourceLimits,
         steps: filteredSteps.values.toList(),
       ),
       filteredSteps,
@@ -401,6 +414,8 @@ class PipelineRunner {
   /// ready steps are scheduled longest-critical-path first.
   /// A cancellation request blocks pending steps and waits for active work
   /// to settle. Custom handlers must cooperate to stop promptly.
+  /// [requireCacheForSteps] prevents previously completed work from executing
+  /// again when a verified cache entry is unavailable.
   Future<PipelineResult> run(
     PipelineConfig config, {
     String? runId,
@@ -408,12 +423,19 @@ class PipelineRunner {
     PipelineCancellation? cancellation,
     Set<String> targets = const {},
     Set<String> rerunSteps = const {},
+    Set<String> requireCacheForSteps = const {},
     bool useCache = true,
     Map<String, int> stepDurationHints = const {},
   }) async {
+    if (cache is FilePipelineCache) {
+      (cache as FilePipelineCache).resetMemoizedState();
+    }
     final selected = _selectAndValidate(config, targets);
     config = selected.$1;
     final steps = selected.$2;
+    for (final id in requireCacheForSteps) {
+      if (!steps.containsKey(id)) throw FormatException('Unknown required cache step "$id".');
+    }
     final token = cancellation ?? PipelineCancellation();
     final actualRunId =
         runId ?? 'local-${DateTime.now().toUtc().microsecondsSinceEpoch}';
@@ -458,6 +480,41 @@ class PipelineRunner {
     var eventSequence = 0;
     final running = <String, Future<void>>{};
     final heldResources = <String>{};
+    final usedCapacity = <String, int>{};
+    final startedMs = <String, int>{};
+    int? remainingEstimate;
+
+    int? estimateRemaining() {
+      if (stepDurationHints.isEmpty && steps.isNotEmpty) return null;
+      final remaining = <String, int>{};
+      var total = 0;
+      for (final id in steps.keys) {
+        final state = states[id];
+        if (state != PipelineStepState.pending && state != PipelineStepState.running) {
+          remaining[id] = 0;
+          continue;
+        }
+        final hint = stepDurationHints[id];
+        if (hint == null || hint < 0) return null;
+        final elapsed = state == PipelineStepState.running
+            ? runStopwatch.elapsedMilliseconds - (startedMs[id] ?? 0)
+            : 0;
+        final progress = stepProgress[id];
+        final left = progress != null
+            ? (hint * (1 - progress)).round()
+            : math.max(0, hint - elapsed);
+        remaining[id] = left;
+        total += left;
+      }
+      final memo = <String, int>{};
+      int path(String id) => memo.putIfAbsent(id, () {
+        final own = remaining[id] ?? 0;
+        if (own == 0) return 0;
+        return own + steps[id]!.needs.fold<int>(0, (v, dep) => math.max(v, path(dep)));
+      });
+      final longest = steps.keys.fold<int>(0, (v, id) => math.max(v, path(id)));
+      return math.max(longest, (total / config.maxParallel).ceil());
+    }
 
     void emit(PipelineEvent event) {
       if (event.stepId != null &&
@@ -483,6 +540,9 @@ class PipelineRunner {
       final overallProgress = steps.isEmpty
           ? 1.0
           : completedWeight / steps.length;
+      if (event.kind != PipelineEventKind.stepLog) {
+        remainingEstimate = estimateRemaining();
+      }
       final correlated = event
           .withRunId(actualRunId)
           .withSequence(++eventSequence)
@@ -490,6 +550,7 @@ class PipelineRunner {
             event.kind == PipelineEventKind.pipelineSucceeded
                 ? 1
                 : overallProgress,
+            estimatedRemainingMs: remainingEstimate,
           );
       persistedEvents?.writeln(jsonEncode(correlated.toJson()));
       onEvent?.call(correlated);
@@ -551,7 +612,10 @@ class PipelineRunner {
             continue;
           }
           if (step.resources.any(heldResources.contains)) continue;
+          if (!_fitsResources(step, usedCapacity, config.resourceLimits)) continue;
           heldResources.addAll(step.resources);
+          _changeResources(step, usedCapacity, 1);
+          startedMs[step.id] = runStopwatch.elapsedMilliseconds;
           states[step.id] = PipelineStepState.running;
           emit(
             PipelineEvent(
@@ -569,6 +633,7 @@ class PipelineRunner {
             emit,
             useCache ? cache : null,
             forced.contains(step.id),
+            requireCacheForSteps.contains(step.id),
             projectDirectory,
             actualRunId,
             token,
@@ -577,6 +642,7 @@ class PipelineRunner {
           running[step.id] = future;
           future.whenComplete(() {
             heldResources.removeAll(step.resources);
+            _changeResources(step, usedCapacity, -1);
             running.remove(step.id);
           });
           advanced = true;
@@ -642,12 +708,21 @@ class PipelineRunner {
     PipelineEventSink emit,
     PipelineCache? cache,
     bool forceExecution,
+    bool requireCache,
     String projectDirectory,
     String runId,
     PipelineCancellation cancellation,
     void Function() stop,
   ) async {
     final stepStopwatch = Stopwatch()..start();
+    final logTail = <String>[];
+    void stepEmit(PipelineEvent event) {
+      if (event.kind == PipelineEventKind.stepLog && event.message != null) {
+        logTail.add(event.message!);
+        if (logTail.length > 10) logTail.removeAt(0);
+      }
+      emit(event);
+    }
     try {
       cancellation.throwIfCancelled();
       final dependencyOutputs = {
@@ -657,7 +732,7 @@ class PipelineRunner {
         projectDirectory: projectDirectory,
         step: step,
         dependencyOutputs: dependencyOutputs,
-        emit: emit,
+        emit: stepEmit,
         cancellation: cancellation,
       );
       String? cacheKey;
@@ -709,6 +784,9 @@ class PipelineRunner {
         }
       }
       cancellation.throwIfCancelled();
+      if (requireCache && cached == null) {
+        throw PipelineCacheRequiredException(step.id);
+      }
       if (cached != null) {
         outputs[step.id] = Map.unmodifiable(cached.outputs);
         emit(
@@ -762,13 +840,17 @@ class PipelineRunner {
       if (error is PipelineCancelledException) outputs.remove(step.id);
       errors[step.id] = error;
       states[step.id] = PipelineStepState.failed;
+      final diagnostic = error is PipelineCancelledException
+          ? const PipelineDiagnostic(code: 'CANCELLED', message: 'The build was cancelled.')
+          : PipelineDiagnostic.fromOutput(error, logTail);
       emit(
         PipelineEvent(
           kind: PipelineEventKind.stepFailed,
           stepId: step.id,
           timestamp: DateTime.now().toUtc(),
-          message: error.toString(),
+          message: error is ProcessException ? diagnostic.message : error.toString(),
           exitCode: error is ProcessException ? error.errorCode : null,
+          diagnostic: diagnostic,
           durationMs: stepStopwatch.elapsedMilliseconds,
         ),
       );
@@ -947,6 +1029,11 @@ class PipelineRunner {
     if (config.maxParallel < 1) {
       throw ArgumentError.value(config.maxParallel, 'maxParallel');
     }
+    for (final limit in config.resourceLimits.entries) {
+      if (limit.key.isEmpty || limit.key.trim() != limit.key || limit.value < 1) {
+        throw FormatException('Invalid resource limit "${limit.key}".');
+      }
+    }
     final steps = LinkedHashMap<String, PipelineStepConfig>();
     for (final step in config.steps) {
       if (step.id.trim().isEmpty) {
@@ -956,6 +1043,12 @@ class PipelineRunner {
         throw FormatException('Duplicate step ID "${step.id}".');
       }
       _validateDeclaredPaths(step);
+      for (final cost in step.resourceCosts.entries) {
+        final limit = config.resourceLimits[cost.key];
+        if (cost.value < 1 || limit == null || cost.value > limit) {
+          throw FormatException('Step "${step.id}" has an invalid cost for resource "${cost.key}".');
+        }
+      }
       if (step.timeout != null && step.timeout! <= Duration.zero) {
         throw FormatException('Step "${step.id}" timeout must be positive.');
       }
@@ -1072,5 +1165,19 @@ class PipelineRunner {
         }
       }
     }
+  }
+}
+
+bool _fitsResources(
+  PipelineStepConfig step,
+  Map<String, int> used,
+  Map<String, int> limits,
+) => step.resourceCosts.entries.every(
+  (entry) => (used[entry.key] ?? 0) + entry.value <= (limits[entry.key] ?? 0),
+);
+
+void _changeResources(PipelineStepConfig step, Map<String, int> used, int sign) {
+  for (final entry in step.resourceCosts.entries) {
+    used[entry.key] = (used[entry.key] ?? 0) + sign * entry.value;
   }
 }

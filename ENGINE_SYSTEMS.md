@@ -34,7 +34,7 @@ described in [ARCHITECTURE.md](ARCHITECTURE.md),
 
 | Capability | Source area / entry | Start with docs and tests |
 |---|---|---|
-| Scoped variables, authored rules, hooks, listeners, signals, batches and snapshots | `lib/src/variables/`, `lib/src/ecs/world.dart`, `lib/src/content/level.dart` | [Core guide](packages/zarvan_core/README.md#scoped-variable-store), [PRD](docs/proposals/variable-store-prd.md); `test/variable_store_test.dart`, `test/ops/world_ops_test.dart`, `benchmark/variable_store_benchmark.dart` |
+| Scoped variables, authored rules, hooks, listeners, signals, batches and snapshots | `lib/src/variables/`, `lib/src/ecs/world.dart`, `lib/src/content/level.dart` | [Core guide](packages/zarvan_core/README.md#scoped-variable-store), [Variable guide](docs/concepts/variables.md); `test/variable_store_test.dart`, `test/ops/world_ops_test.dart`, `benchmark/variable_store_benchmark.dart` |
 | ECS entities, generation, pools, archetypes, component stores/registry and JSON | `lib/src/ecs/` (`entity*`, `archetype.dart`, `component_*`, `register_core_components.dart`) | [ECS](docs/concepts/ecs.md), [components](docs/reference/components.md); `test/entity_*_test.dart`, `component_*_test.dart` |
 | World lifecycle, hierarchy, names/tags, queries, builders, spawners, command buffering, snapshots/deltas/patches, serialization and save/restore | `ecs/world*.dart`, `hierarchy.dart`, `name.dart`, `tags.dart`, `game_builder.dart`, `spawner.dart`, `net/world_snapshot.dart` (all under `lib/src/`) | [ECS](docs/concepts/ecs.md), [content as data](docs/concepts/content-as-data.md); `test/world*_test.dart`, `hierarchy_test.dart`, `spawner_test.dart` |
 | Fixed stepping, system phases/order/groups/enabling, job execution, time scale, timers, event subscriptions, error diagnostics, profiling, deterministic RNG and replay | `lib/src/ecs/` (`fixed_stepper.dart`, `system*.dart`, `function_system.dart`, `job_system.dart`, `event_bus.dart`, `countdown_timer.dart`, `deterministic_random.dart`, `replay_recorder.dart`, `session_replay.dart`, `world_profiler.dart`, `dev_warnings.dart`, `engine_error.dart`, `ring_buffer.dart`, `world_timers.dart`) | [events](docs/reference/events.md), [replay diagnosis](docs/examples/debug-deterministic-replay.md), [performance](docs/concepts/performance.md); `test/system*_test.dart`, `fixed_stepper_test.dart`, `determinism_regression_test.dart`, `restore_determinism_test.dart`, `replay_recorder_test.dart`, `session_replay_test.dart` |
@@ -133,7 +133,8 @@ Use its inventory even when changing `zarvan_rendering`.
 |---|---|---|
 | CLI entrypoints, project scaffolding/templates, upgrading, Git ref pinning, lint, asset packs, DB, idle commands, common registry operations and Studio commands | `bin/`, `templates/`, `lib/cli.dart`, `lib/src/cli/` | [CLI](docs/reference/cli.md), [tools CLI](docs/tools/cli.md); `test/cli/`, `integration_test/cli/` |
 | MCP stdio/SSE/session/RPC/tools/prompts, HTTP and JSON-RPC server, OpenAPI, bearer token, requests/config/version, docs and Flutter-specific operations | `lib/api.dart`, `lib/src/api/`, `http/`, `mcp/` | [agent hub](docs/agents.md), [transports](docs/reference/transports.md), [tools API](docs/tools/api.md); `test/api/` |
-| Configurable build pipelines: step scheduling, cache/artifact store, events, history, cancellation/retry/timeouts, asset conversion/WebP, build-pack, Flutter build/install and release planning | `lib/build.dart`, `lib/src/build/`, `lib/src/cli/{asset_pipeline_steps,build*,flutter_build_command,release*,webp_transform}.dart` | [build](docs/tools/build.md), [release](docs/releasing.md), [assets](docs/concepts/build-time-assets.md); `test/build*_test.dart`, `test/cli/build*_test.dart`, `webp_transform_test.dart` |
+| Trusted build service and Studio build panel | `zarvan_tools/lib/src/cli/build_server.dart`, `zarvan_tools/lib/src/build/process_tree.dart`, `zarvan_studio/lib/src/project/build_panel.dart` | [Build service](docs/tools/build.md#trusted-build-service), [Studio guide](docs/studio/user-guide.md#build-service); `build_server_test.dart`, `process_tree_test.dart`, `build_panel_test.dart` |
+| Platform game builds via `zarvan build <platform>`, optional default target, agent plans/preflight/diagnostics/resume/comparison, resource limits and toolchain-aware caching, configurable build pipelines: step scheduling, cache/artifact store, events, history, cancellation/retry/timeouts, asset conversion/WebP, build-pack, Flutter build/install and release planning, unified Flutter step logging, terminal and line-oriented console output, and agent game.build delegation | `lib/build.dart`, `lib/src/build/`, `lib/src/cli/{asset_pipeline_steps,build*,flutter_build_command,release*,webp_transform}.dart` | [build](docs/tools/build.md), [release](docs/releasing.md), [assets](docs/concepts/build-time-assets.md); `test/build*_test.dart`, `test/cli/build*_test.dart`, `webp_transform_test.dart` |
 
 ## 7. zarvan_studio — authoring and desktop integrations
 
@@ -160,9 +161,9 @@ Use its inventory even when changing `zarvan_rendering`.
 
 ## 10. Repository-wide docs, integrations and validation
 
-- [Variable store PRD](docs/proposals/variable-store-prd.md) describes the
-  implemented scopes, Studio editing, runtime rules and persistence.
-  [Studio guide](docs/studio/user-guide.md) covers authoring and playtest.
+- [Gameplay variables](docs/concepts/variables.md) covers scopes, runtime
+  rules and persistence. The [Studio guide](docs/studio/user-guide.md) covers
+  authoring and playtest. Product requirements are kept in [prd/](prd/variable-store-prd.md).
 
 - [English documentation](agent-index/docs-en.md) and
   [Persian documentation](agent-index/docs-fa.md): every tracked concept,

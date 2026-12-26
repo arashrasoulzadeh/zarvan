@@ -24,7 +24,7 @@ dart pub global activate --source git \
 | [`upgrade`](#upgrade) | پین کردن دوبارهٔ بسته‌های موتور به یک ref جدید git |
 | [`lint`](#lint) | اعتبارسنجی یک فایل JSON مرحله |
 | [`pack-assets`](#pack-assets) | بسته‌بندی تصاویر در یک اطلس (atlas) |
-| [`build`](#build) | اجرای یک خط لولهٔ ساخت پیکربندی‌شده |
+| [`build`](#build) | ساخت هدف پلتفرم یا اجرای خط لوله |
 | [`build-flutter`](#build-flutter) | دریافت وابستگی‌ها و ساخت هدف بسته یا بازی |
 | [`build-install`](#build-install) | ساخت هدف موبایل و نصب آن روی دستگاه |
 | [`build-release`](#build-release) | ساخت خروجی امضاشدهٔ Android AAB / iOS IPA |
@@ -48,7 +48,50 @@ zarvan create my_game [--template strategy_game] [--org com.acme]
 
 ## build
 
-`zarvan build` فایل `zarvan.build.yaml` را از ریشهٔ پروژه می‌خواند و گراف وابستگی آن را اجرا می‌کند. گام `command` یک فایل اجرایی و آرایهٔ آرگومان‌ها را می‌پذیرد، بنابراین عملگرهای پوسته (shell operators) را تجزیه نمی‌کند. `build-release` از همین اجراکننده برای بررسی پیش‌نیازها (preflight)، آماده‌سازی اطلس پیکربندی‌شده و ساخت پلتفرم‌های انتخابی استفاده می‌کند.
+برای دریافت وابستگی‌ها، اجرای خط لولهٔ اختیاری پروژه و کامپایل بازی با
+Flutter یک هدف پلتفرم مشخص کنید.
+
+```bash
+zarvan build web --project-dir path/to/game --release
+zarvan build android --project-dir path/to/game --release
+zarvan build ios --project-dir path/to/game --release
+```
+
+هدف‌ها `web`، `android`، `apk`، `appbundle`، `ios`، `ipa`، `macos`، `windows` و
+`linux` هستند. `android` خروجی App Bundle می‌سازد. برای APK از `apk` استفاده
+کنید. Flutter و سیستم میزبان باید از هدف پشتیبانی کنند. امضا مطابق تنظیمات
+پروژهٔ Flutter انجام می‌شود. برای گزینه‌های امضا [ساخت انتشار](../releasing.md)
+را ببینید.
+
+حالت ساخت را با `--release`، `--profile` یا `--debug` انتخاب کنید. گزینهٔ
+`--entrypoint` ورودی Dart را تعیین می‌کند. گزینه‌های
+`--dart-define=KEY=VALUE` و `--flutter-arg=--flag` را می‌توان تکرار کرد.
+ساخت وب گزینه‌های `--base-href` و `--pwa-strategy` را می‌پذیرد. با `--no-pub`
+از گراف به‌روز بسته‌ها استفاده کنید. گراف قدیمی دوباره دریافت می‌شود.
+گزینهٔ `--json` رویدادهای JSON Lines را منتشر می‌کند.
+
+برای انتخاب خودکار هدف در `zarvan build`، بخش `gameBuild` را کنار خط لوله
+در `zarvan.build.yaml` اضافه کنید.
+
+```yaml
+version: 1
+gameBuild:
+  defaultTarget: web
+pipeline:
+  steps: {}
+```
+
+هدف صریح بر پیش‌فرض اولویت دارد. گزینه‌های بررسی و نگهداری همچنان روی خط
+لوله عمل می‌کنند. `--target` شناسهٔ گام‌های خط لوله را انتخاب می‌کند.
+با `--config` می‌توان فایل دیگری انتخاب کرد.
+
+پیش از اجرا با `--plan --json` یا `--preflight --json` ساخت را بررسی کنید.
+گزارش تاریخچه با `--diagnose=RUN_ID` و
+`--compare=RUN_A --against=RUN_B` در دسترس است. گزینهٔ
+`--resume=RUN_ID` برای گام‌های موفق قبلی به کش معتبر نیاز دارد.
+محدودیت‌ها و شرایط اعتماد به کش در [راهنمای ساخت](../tools/build.md) آمده‌اند.
+
+بدون هدف یا پیش‌فرض، `zarvan build` فایل `zarvan.build.yaml` را از ریشهٔ پروژه می‌خواند و گراف وابستگی آن را اجرا می‌کند. گام `command` یک فایل اجرایی و آرایهٔ آرگومان‌ها را می‌پذیرد، بنابراین عملگرهای پوسته (shell operators) را تجزیه نمی‌کند. `build-release` از همین اجراکننده برای بررسی پیش‌نیازها (preflight)، آماده‌سازی اطلس پیکربندی‌شده و ساخت پلتفرم‌های انتخابی استفاده می‌کند.
 
 ```bash
 zarvan build --project-dir path/to/game
@@ -167,6 +210,21 @@ zarvan build-install apk --project-dir path/to/game --device-id emulator-5554
 را به کار ببرید. گزینه‌های `--base-href`، `--pwa-strategy`، `--target`،
 `--build-name`، `--build-number` و گزینه‌های تکرارشوندهٔ `--dart-define` به
 پرچم‌های Flutter نگاشت می‌شوند. برای پرچم‌های بیشتر، `--flutter-arg` را تکرار کنید.
+
+اگر pub.dev در دسترس نیست، از `--offline` برای اجرای `pub get --offline`
+با کش محلی استفاده کنید. همهٔ وابستگی‌ها باید در کش باشند و این گزینه با
+`--no-pub` هم‌زمان قابل استفاده نیست.
+گزینهٔ `--console=auto|plain|pretty` نمایش خوانا را انتخاب می‌کند. در حالت
+خودکار ترمینال نوار پیشرفت و پایپ یا CI رکوردهای خطی دریافت می‌کند.
+`--no-color` و `--ascii` ظاهر را تنظیم می‌کنند. این گزینه‌ها در
+`build` و `build-release` نیز قابل استفاده‌اند. [راهنمای ساخت](../tools/build.md) را ببینید.
+
+گزینهٔ `--json` رویدادهای JSON Lines خط لوله را با `kind`، `runId`،
+`sequence` و جزئیات گام چاپ می‌کند. دریافت وابستگی، آماده‌سازی، ساخت و نصب
+اختیاری شناسهٔ اجرای مشترک دارند و در `.zarvan/build/runs.jsonl` ذخیره
+می‌شوند. در پایان موفق، رکورد سازگار `buildSucceeded` نیز چاپ می‌شود.
+برای انتشار از `zarvan build-release --json` و برای تاریخچه از
+`zarvan build --history --json` استفاده کنید.
 
 ## idle validate
 

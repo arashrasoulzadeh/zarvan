@@ -368,4 +368,4 @@ discovery, launch, and timeout guidance while preserving install instructions.
 - A sample Studio-authored level loads unchanged in the engine and through the
   headless CLI validation path.
 - The revised first-user flow meets the ten-minute build-and-play-test metric in
-  [Studio design](design.md#16-success-metrics).
+  [Studio design](https://github.com/arashrasoulzadeh/zarvan/blob/main/prd/studio.md#16-success-metrics).

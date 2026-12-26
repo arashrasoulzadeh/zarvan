@@ -43,5 +43,5 @@ curl -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' -d '{
 
 ## Catalogue size
 
-This registry has **122** operations. The API serves all of them over MCP/HTTP when the configured `zarvan` CLI and Flutter SDK are available; three operations (`project.create`, `project.upgrade`, `release.build`) run as child processes.
+This registry has **123** operations. The API serves all of them over MCP/HTTP when the configured `zarvan` CLI and Flutter SDK are available. CLI-backed operations (`game.build`, `project.create`, `project.upgrade`, `release.build`) run as child processes.
 

@@ -26,6 +26,44 @@ void main() {
       );
 
   test(
+    'game and release builds delegate previews and stream pipeline events',
+    () async {
+      if (Platform.isWindows) return;
+      final cli = File('${project.path}/zarvan-fake')
+        ..writeAsStringSync(
+          '#!/bin/sh\necho \'{"kind":"stepStarted","runId":"r1","stepId":"compile","overallProgress":0.5}\'\necho \'{"kind":"pipelineSucceeded","runId":"r1","overallProgress":1.0}\'\n',
+        );
+      Process.runSync('chmod', ['+x', cli.path]);
+      final registry = buildApiRegistry(cliExecutable: cli.path);
+      final ctx = OpContext(project: ProjectRoot(project.path));
+      for (final name in ['game.build', 'release.build']) {
+        final args = <String, Object?>{
+          if (name == 'game.build') 'platform': 'web',
+        };
+        final preview = await registry.call(name, {
+          ...args,
+          'apply': false,
+        }, ctx);
+        expect(preview.ok, isTrue);
+        expect((preview.data as Map)['applied'], isFalse);
+        final progress = <Map<String, Object?>>[];
+        final result = await registry.call(
+          name,
+          {...args, 'apply': true},
+          ctx,
+          onProgress: progress.add,
+        );
+        expect(result.ok, isTrue);
+        final data = result.data as Map;
+        expect(data['runId'], 'r1');
+        expect(data['exitCode'], 0);
+        expect(data['events'], hasLength(2));
+        expect(progress, hasLength(2));
+      }
+    },
+  );
+
+  test(
     'every call is logged as one JSON line without arguments or results',
     () async {
       final path = '${project.path}/log.jsonl';
@@ -50,27 +88,29 @@ void main() {
     },
   );
 
-  test('debug level logs redacted args; logging/setLevel switches it', () async {
-    final path = '${project.path}/log.jsonl';
-    final sink = RequestLog(path, level: RequestLogLevel.debug);
-    final s = session(log: sink);
-    await s.invoke('level.read', {'path': 'assets/levels/a.json'});
-    final debugLine =
-        jsonDecode(File(path).readAsLinesSync().single) as Map;
-    expect(debugLine['args'], {'path': 'assets/levels/a.json'});
+  test(
+    'debug level logs redacted args; logging/setLevel switches it',
+    () async {
+      final path = '${project.path}/log.jsonl';
+      final sink = RequestLog(path, level: RequestLogLevel.debug);
+      final s = session(log: sink);
+      await s.invoke('level.read', {'path': 'assets/levels/a.json'});
+      final debugLine = jsonDecode(File(path).readAsLinesSync().single) as Map;
+      expect(debugLine['args'], {'path': 'assets/levels/a.json'});
 
-    await s.dispatch('logging/setLevel', {'level': 'info'});
-    expect(sink.level, RequestLogLevel.info);
-    File(path).writeAsStringSync('');
-    await s.invoke('level.read', {'path': 'assets/levels/a.json'});
-    expect(
-      jsonDecode(File(path).readAsLinesSync().single) as Map,
-      isNot(contains('args')),
-    );
+      await s.dispatch('logging/setLevel', {'level': 'info'});
+      expect(sink.level, RequestLogLevel.info);
+      File(path).writeAsStringSync('');
+      await s.invoke('level.read', {'path': 'assets/levels/a.json'});
+      expect(
+        jsonDecode(File(path).readAsLinesSync().single) as Map,
+        isNot(contains('args')),
+      );
 
-    await s.dispatch('logging/setLevel', {'level': 'debug'});
-    expect(sink.level, RequestLogLevel.debug);
-  });
+      await s.dispatch('logging/setLevel', {'level': 'debug'});
+      expect(sink.level, RequestLogLevel.debug);
+    },
+  );
 
   test('debug args redact Param.secret values', () {
     expect(

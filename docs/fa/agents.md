@@ -4,7 +4,7 @@ description: نقاط ورود، مرزهای دسترسی و حلقه‌های 
 ---
 
 <div class="zv-hero-panel" markdown>
-<p class="zv-kicker">زیرساخت عامل‌محور · ۱۲۰ عملیات · ۱۸ گروه</p>
+<p class="zv-kicker">زیرساخت عامل‌محور · ۱۲۳ عملیات · ۱۹ گروه</p>
 
 # مرکز عامل‌ها
 
@@ -38,6 +38,21 @@ zarvan engine operation level.list --json
 ```
 
 ببینید: [عملیات](reference/operations.md)، [مؤلفه‌ها](reference/components.md)، [رویدادها](reference/events.md) و [انتقال‌ها](reference/transports.md). منابع کشف منتشرشده: [llms.txt](https://meetarash.ir/zarvan/llms.txt) (نمایه) و [llms-full.txt](https://meetarash.ir/zarvan/llms-full.txt) (Markdown فنی کامل). برای کتابخانه‌های عمومی Dart، [مرجع API](api-reference.md) را ببینید.
+
+## ساخت بازی از طریق موتور
+
+برای کامپایل بازی از عملیات `game.build` در رجیستری زنده استفاده کنید.
+ابتدا پیش‌نمایش بگیرید و سپس با `apply: true` اجرا کنید. برای خروجی امضاشدهٔ
+فروشگاه از `release.build` استفاده کنید. این عملیات به CLI زروان واگذار می‌شوند
+و رویدادهای خط لوله، شناسهٔ اجرا و کد خروج را برمی‌گردانند. فهرست رویدادهای
+پاسخ محدود است و رویدادهای کامل در `.zarvan/build/runs.jsonl` ذخیره می‌شوند.
+
+در CLI از `zarvan build web --release --json` یا
+`zarvan build-release --android --json` استفاده کنید. در صورت نیاز پیش از ساخت
+پلتفرم، `--plan` یا `--preflight` را بررسی کنید. برای تاریخچه از
+`zarvan build --history --json` استفاده کنید. دستورهای ساخت، دریافت وابستگی
+و نصب Flutter را مستقیم اجرا نکنید. برای گام‌های سفارشی از `zarvan.flutter`
+استفاده کنید تا خروجی در همان اجرا ثبت شود. [خط لولهٔ ساخت](tools/build.md) را ببینید.
 
 ## فقط زمینهٔ مورد نیاز را بازیابی کنید
 

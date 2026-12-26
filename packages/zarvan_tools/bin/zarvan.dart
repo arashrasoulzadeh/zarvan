@@ -13,6 +13,7 @@ import 'package:zarvan_tools/src/cli/pack_configured_assets_command.dart';
 import 'package:zarvan_tools/src/cli/upgrade_command.dart';
 import 'package:zarvan_tools/src/cli/build_release_command.dart';
 import 'package:zarvan_tools/src/cli/build_command.dart';
+import 'package:zarvan_tools/src/cli/build_server.dart';
 import 'package:zarvan_tools/src/cli/flutter_build_command.dart';
 import 'package:zarvan_tools/src/cli/studio_command.dart';
 import 'package:zarvan_tools/src/cli/release_command.dart';
@@ -30,6 +31,7 @@ Future<void> main(List<String> arguments) async {
         ..addCommand(PackConfiguredAssetsCommand())
         ..addCommand(BuildReleaseCommand())
         ..addCommand(BuildCommand())
+        ..addCommand(BuildServerCommand())
         ..addCommand(FlutterBuildCommand())
         ..addCommand(FlutterBuildCommand(installAfterBuild: true))
         ..addCommand(AssetsCommand())

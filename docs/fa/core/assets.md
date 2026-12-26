@@ -108,7 +108,7 @@ groups:
 | `ZarvanAssetEntry` | فرادادهٔ یک فایل بسته‌بندی‌شده | `name`، `offset`، `size`، `uncompressedSize`، `compression` (`'none'` یا `'zlib'`)، `sha256` |
 | `ZarvanAssetArchiveFile` | کمکی `dart:io` برای فایل‌های آرشیو | `open(path)`، `write(path, files)` |
 | `ZarvanAssetManifest` | تجزیه‌گر و اعتبارسنج `zarvan.assets.yaml` | `shared`، `scenes`، `groups`، `fromYaml(source)`، `fromJson(source)`، `toJson()`، `resolveFiles(projectRoot)` |
-| `ZarvanAssetPackBuilder` | سازندهٔ قطعی بسته‌ها و کاتالوگ پروژه | `build(projectRoot:, manifestPath:, outputDirectory:)` |
+| `ZarvanAssetPackBuilder` | سازندهٔ قطعی بسته‌ها و کاتالوگ پروژه | `build(projectRoot:, manifestPath:, outputDirectory:, incremental:, onPack:)` |
 | `ZarvanRemoteAssetManifest` | کاتالوگ راه‌دور مبتنی بر محتوا برای بسته‌ها و قطعات | `version`، `formatVersion`، `packs`، `assets`، `fromJson(source)`، `toJson()` |
 | `ZarvanRemotePackDescriptor` | نشانی، اندازه، هش کامل و قطعات یک بستهٔ راه‌دور | `url`، `size`، `sha256`، `chunks`، `fromMap(map)`، `toJson()` |
 | `ZarvanRemotePackChunk` | قطعهٔ پیوستهٔ بازهٔ بایت با SHA-256 | `offset`، `length`، `sha256`، `fromMap(map)`، `toJson()` |
@@ -188,3 +188,11 @@ final sharedPack = await client.loadPack('shared');
 - [پرامپت مهاجرت به بسته‌های دارایی](../guides/zarvan-assets-migration-prompt.md) — مهاجرت پروژهٔ دارای دارایی‌های پراکنده به `zarvan.assets.yaml`
 - [`zarvan_tools`](../packages/zarvan_tools.md) — اجرای `zarvan.assets.validate`، `zarvan.assets.pack` و `zarvan.assets.remote-manifest` از CLI یا خط‌لوله‌های ساخت
 - [README و کد منبع بسته](../../../packages/zarvan_core/README.md#core-modules) — نقطهٔ ورود منبع در مخزن
+
+## بسته‌بندی افزایشی
+
+`ZarvanAssetPackBuilder.build` از فایل‌های هر بسته اثر انگشت می‌سازد و
+پیش از استفادهٔ دوباره، آرشیو موجود را بررسی می‌کند. اطلاعات محلی در
+`.zarvan/cache/asset-packs` قرار می‌گیرند. بستهٔ تغییرکرده یا آسیب‌دیده دوباره
+ساخته می‌شود. برای غیرفعال کردن از `incremental: false` استفاده کنید.
+تابع اختیاری `onPack` مسیر خروجی و وضعیت استفادهٔ مجدد را دریافت می‌کند.

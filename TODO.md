@@ -54,18 +54,6 @@ and executable-line coverage rules in [AGENTS.md](AGENTS.md) and
 
 ## Build pipeline and remote execution
 
-- [ ] Implement a server-side `PipelineRunner` executor and build panel able
-  to run the same versioned graph, stream typed events/logs/progress,
-  cancel work and report terminal results.
-- [ ] Expose authenticated remote run history and retained artifact downloads,
-  with isolated build workspaces, authorization, integrity verification and
-  retention limits. Reuse the local history/artifact contracts; do not expose
-  arbitrary filesystem paths or treat artifact references as access tokens.
-- [ ] Extend build cancellation and timeout handling to descendant process
-  trees, standalone Flutter compilation/install and the legacy release command.
-  Define platform-appropriate process termination and cleanup; test cancellation,
-  timeout, terminal events and cache/artifact integrity without orphaned jobs.
-  See [build pipeline documentation](docs/tools/build.md).
 - [ ] Add further reusable built-in validation, release or packaging step
   types when concrete pipelines require them; keep the versioned registry,
   deterministic cache semantics and existing CLI behavior.

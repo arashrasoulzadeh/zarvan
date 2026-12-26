@@ -2,7 +2,7 @@
 
 Use this page to find the authoritative docs, packages, systems, and source areas before changing the repository. It is an index, not a replacement for package READMEs, API docs, manifests, tests, or the engineering rules in [AGENTS.md](AGENTS.md) and [CLAUDE.md](CLAUDE.md). When guidance conflicts, current source, package manifests, and tests take precedence over this index.
 
-For the proposed gameplay variable store, see the [variable store PRD](docs/proposals/variable-store-prd.md).
+For gameplay variables, see the [variable guide](docs/concepts/variables.md) and the [product requirements](prd/variable-store-prd.md).
 
 **Complete coverage:** for a detailed mechanic/system-to-source/docs/test map, read
 [ENGINE_SYSTEMS.md](ENGINE_SYSTEMS.md). For exact paths (all nine packages,
@@ -80,6 +80,7 @@ Core public libraries are exported from `packages/zarvan_core/lib/zarvan_core*.d
 | Content, levels, dialogue, localization, calendar dates, text formatting, and schemas | `src/content/`, `src/validation/` | [Authoring](docs/concepts/authoring.md), [content as data](docs/concepts/content-as-data.md), [dialogue](docs/concepts/dialogue.md), [localization](docs/concepts/localization.md), [Core README](packages/zarvan_core/README.md) |
 | Lightweight performance and audio telemetry counters | `src/diagnostics/` | [Core README](packages/zarvan_core/README.md) |
 | Operation registry, safety, file operations, generated docs | `src/ops/` | [Agent hub](docs/agents.md), [operations](docs/reference/operations.md), [operation extension guide](docs/guides/extending-operations.md) |
+| Game builds, Flutter subprocesses, release tracing, console output and agent build operations | `packages/zarvan_tools/lib/src/build/`, `lib/src/cli/`, `lib/src/api/` | [Build pipeline](docs/tools/build.md), [CLI reference](docs/reference/cli.md), [agent hub](docs/agents.md) |
 | Networking and rollback | `src/net/` | [Networking](docs/concepts/networking.md) |
 | Atomic saves and file locking | `src/io/` | [Content as data](docs/concepts/content-as-data.md), [save/load examples](docs/examples/README.md) |
 | Render-facing systems, effects, and shaders | `packages/zarvan_rendering/lib/` | [Rendering](docs/concepts/rendering.md), [effects](docs/concepts/effects.md), [performance](docs/concepts/performance.md) |

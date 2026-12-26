@@ -29,7 +29,7 @@ cannot read or overwrite that key.
 | [`upgrade`](#upgrade) | Re-pin engine packages to a new git ref |
 | [`lint`](#lint) | Validate a level JSON file |
 | [`pack-assets`](#pack-assets) | Pack images into one atlas |
-| [`build`](#build) | Run a configured build pipeline |
+| [`build`](#build) | Build a platform target or run a configured pipeline |
 | [`build-flutter`](#build-flutter) | Run the project pipeline, resolve dependencies, and build a target |
 | [`build-install`](#build-install) | Run the pipeline, build a mobile target, then install it |
 | [`build-release`](#build-release) | Signed Android AAB / iOS IPA |
@@ -54,7 +54,49 @@ existing directory.
 
 ## build
 
-`zarvan build` reads `zarvan.build.yaml` from the project root and executes its
+Use a platform target to resolve dependencies, run the optional project pipeline
+and compile the game through Flutter.
+
+```bash
+zarvan build web --project-dir path/to/game --release
+zarvan build android --project-dir path/to/game --release
+zarvan build ios --project-dir path/to/game --release
+```
+
+Targets are `web`, `android`, `apk`, `appbundle`, `ios`, `ipa`, `macos`, `windows` and
+`linux`. `android` selects an App Bundle. Use `apk` for an APK. Flutter and the
+host platform must support the requested target. Signing follows Flutter's
+project configuration. For signing options and multi-platform release builds,
+see [release builds](../releasing.md).
+
+Use `--release`, `--profile` or `--debug` to select a mode. `--entrypoint` selects
+the Dart entrypoint. Repeat `--dart-define=KEY=VALUE` or
+`--flutter-arg=--flag` to pass additional values. Web builds also accept
+`--base-href` and `--pwa-strategy`. Use `--no-pub` to reuse a current package
+graph. A stale graph is refreshed. Use `--json` for JSON Lines events.
+
+To make `zarvan build` select a platform by default, add `gameBuild` alongside
+the pipeline in `zarvan.build.yaml`.
+
+```yaml
+version: 1
+gameBuild:
+  defaultTarget: web
+pipeline:
+  steps: {}
+```
+
+An explicit platform overrides the default. Pipeline inspection and maintenance
+flags still operate on the pipeline. `--target` selects pipeline step IDs.
+Use `--config` to choose a different pipeline file.
+
+Use `--plan --json` or `--preflight --json` to inspect a build before running
+it. Historical reports support `--diagnose=RUN_ID` and
+`--compare=RUN_A --against=RUN_B`. Use `--resume=RUN_ID` to require verified
+cache entries for previously successful steps. See the [build guide](../tools/build.md#build-assistance-for-agents)
+for cache trust requirements and limitations.
+
+With no platform or configured default, `zarvan build` reads `zarvan.build.yaml` from the project root and executes its
 dependency graph. The `command` step accepts an executable and argument array,
 so it does not parse shell operators. `build-release` uses the same runner for
 preflight, configured atlas preparation, and the selected platform builds.
@@ -220,9 +262,20 @@ device automatically; use `--device-id` when several are connected. Use
 `--no-pub` to reuse the current package resolution. `--base-href`, `--pwa-strategy`,
 `--target`, `--build-name`, `--build-number`, and repeated `--dart-define`
 options map to Flutter flags. Repeat `--flutter-arg` for additional flags.
-Pass `--json` to emit structured JSON Lines phase events (`phaseStarted`,
-`phaseLog`, `phaseSucceeded`, `phaseFailed`, `buildSucceeded`) and forward
-`--json` to any configured `zarvan.build.yaml` pipeline.
+Use `--offline` to run `pub get --offline` against the local cache when
+pub.dev is unavailable. It requires all dependencies to be cached and cannot
+be combined with `--no-pub`.
+Use `--console=auto|plain|pretty` to select the human display. Auto uses
+interactive progress on capable terminals and key/value records for pipes
+and CI. `--no-color` and `--ascii` control display styling. These options
+also work with `build` and `build-release`. See the [build guide](../tools/build.md#console-output).
+Pass `--json` to emit JSON Lines pipeline events with `kind`, `runId`,
+`sequence` and step details. Dependency resolution, project preparation, build
+and optional install share one run ID and are saved in
+`.zarvan/build/runs.jsonl`. A successful command also emits the legacy
+`buildSucceeded` record. Use `zarvan build --history --json` to inspect runs.
+Signed releases use `zarvan build-release --json` with the same event format.
+
 
 ## idle validate
 

@@ -54,6 +54,8 @@ class ZarvanAssetPackStepHandler implements PipelineStepHandler {
       projectRoot: context.projectDirectory,
       manifestPath: manifestPath,
       outputDirectory: outputDirectory,
+      incremental: context.step.options['incremental'] as bool? ?? true,
+      onPack: (path, reused) => context.log('${reused ? 'Reused' : 'Built'} $path'),
     );
     for (var index = 0; index < outputs.length; index++) {
       context.cancellation.throwIfCancelled();

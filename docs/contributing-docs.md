@@ -42,6 +42,7 @@ On every `git push` that touches `docs/`, `landing/`, `tool/`, or schema/API sou
 
 ## Conventions
 
+- Keep product requirements in `prd/` and their Persian versions in `prd/fa/`. Put user guides, API references and technical documentation in `docs/`.
 - One idea per page. State the audience, prerequisites, public import, expected result, and limitations where applicable.
 - **Keep English and Persian in lockstep**: when you add or update `docs/<path>.md`, add or update `docs/fa/<path>.md` in the same change and register it in `tool/site_nav.yaml`.
 - **Write a blog post for major releases**: when docs accompany a major user-facing engine update (new public capability, notable behavior/performance change, platform support, compatibility or security change), add matching `blog/en/<slug>.md` and `blog/fa/<slug>.md` files in the same change. The editorial blog is separate from the technical docs and is rendered automatically by `tool/build_site.py`; minor fixes and docs-only edits do not need posts. Include quoted `title`, `description`, and ISO `date` frontmatter.

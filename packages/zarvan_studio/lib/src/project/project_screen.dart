@@ -25,6 +25,7 @@ import '../prefs/strings.dart';
 import '../studio_component_scope.dart';
 import '../tools/asset_viewer_screen.dart';
 import '../tools/engine_workspace_screen.dart';
+import 'build_panel.dart';
 import 'document_recovery.dart';
 import 'git_panel.dart';
 import 'git_status.dart';
@@ -48,6 +49,7 @@ typedef _DocumentMenuChoice = ({
 
 enum _ProjectTool {
   engineWorkspace,
+  buildPanel,
   gitChanges,
   refreshGit,
   getPackages,
@@ -1802,6 +1804,8 @@ class _ProjectScreenState extends State<ProjectScreen> {
                 icon: const Icon(Icons.more_horiz),
                 onSelected: (tool) {
                   switch (tool) {
+                    case _ProjectTool.buildPanel:
+                      showDialog<void>(context: context, builder: (_) => const StudioBuildPanel());
                     case _ProjectTool.engineWorkspace:
                       _openEngineWorkspace();
                     case _ProjectTool.gitChanges:
@@ -1828,6 +1832,11 @@ class _ProjectScreenState extends State<ProjectScreen> {
                         Text(StudioStrings.t('project.engineWorkspace')),
                       ],
                     ),
+                  ),
+                  PopupMenuItem(
+                    key: const Key('project-build-panel'),
+                    value: _ProjectTool.buildPanel,
+                    child: Text(StudioStrings.t('buildPanel.title')),
                   ),
                   PopupMenuItem(
                     key: const Key('project-git-panel'),

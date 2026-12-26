@@ -64,6 +64,7 @@ Use the public entrypoints, implementation, docs and corresponding tests togethe
 - `docs/fa/concepts/splash-screen.md`
 - `docs/fa/concepts/transitions.md`
 - `docs/fa/concepts/turn-based-strategy.md`
+- `docs/fa/concepts/variables.md`
 - `docs/fa/concepts/zarvan-assets.md`
 
 ### `docs/fa/core`
@@ -120,10 +121,6 @@ Use the public entrypoints, implementation, docs and corresponding tests togethe
 - `docs/fa/packages/zarvan_rendering.md`
 - `docs/fa/packages/zarvan_studio.md`
 - `docs/fa/packages/zarvan_tools.md`
-
-### `docs/fa/proposals`
-
-- `docs/fa/proposals/variable-store-prd.md`
 
 ### `docs/fa/reference`
 

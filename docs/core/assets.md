@@ -108,7 +108,7 @@ Running `ZarvanAssetPackBuilder.build` produces:
 | `ZarvanAssetEntry` | Metadata for one packed file | `name`, `offset`, `size`, `uncompressedSize`, `compression` (`'none'` or `'zlib'`), `sha256` |
 | `ZarvanAssetArchiveFile` | `dart:io` convenience helper for archive files | `open(path)`, `write(path, files)` |
 | `ZarvanAssetManifest` | Parser and validator for `zarvan.assets.yaml` | `shared`, `scenes`, `groups`, `fromYaml(source)`, `fromJson(source)`, `toJson()`, `resolveFiles(projectRoot)` |
-| `ZarvanAssetPackBuilder` | Deterministic project pack & catalog builder | `build(projectRoot:, manifestPath:, outputDirectory:)` |
+| `ZarvanAssetPackBuilder` | Deterministic project pack & catalog builder | `build(projectRoot:, manifestPath:, outputDirectory:, incremental:, onPack:)` |
 | `ZarvanRemoteAssetManifest` | Content-addressed remote pack & chunk catalog | `version`, `formatVersion`, `packs`, `assets`, `fromJson(source)`, `toJson()` |
 | `ZarvanRemotePackDescriptor` | Remote pack URL, size, full hash, and chunks | `url`, `size`, `sha256`, `chunks`, `fromMap(map)`, `toJson()` |
 | `ZarvanRemotePackChunk` | Contiguous byte-range chunk with SHA-256 | `offset`, `length`, `sha256`, `fromMap(map)`, `toJson()` |
@@ -188,3 +188,11 @@ final sharedPack = await client.loadPack('shared');
 - [Asset migration prompt](../guides/zarvan-assets-migration-prompt.md) — migrating a loose-asset project to `zarvan.assets.yaml`
 - [`zarvan_tools`](../packages/zarvan_tools.md) — running `zarvan.assets.validate`, `zarvan.assets.pack`, and `zarvan.assets.remote-manifest` from the CLI or build pipelines
 - [Package README and source](../../packages/zarvan_core/README.md#core-modules) — source entry point in the repository
+
+## Incremental packing
+
+`ZarvanAssetPackBuilder.build` fingerprints each pack's source files and
+verifies the existing archive before reusing it. The local stamps live under
+`.zarvan/cache/asset-packs`. A changed or damaged pack is rebuilt. Pass
+`incremental: false` to disable reuse. The optional `onPack` callback receives
+the output path and whether the pack was reused.

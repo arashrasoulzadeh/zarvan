@@ -89,6 +89,9 @@ void main() {
 
 class _Quiet implements Stdout {
   @override
+  bool get hasTerminal => false;
+
+  @override
   dynamic noSuchMethod(Invocation invocation) => null;
   @override
   void writeln([Object? object = '']) {}

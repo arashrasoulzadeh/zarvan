@@ -1,3 +1,5 @@
+import 'pipeline_diagnostic.dart';
+
 /// Scheduler state for one configured step.
 enum PipelineStepState {
   /// Not started yet.
@@ -153,6 +155,8 @@ class PipelineEvent {
     this.durationMs,
     this.cacheStatus,
     this.cacheReason,
+    this.diagnostic,
+    this.estimatedRemainingMs,
   });
 
   /// Current wire protocol version; unversioned historical events are accepted.
@@ -212,6 +216,12 @@ class PipelineEvent {
   /// Short machine-readable reason explaining [cacheStatus].
   final String? cacheReason;
 
+  /// Structured failure information, when available.
+  final PipelineDiagnostic? diagnostic;
+
+  /// Historical duration estimate for the remaining pipeline, when known.
+  final int? estimatedRemainingMs;
+
   /// Correlated artifact metadata, if the event supplies all required fields.
   PipelineArtifactReference? get artifactReference {
     if (kind != PipelineEventKind.artifactPublished ||
@@ -267,10 +277,13 @@ class PipelineEvent {
     final sequence = optional<int>('sequence');
     final size = optional<int>('artifactSize');
     final durationMs = optional<int>('durationMs');
+    final estimatedRemainingMs = optional<int>('estimatedRemainingMs');
+    final diagnostic = optional<Map<String, Object?>>('diagnostic');
     if (kind == null || timestamp == null ||
         (sequence != null && sequence < 1) ||
         (size != null && size < 0) ||
-        (durationMs != null && durationMs < 0)) {
+        (durationMs != null && durationMs < 0) ||
+        (estimatedRemainingMs != null && estimatedRemainingMs < 0)) {
       throw const FormatException('Invalid pipeline event metadata.');
     }
     return PipelineEvent(
@@ -292,6 +305,8 @@ class PipelineEvent {
       durationMs: durationMs,
       cacheStatus: enumValue('cacheStatus', PipelineCacheStatus.values),
       cacheReason: optional<String>('cacheReason'),
+      diagnostic: diagnostic == null ? null : PipelineDiagnostic.fromJson(diagnostic),
+      estimatedRemainingMs: estimatedRemainingMs,
     );
   }
 
@@ -316,19 +331,21 @@ class PipelineEvent {
     if (durationMs != null) 'durationMs': durationMs,
     if (cacheStatus != null) 'cacheStatus': cacheStatus!.name,
     if (cacheReason != null) 'cacheReason': cacheReason,
+    if (diagnostic != null) 'diagnostic': diagnostic!.toJson(),
+    if (estimatedRemainingMs != null) 'estimatedRemainingMs': estimatedRemainingMs,
   };
 
   /// Copies this event with a host-assigned run ID.
   PipelineEvent withRunId(String runId) => _copy(runId: runId);
 
   /// Copies this event with a pipeline-wide progress value.
-  PipelineEvent withOverallProgress(double progress) =>
-      _copy(overallProgress: progress);
+  PipelineEvent withOverallProgress(double progress, {int? estimatedRemainingMs}) =>
+      _copy(overallProgress: progress, estimatedRemainingMs: estimatedRemainingMs);
 
   /// Copies this event with a one-based sequence within the run.
   PipelineEvent withSequence(int sequence) => _copy(sequence: sequence);
 
-  PipelineEvent _copy({String? runId, double? overallProgress, int? sequence}) =>
+  PipelineEvent _copy({String? runId, double? overallProgress, int? sequence, int? estimatedRemainingMs}) =>
       PipelineEvent(
         runId: runId ?? this.runId,
         kind: kind,
@@ -348,6 +365,8 @@ class PipelineEvent {
         durationMs: durationMs,
         cacheStatus: cacheStatus,
         cacheReason: cacheReason,
+        diagnostic: diagnostic,
+        estimatedRemainingMs: estimatedRemainingMs ?? this.estimatedRemainingMs,
       );
 }
 

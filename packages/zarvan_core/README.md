@@ -373,6 +373,8 @@ dart pub global run coverage:test_with_coverage
 
 ## Scoped variable store
 
+[Gameplay variables guide](../../docs/concepts/variables.md)
+
 Use `VariableStore` for declared gameplay values shared by actions and
 conditions. Each world owns its scene and entity values. Pass a shared
 `gameValues` map when constructing stores for the same game. Call

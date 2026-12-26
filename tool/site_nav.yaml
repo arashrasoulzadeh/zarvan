@@ -99,6 +99,7 @@ sections:
     pages:
       - { path: concepts/concept.md, en: The concept, fa: مفهوم زروان }
       - { path: concepts/architecture.md, en: Architecture, fa: معماری }
+      - { path: concepts/variables.md, en: Gameplay variables, fa: متغیرهای بازی }
       - { path: concepts/ecs.md, en: The ECS, fa: سیستم ECS }
       - { path: concepts/splash-screen.md, en: Splash screen and loading, fa: صفحهٔ شروع و بارگذاری }
       - { path: concepts/build-time-assets.md, en: Build-time asset optimisation, fa: بهینه‌سازی دارایی زمان بیلد }
@@ -164,7 +165,6 @@ sections:
       - { path: adr/0003-play-test-as-separate-process.md, en: ADR 0003 · Play-test, fa: ADR 0003 · تست بازی }
       - { path: adr/0004-schemas-in-engine-schema.md, en: ADR 0004 · Core schema library, fa: ADR 0004 · Core schema library }
       - { path: adr/0005-embedded-preview.md, en: ADR 0005 · Embedded preview, fa: ADR 0005 · پیش‌نمایش توکار }
-      - { path: proposals/variable-store-prd.md, en: Variable store PRD, fa: سند نیازمندی‌های مخزن متغیرها }
       - { path: contributing-docs.md, en: Working on the docs, fa: مشارکت در مستندات }
 
 # Legacy Persian short URLs kept as static HTML redirects so old bookmarks never 404.

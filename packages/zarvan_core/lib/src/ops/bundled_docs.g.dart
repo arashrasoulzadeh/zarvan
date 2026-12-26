@@ -9,7 +9,7 @@ description: Entry points, permission boundaries and verified control loops for 
 ---
 
 <div class="zv-hero-panel" markdown>
-<p class="zv-kicker">AGENT-NATIVE INFRASTRUCTURE · 120 OPERATIONS · 18 GROUPS</p>
+<p class="zv-kicker">AGENT-NATIVE INFRASTRUCTURE · 123 OPERATIONS · 19 GROUPS</p>
 
 # Agent hub
 
@@ -49,6 +49,22 @@ zarvan engine operation level.list --json
 ```
 
 See [operations](reference/operations.md), [components](reference/components.md), [events](reference/events.md), and [transports](reference/transports.md). Published discovery resources: [llms.txt](https://meetarash.ir/zarvan/llms.txt) (index) and [llms-full.txt](https://meetarash.ir/zarvan/llms-full.txt) (complete technical Markdown). See [API reference](api-reference.md) for public Dart libraries.
+
+## Build games through the engine
+
+Use `game.build` through the live operation registry for game compilation.
+Preview the operation, then set `apply: true` to execute. For signed store
+outputs use `release.build`. These operations delegate to the ZARVAN CLI and
+return pipeline events, the run ID and the exit code. The returned event list
+is bounded. Full events are persisted in `.zarvan/build/runs.jsonl`.
+
+For CLI access use `zarvan build web --release --json` or
+`zarvan build-release --android --json`. Inspect `--plan` or `--preflight`
+on a platform build before execution when needed. Use
+`zarvan build --history --json` to inspect prior runs. Do not run Flutter
+build, pub get or install directly. Custom project steps should use
+`zarvan.flutter` to capture their output in the same run. See the
+[build pipeline](tools/build.md).
 
 ## Retrieve only the context you need
 
@@ -4175,6 +4191,31 @@ zarvan engine operations
 
 REST: `POST /v1/engine/operations` · MCP tool: `engine.operations` · JSON-RPC method: `engine.operations`
 
+## game
+
+### `game.build`
+
+Build or inspect a game using the ZARVAN build pipeline.
+
+Delegates to zarvan build. Platform compilation, dependency resolution and project preparation share a pipeline run with structured events and history. Use inspect=plan or preflight to inspect without building. Preview first and use apply:true to invoke the CLI.
+
+*write*, needs an open project, **needs Flutter; API delegates to the zarvan CLI**.
+
+| Parameter | Type | Description |
+|---|---|---|
+| `platform` | enumeration; required; one of `web`, `android`, `apk`, `appbundle`, `ios`, `ipa`, `macos`, `windows`, `linux` | Game platform to build. |
+| `mode` | enumeration; default `"release"`; one of `release`, `profile`, `debug` | Flutter build mode. |
+| `inspect` | enumeration; default `"build"`; one of `build`, `plan`, `preflight` | Run or inspect the build. |
+| `entrypoint` | string | Dart entrypoint. |
+| `apply` | boolean | Write now (default for write operations) or only preview (default for destructive ones). |
+| `confirmation` | string | The token returned by the preview of a destructive operation; applies exactly that change. |
+
+```bash
+zarvan build <platform>
+```
+
+REST: `POST /v1/game/build` · MCP tool: `game.build` · JSON-RPC method: `game.build`
+
 ## graph
 
 ### `graph.add_node`
@@ -5645,7 +5686,7 @@ REST: `POST /v1/quiz/validate_bank` · MCP tool: `quiz.validate_bank` · JSON-RP
 
 Build a signed Android AAB and/or iOS IPA (needs the Flutter SDK).
 
-Runs `zarvan build-release` because it needs the Flutter SDK and runs for minutes. The API server delegates to the installed `zarvan` CLI; call with `apply:true` to execute, otherwise it returns a command preview. Release outputs and temporary signing files are outside the API undo journal. Signing passwords are sent via environment variables.
+Runs `zarvan build-release` because it needs the Flutter SDK and runs for minutes. The API server delegates to the installed `zarvan` CLI; call with `apply:true` to execute, otherwise it returns a command preview. Execution returns bounded pipeline events and the run ID; full logs are stored in the project build history. Release outputs and temporary signing files are outside the API undo journal. Signing passwords are sent via environment variables.
 
 *write*, needs an open project, **needs Flutter; API delegates to the zarvan CLI**.
 
@@ -6276,7 +6317,7 @@ cannot read or overwrite that key.
 | [`upgrade`](#upgrade) | Re-pin engine packages to a new git ref |
 | [`lint`](#lint) | Validate a level JSON file |
 | [`pack-assets`](#pack-assets) | Pack images into one atlas |
-| [`build`](#build) | Run a configured build pipeline |
+| [`build`](#build) | Build a platform target or run a configured pipeline |
 | [`build-flutter`](#build-flutter) | Run the project pipeline, resolve dependencies, and build a target |
 | [`build-install`](#build-install) | Run the pipeline, build a mobile target, then install it |
 | [`build-release`](#build-release) | Signed Android AAB / iOS IPA |
@@ -6301,7 +6342,49 @@ existing directory.
 
 ## build
 
-`zarvan build` reads `zarvan.build.yaml` from the project root and executes its
+Use a platform target to resolve dependencies, run the optional project pipeline
+and compile the game through Flutter.
+
+```bash
+zarvan build web --project-dir path/to/game --release
+zarvan build android --project-dir path/to/game --release
+zarvan build ios --project-dir path/to/game --release
+```
+
+Targets are `web`, `android`, `apk`, `appbundle`, `ios`, `ipa`, `macos`, `windows` and
+`linux`. `android` selects an App Bundle. Use `apk` for an APK. Flutter and the
+host platform must support the requested target. Signing follows Flutter\'s
+project configuration. For signing options and multi-platform release builds,
+see [release builds](../releasing.md).
+
+Use `--release`, `--profile` or `--debug` to select a mode. `--entrypoint` selects
+the Dart entrypoint. Repeat `--dart-define=KEY=VALUE` or
+`--flutter-arg=--flag` to pass additional values. Web builds also accept
+`--base-href` and `--pwa-strategy`. Use `--no-pub` to reuse a current package
+graph. A stale graph is refreshed. Use `--json` for JSON Lines events.
+
+To make `zarvan build` select a platform by default, add `gameBuild` alongside
+the pipeline in `zarvan.build.yaml`.
+
+```yaml
+version: 1
+gameBuild:
+  defaultTarget: web
+pipeline:
+  steps: {}
+```
+
+An explicit platform overrides the default. Pipeline inspection and maintenance
+flags still operate on the pipeline. `--target` selects pipeline step IDs.
+Use `--config` to choose a different pipeline file.
+
+Use `--plan --json` or `--preflight --json` to inspect a build before running
+it. Historical reports support `--diagnose=RUN_ID` and
+`--compare=RUN_A --against=RUN_B`. Use `--resume=RUN_ID` to require verified
+cache entries for previously successful steps. See the [build guide](../tools/build.md#build-assistance-for-agents)
+for cache trust requirements and limitations.
+
+With no platform or configured default, `zarvan build` reads `zarvan.build.yaml` from the project root and executes its
 dependency graph. The `command` step accepts an executable and argument array,
 so it does not parse shell operators. `build-release` uses the same runner for
 preflight, configured atlas preparation, and the selected platform builds.
@@ -6467,9 +6550,20 @@ device automatically; use `--device-id` when several are connected. Use
 `--no-pub` to reuse the current package resolution. `--base-href`, `--pwa-strategy`,
 `--target`, `--build-name`, `--build-number`, and repeated `--dart-define`
 options map to Flutter flags. Repeat `--flutter-arg` for additional flags.
-Pass `--json` to emit structured JSON Lines phase events (`phaseStarted`,
-`phaseLog`, `phaseSucceeded`, `phaseFailed`, `buildSucceeded`) and forward
-`--json` to any configured `zarvan.build.yaml` pipeline.
+Use `--offline` to run `pub get --offline` against the local cache when
+pub.dev is unavailable. It requires all dependencies to be cached and cannot
+be combined with `--no-pub`.
+Use `--console=auto|plain|pretty` to select the human display. Auto uses
+interactive progress on capable terminals and key/value records for pipes
+and CI. `--no-color` and `--ascii` control display styling. These options
+also work with `build` and `build-release`. See the [build guide](../tools/build.md#console-output).
+Pass `--json` to emit JSON Lines pipeline events with `kind`, `runId`,
+`sequence` and step details. Dependency resolution, project preparation, build
+and optional install share one run ID and are saved in
+`.zarvan/build/runs.jsonl`. A successful command also emits the legacy
+`buildSucceeded` record. Use `zarvan build --history --json` to inspect runs.
+Signed releases use `zarvan build-release --json` with the same event format.
+
 
 ## idle validate
 
@@ -6584,7 +6678,7 @@ curl -H "Authorization: Bearer \$TOKEN" -H \'Content-Type: application/json\' -d
 
 ## Catalogue size
 
-This registry has **122** operations. The API serves all of them over MCP/HTTP when the configured `zarvan` CLI and Flutter SDK are available; three operations (`project.create`, `project.upgrade`, `release.build`) run as child processes.
+This registry has **123** operations. The API serves all of them over MCP/HTTP when the configured `zarvan` CLI and Flutter SDK are available. CLI-backed operations (`game.build`, `project.create`, `project.upgrade`, `release.build`) run as child processes.
 
 ''',
 

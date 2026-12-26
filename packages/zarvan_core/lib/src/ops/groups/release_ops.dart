@@ -3,9 +3,59 @@ import '../param.dart';
 import '../release_plan.dart';
 import '../result.dart';
 
-/// `release.*`: planning a store build. The build itself needs the Flutter SDK and is `release.build`, a
-/// `requiresFlutter` operation implemented by the CLI.
+/// Game builds and store release planning and execution operations.
 List<Operation> releaseOperations() => [
+  Operation(
+    name: 'game.build',
+    summary: 'Build or inspect a game using the ZARVAN build pipeline.',
+    description:
+        'Delegates to zarvan build. Platform compilation, dependency resolution '
+        'and project preparation share a pipeline run with structured events and history. '
+        'Use inspect=plan or preflight to inspect without building. '
+        'Preview first and use apply:true to invoke the CLI.',
+    kind: OperationKind.write,
+    scope: OperationScope.project,
+    requiresFlutter: true,
+    params: const [
+      Param(
+        'platform',
+        ParamType.enumeration,
+        required: true,
+        positional: true,
+        options: [
+          'web',
+          'android',
+          'apk',
+          'appbundle',
+          'ios',
+          'ipa',
+          'macos',
+          'windows',
+          'linux',
+        ],
+        description: 'Game platform to build.',
+      ),
+      Param(
+        'mode',
+        ParamType.enumeration,
+        defaultValue: 'release',
+        options: ['release', 'profile', 'debug'],
+        description: 'Flutter build mode.',
+      ),
+      Param(
+        'inspect',
+        ParamType.enumeration,
+        defaultValue: 'build',
+        options: ['build', 'plan', 'preflight'],
+        description: 'Run or inspect the build.',
+      ),
+      Param('entrypoint', ParamType.string, description: 'Dart entrypoint.'),
+    ],
+    handler: (ctx, args) => throw OpError(
+      ErrorCode.unsupported,
+      'game.build requires the ZARVAN CLI build pipeline.',
+    ),
+  ),
   Operation(
     name: 'release.plan',
     summary:
@@ -120,6 +170,7 @@ List<Operation> releaseOperations() => [
       return OpOutcome.data({
         'ok': plan.ok,
         'command': plan.command,
+        'executeVia': 'release.build',
         'writes': [
           for (final path in plan.writes.keys)
             {'path': path, 'contents': 'withheld (may hold secrets)'},
@@ -143,6 +194,7 @@ List<Operation> releaseOperations() => [
     description:
         'Runs `zarvan build-release` because it needs the Flutter SDK and runs for minutes. The API server delegates '
         'to the installed `zarvan` CLI; call with `apply:true` to execute, otherwise it returns a command preview. '
+        'Execution returns bounded pipeline events and the run ID; full logs are stored in the project build history. '
         'Release outputs and temporary signing files are outside the API undo journal. Signing passwords are sent via environment variables.',
     kind: OperationKind.write,
     scope: OperationScope.project,

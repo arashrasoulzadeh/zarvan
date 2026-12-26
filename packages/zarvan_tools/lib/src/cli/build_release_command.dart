@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:convert';
 
@@ -7,6 +8,8 @@ import 'package:yaml/yaml.dart';
 import 'package:zarvan_tools/build.dart';
 
 import 'release_plan.dart';
+import 'asset_pipeline_steps.dart';
+import 'build_console.dart';
 
 import 'build_pack.dart';
 import 'engine_commit.dart';
@@ -22,7 +25,7 @@ class BuildReleaseCommand extends Command<int> {
       'Build a signed release Android AAB and/or iOS IPA. '
       'Runs flutter build with appropriate signing config.';
 
-  BuildReleaseCommand() {
+  BuildReleaseCommand({this.flutterExecutable = 'flutter'}) {
     argParser
       ..addFlag(
         'android',
@@ -108,6 +111,14 @@ class BuildReleaseCommand extends Command<int> {
         help: 'Print commands without executing.',
         defaultsTo: false,
       )
+      ..addOption(
+        'console',
+        defaultsTo: 'auto',
+        allowed: ['auto', 'plain', 'pretty'],
+        help: 'Console presentation mode.',
+      )
+      ..addFlag('no-color', negatable: false, help: 'Disable console colors.')
+      ..addFlag('ascii', negatable: false, help: 'Use ASCII console symbols.')
       ..addFlag(
         'json',
         help: 'Write structured pipeline events as JSON Lines to stdout.',
@@ -122,6 +133,9 @@ class BuildReleaseCommand extends Command<int> {
 
   bool _jsonOutput = false;
 
+  /// Trusted Flutter executable used for release pipeline steps.
+  final String flutterExecutable;
+
   @override
   Future<int> run() async {
     final args = argResults!;
@@ -134,36 +148,89 @@ class BuildReleaseCommand extends Command<int> {
     final target = args['target'] as String;
     final verbose = args['verbose'] as bool;
     final dryRun = args['dry-run'] as bool;
+    final console = BuildConsole(
+      mode: args['console'] as String,
+      noColor: args['no-color'] as bool,
+      ascii: args['ascii'] as bool,
+    );
 
+    final configFile = File(p.join(projectDir.path, 'zarvan.build.yaml'));
+    PipelineConfig? projectConfig;
+    if (configFile.existsSync() && !dryRun) {
+      try {
+        projectConfig = PipelineConfig.fromYaml(configFile.readAsStringSync());
+      } on Object catch (error) {
+        if (_jsonOutput) {
+          stdout.writeln(
+            jsonEncode({
+              'version': 1,
+              'type': 'error',
+              'code': 'CONFIG_INVALID',
+              'message':
+                  'Invalid project build configuration: ' + error.toString(),
+            }),
+          );
+        } else {
+          console.error(
+            'Invalid project build configuration: $error',
+            code: 'CONFIG_INVALID',
+          );
+        }
+        return 1;
+      }
+    }
+    const preflightId = 'zarvan_release_preflight';
+    const dependenciesId = 'zarvan_release_dependencies';
+    const assetsId = 'zarvan_release_assets';
+    const androidId = 'zarvan_release_android';
+    const iosId = 'zarvan_release_ios';
+    final projectSteps = projectConfig?.steps ?? const <PipelineStepConfig>[];
+    final prepared = [assetsId, ...projectSteps.map((step) => step.id)];
     final steps = <PipelineStepConfig>[
-      PipelineStepConfig(id: 'preflight', uses: 'release.preflight'),
+      PipelineStepConfig(id: preflightId, uses: 'release.preflight'),
       PipelineStepConfig(
-        id: 'assets',
-        uses: 'release.assets',
-        needs: const ['preflight'],
+        id: dependenciesId,
+        uses: 'release.dependencies',
+        needs: [preflightId],
       ),
-    ];
-    if (buildAndroid) {
-      steps.add(
+      PipelineStepConfig(
+        id: assetsId,
+        uses: 'release.assets',
+        needs: [dependenciesId],
+      ),
+      for (final step in projectSteps)
+        if (step.needs.isEmpty) step.withNeeds([assetsId]) else step,
+      if (buildAndroid)
         PipelineStepConfig(
-          id: 'android',
+          id: androidId,
           uses: 'release.android',
-          needs: const ['assets'],
+          needs: prepared,
         ),
-      );
-    }
-    if (buildIOS) {
-      steps.add(
+      if (buildIOS)
         PipelineStepConfig(
-          id: 'ios',
+          id: iosId,
           uses: 'release.ios',
-          needs: [buildAndroid && !parallel ? 'android' : 'assets'],
+          needs: buildAndroid && !parallel ? [androidId] : prepared,
         ),
-      );
-    }
+    ];
 
     final handlers = <PipelineStepHandler>[
       _ReleaseStepHandler('release.preflight', _preflight),
+      _ReleaseStepHandler('release.dependencies', (context) async {
+        final code = await _runCommand(
+          projectDir.path,
+          ['flutter', 'pub', 'get'],
+          dryRun,
+          context,
+        );
+        _throwOnFailure('Flutter dependencies', code);
+        return StepResult(outputs: _upstreamOutputs(context));
+      }),
+      const CommandStepHandler(),
+      FlutterStepHandler(executable: flutterExecutable),
+      const ZarvanAssetValidateStepHandler(),
+      const ZarvanAssetPackStepHandler(),
+      const ZarvanRemoteAssetManifestStepHandler(),
       _ReleaseStepHandler('release.assets', (context) async {
         final code = await packConfiguredAtlas(
           projectDir.path,
@@ -226,23 +293,51 @@ class BuildReleaseCommand extends Command<int> {
           return StepResult(outputs: _upstreamOutputs(context));
         }),
     ];
-    final result =
-        await PipelineRunner(
-          projectDirectory: projectDir.path,
-          handlers: handlers,
-        ).run(
-          PipelineConfig(
-            steps: steps,
-            maxParallel: parallel && buildAndroid && buildIOS ? 2 : 1,
-            onFailure: FailurePolicy.stop,
-          ),
-          onEvent: _writePipelineEvent,
+    final cancellation = PipelineCancellation();
+    final subscriptions = <StreamSubscription<ProcessSignal>>[];
+    try {
+      subscriptions.add(
+        ProcessSignal.sigint.watch().listen((_) => cancellation.cancel()),
+      );
+      if (!Platform.isWindows) {
+        subscriptions.add(
+          ProcessSignal.sigterm.watch().listen((_) => cancellation.cancel()),
         );
-    if (result.succeeded) return 0;
-    for (final step in result.steps.values) {
-      if (step.state == PipelineStepState.failed) return step.exitCode ?? 1;
+      }
+      final result =
+          await PipelineRunner(
+            projectDirectory: projectDir.path,
+            handlers: handlers,
+            eventLogFile: dryRun ? null : '.zarvan/build/runs.jsonl',
+            cache: FilePipelineCache(projectDirectory: projectDir.path),
+          ).run(
+            PipelineConfig(
+              steps: steps,
+              maxParallel: parallel ? (projectConfig?.maxParallel ?? 2) : 1,
+              resourceLimits: projectConfig?.resourceLimits ?? const {},
+              onFailure: FailurePolicy.stop,
+            ),
+            onEvent: (event) {
+              if (_jsonOutput) {
+                stdout.writeln(jsonEncode(event.toJson()));
+              } else {
+                console.write(event);
+              }
+            },
+            cancellation: cancellation,
+          );
+      if (!_jsonOutput) console.finish(result);
+      if (cancellation.isCancelled) return 130;
+      if (result.succeeded) return 0;
+      for (final step in result.steps.values) {
+        if (step.state == PipelineStepState.failed) return step.exitCode ?? 1;
+      }
+      return 1;
+    } finally {
+      for (final subscription in subscriptions) {
+        await subscription.cancel();
+      }
     }
-    return 1;
   }
 
   Future<StepResult> _preflight(PipelineStepContext context) async {
@@ -276,41 +371,6 @@ class BuildReleaseCommand extends Command<int> {
           values['buildNumber'] as String,
       engineCommit: values['engineCommit'] as String?,
     );
-  }
-
-  void _writePipelineEvent(PipelineEvent event) {
-    if (_jsonOutput) {
-      stdout.writeln(jsonEncode(event.toJson()));
-      return;
-    }
-    final step = event.stepId == null ? '' : '[${event.stepId}] ';
-    switch (event.kind) {
-      case PipelineEventKind.pipelineStarted:
-      case PipelineEventKind.pipelineSucceeded:
-      case PipelineEventKind.pipelineFailed:
-        break;
-      case PipelineEventKind.stepStarted:
-        stdout.writeln('${step}started');
-      case PipelineEventKind.stepProgress:
-        stdout.writeln(
-          '$step${((event.progress ?? 0) * 100).round()}% ${event.message ?? ''}',
-        );
-      case PipelineEventKind.stepLog:
-        final sink = event.stream == PipelineLogStream.stderr ? stderr : stdout;
-        sink.writeln('$step${event.message ?? ''}');
-      case PipelineEventKind.stepSucceeded:
-        stdout.writeln('${step}succeeded');
-      case PipelineEventKind.stepCacheHit:
-        stdout.writeln('${step}cache hit');
-      case PipelineEventKind.artifactPublished:
-        stdout.writeln(
-          '${step}artifact ${event.artifactPath} (${event.artifactSize} bytes, sha256 ${event.artifactSha256})',
-        );
-      case PipelineEventKind.stepFailed:
-        stderr.writeln('${step}failed: ${event.message}');
-      case PipelineEventKind.stepBlocked:
-        stderr.writeln('${step}blocked: ${event.message}');
-    }
   }
 
   Future<int> _buildAndroid({
@@ -440,49 +500,32 @@ class BuildReleaseCommand extends Command<int> {
     bool dryRun,
     PipelineStepContext context,
   ) async {
-    final cmd = args.join(' ');
-    _stepLog(context, 'Running: $cmd');
+    if (args.isEmpty || args.first != 'flutter') {
+      throw const FormatException(
+        'Release plans must use the Flutter pipeline runner.',
+      );
+    }
+    _stepLog(context, 'Flutter ' + (args.length > 1 ? args[1] : 'command'));
     if (dryRun) {
       _stepLog(context, '[dry-run] Would execute in $workingDir');
       return 0;
     }
-
-    final process = await Process.start(
-      args.first,
-      args.sublist(1),
-      workingDirectory: workingDir,
-      runInShell: Platform.isWindows,
-    );
-
-    final stdoutStream = _forwardCommandOutput(
-      process.stdout,
-      context,
-      error: false,
-    );
-    final stderrStream = _forwardCommandOutput(
-      process.stderr,
-      context,
-      error: true,
-    );
-    final exitCode = await process.exitCode;
-    await Future.wait([stdoutStream, stderrStream]);
-
-    if (exitCode != 0) {
-      _stepLog(context, 'Command failed with exit code $exitCode', error: true);
-    } else {
-      _stepLog(context, 'Command completed successfully.');
-    }
-    return exitCode;
-  }
-
-  Future<void> _forwardCommandOutput(
-    Stream<List<int>> stream,
-    PipelineStepContext context, {
-    required bool error,
-  }) async {
-    await for (final line
-        in stream.transform(utf8.decoder).transform(const LineSplitter())) {
-      _stepLog(context, line, error: error);
+    try {
+      final flutterArgs = args.sublist(1);
+      if (flutterArgs.isNotEmpty &&
+          flutterArgs.first == 'build' &&
+          !flutterArgs.contains('--no-pub')) {
+        flutterArgs.add('--no-pub');
+      }
+      await runFlutterProcess(context, flutterExecutable, flutterArgs);
+      return 0;
+    } on ProcessException catch (error) {
+      _stepLog(
+        context,
+        'Flutter failed with exit code ' + error.errorCode.toString(),
+        error: true,
+      );
+      return error.errorCode;
     }
   }
 
@@ -536,5 +579,10 @@ Map<String, Object?> _upstreamOutputs(PipelineStepContext context) {
 
 void _throwOnFailure(String label, int exitCode) {
   if (exitCode == 0) return;
-  throw ProcessException(label, const [], '$label failed.', exitCode);
+  throw ProcessException(
+    label,
+    const [],
+    'Command step ' + label + ' failed.',
+    exitCode,
+  );
 }

@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Add a loopback build service for trusted projects and a Studio panel for
+  live events, cancellation, history and verified file downloads.
+- Terminate build process trees on cancellation, check Flutter SDK constraints
+  in preflight and classify package authentication and disk-space failures.
+- Add a disposable real-game build benchmark and cross-platform pipeline CI.
+
 - Show clickable JSON Pointer breadcrumbs in the Studio editor status bar.
 
 - Add **Go to JSON Pointer** in Studio to navigate directly to a JSON value,
@@ -26,6 +32,22 @@
   process after failed initialization or shutdown.
 - Preserve Unicode across terminal output chunks and limit retained terminal
   transcripts to 256 Ki UTF-16 code units.
+
+- Add interactive build progress and line-oriented console records with
+  terminal detection, ASCII and color controls across build commands.
+- Add `zarvan build <platform> --offline` to resolve Flutter dependencies
+  from the local cache through the logged build pipeline.
+
+- Trace Flutter dependency resolution, compilation, installation and signed
+  releases in one build run. Add the `zarvan.flutter` step and agent
+  `game.build` operation with structured events and persisted history.
+
+- Add agent build plans, preflight, structured diagnostics, historical estimates,
+  verified resume and run comparison. Support toolchain-aware cache keys,
+  resource capacities, incremental asset packs and trusted shared filesystem
+  caches, with a cold/warm build benchmark.
+
+- Build games with `zarvan build <platform>`, including optional pipeline preparation and a configurable default target.
 
 - Ship scoped variable authoring in Studio with typed definitions, reusable
   entity templates, rules, signals, configurable hooks and live inspection.

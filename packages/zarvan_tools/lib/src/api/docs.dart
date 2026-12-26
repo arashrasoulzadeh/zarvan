@@ -21,6 +21,7 @@ String _cli(Operation op) {
       'project.create' => 'zarvan create <name>',
       'project.upgrade' => 'zarvan upgrade',
       'release.build' => 'zarvan build-release',
+      'game.build' => 'zarvan build <platform>',
       _ => 'zarvan --help',
     };
   }
@@ -180,7 +181,7 @@ String renderTransportsQuickStart(OperationRegistry registry) {
     ..writeln('## Catalogue size')
     ..writeln()
     ..writeln(
-      'This registry has **${registry.all.length}** operations. The API serves all of them over MCP/HTTP when the configured `zarvan` CLI and Flutter SDK are available; three operations (`project.create`, `project.upgrade`, `release.build`) run as child processes.',
+      'This registry has **${registry.all.length}** operations. The API serves all of them over MCP/HTTP when the configured `zarvan` CLI and Flutter SDK are available. CLI-backed operations (${registry.all.where((op) => op.requiresFlutter).map((op) => '`${op.name}`').join(', ')}) run as child processes.',
     )
     ..writeln();
   return b.toString();

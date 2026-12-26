@@ -538,6 +538,34 @@ zarvan engine operations
 
 REST: `POST /v1/engine/operations` · ابزار MCP: `engine.operations` · متد JSON-RPC: `engine.operations`
 
+## game
+
+### `game.build`
+
+ساخت یا بررسی بازی با خط لولهٔ ساخت زروان.
+
+این عملیات به zarvan build واگذار می‌شود. کامپایل پلتفرم، دریافت وابستگی‌ها
+و آماده‌سازی پروژه در یک اجرا با رویدادهای ساختاریافته و تاریخچه ثبت می‌شوند.
+برای بررسی بدون ساخت از inspect=plan یا preflight استفاده کنید. ابتدا
+پیش‌نمایش بگیرید و سپس با apply:true دستور CLI را اجرا کنید.
+
+*نوشتنی (write)*، نیازمند پروژهٔ باز و Flutter؛ API اجرا را به CLI زروان واگذار می‌کند.
+
+| پارامتر | نوع | توضیح |
+|---|---|---|
+| `platform` | enumeration؛ الزامی؛ یکی از `web`، `android`، `apk`، `appbundle`، `ios`، `ipa`، `macos`، `windows`، `linux` | پلتفرم بازی. |
+| `mode` | enumeration؛ پیش‌فرض `release`؛ یکی از `release`، `profile`، `debug` | حالت ساخت Flutter. |
+| `inspect` | enumeration؛ پیش‌فرض `build`؛ یکی از `build`، `plan`، `preflight` | اجرا یا بررسی ساخت. |
+| `entrypoint` | string | مسیر ورودی Dart. |
+| `apply` | boolean | اجرا یا پیش‌نمایش. |
+| `confirmation` | string | توکن تأیید عملیات مخرب. |
+
+```bash
+zarvan build <platform>
+```
+
+REST: `POST /v1/game/build` · ابزار MCP: `game.build` · متد JSON-RPC: `game.build`
+
 ## graph
 
 ### `graph.add_node`
@@ -2009,6 +2037,8 @@ REST: `POST /v1/quiz/validate_bank` · ابزار MCP: `quiz.validate_bank` · �
 ساخت یک Android AAB و/یا iOS IPA امضاشده (نیازمند Flutter SDK).
 
 دستور `zarvan build-release` را اجرا می‌کند، زیرا به Flutter SDK نیاز دارد و اجرای آن چند دقیقه طول می‌کشد. سرور API کار را به ابزار خط فرمان نصب‌شدهٔ `zarvan` واگذار می‌کند؛ برای اجرا با `apply:true` فراخوانی کنید، در غیر این صورت پیش‌نمایش دستور را برمی‌گرداند. خروجی‌های انتشار و فایل‌های موقت امضا خارج از ژورنال بازگشت (undo) API هستند. گذرواژه‌های امضا از طریق متغیرهای محیطی ارسال می‌شوند.
+
+نتیجه شامل شناسهٔ اجرا و فهرست محدودی از رویدادهای خط لوله است. گزارش کامل در تاریخچهٔ ساخت ذخیره می‌شود.
 
 *نوشتنی (write)*, نیازمند پروژهٔ باز, **needs Flutter; API delegates to the zarvan CLI**.
 

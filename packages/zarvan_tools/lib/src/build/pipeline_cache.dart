@@ -109,15 +109,25 @@ class FilePipelineCache implements PipelineCache {
   final String _directory;
   final Map<String, ({int size, int modifiedMicros, String sha256})>
   _statHashCache = {};
+  final Map<String, Future<String?>> _toolVersions = {};
 
   /// Absolute path to the local cache directory.
   String get directory => _directory;
+
+  /// Clears per-run file and tool-version memoization.
+  void resetMemoizedState() {
+    _statHashCache.clear();
+    _toolVersions.clear();
+  }
 
   /// Probes whether [step] would hit or miss the cache without restoring files.
   Future<CacheProbeResult> probe(
     PipelineStepConfig step,
     Map<String, Map<String, Object?>> dependencyOutputs,
   ) async {
+    if (step.cacheTools.isNotEmpty) {
+      return const CacheProbeResult(hit: false, reason: 'toolchain-unresolved');
+    }
     if (step.inputs.isEmpty || step.outputs.isEmpty) {
       return const CacheProbeResult(
         hit: false,
@@ -227,6 +237,27 @@ class FilePipelineCache implements PipelineCache {
     Map<String, Map<String, Object?>> dependencyOutputs,
   ) async {
     if (step.inputs.isEmpty || step.outputs.isEmpty) return null;
+    final toolVersions = <String, String>{};
+    final configuredEnvironment = step.options['env'];
+    final environment = <String, String>{
+      if (configuredEnvironment is Map)
+        for (final entry in configuredEnvironment.entries)
+          if (entry.key is String && entry.value is String)
+            entry.key as String: entry.value as String,
+    };
+    for (final tool in [...step.cacheTools]..sort()) {
+      final lookup = jsonEncode([tool, _sortedValue(environment)]);
+      final version = await _toolVersions.putIfAbsent(
+        lookup, () => _readToolVersion(tool, environment),
+      );
+      if (version == null) return null;
+      toolVersions[tool] = version;
+    }
+    final environmentNames = [...step.cacheEnv]..sort();
+    final cacheEnvironment = {
+      for (final name in environmentNames)
+        name: environment[name] ?? Platform.environment[name],
+    };
     final inputs = <String, Object?>{};
     final orderedInputs = [...step.inputs]..sort();
     const concurrency = 8;
@@ -258,7 +289,12 @@ class FilePipelineCache implements PipelineCache {
       }
     }
     final document = <String, Object?>{
-      'version': 1,
+      'version': 2,
+      'runtime': Platform.version,
+      'os': Platform.operatingSystem,
+      'osVersion': Platform.operatingSystemVersion,
+      'tools': toolVersions,
+      'environment': cacheEnvironment,
       'id': step.id,
       'uses': step.uses,
       'options': _sortedValue(step.options),
@@ -267,6 +303,36 @@ class FilePipelineCache implements PipelineCache {
       'dependencies': _sortedValue(dependencyOutputs),
     };
     return sha256.convert(utf8.encode(jsonEncode(document))).toString();
+  }
+
+  Future<String?> _readToolVersion(String tool, Map<String, String> environment) async {
+    try {
+      final process = await Process.start(
+        tool, ['--version'],
+        workingDirectory: _projectDirectory,
+        environment: environment,
+      );
+      final stdout = process.stdout.transform(utf8.decoder).join();
+      final stderr = process.stderr.transform(utf8.decoder).join();
+      int exit;
+      try {
+        exit = await process.exitCode.timeout(const Duration(seconds: 10));
+      } on TimeoutException {
+        process.kill(ProcessSignal.sigkill);
+        await process.exitCode;
+        await Future.wait([stdout, stderr]);
+        return null;
+      }
+      final output = await Future.wait([stdout, stderr]);
+      if (exit != 0 || output.every((text) => text.trim().isEmpty)) return null;
+      return jsonEncode(output.map((text) => text.trim()).toList());
+    } on ProcessException {
+      return null;
+    } on FileSystemException {
+      return null;
+    } on FormatException {
+      return null;
+    }
   }
 
   @override
@@ -392,10 +458,8 @@ class FilePipelineCache implements PipelineCache {
       throw FormatException('Invalid pipeline cache key: $key');
     }
     final encodedOutputs = jsonEncode(outputs);
-    final temporary = Directory(
-      p.join(_directory, '.$key-${DateTime.now().microsecondsSinceEpoch}.tmp'),
-    );
-    temporary.createSync(recursive: true);
+    _directoryExists();
+    final temporary = Directory(_directory).createTempSync('.pending-$key-');
     final records = <Map<String, String>>[];
     final outputKinds = <String>[];
     try {
@@ -444,8 +508,15 @@ class FilePipelineCache implements PipelineCache {
       ).writeAsString(manifest);
       _directoryExists();
       final destination = Directory(p.join(_directory, key));
-      if (destination.existsSync()) destination.deleteSync(recursive: true);
-      await temporary.rename(destination.path);
+      // Published entries are immutable. Concurrent writers can race to
+      // publish the same key without deleting an entry another reader uses.
+      if (!destination.existsSync()) {
+        try {
+          await temporary.rename(destination.path);
+        } on FileSystemException {
+          if (!destination.existsSync()) rethrow;
+        }
+      }
     } finally {
       if (temporary.existsSync()) temporary.deleteSync(recursive: true);
     }

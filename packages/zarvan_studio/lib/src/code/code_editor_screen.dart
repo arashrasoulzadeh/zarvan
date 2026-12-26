@@ -2723,7 +2723,6 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
 
   Widget _ideHeader(BuildContext context) {
     final theme = Theme.of(context);
-    final compact = MediaQuery.sizeOf(context).width < 900;
     final name = p.basename(widget.filePath);
     final relativePath = widget.projectRoot == null
         ? name
@@ -2742,7 +2741,9 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
         : _dirty
         ? theme.colorScheme.primary
         : theme.colorScheme.tertiary;
-    return Container(
+    return LayoutBuilder(builder: (context, constraints) {
+      final compact = constraints.maxWidth < 1100;
+      return Container(
       key: const Key('code-ide-header'),
       height: 52,
       padding: const EdgeInsetsDirectional.only(start: 14, end: 10),
@@ -2765,8 +2766,8 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
                 textDirection: TextDirection.ltr,
                 child: Row(
                   children: [
-                    for (var index = 0; index < folders.length; index++) ...[
-                      if (index > 0)
+                    for (var index = compact ? folders.length - 1 : 0; index < folders.length; index++) ...[
+                      if (!compact && index > 0)
                         Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 6),
                           child: Icon(
@@ -2814,7 +2815,7 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
                   children: [
                     const Icon(Icons.view_quilt_outlined, size: 16),
                     const SizedBox(width: 5),
-                    Text(_viewMode.label(), style: theme.textTheme.labelSmall),
+                    if (!compact) Text(_viewMode.label(), style: theme.textTheme.labelSmall),
                     const Icon(Icons.arrow_drop_down, size: 16),
                   ],
                 ),
@@ -2876,7 +2877,7 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
               icon: Icons.search,
               onPressed: _openFind,
             ),
-          if (widget.projectRoot != null)
+          if (!compact && widget.projectRoot != null)
             _ideToolButton(
               context,
               key: const Key('code-quick-open'),
@@ -2884,7 +2885,7 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
               icon: Icons.folder_open_outlined,
               onPressed: _quickOpen,
             ),
-          if (_isDart)
+          if (!compact && _isDart)
             _ideToolButton(
               context,
               key: const Key('code-toggle-comment'),
@@ -2892,7 +2893,7 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
               icon: Icons.comment_outlined,
               onPressed: _toggleLineComment,
             ),
-          if (widget.projectRoot != null)
+          if (!compact && widget.projectRoot != null)
             _ideToolButton(
               context,
               key: const Key('code-analyze'),
@@ -2902,7 +2903,7 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
                   : Icons.fact_check_outlined,
               onPressed: _analyzing ? null : _analyze,
             ),
-          if (_readySession != null || _isJson)
+          if (!compact && (_readySession != null || _isJson))
             _ideToolButton(
               context,
               key: const Key('code-outline'),
@@ -2911,7 +2912,7 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
               selected: _outlineSidebarVisible,
               onPressed: _toggleOutline,
             ),
-          if (widget.projectRoot != null)
+          if (!compact && widget.projectRoot != null)
             _ideToolButton(
               context,
               key: const Key('code-settings'),
@@ -3031,6 +3032,7 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
                   ),
                 if (widget.projectRoot != null)
                   PopupMenuItem(
+                    key: const Key('code-menu-analyze'),
                     value: _CodeHeaderAction.analyze,
                     enabled: !_analyzing,
                     child: _codeActionMenuItem(
@@ -3048,6 +3050,7 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
                   ),
                 if (widget.projectRoot != null)
                   PopupMenuItem(
+                    key: const Key('code-menu-settings'),
                     value: _CodeHeaderAction.settings,
                     child: _codeActionMenuItem(
                       Icons.tune,
@@ -3086,7 +3089,8 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
           const SizedBox(width: 4),
         ],
       ),
-    );
+      );
+    });
   }
 
   Widget _codeEditorFrame(BuildContext context) => Padding(
@@ -3204,7 +3208,12 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
   }
 
   Widget _codeActionMenuItem(IconData icon, String label) => Row(
-    children: [Icon(icon, size: 18), const SizedBox(width: 10), Text(label)],
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Icon(icon, size: 18),
+      const SizedBox(width: 10),
+      Flexible(child: Text(label, overflow: TextOverflow.ellipsis)),
+    ],
   );
 
   Widget _codeStateBadge(

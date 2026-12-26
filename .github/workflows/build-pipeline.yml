@@ -1,0 +1,42 @@
+name: build-pipeline
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'packages/zarvan_tools/**'
+      - 'packages/zarvan_studio/**'
+      - '.github/workflows/build-pipeline.yml'
+  pull_request:
+    paths:
+      - 'packages/zarvan_tools/**'
+      - 'packages/zarvan_studio/**'
+      - '.github/workflows/build-pipeline.yml'
+
+jobs:
+  platform:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: '3.50.3'
+      - name: Resolve tools
+        working-directory: packages/zarvan_tools
+        run: dart pub get
+      - name: Test build lifecycle and service
+        working-directory: packages/zarvan_tools
+        run: dart test test/build_server_test.dart test/process_tree_test.dart test/build_assistance_test.dart test/cli/build_console_test.dart
+      - name: Build a generated Flutter game
+        shell: bash
+        run: |
+          flutter create --platforms=web "$RUNNER_TEMP/zarvan_game"
+          cd packages/zarvan_tools
+          dart run bin/zarvan.dart build web --project-dir "$RUNNER_TEMP/zarvan_game" --release --json > "$RUNNER_TEMP/build.jsonl"
+          test -s "$RUNNER_TEMP/zarvan_game/build/web/index.html"
+          python -c "import json,os; events=[json.loads(l) for l in open(os.path.join(os.environ['RUNNER_TEMP'],'build.jsonl'),encoding='utf8') if l.strip()]; assert events[-1]['kind']=='pipelineSucceeded'"

@@ -80,6 +80,8 @@ and relationships depend on the game’s own loaders.
 The Home screen keeps **New project** and **Open project** beside its heading and
 shows recent projects in a compact responsive grid. Each entry shows the folder
 name and path; a missing folder is marked so it can be removed from recents.
+Opening a project shows a progress panel while Studio checks the selected folder
+and resolves the game project root.
 
 Studio opens in a centered window sized to about two-thirds of the usable display
 area on macOS, Windows, and Linux; it does not start maximized or fullscreen.
@@ -104,14 +106,6 @@ jump to in-page headings, while web links open in your browser. Wide Markdown
 tables scroll horizontally within their own viewport. The article wraps to its
 available width, with wide tables and code blocks contained in their own scroll
 areas.
-
-### Script dependencies
-
-In a Dart editor, switch to **Code + Flow**, open the project group, and choose
-**Script dependencies**. Links follow imports, exports and part directives.
-Click a card or dependency link to open its source. Run **Get packages** to
-resolve package imports from `.dart_tool/package_config.json`. Choose
-**Functions** to inspect function calls and control flow.
 
 ### Engine workspace
 
@@ -439,8 +433,25 @@ Dart language-server features (completion, diagnostics, go to definition, rename
 when a Dart SDK is found.
 Use the Undo and Redo controls in the editor header, or the platform's standard text-editing
 shortcuts, to move through edits such as typing, formatting, and local refactors.
-On compact project windows, the editor keeps Save, Undo, and Redo visible and groups Analyze,
-Outline, and Settings under **More editor actions**.
+Use **Quick Open** or `Cmd/Ctrl+P` to search Dart files by name or path, and
+`Cmd/Ctrl+/` to comment or uncomment the current line or selection. The editor
+header also exposes Go to Line, formatting, analysis, outline, and settings
+actions. The analyzer indicator shows when the language server is starting,
+connected, or unavailable.
+Use the view menu to switch between **Code**, **Flow**, and **Code + Flow**. The
+default **Code + Flow** view pairs the editor with an immediate project-and-engine
+overview. Click the project or a resolved `zarvan_*` engine package to load its
+graph on demand. Choose **Script dependencies** to see links between Dart files
+from imports, exports and part directives. Click a file card or its dependency
+link to open the source. Package imports resolve from the project’s
+`.dart_tool/package_config.json` after **Get packages**. The graph shows files
+within the selected project or engine group. Choose **Functions** for the
+function graph. Function cards show source location, known analysis
+status, control-flow steps, and links to called functions. Filter by current file,
+project, or engine, or search by function or file name. Click a card to open its
+source and a call link to open the called function. `Ctrl/Cmd+Space` opens the completion list, including
+member completions, and accepting a language-server completion applies its
+replacement and import edits together.
 When a rename or quick fix updates another open, clean code tab, Studio refreshes its buffer and
 saved state in place. Save or resolve a dirty/conflicted tab before applying a project-wide edit.
 Use the cursor position at the bottom or `Cmd/Ctrl+G` to go to a line. Click a reference to
@@ -564,3 +575,15 @@ During playtest, open **Inspect variables** to edit live values and inspect
 dependencies and the bounded change history. History records the tick,
 source and causal change IDs when available. Stop or restart playtest to
 discard live edits. Custom Dart references cannot be indexed automatically.
+
+[Gameplay variables](../concepts/variables.md)
+
+## Build service
+
+Open **Project tools → Build service** to connect to a trusted ZARVAN build
+service. Enter its origin and bearer token, then select **Connect**. Start or
+cancel a run, select a history entry to inspect events, and select a file
+artifact to save a checksum-verified copy. The token stays in memory for the
+dialog session. The service must already be running with a host-owned project.
+See the [build service guide](../tools/build.md#trusted-build-service) for setup
+and security requirements.

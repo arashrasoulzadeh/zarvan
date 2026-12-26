@@ -6,6 +6,43 @@ import 'package:test/test.dart';
 import 'package:zarvan_core/assets.dart';
 
 void main() {
+  test('incremental packing rebuilds only changed or damaged packs', () async {
+    final root = await Directory.systemTemp.createTemp('asset_incremental_');
+    addTearDown(() => root.delete(recursive: true));
+    final assets = Directory('${root.path}/assets')..createSync();
+    File('${assets.path}/a.txt').writeAsStringSync('a');
+    File('${assets.path}/b.txt').writeAsStringSync('b');
+    File('${root.path}/zarvan.assets.yaml').writeAsStringSync('''
+version: 1
+shared: [assets/a.txt]
+scenes:
+  room: [assets/b.txt]
+''');
+    final reused = <String, bool>{};
+    Future<void> build() async {
+      reused.clear();
+      await const ZarvanAssetPackBuilder().build(
+        projectRoot: root.path,
+        onPack: (path, hit) => reused[path] = hit,
+      );
+    }
+
+    await build();
+    expect(reused.values, everyElement(isFalse));
+    await build();
+    expect(reused.values, everyElement(isTrue));
+    File('${assets.path}/b.txt').writeAsStringSync('changed');
+    await build();
+    expect(reused['assets/packs/shared.zarvanasset'], isTrue);
+    expect(reused['assets/packs/scenes/room.zarvanasset'], isFalse);
+    File(
+      '${root.path}/assets/packs/shared.zarvanasset',
+    ).writeAsStringSync('damaged');
+    await build();
+    expect(reused['assets/packs/shared.zarvanasset'], isFalse);
+    expect(reused['assets/packs/scenes/room.zarvanasset'], isTrue);
+  });
+
   test(
     'archive encoding is deterministic, aligned, and selectively readable',
     () {
@@ -227,7 +264,10 @@ groups:
       client.releasePack('shared');
       final reopened = await client.loadPack('shared');
       expect(reopened, isNot(same(loaded)));
-      expect(reopened.read('assets/remote.txt'), loaded.read('assets/remote.txt'));
+      expect(
+        reopened.read('assets/remote.txt'),
+        loaded.read('assets/remote.txt'),
+      );
       expect(fetchCount, chunks.length, reason: 'verified chunks stay cached');
 
       client.releasePack('shared');

@@ -15,6 +15,8 @@ class ZarvanAssetPackBuilder {
     required String projectRoot,
     String manifestPath = 'zarvan.assets.yaml',
     String outputDirectory = 'assets/packs',
+    bool incremental = true,
+    void Function(String output, bool reused)? onPack,
   }) async {
     final root = p.absolute(projectRoot);
     if (p.isAbsolute(manifestPath) ||
@@ -50,7 +52,7 @@ class ZarvanAssetPackBuilder {
       String relativeOutput,
       List<String> assets,
     ) async {
-      final bytes = <String, List<int>>{};
+      final files = <String, File>{};
 
       Future<void> addAsset(String asset, File file) async {
         final previousPack = assetLocations[asset];
@@ -59,8 +61,8 @@ class ZarvanAssetPackBuilder {
             'Asset "$asset" is included in both "$previousPack" and "$id".',
           );
         }
-        if (!bytes.containsKey(asset)) {
-          bytes[asset] = await file.readAsBytes();
+        if (!files.containsKey(asset)) {
+          files[asset] = file;
           assetLocations[asset] = id;
         }
       }
@@ -80,10 +82,72 @@ class ZarvanAssetPackBuilder {
       }
       final target = File(p.join(root, relativeOutput));
       await target.parent.create(recursive: true);
-      final archiveBytes = ZarvanAssetArchive.encode(bytes);
-      await _writeIfChanged(target, archiveBytes);
+      String? fingerprint;
+      File? stamp;
+      String? archiveHash;
+      if (incremental) {
+        final hashes = <String, String>{};
+        for (final entry in files.entries) {
+          hashes[entry.key] = (await sha256.bind(entry.value.openRead()).first)
+              .toString();
+        }
+        fingerprint = sha256
+            .convert(
+              utf8.encode(
+                jsonEncode({
+                  'format': ZarvanAssetArchive.formatVersion,
+                  'files': hashes,
+                }),
+              ),
+            )
+            .toString();
+        final stampId = sha256.convert(utf8.encode(relativeOutput)).toString();
+        stamp = File(
+          p.join(root, '.zarvan', 'cache', 'asset-packs', '$stampId.json'),
+        );
+        if (stamp.existsSync() && target.existsSync()) {
+          try {
+            final previous = jsonDecode(await stamp.readAsString());
+            if (previous is Map &&
+                previous['fingerprint'] == fingerprint &&
+                previous['sha256'] is String) {
+              final actual = (await sha256.bind(target.openRead()).first)
+                  .toString();
+              if (actual == previous['sha256']) archiveHash = actual;
+            }
+          } on FormatException {
+            // A damaged stamp is treated as a cache miss.
+          } on FileSystemException {
+            // An inaccessible stamp is treated as a cache miss.
+          }
+        }
+      }
+      final reused = archiveHash != null;
+      if (!reused) {
+        final bytes = <String, List<int>>{};
+        for (final entry in files.entries) {
+          bytes[entry.key] = await entry.value.readAsBytes();
+        }
+        final archiveBytes = ZarvanAssetArchive.encode(bytes);
+        await _writeIfChanged(target, archiveBytes);
+        archiveHash = sha256.convert(archiveBytes).toString();
+        if (stamp != null) {
+          try {
+            await stamp.parent.create(recursive: true);
+            await _writeIfChanged(
+              stamp,
+              utf8.encode(
+                jsonEncode({'fingerprint': fingerprint, 'sha256': archiveHash}),
+              ),
+            );
+          } on FileSystemException {
+            // Packing still succeeds when the optional local cache is unavailable.
+          }
+        }
+      }
+      onPack?.call(relativeOutput, reused);
       catalogPacks[id] = relativeOutput.replaceAll('\\', '/');
-      packHashes[id] = sha256.convert(archiveBytes).toString();
+      packHashes[id] = archiveHash;
       outputs.add(relativeOutput.replaceAll('\\', '/'));
     }
 

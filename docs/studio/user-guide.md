@@ -575,3 +575,15 @@ During playtest, open **Inspect variables** to edit live values and inspect
 dependencies and the bounded change history. History records the tick,
 source and causal change IDs when available. Stop or restart playtest to
 discard live edits. Custom Dart references cannot be indexed automatically.
+
+[Gameplay variables](../concepts/variables.md)
+
+## Build service
+
+Open **Project tools → Build service** to connect to a trusted ZARVAN build
+service. Enter its origin and bearer token, then select **Connect**. Start or
+cancel a run, select a history entry to inspect events, and select a file
+artifact to save a checksum-verified copy. The token stays in memory for the
+dialog session. The service must already be running with a host-owned project.
+See the [build service guide](../tools/build.md#trusted-build-service) for setup
+and security requirements.

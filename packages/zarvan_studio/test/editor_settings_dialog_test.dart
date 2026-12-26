@@ -40,7 +40,10 @@ void main() {
     'changing settings in the dialog saves them and they persist on reopen',
     (tester) async {
       await openEditor(tester);
-      await tester.tap(find.byKey(const Key('code-settings')));
+      await tester.tap(find.byKey(const Key('code-more-actions')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.tap(find.byKey(const Key('code-menu-settings')));
       await tester.pump();
 
       final tabWidthSlider = tester.widget<Slider>(
@@ -66,7 +69,10 @@ void main() {
   ) async {
     EditorSettingsStore(root.path).write(const EditorSettings(fontSize: 15));
     await openEditor(tester);
-    await tester.tap(find.byKey(const Key('code-settings')));
+    await tester.tap(find.byKey(const Key('code-more-actions')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.tap(find.byKey(const Key('code-menu-settings')));
     await tester.pump();
 
     final slider = tester.widget<Slider>(

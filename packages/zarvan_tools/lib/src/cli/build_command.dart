@@ -4,17 +4,21 @@ import 'dart:io';
 
 import 'package:args/command_runner.dart';
 import 'package:path/path.dart' as p;
+import 'package:pub_semver/pub_semver.dart';
+import 'package:yaml/yaml.dart';
 import 'package:zarvan_tools/build.dart';
+import '../build/process_tree.dart';
 
 import 'asset_pipeline_steps.dart';
+import 'build_console.dart';
+import 'flutter_build_command.dart';
 
 /// Runs a project's versioned pipeline configuration.
 class BuildCommand extends Command<int> {
   bool _jsonOutput = false;
   bool _jsonSummary = false;
-  bool _colorEnabled = false;
-  bool _statusLineVisible = false;
-  String? _runId;
+  late BuildConsole _console;
+  String _cacheDirectory = '.zarvan/cache/build';
   int? _pipelineDurationMs;
   final Map<String, _StepSummary> _stepSummaries = {};
   final List<Map<String, Object?>> _publishedArtifacts = [];
@@ -24,10 +28,10 @@ class BuildCommand extends Command<int> {
 
   @override
   final String description =
-      'Run the game project build pipeline from zarvan.build.yaml.';
+      'Build a game for a platform or run its configured build pipeline.';
 
   /// Creates the `zarvan build` command.
-  BuildCommand() {
+  BuildCommand({this.flutterExecutable = 'flutter'}) {
     argParser
       ..addOption(
         'project-dir',
@@ -47,9 +51,89 @@ class BuildCommand extends Command<int> {
         defaultsTo: false,
       )
       ..addFlag(
+        'release',
+        help: 'Build the platform target in release mode.',
+        negatable: false,
+      )
+      ..addFlag(
+        'profile',
+        help: 'Build the platform target in profile mode.',
+        negatable: false,
+      )
+      ..addFlag(
+        'debug',
+        help: 'Build the platform target in debug mode.',
+        negatable: false,
+      )
+      ..addFlag(
+        'no-pub',
+        help: 'Skip dependency resolution when the package graph is current.',
+        negatable: false,
+      )
+      ..addFlag(
+        'offline',
+        help: 'Resolve Flutter dependencies from the local cache only.',
+        negatable: false,
+      )
+      ..addOption('entrypoint', help: 'Dart entrypoint for a platform build.')
+      ..addOption('base-href', help: 'Base URL for web builds.')
+      ..addOption('pwa-strategy', help: 'PWA strategy for web builds.')
+      ..addOption('build-name', help: 'Application version name.')
+      ..addOption('build-number', help: 'Application version number.')
+      ..addMultiOption(
+        'dart-define',
+        splitCommas: false,
+        help: 'Compile-time KEY=VALUE.',
+      )
+      ..addMultiOption(
+        'flutter-arg',
+        splitCommas: false,
+        help: 'Extra Flutter argument.',
+      )
+      ..addFlag(
         'json-summary',
         help: 'Write a single compact JSON summary at the end of the run.',
         negatable: false,
+      )
+      ..addFlag(
+        'plan',
+        negatable: false,
+        help: 'Inspect the build without executing it.',
+      )
+      ..addFlag(
+        'preflight',
+        negatable: false,
+        help: 'Check local build prerequisites.',
+      )
+      ..addOption(
+        'resume',
+        help:
+            'Resume a failed or incomplete pipeline run using verified cache entries.',
+      )
+      ..addOption(
+        'compare',
+        help: 'Compare this historical run with --against.',
+      )
+      ..addOption('against', help: 'Second run ID for --compare.')
+      ..addOption(
+        'diagnose',
+        help: 'Report structured failures for a historical run.',
+      )
+      ..addOption(
+        'cache-dir',
+        defaultsTo: '.zarvan/cache/build',
+        help: 'Trusted local or shared cache directory.',
+      )
+      ..addOption(
+        'console',
+        defaultsTo: 'auto',
+        allowed: ['auto', 'plain', 'pretty'],
+        help: 'Console presentation mode.',
+      )
+      ..addFlag(
+        'ascii',
+        negatable: false,
+        help: 'Use ASCII symbols in the console.',
       )
       ..addFlag(
         'no-color',
@@ -88,11 +172,13 @@ class BuildCommand extends Command<int> {
       )
       ..addOption(
         'cache-max-age-days',
-        help: 'Remove cache entries older than this many days (with --prune-cache).',
+        help:
+            'Remove cache entries older than this many days (with --prune-cache).',
       )
       ..addOption(
         'cache-max-bytes',
-        help: 'Evict oldest cache entries until total size is within this byte limit.',
+        help:
+            'Evict oldest cache entries until total size is within this byte limit.',
       )
       ..addFlag(
         'history',
@@ -117,25 +203,548 @@ class BuildCommand extends Command<int> {
         'step',
         help: 'Filter history runs to those containing this step ID.',
       )
-      ..addOption('run-id', help: 'Select a run for history or artifact export.')
+      ..addOption(
+        'run-id',
+        help: 'Select a run for history or artifact export.',
+      )
       ..addFlag(
         'retain-artifacts',
         help: 'Retain copies of declared outputs for later export.',
         negatable: false,
       )
-      ..addOption('export-artifact', help: 'Export a retained output by its declared path.')
-      ..addOption('artifact-step', help: 'Publishing step ID for artifact export.')
-      ..addOption('destination', help: 'New local path for the exported artifact.')
+      ..addOption(
+        'export-artifact',
+        help: 'Export a retained output by its declared path.',
+      )
+      ..addOption(
+        'artifact-step',
+        help: 'Publishing step ID for artifact export.',
+      )
+      ..addOption(
+        'destination',
+        help: 'New local path for the exported artifact.',
+      )
       ..addFlag(
         'cache',
         defaultsTo: true,
         help: 'Enable cache reads and writes; --no-cache disables both.',
       )
-      ..addMultiOption('target', help: 'Run only these steps and their prerequisites.')
+      ..addMultiOption(
+        'target',
+        help: 'Run only these steps and their prerequisites.',
+      )
       ..addMultiOption(
         'rerun-step',
         help: 'Bypass cached results for these steps and their dependents.',
       );
+  }
+
+  /// Flutter executable used for platform builds.
+  final String flutterExecutable;
+
+  static const _platformTargets = {
+    'web',
+    'android',
+    'apk',
+    'appbundle',
+    'ios',
+    'ipa',
+    'macos',
+    'windows',
+    'linux',
+  };
+
+  static const _platformOptions = {
+    'release',
+    'profile',
+    'debug',
+    'no-pub',
+    'offline',
+    'entrypoint',
+    'base-href',
+    'pwa-strategy',
+    'build-name',
+    'build-number',
+    'dart-define',
+    'flutter-arg',
+  };
+
+  Future<int?> _runAssistance(String projectDirectory) async {
+    final args = argResults!;
+    final plan = args['plan'] as bool;
+    final preflight = args['preflight'] as bool;
+    final compare = args['compare'] as String?;
+    final against = args['against'] as String?;
+    final diagnose = args['diagnose'] as String?;
+    if (!plan &&
+        !preflight &&
+        compare == null &&
+        against == null &&
+        diagnose == null) {
+      return null;
+    }
+    if ([
+              plan,
+              preflight,
+              compare != null,
+              diagnose != null,
+            ].where((v) => v).length !=
+            1 ||
+        (compare == null) != (against == null) ||
+        args['resume'] != null) {
+      return _usageError(
+        'Choose one of --plan, --preflight, --compare with --against, or --diagnose.',
+      );
+    }
+    const incompatible = {
+      'dry-run',
+      'history',
+      'schema',
+      'capabilities',
+      'explain',
+      'prune-cache',
+      'export-artifact',
+      'rerun-step',
+      'retain-artifacts',
+      'cache',
+    };
+    if (incompatible.any(args.wasParsed)) {
+      return _usageError(
+        'Build assistance cannot be combined with pipeline execution or maintenance controls.',
+      );
+    }
+    if (!Directory(projectDirectory).existsSync()) {
+      _writeError(
+        'Project directory does not exist.',
+        code: 'PROJECT_NOT_FOUND',
+      );
+      return 1;
+    }
+    void report(Map<String, Object?> value) {
+      stdout.writeln(
+        _jsonOutput || _jsonSummary
+            ? jsonEncode(value)
+            : const JsonEncoder.withIndent('  ').convert(value),
+      );
+    }
+
+    try {
+      if (compare != null || diagnose != null) {
+        if (args.rest.isNotEmpty ||
+            _platformOptions.any(args.wasParsed) ||
+            (args['target'] as List<String>).isNotEmpty) {
+          return _usageError(
+            'History reports cannot be combined with build targets or options.',
+          );
+        }
+        final history = await PipelineHistory.read(
+          File(p.join(projectDirectory, '.zarvan', 'build', 'runs.jsonl')),
+        );
+        final first = history.find(compare ?? diagnose!);
+        final second = against == null ? null : history.find(against);
+        if (first == null || (compare != null && second == null)) {
+          _writeError(
+            'A requested build run was not found.',
+            code: 'UNKNOWN_RUN',
+          );
+          return 1;
+        }
+        const assistance = PipelineBuildAssistance();
+        report(
+          compare == null
+              ? assistance.diagnose(first)
+              : assistance.compare(first, second!),
+        );
+        return 0;
+      }
+      if (args.rest.length > 1)
+        return _usageError('Provide at most one platform target.');
+      final configPath = args['config'] as String;
+      final file = File(
+        p.isAbsolute(configPath)
+            ? configPath
+            : p.join(projectDirectory, configPath),
+      );
+      String? target = args.rest.firstOrNull;
+      if (target == null &&
+          (args['target'] as List<String>).isEmpty &&
+          file.existsSync()) {
+        final root = loadYaml(file.readAsStringSync());
+        if (root is YamlMap && root['gameBuild'] is YamlMap) {
+          final value = (root['gameBuild'] as YamlMap)['defaultTarget'];
+          if (value != null && value is! String) {
+            return _usageError(
+              'gameBuild.defaultTarget must be a platform target.',
+            );
+          }
+          target = value as String?;
+        }
+      }
+      if (target != null && !_platformTargets.contains(target)) {
+        return _usageError('Unknown platform target "$target".');
+      }
+      if (target == null && _platformOptions.any(args.wasParsed)) {
+        return _usageError('Platform options require a platform target.');
+      }
+      if (target != null && (args['target'] as List<String>).isNotEmpty) {
+        return _usageError(
+          '--target selects pipeline steps and cannot accompany a platform target.',
+        );
+      }
+      if (!file.existsSync() &&
+          (target == null || configPath != 'zarvan.build.yaml')) {
+        _writeError(
+          'Pipeline config ${file.path} does not exist.',
+          code: 'CONFIG_NOT_FOUND',
+        );
+        return 1;
+      }
+      PipelineConfig? config;
+      Map<String, Object?>? pipelinePlan;
+      if (file.existsSync()) {
+        config = PipelineConfig.fromYaml(file.readAsStringSync());
+        pipelinePlan = await const PipelineBuildAssistance().plan(
+          runner: _createRunner(projectDirectory),
+          config: config,
+          cache: FilePipelineCache(
+            projectDirectory: projectDirectory,
+            directory: _cacheDirectory,
+          ),
+          targets: (args['target'] as List<String>).toSet(),
+          durationHints: await _loadDurationHints(projectDirectory),
+        );
+      }
+      if (plan) {
+        report({
+          'version': 1,
+          'platformTarget': target == 'android' ? 'appbundle' : target,
+          'phases': [
+            if (target != null) 'resolve-dependencies',
+            if (config != null) 'project-pipeline',
+            if (target != null) 'flutter-build',
+          ],
+          if (pipelinePlan != null) 'pipeline': pipelinePlan,
+          'notes': [
+            'Cache results for dependent steps and tool versions are resolved during execution.',
+          ],
+        });
+        return 0;
+      }
+      final checks = <Map<String, Object?>>[];
+      void check(String id, bool ok, String action, {bool warning = false}) {
+        checks.add({
+          'id': id,
+          'status': ok ? 'ok' : (warning ? 'warning' : 'error'),
+          if (!ok) 'suggestedAction': action,
+        });
+      }
+
+      if (target != null) {
+        check(
+          'flutter',
+          _executableExists(flutterExecutable, projectDirectory),
+          'Install Flutter or add its executable to PATH.',
+        );
+        check(
+          'pubspec',
+          File(p.join(projectDirectory, 'pubspec.yaml')).existsSync(),
+          'Select a Flutter project root.',
+        );
+        final host = switch (target) {
+          'ios' || 'ipa' || 'macos' => Platform.isMacOS,
+          'windows' => Platform.isWindows,
+          'linux' => Platform.isLinux,
+          _ => true,
+        };
+        check(
+          'host-platform',
+          host,
+          'Build on a host supported by Flutter for this target.',
+        );
+        if (_executableExists(flutterExecutable, projectDirectory)) {
+          final versions = await _flutterVersions(projectDirectory);
+          check(
+            'flutter-version',
+            versions != null,
+            'Run flutter --version --machine and repair the Flutter SDK.',
+            warning: true,
+          );
+          if (versions != null) {
+            final pubspec = File(p.join(projectDirectory, 'pubspec.yaml'));
+            if (pubspec.existsSync()) {
+              final yaml = loadYaml(await pubspec.readAsString());
+              final environment = yaml is YamlMap ? yaml['environment'] : null;
+              if (environment is YamlMap) {
+                for (final name in ['sdk', 'flutter']) {
+                  final constraint = environment[name];
+                  final version = versions[name];
+                  if (constraint is String && version != null) {
+                    bool compatible;
+                    try {
+                      compatible = VersionConstraint.parse(
+                        constraint,
+                      ).allows(Version.parse(version));
+                    } on FormatException {
+                      compatible = false;
+                    }
+                    check(
+                      'sdk-constraint:$name',
+                      compatible,
+                      'Select an SDK satisfying the pubspec $name constraint.',
+                    );
+                  }
+                }
+              }
+            }
+          }
+        }
+        if (target == 'android' || target == 'apk' || target == 'appbundle') {
+          final home = Platform.environment['HOME'] ?? '';
+          final sdkRoots = [
+            if (Platform.environment['ANDROID_SDK_ROOT'] != null)
+              Platform.environment['ANDROID_SDK_ROOT']!,
+            if (Platform.environment['ANDROID_HOME'] != null)
+              Platform.environment['ANDROID_HOME']!,
+            if (Platform.isMacOS) p.join(home, 'Library', 'Android', 'sdk'),
+            if (Platform.isLinux) p.join(home, 'Android', 'Sdk'),
+            if (Platform.isWindows &&
+                Platform.environment['LOCALAPPDATA'] != null)
+              p.join(Platform.environment['LOCALAPPDATA']!, 'Android', 'Sdk'),
+          ];
+          final sdkFound = sdkRoots.any(
+            (root) =>
+                Directory(p.join(root, 'platforms')).existsSync() &&
+                Directory(p.join(root, 'build-tools')).existsSync(),
+          );
+          check(
+            'android-sdk',
+            sdkFound,
+            'Verify the Android SDK path in Flutter or set ANDROID_HOME.',
+            warning: true,
+          );
+        }
+        if (host && (target == 'ios' || target == 'ipa' || target == 'macos')) {
+          check(
+            'xcodebuild',
+            _executableExists('xcodebuild', projectDirectory),
+            'Install and select Xcode command-line tools.',
+          );
+        }
+        if (target == 'android' ||
+            target == 'apk' ||
+            target == 'appbundle' ||
+            target == 'ipa') {
+          check(
+            'signing',
+            false,
+            'Verify release signing in the platform project.',
+            warning: true,
+          );
+        }
+      }
+      if (config != null) {
+        final selected = _createRunner(projectDirectory)
+            .inspect(config, targets: (args['target'] as List<String>).toSet())
+            .config
+            .steps;
+        for (final step in selected.where((s) => s.uses == 'command')) {
+          final command = step.options['command'];
+          final cwd = step.options['cwd'];
+          final root = cwd is String
+              ? (p.isAbsolute(cwd) ? cwd : p.join(projectDirectory, cwd))
+              : projectDirectory;
+          check(
+            'command:${step.id}',
+            command is String && _executableExists(command, root),
+            'Check the configured command and PATH.',
+          );
+        }
+      }
+      final ok = checks.every((check) => check['status'] != 'error');
+      report({
+        'version': 1,
+        'ready': ok,
+        'platformTarget': target,
+        'checks': checks,
+        'notes': [
+          'SDK constraints are checked when version information is available. Verify signing with platform tools.',
+        ],
+      });
+      return ok ? 0 : 1;
+    } on Object catch (error) {
+      _writeError('Could not inspect build: $error', code: 'INSPECTION_FAILED');
+      return 1;
+    }
+  }
+
+  Future<Map<String, String>?> _flutterVersions(String cwd) async {
+    Process? process;
+    try {
+      process = await Process.start(
+        flutterExecutable,
+        ['--version', '--machine'],
+        workingDirectory: cwd,
+        runInShell: Platform.isWindows,
+      );
+      final output = process.stdout.transform(utf8.decoder).join();
+      final errors = process.stderr.drain<void>();
+      final code = await process.exitCode.timeout(const Duration(seconds: 20));
+      final text = await output;
+      await errors;
+      if (code != 0) return null;
+      final data = jsonDecode(text) as Map<String, dynamic>;
+      final dart = (data['dartSdkVersion'] as String?)?.split(' ').first;
+      final flutter = data['frameworkVersion'] as String?;
+      if (dart == null || flutter == null) return null;
+      return {'sdk': dart, 'flutter': flutter};
+    } on Object {
+      if (process != null) await terminateBuildProcess(process);
+      return null;
+    }
+  }
+
+  bool _executableExists(String executable, String cwd) {
+    final candidates = executable.contains('/') || executable.contains('\\')
+        ? [p.isAbsolute(executable) ? executable : p.join(cwd, executable)]
+        : (Platform.environment['PATH'] ?? '')
+              .split(Platform.isWindows ? ';' : ':')
+              .where((dir) => dir.isNotEmpty)
+              .map((dir) => p.join(dir, executable));
+    for (final candidate in candidates) {
+      for (final path in [
+        candidate,
+        if (Platform.isWindows) '$candidate.exe',
+        if (Platform.isWindows) '$candidate.bat',
+        if (Platform.isWindows) '$candidate.cmd',
+      ]) {
+        final file = File(path);
+        if (file.existsSync() &&
+            (Platform.isWindows || (file.statSync().mode & 0x49) != 0)) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  Future<int?> _tryPlatformBuild(String projectDirectory) async {
+    final args = argResults!;
+    if (args.rest.length > 1) {
+      return _usageError('Provide at most one platform target.');
+    }
+    final explicitTarget = args.rest.isEmpty ? null : args.rest.single;
+    final pipelineControls = {
+      'json-summary',
+      'capabilities',
+      'schema',
+      'dry-run',
+      'format',
+      'explain',
+      'prune-cache',
+      'cache-max-age-days',
+      'cache-max-bytes',
+      'history',
+      'latest',
+      'limit',
+      'status',
+      'step',
+      'run-id',
+      'retain-artifacts',
+      'export-artifact',
+      'artifact-step',
+      'destination',
+      'cache',
+      'target',
+      'rerun-step',
+      'resume',
+    }.any(args.wasParsed);
+    final platformOptions = _platformOptions.any(args.wasParsed);
+    if (explicitTarget == null && pipelineControls) {
+      if (platformOptions) {
+        return _usageError(
+          'Platform options cannot be combined with pipeline controls.',
+        );
+      }
+      return null;
+    }
+    if (explicitTarget != null && pipelineControls) {
+      return _usageError(
+        'Platform targets cannot be combined with pipeline controls.',
+      );
+    }
+    String? target = explicitTarget;
+    final configPath = args['config'] as String;
+    final configFile = File(
+      p.isAbsolute(configPath)
+          ? configPath
+          : p.join(projectDirectory, configPath),
+    );
+    if (target == null && configFile.existsSync()) {
+      try {
+        final root = loadYaml(configFile.readAsStringSync());
+        if (root is YamlMap && root.containsKey('gameBuild')) {
+          final gameBuild = root['gameBuild'];
+          if (gameBuild is! YamlMap) {
+            return _usageError('gameBuild must be a mapping.');
+          }
+          final value = gameBuild['defaultTarget'];
+          if (value != null && value is! String) {
+            return _usageError(
+              'gameBuild.defaultTarget must be a platform target.',
+            );
+          }
+          target = value as String?;
+        }
+      } on YamlException {
+        // The pipeline parser reports invalid YAML with its standard error code.
+      } on FileSystemException {
+        // The pipeline parser reports invalid YAML with its standard error code.
+      }
+    }
+    if (target == null) {
+      if (platformOptions) {
+        return _usageError(
+          'Provide a platform target or configure gameBuild.defaultTarget.',
+        );
+      }
+      return null;
+    }
+    if (!_platformTargets.contains(target)) {
+      return _usageError(
+        'Unknown platform target "$target". Choose ${_platformTargets.join(', ')}.',
+      );
+    }
+    if (args['json-summary'] as bool) {
+      return _usageError(
+        '--json-summary is available for pipeline builds only.',
+      );
+    }
+    final forwarded = <String>[
+      'build-flutter',
+      target == 'android' ? 'appbundle' : target,
+      '--project-dir=$projectDirectory',
+      '--config=$configPath',
+      '--cache-dir=${args['cache-dir']}',
+      if (args['json'] as bool) '--json',
+      '--console=${args['console']}',
+      if (args['no-color'] as bool) '--no-color',
+      if (args['ascii'] as bool) '--ascii',
+      for (final flag in ['release', 'profile', 'debug', 'no-pub', 'offline'])
+        if (args[flag] as bool) '--$flag',
+      if (args['entrypoint'] != null) '--target=${args['entrypoint']}',
+      for (final option in [
+        'base-href',
+        'pwa-strategy',
+        'build-name',
+        'build-number',
+      ])
+        if (args[option] != null) '--$option=${args[option]}',
+      for (final option in ['dart-define', 'flutter-arg'])
+        for (final value in args[option] as List<String>) '--$option=$value',
+    ];
+    final runner = CommandRunner<int>('zarvan', 'Build a game')
+      ..addCommand(FlutterBuildCommand(flutterExecutable: flutterExecutable));
+    return await runner.run(forwarded) ?? 1;
   }
 
   @override
@@ -143,13 +752,19 @@ class BuildCommand extends Command<int> {
     final projectDirectory = p.absolute(argResults!['project-dir'] as String);
     _jsonOutput = argResults!['json'] as bool;
     _jsonSummary = argResults!['json-summary'] as bool;
-    final noColor = argResults!['no-color'] as bool;
-    _colorEnabled =
-        !_jsonOutput &&
-        !_jsonSummary &&
-        !noColor &&
-        stdout.hasTerminal &&
-        Platform.environment['NO_COLOR'] == null;
+    _console = BuildConsole(
+      mode: argResults!['console'] as String,
+      noColor: argResults!['no-color'] as bool,
+      ascii: argResults!['ascii'] as bool,
+    );
+    _cacheDirectory = argResults!['cache-dir'] as String;
+    if (_jsonOutput && _jsonSummary) {
+      return _usageError('Choose either --json or --json-summary, not both.');
+    }
+    final assistance = await _runAssistance(projectDirectory);
+    if (assistance != null) return assistance;
+    final platformResult = await _tryPlatformBuild(projectDirectory);
+    if (platformResult != null) return platformResult;
     final configPath = argResults!['config'] as String;
     final dryRun = argResults!['dry-run'] as bool;
     final format = argResults!['format'] as String;
@@ -170,6 +785,7 @@ class BuildCommand extends Command<int> {
     final step = argResults!['artifact-step'] as String?;
     final destination = argResults!['destination'] as String?;
     final useCache = argResults!['cache'] as bool;
+    final resume = argResults!['resume'] as String?;
     final targets = (argResults!['target'] as List<String>).toSet();
     final rerunSteps = (argResults!['rerun-step'] as List<String>).toSet();
 
@@ -200,7 +816,9 @@ class BuildCommand extends Command<int> {
       artifact != null,
     ].where((mode) => mode).length;
     if (modeCount > 1) {
-      return usageFail('Choose only one inspection, maintenance, or export mode.');
+      return usageFail(
+        'Choose only one inspection, maintenance, or export mode.',
+      );
     }
     if (retain &&
         (dryRun ||
@@ -215,12 +833,52 @@ class BuildCommand extends Command<int> {
     if (runId != null && !history && artifact == null) {
       return usageFail('--run-id requires --history or --export-artifact.');
     }
-    if ((latest || limitRaw != null || statusFilter != null || stepFilter != null) &&
+    if ((latest ||
+            limitRaw != null ||
+            statusFilter != null ||
+            stepFilter != null) &&
         !history) {
-      return usageFail('--latest, --limit, --status, and --step require --history.');
+      return usageFail(
+        '--latest, --limit, --status, and --step require --history.',
+      );
     }
     if (artifact == null && (step != null || destination != null)) {
-      return usageFail('--artifact-step and --destination require --export-artifact.');
+      return usageFail(
+        '--artifact-step and --destination require --export-artifact.',
+      );
+    }
+    Set<String> requiredCache = const {};
+    if (resume != null) {
+      if (!useCache ||
+          rerunSteps.isNotEmpty ||
+          dryRun ||
+          targets.isNotEmpty ||
+          history ||
+          capabilities ||
+          schema ||
+          pruneCache ||
+          explainStep != null ||
+          artifact != null) {
+        return usageFail(
+          '--resume requires a full pipeline build with caching enabled.',
+        );
+      }
+      final previousHistory = await PipelineHistory.read(
+        File(p.join(projectDirectory, '.zarvan', 'build', 'runs.jsonl')),
+      );
+      final previous = previousHistory.find(resume);
+      if (previous == null ||
+          previous.status == PipelineHistoryStatus.succeeded) {
+        _writeError(
+          'Resume requires a failed or incomplete run.',
+          code: 'INVALID_RESUME_RUN',
+        );
+        return 1;
+      }
+      requiredCache = previous.steps.entries
+          .where((entry) => entry.value == PipelineStepState.succeeded)
+          .map((entry) => entry.key)
+          .toSet();
     }
     if (artifact != null) {
       if (runId == null || step == null || destination == null) {
@@ -228,17 +886,29 @@ class BuildCommand extends Command<int> {
           'Artifact export requires --run-id, --artifact-step and --destination.',
         );
       }
-      return _exportArtifact(projectDirectory, runId, step, artifact, destination);
+      return _exportArtifact(
+        projectDirectory,
+        runId,
+        step,
+        artifact,
+        destination,
+      );
     }
     if (schema) {
-      stdout.writeln(const JsonEncoder.withIndent('  ').convert(_pipelineJsonSchema()));
+      stdout.writeln(
+        const JsonEncoder.withIndent('  ').convert(_pipelineJsonSchema()),
+      );
       return 0;
     }
     if (pruneCache) {
-      final maxAgeDays = maxAgeDaysRaw == null ? null : int.tryParse(maxAgeDaysRaw);
+      final maxAgeDays = maxAgeDaysRaw == null
+          ? null
+          : int.tryParse(maxAgeDaysRaw);
       final maxBytes = maxBytesRaw == null ? null : int.tryParse(maxBytesRaw);
       if (maxAgeDaysRaw != null && (maxAgeDays == null || maxAgeDays < 0)) {
-        return usageFail('--cache-max-age-days must be a non-negative integer.');
+        return usageFail(
+          '--cache-max-age-days must be a non-negative integer.',
+        );
       }
       if (maxBytesRaw != null && (maxBytes == null || maxBytes < 0)) {
         return usageFail('--cache-max-bytes must be a non-negative integer.');
@@ -289,6 +959,9 @@ class BuildCommand extends Command<int> {
         configPath: configPath,
         jsonOutput: _jsonOutput,
         jsonSummary: _jsonSummary,
+        consoleMode: argResults!['console'] as String,
+        noColor: argResults!['no-color'] as bool,
+        ascii: argResults!['ascii'] as bool,
         cancellation: cancellation,
         dryRun: dryRun,
         format: format,
@@ -296,6 +969,8 @@ class BuildCommand extends Command<int> {
         useCache: useCache,
         targets: targets,
         rerunSteps: rerunSteps,
+        cacheDirectory: _cacheDirectory,
+        requireCacheForSteps: requiredCache,
       );
     } finally {
       for (final subscription in subscriptions) {
@@ -315,6 +990,9 @@ class BuildCommand extends Command<int> {
     String configPath = 'zarvan.build.yaml',
     bool jsonOutput = false,
     bool jsonSummary = false,
+    String consoleMode = 'auto',
+    bool noColor = false,
+    bool ascii = false,
     PipelineCancellation? cancellation,
     bool dryRun = false,
     String format = 'text',
@@ -322,13 +1000,18 @@ class BuildCommand extends Command<int> {
     bool useCache = true,
     Set<String> targets = const {},
     Set<String> rerunSteps = const {},
+    String cacheDirectory = '.zarvan/cache/build',
+    Set<String> requireCacheForSteps = const {},
+    List<PipelineStepConfig> leadingSteps = const [],
+    List<PipelineStepConfig> trailingSteps = const [],
+    bool allowMissingConfig = false,
   }) async {
     projectDirectory = p.absolute(projectDirectory);
     _jsonOutput = jsonOutput;
     _jsonSummary = jsonSummary;
+    _console = BuildConsole(mode: consoleMode, noColor: noColor, ascii: ascii);
     _stepSummaries.clear();
     _publishedArtifacts.clear();
-    _runId = null;
     _pipelineDurationMs = null;
 
     final configFile = File(
@@ -344,7 +1027,7 @@ class BuildCommand extends Command<int> {
       );
       return 1;
     }
-    if (!configFile.existsSync()) {
+    if (!configFile.existsSync() && !allowMissingConfig) {
       _writeError(
         'Pipeline config ${configFile.path} does not exist.',
         code: 'CONFIG_NOT_FOUND',
@@ -353,9 +1036,11 @@ class BuildCommand extends Command<int> {
       return 1;
     }
 
-    final PipelineConfig config;
+    final PipelineConfig projectConfig;
     try {
-      config = PipelineConfig.fromYaml(configFile.readAsStringSync());
+      projectConfig = configFile.existsSync()
+          ? PipelineConfig.fromYaml(configFile.readAsStringSync())
+          : PipelineConfig(steps: const []);
     } on Object catch (error) {
       _writeError(
         'Error reading pipeline config: $error',
@@ -365,9 +1050,36 @@ class BuildCommand extends Command<int> {
       return 1;
     }
 
+    final config = PipelineConfig(
+      version: projectConfig.version,
+      maxParallel: projectConfig.maxParallel,
+      onFailure: projectConfig.onFailure,
+      resourceLimits: projectConfig.resourceLimits,
+      steps: [
+        ...leadingSteps,
+        for (final step in projectConfig.steps)
+          if (step.needs.isEmpty && leadingSteps.isNotEmpty)
+            step.withNeeds([leadingSteps.last.id])
+          else
+            step,
+        for (var index = 0; index < trailingSteps.length; index++)
+          trailingSteps[index].withNeeds([
+            ...trailingSteps[index].needs,
+            if (index == 0) ...[
+              ...leadingSteps.map((step) => step.id),
+              ...projectConfig.steps.map((step) => step.id),
+            ] else
+              trailingSteps[index - 1].id,
+          ]),
+      ],
+    );
+
     final PipelineResult result;
     try {
-      final cache = FilePipelineCache(projectDirectory: projectDirectory);
+      final cache = FilePipelineCache(
+        projectDirectory: projectDirectory,
+        directory: cacheDirectory,
+      );
       final runner = _createRunner(
         projectDirectory,
         retainArtifacts: retainArtifacts,
@@ -422,34 +1134,43 @@ class BuildCommand extends Command<int> {
         useCache: useCache,
         targets: targets,
         rerunSteps: rerunSteps,
+        requireCacheForSteps: requireCacheForSteps,
         stepDurationHints: durationHints,
       );
     } on Object catch (error) {
-      _finishStatusLine();
-      _writeError(
-        'Pipeline could not run: $error',
-        code: 'PIPELINE_ERROR',
-      );
+      _console.close();
+      _writeError('Pipeline could not run: $error', code: 'PIPELINE_ERROR');
       return 1;
     }
-    _finishStatusLine();
+    _console.close();
     final exitCode = result.cancelled ? 130 : (result.succeeded ? 0 : 1);
     if (_jsonSummary) {
       _writeJsonSummary(result, exitCode);
     } else if (!_jsonOutput) {
-      _writeSummaryTable(result);
+      _console.finish(result);
     }
     return exitCode;
   }
 
   Future<Map<String, int>> _loadDurationHints(String projectDirectory) async {
     try {
-      final file = File(p.join(projectDirectory, '.zarvan', 'build', 'runs.jsonl'));
+      final file = File(
+        p.join(projectDirectory, '.zarvan', 'build', 'runs.jsonl'),
+      );
       if (!file.existsSync()) return const {};
       final history = await PipelineHistory.read(file);
+      final hints = <String, int>{};
       for (final run in history.runs) {
-        if (run.stepDurations.isNotEmpty) return run.stepDurations;
+        for (final event in run.events.reversed) {
+          if (event.kind == PipelineEventKind.stepSucceeded &&
+              event.cacheStatus != PipelineCacheStatus.hit &&
+              event.stepId != null &&
+              event.durationMs != null) {
+            hints.putIfAbsent(event.stepId!, () => event.durationMs!);
+          }
+        }
       }
+      return hints;
     } on Object {
       // Historical hints are purely opportunistic.
     }
@@ -477,7 +1198,10 @@ class BuildCommand extends Command<int> {
     try {
       config = PipelineConfig.fromYaml(configFile.readAsStringSync());
     } on Object catch (error) {
-      _writeError('Error reading pipeline config: $error', code: 'CONFIG_INVALID');
+      _writeError(
+        'Error reading pipeline config: $error',
+        code: 'CONFIG_INVALID',
+      );
       return 1;
     }
     final step = config.steps.where((s) => s.id == stepId).firstOrNull;
@@ -485,7 +1209,10 @@ class BuildCommand extends Command<int> {
       _writeError('Unknown step "$stepId".', code: 'UNKNOWN_STEP');
       return 1;
     }
-    final cache = FilePipelineCache(projectDirectory: projectDirectory);
+    final cache = FilePipelineCache(
+      projectDirectory: projectDirectory,
+      directory: _cacheDirectory,
+    );
     final probe = await cache.probe(step, const {});
     final historyFile = File(
       p.join(projectDirectory, '.zarvan', 'build', 'runs.jsonl'),
@@ -523,10 +1250,18 @@ class BuildCommand extends Command<int> {
       stdout.writeln(jsonEncode(explanation));
     } else {
       stdout.writeln('Step: ${step.id} (${step.uses})');
-      stdout.writeln('  needs: ${step.needs.isEmpty ? '(none)' : step.needs.join(', ')}');
-      stdout.writeln('  inputs: ${step.inputs.isEmpty ? '(none)' : step.inputs.join(', ')}');
-      stdout.writeln('  outputs: ${step.outputs.isEmpty ? '(none)' : step.outputs.join(', ')}');
-      stdout.writeln('  cache: ${probe.hit ? 'hit' : 'miss'} (${probe.reason})');
+      stdout.writeln(
+        '  needs: ${step.needs.isEmpty ? '(none)' : step.needs.join(', ')}',
+      );
+      stdout.writeln(
+        '  inputs: ${step.inputs.isEmpty ? '(none)' : step.inputs.join(', ')}',
+      );
+      stdout.writeln(
+        '  outputs: ${step.outputs.isEmpty ? '(none)' : step.outputs.join(', ')}',
+      );
+      stdout.writeln(
+        '  cache: ${probe.hit ? 'hit' : 'miss'} (${probe.reason})',
+      );
       if (lastRun != null) {
         stdout.writeln('  lastRun: ${lastRun['runId']} -> ${lastRun['state']}');
       }
@@ -540,7 +1275,10 @@ class BuildCommand extends Command<int> {
     int? maxBytes,
   }) async {
     try {
-      final cache = FilePipelineCache(projectDirectory: projectDirectory);
+      final cache = FilePipelineCache(
+        projectDirectory: projectDirectory,
+        directory: _cacheDirectory,
+      );
       final summary = await cache.prune(maxAge: maxAge, maxBytes: maxBytes);
       if (_jsonOutput || _jsonSummary) {
         stdout.writeln(jsonEncode({'version': 1, ...summary.toJson()}));
@@ -644,7 +1382,10 @@ class BuildCommand extends Command<int> {
       }
       return 0;
     } on Object catch (error) {
-      _writeError('Could not read build history: $error', code: 'HISTORY_ERROR');
+      _writeError(
+        'Could not read build history: $error',
+        code: 'HISTORY_ERROR',
+      );
       return 1;
     }
   }
@@ -707,13 +1448,19 @@ class BuildCommand extends Command<int> {
     PipelineCache? cache,
   }) => PipelineRunner(
     projectDirectory: projectDirectory,
-    handlers: const [
-      CommandStepHandler(),
-      ZarvanAssetValidateStepHandler(),
-      ZarvanAssetPackStepHandler(),
-      ZarvanRemoteAssetManifestStepHandler(),
+    handlers: [
+      const CommandStepHandler(),
+      const ZarvanAssetValidateStepHandler(),
+      const ZarvanAssetPackStepHandler(),
+      const ZarvanRemoteAssetManifestStepHandler(),
+      FlutterStepHandler(executable: flutterExecutable),
     ],
-    cache: cache ?? FilePipelineCache(projectDirectory: projectDirectory),
+    cache:
+        cache ??
+        FilePipelineCache(
+          projectDirectory: projectDirectory,
+          directory: _cacheDirectory,
+        ),
     eventLogFile: '.zarvan/build/runs.jsonl',
     artifactStore: retainArtifacts
         ? FilePipelineArtifactStore(projectDirectory: projectDirectory)
@@ -721,7 +1468,6 @@ class BuildCommand extends Command<int> {
   );
 
   void _recordSummaryEvent(PipelineEvent event) {
-    if (event.runId != null) _runId = event.runId;
     if (event.kind == PipelineEventKind.pipelineSucceeded ||
         event.kind == PipelineEventKind.pipelineFailed) {
       _pipelineDurationMs = event.durationMs;
@@ -746,6 +1492,7 @@ class BuildCommand extends Command<int> {
         summary.durationMs = event.durationMs;
         summary.exitCode = event.exitCode;
         summary.errorMessage = event.message;
+        summary.diagnostic = event.diagnostic;
       case PipelineEventKind.stepBlocked:
         summary.state = PipelineStepState.blocked;
         summary.errorMessage = event.message;
@@ -776,87 +1523,8 @@ class BuildCommand extends Command<int> {
     if (_jsonSummary) return;
     if (_jsonOutput) {
       stdout.writeln(jsonEncode(event.toJson()));
-      return;
-    }
-    final step = event.stepId == null ? '' : '[${event.stepId}] ';
-    final percent = '${((event.overallProgress ?? 0) * 100).round()}%';
-    if (stdout.hasTerminal) {
-      switch (event.kind) {
-        case PipelineEventKind.pipelineStarted:
-          _drawStatus(event, 'starting');
-        case PipelineEventKind.pipelineSucceeded:
-          _drawStatus(event, 'complete');
-        case PipelineEventKind.pipelineFailed:
-          _drawStatus(event, 'failed');
-        case PipelineEventKind.stepStarted:
-          _drawStatus(event, 'running');
-        case PipelineEventKind.stepProgress:
-          _drawStatus(event, event.message ?? 'running');
-        case PipelineEventKind.stepLog:
-          _writeTerminalLog(
-            event.stream == PipelineLogStream.stderr ? stderr : stdout,
-            '$step${event.message ?? ''}',
-            event,
-            redrawState: 'running',
-          );
-        case PipelineEventKind.stepSucceeded:
-          _drawStatus(event, 'succeeded');
-        case PipelineEventKind.stepCacheHit:
-          _drawStatus(event, 'cache hit');
-        case PipelineEventKind.artifactPublished:
-          _writeTerminalLog(
-            stdout,
-            '${step}artifact ${event.artifactPath} (${_formatBytes(event.artifactSize ?? 0)})',
-            event,
-            redrawState: 'running',
-          );
-        case PipelineEventKind.stepFailed:
-          _writeTerminalLog(
-            stderr,
-            _color('31', '${step}failed: ${event.message}'),
-            event,
-            redrawState: 'failed',
-          );
-        case PipelineEventKind.stepBlocked:
-          _writeTerminalLog(
-            stderr,
-            _color('33', '${step}blocked: ${event.message}'),
-            event,
-            redrawState: 'blocked',
-          );
-      }
-      return;
-    }
-    switch (event.kind) {
-      case PipelineEventKind.pipelineStarted:
-        stdout.writeln('[$percent] Pipeline ${event.runId} started.');
-      case PipelineEventKind.pipelineSucceeded:
-        stdout.writeln('[$percent] Pipeline ${event.runId} succeeded.');
-      case PipelineEventKind.pipelineFailed:
-        stderr.writeln('[$percent] Pipeline ${event.runId} failed.');
-      case PipelineEventKind.stepStarted:
-        stdout.writeln('[$percent] ${step}started');
-      case PipelineEventKind.stepProgress:
-        stdout.writeln(
-          '[$percent] $step${((event.progress ?? 0) * 100).round()}% ${event.message ?? ''}',
-        );
-      case PipelineEventKind.stepLog:
-        final sink = event.stream == PipelineLogStream.stderr ? stderr : stdout;
-        sink.writeln('[$percent] $step${event.message ?? ''}');
-      case PipelineEventKind.stepSucceeded:
-        stdout.writeln('[$percent] ${step}succeeded');
-      case PipelineEventKind.stepCacheHit:
-        stdout.writeln('[$percent] ${step}cache hit');
-      case PipelineEventKind.artifactPublished:
-        stdout.writeln(
-          '[$percent] ${step}artifact ${event.artifactPath} (${event.artifactSize} bytes, sha256 ${event.artifactSha256})',
-        );
-      case PipelineEventKind.stepFailed:
-        stderr.writeln(
-          '[$percent] ${step}failed${event.exitCode == null ? '' : ' (exit ${event.exitCode})'}: ${event.message}',
-        );
-      case PipelineEventKind.stepBlocked:
-        stderr.writeln('[$percent] ${step}blocked: ${event.message}');
+    } else {
+      _console.write(event);
     }
   }
 
@@ -880,6 +1548,8 @@ class BuildCommand extends Command<int> {
             if (_stepSummaries[entry.key]?.cacheReason != null)
               'cacheReason': _stepSummaries[entry.key]!.cacheReason,
             if (entry.value.exitCode != null) 'exitCode': entry.value.exitCode,
+            if (_stepSummaries[entry.key]?.diagnostic != null)
+              'diagnostic': _stepSummaries[entry.key]!.diagnostic!.toJson(),
             if (_stepSummaries[entry.key]?.errorTail.isNotEmpty ?? false)
               'errorTail': _stepSummaries[entry.key]!.errorTail,
           },
@@ -888,119 +1558,6 @@ class BuildCommand extends Command<int> {
     };
     stdout.writeln(jsonEncode(summary));
   }
-
-  void _writeSummaryTable(PipelineResult result) {
-    if (result.steps.isEmpty) return;
-    final rows = <(String, String, String, String)>[];
-    var succeeded = 0;
-    var cacheHits = 0;
-    var failed = 0;
-    var blocked = 0;
-    for (final entry in result.steps.entries) {
-      final info = _stepSummaries[entry.key];
-      final state = entry.value.state;
-      switch (state) {
-        case PipelineStepState.succeeded:
-          succeeded++;
-        case PipelineStepState.failed:
-          failed++;
-        case PipelineStepState.blocked:
-          blocked++;
-        case PipelineStepState.pending:
-        case PipelineStepState.running:
-          break;
-      }
-      if (info?.cacheStatus == PipelineCacheStatus.hit) cacheHits++;
-      final dur = info?.durationMs == null
-          ? '-'
-          : _formatDuration(info!.durationMs!);
-      final extra = <String>[];
-      if (info?.cacheStatus != null) {
-        extra.add(info!.cacheStatus!.name);
-      }
-      if (info != null && info.artifactCount > 0) {
-        extra.add(
-          '${info.artifactCount} art (${_formatBytes(info.artifactBytes)})',
-        );
-      }
-      rows.add((entry.key, state.name, dur, extra.join(' · ')));
-    }
-    final stepWidth = rows.fold<int>(
-      4,
-      (max, r) => r.$1.length > max ? r.$1.length : max,
-    );
-    stdout.writeln();
-    stdout.writeln(
-      '${'Step'.padRight(stepWidth)}  ${'Status'.padRight(9)}  ${'Time'.padRight(7)}  Cache / Artifacts',
-    );
-    stdout.writeln('${'─' * (stepWidth + 42)}');
-    for (final row in rows) {
-      final statusColored = switch (row.$2) {
-        'succeeded' => _color('32', row.$2.padRight(9)),
-        'failed' => _color('31', row.$2.padRight(9)),
-        'blocked' => _color('33', row.$2.padRight(9)),
-        _ => row.$2.padRight(9),
-      };
-      stdout.writeln(
-        '${row.$1.padRight(stepWidth)}  $statusColored  ${row.$3.padRight(7)}  ${row.$4}',
-      );
-    }
-    final totalDur = _pipelineDurationMs == null
-        ? ''
-        : ' in ${_formatDuration(_pipelineDurationMs!)}';
-    stdout.writeln(
-      'Run ${_runId ?? result.runId}: $succeeded succeeded, $cacheHits cache hit, '
-      '$failed failed, $blocked blocked$totalDur.',
-    );
-
-    if (failed > 0) {
-      for (final entry in result.steps.entries) {
-        if (entry.value.state != PipelineStepState.failed) continue;
-        final tail = _stepSummaries[entry.key]?.errorTail ?? const [];
-        if (tail.isEmpty) continue;
-        stderr.writeln(_color('31', '── ${entry.key} stderr tail ──'));
-        for (final line in tail) {
-          stderr.writeln('  $line');
-        }
-      }
-    }
-  }
-
-  void _drawStatus(PipelineEvent event, String state) {
-    final fraction = (event.overallProgress ?? 0).clamp(0.0, 1.0);
-    final progress = (fraction * 100).round();
-    final step = event.stepId ?? 'pipeline';
-    final inlineState = state.replaceAll(RegExp(r'[\r\n]+'), ' ');
-    final activeCount = _stepSummaries.values
-        .where((s) => s.state == PipelineStepState.running)
-        .length;
-    final suffix = activeCount > 1 ? ' ($activeCount active)' : '';
-    stdout.write('\r\x1B[2K[$progress%] $step: $inlineState$suffix');
-    _statusLineVisible = true;
-  }
-
-  void _writeTerminalLog(
-    IOSink sink,
-    String message,
-    PipelineEvent event, {
-    required String redrawState,
-  }) {
-    if (_statusLineVisible) {
-      stdout.write('\r\x1B[2K');
-      _statusLineVisible = false;
-    }
-    sink.writeln(message);
-    _drawStatus(event, redrawState);
-  }
-
-  void _finishStatusLine() {
-    if (!_statusLineVisible) return;
-    stdout.writeln();
-    _statusLineVisible = false;
-  }
-
-  String _color(String code, String text) =>
-      _colorEnabled ? '\x1B[${code}m$text\x1B[0m' : text;
 
   int _usageError(String message) {
     if (_jsonOutput || _jsonSummary) {
@@ -1024,11 +1581,15 @@ class BuildCommand extends Command<int> {
           'message': message,
           if (hint != null) 'hint': hint,
           'exitCode': exitCode,
+          'diagnostic': PipelineDiagnostic(
+            code: code,
+            message: message,
+            suggestedActions: hint == null ? const [] : [hint],
+          ).toJson(),
         }),
       );
     } else {
-      stderr.writeln('Error: $message');
-      if (hint != null) stderr.writeln('Hint: $hint');
+      _console.error(message, code: code, hint: hint, exitCode: exitCode);
     }
   }
 }
@@ -1038,6 +1599,7 @@ class _StepSummary {
   int? durationMs;
   int? exitCode;
   String? errorMessage;
+  PipelineDiagnostic? diagnostic;
   PipelineCacheStatus? cacheStatus;
   String? cacheReason;
   int artifactCount = 0;
@@ -1072,12 +1634,28 @@ Map<String, Object?> _pipelineJsonSchema() => {
   'required': ['pipeline'],
   'properties': {
     'version': {'type': 'integer', 'const': 1},
+    'gameBuild': {
+      'type': 'object',
+      'properties': {
+        'defaultTarget': {
+          'type': 'string',
+          'enum': BuildCommand._platformTargets.toList(),
+        },
+      },
+    },
     'pipeline': {
       'type': 'object',
       'required': ['steps'],
       'properties': {
         'maxParallel': {'type': 'integer', 'minimum': 1, 'default': 4},
-        'onFailure': {'type': 'string', 'enum': ['stop', 'continue']},
+        'resourceLimits': {
+          'type': 'object',
+          'additionalProperties': {'type': 'integer', 'minimum': 1},
+        },
+        'onFailure': {
+          'type': 'string',
+          'enum': ['stop', 'continue'],
+        },
         'steps': {
           'type': 'object',
           'additionalProperties': {
@@ -1101,10 +1679,29 @@ Map<String, Object?> _pipelineJsonSchema() => {
                 'type': 'array',
                 'items': {'type': 'string'},
               },
-              'onFailure': {'type': 'string', 'enum': ['stop', 'continue']},
+              'resourceCosts': {
+                'type': 'object',
+                'additionalProperties': {'type': 'integer', 'minimum': 1},
+              },
+              'cacheEnv': {
+                'type': 'array',
+                'items': {'type': 'string'},
+              },
+              'cacheTools': {
+                'type': 'array',
+                'items': {'type': 'string'},
+              },
+              'onFailure': {
+                'type': 'string',
+                'enum': ['stop', 'continue'],
+              },
               'timeoutSeconds': {'type': 'integer', 'minimum': 1},
               'maxAttempts': {'type': 'integer', 'minimum': 1, 'default': 1},
-              'retryDelaySeconds': {'type': 'integer', 'minimum': 0, 'default': 0},
+              'retryDelaySeconds': {
+                'type': 'integer',
+                'minimum': 0,
+                'default': 0,
+              },
               'with': {'type': 'object'},
             },
           },

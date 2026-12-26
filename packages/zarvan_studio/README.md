@@ -35,6 +35,14 @@ settings page; ad delivery remains in [`zarvan_ads`](../zarvan_ads/README.md).
 Desktop release scripts bundle the compiled ZARVAN CLI and its templates so the
 standalone Create Project wizard works without a separate global CLI install.
 
+### Build service
+
+Open **Project tools → Build service** to connect to a trusted build service.
+The panel displays run history and live events, requests cancellation and
+saves verified file artifacts. The service must already be running. See the
+[build service guide](../../docs/tools/build.md#trusted-build-service) for setup
+and security requirements.
+
 ### macOS build phase
 
 The Xcode `Flutter Assemble` shell phase intentionally runs on every native

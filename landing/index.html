@@ -3,10 +3,10 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>ZARVAN — Where Worlds Begin · Agent-Native 2D Game Engine for Dart</title>
-  <meta name="description" content="ZARVAN is an agent-native, simulation-first 2D game engine built with Dart: deterministic ECS, Flutter shell, 115+ MCP/REST/CLI operations, visual Studio, and content as data.">
-  <meta property="og:title" content="ZARVAN — Where Worlds Begin">
-  <meta property="og:description" content="Deterministic, JSON-serializable 2D worlds that developers and AI agents can both inspect, test, and shape.">
+  <title>ZARVAN — Agent-Native 2D Game Engine · Vulkan-Accelerated Android</title>
+  <meta name="description" content="ZARVAN is an agent-native 2D Dart game engine with deterministic ECS and Flutter rendering, including Vulkan acceleration on supported Android devices.">
+  <meta property="og:title" content="ZARVAN — Agent-Native 2D Game Engine · Vulkan-Accelerated Android">
+  <meta property="og:description" content="Build deterministic 2D worlds with Dart and Flutter, with Vulkan-accelerated rendering on supported Android devices.">
   <meta property="og:image" content="https://meetarash.ir/zarvan/assets/header.png">
   <meta name="theme-color" content="#090b0f">
   <link rel="icon" href="assets/favicon.png">
@@ -328,6 +328,13 @@
       color: var(--muted);
       max-width: 34em;
       margin: 0 0 28px;
+    }
+    .hero-gpu-title {
+      font-size: clamp(17px, 2vw, 23px);
+      line-height: 1.4;
+      letter-spacing: 0;
+      color: var(--gold);
+      margin: 0 0 12px;
     }
     .head { max-width: 48em; margin-bottom: 42px; }
     .head p { color: var(--muted); font-size: 17px; margin: 0; }
@@ -1358,7 +1365,8 @@
         <div>
           <span class="eyebrow" data-i18n-html="hero.eyebrow">Where Worlds Begin · <span class="fa-mark">زروان</span></span>
           <h1 data-i18n-html="hero.title">The <em>agent-native</em> 2D game engine for Dart.</h1>
-          <p class="lead" data-i18n="hero.lead">Build deterministic 2D worlds as plain JSON data that both developers and AI agents can inspect, test, replay, and author — rendered by Flutter on Android, iOS, Web, and Desktop.</p>
+          <h2 class="hero-gpu-title" data-i18n="hero.gpu">Vulkan-accelerated on supported Android devices</h2>
+          <p class="lead" data-i18n="hero.lead">Build deterministic 2D worlds as plain JSON data that both developers and AI agents can inspect, test, replay, and author. Flutter renders across Android, iOS, Web, and Desktop, using Impeller with Vulkan on supported Android devices.</p>
           <div class="btns">
             <a class="btn primary" href="getting-started/" data-href-en="getting-started/" data-href-fa="fa/getting-started/" data-i18n="hero.ctaStart">Start building →</a>
             <a class="btn ghost" href="#play" data-i18n="hero.ctaPlay">Play live engine</a>
@@ -2156,7 +2164,7 @@ game.update(<span class="t">1</span> / <span class="t">60</span>);
 
     /* 9. Whole-site EN / FA dictionary synced via localStorage['zv-lang'] */
     var I18N_FA = {
-      'title': 'زروان (ZARVAN) — جایی که جهان‌ها آغاز می‌شوند · موتور بازی دوبعدی عامل‌محور برای Dart',
+      'title': 'زروان (ZARVAN) — موتور بازی دوبعدی عامل‌محور · رندر Vulkan در اندروید',
       'nav.play': 'اجرای زنده',
       'nav.agents': 'عامل‌ها',
       'nav.engine': 'موتور',
@@ -2175,7 +2183,8 @@ game.update(<span class="t">1</span> / <span class="t">60</span>);
       'blog.lead': 'روایت انتشارها و تصمیم‌های مهندسی؛ جدا از مستندات مرجع.',
       'blog.cta': 'همهٔ نوشته‌ها ←',
       'hero.title': 'موتور بازی دوبعدی <em>عامل‌محور</em> برای Dart.',
-      'hero.lead': 'جهان‌های دوبعدی قطعی را به‌صورت دادهٔ شفاف JSON بسازید تا هم توسعه‌دهندگان و هم عامل‌های هوش مصنوعی بتوانند آن‌ها را بررسی، آزمون، بازپخش و طراحی کنند — با رندر Flutter روی Android، iOS، وب و دسکتاپ.',
+      'hero.gpu': 'شتاب‌دهی Vulkan روی دستگاه‌های اندرویدی پشتیبانی‌شده',
+      'hero.lead': 'جهان‌های دوبعدی قطعی را به‌صورت دادهٔ شفاف JSON بسازید تا توسعه‌دهندگان و عامل‌های هوش مصنوعی بتوانند آن‌ها را بررسی، آزمون، بازپخش و طراحی کنند. Flutter روی اندروید، iOS، وب و دسکتاپ رندر می‌کند و در دستگاه‌های اندرویدی پشتیبانی‌شده از Impeller و Vulkan بهره می‌گیرد.',
       'hero.ctaStart': 'شروع ساخت ←',
       'hero.ctaPlay': 'اجرای زندهٔ موتور',
       'hero.ctaGithub': 'گیت‌هاب ↗',

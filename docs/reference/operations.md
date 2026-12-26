@@ -533,6 +533,31 @@ zarvan engine operations
 
 REST: `POST /v1/engine/operations` · MCP tool: `engine.operations` · JSON-RPC method: `engine.operations`
 
+## game
+
+### `game.build`
+
+Build or inspect a game using the ZARVAN build pipeline.
+
+Delegates to zarvan build. Platform compilation, dependency resolution and project preparation share a pipeline run with structured events and history. Use inspect=plan or preflight to inspect without building. Preview first and use apply:true to invoke the CLI.
+
+*write*, needs an open project, **needs Flutter; API delegates to the zarvan CLI**.
+
+| Parameter | Type | Description |
+|---|---|---|
+| `platform` | enumeration; required; one of `web`, `android`, `apk`, `appbundle`, `ios`, `ipa`, `macos`, `windows`, `linux` | Game platform to build. |
+| `mode` | enumeration; default `"release"`; one of `release`, `profile`, `debug` | Flutter build mode. |
+| `inspect` | enumeration; default `"build"`; one of `build`, `plan`, `preflight` | Run or inspect the build. |
+| `entrypoint` | string | Dart entrypoint. |
+| `apply` | boolean | Write now (default for write operations) or only preview (default for destructive ones). |
+| `confirmation` | string | The token returned by the preview of a destructive operation; applies exactly that change. |
+
+```bash
+zarvan build <platform>
+```
+
+REST: `POST /v1/game/build` · MCP tool: `game.build` · JSON-RPC method: `game.build`
+
 ## graph
 
 ### `graph.add_node`
@@ -2003,7 +2028,7 @@ REST: `POST /v1/quiz/validate_bank` · MCP tool: `quiz.validate_bank` · JSON-RP
 
 Build a signed Android AAB and/or iOS IPA (needs the Flutter SDK).
 
-Runs `zarvan build-release` because it needs the Flutter SDK and runs for minutes. The API server delegates to the installed `zarvan` CLI; call with `apply:true` to execute, otherwise it returns a command preview. Release outputs and temporary signing files are outside the API undo journal. Signing passwords are sent via environment variables.
+Runs `zarvan build-release` because it needs the Flutter SDK and runs for minutes. The API server delegates to the installed `zarvan` CLI; call with `apply:true` to execute, otherwise it returns a command preview. Execution returns bounded pipeline events and the run ID; full logs are stored in the project build history. Release outputs and temporary signing files are outside the API undo journal. Signing passwords are sent via environment variables.
 
 *write*, needs an open project, **needs Flutter; API delegates to the zarvan CLI**.
 

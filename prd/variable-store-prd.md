@@ -9,8 +9,8 @@ description: "Product requirements for scoped gameplay variables, runtime contro
 
 Implemented for the first release. The requirements below describe the
 accepted scope. Studio edits the same level data consumed by the runtime.
-The [Studio guide](../studio/user-guide.md) describes the authoring workflow
-and [benchmarks](../benchmarks.md) record measured local results.
+The [Studio guide](../docs/studio/user-guide.md) describes the authoring workflow
+and [benchmarks](../docs/benchmarks.md) record measured local results.
 
 ## Implementation decisions
 

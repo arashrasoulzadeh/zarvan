@@ -19,6 +19,9 @@ class PipelineStepConfig {
     List<String> inputs = const [],
     List<String> outputs = const [],
     List<String> resources = const [],
+    Map<String, int> resourceCosts = const {},
+    List<String> cacheEnv = const [],
+    List<String> cacheTools = const [],
     Map<String, Object?> options = const {},
     this.onFailure,
     this.timeout,
@@ -28,6 +31,9 @@ class PipelineStepConfig {
        inputs = List.unmodifiable(inputs),
        outputs = List.unmodifiable(outputs),
        resources = List.unmodifiable(resources),
+       resourceCosts = Map.unmodifiable(resourceCosts),
+       cacheEnv = List.unmodifiable(cacheEnv),
+       cacheTools = List.unmodifiable(cacheTools),
        options = Map.unmodifiable(options);
 
   /// Stable identifier used by dependencies, events, and run reports.
@@ -49,6 +55,15 @@ class PipelineStepConfig {
   /// restore/store and artifact publication. Locks are scoped to one run.
   final List<String> resources;
 
+  /// Units of each capacity-limited resource required while this step runs.
+  final Map<String, int> resourceCosts;
+
+  /// Environment variable names included in the cache key.
+  final List<String> cacheEnv;
+
+  /// Trusted executables queried with --version when computing cache keys.
+  final List<String> cacheTools;
+
   /// Handler-specific options from the YAML `with` mapping.
   final Map<String, Object?> options;
 
@@ -66,6 +81,25 @@ class PipelineStepConfig {
   /// Fixed delay between failed attempts, while retaining step resources.
   final Duration retryDelay;
 
+  /// Copies this step with a new dependency list.
+  PipelineStepConfig withNeeds(Iterable<String> dependencies) =>
+      PipelineStepConfig(
+        id: id,
+        uses: uses,
+        needs: dependencies.toSet().toList(),
+        inputs: inputs,
+        outputs: outputs,
+        resources: resources,
+        resourceCosts: resourceCosts,
+        cacheEnv: cacheEnv,
+        cacheTools: cacheTools,
+        options: options,
+        onFailure: onFailure,
+        timeout: timeout,
+        maxAttempts: maxAttempts,
+        retryDelay: retryDelay,
+      );
+
   /// Parses one named step from a decoded pipeline mapping.
   factory PipelineStepConfig.fromMap(String id, Map<String, Object?> map) {
     final uses = map['uses'];
@@ -79,14 +113,22 @@ class PipelineStepConfig {
     final inputs = _stringList(map['inputs'], 'step "$id" inputs');
     final outputs = _stringList(map['outputs'], 'step "$id" outputs');
     final resources = _stringList(map['resources'], 'step "$id" resources');
+    final resourceCosts = _positiveIntMap(
+      map['resourceCosts'],
+      'step "$id" resourceCosts',
+    );
     final timeoutSeconds = map['timeoutSeconds'];
     if (timeoutSeconds != null &&
         (timeoutSeconds is! int || timeoutSeconds < 1)) {
-      throw FormatException('Step "$id" timeoutSeconds must be a positive integer.');
+      throw FormatException(
+        'Step "$id" timeoutSeconds must be a positive integer.',
+      );
     }
     final maxAttempts = map['maxAttempts'] ?? 1;
     if (maxAttempts is! int || maxAttempts < 1) {
-      throw FormatException('Step "$id" maxAttempts must be a positive integer.');
+      throw FormatException(
+        'Step "$id" maxAttempts must be a positive integer.',
+      );
     }
     final retryDelaySeconds = map['retryDelaySeconds'] ?? 0;
     if (retryDelaySeconds is! int || retryDelaySeconds < 0) {
@@ -105,6 +147,9 @@ class PipelineStepConfig {
       inputs: inputs,
       outputs: outputs,
       resources: resources,
+      resourceCosts: resourceCosts,
+      cacheEnv: _stringList(map['cacheEnv'], 'step "$id" cacheEnv'),
+      cacheTools: _stringList(map['cacheTools'], 'step "$id" cacheTools'),
       options: Map.unmodifiable(rawOptions),
       onFailure: _failurePolicy(map['onFailure'], 'step "$id"'),
       timeout: timeoutSeconds == null
@@ -124,7 +169,9 @@ class PipelineConfig {
     this.version = 1,
     this.maxParallel = 4,
     this.onFailure = FailurePolicy.stop,
-  }) : steps = List.unmodifiable(steps);
+    Map<String, int> resourceLimits = const {},
+  }) : steps = List.unmodifiable(steps),
+       resourceLimits = Map.unmodifiable(resourceLimits);
 
   /// Schema version for the configuration document.
   final int version;
@@ -134,6 +181,9 @@ class PipelineConfig {
 
   /// Default failure policy for steps without an override.
   final FailurePolicy onFailure;
+
+  /// Optional capacity limits shared by steps within one run.
+  final Map<String, int> resourceLimits;
 
   /// Steps in stable configuration order.
   final List<PipelineStepConfig> steps;
@@ -167,12 +217,35 @@ class PipelineConfig {
     return PipelineConfig(
       version: version as int,
       maxParallel: maxParallel,
+      resourceLimits: _positiveIntMap(
+        pipeline['resourceLimits'],
+        'pipeline.resourceLimits',
+      ),
       onFailure:
           _failurePolicy(pipeline['onFailure'], 'pipeline') ??
           FailurePolicy.stop,
       steps: List.unmodifiable(steps),
     );
   }
+}
+
+Map<String, int> _positiveIntMap(Object? value, String label) {
+  if (value == null) return const {};
+  if (value is! Map) throw FormatException('$label must be a mapping.');
+  final result = <String, int>{};
+  for (final entry in value.entries) {
+    final key = entry.key;
+    final cost = entry.value;
+    if (key is! String ||
+        key.isEmpty ||
+        key.trim() != key ||
+        cost is! int ||
+        cost < 1) {
+      throw FormatException('$label must map names to positive integers.');
+    }
+    result[key] = cost;
+  }
+  return result;
 }
 
 List<String> _stringList(Object? value, String label) {

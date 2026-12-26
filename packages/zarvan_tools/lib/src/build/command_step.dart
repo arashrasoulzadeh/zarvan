@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 
 import 'pipeline_event.dart';
+import 'process_tree.dart';
 import 'pipeline_runner.dart';
 
 /// Runs a project-defined process command and streams its output as events.
@@ -24,6 +25,17 @@ class CommandStepHandler implements PipelineStepHandler {
     final rawArguments = options['args'] ?? const <Object?>[];
     if (executable is! String || executable.isEmpty) {
       throw const FormatException('command step needs a "command" string.');
+    }
+    final executableName = p.basename(executable).toLowerCase();
+    if (const {
+      'flutter',
+      'flutter.bat',
+      'flutter.exe',
+      'flutter.cmd',
+    }.contains(executableName)) {
+      throw const FormatException(
+        'Use the zarvan.flutter step for Flutter commands so builds share pipeline logging.',
+      );
     }
     if (rawArguments is! List || rawArguments.any((item) => item is! String)) {
       throw const FormatException(
@@ -69,7 +81,7 @@ class CommandStepHandler implements PipelineStepHandler {
     ]);
     if (completed == null) {
       // Do not release the scheduler's resources until the direct child exits.
-      process.kill(ProcessSignal.sigkill);
+      await terminateBuildProcess(process);
     }
     final exitCode = completed ?? await exit;
     await Future.wait([stdoutDone, stderrDone]);
@@ -91,7 +103,9 @@ class CommandStepHandler implements PipelineStepHandler {
     PipelineLogStream source,
   ) async {
     await for (final line
-        in stream.transform(utf8.decoder).transform(const LineSplitter())) {
+        in stream
+            .transform(const Utf8Decoder(allowMalformed: true))
+            .transform(const LineSplitter())) {
       context.emit(
         PipelineEvent(
           kind: PipelineEventKind.stepLog,

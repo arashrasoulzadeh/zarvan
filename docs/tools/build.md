@@ -30,6 +30,19 @@ dependencies:
 import 'package:zarvan_tools/build.dart';
 ```
 
+## Build a game from the CLI
+
+```bash
+zarvan build web --project-dir ../my_game --release
+zarvan build android --project-dir ../my_game --release
+```
+
+The command resolves Flutter dependencies, runs the optional project pipeline,
+then compiles the target. Android selects an App Bundle. Set
+`gameBuild.defaultTarget` in the pipeline YAML to build without a positional
+target. The YAML must also contain `pipeline.steps`, which may be an empty map.
+See the [CLI reference](../reference/cli.md#build) for targets and options.
+
 ## Quick start: run a pipeline in Dart
 
 ```dart
@@ -123,7 +136,43 @@ pipeline:
 | `steps.<id>.with` | Step | Arbitrary YAML mapping passed to the handler via `context.step.options`. |
 
 !!! note "Host-specific step handlers"
-    `zarvan_tools` itself ships `CommandStepHandler` (`uses: command`) with no Flutter or `zarvan_core` dependency. The `zarvan build` CLI host registers `zarvan.assets.validate`, `zarvan.assets.pack`, and `zarvan.assets.remote-manifest` alongside `command`; `zarvan build-release` routes `release.preflight`, `release.assets`, and platform builds through the same `PipelineRunner`.
+    `zarvan_tools` itself ships `CommandStepHandler` (`uses: command`) with no Flutter or `zarvan_core` dependency. The CLI registers `zarvan.flutter`, `zarvan.assets.validate`, `zarvan.assets.pack`, and `zarvan.assets.remote-manifest` alongside `command`. Platform builds and `zarvan build-release` use the same `PipelineRunner` for dependencies, preparation, compilation and installation where applicable.
+
+## Flutter steps and build tracing
+
+`zarvan build <platform> --json` runs dependency resolution, the configured
+project pipeline and compilation under one run ID. `build-install` also
+records installation, and `build-release --json` records release preparation
+and platform builds. Flutter stdout and stderr become `stepLog` events.
+Lifecycle events include the step ID, run ID and sequence. The CLI persists
+events in `.zarvan/build/runs.jsonl`. Use `zarvan build --history --json` to
+inspect previous runs. Platform builds explicitly resolve dependencies before
+passing `--no-pub` to compilation.
+For a cached offline dependency resolution, run
+`zarvan build web --release --offline`. Missing cached packages still cause
+the dependency step to fail.
+
+For custom Flutter commands inside a project pipeline, use the built-in handler.
+
+```yaml
+version: 1
+pipeline:
+  steps:
+    compile_web:
+      uses: zarvan.flutter
+      with:
+        args: [build, web, --release, --no-pub]
+```
+
+This example compiles explicitly when running `zarvan build` without a platform.
+When using `zarvan build web`, compilation is already added automatically.
+The handler accepts `pub get`, `build` and `install`. Custom build steps
+require `--no-pub`. Declare a `pub get` prerequisite when dependencies need
+refreshing. Direct Flutter executables
+in `command` steps are rejected. Agents should use the engine commands or
+`game.build` and `release.build` operations. Trusted shell commands and
+external processes remain outside this enforcement boundary. Avoid printing
+secrets, since subprocess output is recorded in the build log.
 
 Named resources prevent conflicting steps from running at the same time within
 one pipeline run. For example, give two steps `resources: [flutter-sdk]` to
@@ -132,6 +181,32 @@ in parallel. Names are case-sensitive, non-empty, trimmed and unique per step.
 All requested resources are acquired together; a failed step releases them.
 These are scheduler locks, not filesystem or cross-process locks. Resource
 names do not change the content-cache key.
+
+## Console output
+
+The default `--console=auto` displays a progress bar and colored step results
+on an interactive terminal. Redirected output, CI and dumb terminals use
+one line per event with fields such as `event`, `run`, `seq`, `time`,
+`step`, `progress` and `message`. String values use JSON quoting. Errors and
+subprocess stderr go to stderr. Terminal control sequences are removed from
+human-readable subprocess messages.
+
+```bash
+zarvan build web --release --console=plain
+zarvan build web --release --ascii --no-color
+zarvan build web --release --json > build-events.jsonl
+```
+
+`--console=plain` forces line-oriented output even on a terminal.
+`--console=pretty` enables the interactive display in CI when stdout is a
+capable terminal. It still uses plain records for pipes and `TERM=dumb`.
+`--no-color` and `NO_COLOR` disable colors. Interactive progress can still
+use cursor control. `--ascii` selects ASCII symbols for the display.
+The same options work with `build-flutter`, `build-install` and
+`build-release`. Use `--json` for the versioned event protocol or
+`--json-summary` for a single summary for a configured pipeline. JSON events preserve the original
+subprocess messages and remain on stdout.
+
 
 ## Extending with a custom `PipelineStepHandler`
 
@@ -387,3 +462,150 @@ In human output mode, `zarvan build` prints an end-of-run summary table with ste
 - [`zarvan_tools`](../packages/zarvan_tools.md) and [CLI reference (`build`)](../reference/cli.md#build) — running `zarvan build --json` and `zarvan build-release`
 - [`zarvan_core/assets.dart`](../core/assets.md) and [ZARVAN asset packs](../concepts/zarvan-assets.md) — configuring `zarvan.assets.*` steps
 - [Package README](../../packages/zarvan_tools/README.md) and [active build-pipeline backlog](../../TODO.md#build-pipeline-and-remote-execution)
+
+## Build assistance for agents
+
+```bash
+zarvan build web --plan --json
+zarvan build web --preflight --json
+zarvan build --plan --json --target package
+zarvan build --diagnose=RUN_ID --json
+zarvan build --compare=RUN_A --against=RUN_B --json
+zarvan build --resume=FAILED_RUN_ID --json
+```
+
+Planning and preflight return one versioned JSON object and never run build
+handlers. Planning hashes declared inputs and probes local cache manifests where
+possible. It defers dependent steps and tool-version queries until execution.
+The critical-path estimate uses historical step durations and can be absent.
+Preflight checks executable availability, the project pubspec, host compatibility
+and SDK constraints when Flutter reports its versions. It cannot certify
+signing or complete platform toolchains. Mobile signing requires manual verification.
+
+Failure events include a `diagnostic` with a stable code, retryability and
+suggested actions. Event streams may include `estimatedRemainingMs` when
+historical durations are available for the remaining work. Estimates are
+approximate and omit external Flutter compilation time. Comparison reports
+include per-step durations, cache outcomes and artifact digest changes.
+
+Resume runs the current pipeline with caching enabled. Previously successful
+steps must restore a verified cache entry or fail with
+`RESUME_CACHE_UNAVAILABLE`. Declare inputs and outputs for reusable,
+side-effect-free steps. Unfinished steps run normally. Resume does not restore
+external side effects or guarantee that unrelated work has not started before
+a missing cache entry is discovered.
+
+## Cache correctness and resource limits
+
+```yaml
+version: 1
+pipeline:
+  maxParallel: 4
+  resourceLimits:
+    memoryUnits: 4
+  steps:
+    validate:
+      uses: command
+      inputs: [assets, zarvan.assets.yaml]
+      outputs: [build/validation.txt]
+      cacheEnv: [BUILD_VARIANT]
+      cacheTools: [dart]
+      resourceCosts: {memoryUnits: 1}
+      with:
+        command: dart
+        args: [tool/validate_assets.dart]
+```
+
+Cache keys include the Dart runtime, host OS, declared inputs, options,
+dependency outputs, named environment values and the output of `--version` for
+each declared trusted tool. Version queries run during execution and time out
+after ten seconds. An unavailable tool disables caching for that step. Declare
+all relevant tools and environment variables for reproducible results. Avoid
+caching commands with external side effects. Existing exclusive `resources`
+locks continue to work alongside capacity limits.
+
+Use `--cache-dir=/trusted/shared/cache` to share a filesystem cache between
+trusted CI workers. Entries are content-addressed, verified on restore and
+published without replacing existing entries. This directory must be protected
+from untrusted writers. Cache hashes provide integrity checks, not publisher
+authentication. Coordinate pruning with active workers. Remove corrupted
+entries through trusted cache maintenance before retrying.
+
+Asset packs reuse unchanged per-pack archives using content fingerprints and
+verify the existing archive before reuse. Set `incremental: false` in the
+`zarvan.assets.pack` step's `with` mapping to disable this optimization.
+
+## Benchmark cold and incremental builds
+
+From `packages/zarvan_tools`, run
+
+```bash
+dart run tool/build_pipeline_benchmark.dart 100
+```
+
+The benchmark prints JSON timings and execution counts for cold, unchanged and
+single-input-change builds. It checks the expected execution counts and uses
+a temporary project. Results depend on the machine and filesystem.
+
+## Trusted build service
+
+Run a service for a host-owned project with a `zarvan.build.yaml`:
+
+```bash
+export ZARVAN_BUILD_TOKEN="$(openssl rand -hex 32)"
+zarvan build-server --project-dir /srv/game --state-dir /srv/zarvan-builds
+```
+
+The token must contain at least 32 characters. Keep it secret and enter it
+in Studio under **Project tools → Build service**. The service listens on
+`127.0.0.1:7422` by default. For remote access, configure an authenticated
+TLS reverse proxy and use its HTTPS origin in Studio. The proxy must forward
+the Authorization header and restrict access to trusted users.
+
+Each run copies the project into a separate state directory and executes its
+configured pipeline. The service accepts no client-supplied commands or
+project paths. It is intended for trusted projects and operators. A build
+can execute arbitrary code with the service account's permissions. Separate
+directories do not provide an operating-system sandbox. Use a dedicated
+account or an isolated build host, protect the state directory and avoid
+putting secrets in logs. Project symlinks are rejected.
+
+The API requires a bearer token. `POST /runs` starts a run,
+`GET /runs` lists history, `GET /runs/{id}/events?offset=0` returns up to
+500 events with a `nextOffset`. `GET /runs/{id}/stream` replays and streams
+JSON Lines events until the run ends. `POST /runs/{id}/cancel` requests
+cancellation. `GET /runs/{id}/artifacts/{index}` downloads a retained file.
+Studio verifies its SHA-256 digest and limits downloads to 256 MiB. Directory
+artifacts are listed in history and cannot be downloaded through this API.
+Only one build runs at a time. The service retains the 20 most recent runs.
+A run is cancelled after 100,000 live events to bound memory use.
+
+Cancellation terminates subprocess trees on Windows with `taskkill` and on
+Unix using a process-table snapshot. Detached processes and processes created
+after the snapshot may survive. If process inspection is unavailable, only
+the direct child can be stopped. Custom handlers must cooperate with cancellation.
+
+## Real game benchmarks
+
+Measure a disposable copy of a project with an installed CLI:
+
+```bash
+python3 tool/benchmark_game_build.py --project path/to/game --target web --offline
+python3 tool/benchmark_game_build.py --project path/to/game --offline --change-file lib/main.dart
+```
+
+The script measures release builds with a fresh project copy, then an unchanged
+build. The optional third run appends a newline to the specified Dart file in
+the copy. It reports wall time and step summaries as JSON. The original
+project is not modified. The Flutter SDK and package cache may be shared
+between runs. Local override paths are resolved relative to the original
+project. The script rejects symlinks.
+
+### Recorded example
+
+On macOS arm64 with Flutter 3.50.2 and Dart 3.14.2, one offline
+`adad_bazi` web release benchmark on a disposable copy took 83.1 s cold,
+52.0 s unchanged and 51.3 s after a Dart source change. Flutter compilation
+accounted for about 65.8 s, 43.8 s and 43.8 s respectively. Asset packing
+fell from 3.0 s to 0.4 s and 0.3 s through its incremental path.
+This was a single run with other tests active, so timings are indicative.

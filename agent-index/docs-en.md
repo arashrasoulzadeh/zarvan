@@ -64,6 +64,7 @@ Use the public entrypoints, implementation, docs and corresponding tests togethe
 - `docs/concepts/splash-screen.md`
 - `docs/concepts/transitions.md`
 - `docs/concepts/turn-based-strategy.md`
+- `docs/concepts/variables.md`
 - `docs/concepts/zarvan-assets.md`
 
 ### `docs/core`
@@ -124,7 +125,6 @@ Use the public entrypoints, implementation, docs and corresponding tests togethe
 ### `docs/proposals`
 
 - `docs/proposals/animation-events-and-ide.md`
-- `docs/proposals/variable-store-prd.md`
 
 ### `docs/reference`
 

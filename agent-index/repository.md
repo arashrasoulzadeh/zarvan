@@ -2,17 +2,18 @@
 
 # Repository, tooling, CI and supporting assets
 
-[Inventory home](README.md) · 120 paths · Exact paths relative to repository root.
+[Inventory home](README.md) · 135 paths · Exact paths relative to repository root.
 
 Use the public entrypoints, implementation, docs and corresponding tests together. Presence here is not a claim that a file is public API or that its tests pass.
 
-## CLI and tooling (32)
+## CLI and tooling (33)
 
 ### `tool`
 
 - `tool/audio_synth.py`
 - `tool/audit_inventory.py`
 - `tool/audit_tests.py`
+- `tool/benchmark_game_build.py`
 - `tool/build_api_docs.py`
 - `tool/build_site.py`
 - `tool/check_coverage.py`
@@ -94,7 +95,7 @@ Use the public entrypoints, implementation, docs and corresponding tests togethe
 
 - `.vscode/settings.json`
 
-## CI and hooks (15)
+## CI and hooks (16)
 
 ### `.githooks`
 
@@ -104,6 +105,7 @@ Use the public entrypoints, implementation, docs and corresponding tests togethe
 
 - `.github/workflows/agent_inventory.yml`
 - `.github/workflows/benchmarks.yml`
+- `.github/workflows/build-pipeline.yml`
 - `.github/workflows/docs.yml`
 - `.github/workflows/full_validation.yml`
 - `.github/workflows/studio_release.yml`
@@ -117,7 +119,7 @@ Use the public entrypoints, implementation, docs and corresponding tests togethe
 - `.github/workflows/zarvan_studio.yml`
 - `.github/workflows/zarvan_tools.yml`
 
-## Website, blog and showcase (17)
+## Website, blog and showcase (25)
 
 ### `blog`
 
@@ -125,19 +127,27 @@ Use the public entrypoints, implementation, docs and corresponding tests togethe
 
 ### `blog/en`
 
+- `blog/en/agent-build-assistance.md`
 - `blog/en/benchmark-results-with-context.md`
+- `blog/en/platform-game-builds.md`
 - `blog/en/reusable-gameplay-building-blocks.md`
 - `blog/en/scoped-variable-store.md`
 - `blog/en/sprite-raster-quality-control.md`
 - `blog/en/studio-variable-rules.md`
+- `blog/en/trusted-build-service.md`
+- `blog/en/unified-build-tracing.md`
 
 ### `blog/fa`
 
+- `blog/fa/agent-build-assistance.md`
 - `blog/fa/benchmark-results-with-context.md`
+- `blog/fa/platform-game-builds.md`
 - `blog/fa/reusable-gameplay-building-blocks.md`
 - `blog/fa/scoped-variable-store.md`
 - `blog/fa/sprite-raster-quality-control.md`
 - `blog/fa/studio-variable-rules.md`
+- `blog/fa/trusted-build-service.md`
+- `blog/fa/unified-build-tracing.md`
 
 ### `landing`
 
@@ -175,7 +185,7 @@ Use the public entrypoints, implementation, docs and corresponding tests togethe
 - `agent-index/zarvan_studio.md`
 - `agent-index/zarvan_tools.md`
 
-## Other tracked files (9)
+## Other tracked files (14)
 
 ### `assets/art`
 
@@ -194,3 +204,14 @@ Use the public entrypoints, implementation, docs and corresponding tests togethe
 - `generated_images/exec-02444f47-148a-4c44-9c20-11cfa5af6df6.png`
 - `generated_images/exec-5e2b00c7-aa3c-4ce9-85d7-a6d67d98a9a6.png`
 - `generated_images/exec-d3a06ee8-c9dd-4a31-82d3-27605f3d5918.png`
+
+### `prd`
+
+- `prd/README.md`
+- `prd/studio.md`
+- `prd/variable-store-prd.md`
+
+### `prd/fa`
+
+- `prd/fa/studio.md`
+- `prd/fa/variable-store-prd.md`

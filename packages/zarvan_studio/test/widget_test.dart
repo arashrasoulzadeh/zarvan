@@ -5,6 +5,7 @@ import 'package:zarvan_studio/src/project/studio_project.dart';
 import 'package:zarvan_studio/src/project/create_project.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+
 import 'test_support/studio_ui_test_builder.dart';
 
 void main() {
@@ -26,6 +27,7 @@ void main() {
     );
     await tester.tap(find.byKey(const Key('open-project')));
     await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
 
     expect(find.byKey(const Key('open-error')), findsOneWidget);
     expect(find.textContaining('does not exist'), findsOneWidget);
@@ -45,6 +47,7 @@ void main() {
     await tester.enterText(find.byKey(const Key('project-path')), root.path);
     await tester.tap(find.byKey(const Key('open-project')));
     await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
 
     expect(opened, isNotNull);
     expect(find.byKey(const Key('open-error')), findsNothing);
@@ -67,12 +70,10 @@ void main() {
                 requestedTemplate = template;
                 final project = Directory('$outputDirectory/$name')
                   ..createSync();
-                File(
-                  '${project.path}/pubspec.yaml',
-                ).writeAsStringSync('name: $name\n');
-                Directory(
-                  '${project.path}/assets/levels',
-                ).createSync(recursive: true);
+                File('${project.path}/pubspec.yaml')
+                    .writeAsStringSync('name: $name\n');
+                Directory('${project.path}/assets/levels')
+                    .createSync(recursive: true);
                 return const CreateProjectResult(0, 'created');
               },
         ),

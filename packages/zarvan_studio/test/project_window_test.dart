@@ -133,8 +133,12 @@ void main() {
         ),
       );
 
-      await tester.tap(find.byKey(const Key('code-analyze')));
-      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('code-more-actions')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.tap(find.byKey(const Key('code-menu-analyze')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
       expect(find.byKey(const Key('analysis-panel')), findsOneWidget);
       expect(find.textContaining("Undefined name 'x'"), findsOneWidget);
       expect(

@@ -26,6 +26,13 @@ shards, then read the current source, public exports, manifests and tests.
 - Keep ignored local sample games (`test_game/`, `examples/`) out of commits.
 - Preserve self-referencing Git dependencies in manifests and use local `pubspec_overrides.yaml` for monorepo work. Check actual refs, not historical prose.
 - Import public package libraries; `lib/src/` is implementation detail for consumers.
+- Build games through `zarvan build <platform> --json` or the `game.build`
+  operation. Use `release.build` or `zarvan build-release --json` for signed
+  releases. Inspect `--plan` or `--preflight` when appropriate.
+  Do not invoke Flutter build, dependency resolution or install directly.
+  Define custom Flutter steps with `uses: zarvan.flutter` in the project
+  pipeline so their output, failures and timings share the build run ID.
+  Read the pipeline events or `zarvan build --history --json` to diagnose runs.
 - Register serializable components, provide JSON conversion and schema definitions where appropriate, and test registration and behavior.
 - Preserve deterministic simulation: fixed timestep, seeded randomness, explicit system ordering. Do not introduce wall-clock reads into simulation rules.
 - Follow the public API documentation and testing requirements in CLAUDE.md. Preserve unrelated changes and do not work through TODO.md unless asked.

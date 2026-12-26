@@ -4,7 +4,7 @@ description: Entry points, permission boundaries and verified control loops for 
 ---
 
 <div class="zv-hero-panel" markdown>
-<p class="zv-kicker">AGENT-NATIVE INFRASTRUCTURE · 120 OPERATIONS · 18 GROUPS</p>
+<p class="zv-kicker">AGENT-NATIVE INFRASTRUCTURE · 123 OPERATIONS · 19 GROUPS</p>
 
 # Agent hub
 
@@ -44,6 +44,22 @@ zarvan engine operation level.list --json
 ```
 
 See [operations](reference/operations.md), [components](reference/components.md), [events](reference/events.md), and [transports](reference/transports.md). Published discovery resources: [llms.txt](https://meetarash.ir/zarvan/llms.txt) (index) and [llms-full.txt](https://meetarash.ir/zarvan/llms-full.txt) (complete technical Markdown). See [API reference](api-reference.md) for public Dart libraries.
+
+## Build games through the engine
+
+Use `game.build` through the live operation registry for game compilation.
+Preview the operation, then set `apply: true` to execute. For signed store
+outputs use `release.build`. These operations delegate to the ZARVAN CLI and
+return pipeline events, the run ID and the exit code. The returned event list
+is bounded. Full events are persisted in `.zarvan/build/runs.jsonl`.
+
+For CLI access use `zarvan build web --release --json` or
+`zarvan build-release --android --json`. Inspect `--plan` or `--preflight`
+on a platform build before execution when needed. Use
+`zarvan build --history --json` to inspect prior runs. Do not run Flutter
+build, pub get or install directly. Custom project steps should use
+`zarvan.flutter` to capture their output in the same run. See the
+[build pipeline](tools/build.md).
 
 ## Retrieve only the context you need
 

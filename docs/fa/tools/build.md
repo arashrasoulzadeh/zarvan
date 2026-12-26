@@ -30,6 +30,19 @@ dependencies:
 import 'package:zarvan_tools/build.dart';
 ```
 
+## ساخت بازی از CLI
+
+```bash
+zarvan build web --project-dir ../my_game --release
+zarvan build android --project-dir ../my_game --release
+```
+
+دستور وابستگی‌های Flutter را دریافت می‌کند، خط لولهٔ اختیاری پروژه را اجرا
+می‌کند و سپس هدف را می‌سازد. Android خروجی App Bundle می‌دهد. برای ساخت بدون
+هدف صریح، `gameBuild.defaultTarget` را در YAML خط لوله تنظیم کنید. بخش
+`pipeline.steps` نیز باید وجود داشته باشد و می‌تواند یک نگاشت خالی باشد.
+هدف‌ها و گزینه‌ها در [مرجع CLI](../reference/cli.md#build) آمده‌اند.
+
 ## شروع سریع: اجرای یک خط‌لوله در Dart
 
 ```dart
@@ -119,7 +132,66 @@ pipeline:
 | `steps.<id>.with` | گام | نگاشت دلخواه YAML که از طریق `context.step.options` به گرداننده تحویل داده می‌شود. |
 
 !!! note "گرداننده‌های اختصاصی میزبان"
-    خود `zarvan_tools` گردانندهٔ `CommandStepHandler` (`uses: command`) را بدون وابستگی به Flutter یا `zarvan_core` ارائه می‌دهد. میزبان CLI در `zarvan build` گام‌های `zarvan.assets.validate`، `zarvan.assets.pack` و `zarvan.assets.remote-manifest` را در کنار `command` ثبت می‌کند؛ `zarvan build-release` نیز مراحل `release.preflight`، `release.assets` و بیلدهای پلتفرمی را از طریق همین `PipelineRunner` هدایت می‌نماید.
+    خود `zarvan_tools` گردانندهٔ `CommandStepHandler` (`uses: command`) را بدون وابستگی به Flutter یا `zarvan_core` ارائه می‌دهد. میزبان CLI در `zarvan build` گام‌های `zarvan.flutter`، `zarvan.assets.validate`، `zarvan.assets.pack` و `zarvan.assets.remote-manifest` را در کنار `command` ثبت می‌کند؛ `zarvan build-release` نیز مراحل `release.preflight`، `release.assets` و بیلدهای پلتفرمی را از طریق همین `PipelineRunner` هدایت می‌نماید.
+
+## گام‌های Flutter و ثبت ساخت
+
+دستور `zarvan build <platform> --json` دریافت وابستگی‌ها، خط لولهٔ پروژه
+و کامپایل را با یک شناسهٔ اجرا انجام می‌دهد. دستور `build-install` نصب را
+نیز ثبت می‌کند و `build-release --json` آماده‌سازی انتشار و ساخت پلتفرم را
+ثبت می‌کند. خروجی استاندارد و خطای Flutter به رویدادهای `stepLog` تبدیل
+می‌شوند. رویدادها شناسهٔ اجرا، شناسهٔ گام و شمارهٔ ترتیب دارند و در
+`.zarvan/build/runs.jsonl` ذخیره می‌شوند. برای تاریخچه از
+`zarvan build --history --json` استفاده کنید.
+
+برای دریافت وابستگی‌ها از کش محلی می‌توانید
+`zarvan build web --release --offline` را اجرا کنید. نبود بسته در کش باعث
+شکست گام دریافت وابستگی می‌شود.
+
+برای گام سفارشی از گردانندهٔ زیر استفاده کنید.
+
+```yaml
+version: 1
+pipeline:
+  steps:
+    compile_web:
+      uses: zarvan.flutter
+      with:
+        args: [build, web, --release, --no-pub]
+```
+
+این نمونه هنگام اجرای `zarvan build` بدون پلتفرم کامپایل می‌کند. در
+`zarvan build web` کامپایل خودکار افزوده می‌شود. گرداننده از `pub get`،
+`build` و `install` پشتیبانی می‌کند. گام ساخت سفارشی به `--no-pub` نیاز دارد.
+در صورت نیاز به دریافت وابستگی‌ها، گام `pub get` را پیش‌نیاز قرار دهید.
+اجرای مستقیم Flutter در گام
+`command` رد می‌شود. عامل‌ها باید از دستورهای موتور یا عملیات
+`game.build` و `release.build` استفاده کنند. دستورهای پوسته و فرایندهای
+بیرونی مورد اعتماد خارج از این محدودیت هستند. از چاپ اسرار در خروجی بپرهیزید.
+
+## خروجی کنسول
+
+حالت پیش‌فرض `--console=auto` در ترمینال تعاملی نوار پیشرفت و نتیجهٔ رنگی
+گام‌ها را نشان می‌دهد. در پایپ، CI و ترمینال ساده هر رویداد در یک خط با
+فیلدهای `event`، `run`، `seq`، `time`، `step`، `progress` و
+`message` چاپ می‌شود. رشته‌ها با قالب JSON نقل‌قول می‌شوند. خطاها و خروجی
+خطای فرایند به stderr می‌روند. نویسه‌های کنترلی از پیام‌های خوانای فرایند
+حذف می‌شوند.
+
+```bash
+zarvan build web --release --console=plain
+zarvan build web --release --ascii --no-color
+zarvan build web --release --json > build-events.jsonl
+```
+
+`--console=plain` خروجی خطی را اجباری می‌کند. `--console=pretty` در صورت
+وجود ترمینال مناسب، نمایش تعاملی را در CI نیز فعال می‌کند. در پایپ و
+`TERM=dumb` همچنان خروجی خطی است. `--no-color` و `NO_COLOR` رنگ را
+غیرفعال می‌کنند و `--ascii` نمادهای ASCII را انتخاب می‌کند. این گزینه‌ها
+برای `build-flutter`، `build-install` و `build-release` نیز کار می‌کنند.
+برای رویدادهای نسخه‌دار از `--json` و برای خلاصهٔ واحد از
+`--json-summary` استفاده کنید. JSON پیام اصلی فرایند را حفظ می‌کند.
+
 
 ## توسعه با `PipelineStepHandler` سفارشی
 
@@ -200,3 +272,133 @@ class PrintSummaryHandler implements PipelineStepHandler {
 - [`zarvan_tools`](../packages/zarvan_tools.md) و [مرجع CLI (`build`)](../reference/cli.md#build) — اجرای `zarvan build --json` و `zarvan build-release`
 - [`zarvan_core/assets.dart`](../core/assets.md) و [بسته‌های دارایی زروان](../concepts/zarvan-assets.md) — پیکربندی گام‌های `zarvan.assets.*`
 - [README بسته](../../../packages/zarvan_tools/README.md) و [کارهای باقی‌ماندهٔ خط‌لولهٔ بیلد](../../../TODO.md#build-pipeline-and-remote-execution)
+
+## ابزارهای کمکی ساخت برای عامل‌ها
+
+```bash
+zarvan build web --plan --json
+zarvan build web --preflight --json
+zarvan build --plan --json --target package
+zarvan build --diagnose=RUN_ID --json
+zarvan build --compare=RUN_A --against=RUN_B --json
+zarvan build --resume=FAILED_RUN_ID --json
+```
+
+برنامه‌ریزی و بررسی اولیه یک شیء JSON نسخه‌بندی‌شده برمی‌گردانند و گام‌های
+ساخت را اجرا نمی‌کنند. برنامه ورودی‌ها را هش می‌کند و در صورت امکان
+مانیفست کش را بررسی می‌کند. بررسی گام‌های وابسته و نسخهٔ ابزارها به زمان
+اجرا موکول می‌شود. تخمین مسیر بحرانی از زمان‌های تاریخی استفاده می‌کند و
+ممکن است موجود نباشد. بررسی اولیه وجود ابزار، pubspec و سازگاری میزبان را
+می‌سنجد. نسخهٔ SDK و امضا نیازمند بررسی جداگانه هستند.
+
+رویداد شکست شامل کد پایدار، امکان تلاش دوباره و اقدامات پیشنهادی در
+`diagnostic` است. در صورت وجود تاریخچه، `estimatedRemainingMs` زمان
+تقریبی باقی‌مانده را نشان می‌دهد. زمان کامپایل Flutter در این تخمین نیست.
+گزارش مقایسه زمان، وضعیت کش و تغییر هش خروجی‌ها را نشان می‌دهد.
+
+ازسرگیری، خط لولهٔ فعلی را با کش اجرا می‌کند. گام‌های موفق قبلی باید از
+کش تأییدشده بازیابی شوند وگرنه با `RESUME_CACHE_UNAVAILABLE` شکست می‌خورند.
+برای گام‌های قابل استفادهٔ مجدد، ورودی و خروجی تعریف کنید. گام‌های ناتمام
+به‌صورت عادی اجرا می‌شوند. ازسرگیری اثرهای خارجی را بازیابی نمی‌کند و ممکن
+است پیش از کشف یک ورودی کش گمشده، گام مستقل دیگری شروع شده باشد.
+
+## صحت کش و محدودیت منابع
+
+```yaml
+version: 1
+pipeline:
+  maxParallel: 4
+  resourceLimits:
+    memoryUnits: 4
+  steps:
+    validate:
+      uses: command
+      inputs: [assets, zarvan.assets.yaml]
+      outputs: [build/validation.txt]
+      cacheEnv: [BUILD_VARIANT]
+      cacheTools: [dart]
+      resourceCosts: {memoryUnits: 1}
+      with:
+        command: dart
+        args: [tool/validate_assets.dart]
+```
+
+کلید کش شامل نسخهٔ Dart و سیستم‌عامل، ورودی‌ها، گزینه‌ها، خروجی وابستگی‌ها،
+متغیرهای محیطی و خروجی `--version` ابزارهای مورد اعتماد است. پرس‌وجوی
+نسخه هنگام اجرا انجام می‌شود و ده ثانیه مهلت دارد. نبود ابزار کش را برای
+آن گام غیرفعال می‌کند. ابزارها و متغیرهای مؤثر را صریحاً تعیین کنید.
+قفل‌های انحصاری `resources` همراه محدودیت ظرفیت کار می‌کنند.
+
+با `--cache-dir=/trusted/shared/cache` می‌توان کش فایل‌سیستمی را میان
+عامل‌های CI مورد اعتماد به اشتراک گذاشت. هنگام بازیابی، صحت فایل‌ها بررسی
+می‌شود. دسترسی نوشتن را به عامل‌های مورد اعتماد محدود کنید. پاک‌سازی را
+با اجراهای فعال هماهنگ کنید.
+
+بسته‌بندی دارایی‌ها با اثر انگشت محتوایی هر بسته، آرشیوهای بدون تغییر را
+پس از بررسی صحت استفاده می‌کند. برای غیرفعال کردن، `incremental: false`
+را در گزینه‌های `zarvan.assets.pack` قرار دهید.
+
+## بنچمارک ساخت
+
+در `packages/zarvan_tools` اجرا کنید
+
+```bash
+dart run tool/build_pipeline_benchmark.dart 100
+```
+
+بنچمارک زمان و تعداد اجراهای ساخت سرد، بدون تغییر و با تغییر یک ورودی را
+به‌صورت JSON چاپ می‌کند. نتیجه به دستگاه و فایل‌سیستم وابسته است.
+
+## سرویس ساخت مورد اعتماد
+
+برای پروژه‌ای دارای `zarvan.build.yaml` سرویس را اجرا کنید.
+
+```bash
+export ZARVAN_BUILD_TOKEN="$(openssl rand -hex 32)"
+zarvan build-server --project-dir /srv/game --state-dir /srv/zarvan-builds
+```
+
+توکن باید دست‌کم ۳۲ نویسه داشته باشد. آن را محرمانه نگه دارید و در Studio
+از **ابزارهای پروژه → سرویس ساخت** وارد کنید. سرویس به‌طور پیش‌فرض روی
+`127.0.0.1:7422` گوش می‌دهد. برای دسترسی راه دور از پراکسی معکوس TLS
+با کنترل دسترسی استفاده کنید و نشانی HTTPS آن را در Studio وارد کنید.
+پراکسی باید سربرگ Authorization را منتقل کند.
+
+هر اجرا در یک کپی جداگانه از پروژه انجام می‌شود. کلاینت نمی‌تواند فرمان یا
+مسیر پروژه را تعیین کند. ساخت می‌تواند با مجوز حساب سرویس کد دلخواه اجرا کند.
+از حساب یا میزبان اختصاصی استفاده کنید و از ثبت اسرار در گزارش‌ها بپرهیزید.
+پیوندهای نمادین پروژه پذیرفته نمی‌شوند.
+
+API به توکن نیاز دارد. `POST /runs` ساخت را آغاز می‌کند،
+`GET /runs` تاریخچه را می‌دهد و `GET /runs/{id}/events?offset=0`
+تا ۵۰۰ رویداد و مقدار `nextOffset` را برمی‌گرداند.
+`GET /runs/{id}/stream` رویدادهای JSON Lines را تا پایان اجرا جاری می‌کند.
+`POST /runs/{id}/cancel` لغو را درخواست می‌کند و
+`GET /runs/{id}/artifacts/{index}` فایل نگهداری‌شده را دریافت می‌کند.
+Studio هش SHA-256 را بررسی می‌کند و دریافت را به ۲۵۶ مِبی‌بایت محدود می‌کند.
+دریافت دایرکتوری پشتیبانی نمی‌شود. سرویس یک ساخت هم‌زمان و ۲۰ اجرای اخیر
+را نگه می‌دارد.
+
+لغو در ویندوز از `taskkill` و در یونیکس از فهرست فرایندها استفاده می‌کند.
+فرایندهای جداشده یا تازه ایجادشده ممکن است باقی بمانند. اگر بررسی فرایندها
+ممکن نباشد، تنها فرایند مستقیم متوقف می‌شود.
+
+## بنچمارک بازی واقعی
+
+```bash
+python3 tool/benchmark_game_build.py --project path/to/game --target web --offline
+python3 tool/benchmark_game_build.py --project path/to/game --offline --change-file lib/main.dart
+```
+
+اسکریپت زمان ساخت انتشار در یک کپی موقت و سپس ساخت بدون تغییر را گزارش می‌کند.
+اجرای اختیاری سوم یک خط خالی به فایل Dart در کپی اضافه می‌کند. خروجی JSON
+شامل زمان و خلاصهٔ گام‌هاست. پروژهٔ اصلی تغییر نمی‌کند و کش SDK ممکن است
+میان اجراها مشترک باشد.
+
+### نمونهٔ ثبت‌شده
+
+در macOS arm64 با Flutter 3.50.2 و Dart 3.14.2، یک بنچمارک آفلاین
+ساخت انتشار وب adad_bazi در کپی موقت، برای ساخت سرد ۸۳٫۱ ثانیه،
+بدون تغییر ۵۲٫۰ ثانیه و پس از تغییر Dart حدود ۵۱٫۳ ثانیه طول کشید.
+زمان کامپایل Flutter به‌ترتیب ۶۵٫۸، ۴۳٫۸ و ۴۳٫۸ ثانیه بود.
+آزمون‌های دیگری نیز هم‌زمان اجرا می‌شدند و این نتیجه فقط یک نمونه است.

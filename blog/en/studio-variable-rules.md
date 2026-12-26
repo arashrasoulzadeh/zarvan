@@ -1,11 +1,15 @@
 ---
 title: "Variable rules in Studio"
+description: "Author and inspect scoped gameplay rules in Studio."
 date: "2026-12-26"
-description: "Variable rules in Studio"
 ---
 
 # Variable rules in Studio
 
-Studio now lets creators define scoped variables, configure rules and inspect live changes during playtest. Game values carry across scenes and save slots, while scene and entity values follow world snapshots. Named trigger-zone signals and registered hooks use the same validated write path as Dart code.
+Studio lets creators define variables, configure rules and hooks, and inspect
+live changes during playtest. Game values carry across scenes and saves, while
+scene and entity values follow world snapshots.
 
-See the [Studio guide](../../docs/studio/user-guide.md) and [variable store PRD](../../docs/proposals/variable-store-prd.md) for the workflow.
+Follow the [complete variable walkthrough](https://meetarash.ir/zarvan/blog/scoped-variable-store/)
+for a coin pickup and door example. The [Studio guide](https://meetarash.ir/zarvan/studio/user-guide/)
+covers the editor controls.

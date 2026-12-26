@@ -34,6 +34,69 @@ void main() {
     expect(jsonOutline(source, limit: 1), hasLength(1));
   });
 
+  testWidgets('Go to JSON Pointer selects the addressed value', (tester) async {
+    const source = '{"items": [10, 20]}';
+    final path = '${root.path}/assets/data.json';
+    File(path).writeAsStringSync(source);
+    await tester.pumpWidget(
+      MaterialApp(
+        builder: studioUiTestBuilder,
+        home: CodeEditorScreen(filePath: path, useLanguageServer: false),
+      ),
+    );
+    await tester.tap(find.byKey(const Key('code-more-actions')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Go to JSON Pointer'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField), '/items/1');
+    await tester.tap(find.text('Go'));
+    await tester.pumpAndSettle();
+    final editor = tester.widget<EditableText>(find.byType(EditableText));
+    expect(editor.controller.selection.baseOffset, source.indexOf('20'));
+  });
+
+  test('JSON breadcrumb labels decode escapes and retain parent pointers', () {
+    final crumbs = jsonPointerCrumbs('/a~1b/0/~0key/');
+    expect(crumbs.map((crumb) => crumb.label), ['', 'a/b', '0', '~key', '']);
+    expect(crumbs.map((crumb) => crumb.pointer), [
+      '',
+      '/a~1b',
+      '/a~1b/0',
+      '/a~1b/0/~0key',
+      '/a~1b/0/~0key/',
+    ]);
+    expect(jsonPointerCrumbs('/bad~2'), isEmpty);
+  });
+
+  test('JSON pointers navigate to value starts and reject invalid paths', () {
+    const source = '{"a/b": [{"~key": 42}, null], "": true}';
+    expect(jsonOffsetForPointer(source, ''), 0);
+    expect(jsonOffsetForPointer(source, '/a~1b/0/~0key'), source.indexOf('42'));
+    expect(jsonOffsetForPointer(source, '/a~1b/1'), source.indexOf('null'));
+    expect(jsonOffsetForPointer(source, '/'), source.indexOf('true'));
+    expect(jsonOffsetForPointer(source, '/a~1b/01'), isNull);
+    expect(jsonOffsetForPointer(source, '/a~2b'), isNull);
+    expect(jsonOffsetForPointer(source, '#/a'), isNull);
+    expect(jsonOffsetForPointer('{', ''), isNull);
+  });
+
+  test('JSON pointers identify nested values and escape property names', () {
+    const source = '{"a/b": [{"~key": 42}, null]}';
+    expect(jsonPointerAtOffset(source, source.indexOf('42')), '/a~1b/0/~0key');
+    expect(
+      jsonPointerAtOffset(source, source.indexOf('42') + 2),
+      '/a~1b/0/~0key',
+    );
+    expect(
+      jsonPointerAtOffset(source, source.indexOf('~key')),
+      '/a~1b/0/~0key',
+    );
+    expect(jsonPointerAtOffset(source, source.indexOf('null')), '/a~1b/1');
+    expect(jsonPointerAtOffset(source, 0), '');
+    expect(jsonPointerAtOffset(source, source.length), '');
+    expect(jsonPointerAtOffset('{', 0), isNull);
+  });
+
   test('JSON validation reports UTF-16 locations and accepts scalar roots', () {
     expect(validateJson('null'), isNull);
     expect(validateJson('{"ok": true}'), isNull);

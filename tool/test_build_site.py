@@ -15,6 +15,17 @@ import build_site
 
 
 class BuildSiteTests(unittest.TestCase):
+    def test_docs_workflow_keeps_production_builds_running(self):
+        workflow = yaml.safe_load(
+            (build_site.REPO_ROOT / ".github/workflows/docs.yml").read_text(encoding="utf-8")
+        )
+        concurrency = workflow["concurrency"]
+        self.assertIn("github.event_name == 'pull_request'", concurrency["cancel-in-progress"])
+        self.assertNotIn("'pages'", concurrency["cancel-in-progress"])
+        self.assertIn("github.ref == 'refs/heads/main'", concurrency["group"])
+        self.assertIn("'pages'", concurrency["group"])
+        self.assertIn("github.ref == 'refs/heads/main'", workflow["jobs"]["deploy"]["if"])
+
     def test_strict_build_enforces_bilingual_parity_and_ai_outputs(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

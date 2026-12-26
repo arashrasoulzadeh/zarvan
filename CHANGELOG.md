@@ -8,6 +8,14 @@
   in preflight and classify package authentication and disk-space failures.
 - Add a disposable real-game build benchmark and cross-platform pipeline CI.
 
+- Show clickable JSON Pointer breadcrumbs in the Studio editor status bar.
+
+- Add **Go to JSON Pointer** in Studio to navigate directly to a JSON value,
+  with feedback for invalid or missing paths.
+
+- Add Studio's **Copy JSON Pointer** action for nested JSON properties and
+  array elements, including RFC 6901 escaping.
+
 - Validate JSON syntax while editing in Studio, with inline errors and
   navigable problem locations.
 

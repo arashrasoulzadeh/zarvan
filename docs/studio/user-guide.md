@@ -64,6 +64,12 @@ find to highlight matching text. The outline shows up to 2,000 properties. Studi
 Click the problem count in the status bar to see the error and jump to its
 location. Syntax checks do not validate game-specific schemas. You can save
 an incomplete document when needed.
+Place the cursor on a property or value and choose **Copy JSON Pointer** from
+the editor menu to copy its RFC 6901 path. Array indices start at zero. The root
+pointer is an empty string. The document must contain valid JSON. Use
+**Go to JSON Pointer** to jump to a value by its path. Leave the field empty to
+jump to the root. The status bar shows the current JSON path as clickable
+breadcrumbs. Select any ancestor to jump to that value.
 Use **Format document** in the editor menu or
 `Shift+Alt+F` to validate and indent JSON. Invalid JSON remains unchanged and
 the editor displays the parse error. Save with `Cmd/Ctrl+S`.

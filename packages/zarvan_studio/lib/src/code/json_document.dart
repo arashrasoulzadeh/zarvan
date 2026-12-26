@@ -125,3 +125,120 @@ JsonSyntaxIssue? validateJson(String source) {
     return JsonSyntaxIssue(error.message, offset, line, column);
   }
 }
+
+class _PointerFrame {
+  _PointerFrame(this.pointer, this.isObject);
+  final String pointer;
+  final bool isObject;
+  String? key;
+  int index = 0;
+}
+
+typedef _PointerToken = ({JsonToken token, String pointer, bool valueStart});
+
+Iterable<_PointerToken> _pointerTokens(String source) sync* {
+  final stack = <_PointerFrame>[];
+  var current = '';
+  String escape(String value) =>
+      value.replaceAll('~', '~0').replaceAll('/', '~1');
+  String consumeValue() {
+    if (stack.isEmpty) return '';
+    final parent = stack.last;
+    if (parent.isObject) {
+      final key = parent.key!;
+      parent.key = null;
+      return '${parent.pointer}/${escape(key)}';
+    }
+    return '${parent.pointer}/${parent.index++}';
+  }
+
+  for (final token in scanJsonTokens(source)) {
+    final text = source.substring(token.start, token.end);
+    var valueStart = false;
+    if (token.kind == JsonTokenKind.plain) {
+      // Whitespace inherits the preceding pointer.
+    } else if (token.kind == JsonTokenKind.key) {
+      final parent = stack.last;
+      parent.key = jsonDecode(text) as String;
+      current = '${parent.pointer}/${escape(parent.key!)}';
+    } else if (text == '{' || text == '[') {
+      current = consumeValue();
+      valueStart = true;
+      stack.add(_PointerFrame(current, text == '{'));
+    } else if (text == '}' || text == ']') {
+      current = stack.removeLast().pointer;
+    } else if (text == ',') {
+      current = stack.last.pointer;
+    } else if (text == ':') {
+      // The key's pointer also identifies its value.
+    } else {
+      current = consumeValue();
+      valueStart = true;
+    }
+    yield (token: token, pointer: current, valueStart: valueStart);
+  }
+}
+
+/// Returns the RFC 6901 pointer at a UTF-16 cursor offset.
+/// The root pointer is an empty string. Invalid JSON returns null.
+String? jsonPointerAtOffset(String source, int offset) {
+  if (validateJson(source) != null) return null;
+  final cursor = offset.clamp(0, source.length);
+  var current = '';
+  for (final location in _pointerTokens(source)) {
+    final token = location.token;
+    current = location.pointer;
+    if (cursor < token.end ||
+        (cursor == token.end &&
+            (token.kind == JsonTokenKind.key ||
+                token.kind == JsonTokenKind.string ||
+                token.kind == JsonTokenKind.number ||
+                token.kind == JsonTokenKind.literal))) {
+      return current;
+    }
+  }
+  return current;
+}
+
+/// Finds the start of the value addressed by an RFC 6901 pointer.
+/// Returns null for invalid JSON, malformed pointers, and missing values.
+int? jsonOffsetForPointer(String source, String pointer) {
+  if (pointer.isNotEmpty &&
+      (!pointer.startsWith('/') || RegExp(r'~(?![01])').hasMatch(pointer))) {
+    return null;
+  }
+  if (validateJson(source) != null) return null;
+  for (final location in _pointerTokens(source)) {
+    if (location.valueStart && location.pointer == pointer) {
+      return location.token.start;
+    }
+  }
+  return null;
+}
+
+/// One ancestor of a JSON Pointer, with its decoded property or index label.
+class JsonPointerCrumb {
+  const JsonPointerCrumb(this.label, this.pointer);
+  final String label;
+  final String pointer;
+}
+
+/// Returns root-to-leaf ancestors of a valid RFC 6901 pointer.
+List<JsonPointerCrumb> jsonPointerCrumbs(String pointer) {
+  if (pointer.isEmpty) return const [JsonPointerCrumb('', '')];
+  if (!pointer.startsWith('/') || RegExp(r'~(?![01])').hasMatch(pointer)) {
+    return const [];
+  }
+  final crumbs = <JsonPointerCrumb>[const JsonPointerCrumb('', '')];
+  var path = '';
+  for (final segment in pointer.substring(1).split('/')) {
+    path = '$path/$segment';
+    crumbs.add(
+      JsonPointerCrumb(
+        segment.replaceAll('~1', '/').replaceAll('~0', '~'),
+        path,
+      ),
+    );
+  }
+  return crumbs;
+}

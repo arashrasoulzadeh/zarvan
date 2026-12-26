@@ -23,11 +23,12 @@ Future<void> main() async {
 }
 
 class MyGame extends Game {
-  MyGame(this._config, this.options);
+  MyGame(this._config, this.options, {this.enableAudio = true});
 
   final GameConfig _config;
   final PlayerOptionsManager options;
-  final AudioManager audio = AudioManager();
+  final bool enableAudio;
+  late final AudioManager? audio = enableAudio ? AudioManager() : null;
 
   late final InputController _input = InputController(
     bindings: {
@@ -252,7 +253,7 @@ class GameSettingsMenu extends SettingsMenuScene {
   @override
   void onValueChanged(String key, dynamic value) {
     if (key == 'masterVolume') {
-      game.audio.setMusicVolume(game.options.options.masterVolume);
+      game.audio?.setMusicVolume(game.options.options.masterVolume);
     }
   }
 }

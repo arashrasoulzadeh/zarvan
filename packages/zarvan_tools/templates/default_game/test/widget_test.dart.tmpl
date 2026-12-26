@@ -8,12 +8,18 @@ import 'package:{{PROJECT_NAME}}/main.dart';
 void main() {
   testWidgets('game boots and renders', (tester) async {
     final options = PlayerOptionsManager(InMemoryPlayerOptionsStorage());
-    final game = MyGame(const GameConfig(worldWidth: 800, worldHeight: 600), options);
+    final game = MyGame(const GameConfig(worldWidth: 800, worldHeight: 600), options, enableAudio: false);
     await tester.pumpWidget(MaterialApp(home: GameRunner(game: game)));
 
     await tester.pump();
     await tester.pump();
 
     expect(find.byType(EngineView), findsOneWidget);
+    // Dispose the game loop and drain pending font relayout callbacks.
+    await tester.pumpWidget(const SizedBox());
+    // System font notifications arrive on the real event loop.
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
+    await tester.pump();
+    await tester.pump();
   });
 }

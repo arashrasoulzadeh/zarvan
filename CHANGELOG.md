@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Show clickable JSON Pointer breadcrumbs in the Studio editor status bar.
+
 - Add **Go to JSON Pointer** in Studio to navigate directly to a JSON value,
   with feedback for invalid or missing paths.
 

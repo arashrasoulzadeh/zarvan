@@ -55,6 +55,19 @@ void main() {
     expect(editor.controller.selection.baseOffset, source.indexOf('20'));
   });
 
+  test('JSON breadcrumb labels decode escapes and retain parent pointers', () {
+    final crumbs = jsonPointerCrumbs('/a~1b/0/~0key/');
+    expect(crumbs.map((crumb) => crumb.label), ['', 'a/b', '0', '~key', '']);
+    expect(crumbs.map((crumb) => crumb.pointer), [
+      '',
+      '/a~1b',
+      '/a~1b/0',
+      '/a~1b/0/~0key',
+      '/a~1b/0/~0key/',
+    ]);
+    expect(jsonPointerCrumbs('/bad~2'), isEmpty);
+  });
+
   test('JSON pointers navigate to value starts and reject invalid paths', () {
     const source = '{"a/b": [{"~key": 42}, null], "": true}';
     expect(jsonOffsetForPointer(source, ''), 0);

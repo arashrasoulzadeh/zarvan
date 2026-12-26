@@ -214,6 +214,9 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
   bool _outlineSidebarVisible = false;
   Timer? _jsonOutlineTimer;
   Timer? _jsonValidationTimer;
+  Timer? _jsonPointerTimer;
+  String? _jsonPointer;
+  int _jsonCursor = -2;
   bool _dockVisible = true;
   double _dockHeight = 210;
   _CodeDockPanel? _activeDockPanel;
@@ -282,7 +285,10 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
         ? JsonHighlightController(text: _saved)
         : TextEditingController(text: _saved);
     if (_isDart) _refreshFlow();
-    if (_isJson) _scheduleJsonValidation(immediate: true);
+    if (_isJson) {
+      _scheduleJsonValidation(immediate: true);
+      _scheduleJsonPointer();
+    }
     _text.addListener(_onTextChanged);
     _editorScroll.addListener(_syncGutterScroll);
     if (widget.initialLine > 0 || widget.initialCharacter > 0) {
@@ -507,7 +513,13 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
   }
 
   void _onTextChanged() {
-    if (_isJson && _text.text != _previousText) _scheduleJsonValidation();
+    if (_isJson) {
+      if (_text.text != _previousText) _scheduleJsonValidation();
+      if (_text.text != _previousText ||
+          _text.selection.baseOffset != _jsonCursor) {
+        _scheduleJsonPointer();
+      }
+    }
     if (_isJson && _outlineSidebarVisible && _text.text != _previousText) {
       _jsonOutlineTimer?.cancel();
       _jsonOutlineTimer = Timer(const Duration(milliseconds: 250), () {
@@ -942,6 +954,7 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
     _recoveryTimer?.cancel();
     _jsonOutlineTimer?.cancel();
     _jsonValidationTimer?.cancel();
+    _jsonPointerTimer?.cancel();
     _flowTimer?.cancel();
     if (widget.shouldSaveRecoveryOnDispose?.call() ?? true) {
       if (_dirty) _recovery?.write(_text.text);
@@ -1378,6 +1391,73 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
       _activeDockPanel = _CodeDockPanel.references;
       _dockVisible = true;
     });
+  }
+
+  void _scheduleJsonPointer() {
+    _jsonCursor = _text.selection.baseOffset;
+    _jsonPointerTimer?.cancel();
+    _jsonPointerTimer = Timer(const Duration(milliseconds: 200), () {
+      if (!mounted) return;
+      final pointer = jsonPointerAtOffset(_text.text, _jsonCursor);
+      if (pointer != _jsonPointer) setState(() => _jsonPointer = pointer);
+    });
+  }
+
+  void _navigateJsonPointer(String pointer) {
+    final offset = jsonOffsetForPointer(_text.text, pointer);
+    if (offset == null) return;
+    _text.selection = TextSelection.collapsed(offset: offset);
+    _editorFocus.requestFocus();
+  }
+
+  Widget _jsonBreadcrumbs(BuildContext context, String pointer) {
+    final theme = Theme.of(context);
+    final crumbs = jsonPointerCrumbs(pointer);
+    return Directionality(
+      textDirection: TextDirection.ltr,
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        reverse: true,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (var i = 0; i < crumbs.length; i++) ...[
+              if (i > 0)
+                Icon(
+                  Icons.chevron_right,
+                  size: 13,
+                  color: theme.colorScheme.outline,
+                ),
+              Tooltip(
+                message: crumbs[i].pointer.isEmpty ? 'Root' : crumbs[i].pointer,
+                child: InkWell(
+                  key: ValueKey('json-crumb-${crumbs[i].pointer}'),
+                  onTap: () => _navigateJsonPointer(crumbs[i].pointer),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 3,
+                      vertical: 3,
+                    ),
+                    child: Text(
+                      i == 0
+                          ? (StudioStrings.isRtl ? 'ریشه' : 'Root')
+                          : crumbs[i].label.isEmpty
+                          ? '""'
+                          : crumbs[i].label,
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: i == crumbs.length - 1
+                            ? theme.colorScheme.primary
+                            : theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
   }
 
   void _scheduleJsonValidation({bool immediate = false}) {
@@ -3377,7 +3457,11 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
               ),
             ),
           ],
-          const Spacer(),
+          if (_isJson && _jsonPointer != null) ...[
+            const SizedBox(width: 12),
+            Expanded(child: _jsonBreadcrumbs(context, _jsonPointer!)),
+          ] else
+            const Spacer(),
           if (selectionLength > 0) ...[
             Text(
               StudioStrings.t('code.selectedCharacters', {

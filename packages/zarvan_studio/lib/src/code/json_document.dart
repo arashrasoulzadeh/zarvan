@@ -215,3 +215,30 @@ int? jsonOffsetForPointer(String source, String pointer) {
   }
   return null;
 }
+
+/// One ancestor of a JSON Pointer, with its decoded property or index label.
+class JsonPointerCrumb {
+  const JsonPointerCrumb(this.label, this.pointer);
+  final String label;
+  final String pointer;
+}
+
+/// Returns root-to-leaf ancestors of a valid RFC 6901 pointer.
+List<JsonPointerCrumb> jsonPointerCrumbs(String pointer) {
+  if (pointer.isEmpty) return const [JsonPointerCrumb('', '')];
+  if (!pointer.startsWith('/') || RegExp(r'~(?![01])').hasMatch(pointer)) {
+    return const [];
+  }
+  final crumbs = <JsonPointerCrumb>[const JsonPointerCrumb('', '')];
+  var path = '';
+  for (final segment in pointer.substring(1).split('/')) {
+    path = '$path/$segment';
+    crumbs.add(
+      JsonPointerCrumb(
+        segment.replaceAll('~1', '/').replaceAll('~0', '~'),
+        path,
+      ),
+    );
+  }
+  return crumbs;
+}

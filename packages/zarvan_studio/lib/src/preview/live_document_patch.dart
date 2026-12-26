@@ -15,7 +15,8 @@ Map<String, dynamic>? liveDocumentPatch(
   }
   final oldEntities = before['entities'];
   final newEntities = after['entities'];
-  if (oldEntities is! List || newEntities is! List ||
+  if (oldEntities is! List ||
+      newEntities is! List ||
       oldEntities.length != newEntities.length) {
     return null;
   }
@@ -33,7 +34,9 @@ Map<String, dynamic>? liveDocumentPatch(
     if (same(old, next)) {
       continue;
     }
-    if (old is! Map || next is! Map || old['name'] != next['name'] ||
+    if (old is! Map ||
+        next is! Map ||
+        old['name'] != next['name'] ||
         !same(old['variableBinding'], next['variableBinding'])) {
       return null;
     }
@@ -43,7 +46,9 @@ Map<String, dynamic>? liveDocumentPatch(
     }
     final a = old['components'];
     final b = next['components'];
-    if (a is! Map || b is! Map || a.length != b.length ||
+    if (a is! Map ||
+        b is! Map ||
+        a.length != b.length ||
         !a.keys.every(b.containsKey)) {
       return null;
     }

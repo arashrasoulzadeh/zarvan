@@ -23,7 +23,11 @@ Map<String, double> frameSummary(Iterable<double> samples) {
 
 /// Captures Flutter frame timings and engine metrics while the panel is open.
 class PerformanceCapture extends StatefulWidget {
-  const PerformanceCapture({super.key, required this.world, required this.frames});
+  const PerformanceCapture({
+    super.key,
+    required this.world,
+    required this.frames,
+  });
   final World world;
   final FrameStats frames;
 
@@ -76,10 +80,13 @@ class _PerformanceCaptureState extends State<PerformanceCapture> {
 
   Future<void> export() async {
     try {
-      final target = await getSaveLocation(suggestedName: 'studio-profile.json');
+      final target = await getSaveLocation(
+        suggestedName: 'studio-profile.json',
+      );
       if (target == null) return;
       await File(target.path).writeAsString(
-        const JsonEncoder.withIndent('  ').convert({'summary': snapshot(), 'frames': samples}),
+        const JsonEncoder.withIndent('  ')
+            .convert({'summary': snapshot(), 'frames': samples}),
       );
     } on Object catch (e) {
       if (mounted) setState(() => error = '$e');
@@ -91,24 +98,48 @@ class _PerformanceCaptureState extends State<PerformanceCapture> {
     final report = snapshot();
     return AlertDialog(
       title: const Text('Preview performance capture'),
-      content: SizedBox(width: 650, height: 420, child: ListView(children: [
-        const Text('Build and raster timings cover Flutter frames. Raster time is not GPU utilization.'),
-        for (final key in ['frameMs', 'buildMs', 'rasterMs'])
-          Text('$key: ${report[key]}'),
-        Text('Process RSS: ${report['processRssBytes']} bytes'),
-        Text('Engine step: ${widget.world.profiler?.stepPercentiles()}'),
-        Text('Paint: ${widget.frames.paintMs.toStringAsFixed(2)} ms · Lighting: ${widget.frames.lightingMs.toStringAsFixed(2)} ms'),
-        for (final system in widget.world.profiler?.report() ?? <SystemTiming>[])
-          ListTile(dense: true, title: Text(system.name),
-            subtitle: Text('Average ${system.averageMs.toStringAsFixed(3)} ms · Max ${system.maxMs.toStringAsFixed(3)} ms')),
-        if (error != null) Text(error!),
-      ])),
+      content: SizedBox(
+        width: 650,
+        height: 420,
+        child: ListView(
+          children: [
+            const Text(
+              'Build and raster timings cover Flutter frames. Raster time is not GPU utilization.',
+            ),
+            for (final key in ['frameMs', 'buildMs', 'rasterMs'])
+              Text('$key: ${report[key]}'),
+            Text('Process RSS: ${report['processRssBytes']} bytes'),
+            Text('Engine step: ${widget.world.profiler?.stepPercentiles()}'),
+            Text(
+              'Paint: ${widget.frames.paintMs.toStringAsFixed(2)} ms · Lighting: ${widget.frames.lightingMs.toStringAsFixed(2)} ms',
+            ),
+            for (final system
+                in widget.world.profiler?.report() ?? <SystemTiming>[])
+              ListTile(
+                dense: true,
+                title: Text(system.name),
+                subtitle: Text(
+                  'Average ${system.averageMs.toStringAsFixed(3)} ms · Max ${system.maxMs.toStringAsFixed(3)} ms',
+                ),
+              ),
+            if (error != null) Text(error!),
+          ],
+        ),
+      ),
       actions: [
-        TextButton(onPressed: () => setState(() => recording = !recording),
-          child: Text(recording ? 'Pause capture' : 'Resume capture')),
-        TextButton(onPressed: () => setState(samples.clear), child: const Text('Clear')),
+        TextButton(
+          onPressed: () => setState(() => recording = !recording),
+          child: Text(recording ? 'Pause capture' : 'Resume capture'),
+        ),
+        TextButton(
+          onPressed: () => setState(samples.clear),
+          child: const Text('Clear'),
+        ),
         TextButton(onPressed: export, child: const Text('Export')),
-        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Close')),
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Close'),
+        ),
       ],
     );
   }

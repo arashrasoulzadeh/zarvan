@@ -103,7 +103,11 @@ class _PreviewViewState extends State<PreviewView> with WidgetsBindingObserver {
     }
     _loadAtlases();
     _assetTimer = Timer.periodic(const Duration(seconds: 2), (_) async {
-      if (!_liveReload || !widget.running || _atlasPolling || widget.projectRoot == null) return;
+      if (!_liveReload ||
+          !widget.running ||
+          _atlasPolling ||
+          widget.projectRoot == null)
+        return;
       _atlasPolling = true;
       try {
         await _loadAtlases();
@@ -244,7 +248,8 @@ class _PreviewViewState extends State<PreviewView> with WidgetsBindingObserver {
       _loadAtlases();
     } else if (widget.running && !old.running) {
       _start(rebuild: true, reloadAtlases: true);
-    } else if (widget.running && _liveReload &&
+    } else if (widget.running &&
+        _liveReload &&
         !(_preview?.matchesDocument(widget.document) ?? false)) {
       if (!(_preview?.tryApplyDocument(widget.document) ?? false)) {
         _start(rebuild: true, reloadProjectConfig: false);
@@ -371,54 +376,84 @@ class _PreviewViewState extends State<PreviewView> with WidgetsBindingObserver {
       onKeyEvent: _onKey,
       child: Column(
         children: [
-          _Controls(
-            inputControls: preview.runtime.inputControls,
-            fitWidth: _fitWidth,
-            fitWidthEnabled:
-                preview.runtime.viewportConfig == null &&
-                preview.runtime.camera == null,
-            onFitChanged: (value) => setState(() => _fitWidth = value),
-            textures: _textures,
-            hasTextures: _atlases.isNotEmpty,
-            onTexturesChanged: (value) => setState(() => _textures = value),
-            profiler: _profiler,
-            onProfilerChanged: (value) => setState(() => _profiler = value),
-            onHold: _hold,
+          Flexible(
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _Controls(
+                    inputControls: preview.runtime.inputControls,
+                    fitWidth: _fitWidth,
+                    fitWidthEnabled:
+                        preview.runtime.viewportConfig == null &&
+                        preview.runtime.camera == null,
+                    onFitChanged: (value) => setState(() => _fitWidth = value),
+                    textures: _textures,
+                    hasTextures: _atlases.isNotEmpty,
+                    onTexturesChanged: (value) =>
+                        setState(() => _textures = value),
+                    profiler: _profiler,
+                    onProfilerChanged: (value) =>
+                        setState(() => _profiler = value),
+                    onHold: _hold,
+                  ),
+                  Wrap(
+                    children: [
+                      TextButton(
+                        onPressed: () =>
+                            setState(() => _liveReload = !_liveReload),
+                        child: Text(
+                          _liveReload ? 'Live reload on' : 'Live reload off',
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: () =>
+                            _start(rebuild: true, reloadAtlases: true),
+                        child: const Text('Restart preview'),
+                      ),
+                      TextButton(
+                        onPressed: () => showDialog<void>(
+                          context: context,
+                          builder: (_) => PerformanceCapture(
+                            world: preview.world,
+                            frames: _frameStats,
+                          ),
+                        ),
+                        child: const Text('Capture performance'),
+                      ),
+                      TextButton(
+                        onPressed: () => showDialog<void>(
+                          context: context,
+                          builder: (_) =>
+                              RuntimeInspector(world: preview.world),
+                        ),
+                        child: const Text('Inspect runtime'),
+                      ),
+                    ],
+                  ),
+                  if (preview.world.variables?.definitions.isNotEmpty ?? false)
+                    TextButton(
+                      onPressed: () => setState(() => _variables = !_variables),
+                      child: Text(
+                        StudioStrings.isRtl
+                            ? 'بازرسی متغیرها'
+                            : 'Inspect variables',
+                      ),
+                    ),
+                  if (_variables && preview.world.variables != null)
+                    SizedBox(
+                      height: 180,
+                      child: VariableLivePanel(
+                        key: ValueKey(preview),
+                        world: preview.world,
+                      ),
+                    ),
+                ],
+              ),
+            ),
           ),
-          Wrap(children: [
-            TextButton(
-              onPressed: () => setState(() => _liveReload = !_liveReload),
-              child: Text(_liveReload ? 'Live reload on' : 'Live reload off'),
-            ),
-            TextButton(
-              onPressed: () => _start(rebuild: true, reloadAtlases: true),
-              child: const Text('Restart preview'),
-            ),
-            TextButton(
-              onPressed: () => showDialog<void>(
-                context: context,
-                builder: (_) => PerformanceCapture(world: preview.world, frames: _frameStats),
-              ),
-              child: const Text('Capture performance'),
-            ),
-            TextButton(
-              onPressed: () => showDialog<void>(
-                context: context,
-                builder: (_) => RuntimeInspector(world: preview.world),
-              ),
-              child: const Text('Inspect runtime'),
-            ),
-          ]),
-          if (preview.world.variables?.definitions.isNotEmpty ?? false)
-            TextButton(
-              onPressed: () => setState(() => _variables = !_variables),
-              child: Text(StudioStrings.isRtl ? 'بازرسی متغیرها' : 'Inspect variables'),
-            ),
-          if (_variables && preview.world.variables != null)
-            SizedBox(height: 180, child: VariableLivePanel(
-              key: ValueKey(preview), world: preview.world,
-            )),
           Expanded(
+            flex: 3,
             child: LayoutBuilder(
               builder: (context, constraints) {
                 final levelWidth = _levelWidth(geometry);
@@ -505,10 +540,11 @@ class _PreviewViewState extends State<PreviewView> with WidgetsBindingObserver {
                           // geometry, controls or engine view on every tick.
                           child: ValueListenableBuilder<int>(
                             valueListenable: _profilerRevision,
-                            builder: (context, revision, child) => ProfilerPanel(
-                              profiler: preview.world.profiler!,
-                              frameStats: _frameStats,
-                            ),
+                            builder: (context, revision, child) =>
+                                ProfilerPanel(
+                                  profiler: preview.world.profiler!,
+                                  frameStats: _frameStats,
+                                ),
                           ),
                         ),
                     ],

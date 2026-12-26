@@ -10,6 +10,7 @@ import 'package:zarvan_studio/src/assets/asset_references.dart';
 import 'package:zarvan_studio/src/code/code_editor_screen.dart';
 import 'package:zarvan_studio/src/graph/graph_canvas_screen.dart';
 import 'package:zarvan_studio/src/level/level_screen.dart';
+import 'package:zarvan_studio/src/project/atomic_file.dart';
 import 'package:zarvan_studio/src/project/document_recovery.dart';
 import 'package:zarvan_studio/src/project/project_problems.dart';
 import 'package:zarvan_studio/src/project/studio_diagnostics.dart';
@@ -36,10 +37,7 @@ void main() {
         message: 'clip.frameRegions must not be empty',
         severity: IssueSeverity.error,
       );
-      expect(
-        fieldNamedByLevelIssue(nestedObject, allComponentSchemas),
-        'clip',
-      );
+      expect(fieldNamedByLevelIssue(nestedObject, allComponentSchemas), 'clip');
 
       const assetField = LevelIssue(
         entityIndex: 0,
@@ -119,9 +117,10 @@ void main() {
       final mainFile = File(p.join(dir.path, 'lib', 'main.dart'))
         ..createSync(recursive: true)
         ..writeAsStringSync('void main() {}\n');
-      final ktsFile = File(p.join(dir.path, 'android', 'app', 'build.gradle.kts'))
-        ..createSync(recursive: true)
-        ..writeAsStringSync('// gradle\n');
+      final ktsFile =
+          File(p.join(dir.path, 'android', 'app', 'build.gradle.kts'))
+            ..createSync(recursive: true)
+            ..writeAsStringSync('// gradle\n');
 
       final transcript = [
         'flutter: Unhandled exception: StateError: boom',
@@ -180,6 +179,73 @@ void main() {
   });
 
   group('recovery & lifecycle resilience', () {
+    test('atomic saves preserve unrelated temporary files', () {
+      final root = Directory.systemTemp.createTempSync('studio_atomic');
+      addTearDown(() => root.deleteSync(recursive: true));
+      final target = File(p.join(root.path, 'level.json'))
+        ..writeAsStringSync('old');
+      final unrelated = File('${target.path}.tmp')..writeAsStringSync('keep');
+      writeTextAtomically(target, 'new');
+      expect(target.readAsStringSync(), 'new');
+      expect(unrelated.readAsStringSync(), 'keep');
+      expect(root.listSync().length, 2);
+    });
+
+    test('recovery supports deeply nested paths and legacy snapshots', () {
+      final root = Directory.systemTemp.createTempSync('studio_recovery');
+      addTearDown(() => root.deleteSync(recursive: true));
+      final deepPath = p.joinAll([
+        root.path,
+        ...List.filled(20, 'long-directory'),
+        'level.json',
+      ]);
+      final recovery = ProjectDocumentRecovery(
+        projectRoot: root.path,
+        filePath: deepPath,
+      );
+      expect(recovery.write('draft'), isTrue);
+      expect(recovery.read(), 'draft');
+      expect(recovery.clear(), isTrue);
+      expect(recovery.read(), isNull);
+
+      final legacyRelative = p.joinAll([
+        ...List.filled(17, 'directory'),
+        'abc',
+        'file.json',
+      ]);
+      final legacyPath = p.join(root.path, legacyRelative);
+      final key = base64Url
+          .encode(utf8.encode(legacyRelative))
+          .replaceAll('=', '');
+      final legacy =
+          File(
+              p.join(
+                root.path,
+                '.studio',
+                'autosave',
+                'documents',
+                '$key.json',
+              ),
+            )
+            ..createSync(recursive: true)
+            ..writeAsStringSync(
+              jsonEncode({
+                'version': 1,
+                'path': legacyRelative,
+                'content': 'old',
+              }),
+            );
+      final migrated = ProjectDocumentRecovery(
+        projectRoot: root.path,
+        filePath: legacyPath,
+      );
+      expect(migrated.read(), 'old');
+      expect(migrated.write('new'), isTrue);
+      expect(migrated.read(), 'new');
+      expect(migrated.clear(), isTrue);
+      expect(legacy.existsSync(), isFalse);
+    });
+
     testWidgets(
       'CodeEditorScreen skips writing recovery draft when disposed after discard',
       (tester) async {
@@ -234,7 +300,10 @@ void main() {
         );
         await tester.pump();
 
-        expect(find.textContaining('Could not read graph file'), findsOneWidget);
+        expect(
+          find.textContaining('Could not read graph file'),
+          findsOneWidget,
+        );
       },
     );
 
@@ -404,7 +473,10 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        expect(find.byKey(const Key('database-conflict-banner')), findsOneWidget);
+        expect(
+          find.byKey(const Key('database-conflict-banner')),
+          findsOneWidget,
+        );
         expect(dbFile.readAsStringSync(), externalPayload);
 
         // Clicking Overwrite disk writes our in-memory snapshot and clears the banner.

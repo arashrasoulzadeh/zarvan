@@ -53,6 +53,18 @@ Project Explorer available at the left:
   edited page resets that page when you return to it. The Packages list marks
   each page that still has unsaved changes.
 
+### Projects without levels
+
+Open the folder containing `pubspec.yaml` and `assets/`. A levels directory is
+optional. Expand **Project files → Files** and open any JSON file to edit its
+content. Studio opens engine level documents in the level editor and other JSON
+files in the text editor. Use **Format document** in the editor menu or
+`Shift+Alt+F` to validate and indent JSON. Invalid JSON remains unchanged and
+the editor displays the parse error. Save with `Cmd/Ctrl+S`.
+
+Game-specific JSON formats remain editable as text. Their runtime validation
+and relationships depend on the game’s own loaders.
+
 The Home screen keeps **New project** and **Open project** beside its heading and
 shows recent projects in a compact responsive grid. Each entry shows the folder
 name and path; a missing folder is marked so it can be removed from recents.
@@ -417,7 +429,12 @@ connected, or unavailable.
 Use the view menu to switch between **Code**, **Flow**, and **Code + Flow**. The
 default **Code + Flow** view pairs the editor with an immediate project-and-engine
 overview. Click the project or a resolved `zarvan_*` engine package to load its
-function graph on demand. Function cards show source location, known analysis
+graph on demand. Choose **Script dependencies** to see links between Dart files
+from imports, exports and part directives. Click a file card or its dependency
+link to open the source. Package imports resolve from the project’s
+`.dart_tool/package_config.json` after **Get packages**. The graph shows files
+within the selected project or engine group. Choose **Functions** for the
+function graph. Function cards show source location, known analysis
 status, control-flow steps, and links to called functions. Filter by current file,
 project, or engine, or search by function or file name. Click a card to open its
 source and a call link to open the called function. `Ctrl/Cmd+Space` opens the completion list, including

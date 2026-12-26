@@ -53,6 +53,18 @@ Project Explorer available at the left:
   edited page resets that page when you return to it. The Packages list marks
   each page that still has unsaved changes.
 
+### Projects without levels
+
+Open the folder containing `pubspec.yaml` and `assets/`. A levels directory is
+optional. Expand **Project files → Files** and open any JSON file to edit its
+content. Studio opens engine level documents in the level editor and other JSON
+files in the text editor. Use **Format document** in the editor menu or
+`Shift+Alt+F` to validate and indent JSON. Invalid JSON remains unchanged and
+the editor displays the parse error. Save with `Cmd/Ctrl+S`.
+
+Game-specific JSON formats remain editable as text. Their runtime validation
+and relationships depend on the game’s own loaders.
+
 The Home screen keeps **New project** and **Open project** beside its heading and
 shows recent projects in a compact responsive grid. Each entry shows the folder
 name and path; a missing folder is marked so it can be removed from recents.
@@ -80,6 +92,14 @@ jump to in-page headings, while web links open in your browser. Wide Markdown
 tables scroll horizontally within their own viewport. The article wraps to its
 available width, with wide tables and code blocks contained in their own scroll
 areas.
+
+### Script dependencies
+
+In a Dart editor, switch to **Code + Flow**, open the project group, and choose
+**Script dependencies**. Links follow imports, exports and part directives.
+Click a card or dependency link to open its source. Run **Get packages** to
+resolve package imports from `.dart_tool/package_config.json`. Choose
+**Functions** to inspect function calls and control flow.
 
 ### Engine workspace
 

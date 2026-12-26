@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
 
@@ -234,6 +235,7 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
   String get _indentUnit => ' ' * _settings.tabWidth;
 
   bool get _isDart => widget.filePath.endsWith('.dart');
+  bool get _isJson => widget.filePath.toLowerCase().endsWith('.json');
 
   DartSession? get _readySession {
     final session = _session;
@@ -1430,6 +1432,31 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
   /// Formats the file with the language server, as one undoable edit: the whole
   /// formatted text replaces the old one, and the file is marked changed until saved.
   Future<bool> _format() async {
+    if (_isJson) {
+      try {
+        final formatted =
+            '${const JsonEncoder.withIndent('  ').convert(jsonDecode(_text.text))}\n';
+        if (formatted != _text.text) {
+          _text.value = TextEditingValue(
+            text: formatted,
+            selection: TextSelection.collapsed(
+              offset: _text.selection.baseOffset.clamp(0, formatted.length),
+            ),
+          );
+        }
+        if (mounted) setState(() => _error = null);
+        return true;
+      } on FormatException catch (error) {
+        if (mounted) {
+          setState(
+            () => _error = StudioStrings.t('code.formatFailed', {
+              'error': '$error',
+            }),
+          );
+        }
+        return false;
+      }
+    }
     final session = _readySession;
     if (session == null) {
       if (mounted) {
@@ -2721,7 +2748,7 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
                       StudioStrings.t('code.toggleComment'),
                     ),
                   ),
-                if (_isDart && _readySession != null)
+                if (_isJson || (_isDart && _readySession != null))
                   PopupMenuItem(
                     value: _CodeHeaderAction.format,
                     child: _codeActionMenuItem(
@@ -3161,7 +3188,11 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
           ),
           const SizedBox(width: 14),
           Text(
-            _isDart ? 'Dart' : StudioStrings.t('code.plainText'),
+            _isDart
+                ? 'Dart'
+                : _isJson
+                ? 'JSON'
+                : StudioStrings.t('code.plainText'),
             style: theme.textTheme.labelSmall,
           ),
           const SizedBox(width: 14),

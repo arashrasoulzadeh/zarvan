@@ -17,6 +17,7 @@ class CodeFlowFunction {
     required this.endLine,
     required this.status,
     required this.nodes,
+    this.isFile = false,
   });
 
   final String id;
@@ -28,6 +29,9 @@ class CodeFlowFunction {
   final int endLine;
   final String status;
   final List<CodeFlowNode> nodes;
+
+  /// Whether this node represents a Dart file in the dependency view.
+  final bool isFile;
 }
 
 class CodeFlowNode {
@@ -85,9 +89,7 @@ Future<List<CodeFlowGroup>> loadCodeFlowOverview(String root) async {
           rootUri is! String) {
         continue;
       }
-      final packageRoot = Uri.directory(normalizedRoot)
-          .resolve(rootUri)
-          .toFilePath();
+      final packageRoot = packageConfig.uri.resolve(rootUri).toFilePath();
       final libPath = p.join(packageRoot, 'lib');
       if (await Directory(libPath).exists()) {
         groups.add(
@@ -134,8 +136,104 @@ Future<List<CodeFlowFunction>> loadCodeFlowScope({
     );
     if (++count % 12 == 0) await Future<void>.delayed(Duration.zero);
   }
+  functions.addAll(await _scriptDependencies(sources, scope, rootPath));
   functions.sort(_compareFunctions);
   return functions;
+}
+
+/// Builds file links from Dart import, export and part directives.
+Future<List<CodeFlowFunction>> _scriptDependencies(
+  Map<String, String> sources,
+  String scope,
+  String root,
+) async {
+  final packageRoots = <String, Uri>{};
+  final config = File(p.join(root, '.dart_tool', 'package_config.json'));
+  try {
+    if (await config.exists()) {
+      final json = jsonDecode(await config.readAsString()) as Map;
+      for (final entry
+          in (json['packages'] as List? ?? const []).whereType<Map>()) {
+        final name = entry['name'];
+        final rootUri = entry['rootUri'];
+        final packageUri = entry['packageUri'];
+        if (name is String && rootUri is String) {
+          packageRoots[name] = config.uri
+              .resolve(rootUri)
+              .resolve(packageUri is String ? packageUri : 'lib/');
+        }
+      }
+    }
+  } on Object {
+    // Relative imports remain available without package metadata.
+  }
+  String? resolve(String file, String reference) {
+    try {
+      final uri = Uri.parse(reference);
+      Uri resolved;
+      if (uri.scheme == 'package') {
+        final parts = uri.path.split('/');
+        if (parts.length < 2) return null;
+        final base = packageRoots[parts.first];
+        if (base == null) return null;
+        resolved = base.resolve(parts.skip(1).join('/'));
+      } else {
+        if (uri.hasScheme) return null;
+        resolved = File(file).uri.resolveUri(uri);
+      }
+      final path = p.normalize(p.absolute(resolved.toFilePath()));
+      return sources.containsKey(path) ? path : null;
+    } on Object {
+      return null;
+    }
+  }
+
+  final files = <CodeFlowFunction>[];
+  var count = 0;
+  for (final entry in sources.entries) {
+    final unit = parseString(
+      content: entry.value,
+      throwIfDiagnostics: false,
+    ).unit;
+    final targets = <String>{};
+    final calls = <CodeFlowCall>[];
+    for (final directive in unit.directives) {
+      final String? reference = switch (directive) {
+        ImportDirective() => directive.uri.stringValue,
+        ExportDirective() => directive.uri.stringValue,
+        PartDirective() => directive.uri.stringValue,
+        _ => null,
+      };
+      if (reference == null) continue;
+      final target = resolve(entry.key, reference);
+      if (target != null && target != entry.key && targets.add(target)) {
+        calls.add(CodeFlowCall(target, _lineAt(entry.value, directive.offset)));
+      }
+    }
+    files.add(
+      CodeFlowFunction(
+        id: entry.key,
+        name: p.basename(entry.key),
+        signature: p.relative(entry.key, from: root),
+        filePath: entry.key,
+        scope: scope,
+        line: 0,
+        endLine: 0,
+        status: 'unchecked',
+        isFile: true,
+        nodes: [
+          CodeFlowNode(
+            label: 'Imports and exports',
+            kind: 'dependencies',
+            line: 0,
+            calls: calls,
+          ),
+        ],
+      ),
+    );
+    if (++count % 12 == 0) await Future<void>.delayed(Duration.zero);
+  }
+  return files;
 }
 
 /// Holds the source graph for a project and its resolved ZARVAN engine packages.
@@ -178,9 +276,7 @@ class CodeFlowProjectIndex {
           if (name is! String || !name.startsWith('zarvan_')) continue;
           final rootUri = entry['rootUri'];
           if (rootUri is! String) continue;
-          final packageRoot = Uri.directory(normalizedRoot)
-              .resolve(rootUri)
-              .toFilePath();
+          final packageRoot = packageConfig.uri.resolve(rootUri).toFilePath();
           await _readDartFiles(
             Directory(p.join(packageRoot, 'lib')),
             'Engine · $name',
@@ -478,7 +574,7 @@ CodeFlowNode _node(
   String? label,
 }) {
   final calls = <CodeFlowCall>[];
-  node.visitChildren(_CallCollector(calls, source));
+  node.accept(_CallCollector(calls, source));
   final text = label ?? node.toSource().replaceAll(RegExp(r'\s+'), ' ').trim();
   return CodeFlowNode(
     label: prefix.isEmpty ? text : '$prefix · $text',

@@ -29,6 +29,7 @@ class _CodeFlowPanelState extends State<CodeFlowPanel> {
   final TextEditingController _search = TextEditingController();
   final TransformationController _transform = TransformationController();
   _FlowScope _scope = _FlowScope.all;
+  bool _scripts = true;
 
   @override
   void dispose() {
@@ -53,7 +54,7 @@ class _CodeFlowPanelState extends State<CodeFlowPanel> {
           function.name.toLowerCase().contains(query) ||
           function.signature.toLowerCase().contains(query) ||
           function.filePath.toLowerCase().contains(query);
-      return matchesScope && matchesText;
+      return function.isFile == _scripts && matchesScope && matchesText;
     }).toList();
     int rank(CodeFlowFunction function) {
       if (p.normalize(p.absolute(function.filePath)) == currentFile) return 0;
@@ -99,6 +100,7 @@ class _CodeFlowPanelState extends State<CodeFlowPanel> {
     final firstForName = <String, CodeFlowFunction>{};
     for (final function in functions) {
       firstForName.putIfAbsent(function.name, () => function);
+      firstForName[function.id] = function;
       if (p.normalize(p.absolute(function.filePath)) == currentFile) {
         firstForName[function.name] = function;
       }
@@ -129,6 +131,25 @@ class _CodeFlowPanelState extends State<CodeFlowPanel> {
                 tooltip: StudioStrings.t('code.flowBackOverview'),
                 onPressed: widget.onBack,
                 icon: const Icon(Icons.arrow_back, size: 17),
+              ),
+              SegmentedButton<bool>(
+                segments: [
+                  ButtonSegment(
+                    value: true,
+                    label: Text(
+                      StudioStrings.isRtl
+                          ? 'وابستگی اسکریپت'
+                          : 'Script dependencies',
+                    ),
+                  ),
+                  ButtonSegment(
+                    value: false,
+                    label: Text(StudioStrings.isRtl ? 'توابع' : 'Functions'),
+                  ),
+                ],
+                selected: {_scripts},
+                onSelectionChanged: (value) =>
+                    setState(() => _scripts = value.first),
               ),
               DropdownButton<_FlowScope>(
                 value: _scope,
@@ -277,7 +298,9 @@ class _CodeFlowPanelState extends State<CodeFlowPanel> {
                 Row(
                   children: [
                     Icon(
-                      Icons.functions,
+                      function.isFile
+                          ? Icons.description_outlined
+                          : Icons.functions,
                       size: 15,
                       color: theme.colorScheme.primary,
                     ),
@@ -313,37 +336,43 @@ class _CodeFlowPanelState extends State<CodeFlowPanel> {
                   ),
                 ),
                 const SizedBox(height: 7),
-                Wrap(
-                  spacing: 5,
-                  runSpacing: 2,
-                  children: [
-                    _metric(
-                      theme,
-                      'if $branchCount',
-                      Icons.alt_route,
-                      branchCount > 0,
-                    ),
-                    _metric(
-                      theme,
-                      'loop $loopCount',
-                      Icons.loop,
-                      loopCount > 0,
-                    ),
-                    _metric(
-                      theme,
-                      'exit $exitCount',
-                      Icons.output,
-                      exitCount > 0,
-                    ),
-                    _metric(
-                      theme,
-                      function.status,
-                      Icons.circle,
-                      true,
-                      color: statusColor,
-                    ),
-                  ],
-                ),
+                if (function.isFile)
+                  Text(
+                    '${function.nodes.first.calls.length} dependencies',
+                    style: theme.textTheme.labelSmall,
+                  )
+                else
+                  Wrap(
+                    spacing: 5,
+                    runSpacing: 2,
+                    children: [
+                      _metric(
+                        theme,
+                        'if $branchCount',
+                        Icons.alt_route,
+                        branchCount > 0,
+                      ),
+                      _metric(
+                        theme,
+                        'loop $loopCount',
+                        Icons.loop,
+                        loopCount > 0,
+                      ),
+                      _metric(
+                        theme,
+                        'exit $exitCount',
+                        Icons.output,
+                        exitCount > 0,
+                      ),
+                      _metric(
+                        theme,
+                        function.status,
+                        Icons.circle,
+                        true,
+                        color: statusColor,
+                      ),
+                    ],
+                  ),
                 const SizedBox(height: 4),
                 Text(
                   function.nodes
@@ -368,7 +397,7 @@ class _CodeFlowPanelState extends State<CodeFlowPanel> {
                         ActionChip(
                           avatar: const Icon(Icons.call_made, size: 12),
                           label: Text(
-                            call.name,
+                            function.isFile ? p.basename(call.name) : call.name,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),

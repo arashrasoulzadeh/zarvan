@@ -1,9 +1,11 @@
 import 'dart:io';
 
 import 'package:zarvan_studio/src/code/code_editor_screen.dart';
+import 'package:zarvan_studio/src/code/code_flow.dart';
 import 'package:zarvan_studio/src/project/studio_project.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+
 import 'test_support/studio_ui_test_builder.dart';
 
 void main() {
@@ -15,6 +17,34 @@ void main() {
     Directory('${root.path}/lib').createSync();
   });
   tearDown(() => root.deleteSync(recursive: true));
+
+  test('script dependency graph links relative and package imports to files', () async {
+    final lib = Directory('${root.path}/lib');
+    File('${lib.path}/main.dart').writeAsStringSync(
+      "import 'package:my_game/helper.dart';\nexport 'other.dart';\n",
+    );
+    File('${lib.path}/helper.dart').writeAsStringSync('// no functions');
+    File('${lib.path}/other.dart').writeAsStringSync('// no functions');
+    final config = File('${root.path}/.dart_tool/package_config.json')
+      ..createSync(recursive: true)
+      ..writeAsStringSync(
+        '{"packages":[{"name":"my_game","rootUri":"../","packageUri":"lib/"}]}',
+      );
+    expect(config.existsSync(), isTrue);
+    final nodes = await loadCodeFlowScope(
+      rootPath: root.path,
+      scope: 'Project',
+      currentFile: '${lib.path}/main.dart',
+      currentSource: File('${lib.path}/main.dart').readAsStringSync(),
+    );
+    final main = nodes.singleWhere(
+      (node) => node.isFile && node.name == 'main.dart',
+    );
+    expect(
+      main.nodes.single.calls.map((call) => call.name),
+      unorderedEquals(['${lib.path}/helper.dart', '${lib.path}/other.dart']),
+    );
+  });
 
   testWidgets('shows the file, marks it dirty on edit, and saves it to disk', (
     tester,

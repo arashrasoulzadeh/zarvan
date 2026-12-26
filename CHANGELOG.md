@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Add a Dart script dependency view with import, export and part links, and
+  format and validate ordinary JSON documents in the Studio editor.
+- Isolate temporary files for atomic saves and support recovery snapshots for
+  deeply nested project paths.
+
 - Use the selected Flutter SDK and project FVM installation for Studio's Dart
   language server, including Windows executable discovery. Release the server
   process after failed initialization or shutdown.

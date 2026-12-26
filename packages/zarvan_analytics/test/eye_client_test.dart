@@ -277,6 +277,7 @@ void main() {
     addTearDown(activity.close);
     activity.setFocused(false);
     activity.setFocused(true);
+    expect(activity.activeTime, greaterThanOrEqualTo(Duration.zero));
     await Future<void>.delayed(const Duration(milliseconds: 15));
     expect(activity.isIdle, isTrue);
     activity.activity({'source': 'test'});

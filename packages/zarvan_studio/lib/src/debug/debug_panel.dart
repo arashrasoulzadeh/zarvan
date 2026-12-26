@@ -40,7 +40,13 @@ class _DebugPanelState extends State<DebugPanel> {
 
   Future<void> _start() async {
     final uri = Uri.tryParse(_uri.text.trim());
-    if (_attach && (uri == null || !uri.hasScheme)) {
+    if (!_attach && _program.text.trim().isEmpty) {
+      setState(() => _status = 'Enter a Dart program path.');
+      return;
+    }
+    if (_attach && (uri == null ||
+        !const {'http', 'https', 'ws', 'wss'}.contains(uri.scheme) ||
+        uri.host.isEmpty)) {
       setState(() => _status = 'Enter a valid VM service URI.');
       return;
     }
@@ -119,7 +125,16 @@ class _DebugPanelState extends State<DebugPanel> {
       await adapter?.close();
       await _events?.cancel();
       _adapter = null;
-      if (mounted) setState(() => _status = '$error');
+      _inspection++;
+      if (mounted) {
+        setState(() {
+          _status = '$error';
+          _thread = null;
+          _paused = false;
+          _frames = [];
+          _variables = [];
+        });
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }

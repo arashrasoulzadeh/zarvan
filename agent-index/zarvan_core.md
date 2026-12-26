@@ -2,7 +2,7 @@
 
 # zarvan_core
 
-[Inventory home](README.md) · 543 paths · Exact paths relative to repository root.
+[Inventory home](README.md) · 546 paths · Exact paths relative to repository root.
 
 Use the public entrypoints, implementation, docs and corresponding tests together. Presence here is not a claim that a file is public API or that its tests pass.
 
@@ -25,7 +25,7 @@ Use the public entrypoints, implementation, docs and corresponding tests togethe
 - `packages/zarvan_core/lib/zarvan_core_testing.dart`
 - `packages/zarvan_core/lib/zarvan_core_web.dart`
 
-## Library implementation (257)
+## Library implementation (258)
 
 ### `packages/zarvan_core/lib/src/ai`
 
@@ -344,6 +344,10 @@ Use the public entrypoints, implementation, docs and corresponding tests togethe
 - `packages/zarvan_core/lib/src/validation/level_validator.dart`
 - `packages/zarvan_core/lib/src/validation/reachability.dart`
 
+### `packages/zarvan_core/lib/src/variables`
+
+- `packages/zarvan_core/lib/src/variables/variable_store.dart`
+
 ### `packages/zarvan_core/lib/src/world`
 
 - `packages/zarvan_core/lib/src/world/autotile.dart`
@@ -353,7 +357,7 @@ Use the public entrypoints, implementation, docs and corresponding tests togethe
 - `packages/zarvan_core/lib/src/world/tile_map.dart`
 - `packages/zarvan_core/lib/src/world/velocity.dart`
 
-## Tests and test support (220)
+## Tests and test support (221)
 
 ### `packages/zarvan_core`
 
@@ -499,6 +503,7 @@ Use the public entrypoints, implementation, docs and corresponding tests togethe
 - `packages/zarvan_core/test/udp_transport_test.dart`
 - `packages/zarvan_core/test/ui_toolkit_test.dart`
 - `packages/zarvan_core/test/validation_hints_test.dart`
+- `packages/zarvan_core/test/variable_store_test.dart`
 - `packages/zarvan_core/test/websocket_transport_test.dart`
 - `packages/zarvan_core/test/world_commands_test.dart`
 - `packages/zarvan_core/test/world_component_access_test.dart`
@@ -656,7 +661,7 @@ Use the public entrypoints, implementation, docs and corresponding tests togethe
 - `packages/zarvan_core/coverage_integration/test/world_test.dart.vm.json`
 - `packages/zarvan_core/coverage_integration/test/world_view_test.dart.vm.json`
 
-## Benchmarks (10)
+## Benchmarks (11)
 
 ### `packages/zarvan_core/benchmark`
 
@@ -668,6 +673,7 @@ Use the public entrypoints, implementation, docs and corresponding tests togethe
 - `packages/zarvan_core/benchmark/memory_analysis_benchmark.dart`
 - `packages/zarvan_core/benchmark/query_benchmark.dart`
 - `packages/zarvan_core/benchmark/quiz_word_index_benchmark.dart`
+- `packages/zarvan_core/benchmark/variable_store_benchmark.dart`
 - `packages/zarvan_core/benchmark/world_step_benchmark.dart`
 - `packages/zarvan_core/benchmark/world_view_benchmark.dart`
 

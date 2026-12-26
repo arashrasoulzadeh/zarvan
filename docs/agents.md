@@ -4,7 +4,7 @@ description: Entry points, permission boundaries and verified control loops for 
 ---
 
 <div class="zv-hero-panel" markdown>
-<p class="zv-kicker">AGENT-NATIVE INFRASTRUCTURE · 115+ OPERATIONS · 17 GROUPS</p>
+<p class="zv-kicker">AGENT-NATIVE INFRASTRUCTURE · 120 OPERATIONS · 18 GROUPS</p>
 
 # Agent hub
 

@@ -1,11 +1,11 @@
 ---
-title: مرجع عملیات (۱۱۵ عملیات در ۱۷ گروه)
-description: مرجع کامل تمام ۱۱۵ عملیات موتور ZARVAN روی CLI، MCP، REST و JSON-RPC.
+title: مرجع عملیات (۱۲۰ عملیات در ۱۸ گروه)
+description: مرجع کامل تمام ۱۲۰ عملیات موتور ZARVAN روی CLI، MCP، REST و JSON-RPC.
 ---
 
 # مرجع عملیات (CLI، MCP، REST و JSON-RPC)
 
-<!-- تولیدشده از روی docs/reference/operations.md (۱۱۵ عملیات در ۱۷ گروه). -->
+<!-- ترجمهٔ docs/reference/operations.md (۱۲۰ عملیات در ۱۸ گروه). -->
 
 تمام عملیات موتور به‌صورت یکسان روی **CLI**، **MCP**، **REST** و **JSON-RPC** در دسترس هستند. عملیات وابسته به Flutter توسط سرور API به ابزار نصب‌شدهٔ `zarvan` CLI (`--cli-executable`) سپرده می‌شوند. عملیات خواندنی (`read`) فایل‌های پروژه را تغییر نمی‌دهند اما ممکن است وضعیت نشست یا جهان داخل حافظه را تغییر دهند. نوشتن‌های ثبت‌شده در ژورنال با `undo.undo` قابل بازگشت‌اند و عملیات مخرب (`destructive`) نیازمند پیش‌نمایش و توکن تأیید هستند. خروجی هر عملیات در قالب `{ok, data, warnings, diff?, undoId?, durationMs}` یا `{ok:false, error:{code, message, hint?}}` برگردانده می‌شود.
 
@@ -2325,6 +2325,98 @@ zarvan undo undo
 
 REST: `POST /v1/undo/undo` · ابزار MCP: `undo.undo` · متد JSON-RPC: `undo.undo`
 
+## variable
+
+### `variable.bind`
+
+یک موجودیت زنده را به الگوی متغیر در جهان آزمایشی متصل می‌کند. مقادیر مستقل مقداردهی می‌شوند.
+
+*خواندنی (read)*، تغییر فقط در حافظه است.
+
+| پارامتر | نوع | توضیح |
+|---|---|---|
+| `worldId` | string؛ الزامی | شناسهٔ جهان از world.build |
+| `entity` | integer؛ الزامی | شناسهٔ موجودیت زنده |
+| `template` | string؛ الزامی | نام الگوی موجودیت |
+
+```bash
+zarvan variable bind <worldId>
+```
+
+REST: `POST /v1/variable/bind` · MCP: `variable.bind` · JSON-RPC: `variable.bind`
+
+### `variable.list`
+
+تعریف‌ها و مقادیر متصل در جهان آزمایشی را بازمی‌گرداند.
+
+*خواندنی (read)*.
+
+| پارامتر | نوع | توضیح |
+|---|---|---|
+| `worldId` | string؛ الزامی | شناسهٔ جهان از world.build |
+
+```bash
+zarvan variable list <worldId>
+```
+
+REST: `POST /v1/variable/list` · MCP: `variable.list` · JSON-RPC: `variable.list`
+
+### `variable.preview`
+
+نوشتن را بدون تغییر جهان پیش‌نمایش می‌کند. مجوز و محدودیت بررسی می‌شوند و هوک قبل اجرا نمی‌شود. مقدار `requiresHooks` نشان می‌دهد که مقدار نهایی قابل پیش‌بینی نیست.
+
+*خواندنی (read)*.
+
+| پارامتر | نوع | توضیح |
+|---|---|---|
+| `worldId` | string؛ الزامی | شناسهٔ جهان |
+| `id` | string؛ الزامی | شناسهٔ پایدار تعریف |
+| `entity` | integer | شناسهٔ موجودیت برای دامنهٔ موجودیت |
+| `value` | json؛ الزامی | مقدار پیشنهادی |
+
+```bash
+zarvan variable preview <worldId>
+```
+
+REST: `POST /v1/variable/preview` · MCP: `variable.preview` · JSON-RPC: `variable.preview`
+
+### `variable.read`
+
+یک متغیر را با شناسهٔ تعریف و در صورت نیاز شناسهٔ موجودیت می‌خواند.
+
+*خواندنی (read)*، تکرارپذیر.
+
+| پارامتر | نوع | توضیح |
+|---|---|---|
+| `worldId` | string؛ الزامی | شناسهٔ جهان |
+| `id` | string؛ الزامی | شناسهٔ تعریف |
+| `entity` | integer | شناسهٔ موجودیت |
+
+```bash
+zarvan variable read <worldId>
+```
+
+REST: `POST /v1/variable/read` · MCP: `variable.read` · JSON-RPC: `variable.read`
+
+### `variable.write`
+
+مقدار را با بررسی نوع، مجوز و هوک‌ها در جهان داخل حافظه تغییر می‌دهد. هویت نویسنده از زمینهٔ عملیات گرفته می‌شود.
+
+*خواندنی (read)*، تغییر فقط در حافظه است.
+
+| پارامتر | نوع | توضیح |
+|---|---|---|
+| `worldId` | string؛ الزامی | شناسهٔ جهان |
+| `id` | string؛ الزامی | شناسهٔ تعریف |
+| `entity` | integer | شناسهٔ موجودیت |
+| `value` | json؛ الزامی | مقدار جدید |
+
+```bash
+zarvan variable write <worldId>
+```
+
+REST: `POST /v1/variable/write` · MCP: `variable.write` · JSON-RPC: `variable.write`
+
 ## world
 
 ### `world.build`
@@ -2339,6 +2431,7 @@ REST: `POST /v1/undo/undo` · ابزار MCP: `undo.undo` · متد JSON-RPC: `u
 |---|---|---|
 | `path` | path | فایل مرحله نسبت به مسیر پروژه؛ به‌جای آن می‌توانید json بدهید. |
 | `json` | json | JSON درون‌خطی مرحله به‌جای path. |
+| `variables` | json | آرایهٔ اختیاری تعریف‌های متغیر برای جهان آزمایشی. |
 | `systems` | array | زیرمجموعه‌ای از: movement، collision، pushable، tileAnimation، tween، particles. |
 
 Errors: `rate_limited`, `validation_failed`.

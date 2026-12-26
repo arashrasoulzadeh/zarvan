@@ -4,7 +4,7 @@ description: نقاط ورود، مرزهای دسترسی و حلقه‌های 
 ---
 
 <div class="zv-hero-panel" markdown>
-<p class="zv-kicker">زیرساخت عامل‌محور · بیش از ۱۱۵ عملیات · ۱۷ گروه</p>
+<p class="zv-kicker">زیرساخت عامل‌محور · ۱۲۰ عملیات · ۱۸ گروه</p>
 
 # مرکز عامل‌ها
 

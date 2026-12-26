@@ -153,7 +153,7 @@ sections:
     pages:
       - { path: reference/cheatsheet.md, en: Cheat sheet, fa: برگهٔ تقلب }
       - { path: reference/components.md, en: Components (125), fa: مؤلفه‌ها (۱۲۵ مؤلفه) }
-      - { path: reference/operations.md, en: Operations (115), fa: عملیات (۱۱۵ عملیات) }
+      - { path: reference/operations.md, en: Operations (120), fa: عملیات (۱۲۰ عملیات) }
       - { path: reference/transports.md, en: Transports quick start, fa: راهنمای سریع انتقال‌ها }
       - { path: reference/events.md, en: Events, fa: رویدادها }
       - { path: reference/cli.md, en: CLI, fa: خط فرمان (CLI) }
@@ -164,6 +164,7 @@ sections:
       - { path: adr/0003-play-test-as-separate-process.md, en: ADR 0003 · Play-test, fa: ADR 0003 · تست بازی }
       - { path: adr/0004-schemas-in-engine-schema.md, en: ADR 0004 · Core schema library, fa: ADR 0004 · Core schema library }
       - { path: adr/0005-embedded-preview.md, en: ADR 0005 · Embedded preview, fa: ADR 0005 · پیش‌نمایش توکار }
+      - { path: proposals/variable-store-prd.md, en: Variable store PRD, fa: سند نیازمندی‌های مخزن متغیرها }
       - { path: contributing-docs.md, en: Working on the docs, fa: مشارکت در مستندات }
 
 # Legacy Persian short URLs kept as static HTML redirects so old bookmarks never 404.

@@ -9,7 +9,7 @@ description: Entry points, permission boundaries and verified control loops for 
 ---
 
 <div class="zv-hero-panel" markdown>
-<p class="zv-kicker">AGENT-NATIVE INFRASTRUCTURE · 115+ OPERATIONS · 17 GROUPS</p>
+<p class="zv-kicker">AGENT-NATIVE INFRASTRUCTURE · 120 OPERATIONS · 18 GROUPS</p>
 
 # Agent hub
 
@@ -5962,6 +5962,108 @@ zarvan undo undo
 
 REST: `POST /v1/undo/undo` · MCP tool: `undo.undo` · JSON-RPC method: `undo.undo`
 
+## variable
+
+### `variable.bind`
+
+Bind an entity to a variable template in a sandbox world.
+
+Initializes independent values for a live entity. Changes only the in-memory world.
+
+*read*.
+
+| Parameter | Type | Description |
+|---|---|---|
+| `worldId` | string; required | ID returned by world.build in the same server process. |
+| `entity` | integer; required | Live entity ID. |
+| `template` | string; required | Entity template name. |
+
+```bash
+zarvan variable bind <worldId>
+```
+
+REST: `POST /v1/variable/bind` · MCP tool: `variable.bind` · JSON-RPC method: `variable.bind`
+
+### `variable.list`
+
+List definitions and values in a sandbox world.
+
+Returns the predefined variable registry and all bound values.
+
+*read*.
+
+| Parameter | Type | Description |
+|---|---|---|
+| `worldId` | string; required | ID returned by world.build in the same server process. |
+
+```bash
+zarvan variable list <worldId>
+```
+
+REST: `POST /v1/variable/list` · MCP tool: `variable.list` · JSON-RPC method: `variable.list`
+
+### `variable.preview`
+
+Preview a variable write without changing the world.
+
+Checks permissions and constraints. Custom before hooks are not run; requiresHooks indicates when the final value cannot be predicted.
+
+*read*.
+
+| Parameter | Type | Description |
+|---|---|---|
+| `worldId` | string; required | ID returned by world.build in the same server process. |
+| `id` | string; required | Stable variable definition ID. |
+| `entity` | integer | Entity ID for an entity scoped variable. |
+| `value` | json; required | Proposed primitive value. |
+
+```bash
+zarvan variable preview <worldId>
+```
+
+REST: `POST /v1/variable/preview` · MCP tool: `variable.preview` · JSON-RPC method: `variable.preview`
+
+### `variable.read`
+
+Read one scoped variable in a sandbox world.
+
+Use the stable definition ID and an entity ID for entity scope.
+
+*read*, idempotent.
+
+| Parameter | Type | Description |
+|---|---|---|
+| `worldId` | string; required | ID returned by world.build in the same server process. |
+| `id` | string; required | Stable variable definition ID. |
+| `entity` | integer | Entity ID for an entity scoped variable. |
+
+```bash
+zarvan variable read <worldId>
+```
+
+REST: `POST /v1/variable/read` · MCP tool: `variable.read` · JSON-RPC method: `variable.read`
+
+### `variable.write`
+
+Write a variable in a sandbox world.
+
+Applies type checks, permissions and hooks. Only changes the in-memory world. The operation context actor is the writer identity.
+
+*read*.
+
+| Parameter | Type | Description |
+|---|---|---|
+| `worldId` | string; required | ID returned by world.build in the same server process. |
+| `id` | string; required | Stable variable definition ID. |
+| `entity` | integer | Entity ID for an entity scoped variable. |
+| `value` | json; required | New primitive value. |
+
+```bash
+zarvan variable write <worldId>
+```
+
+REST: `POST /v1/variable/write` · MCP tool: `variable.write` · JSON-RPC method: `variable.write`
+
 ## world
 
 ### `world.build`
@@ -5976,6 +6078,7 @@ Give `path` (a project level) or inline `json`. `systems` chooses what runs on e
 |---|---|---|
 | `path` | path | Project-relative level file; alternatively provide json. |
 | `json` | json | Inline level JSON instead of path. |
+| `variables` | json | Optional array of variable definitions for this sandbox world. |
 | `systems` | array | Subset of: tween. |
 
 Errors: `rate_limited`, `validation_failed`.
@@ -6443,7 +6546,7 @@ curl -H "Authorization: Bearer \$TOKEN" -H \'Content-Type: application/json\' -d
 
 ## Catalogue size
 
-This registry has **115** operations. The API serves all of them over MCP/HTTP when the configured `zarvan` CLI and Flutter SDK are available; three operations (`project.create`, `project.upgrade`, `release.build`) run as child processes.
+This registry has **120** operations. The API serves all of them over MCP/HTTP when the configured `zarvan` CLI and Flutter SDK are available; three operations (`project.create`, `project.upgrade`, `release.build`) run as child processes.
 
 ''',
 

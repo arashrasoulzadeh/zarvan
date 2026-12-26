@@ -2,11 +2,11 @@
 
 # Persian documentation and resources
 
-[Inventory home](README.md) · 116 paths · Exact paths relative to repository root.
+[Inventory home](README.md) · 117 paths · Exact paths relative to repository root.
 
 Use the public entrypoints, implementation, docs and corresponding tests together. Presence here is not a claim that a file is public API or that its tests pass.
 
-## Documentation and design records (116)
+## Documentation and design records (117)
 
 ### `docs/fa`
 
@@ -120,6 +120,10 @@ Use the public entrypoints, implementation, docs and corresponding tests togethe
 - `docs/fa/packages/zarvan_rendering.md`
 - `docs/fa/packages/zarvan_studio.md`
 - `docs/fa/packages/zarvan_tools.md`
+
+### `docs/fa/proposals`
+
+- `docs/fa/proposals/variable-store-prd.md`
 
 ### `docs/fa/reference`
 

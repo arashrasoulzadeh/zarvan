@@ -17,6 +17,26 @@ ZARVAN keeps performance notes close to the feature they measure. This page sepa
 <div class="zv-metric-card"><strong>3.49× faster</strong><span>Desktop AOT CPU · P0 → fresh run · 106 shared cases</span></div>
 </div>
 
+## Variable store microbenchmarks
+
+The [benchmark](../packages/zarvan_core/benchmark/variable_store_benchmark.dart)
+measures the core store with Dart 3.14.2 on macOS arm64. The local JIT run on
+26 December 2026 used three warmups and 20 samples, or 10 for entity churn.
+Times below are microseconds per workload. They are exploratory local results
+and vary with host load and runtime mode.
+
+| Workload | Median µs | P95 µs |
+|---|---:|---:|
+| 10,000 store reads | 293 | 1,130 |
+| 10,000 plain map reads | 281 | 308 |
+| 1,000 writes with 1,000 indexed triggers | 794 | 2,565 |
+| 1,000 writes to one of 1,000 trigger dependencies | 411 | 597 |
+| 10,000 entity binds and releases | 4,205 | 5,842 |
+
+The map baseline measures lookup alone. These results do not establish a
+frame rate improvement. Run `dart run benchmark/variable_store_benchmark.dart`
+from `packages/zarvan_core` to collect a local result.
+
 ## Cross-engine benchmark comparison
 
 **Recent same-scene test.** The newest direct three-engine scene comparison we found is [Coding Quests' same-village test (11 Nov 2026)](https://www.youtube.com/watch?v=Xl7u9tSB6FU). It uses the same village assets and recorded camera path in Godot 4.7, Unity 6.6 URP, and Unreal Engine 5.8, then compares each engine's visual setup and performance tuning. The creator describes a built-in-features-only test with no plugins. The video description does not publish a machine-readable dataset, so we link it as context rather than turn its results into scores.

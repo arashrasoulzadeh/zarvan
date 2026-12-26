@@ -74,9 +74,11 @@ class Level {
     if (strict) _checkStrict(world, entities);
     final named = <String, EntityId>{};
     final spawned = <EntityId>[];
+    final remapped = <int, int>{};
     for (final entityJson in entities) {
       final id = world.spawn();
       spawned.add(id);
+      if (entityJson['id'] case final int oldId) remapped[oldId] = id;
       final components =
           entityJson['components'] as Map<String, dynamic>? ?? const {};
       world.components.applyToEntity(id, components);
@@ -84,6 +86,29 @@ class Level {
         named[name] = id;
         if (world.components.isRegistered('name')) world.setName(id, name);
       }
+    }
+    final store = world.variables;
+    final saved = json['variables'];
+    if (store != null && saved is Map<String, dynamic>) {
+      final bindings = saved['bindings'] as Map? ?? const {};
+      for (final entry in bindings.entries) {
+        final oldId = int.parse(entry.key as String);
+        final newId = remapped[oldId];
+        if (newId == null) {
+          throw LevelLoadException(
+            'Variable binding refers to missing entity $oldId.',
+          );
+        }
+        store.bindEntity(newId, entry.value as String);
+      }
+      store.restore(
+        (saved['values'] as List? ?? const []).cast<Map<String, dynamic>>(),
+        remapEntity: (id) =>
+            remapped[id] ??
+            (throw LevelLoadException(
+              'Variable value refers to missing entity $id.',
+            )),
+      );
     }
     if (prefabs != null) {
       final replaced = prefabs.expandRefs(world, only: spawned);

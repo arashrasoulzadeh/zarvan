@@ -25,6 +25,45 @@ const moving = {
 void main() {
   worldPatchModeTests();
   test(
+    'variable operations inspect, preview and write sandbox values',
+    () async {
+      final s = await Scratch.create();
+      final built = await s.map('world.build', {
+        'json': {'entities': []},
+        'variables': [
+          {
+            'id': 'coins',
+            'name': 'coins',
+            'scope': 'game',
+            'type': 'integer',
+            'defaultValue': 0,
+            'min': 0,
+          },
+        ],
+      });
+      final worldId = built['worldId'] as String;
+      expect(
+        (await s.map('variable.list', {'worldId': worldId}))['definitions'],
+        hasLength(1),
+      );
+      final args = {'worldId': worldId, 'id': 'coins'};
+      expect(
+        (await s.map('variable.preview', {...args, 'value': 5}))['value'],
+        5,
+      );
+      expect((await s.map('variable.read', args))['value'], 0);
+      expect(
+        (await s.map('variable.write', {...args, 'value': 5}))['value'],
+        5,
+      );
+      expect(
+        await s.failure('variable.write', {...args, 'value': -1}),
+        ErrorCode.validationFailed,
+      );
+      expect((await s.map('variable.read', args))['value'], 5);
+    },
+  );
+  test(
     'build, step, snapshot: physics is opt-in for headless worlds',
     () async {
       final s = await Scratch.create();
@@ -115,12 +154,9 @@ void main() {
     final built = await s.map('world.build', {'json': moving});
     final id = built['worldId']! as String;
     final entityId =
-        ((await s.data('world.query', {
-                  'worldId': id,
-                  'component': 'position',
-                })
-                as List)
-            .first
+        ((await s.data('world.query', {'worldId': id, 'component': 'position'})
+                    as List)
+                .first
             as Map)['id'];
     final r = await s.call('world.patch', {
       'worldId': id,

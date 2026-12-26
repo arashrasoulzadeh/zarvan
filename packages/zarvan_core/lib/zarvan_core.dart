@@ -17,8 +17,7 @@ export 'src/content/dialogue.dart';
 export 'src/content/play_sound_event.dart';
 export 'src/content/animation_clip_json.dart';
 export 'src/ecs/component_registry.dart';
-export 'schemas.dart'
-    show FieldSchema, FieldType, ComponentSchema;
+export 'schemas.dart' show FieldSchema, FieldType, ComponentSchema;
 export 'src/ecs/component_store.dart';
 export 'src/ecs/deterministic_random.dart';
 export 'src/ecs/replay_recorder.dart';
@@ -38,6 +37,7 @@ export 'src/world/velocity.dart';
 export 'src/ecs/entity.dart';
 export 'src/ecs/event_bus.dart';
 export 'src/content/game_state.dart';
+export 'src/variables/variable_store.dart';
 export 'src/content/big_number.dart';
 export 'src/content/save_codec.dart';
 export 'src/content/save_migrations.dart';

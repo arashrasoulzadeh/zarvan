@@ -48,4 +48,4 @@ curl -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' -d '{
 
 ## اندازهٔ کاتالوگ
 
-این رجیستری دارای **۱۱۵** عملیات است. API زمانی که `zarvan` CLI پیکربندی‌شده و Flutter SDK در دسترس باشند، همهٔ آن‌ها را روی MCP/HTTP ارائه می‌دهد؛ سه عملیات (`project.create`، `project.upgrade`، `release.build`) به‌صورت فرایندهای فرزند اجرا می‌شوند.
+این رجیستری دارای **۱۲۰** عملیات است. API زمانی که `zarvan` CLI پیکربندی‌شده و Flutter SDK در دسترس باشند، همهٔ آن‌ها را روی MCP/HTTP ارائه می‌دهد؛ سه عملیات (`project.create`، `project.upgrade`، `release.build`) به‌صورت فرایندهای فرزند اجرا می‌شوند.

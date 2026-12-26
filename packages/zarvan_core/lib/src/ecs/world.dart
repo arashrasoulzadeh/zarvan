@@ -1,4 +1,5 @@
 import 'component_registry.dart';
+import '../variables/variable_store.dart';
 import 'component_store.dart';
 import 'entity.dart';
 import 'dev_warnings.dart';
@@ -60,6 +61,10 @@ class World {
   final DevWarnings warnings = DevWarnings();
   final ComponentRegistry components = ComponentRegistry();
   final EventBus events = EventBus();
+
+  /// Optional store owned by this scene world. Transfer game values explicitly
+  /// when creating a replacement world, especially when scenes are suspended.
+  final VariableStore? variables;
   final List<_SystemEntry> _systems = [];
 
   /// Job system for multithreaded work (collision broadphase, pathfinding, etc.).
@@ -93,8 +98,12 @@ class World {
   /// Creates a world. [seed] starts [random]; the default is a fixed 0 so a
   /// world is reproducible unless you ask otherwise: pass a varying seed for a
   /// game that should play differently each run (and record it to replay).
-  World({required this.width, required this.height, this.seed = 0})
-    : random = WorldRandom(seed) {
+  World({
+    required this.width,
+    required this.height,
+    this.seed = 0,
+    this.variables,
+  }) : random = WorldRandom(seed) {
     components.warnings = warnings;
   }
 
@@ -321,6 +330,7 @@ class World {
     for (final child in children) {
       destroy(child);
     }
+    if (variables?.isEntityBound(id) ?? false) variables!.releaseEntity(id);
     components.removeEntityFromAll(id);
     entities.destroy(id);
   }
@@ -492,6 +502,11 @@ class World {
       'tick': _tick,
       'width': width,
       'height': height,
+      if (variables case final store?)
+        'variables': {
+          'bindings': store.entityBindings(),
+          'values': store.snapshot(VariableScope.values.toSet()),
+        },
       'entities': [
         for (final id in entities.all)
           {'id': id, 'components': components.serializeEntityWith(id, active)},
@@ -639,6 +654,7 @@ class World {
     _systems.clear();
     _timers = null;
     commands.clear();
+    variables?.clearScene();
   }
 }
 

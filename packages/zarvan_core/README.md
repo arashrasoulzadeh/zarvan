@@ -371,6 +371,50 @@ dart pub global run coverage:test_with_coverage
 # coverage/lcov.info
 ```
 
+## Scoped variable store
+
+Use `VariableStore` for declared gameplay values shared by actions and
+conditions. Each world owns its store. Pass game values to a replacement store
+with `snapshot({VariableScope.game})` and `restore` when switching scenes.
+Keep separate stores for suspended scenes. Bind entity templates after spawning
+and let `World.destroy` release their values.
+
+```dart
+final vars = VariableStore([
+  VariableDefinition(
+    id: 'coins', name: 'Coins', scope: VariableScope.game,
+    type: VariableType.integer, defaultValue: 0, min: 0,
+  ),
+]);
+final world = World(width: 100, height: 100, variables: vars);
+const coins = VariableAddress('coins');
+final subscription = vars.trigger(
+  {coins}, () => (vars.read(coins) as int) >= 10,
+  () => print('Door unlocked'),
+);
+vars.increment(coins, 10);
+subscription.cancel();
+world.dispose();
+```
+
+Definitions support boolean, integer, decimal and string values, numeric
+bounds, string length limits and optional writer identities. Before hooks may
+transform values. Batch writes validate before committing and notifications
+run after the whole batch. Hooks must avoid external side effects during
+validation. Writes requested by callbacks are queued, with a chain limit.
+Callback failures are recorded in the bounded `diagnostics` buffer.
+
+Writer identities are trusted host context and are not a security boundary
+against arbitrary Dart code. World snapshots include values and template
+bindings when a store is attached. Restore with the same definitions using
+`Level.loadInto`. Store definitions and game lifecycle integration remain the
+host's responsibility.
+
+For a persistent agent server, pass definitions to `world.build` and use
+`variable.list`, `variable.read`, `variable.preview`, `variable.write` and
+`variable.bind`. Preview does not run custom hooks. See the
+[operation reference](../../docs/reference/operations.md).
+
 ## Benchmarks
 
 `benchmark/` holds `package:benchmark_harness` micro-benchmarks for
@@ -384,6 +428,7 @@ dart run benchmark/world_step_benchmark.dart       # per-tick floor (MovementSys
 dart run benchmark/collision_system_benchmark.dart # CollisionSystem under crowding
 dart run benchmark/particle_system_benchmark.dart  # steady-state particle emission/aging
 dart run benchmark/entity_churn_benchmark.dart     # spawn/destroy throughput
+dart run benchmark/variable_store_benchmark.dart   # reads, writes, triggers and entity lifecycle
 ```
 
 `collision_system_benchmark.dart` already found a real scaling problem

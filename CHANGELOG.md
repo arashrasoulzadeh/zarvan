@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Add a scoped variable store with typed definitions, hooks, listeners,
+  triggers, atomic batches, world snapshot restoration and sandbox agent
+  operations. Studio authoring and automatic game lifecycle integration remain
+  tracked in `TODO.md`.
+
 - Audit all tracked Markdown documents against current code and tests; move
   overlooked proposed RTS research, post-FX, build cancellation and Studio
   debugging work into the canonical `TODO.md`. Correct stale transport,

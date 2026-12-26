@@ -6,9 +6,7 @@ import '../result.dart';
 import 'level_ops.dart';
 
 /// Systems a sandbox world may run: the ones that need nothing but the world itself and behave the same each run.
-final Map<String, System Function()> _systems = {
-  'tween': TweenSystem.new,
-};
+final Map<String, System Function()> _systems = {'tween': TweenSystem.new};
 
 World _world(OpContext ctx, Map<String, Object?> a) =>
     ctx.sandbox.get(a['worldId']! as String, ctx.clock()) ??
@@ -26,9 +24,171 @@ const _worldId = Param(
   description: 'ID returned by world.build in the same server process.',
 );
 
+VariableStore _variables(OpContext ctx, Map<String, Object?> args) =>
+    _world(ctx, args).variables ??
+    (throw OpError(
+      ErrorCode.notFound,
+      'This world has no variable store.',
+      hint: 'Pass variables to world.build.',
+    ));
+
+OpOutcome _variableResult(OpOutcome Function() run) {
+  try {
+    return run();
+  } on VariableError catch (error) {
+    throw OpError(
+      error.code == 'forbidden'
+          ? ErrorCode.forbidden
+          : ErrorCode.validationFailed,
+      error.toString(),
+    );
+  }
+}
+
+const _address = Param(
+  'id',
+  ParamType.string,
+  required: true,
+  description: 'Stable variable definition ID.',
+);
+const _entity = Param(
+  'entity',
+  ParamType.integer,
+  description: 'Entity ID for an entity scoped variable.',
+);
+VariableAddress _variableAddress(Map<String, Object?> a) =>
+    VariableAddress(a['id']! as String, entity: a['entity'] as int?);
+
+List<Operation> _variableOperations() => [
+  Operation(
+    name: 'variable.list',
+    summary: 'List definitions and values in a sandbox world.',
+    description:
+        'Returns the predefined variable registry and all bound values.',
+    kind: OperationKind.read,
+    scope: OperationScope.pure,
+    params: const [_worldId],
+    handler: (ctx, a) => _variableResult(() {
+      final store = _variables(ctx, a);
+      return OpOutcome.data({
+        'definitions': [for (final d in store.definitions) d.toJson()],
+        'values': store.snapshot(VariableScope.values.toSet()),
+      });
+    }),
+  ),
+  Operation(
+    name: 'variable.read',
+    summary: 'Read one scoped variable in a sandbox world.',
+    description:
+        'Use the stable definition ID and an entity ID for entity scope.',
+    kind: OperationKind.read,
+    scope: OperationScope.pure,
+    idempotent: true,
+    params: const [_worldId, _address, _entity],
+    handler: (ctx, a) => _variableResult(
+      () => OpOutcome.data({
+        'value': _variables(ctx, a).read(_variableAddress(a)),
+      }),
+    ),
+  ),
+  Operation(
+    name: 'variable.preview',
+    summary: 'Preview a variable write without changing the world.',
+    description:
+        'Checks permissions and constraints. Custom before hooks are not run; '
+        'requiresHooks indicates when the final value cannot be predicted.',
+    kind: OperationKind.read,
+    scope: OperationScope.pure,
+    params: const [
+      _worldId,
+      _address,
+      _entity,
+      Param(
+        'value',
+        ParamType.json,
+        required: true,
+        description: 'Proposed primitive value.',
+      ),
+    ],
+    handler: (ctx, a) => _variableResult(() {
+      final value = a['value'];
+      if (value == null)
+        throw OpError(ErrorCode.invalidParams, 'Value cannot be null.');
+      return OpOutcome.data(
+        _variables(
+          ctx,
+          a,
+        ).preview(_variableAddress(a), value, source: ctx.actor),
+      );
+    }),
+  ),
+  Operation(
+    name: 'variable.write',
+    summary: 'Write a variable in a sandbox world.',
+    description:
+        'Applies type checks, permissions and hooks. Only changes the in-memory world. '
+        'The operation context actor is the writer identity.',
+    kind: OperationKind.read,
+    scope: OperationScope.pure,
+    params: const [
+      _worldId,
+      _address,
+      _entity,
+      Param(
+        'value',
+        ParamType.json,
+        required: true,
+        description: 'New primitive value.',
+      ),
+    ],
+    handler: (ctx, a) => _variableResult(() {
+      final store = _variables(ctx, a);
+      final address = _variableAddress(a);
+      final value = a['value'];
+      if (value == null)
+        throw OpError(ErrorCode.invalidParams, 'Value cannot be null.');
+      store.write(address, value, source: ctx.actor);
+      return OpOutcome.data({'value': store.read(address)});
+    }),
+  ),
+  Operation(
+    name: 'variable.bind',
+    summary: 'Bind an entity to a variable template in a sandbox world.',
+    description:
+        'Initializes independent values for a live entity. Changes only the in-memory world.',
+    kind: OperationKind.read,
+    scope: OperationScope.pure,
+    params: const [
+      _worldId,
+      Param(
+        'entity',
+        ParamType.integer,
+        required: true,
+        description: 'Live entity ID.',
+      ),
+      Param(
+        'template',
+        ParamType.string,
+        required: true,
+        description: 'Entity template name.',
+      ),
+    ],
+    handler: (ctx, a) => _variableResult(() {
+      final world = _world(ctx, a);
+      final entity = a['entity']! as int;
+      if (!world.entities.isAlive(entity)) {
+        throw OpError(ErrorCode.notFound, 'Entity $entity is not alive.');
+      }
+      _variables(ctx, a).bindEntity(entity, a['template']! as String);
+      return const OpOutcome.data({'bound': true});
+    }),
+  ),
+];
+
 /// `world.*`: headless worlds held in memory. Kind `read` on purpose: they never touch files, so a read-only server
 /// still allows them.
 List<Operation> worldOperations() => [
+  ..._variableOperations(),
   Operation(
     name: 'world.build',
     summary: 'Load a level into a headless in-memory world and return its id.',
@@ -39,8 +199,24 @@ List<Operation> worldOperations() => [
     kind: OperationKind.read,
     scope: OperationScope.pure,
     params: [
-      const Param('path', ParamType.path, positional: true, description: 'Project-relative level file; alternatively provide json.'),
-      const Param('json', ParamType.json, cliFlag: 'inline-json', description: 'Inline level JSON instead of path.'),
+      const Param(
+        'path',
+        ParamType.path,
+        positional: true,
+        description: 'Project-relative level file; alternatively provide json.',
+      ),
+      const Param(
+        'json',
+        ParamType.json,
+        cliFlag: 'inline-json',
+        description: 'Inline level JSON instead of path.',
+      ),
+      const Param(
+        'variables',
+        ParamType.json,
+        description:
+            'Optional array of variable definitions for this sandbox world.',
+      ),
       Param(
         'systems',
         ParamType.array,
@@ -53,9 +229,7 @@ List<Operation> worldOperations() => [
       ErrorCode.validationFailed: 'The level does not load.',
     },
     handler: (ctx, a) {
-      final names =
-          (a['systems'] as List?)?.cast<String>() ??
-          const <String>[];
+      final names = (a['systems'] as List?)?.cast<String>() ?? const <String>[];
       for (final n in names) {
         if (!_systems.containsKey(n)) {
           throw OpError(
@@ -66,7 +240,23 @@ List<Operation> worldOperations() => [
         }
       }
       final doc = parseLevel(levelText(ctx, a));
-      final world = World(width: 1000, height: 1000);
+      VariableStore? variables;
+      if (a['variables'] case final List<dynamic> definitions) {
+        try {
+          variables = VariableStore([
+            for (final d in definitions)
+              VariableDefinition.fromJson((d as Map).cast<String, dynamic>()),
+          ]);
+        } on Object catch (error) {
+          throw OpError(
+            ErrorCode.validationFailed,
+            'Invalid variable definitions: $error',
+          );
+        }
+      } else if (a['variables'] != null) {
+        throw OpError(ErrorCode.invalidParams, 'variables must be an array.');
+      }
+      final world = World(width: 1000, height: 1000, variables: variables);
       registerCoreComponents(world);
       final Map<String, int> named;
       try {
@@ -105,8 +295,22 @@ List<Operation> worldOperations() => [
     scope: OperationScope.pure,
     params: const [
       _worldId,
-      Param('ticks', ParamType.integer, min: 1, max: 100000, defaultValue: 1, description: 'Number of fixed simulation steps to run.'),
-      Param('dt', ParamType.number, min: 0.0001, max: 1, defaultValue: 1 / 60, description: 'Seconds per simulation step.'),
+      Param(
+        'ticks',
+        ParamType.integer,
+        min: 1,
+        max: 100000,
+        defaultValue: 1,
+        description: 'Number of fixed simulation steps to run.',
+      ),
+      Param(
+        'dt',
+        ParamType.number,
+        min: 0.0001,
+        max: 1,
+        defaultValue: 1 / 60,
+        description: 'Seconds per simulation step.',
+      ),
     ],
     handler: (ctx, a) {
       final world = _world(ctx, a);
@@ -182,9 +386,26 @@ List<Operation> worldOperations() => [
     scope: OperationScope.pure,
     params: const [
       _worldId,
-      Param('patch', ParamType.json, required: true, description: 'Snapshot-shaped JSON with an entities list and component maps.'),
-      Param('strict', ParamType.boolean, defaultValue: false, description: 'Reject invalid patches before applying any changes.'),
-      Param('dryRun', ParamType.boolean, defaultValue: false, description: 'Validate without applying; inspect data.ok and data.problems.'),
+      Param(
+        'patch',
+        ParamType.json,
+        required: true,
+        description:
+            'Snapshot-shaped JSON with an entities list and component maps.',
+      ),
+      Param(
+        'strict',
+        ParamType.boolean,
+        defaultValue: false,
+        description: 'Reject invalid patches before applying any changes.',
+      ),
+      Param(
+        'dryRun',
+        ParamType.boolean,
+        defaultValue: false,
+        description:
+            'Validate without applying; inspect data.ok and data.problems.',
+      ),
     ],
     handler: (ctx, a) {
       final world = _world(ctx, a);
@@ -224,8 +445,17 @@ List<Operation> worldOperations() => [
     idempotent: true,
     params: const [
       _worldId,
-      Param('component', ParamType.string, required: true, description: 'Registered component name, e.g. position.'),
-      Param('where', ParamType.object, description: 'Optional component field/value equality filters.'),
+      Param(
+        'component',
+        ParamType.string,
+        required: true,
+        description: 'Registered component name, e.g. position.',
+      ),
+      Param(
+        'where',
+        ParamType.object,
+        description: 'Optional component field/value equality filters.',
+      ),
     ],
     handler: (ctx, a) {
       final world = _world(ctx, a);

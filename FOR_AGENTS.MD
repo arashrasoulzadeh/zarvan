@@ -2,6 +2,8 @@
 
 Use this page to find the authoritative docs, packages, systems, and source areas before changing the repository. It is an index, not a replacement for package READMEs, API docs, manifests, tests, or the engineering rules in [AGENTS.md](AGENTS.md) and [CLAUDE.md](CLAUDE.md). When guidance conflicts, current source, package manifests, and tests take precedence over this index.
 
+For the proposed gameplay variable store, see the [variable store PRD](docs/proposals/variable-store-prd.md).
+
 **Complete coverage:** for a detailed mechanic/system-to-source/docs/test map, read
 [ENGINE_SYSTEMS.md](ENGINE_SYSTEMS.md). For exact paths (all nine packages,
 public exports, internals, tests, integration suites, benchmarks, all docs,

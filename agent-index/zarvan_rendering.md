@@ -2,7 +2,7 @@
 
 # zarvan_rendering
 
-[Inventory home](README.md) · 108 paths · Exact paths relative to repository root.
+[Inventory home](README.md) · 109 paths · Exact paths relative to repository root.
 
 Use the public entrypoints, implementation, docs and corresponding tests together. Presence here is not a claim that a file is public API or that its tests pass.
 
@@ -82,7 +82,7 @@ Use the public entrypoints, implementation, docs and corresponding tests togethe
 - `packages/zarvan_rendering/lib/src/rendering/text_painter_cache.dart`
 - `packages/zarvan_rendering/lib/src/rendering/viewport.dart`
 
-## Tests and test support (9)
+## Tests and test support (10)
 
 ### `packages/zarvan_rendering/test`
 
@@ -94,6 +94,7 @@ Use the public entrypoints, implementation, docs and corresponding tests togethe
 - `packages/zarvan_rendering/test/particle_presets_test.dart`
 - `packages/zarvan_rendering/test/particle_system_test.dart`
 - `packages/zarvan_rendering/test/rendering_component_schema_test.dart`
+- `packages/zarvan_rendering/test/shape_ribbon_test.dart`
 - `packages/zarvan_rendering/test/text_painter_cache_test.dart`
 
 ## Integration suites (1)

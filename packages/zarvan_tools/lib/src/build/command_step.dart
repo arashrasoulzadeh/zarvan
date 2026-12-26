@@ -53,6 +53,18 @@ class CommandStepHandler implements PipelineStepHandler {
         'command step "env" must map strings to strings.',
       );
     }
+    final secretEnv = options['secretEnv'] ?? const <String, Object?>{};
+    if (secretEnv is! Map<String, Object?> ||
+        secretEnv.values.any((v) => v is! String)) {
+      throw const FormatException(
+        'command step secretEnv must map environment names to secret aliases.',
+      );
+    }
+    final environment = <String, String>{
+      ...rawEnvironment.cast<String, String>(),
+      for (final entry in secretEnv.entries)
+        entry.key: context.secret(entry.value as String),
+    };
 
     final process = await Process.start(
       executable,
@@ -60,7 +72,7 @@ class CommandStepHandler implements PipelineStepHandler {
       workingDirectory: cwd == null
           ? context.projectDirectory
           : _resolvePath(context.projectDirectory, cwd as String),
-      environment: rawEnvironment.cast<String, String>(),
+      environment: environment,
       includeParentEnvironment: true,
       runInShell: false,
     );

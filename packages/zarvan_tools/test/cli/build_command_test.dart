@@ -9,6 +9,27 @@ import 'package:zarvan_tools/src/cli/build_command.dart';
 import 'package:zarvan_tools/src/cli/flutter_build_command.dart';
 
 void main() {
+  test('silent Flutter builds emit a heartbeat until completion', () async {
+    if (Platform.isWindows) return;
+    final events = <PipelineEvent>[];
+    final context = PipelineStepContext(
+      projectDirectory: '.',
+      step: PipelineStepConfig(id: 'compile', uses: 'zarvan.flutter'),
+      dependencyOutputs: const {},
+      emit: events.add,
+    );
+    await runFlutterProcess(context, 'sh', [
+      '-c',
+      'sleep 0.2',
+    ], heartbeatInterval: const Duration(milliseconds: 40));
+    expect(
+      events.where(
+        (event) => event.message?.contains('still running') ?? false,
+      ),
+      isNotEmpty,
+    );
+  });
+
   test('custom Flutter builds require explicit dependency handling', () async {
     for (final args in [
       ['build', 'web'],
@@ -168,6 +189,7 @@ void main() {
           '--project-dir=${project.path}',
           '--config=custom.yaml',
           '--release',
+          '--verbose',
           '--offline',
           '--base-href=/game/',
           '--entrypoint=lib/game.dart',
@@ -180,7 +202,7 @@ void main() {
       expect(calls.readAsLinesSync(), [
         'pub get --offline',
         'prepare',
-        'build web --release --base-href /game/ --target lib/game.dart --dart-define LABEL=one,two --no-pub',
+        'build web --release --verbose --base-href /game/ --target lib/game.dart --dart-define LABEL=one,two --no-pub',
       ]);
       final events = output.buffer
           .toString()
@@ -495,10 +517,18 @@ void main() => File('game.bin').writeAsStringSync('original');
       expect(report['version'], 1);
       expect(report['stepTypes'], [
         'command',
+        'zarvan.archive',
+        'zarvan.artifact.manifest',
         'zarvan.assets.pack',
         'zarvan.assets.remote-manifest',
         'zarvan.assets.validate',
+        'zarvan.benchmark',
+        'zarvan.coverage',
+        'zarvan.deploy.command',
+        'zarvan.deploy.http',
         'zarvan.flutter',
+        'zarvan.notify',
+        'zarvan.quality',
       ]);
       final features = report['features'] as Map<String, dynamic>;
       expect(features['cacheEnabled'], isTrue);

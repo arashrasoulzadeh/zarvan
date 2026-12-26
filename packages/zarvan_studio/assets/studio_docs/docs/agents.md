@@ -97,3 +97,11 @@ Register the behavior in a `BehaviorRegistry`, attach `AIState` to an entity and
 - Use public exports, fixed simulation steps and seeded randomness. Verify changes with tests.
 
 For a linear workflow, see [For AI agents](guides/for-ai-agents.md).
+
+### Extending a build
+
+Use `zarvan build --capabilities` to discover handlers and
+`zarvan build --dry-run --build-profile ci --json` to inspect a project graph.
+Profiles, plugin aliases, lifecycle hooks, conditions and matrices are documented
+in the [build guide](tools/build.md). Obtain owner approval before enabling
+deployment. Keep secret values out of YAML and command arguments.

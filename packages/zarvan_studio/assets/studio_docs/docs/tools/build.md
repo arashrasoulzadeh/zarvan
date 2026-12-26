@@ -73,6 +73,13 @@ Future<void> main() async {
 }
 ```
 
+## Verbose Flutter builds
+
+Use `zarvan build web --release --verbose` to forward Flutter's verbose output.
+Silent Flutter commands emit a heartbeat about every 15 seconds. The progress
+percentage counts completed steps and can stay at 75% during compilation.
+Review verbose logs for sensitive arguments before sharing them.
+
 ## Pipeline YAML schema (`zarvan.build.yaml`)
 
 ```yaml
@@ -387,3 +394,23 @@ In human output mode, `zarvan build` prints an end-of-run summary table with ste
 - [`zarvan_tools`](../packages/zarvan_tools.md) and [CLI reference (`build`)](../reference/cli.md#build) — running `zarvan build --json` and `zarvan build-release`
 - [`zarvan_core/assets.dart`](../core/assets.md) and [ZARVAN asset packs](../concepts/zarvan-assets.md) — configuring `zarvan.assets.*` steps
 - [Package README](../../packages/zarvan_tools/README.md) and [active build-pipeline backlog](https://github.com/arashrasoulzadeh/zarvan/blob/main/TODO.md#build-pipeline-and-remote-execution)
+
+## Profiles, plugins and lifecycle hooks
+
+Select a named profile with `--build-profile ci`. Top-level `profiles` entries
+recursively override `pipeline` settings. `pipeline.plugins` defines versioned
+aliases for registered handlers. A step's `with` values override plugin defaults.
+`pipeline.hooks` accepts ordered lists of step IDs without `needs` for `before`,
+`after`, `onFailure` and `finally`. Cleanup runs after cancellation as well.
+
+Use `when` with `profile`, `platform`, `env`, `output`, `all`, `any` or `not`.
+Skipped steps succeed with `outputs.skipped: true`. A `matrix` mapping expands
+one step per combination, up to 64. Use `${matrix.target}` in step values.
+See the [build guide](https://meetarash.ir/zarvan/tools/build/) for examples.
+
+Built-in modules include `zarvan.quality`, `zarvan.coverage`, `zarvan.benchmark`,
+`zarvan.archive`, `zarvan.artifact.manifest`, `zarvan.notify`,
+`zarvan.deploy.http` and `zarvan.deploy.command`. Deployment requires
+`ZARVAN_ALLOW_DEPLOY=1`. HTTPS delivery also requires `allowedHosts`.
+Declare environment secret aliases in `pipeline.secrets` and use `tokenSecret`
+or `secretEnv` to pass them to trusted handlers. Runs with secrets disable cache.

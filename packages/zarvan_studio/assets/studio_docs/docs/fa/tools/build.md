@@ -73,6 +73,9 @@ Future<void> main() async {
 }
 ```
 
+برای دریافت خروجی پرجزئیات Flutter از `zarvan build web --release --verbose` استفاده کنید.
+خروجی در کنسول، رویدادهای JSONL و تاریخچه ثبت می‌شود. هنگام سکوت Flutter تقریباً هر ۱۵ ثانیه پیام ادامهٔ اجرا نمایش داده می‌شود. درصد پیشرفت تعداد گام‌های تمام‌شده را نشان می‌دهد و ممکن است هنگام کامپایل روی ۷۵٪ بماند. پیش از اشتراک گزارش‌ها، آرگومان‌های فرمان را بررسی کنید.
+
 ## طرح‌وارهٔ YAML خط‌لوله (`zarvan.build.yaml`)
 
 ```yaml
@@ -200,3 +203,12 @@ class PrintSummaryHandler implements PipelineStepHandler {
 - [`zarvan_tools`](../packages/zarvan_tools.md) و [مرجع CLI (`build`)](../reference/cli.md#build) — اجرای `zarvan build --json` و `zarvan build-release`
 - [`zarvan_core/assets.dart`](../core/assets.md) و [بسته‌های دارایی زروان](../concepts/zarvan-assets.md) — پیکربندی گام‌های `zarvan.assets.*`
 - [README بسته](../../../packages/zarvan_tools/README.md) و [کارهای باقی‌ماندهٔ خط‌لولهٔ بیلد](https://github.com/arashrasoulzadeh/zarvan/blob/main/TODO.md#build-pipeline-and-remote-execution)
+
+## پروفایل و گسترش خط لوله
+
+پروفایل را با `--build-profile ci` انتخاب کنید. `pipeline.plugins` نام‌های
+نسخه‌دار گرداننده‌ها را تعریف می‌کند. `pipeline.hooks` گام‌های `before`،
+`after`، `onFailure` و `finally` را مشخص می‌کند. `when` شرط ساختاری و `matrix`
+ترکیب‌های گام را تعریف می‌کند. گرداننده‌های کیفیت، پوشش، بنچمارک، ZIP، فهرست
+هش، اعلان و انتشار از طریق `zarvan build --capabilities` قابل کشف هستند.
+انتشار به `ZARVAN_ALLOW_DEPLOY=1` و برای HTTPS به `allowedHosts` نیاز دارد.

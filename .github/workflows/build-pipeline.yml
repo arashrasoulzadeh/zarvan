@@ -39,4 +39,4 @@ jobs:
           cd packages/zarvan_tools
           dart run bin/zarvan.dart build web --project-dir "$RUNNER_TEMP/zarvan_game" --release --json > "$RUNNER_TEMP/build.jsonl"
           test -s "$RUNNER_TEMP/zarvan_game/build/web/index.html"
-          python -c "import json,os; events=[json.loads(l) for l in open(os.path.join(os.environ['RUNNER_TEMP'],'build.jsonl'),encoding='utf8') if l.strip()]; assert events[-1]['kind']=='pipelineSucceeded'"
+          python -c "import json,os; events=[json.loads(l) for l in open(os.path.join(os.environ['RUNNER_TEMP'],'build.jsonl'),encoding='utf8') if l.strip()]; assert any(e.get('kind')=='pipelineSucceeded' for e in events) and events[-1].get('type')=='buildSucceeded'"

@@ -6,5 +6,6 @@ export 'src/build/pipeline_assistance.dart';
 export 'src/build/pipeline_config.dart';
 export 'src/build/pipeline_diagnostic.dart';
 export 'src/build/pipeline_event.dart';
+export 'src/build/pipeline_modules.dart';
 export 'src/build/pipeline_history.dart';
 export 'src/build/pipeline_runner.dart';

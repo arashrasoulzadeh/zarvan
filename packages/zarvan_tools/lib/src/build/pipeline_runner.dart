@@ -80,6 +80,7 @@ class PipelineStepContext {
     required this.emit,
     PipelineCancellation? cancellation,
     this.attempt = 1,
+    this.secrets = const {},
   }) : cancellation = cancellation ?? PipelineCancellation();
 
   /// Root directory of the game project.
@@ -99,6 +100,14 @@ class PipelineStepContext {
 
   /// One-based handler attempt number, for idempotent retry-aware handlers.
   final int attempt;
+
+  /// Values explicitly resolved from the host environment for trusted handlers.
+  final Map<String, String> secrets;
+
+  /// Returns a declared secret or fails without exposing its value.
+  String secret(String alias) =>
+      secrets[alias] ??
+      (throw FormatException('Secret "$alias" is unavailable.'));
 
   /// Emits one plain log line for the current step.
   void log(String message) => emit(
@@ -176,6 +185,12 @@ class PipelineExecutorCapabilities {
       'structuredDiagnostics': true,
       'verifiedResume': true,
       'structuredEvents': true,
+      'lifecycleHooks': true,
+      'structuredConditions': true,
+      'buildProfiles': true,
+      'stepMatrices': true,
+      'declarativePlugins': true,
+      'environmentSecrets': 'declared-aliases',
       'artifactMetadata': true,
       'artifactRetentionEnabled': artifactRetentionEnabled,
       'cacheEnabled': cacheEnabled,
@@ -189,9 +204,9 @@ class PipelineExecutorCapabilities {
 /// and complete together; they are not a prediction of runtime scheduling.
 class PipelineInspection {
   PipelineInspection._(this.config, Iterable<List<String>> batches)
-      : batches = List.unmodifiable(
-          batches.map((batch) => List<String>.unmodifiable(batch)),
-        );
+    : batches = List.unmodifiable(
+        batches.map((batch) => List<String>.unmodifiable(batch)),
+      );
 
   /// Original validated pipeline configuration.
   final PipelineConfig config;
@@ -217,7 +232,8 @@ class PipelineInspection {
           'resourceCosts': step.resourceCosts,
           'inputs': step.inputs,
           'outputs': step.outputs,
-          'onFailure': (step.onFailure ?? config.onFailure) == FailurePolicy.stop
+          'onFailure':
+              (step.onFailure ?? config.onFailure) == FailurePolicy.stop
               ? 'stop'
               : 'continue',
           if (step.timeout != null)
@@ -259,7 +275,9 @@ class PipelineInspection {
       final label = step.resources.isEmpty
           ? '${step.id}\\n(${step.uses})'
           : '${step.id}\\n(${step.uses})\\n[${step.resources.join(', ')}]';
-      buffer.writeln('  "${_escapeDot(step.id)}" [label="${_escapeDot(label)}"];');
+      buffer.writeln(
+        '  "${_escapeDot(step.id)}" [label="${_escapeDot(label)}"];',
+      );
     }
     for (final step in config.steps) {
       for (final dep in step.needs) {
@@ -307,19 +325,22 @@ class PipelineRunner {
   final Map<String, PipelineStepHandler> _handlers;
 
   /// Describes this executor without inspecting a project or running a step.
-  PipelineExecutorCapabilities get capabilities => PipelineExecutorCapabilities._(
-    stepTypes: _handlers.keys,
-    cacheEnabled: cache != null,
-    eventPersistenceEnabled: eventLogFile != null,
-    artifactRetentionEnabled: artifactStore != null,
-  );
+  PipelineExecutorCapabilities get capabilities =>
+      PipelineExecutorCapabilities._(
+        stepTypes: _handlers.keys,
+        cacheEnabled: cache != null,
+        eventPersistenceEnabled: eventLogFile != null,
+        artifactRetentionEnabled: artifactStore != null,
+      );
 
   /// Validates [config] and constructs a possible parallel execution plan.
   /// Does not execute handlers, access the cache, emit run events or write files.
-  PipelineInspection inspect(PipelineConfig config, {
+  PipelineInspection inspect(
+    PipelineConfig config, {
     Set<String> targets = const {},
   }) {
-    config = _select(config, targets); 
+    final prepared = _prepareHooks(config, targets);
+    config = _select(prepared.$1, prepared.$2);
     final steps = _validate(config);
     final completed = <String>{};
     final batches = <List<String>>[];
@@ -348,6 +369,43 @@ class PipelineRunner {
     return PipelineInspection._(config, batches);
   }
 
+  (PipelineConfig, Set<String>) _prepareHooks(
+    PipelineConfig config,
+    Set<String> targets,
+  ) {
+    if (config.hooks.isEmpty || targets.isEmpty)
+      return (config.expandHooks(), targets);
+    // Validate the complete graph first, then retain hooks around the selected
+    // regular steps without pulling unrelated branches into the run.
+    _validate(config.expandHooks());
+    final hooks = config.hooks.values.expand((ids) => ids).toSet();
+    final steps = {for (final step in config.steps) step.id: step};
+    final selected = <String>{};
+    void include(String id) {
+      final step = steps[id];
+      if (step == null || hooks.contains(id))
+        throw FormatException('Unknown regular target "$id".');
+      if (!selected.add(id)) return;
+      for (final dependency in step.needs) {
+        include(dependency);
+      }
+    }
+
+    for (final id in targets) {
+      include(id);
+    }
+    return (
+      config
+          .withSteps(
+            config.steps
+                .where((s) => selected.contains(s.id) || hooks.contains(s.id))
+                .toList(),
+          )
+          .expandHooks(),
+      const {},
+    );
+  }
+
   PipelineConfig _select(PipelineConfig config, Set<String> targets) {
     final steps = _validate(config);
     if (targets.isEmpty) return config;
@@ -360,22 +418,17 @@ class PipelineRunner {
         include(dependency);
       }
     }
+
     for (final id in targets) {
       include(id);
     }
-    return PipelineConfig(
-      version: config.version,
-      maxParallel: config.maxParallel,
-      onFailure: config.onFailure,
-      resourceLimits: config.resourceLimits,
-      steps: config.steps.where((step) => selected.contains(step.id)).toList(),
+    return config.withSteps(
+      config.steps.where((step) => selected.contains(step.id)).toList(),
     );
   }
 
-  (PipelineConfig, LinkedHashMap<String, PipelineStepConfig>) _selectAndValidate(
-    PipelineConfig config,
-    Set<String> targets,
-  ) {
+  (PipelineConfig, LinkedHashMap<String, PipelineStepConfig>)
+  _selectAndValidate(PipelineConfig config, Set<String> targets) {
     final allSteps = _validate(config);
     if (targets.isEmpty) return (config, allSteps);
     final selected = <String>{};
@@ -387,22 +440,14 @@ class PipelineRunner {
         include(dependency);
       }
     }
+
     for (final id in targets) {
       include(id);
     }
     final filteredSteps = LinkedHashMap<String, PipelineStepConfig>.fromEntries(
       allSteps.entries.where((entry) => selected.contains(entry.key)),
     );
-    return (
-      PipelineConfig(
-        version: config.version,
-        maxParallel: config.maxParallel,
-        onFailure: config.onFailure,
-        resourceLimits: config.resourceLimits,
-        steps: filteredSteps.values.toList(),
-      ),
-      filteredSteps,
-    );
+    return (config.withSteps(filteredSteps.values.toList()), filteredSteps);
   }
 
   /// Runs [config], forwarding structured events to [onEvent].
@@ -427,6 +472,9 @@ class PipelineRunner {
     bool useCache = true,
     Map<String, int> stepDurationHints = const {},
   }) async {
+    final prepared = _prepareHooks(config, targets);
+    config = prepared.$1;
+    targets = prepared.$2;
     if (cache is FilePipelineCache) {
       (cache as FilePipelineCache).resetMemoizedState();
     }
@@ -434,9 +482,24 @@ class PipelineRunner {
     config = selected.$1;
     final steps = selected.$2;
     for (final id in requireCacheForSteps) {
-      if (!steps.containsKey(id)) throw FormatException('Unknown required cache step "$id".');
+      if (!steps.containsKey(id))
+        throw FormatException('Unknown required cache step "$id".');
     }
     final token = cancellation ?? PipelineCancellation();
+    final secrets = <String, String>{
+      for (final entry in config.secrets.entries)
+        if (Platform.environment[entry.value]?.isNotEmpty ?? false)
+          entry.key: Platform.environment[entry.value]!,
+    };
+    String redact(String value) {
+      final values = secrets.values.toList()
+        ..sort((a, b) => b.length.compareTo(a.length));
+      for (final secret in values) {
+        value = value.replaceAll(secret, '[REDACTED]');
+      }
+      return value;
+    }
+
     final actualRunId =
         runId ?? 'local-${DateTime.now().toUtc().microsecondsSinceEpoch}';
     final runStopwatch = Stopwatch()..start();
@@ -490,7 +553,8 @@ class PipelineRunner {
       var total = 0;
       for (final id in steps.keys) {
         final state = states[id];
-        if (state != PipelineStepState.pending && state != PipelineStepState.running) {
+        if (state != PipelineStepState.pending &&
+            state != PipelineStepState.running) {
           remaining[id] = 0;
           continue;
         }
@@ -510,13 +574,29 @@ class PipelineRunner {
       int path(String id) => memo.putIfAbsent(id, () {
         final own = remaining[id] ?? 0;
         if (own == 0) return 0;
-        return own + steps[id]!.needs.fold<int>(0, (v, dep) => math.max(v, path(dep)));
+        return own +
+            steps[id]!.needs.fold<int>(0, (v, dep) => math.max(v, path(dep)));
       });
       final longest = steps.keys.fold<int>(0, (v, id) => math.max(v, path(id)));
       return math.max(longest, (total / config.maxParallel).ceil());
     }
 
     void emit(PipelineEvent event) {
+      if (secrets.isNotEmpty) {
+        final d = event.diagnostic;
+        event = event.sanitized(
+          event.message == null ? null : redact(event.message!),
+          d == null
+              ? null
+              : PipelineDiagnostic(
+                  code: d.code,
+                  message: redact(d.message),
+                  retryable: d.retryable,
+                  path: d.path == null ? null : redact(d.path!),
+                  suggestedActions: d.suggestedActions.map(redact).toList(),
+                ),
+        );
+      }
       if (event.stepId != null &&
           event.kind == PipelineEventKind.stepProgress &&
           event.progress != null) {
@@ -581,12 +661,20 @@ class PipelineRunner {
       var advanced = false;
       if (token.isCancelled) {
         stopScheduling = true;
-        for (final id in states.keys.toList()) {
-          block(id, 'Pipeline cancelled.');
-        }
       }
       for (final step in steps.values) {
         if (states[step.id] != PipelineStepState.pending) continue;
+        if (step.runOn != PipelineRunOn.success) continue;
+        if (token.isCancelled || stopScheduling) {
+          block(
+            step.id,
+            token.isCancelled
+                ? 'Pipeline cancelled.'
+                : 'Pipeline stopped after a step failure.',
+          );
+          advanced = true;
+          continue;
+        }
         final dependencyStates = step.needs.map((id) => states[id]!);
         if (dependencyStates.any(
           (state) =>
@@ -598,21 +686,54 @@ class PipelineRunner {
         }
       }
 
-      if (!stopScheduling) {
+      {
         final orderedSteps = criticalPath == null
             ? steps.values
-            : (steps.values.toList()
-                ..sort((a, b) => (criticalPath[b.id] ?? 0).compareTo(criticalPath[a.id] ?? 0)));
+            : (steps.values.toList()..sort(
+                (a, b) => (criticalPath[b.id] ?? 0).compareTo(
+                  criticalPath[a.id] ?? 0,
+                ),
+              ));
         for (final step in orderedSteps) {
-          if (token.isCancelled || running.length >= config.maxParallel) break;
+          if (running.length >= config.maxParallel) break;
           if (states[step.id] != PipelineStepState.pending) continue;
-          if (!step.needs.every(
-            (id) => states[id] == PipelineStepState.succeeded,
-          )) {
+          if (step.runOn == PipelineRunOn.success &&
+              (stopScheduling || token.isCancelled))
+            continue;
+          final settled = step.needs.every(
+            (id) =>
+                states[id] != PipelineStepState.pending &&
+                states[id] != PipelineStepState.running,
+          );
+          if (step.runOn == PipelineRunOn.success
+              ? !step.needs.every(
+                  (id) => states[id] == PipelineStepState.succeeded,
+                )
+              : !settled)
+            continue;
+          final skip =
+              (step.runOn == PipelineRunOn.failure &&
+                  !step.needs.any(
+                    (id) => states[id] == PipelineStepState.failed,
+                  )) ||
+              !_conditionMatches(step.when, config, outputs);
+          if (skip) {
+            states[step.id] = PipelineStepState.succeeded;
+            outputs[step.id] = const {'skipped': true};
+            emit(
+              PipelineEvent(
+                kind: PipelineEventKind.stepSucceeded,
+                stepId: step.id,
+                timestamp: DateTime.now().toUtc(),
+                message: 'Skipped by condition.',
+              ),
+            );
+            advanced = true;
             continue;
           }
           if (step.resources.any(heldResources.contains)) continue;
-          if (!_fitsResources(step, usedCapacity, config.resourceLimits)) continue;
+          if (!_fitsResources(step, usedCapacity, config.resourceLimits))
+            continue;
           heldResources.addAll(step.resources);
           _changeResources(step, usedCapacity, 1);
           startedMs[step.id] = runStopwatch.elapsedMilliseconds;
@@ -631,12 +752,24 @@ class PipelineRunner {
             states,
             errors,
             emit,
-            useCache ? cache : null,
+            useCache &&
+                    config.secrets.isEmpty &&
+                    step.runOn == PipelineRunOn.success &&
+                    !const {
+                      'zarvan.notify',
+                      'zarvan.deploy.http',
+                      'zarvan.deploy.command',
+                    }.contains(step.uses)
+                ? cache
+                : null,
             forced.contains(step.id),
             requireCacheForSteps.contains(step.id),
             projectDirectory,
             actualRunId,
-            token,
+            step.runOn != PipelineRunOn.success
+                ? PipelineCancellation()
+                : token,
+            secrets,
             () => stopScheduling = true,
           );
           running[step.id] = future;
@@ -654,14 +787,6 @@ class PipelineRunner {
           ...running.values,
           if (!token.isCancelled) token.whenCancelled,
         ]);
-      } else if ((stopScheduling || token.isCancelled) &&
-          states.values.any((state) => state == PipelineStepState.pending)) {
-        for (final id in states.keys.toList()) {
-          block(id, token.isCancelled
-              ? 'Pipeline cancelled.'
-              : 'Pipeline stopped after a step failure.');
-        }
-        advanced = true;
       } else if (!advanced &&
           states.values.any((state) => state == PipelineStepState.pending)) {
         throw StateError('Pipeline scheduler stalled after graph validation.');
@@ -712,6 +837,7 @@ class PipelineRunner {
     String projectDirectory,
     String runId,
     PipelineCancellation cancellation,
+    Map<String, String> secrets,
     void Function() stop,
   ) async {
     final stepStopwatch = Stopwatch()..start();
@@ -723,6 +849,7 @@ class PipelineRunner {
       }
       emit(event);
     }
+
     try {
       cancellation.throwIfCancelled();
       final dependencyOutputs = {
@@ -734,6 +861,7 @@ class PipelineRunner {
         dependencyOutputs: dependencyOutputs,
         emit: stepEmit,
         cancellation: cancellation,
+        secrets: secrets,
       );
       String? cacheKey;
       CachedStepResult? cached;
@@ -748,7 +876,9 @@ class PipelineRunner {
           if (forceExecution) {
             cacheStatus = PipelineCacheStatus.bypass;
             cacheReason = 'rerun-requested';
-            context.log('Cache bypassed: requested rerun or downstream dependency.');
+            context.log(
+              'Cache bypassed: requested rerun or downstream dependency.',
+            );
           } else if (cacheKey != null) {
             cached = await cache.restore(step, cacheKey);
             if (cached == null) {
@@ -762,7 +892,9 @@ class PipelineRunner {
           } else if (step.inputs.isNotEmpty && step.outputs.isNotEmpty) {
             cacheStatus = PipelineCacheStatus.uncached;
             cacheReason = 'input-unavailable';
-            context.log('Cache unavailable: declared inputs could not be keyed.');
+            context.log(
+              'Cache unavailable: declared inputs could not be keyed.',
+            );
           } else {
             cacheStatus = PipelineCacheStatus.uncached;
             cacheReason = 'no-inputs-or-outputs';
@@ -841,14 +973,19 @@ class PipelineRunner {
       errors[step.id] = error;
       states[step.id] = PipelineStepState.failed;
       final diagnostic = error is PipelineCancelledException
-          ? const PipelineDiagnostic(code: 'CANCELLED', message: 'The build was cancelled.')
+          ? const PipelineDiagnostic(
+              code: 'CANCELLED',
+              message: 'The build was cancelled.',
+            )
           : PipelineDiagnostic.fromOutput(error, logTail);
       emit(
         PipelineEvent(
           kind: PipelineEventKind.stepFailed,
           stepId: step.id,
           timestamp: DateTime.now().toUtc(),
-          message: error is ProcessException ? diagnostic.message : error.toString(),
+          message: error is ProcessException
+              ? diagnostic.message
+              : error.toString(),
           exitCode: error is ProcessException ? error.errorCode : null,
           diagnostic: diagnostic,
           durationMs: stepStopwatch.elapsedMilliseconds,
@@ -868,6 +1005,7 @@ class PipelineRunner {
         dependencyOutputs: context.dependencyOutputs,
         emit: context.emit,
         cancellation: context.cancellation,
+        secrets: context.secrets,
         attempt: attempt,
       );
       try {
@@ -929,18 +1067,25 @@ class PipelineRunner {
           dependencyOutputs: context.dependencyOutputs,
           emit: context.emit,
           cancellation: child,
+          secrets: context.secrets,
           attempt: context.attempt,
         ),
       );
       parent.throwIfCancelled();
       if (timedOut || stopwatch.elapsed >= timeout) {
-        throw TimeoutException('Step "${context.step.id}" exceeded its timeout.', timeout);
+        throw TimeoutException(
+          'Step "${context.step.id}" exceeded its timeout.',
+          timeout,
+        );
       }
       return result;
     } on Object {
       parent.throwIfCancelled();
       if (timedOut || stopwatch.elapsed >= timeout) {
-        throw TimeoutException('Step "${context.step.id}" exceeded its timeout.', timeout);
+        throw TimeoutException(
+          'Step "${context.step.id}" exceeded its timeout.',
+          timeout,
+        );
       }
       rethrow;
     } finally {
@@ -965,17 +1110,21 @@ class PipelineRunner {
       final store = artifactStore;
       if (store != null && type != FileSystemEntityType.notFound) {
         final retained = await store.retain(
-          runId: runId, stepId: step.id, output: output,
-        );
-        emit(PipelineEvent(
-          kind: PipelineEventKind.artifactPublished,
+          runId: runId,
           stepId: step.id,
-          timestamp: DateTime.now().toUtc(),
-          artifactPath: retained.path,
-          artifactSize: retained.size,
-          artifactKind: retained.kind,
-          artifactSha256: retained.sha256,
-        ));
+          output: output,
+        );
+        emit(
+          PipelineEvent(
+            kind: PipelineEventKind.artifactPublished,
+            stepId: step.id,
+            timestamp: DateTime.now().toUtc(),
+            artifactPath: retained.path,
+            artifactSize: retained.size,
+            artifactKind: retained.kind,
+            artifactSha256: retained.sha256,
+          ),
+        );
         continue;
       }
       if (type == FileSystemEntityType.file) {
@@ -1030,7 +1179,9 @@ class PipelineRunner {
       throw ArgumentError.value(config.maxParallel, 'maxParallel');
     }
     for (final limit in config.resourceLimits.entries) {
-      if (limit.key.isEmpty || limit.key.trim() != limit.key || limit.value < 1) {
+      if (limit.key.isEmpty ||
+          limit.key.trim() != limit.key ||
+          limit.value < 1) {
         throw FormatException('Invalid resource limit "${limit.key}".');
       }
     }
@@ -1043,10 +1194,19 @@ class PipelineRunner {
         throw FormatException('Duplicate step ID "${step.id}".');
       }
       _validateDeclaredPaths(step);
+      _conditionMatches(
+        step.when,
+        config,
+        const {},
+        validate: true,
+        needs: step.needs,
+      );
       for (final cost in step.resourceCosts.entries) {
         final limit = config.resourceLimits[cost.key];
         if (cost.value < 1 || limit == null || cost.value > limit) {
-          throw FormatException('Step "${step.id}" has an invalid cost for resource "${cost.key}".');
+          throw FormatException(
+            'Step "${step.id}" has an invalid cost for resource "${cost.key}".',
+          );
         }
       }
       if (step.timeout != null && step.timeout! <= Duration.zero) {
@@ -1057,7 +1217,8 @@ class PipelineRunner {
       }
       final resources = <String>{};
       for (final resource in step.resources) {
-        if (resource.isEmpty || resource.trim() != resource ||
+        if (resource.isEmpty ||
+            resource.trim() != resource ||
             !resources.add(resource)) {
           throw FormatException(
             'Step "${step.id}" has an empty, untrimmed or duplicate resource "$resource".',
@@ -1176,8 +1337,95 @@ bool _fitsResources(
   (entry) => (used[entry.key] ?? 0) + entry.value <= (limits[entry.key] ?? 0),
 );
 
-void _changeResources(PipelineStepConfig step, Map<String, int> used, int sign) {
+void _changeResources(
+  PipelineStepConfig step,
+  Map<String, int> used,
+  int sign,
+) {
   for (final entry in step.resourceCosts.entries) {
     used[entry.key] = (used[entry.key] ?? 0) + sign * entry.value;
+  }
+}
+
+bool _conditionMatches(
+  Object? condition,
+  PipelineConfig config,
+  Map<String, Map<String, Object?>> outputs, {
+  bool validate = false,
+  List<String> needs = const [],
+}) {
+  if (condition == null) return true;
+  if (condition is bool) return condition;
+  if (condition is! Map<String, Object?> || condition.length != 1) {
+    throw const FormatException(
+      'when must be a boolean or a single condition mapping.',
+    );
+  }
+  final entry = condition.entries.single;
+  final value = entry.value;
+  switch (entry.key) {
+    case 'all':
+    case 'any':
+      if (value is! List || value.isEmpty)
+        throw FormatException('${entry.key} requires a nonempty list.');
+      final results = [
+        for (final item in value)
+          _conditionMatches(
+            item,
+            config,
+            outputs,
+            validate: validate,
+            needs: needs,
+          ),
+      ];
+      return entry.key == 'all'
+          ? results.every((v) => v)
+          : results.any((v) => v);
+    case 'not':
+      return !_conditionMatches(
+        value,
+        config,
+        outputs,
+        validate: validate,
+        needs: needs,
+      );
+    case 'profile':
+    case 'platform':
+      final values = value is List ? value : [value];
+      if (values.isEmpty || values.any((v) => v is! String))
+        throw FormatException('${entry.key} requires strings.');
+      return values.contains(
+        entry.key == 'profile' ? config.profile : config.platform,
+      );
+    case 'env':
+      if (value is! Map<String, Object?> ||
+          value.isEmpty ||
+          value.values.any((v) => v is! String)) {
+        throw const FormatException(
+          'when.env must map environment names to strings.',
+        );
+      }
+      return value.entries.every((e) => Platform.environment[e.key] == e.value);
+    case 'output':
+      if (value is! Map<String, Object?> ||
+          value['step'] is! String ||
+          value['key'] is! String ||
+          !value.containsKey('equals')) {
+        throw const FormatException(
+          'when.output requires step, key and equals.',
+        );
+      }
+      final id = value['step'] as String;
+      if (validate) {
+        if (!needs.contains(id))
+          throw FormatException(
+            'Condition output "$id" must be a direct dependency.',
+          );
+        return true;
+      }
+      return outputs[id]?.containsKey(value['key']) == true &&
+          outputs[id]![value['key']] == value['equals'];
+    default:
+      throw FormatException('Unknown condition "${entry.key}".');
   }
 }

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Add build profiles, versioned plugin aliases, lifecycle hooks, conditions, matrices, quality gates, packaging, notifications and opt-in deployment handlers.
+
+- Stream periodic heartbeats during silent Flutter builds and add `zarvan build --verbose` to forward Flutter diagnostic output.
+
 - Add a loopback build service for trusted projects and a Studio panel for
   live events, cancellation, history and verified file downloads.
 - Terminate build process trees on cancellation, check Flutter SDK constraints

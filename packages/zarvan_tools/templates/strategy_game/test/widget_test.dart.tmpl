@@ -8,7 +8,7 @@ import 'package:{{PROJECT_NAME}}/main.dart';
 void main() {
   testWidgets('game boots and renders', (tester) async {
     final options = PlayerOptionsManager(InMemoryPlayerOptionsStorage());
-    final game = MyGame(const GameConfig(worldWidth: 384, worldHeight: 432), options);
+    final game = MyGame(const GameConfig(worldWidth: 384, worldHeight: 432), options, enableAudio: false);
     await tester.pumpWidget(MaterialApp(home: GameRunner(game: game)));
 
     await tester.pump();

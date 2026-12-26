@@ -396,7 +396,7 @@ void main() {
       );
 
       final unlitEntity = world.spawn();
-      world.componentsOf<Position>().set(unlitEntity, Position(100, 0));
+      world.componentsOf<Position>().set(unlitEntity, Position(120, 0));
       world.componentsOf<Sprite>().set(
         unlitEntity,
         Sprite('atlas', 'white', zIndex: 1, scaleX: 50, scaleY: 50),
@@ -433,12 +433,13 @@ void main() {
       );
       await tester.pump(const Duration(milliseconds: 16));
 
-      // World (0,0) -> screen (200,150); world (100,0) -> screen (300,150)
+      // Separate the sprites so the unlit band cannot cover the lit sample.
+      // World (0,0) -> screen (200,150); world (120,0) -> screen (320,150).
       final litPixel = (await tester.runAsync(
         () => _pixelAt(tester, boundaryKey, const Offset(200, 150)),
       ))!;
       final unlitPixel = (await tester.runAsync(
-        () => _pixelAt(tester, boundaryKey, const Offset(300, 150)),
+        () => _pixelAt(tester, boundaryKey, const Offset(320, 150)),
       ))!;
 
       expect(

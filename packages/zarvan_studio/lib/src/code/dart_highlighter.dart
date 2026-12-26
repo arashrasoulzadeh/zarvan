@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'marks.dart';
+import 'json_document.dart';
 
 /// What a run of Dart source is, for colouring.
 enum DartTokenKind { comment, string, number, keyword, type, plain }
@@ -280,5 +281,57 @@ class DartHighlightController extends TextEditingController {
       case null:
         return TextStyle(color: colour);
     }
+  }
+}
+
+/// Highlights JSON keys, strings, numbers and literals without changing text.
+class JsonHighlightController extends TextEditingController {
+  JsonHighlightController({super.text});
+
+  List<TextMark> _searchMarks = const [];
+
+  /// Highlights search results in the current buffer.
+  set searchMarks(List<TextMark> value) {
+    if (listEquals(_searchMarks, value)) return;
+    _searchMarks = value;
+    notifyListeners();
+  }
+
+  @override
+  TextSpan buildTextSpan({
+    required BuildContext context,
+    TextStyle? style,
+    required bool withComposing,
+  }) {
+    final palette = Theme.of(context).brightness == Brightness.dark
+        ? dartDarkPalette
+        : dartLightPalette;
+    final tokens = <DartToken>[
+      for (final token in scanJsonTokens(text))
+        DartToken(text.substring(token.start, token.end), switch (token.kind) {
+          JsonTokenKind.key => DartTokenKind.type,
+          JsonTokenKind.string => DartTokenKind.string,
+          JsonTokenKind.number => DartTokenKind.number,
+          JsonTokenKind.literal => DartTokenKind.keyword,
+          _ => DartTokenKind.plain,
+        }),
+    ];
+    return TextSpan(
+      style: style,
+      children: [
+        for (final run in applyMarks(tokens, _searchMarks))
+          TextSpan(
+            text: run.text,
+            style: TextStyle(
+              color: palette[run.kind],
+              backgroundColor: switch (run.mark?.kind) {
+                MarkKind.currentMatch => const Color(0xAAFFA500),
+                MarkKind.searchMatch => const Color(0x66FFA500),
+                _ => null,
+              },
+            ),
+          ),
+      ],
+    );
   }
 }

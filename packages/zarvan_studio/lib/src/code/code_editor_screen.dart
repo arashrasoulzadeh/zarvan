@@ -20,6 +20,7 @@ import 'completion.dart';
 import 'code_flow.dart';
 import 'code_flow_panel.dart';
 import 'dart_highlighter.dart';
+import 'json_document.dart';
 import 'find_replace.dart';
 import 'marks.dart';
 import 'project_symbols.dart';
@@ -211,6 +212,7 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
   bool _findOpen = false;
   bool _replaceOpen = false;
   bool _outlineSidebarVisible = false;
+  Timer? _jsonOutlineTimer;
   bool _dockVisible = true;
   double _dockHeight = 210;
   _CodeDockPanel? _activeDockPanel;
@@ -275,6 +277,8 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
     _previousText = _saved;
     _text = _isDart
         ? DartHighlightController(text: _saved)
+        : _isJson
+        ? JsonHighlightController(text: _saved)
         : TextEditingController(text: _saved);
     if (_isDart) _refreshFlow();
     _text.addListener(_onTextChanged);
@@ -501,6 +505,14 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
   }
 
   void _onTextChanged() {
+    if (_isJson && _outlineSidebarVisible && _text.text != _previousText) {
+      _jsonOutlineTimer?.cancel();
+      _jsonOutlineTimer = Timer(const Duration(milliseconds: 250), () {
+        if (mounted && _outlineSidebarVisible) {
+          setState(() => _outline = _jsonSymbols());
+        }
+      });
+    }
     _scheduleRecovery();
     _syncFolds();
     _session?.change(widget.filePath, _text.text);
@@ -841,6 +853,7 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
   void dispose() {
     _symbolScanRequest++;
     _recoveryTimer?.cancel();
+    _jsonOutlineTimer?.cancel();
     _flowTimer?.cancel();
     if (widget.shouldSaveRecoveryOnDispose?.call() ?? true) {
       if (_dirty) _recovery?.write(_text.text);
@@ -1283,9 +1296,27 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
   /// there. Toggling it closed again when it's already open, rather than
   /// re-requesting it, matches how the hover/references/quick-fix panels
   /// each already behave.
+  List<DocumentSymbolEntry> _jsonSymbols() => [
+    for (final entry in jsonOutline(_text.text))
+      DocumentSymbolEntry(
+        entry.name,
+        'property',
+        entry.line,
+        entry.column,
+        entry.depth,
+      ),
+  ];
+
   Future<void> _toggleOutline() async {
     if (_outlineSidebarVisible) {
       setState(() => _outlineSidebarVisible = false);
+      return;
+    }
+    if (_isJson) {
+      setState(() {
+        _outline = _jsonSymbols();
+        _outlineSidebarVisible = true;
+      });
       return;
     }
     if (_outline != null) {
@@ -1723,13 +1754,24 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
     setState(() => _matchIndex = 0);
   }
 
-  /// Marks every match in the Dart highlighter, with the current one brighter.
-  /// Does nothing for a non-Dart file, which has no highlighter to mark.
+  /// Marks every match in Dart and JSON, with the current one brighter.
   void _updateSearchHighlights() {
     final highlighter = _text;
-    if (highlighter is! DartHighlightController) return;
+    if (highlighter is! DartHighlightController &&
+        highlighter is! JsonHighlightController) {
+      return;
+    }
+    void setMarks(List<TextMark> marks) {
+      if (highlighter is DartHighlightController) {
+        highlighter.searchMarks = marks;
+      }
+      if (highlighter is JsonHighlightController) {
+        highlighter.searchMarks = marks;
+      }
+    }
+
     if (!_findOpen || _findController.text.isEmpty) {
-      highlighter.searchMarks = const [];
+      setMarks(const []);
       return;
     }
     final matches = _matches;
@@ -1737,14 +1779,14 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
       0,
       matches.isEmpty ? 0 : matches.length - 1,
     );
-    highlighter.searchMarks = [
+    setMarks([
       for (var i = 0; i < matches.length; i++)
         TextMark(
           matches[i].start,
           matches[i].end,
           kind: i == current ? MarkKind.currentMatch : MarkKind.searchMatch,
         ),
-    ];
+    ]);
   }
 
   /// Handles keys inside the find field: Escape closes the bar, Shift+Enter
@@ -2655,7 +2697,7 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
                   : Icons.fact_check_outlined,
               onPressed: _analyzing ? null : _analyze,
             ),
-          if (_readySession != null)
+          if (_readySession != null || _isJson)
             _ideToolButton(
               context,
               key: const Key('code-outline'),
@@ -2765,7 +2807,7 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
                       StudioStrings.t('code.analyze'),
                     ),
                   ),
-                if (_readySession != null)
+                if (_readySession != null || _isJson)
                   PopupMenuItem(
                     value: _CodeHeaderAction.outline,
                     child: _codeActionMenuItem(

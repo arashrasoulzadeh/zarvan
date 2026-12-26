@@ -2,7 +2,7 @@
 
 # zarvan_studio
 
-[Inventory home](README.md) · 448 paths · Exact paths relative to repository root.
+[Inventory home](README.md) · 449 paths · Exact paths relative to repository root.
 
 Use the public entrypoints, implementation, docs and corresponding tests together. Presence here is not a claim that a file is public API or that its tests pass.
 
@@ -15,7 +15,7 @@ Use the public entrypoints, implementation, docs and corresponding tests togethe
 - `packages/zarvan_studio/lib/studio_ui.dart`
 - `packages/zarvan_studio/lib/zarvan_studio.dart`
 
-## Library implementation (96)
+## Library implementation (97)
 
 ### `packages/zarvan_studio/lib/src`
 
@@ -60,6 +60,7 @@ Use the public entrypoints, implementation, docs and corresponding tests togethe
 - `packages/zarvan_studio/lib/src/code/editor_settings.dart`
 - `packages/zarvan_studio/lib/src/code/find_replace.dart`
 - `packages/zarvan_studio/lib/src/code/folding.dart`
+- `packages/zarvan_studio/lib/src/code/json_document.dart`
 - `packages/zarvan_studio/lib/src/code/marks.dart`
 - `packages/zarvan_studio/lib/src/code/project_symbols.dart`
 

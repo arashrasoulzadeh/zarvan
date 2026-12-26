@@ -1,0 +1,104 @@
+import 'dart:convert';
+
+/// The lexical roles used to display a JSON document while it is being edited.
+enum JsonTokenKind { key, string, number, literal, punctuation, plain }
+
+/// A token's UTF-16 offsets and location in the original document.
+class JsonToken {
+  const JsonToken(
+    this.kind,
+    this.start,
+    this.end,
+    this.line,
+    this.column,
+    this.depth,
+  );
+
+  final JsonTokenKind kind;
+  final int start;
+  final int end;
+  final int line;
+  final int column;
+
+  /// Container depth for a property, with the root object's properties at zero.
+  final int depth;
+}
+
+final _jsonTokens = RegExp(
+  r'"(?:\\[^\r\n]|[^"\\\r\n])*"?|-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?|true\b|false\b|null\b|[{}\[\],:]|\s+|.',
+);
+
+/// Scans even incomplete JSON, preserving every character and its location.
+/// Syntax validation remains the responsibility of [jsonDecode].
+Iterable<JsonToken> scanJsonTokens(String source) sync* {
+  var line = 0;
+  var column = 0;
+  var depth = 0;
+  for (final match in _jsonTokens.allMatches(source)) {
+    final text = match.group(0)!;
+    final first = text.codeUnitAt(0);
+    var kind = JsonTokenKind.plain;
+    if (first == 34) {
+      var next = match.end;
+      while (next < source.length && source.codeUnitAt(next) <= 32) {
+        next++;
+      }
+      kind = next < source.length && source.codeUnitAt(next) == 58
+          ? JsonTokenKind.key
+          : JsonTokenKind.string;
+    } else if (first == 45 || (first >= 48 && first <= 57)) {
+      kind = JsonTokenKind.number;
+    } else if (text == 'true' || text == 'false' || text == 'null') {
+      kind = JsonTokenKind.literal;
+    } else if ('{}[],:'.contains(text) && text.length == 1) {
+      kind = JsonTokenKind.punctuation;
+      if (text == '}' || text == ']') depth = depth > 0 ? depth - 1 : 0;
+    }
+    yield JsonToken(
+      kind,
+      match.start,
+      match.end,
+      line,
+      column,
+      depth > 0 ? depth - 1 : 0,
+    );
+    if (text == '{' || text == '[') depth++;
+    for (final unit in text.codeUnits) {
+      if (unit == 10) {
+        line++;
+        column = 0;
+      } else {
+        column++;
+      }
+    }
+  }
+}
+
+/// One navigable JSON property, including properties in nested objects.
+class JsonOutlineEntry {
+  const JsonOutlineEntry(this.name, this.line, this.column, this.depth);
+  final String name;
+  final int line;
+  final int column;
+  final int depth;
+}
+
+/// Returns property locations from the current buffer, including partial JSON.
+List<JsonOutlineEntry> jsonOutline(String source, {int limit = 2000}) {
+  final entries = <JsonOutlineEntry>[];
+  if (limit <= 0) return entries;
+  for (final token in scanJsonTokens(source)) {
+    if (token.kind != JsonTokenKind.key) continue;
+    final raw = source.substring(token.start, token.end);
+    String name = raw;
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is String) name = decoded;
+    } on FormatException {
+      // Keep the partial key visible while the user is typing.
+    }
+    entries.add(JsonOutlineEntry(name, token.line, token.column, token.depth));
+    if (entries.length >= limit) break;
+  }
+  return entries;
+}

@@ -58,7 +58,10 @@ Project Explorer available at the left:
 Open the folder containing `pubspec.yaml` and `assets/`. A levels directory is
 optional. Expand **Project files → Files** and open any JSON file to edit its
 content. Studio opens engine level documents in the level editor and other JSON
-files in the text editor. Use **Format document** in the editor menu or
+files in the text editor. JSON keys, strings and values are highlighted.
+Open **Outline** to navigate nested properties in the current buffer, and use
+find to highlight matching text. The outline shows up to 2,000 properties.
+Use **Format document** in the editor menu or
 `Shift+Alt+F` to validate and indent JSON. Invalid JSON remains unchanged and
 the editor displays the parse error. Save with `Cmd/Ctrl+S`.
 

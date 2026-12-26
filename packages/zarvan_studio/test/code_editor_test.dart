@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:zarvan_studio/src/code/code_editor_screen.dart';
 import 'package:zarvan_studio/src/code/code_flow.dart';
+import 'package:zarvan_studio/src/code/json_document.dart';
 import 'package:zarvan_studio/src/project/studio_project.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -17,6 +18,21 @@ void main() {
     Directory('${root.path}/lib').createSync();
   });
   tearDown(() => root.deleteSync(recursive: true));
+
+  test('JSON outline tracks nested and escaped keys in partial documents', () {
+    const source = '{\n  "items": [{"na\\u006de": "a: b"}],\n  "unfinished"';
+    final entries = jsonOutline(source);
+    expect(entries.map((entry) => entry.name), ['items', 'name']);
+    expect(entries.map((entry) => entry.depth), [0, 2]);
+    expect(entries.last.line, 1);
+    expect(entries.last.column, 13);
+    final tokens = scanJsonTokens(source).toList();
+    expect(
+      tokens.map((token) => source.substring(token.start, token.end)).join(),
+      source,
+    );
+    expect(jsonOutline(source, limit: 1), hasLength(1));
+  });
 
   test('script dependency graph links relative and package imports to files', () async {
     final lib = Directory('${root.path}/lib');

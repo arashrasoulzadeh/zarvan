@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Highlight JSON syntax and search matches in Studio, and add a live property
+  outline for navigating nested JSON documents.
+
 - Add a Dart script dependency view with import, export and part links, and
   format and validate ordinary JSON documents in the Studio editor.
 - Isolate temporary files for atomic saves and support recovery snapshots for

@@ -103,7 +103,17 @@ class _DebugPanelState extends State<DebugPanel> {
             await session.request('configurationDone', {});
           });
       await Future.wait([launch, configured]);
-      if (mounted) setState(() => _status = 'Debugger connected');
+      // Discover a running thread so Pause also works before the first stop.
+      final threads = await session.request('threads', {});
+      final list = (threads['body'] as Map?)?['threads'] as List? ?? [];
+      if (mounted) {
+        setState(() {
+          if (_thread == null && list.isNotEmpty && list.first is Map) {
+            _thread = (list.first as Map)['id'] as int?;
+          }
+          _status = 'Debugger connected';
+        });
+      }
     } on Object catch (error) {
       await adapter?.close();
       await _events?.cancel();

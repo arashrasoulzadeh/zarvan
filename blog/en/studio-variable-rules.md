@@ -3,9 +3,6 @@ title: "Variable rules in Studio"
 description: "Author and inspect scoped gameplay rules in Studio."
 date: "2026-12-26"
 ---
-
-# Variable rules in Studio
-
 Studio lets creators define variables, configure rules and hooks, and inspect
 live changes during playtest. Game values carry across scenes and saves, while
 scene and entity values follow world snapshots.

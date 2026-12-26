@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:zarvan_core/zarvan_core.dart';
 import 'package:zarvan_core/zarvan_core_idle.dart' show registerIdleComponents;
 import 'package:zarvan_flutter/zarvan_flutter.dart';
@@ -9,6 +11,7 @@ import 'package:zarvan_physics/zarvan_physics.dart'
     show registerPhysicsComponents, installTriggerZones;
 
 import '../plugins/studio_plugins.dart';
+import 'live_document_patch.dart';
 
 /// A live engine `World` built from an in-memory level, with the platformer
 /// systems installed, so the preview runs the same simulation a game would.
@@ -26,7 +29,28 @@ class PreviewWorld {
   final InputState? input;
   final PreviewRuntimeSettings runtime;
 
-  PreviewWorld._(this.world, this.named, this.input, this.runtime);
+  Map<String, dynamic> _source;
+
+  PreviewWorld._(this.world, this.named, this.input, this.runtime, this._source);
+
+  /// Whether the editor document differs from the last applied source.
+  bool matchesDocument(LevelDocument document) =>
+      jsonEncode(_source) == jsonEncode(document.toJson());
+
+  /// Applies compatible component edits without resetting simulation state.
+  /// Returns false when the caller must rebuild the preview.
+  bool tryApplyDocument(LevelDocument document) {
+    final next = jsonDecode(jsonEncode(document.toJson())) as Map<String, dynamic>;
+    final patch = liveDocumentPatch(_source, next, named);
+    if (patch == null) return false;
+    try {
+      world.applyPatch(patch, strict: true);
+      _source = next;
+      return true;
+    } on Object {
+      return false;
+    }
+  }
 
   /// Loads [document], running registered plugin setup at the documented stages.
   /// Throws [LevelLoadException] when the level is structurally invalid; plugin
@@ -92,7 +116,8 @@ class PreviewWorld {
       input = state;
       world.components.storeOf<InputState>().set(inputEntity, state);
     }
-    return PreviewWorld._(world, named, input, runtime);
+    return PreviewWorld._(world, named, input, runtime,
+      jsonDecode(jsonEncode(document.toJson())) as Map<String, dynamic>);
   }
 
   /// Advances the simulation by [dt] seconds.

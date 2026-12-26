@@ -3,9 +3,6 @@ title: "Reading ZARVAN's latest benchmark results in context"
 description: "Our latest checked-in runtime data and what an independent Unity, Godot, and Unreal game-building benchmark does—and does not—compare."
 date: "2026-12-19"
 ---
-
-# Reading ZARVAN's latest benchmark results in context
-
 Benchmark numbers are useful only when the measurement answers a clear question. We updated ZARVAN's benchmark page to separate two different questions: how ZARVAN changed against its own earlier baseline, and how coding agents completed game-building tasks across several engines.
 
 ## ZARVAN before and after

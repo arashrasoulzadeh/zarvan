@@ -643,6 +643,14 @@ def _blog_page(site_cfg: dict, *, lang: str, title: str, description: str,
 <script src="{to_root}assets/site.js?v=1" defer></script></body></html>'''
 
 
+def _blog_body_without_duplicate_title(body: str, title: str) -> str:
+    """The article template renders the frontmatter title as its H1."""
+    lines = body.lstrip().splitlines(keepends=True)
+    if lines and lines[0].strip() == f"# {title}":
+        return "".join(lines[1:]).lstrip()
+    return body
+
+
 def _build_blog(out_dir: Path, blog_dir: Path, site_cfg: dict, errors: list[str],
                 sitemap_urls: list[str], search_index: list[dict], landing_file: Path) -> None:
     """Build the editorial blog independently from docs navigation and indexes."""
@@ -675,7 +683,7 @@ def _build_blog(out_dir: Path, blog_dir: Path, site_cfg: dict, errors: list[str]
                 errors.append(f"{src.relative_to(REPO_ROOT)}: empty blog post")
                 continue
             md.reset()
-            rendered = md.convert(_preprocess_markdown(body))
+            rendered = md.convert(_preprocess_markdown(_blog_body_without_duplicate_title(body, meta["title"])))
             post[lang] = {"meta": meta, "body": rendered, "text": _strip_text(rendered)}
         if "en" in post and "fa" in post:
             if post["en"]["meta"]["date"] != post["fa"]["meta"]["date"]:

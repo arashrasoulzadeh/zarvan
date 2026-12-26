@@ -4,7 +4,7 @@ import 'dart:ui' as ui;
 import 'package:zarvan_core/zarvan_core.dart';
 import 'package:zarvan_flutter/zarvan_flutter.dart';
 import 'package:zarvan_gameplay/platformer.dart';
-import 'package:flutter/material.dart' hide Velocity, Action;
+import 'package:material_ui/material_ui.dart' hide Velocity, Action;
 import 'package:flutter/services.dart' show LogicalKeyboardKey, rootBundle;
 
 const _playtestLevel = String.fromEnvironment('PLAYTEST_LEVEL');
@@ -24,11 +24,12 @@ Future<void> main() async {
 }
 
 class MyGame extends Game {
-  MyGame(this._config, this.options);
+  MyGame(this._config, this.options, {this.enableAudio = true});
 
   final GameConfig _config;
   final PlayerOptionsManager options;
-  final AudioManager audio = AudioManager();
+  final bool enableAudio;
+  late final AudioManager? audio = enableAudio ? AudioManager() : null;
 
   late final InputController _inputController = InputController(
     bindings: {
@@ -245,7 +246,7 @@ class GameSettingsMenu extends SettingsMenuScene {
   void onValueChanged(String key, dynamic value) {
     if (key == 'masterVolume' || key == 'sfxVolume') {
       final o = game.options.options;
-      game.audio.setMusicVolume(o.masterVolume * o.musicVolume);
+      game.audio?.setMusicVolume(o.masterVolume * o.musicVolume);
     }
   }
 }

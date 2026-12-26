@@ -3,9 +3,6 @@ title: "Faster builds with agent-readable plans"
 description: "Inspect, diagnose and safely resume ZARVAN pipelines with structured reports and content-aware caching."
 date: "2026-12-26"
 ---
-
-# Faster builds with agent-readable plans
-
 A build agent needs to know what will run, why a step failed and which work
 can be reused. ZARVAN now exposes those answers through the build CLI.
 

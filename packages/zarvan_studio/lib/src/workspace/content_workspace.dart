@@ -6,6 +6,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 
 import '../lsp/sdk_locator.dart';
+import '../assets/asset_workflow_panel.dart';
+import 'local_build_dashboard.dart';
 import 'content_index.dart';
 import 'json_structure_editor.dart';
 import 'project_runner.dart';
@@ -18,6 +20,7 @@ class ContentWorkspace extends StatefulWidget {
     required this.onOpenFile,
     required this.isFileOpen,
     required this.flutter,
+    required this.cli,
     this.flutterSdk,
     this.environment,
   });
@@ -26,6 +29,7 @@ class ContentWorkspace extends StatefulWidget {
   final ValueChanged<String> onOpenFile;
   final bool Function(String) isFileOpen;
   final String flutter;
+  final String cli;
   final String? flutterSdk;
   final Map<String, String>? environment;
 
@@ -45,7 +49,7 @@ class _ContentWorkspaceState extends State<ContentWorkspace> with SingleTickerPr
   late final ProjectRunner runner;
   bool flutterMode = true;
   int generation = 0;
-  late final TabController tabs = TabController(length: 3, vsync: this);
+  late final TabController tabs = TabController(length: 5, vsync: this);
 
   @override
   void initState() {
@@ -275,9 +279,15 @@ class _ContentWorkspaceState extends State<ContentWorkspace> with SingleTickerPr
         actions: [IconButton(tooltip: 'Refresh content', onPressed: refresh, icon: const Icon(Icons.refresh))],
         bottom: TabBar(controller: tabs, tabs: const [
           Tab(text: 'Content'), Tab(text: 'Dependencies'), Tab(text: 'Run'),
+          Tab(text: 'Assets'), Tab(text: 'Build'),
         ]),
       ),
-      body: TabBarView(controller: tabs, children: [browser(), graph(), runPanel()]),
+      body: TabBarView(controller: tabs, children: [
+        browser(), graph(), runPanel(),
+        AssetWorkflowPanel(root: widget.root, index: index,
+          isFileOpen: widget.isFileOpen, onChanged: () => unawaited(refresh())),
+        LocalBuildDashboard(root: widget.root, cli: widget.cli, environment: widget.environment),
+      ]),
   );
 }
 

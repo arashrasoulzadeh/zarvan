@@ -493,7 +493,8 @@ void main() {
 
         // Clicking Overwrite disk writes our in-memory snapshot and clears the banner.
         await tester.tap(find.byKey(const Key('database-conflict-overwrite')));
-        for (var i = 0; i < 12; i++) {
+        final overwriteDeadline = Stopwatch()..start();
+        while (overwriteDeadline.elapsed < const Duration(seconds: 10)) {
           await tester.pump();
           await tester.runAsync(
             () => Future<void>.delayed(const Duration(milliseconds: 10)),

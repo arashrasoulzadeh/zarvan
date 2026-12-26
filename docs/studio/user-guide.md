@@ -68,6 +68,16 @@ import/export/part directives and JSON strings that name existing project
 files. Select a node to explore its links. External packages and dynamic
 references are not included. Refresh after changing files outside Studio.
 
+The Assets tab imports a file into a chosen folder under `assets/` without
+overwriting existing files. Scan references to find missing `assets/` paths
+in project JSON, then select an existing replacement and confirm the repair.
+Close affected open documents before repairing them.
+
+The Build tab runs the local ZARVAN CLI for a plan, preflight or build and
+shows structured events and output. Choose a platform and mode or use the
+configured pipeline. The separate Build service tool remains available for
+trusted remote workers.
+
 The Run tab starts a Flutter or Dart entry point without requiring a level.
 Choose the entry point and, for Flutter, a device ID. Output appears in the
 panel. Stop the process before closing the workspace if you want to inspect
@@ -422,6 +432,20 @@ on-screen buttons do the same. **Fit width** scales the whole level into view, *
 declared sprite sheets, and **Profiler** shows live simulation timings: the step cost, the entity
 count, a sparkline of recent step times and the slowest systems. Pressing play always rebuilds
 the world from the level as it is now, saved or not.
+
+### Live preview and inspection
+
+Live reload applies field edits on uniquely named entities when their component
+sets remain unchanged. Structural edits and variable-program changes restart
+the preview. Turn live reload off to hold the current world, then use Restart
+preview to apply the document. Declared atlas files are checked periodically
+while live reload is enabled.
+
+Use Inspect runtime to browse live entities, edit component JSON and inspect
+or change runtime variables. Runtime changes do not save to the level.
+Capture performance records Flutter frame, build and raster durations, process
+RSS, engine system timings and renderer metrics. Export saves a JSON report.
+Raster duration is not a hardware GPU utilization measurement.
 
 ### Run game
 

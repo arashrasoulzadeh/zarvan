@@ -3,9 +3,6 @@ title: "Build history and live progress in Studio"
 description: "Connect Studio to a trusted build service to inspect runs and retrieve verified files."
 date: "2026-12-26"
 ---
-
-# Build history and live progress in Studio
-
 The build service runs a project's configured ZARVAN pipeline in a separate
 directory for each run. Studio can connect to the service, display events,
 cancel work and retrieve retained file artifacts with a SHA-256 check.

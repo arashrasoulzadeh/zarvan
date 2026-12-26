@@ -3,9 +3,6 @@ title: "Build ZARVAN games from one command"
 description: "Choose a platform with zarvan build and reuse your project pipeline before compiling."
 date: "2026-12-26"
 ---
-
-# Build ZARVAN games from one command
-
 A game can have a preparation pipeline for assets and still need a separate
 Flutter compilation step. The `zarvan build` command now accepts a platform
 so both steps can run together.

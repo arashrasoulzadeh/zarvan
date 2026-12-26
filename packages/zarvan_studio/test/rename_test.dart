@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:zarvan_studio/src/lsp/edits.dart';
 import 'package:flutter_test/flutter_test.dart';
+
 import 'test_support/studio_ui_test_builder.dart';
 
 /// How long to keep retrying while the real Dart server starts and finishes
@@ -64,135 +65,127 @@ void main() {
   late Directory root;
   setUp(() {
     root = Directory.systemTemp.createTempSync('rename');
-    File(
-      '${root.path}/pubspec.yaml',
-    ).writeAsStringSync('name: demo\nenvironment:\n  sdk: ^3.0.0\n');
+    File('${root.path}/pubspec.yaml')
+        .writeAsStringSync('name: demo\nenvironment:\n  sdk: ^3.0.0\n');
     Directory('${root.path}/lib').createSync();
   });
   tearDown(() => root.deleteSync(recursive: true));
 
-  test(
-    'the real server renames a class everywhere it is used',
-    () async {
-      final session = await DartSession.open(root.path);
-      final hero = '${root.path}/lib/hero.dart';
-      final use = '${root.path}/lib/use.dart';
-      const heroSource = 'class Hero {}\n';
-      const useSource = "import 'hero.dart';\nvoid run() {\n  Hero();\n}\n";
-      session.openFile(hero, heroSource);
-      session.openFile(use, useSource);
+  test('the real server renames a class everywhere it is used', () async {
+    final session = await DartSession.open(root.path);
+    final hero = '${root.path}/lib/hero.dart';
+    final use = '${root.path}/lib/use.dart';
+    const heroSource = 'class Hero {}\n';
+    const useSource = "import 'hero.dart';\nvoid run() {\n  Hero();\n}\n";
+    session.openFile(hero, heroSource);
+    session.openFile(use, useSource);
 
-      Map<String, List<TextEdit>> grouped = const {};
-      final clock = Stopwatch()..start();
-      while (grouped.length < 2 && clock.elapsed < _serverBudget) {
-        try {
-          grouped = await session.renameAt(hero, 0, 6, 'Champion');
-        } on Object {
-          grouped = const {};
-        }
-        if (grouped.length < 2) {
-          await Future<void>.delayed(const Duration(milliseconds: 500));
-        }
+    Map<String, List<TextEdit>> grouped = const {};
+    final clock = Stopwatch()..start();
+    while (grouped.length < 2 && clock.elapsed < _serverBudget) {
+      try {
+        grouped = await session.renameAt(hero, 0, 6, 'Champion');
+      } on Object {
+        grouped = const {};
       }
-      expect(grouped.keys, containsAll([hero, use]));
-      expect(applyEdits(heroSource, grouped[hero]!), contains('Champion'));
-      expect(applyEdits(useSource, grouped[use]!), contains('Champion()'));
-      await session.close();
-    },
-    timeout: const Timeout(Duration(minutes: 4)),
-  );
+      if (grouped.length < 2) {
+        await Future<void>.delayed(const Duration(milliseconds: 500));
+      }
+    }
+    expect(grouped.keys, containsAll([hero, use]));
+    expect(applyEdits(heroSource, grouped[hero]!), contains('Champion'));
+    expect(applyEdits(useSource, grouped[use]!), contains('Champion()'));
+    await session.close();
+  }, timeout: const Timeout(Duration(minutes: 4)));
 }
 
 void _editorTest() {
-  testWidgets(
-    'F2 renames the symbol in the current buffer',
-    (tester) async {
-      final dir = Directory.systemTemp.createTempSync('rename_editor');
-      addTearDown(() => dir.deleteSync(recursive: true));
-      File(
-        '${dir.path}/pubspec.yaml',
-      ).writeAsStringSync('name: demo\nenvironment:\n  sdk: ^3.0.0\n');
-      Directory('${dir.path}/lib').createSync();
-      final hero = '${dir.path}/lib/hero.dart';
-      File(hero).writeAsStringSync('class Hero {}\n');
+  testWidgets('F2 renames the symbol in the current buffer', (tester) async {
+    final dir = Directory.systemTemp.createTempSync('rename_editor');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    File('${dir.path}/pubspec.yaml')
+        .writeAsStringSync('name: demo\nenvironment:\n  sdk: ^3.0.0\n');
+    Directory('${dir.path}/lib').createSync();
+    final hero = '${dir.path}/lib/hero.dart';
+    File(hero).writeAsStringSync('class Hero {}\n');
 
-      await tester.pumpWidget(
-        MaterialApp(
-          builder: studioUiTestBuilder,
-          home: CodeEditorScreen(filePath: hero, projectRoot: dir.path),
-        ),
-      );
+    await tester.pumpWidget(
+      MaterialApp(
+        builder: studioUiTestBuilder,
+        home: CodeEditorScreen(filePath: hero, projectRoot: dir.path),
+      ),
+    );
 
-      // Wait for the language server to start and finish its first analysis.
-      // The retry budgets below are generous on purpose: in a full-suite run
-      // the machine is loaded and the server can take far longer than alone.
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(seconds: 3)),
-      );
-      await tester.pump();
-      await tester.tap(find.byKey(const Key('code-text')));
-      await tester.pump();
-      _placeCursorOnHero(tester);
+    // Wait for the language server to start and finish its first analysis.
+    // The retry budgets below are generous on purpose: in a full-suite run
+    // the machine is loaded and the server can take far longer than alone.
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(seconds: 3)),
+    );
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('code-text')));
+    await tester.pump();
+    _placeCursorOnHero(tester);
 
-      final clock = Stopwatch()..start();
-      bool renamed = false;
-      while (!renamed && clock.elapsed < _serverBudget) {
-        await tester.sendKeyEvent(LogicalKeyboardKey.f2);
-        await tester.pump(const Duration(milliseconds: 100));
-        renamed = find.byKey(const Key('rename-input')).evaluate().isNotEmpty;
-        if (!renamed) {
-          await tester.runAsync(
-            () => Future<void>.delayed(const Duration(milliseconds: 500)),
-          );
-          await tester.pump();
-        }
-      }
-      expect(find.byKey(const Key('rename-input')), findsOneWidget);
-      expect(
-        tester
-            .widget<TextField>(find.byKey(const Key('rename-input')))
-            .controller!
-            .text,
-        'Hero',
-      );
-
-      await tester.enterText(find.byKey(const Key('rename-input')), 'Champion');
-      await tester.tap(find.byKey(const Key('rename-confirm')));
-      await tester.pump();
-
-      clock
-        ..reset()
-        ..start();
-      bool applied = false;
-      while (!applied && clock.elapsed < _serverBudget) {
+    final clock = Stopwatch()..start();
+    bool renamed = false;
+    while (!renamed && clock.elapsed < _serverBudget) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.f2);
+      await tester.pump(const Duration(milliseconds: 100));
+      renamed = find.byKey(const Key('rename-input')).evaluate().isNotEmpty;
+      if (!renamed) {
         await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 200)),
+          () => Future<void>.delayed(const Duration(milliseconds: 500)),
         );
         await tester.pump();
-        applied = tester
-            .widget<TextField>(find.byKey(const Key('code-text')))
-            .controller!
-            .text
-            .contains('Champion');
       }
-      expect(applied, isTrue);
-      expect(
-        tester
-            .widget<TextField>(find.byKey(const Key('code-text')))
-            .controller!
-            .text,
-        contains('Champion'),
-      );
+    }
+    expect(find.byKey(const Key('rename-input')), findsOneWidget);
+    expect(
+      tester
+          .widget<TextField>(find.byKey(const Key('rename-input')))
+          .controller!
+          .text,
+      'Hero',
+    );
 
-      // Unmount so the language server shuts down before the temp directory
-      // is deleted, instead of analysing a folder that is going away.
-      await tester.pumpWidget(const SizedBox());
+    await tester.enterText(find.byKey(const Key('rename-input')), 'Champion');
+    await tester.tap(find.byKey(const Key('rename-confirm')));
+    await tester.pump();
+
+    clock
+      ..reset()
+      ..start();
+    bool applied = false;
+    while (!applied && clock.elapsed < _serverBudget) {
       await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 300)),
+        () => Future<void>.delayed(const Duration(milliseconds: 200)),
       );
-    },
-    timeout: const Timeout(Duration(minutes: 4)),
-  );
+      await tester.pump();
+      applied = tester
+          .widget<TextField>(find.byKey(const Key('code-text')))
+          .controller!
+          .text
+          .contains('Champion');
+    }
+    expect(applied, isTrue);
+    expect(
+      tester
+          .widget<TextField>(find.byKey(const Key('code-text')))
+          .controller!
+          .text,
+      contains('Champion'),
+    );
+
+    // Unmount so the language server shuts down before the temp directory
+    // is deleted, instead of analysing a folder that is going away.
+    await tester.pumpWidget(const SizedBox());
+    // Let the shutdown timeout run in the widget test's fake clock.
+    await tester.pump(const Duration(seconds: 4));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 300)),
+    );
+  }, timeout: const Timeout(Duration(minutes: 4)));
 }
 
 void _placeCursorOnHero(WidgetTester tester) {

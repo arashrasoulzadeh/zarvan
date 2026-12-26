@@ -595,6 +595,7 @@ class _ProjectScreenState extends State<ProjectScreen> {
         child: ContentWorkspace(
           root: widget.project.root,
           flutter: _toolPaths.flutterExecutable,
+          cli: _toolPaths.zarvanCli ?? 'zarvan',
           flutterSdk: _toolPaths.flutterSdk,
           environment: _toolPaths.processEnvironment,
           onOpenFile: _openDocument,

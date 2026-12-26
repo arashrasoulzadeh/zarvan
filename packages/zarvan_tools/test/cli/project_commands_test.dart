@@ -9,6 +9,23 @@ import 'package:zarvan_tools/src/cli/template.dart';
 import 'package:test/test.dart';
 
 void main() {
+  test('all game templates use the supported Material package', () {
+    for (final name in [
+      'default_game',
+      'topdown_game',
+      'strategy_game',
+      'idle_game',
+    ]) {
+      final root = Directory('templates/$name');
+      final pubspec = File('${root.path}/pubspec.yaml.tmpl').readAsStringSync();
+      expect(pubspec, contains('material_ui: ^1.0.0'));
+      for (final path in ['lib/main.dart.tmpl', 'test/widget_test.dart.tmpl']) {
+        final source = File('${root.path}/$path').readAsStringSync();
+        expect(source, isNot(contains('package:flutter/material.dart')));
+        expect(source, contains('package:material_ui/material_ui.dart'));
+      }
+    }
+  });
   topdownTemplateTests();
   late Directory tmp;
   late String originalDirectory;

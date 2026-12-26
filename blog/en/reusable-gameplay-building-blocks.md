@@ -3,9 +3,6 @@ title: "Reusable gameplay building blocks: Match-3 and text fitting"
 description: "A look at two recent additions that let game projects reuse generic gameplay and text layout behavior without handing over their game rules."
 date: "2026-12-19"
 ---
-
-# Reusable gameplay building blocks: Match-3 and text fitting
-
 Game genres share useful mechanics, but they rarely share the decisions that make a particular game feel right. A match-3 game may need a board matcher; it still owns its swap rules, scoring, special pieces, and cascade timing. A world-space label may need to fit a fixed box; the game still decides what the label says and when it changes.
 
 Recent ZARVAN updates put those reusable pieces in the engine while leaving game-specific rules in the project.

@@ -3,9 +3,6 @@ title: "Extensible builds with profiles, hooks and quality gates"
 description: "Compose ZARVAN build steps, check results and package artifacts with a versioned pipeline."
 date: "2026-03-19"
 ---
-
-# Extensible builds with profiles, hooks and quality gates
-
 A project can now select a build profile, expand a step across a matrix, and
 run cleanup after a failed or cancelled build. Versioned plugin aliases reuse
 registered handlers and their default options across steps.

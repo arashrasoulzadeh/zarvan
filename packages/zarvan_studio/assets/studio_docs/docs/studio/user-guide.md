@@ -594,3 +594,12 @@ artifact to save a checksum-verified copy. The token stays in memory for the
 dialog session. The service must already be running with a host-owned project.
 See the [build service guide](../tools/build.md#trusted-build-service) for setup
 and security requirements.
+
+
+### Live preview and inspection
+
+Live reload applies field edits to uniquely named entities when component
+sets are unchanged. Structural edits restart the preview. Use Inspect runtime
+for live entities and variables. Runtime edits do not save to the level.
+Capture performance exports frame timings, process RSS and engine metrics.
+Raster duration does not measure hardware GPU utilization.

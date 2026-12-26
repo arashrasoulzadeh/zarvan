@@ -2,7 +2,7 @@
 
 # zarvan_studio
 
-[Inventory home](README.md) · 468 paths · Exact paths relative to repository root.
+[Inventory home](README.md) · 470 paths · Exact paths relative to repository root.
 
 Use the public entrypoints, implementation, docs and corresponding tests together. Presence here is not a claim that a file is public API or that its tests pass.
 
@@ -15,7 +15,7 @@ Use the public entrypoints, implementation, docs and corresponding tests togethe
 - `packages/zarvan_studio/lib/studio_ui.dart`
 - `packages/zarvan_studio/lib/zarvan_studio.dart`
 
-## Library implementation (111)
+## Library implementation (112)
 
 ### `packages/zarvan_studio/lib/src`
 
@@ -68,6 +68,7 @@ Use the public entrypoints, implementation, docs and corresponding tests togethe
 
 ### `packages/zarvan_studio/lib/src/debug`
 
+- `packages/zarvan_studio/lib/src/debug/breakpoints.dart`
 - `packages/zarvan_studio/lib/src/debug/dap_codec.dart`
 - `packages/zarvan_studio/lib/src/debug/dap_session.dart`
 
@@ -200,7 +201,7 @@ Use the public entrypoints, implementation, docs and corresponding tests togethe
 - `packages/zarvan_studio/lib/src/workspace/local_build_dashboard.dart`
 - `packages/zarvan_studio/lib/src/workspace/project_runner.dart`
 
-## Tests and test support (95)
+## Tests and test support (96)
 
 ### `packages/zarvan_studio/test`
 
@@ -218,6 +219,7 @@ Use the public entrypoints, implementation, docs and corresponding tests togethe
 - `packages/zarvan_studio/test/bootstrapper_test.dart`
 - `packages/zarvan_studio/test/bracket_highlight_test.dart`
 - `packages/zarvan_studio/test/bracket_match_test.dart`
+- `packages/zarvan_studio/test/breakpoints_test.dart`
 - `packages/zarvan_studio/test/build_panel_test.dart`
 - `packages/zarvan_studio/test/clip_editor_test.dart`
 - `packages/zarvan_studio/test/clip_event_timeline_test.dart`

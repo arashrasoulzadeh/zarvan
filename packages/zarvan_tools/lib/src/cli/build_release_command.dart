@@ -227,6 +227,7 @@ class BuildReleaseCommand extends Command<int> {
         return StepResult(outputs: _upstreamOutputs(context));
       }),
       const CommandStepHandler(),
+      ...builtInPipelineModules(),
       FlutterStepHandler(executable: flutterExecutable),
       const ZarvanAssetValidateStepHandler(),
       const ZarvanAssetPackStepHandler(),

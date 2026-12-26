@@ -75,6 +75,12 @@ class BuildCommand extends Command<int> {
         help: 'Resolve Flutter dependencies from the local cache only.',
         negatable: false,
       )
+      ..addFlag(
+        'verbose',
+        help: 'Enable verbose Flutter output during platform builds.',
+        negatable: false,
+      )
+      ..addOption('build-profile', help: 'Select a named pipeline profile.')
       ..addOption('entrypoint', help: 'Dart entrypoint for a platform build.')
       ..addOption('base-href', help: 'Base URL for web builds.')
       ..addOption('pwa-strategy', help: 'PWA strategy for web builds.')
@@ -260,6 +266,7 @@ class BuildCommand extends Command<int> {
     'debug',
     'no-pub',
     'offline',
+    'verbose',
     'entrypoint',
     'base-href',
     'pwa-strategy',
@@ -402,7 +409,10 @@ class BuildCommand extends Command<int> {
       PipelineConfig? config;
       Map<String, Object?>? pipelinePlan;
       if (file.existsSync()) {
-        config = PipelineConfig.fromYaml(file.readAsStringSync());
+        config = PipelineConfig.fromYaml(
+          file.readAsStringSync(),
+          profile: argResults!['build-profile'] as String?,
+        );
         pipelinePlan = await const PipelineBuildAssistance().plan(
           runner: _createRunner(projectDirectory),
           config: config,
@@ -729,10 +739,18 @@ class BuildCommand extends Command<int> {
       '--console=${args['console']}',
       if (args['no-color'] as bool) '--no-color',
       if (args['ascii'] as bool) '--ascii',
-      for (final flag in ['release', 'profile', 'debug', 'no-pub', 'offline'])
+      for (final flag in [
+        'release',
+        'profile',
+        'debug',
+        'no-pub',
+        'offline',
+        'verbose',
+      ])
         if (args[flag] as bool) '--$flag',
       if (args['entrypoint'] != null) '--target=${args['entrypoint']}',
       for (final option in [
+        'build-profile',
         'base-href',
         'pwa-strategy',
         'build-name',
@@ -957,6 +975,7 @@ class BuildCommand extends Command<int> {
       return await runForProject(
         projectDirectory,
         configPath: configPath,
+        buildProfile: argResults!['build-profile'] as String?,
         jsonOutput: _jsonOutput,
         jsonSummary: _jsonSummary,
         consoleMode: argResults!['console'] as String,
@@ -988,6 +1007,8 @@ class BuildCommand extends Command<int> {
   Future<int> runForProject(
     String projectDirectory, {
     String configPath = 'zarvan.build.yaml',
+    String? buildProfile,
+    String? platform,
     bool jsonOutput = false,
     bool jsonSummary = false,
     String consoleMode = 'auto',
@@ -1019,6 +1040,13 @@ class BuildCommand extends Command<int> {
           ? configPath
           : p.join(projectDirectory, configPath),
     );
+    if (buildProfile != null && !configFile.existsSync()) {
+      _writeError(
+        'A build profile requires a pipeline configuration.',
+        code: 'CONFIG_NOT_FOUND',
+      );
+      return 1;
+    }
     if (!Directory(projectDirectory).existsSync()) {
       _writeError(
         'Project directory $projectDirectory does not exist.',
@@ -1039,7 +1067,11 @@ class BuildCommand extends Command<int> {
     final PipelineConfig projectConfig;
     try {
       projectConfig = configFile.existsSync()
-          ? PipelineConfig.fromYaml(configFile.readAsStringSync())
+          ? PipelineConfig.fromYaml(
+              configFile.readAsStringSync(),
+              profile: buildProfile,
+              platform: platform,
+            )
           : PipelineConfig(steps: const []);
     } on Object catch (error) {
       _writeError(
@@ -1050,29 +1082,28 @@ class BuildCommand extends Command<int> {
       return 1;
     }
 
-    final config = PipelineConfig(
-      version: projectConfig.version,
-      maxParallel: projectConfig.maxParallel,
-      onFailure: projectConfig.onFailure,
-      resourceLimits: projectConfig.resourceLimits,
-      steps: [
-        ...leadingSteps,
-        for (final step in projectConfig.steps)
-          if (step.needs.isEmpty && leadingSteps.isNotEmpty)
-            step.withNeeds([leadingSteps.last.id])
-          else
-            step,
-        for (var index = 0; index < trailingSteps.length; index++)
-          trailingSteps[index].withNeeds([
-            ...trailingSteps[index].needs,
-            if (index == 0) ...[
-              ...leadingSteps.map((step) => step.id),
-              ...projectConfig.steps.map((step) => step.id),
-            ] else
-              trailingSteps[index - 1].id,
-          ]),
-      ],
-    );
+    final hookIds = projectConfig.hooks.values.expand((ids) => ids).toSet();
+    final config = projectConfig.withSteps([
+      ...leadingSteps,
+      for (final step in projectConfig.steps)
+        if (!hookIds.contains(step.id) &&
+            step.needs.isEmpty &&
+            leadingSteps.isNotEmpty)
+          step.withNeeds([leadingSteps.last.id])
+        else
+          step,
+      for (var index = 0; index < trailingSteps.length; index++)
+        trailingSteps[index].withNeeds([
+          ...trailingSteps[index].needs,
+          if (index == 0) ...[
+            ...leadingSteps.map((step) => step.id),
+            ...projectConfig.steps
+                .where((step) => !hookIds.contains(step.id))
+                .map((step) => step.id),
+          ] else
+            trailingSteps[index - 1].id,
+        ]),
+    ]);
 
     final PipelineResult result;
     try {
@@ -1196,7 +1227,10 @@ class BuildCommand extends Command<int> {
     }
     final PipelineConfig config;
     try {
-      config = PipelineConfig.fromYaml(configFile.readAsStringSync());
+      config = PipelineConfig.fromYaml(
+        configFile.readAsStringSync(),
+        profile: argResults!['build-profile'] as String?,
+      );
     } on Object catch (error) {
       _writeError(
         'Error reading pipeline config: $error',
@@ -1454,6 +1488,7 @@ class BuildCommand extends Command<int> {
       const ZarvanAssetPackStepHandler(),
       const ZarvanRemoteAssetManifestStepHandler(),
       FlutterStepHandler(executable: flutterExecutable),
+      ...builtInPipelineModules(),
     ],
     cache:
         cache ??
@@ -1634,6 +1669,10 @@ Map<String, Object?> _pipelineJsonSchema() => {
   'required': ['pipeline'],
   'properties': {
     'version': {'type': 'integer', 'const': 1},
+    'profiles': {
+      'type': 'object',
+      'additionalProperties': {'type': 'object'},
+    },
     'gameBuild': {
       'type': 'object',
       'properties': {
@@ -1647,6 +1686,26 @@ Map<String, Object?> _pipelineJsonSchema() => {
       'type': 'object',
       'required': ['steps'],
       'properties': {
+        'profile': {'type': 'string'},
+        'plugins': {
+          'type': 'object',
+          'additionalProperties': {'type': 'object'},
+        },
+        'secrets': {
+          'type': 'object',
+          'additionalProperties': {'type': 'string'},
+        },
+        'hooks': {
+          'type': 'object',
+          'properties': {
+            for (final phase in ['before', 'after', 'onFailure', 'finally'])
+              phase: {
+                'type': 'array',
+                'items': {'type': 'string'},
+              },
+          },
+          'additionalProperties': false,
+        },
         'maxParallel': {'type': 'integer', 'minimum': 1, 'default': 4},
         'resourceLimits': {
           'type': 'object',
@@ -1663,6 +1722,18 @@ Map<String, Object?> _pipelineJsonSchema() => {
             'required': ['uses'],
             'properties': {
               'uses': {'type': 'string'},
+              'when': {
+                'description':
+                    'Boolean or structured condition using all, any, not, profile, platform, env or output.',
+              },
+              'matrix': {
+                'type': 'object',
+                'additionalProperties': {
+                  'type': 'array',
+                  'items': {'type': 'string'},
+                  'minItems': 1,
+                },
+              },
               'needs': {
                 'type': 'array',
                 'items': {'type': 'string'},

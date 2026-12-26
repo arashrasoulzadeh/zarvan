@@ -118,6 +118,18 @@ Register the behavior in a `BehaviorRegistry`, attach `AIState` to an entity and
 - Use public exports, fixed simulation steps and seeded randomness. Verify changes with tests.
 
 For a linear workflow, see [For AI agents](guides/for-ai-agents.md).
+
+### Extending a build
+
+Query `zarvan build --capabilities` for the installed handler types, then inspect
+`zarvan build --dry-run --build-profile ci --json` against the project config.
+Use `pipeline.plugins` for versioned aliases, `pipeline.hooks` for lifecycle
+steps, `when` for structured conditions and `matrix` for bounded expansion.
+Use `--build-profile` to select overlays. Skipped steps report `outputs.skipped`.
+Require owner approval before enabling `ZARVAN_ALLOW_DEPLOY=1`; use declared
+secret aliases and never put secret values in YAML or command arguments. See the
+[build guide](tools/build.md#profiles-plugins-and-lifecycle-hooks) for the schema
+and delivery restrictions.
 ''',
 
   'guides/for-ai-agents.md': '''# For AI agents
@@ -6527,6 +6539,8 @@ refusal Flutter would sign with the debug key, which Google Play rejects. See [R
 !!! warning
     Passwords on the command line end up in shell history. Prefer environment
     variables (as above) or your CI\'s secret store.
+
+For platform builds, `--verbose` forwards verbose logging to Flutter. Silent builds emit a periodic heartbeat.
 
 <a id="build-flutter"></a>
 <a id="build-install"></a>

@@ -134,6 +134,9 @@ pipeline:
 !!! note "گرداننده‌های اختصاصی میزبان"
     خود `zarvan_tools` گردانندهٔ `CommandStepHandler` (`uses: command`) را بدون وابستگی به Flutter یا `zarvan_core` ارائه می‌دهد. میزبان CLI در `zarvan build` گام‌های `zarvan.flutter`، `zarvan.assets.validate`، `zarvan.assets.pack` و `zarvan.assets.remote-manifest` را در کنار `command` ثبت می‌کند؛ `zarvan build-release` نیز مراحل `release.preflight`، `release.assets` و بیلدهای پلتفرمی را از طریق همین `PipelineRunner` هدایت می‌نماید.
 
+برای دریافت خروجی پرجزئیات Flutter از `zarvan build web --release --verbose` استفاده کنید.
+خروجی در کنسول، رویدادهای JSONL و تاریخچه ثبت می‌شود. هنگام سکوت Flutter تقریباً هر ۱۵ ثانیه پیام ادامهٔ اجرا نمایش داده می‌شود. درصد پیشرفت تعداد گام‌های تمام‌شده را نشان می‌دهد و ممکن است هنگام کامپایل روی ۷۵٪ بماند. پیش از اشتراک گزارش‌ها، آرگومان‌های فرمان را بررسی کنید.
+
 ## گام‌های Flutter و ثبت ساخت
 
 دستور `zarvan build <platform> --json` دریافت وابستگی‌ها، خط لولهٔ پروژه
@@ -402,3 +405,35 @@ python3 tool/benchmark_game_build.py --project path/to/game --offline --change-f
 بدون تغییر ۵۲٫۰ ثانیه و پس از تغییر Dart حدود ۵۱٫۳ ثانیه طول کشید.
 زمان کامپایل Flutter به‌ترتیب ۶۵٫۸، ۴۳٫۸ و ۴۳٫۸ ثانیه بود.
 آزمون‌های دیگری نیز هم‌زمان اجرا می‌شدند و این نتیجه فقط یک نمونه است.
+
+## پروفایل‌ها، افزونه‌ها و هوک‌های چرخهٔ اجرا
+
+با `zarvan build web --build-profile ci --release` پروفایل را انتخاب کنید.
+پروفایل‌ها زیر کلید `profiles` در سطح اصلی قرار می‌گیرند و تنظیمات `pipeline`
+را بازنویسی می‌کنند. فهرست‌ها جایگزین می‌شوند. `pipeline.profile` پیش‌فرض را
+تعیین می‌کند. گزینهٔ `--profile` همچنان حالت پروفایل Flutter است.
+
+افزونه‌های YAML نام‌های نسخه‌دار برای گرداننده‌های ثبت‌شده هستند. نمونه
+و قرارداد کامل در [راهنمای انگلیسی](../../tools/build.md#profiles-plugins-and-lifecycle-hooks)
+آمده است. هوک‌های `before`، `after`، `onFailure` و `finally` به شناسهٔ گام‌هایی
+بدون `needs` اشاره می‌کنند. `finally` پس از شکست و لغو نیز اجرا می‌شود.
+`when` از `profile`، `platform`، `env`، `output`، `all`، `any` و `not` پشتیبانی
+می‌کند. گام ردشده با خروجی `skipped: true` موفق محسوب می‌شود. ویژگی `matrix`
+برای هر ترکیب محور یک گام می‌سازد و حداکثر ۶۴ ترکیب می‌پذیرد.
+
+## گرداننده‌های کیفیت و انتشار
+
+`zarvan.quality` تحلیل و آزمون Dart یا Flutter را اجرا می‌کند. `zarvan.coverage`
+حداقل پوشش LCOV و `zarvan.benchmark` تغییر معیارهای عددی را بررسی می‌کنند.
+`zarvan.archive` فایل ZIP و `zarvan.artifact.manifest` فهرست هش SHA-256 می‌سازد.
+`zarvan.notify` پیام را ثبت می‌کند و می‌تواند به وب‌هوک HTTPS بفرستد.
+`zarvan.deploy.http` فایل را با PUT می‌فرستد و `zarvan.deploy.command` ابزار مورد
+اعتماد انتشار وب، فروشگاه یا CDN را اجرا می‌کند. انتشار به
+`ZARVAN_ALLOW_DEPLOY=1` در محیط میزبان نیاز دارد. میزبان HTTPS باید در
+`allowedHosts` باشد و تغییر مسیر پذیرفته نمی‌شود.
+
+نام‌های محرمانه را در `pipeline.secrets` به متغیرهای محیطی نگاشت کنید.
+برای HTTP از `tokenSecret` و برای فرمان از `secretEnv` استفاده کنید. مقدارهای
+شناخته‌شده در پیام رویدادها پوشانده می‌شوند و کش در این اجراها غیرفعال است.
+فرمان مورد اعتماد همچنان به محیط میزبان دسترسی دارد. از نوشتن مقدار محرمانه در
+آرگومان‌ها و خروجی‌ها خودداری کنید.

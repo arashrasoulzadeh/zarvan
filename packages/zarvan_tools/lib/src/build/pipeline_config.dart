@@ -9,6 +9,18 @@ enum FailurePolicy {
   continueOnError,
 }
 
+/// Scheduling policy used by expanded lifecycle hooks.
+enum PipelineRunOn {
+  /// Run after successful dependencies.
+  success,
+
+  /// Run after dependencies settle if any step failed.
+  failure,
+
+  /// Run after dependencies settle, including after cancellation.
+  always,
+}
+
 /// One configured node in the pipeline dependency graph.
 class PipelineStepConfig {
   /// Creates a step with an optional dependency list and handler options.
@@ -27,6 +39,8 @@ class PipelineStepConfig {
     this.timeout,
     this.maxAttempts = 1,
     this.retryDelay = Duration.zero,
+    this.when,
+    this.runOn = PipelineRunOn.success,
   }) : needs = List.unmodifiable(needs),
        inputs = List.unmodifiable(inputs),
        outputs = List.unmodifiable(outputs),
@@ -81,24 +95,34 @@ class PipelineStepConfig {
   /// Fixed delay between failed attempts, while retaining step resources.
   final Duration retryDelay;
 
+  /// Optional structured condition evaluated after dependencies settle.
+  final Object? when;
+
+  /// Lifecycle policy assigned during hook expansion.
+  final PipelineRunOn runOn;
+
   /// Copies this step with a new dependency list.
-  PipelineStepConfig withNeeds(Iterable<String> dependencies) =>
-      PipelineStepConfig(
-        id: id,
-        uses: uses,
-        needs: dependencies.toSet().toList(),
-        inputs: inputs,
-        outputs: outputs,
-        resources: resources,
-        resourceCosts: resourceCosts,
-        cacheEnv: cacheEnv,
-        cacheTools: cacheTools,
-        options: options,
-        onFailure: onFailure,
-        timeout: timeout,
-        maxAttempts: maxAttempts,
-        retryDelay: retryDelay,
-      );
+  PipelineStepConfig withNeeds(
+    Iterable<String> dependencies, {
+    PipelineRunOn? runOn,
+  }) => PipelineStepConfig(
+    id: id,
+    uses: uses,
+    needs: dependencies.toSet().toList(),
+    inputs: inputs,
+    outputs: outputs,
+    resources: resources,
+    resourceCosts: resourceCosts,
+    cacheEnv: cacheEnv,
+    cacheTools: cacheTools,
+    options: options,
+    onFailure: onFailure,
+    timeout: timeout,
+    maxAttempts: maxAttempts,
+    retryDelay: retryDelay,
+    when: when,
+    runOn: runOn ?? this.runOn,
+  );
 
   /// Parses one named step from a decoded pipeline mapping.
   factory PipelineStepConfig.fromMap(String id, Map<String, Object?> map) {
@@ -157,6 +181,7 @@ class PipelineStepConfig {
           : Duration(seconds: timeoutSeconds as int),
       maxAttempts: maxAttempts,
       retryDelay: Duration(seconds: retryDelaySeconds),
+      when: map['when'],
     );
   }
 }
@@ -170,8 +195,17 @@ class PipelineConfig {
     this.maxParallel = 4,
     this.onFailure = FailurePolicy.stop,
     Map<String, int> resourceLimits = const {},
+    Map<String, List<String>> hooks = const {},
+    Map<String, String> secrets = const {},
+    this.profile,
+    this.platform,
   }) : steps = List.unmodifiable(steps),
-       resourceLimits = Map.unmodifiable(resourceLimits);
+       resourceLimits = Map.unmodifiable(resourceLimits),
+       hooks = Map.unmodifiable({
+         for (final e in hooks.entries)
+           e.key: List<String>.unmodifiable(e.value),
+       }),
+       secrets = Map.unmodifiable(secrets);
 
   /// Schema version for the configuration document.
   final int version;
@@ -188,15 +222,108 @@ class PipelineConfig {
   /// Steps in stable configuration order.
   final List<PipelineStepConfig> steps;
 
+  /// Lifecycle hook phases and their ordered step IDs.
+  final Map<String, List<String>> hooks;
+
+  /// Secret aliases mapped to environment variable names, never values.
+  final Map<String, String> secrets;
+
+  /// Selected build profile and platform for conditions.
+  final String? profile;
+  final String? platform;
+
+  /// Copies the configuration while composing platform build steps.
+  PipelineConfig withSteps(
+    List<PipelineStepConfig> steps, {
+    String? platform,
+  }) => PipelineConfig(
+    steps: steps,
+    version: version,
+    maxParallel: maxParallel,
+    onFailure: onFailure,
+    resourceLimits: resourceLimits,
+    hooks: hooks,
+    secrets: secrets,
+    profile: profile,
+    platform: platform ?? this.platform,
+  );
+
+  /// Adds lifecycle dependencies to the graph. Hook steps must have no `needs`.
+  PipelineConfig expandHooks() {
+    if (hooks.isEmpty) return this;
+    const phases = ['before', 'after', 'onFailure', 'finally'];
+    final byId = {for (final step in steps) step.id: step};
+    final hookIds = <String>{};
+    for (final entry in hooks.entries) {
+      if (!phases.contains(entry.key))
+        throw FormatException('Unknown hook phase "${entry.key}".');
+      for (final id in entry.value) {
+        if (!hookIds.add(id) ||
+            !byId.containsKey(id) ||
+            byId[id]!.needs.isNotEmpty) {
+          throw FormatException(
+            'Hook "$id" must be a unique step without needs.',
+          );
+        }
+      }
+    }
+    final result = <PipelineStepConfig>[];
+    final prior = <String>[];
+    void addPhase(String phase, PipelineRunOn policy) {
+      for (final id in hooks[phase] ?? const <String>[]) {
+        result.add(byId[id]!.withNeeds(prior, runOn: policy));
+        prior.add(id);
+      }
+    }
+
+    addPhase('before', PipelineRunOn.success);
+    final before = List<String>.of(prior);
+    for (final step in steps.where((s) => !hookIds.contains(s.id))) {
+      result.add(step.needs.isEmpty ? step.withNeeds(before) : step);
+      prior.add(step.id);
+    }
+    addPhase('after', PipelineRunOn.success);
+    addPhase('onFailure', PipelineRunOn.failure);
+    addPhase('finally', PipelineRunOn.always);
+    return PipelineConfig(
+      steps: result,
+      version: version,
+      maxParallel: maxParallel,
+      onFailure: onFailure,
+      resourceLimits: resourceLimits,
+      secrets: secrets,
+      profile: profile,
+      platform: platform,
+    );
+  }
+
   /// Parses a pipeline document using the version 1 YAML schema.
-  factory PipelineConfig.fromYaml(String source) {
+  factory PipelineConfig.fromYaml(
+    String source, {
+    String? profile,
+    String? platform,
+  }) {
     final decoded = loadYaml(source);
     final root = _stringMap(decoded, 'pipeline document');
     final version = root['version'] ?? 1;
     if (version != 1) {
       throw FormatException('Unsupported pipeline config version: $version.');
     }
-    final pipeline = _stringMap(root['pipeline'], 'pipeline');
+    var pipeline = _stringMap(root['pipeline'], 'pipeline');
+    final selectedProfile = profile ?? pipeline['profile'] as String?;
+    if (selectedProfile != null) {
+      final profiles = _stringMap(root['profiles'], 'profiles');
+      if (!profiles.containsKey(selectedProfile)) {
+        throw FormatException('Unknown build profile "$selectedProfile".');
+      }
+      pipeline = _mergeMaps(
+        pipeline,
+        _stringMap(profiles[selectedProfile], 'profiles.$selectedProfile'),
+      );
+    }
+    final plugins = pipeline['plugins'] == null
+        ? <String, Object?>{}
+        : _stringMap(pipeline['plugins'], 'pipeline.plugins');
     final maxParallel = pipeline['maxParallel'] ?? 4;
     if (maxParallel is! int || maxParallel < 1) {
       throw const FormatException(
@@ -204,15 +331,29 @@ class PipelineConfig {
       );
     }
     final rawSteps = pipeline['steps'];
-    final stepsMap = _stringMap(rawSteps, 'pipeline.steps');
+    final stepsMap = _expandMatrix(_stringMap(rawSteps, 'pipeline.steps'));
     final steps = <PipelineStepConfig>[];
     for (final entry in stepsMap.entries) {
-      steps.add(
-        PipelineStepConfig.fromMap(
-          entry.key,
-          _stringMap(entry.value, 'pipeline.steps.${entry.key}'),
-        ),
-      );
+      var definition = _stringMap(entry.value, 'pipeline.steps.${entry.key}');
+      final visited = <String>{};
+      while (plugins.containsKey(definition['uses'])) {
+        final name = definition['uses'] as String;
+        if (!RegExp(r'^[a-zA-Z0-9_.-]+@[1-9][0-9]*$').hasMatch(name) ||
+            !visited.add(name)) {
+          throw FormatException('Invalid or cyclic plugin "$name".');
+        }
+        final plugin = _stringMap(plugins[name], 'plugin $name');
+        final overrides = definition['with'];
+        definition = _mergeMaps(plugin, definition)..['uses'] = plugin['uses'];
+        if (overrides != null)
+          definition['with'] = _mergeMaps(
+            plugin['with'] == null
+                ? {}
+                : _stringMap(plugin['with'], 'plugin $name with'),
+            _stringMap(overrides, 'step ${entry.key} with'),
+          );
+      }
+      steps.add(PipelineStepConfig.fromMap(entry.key, definition));
     }
     return PipelineConfig(
       version: version as int,
@@ -225,8 +366,104 @@ class PipelineConfig {
           _failurePolicy(pipeline['onFailure'], 'pipeline') ??
           FailurePolicy.stop,
       steps: List.unmodifiable(steps),
+      hooks: {
+        if (pipeline['hooks'] != null)
+          for (final e in _stringMap(
+            pipeline['hooks'],
+            'pipeline.hooks',
+          ).entries)
+            e.key: _stringList(e.value, 'pipeline.hooks.${e.key}'),
+      },
+      secrets: _stringValues(pipeline['secrets'], 'pipeline.secrets'),
+      profile: selectedProfile,
+      platform: platform,
     );
   }
+}
+
+Map<String, Object?> _mergeMaps(
+  Map<String, Object?> base,
+  Map<String, Object?> overrides,
+) => {
+  ...base,
+  for (final e in overrides.entries)
+    e.key:
+        base[e.key] is Map<String, Object?> && e.value is Map<String, Object?>
+        ? _mergeMaps(
+            base[e.key] as Map<String, Object?>,
+            e.value as Map<String, Object?>,
+          )
+        : e.value,
+};
+
+Map<String, String> _stringValues(Object? value, String label) {
+  if (value == null) return const {};
+  final map = _stringMap(value, label);
+  if (map.values.any((v) => v is! String || v.isEmpty)) {
+    throw FormatException('$label must map names to nonempty strings.');
+  }
+  return map.cast<String, String>();
+}
+
+Map<String, Object?> _expandMatrix(Map<String, Object?> definitions) {
+  final expanded = <String, Object?>{};
+  final names = <String, List<String>>{};
+  Object? substitute(Object? value, Map<String, String> axes) {
+    if (value is String) {
+      var result = value;
+      for (final axis in axes.entries) {
+        result = result.replaceAll(r'${matrix.' + axis.key + '}', axis.value);
+      }
+      return result;
+    }
+    if (value is List)
+      return [for (final item in value) substitute(item, axes)];
+    if (value is Map<String, Object?>)
+      return {for (final e in value.entries) e.key: substitute(e.value, axes)};
+    return value;
+  }
+
+  for (final entry in definitions.entries) {
+    final step = _stringMap(entry.value, 'step ${entry.key}');
+    final raw = step.remove('matrix');
+    var combinations = <Map<String, String>>[{}];
+    if (raw != null) {
+      for (final axis in _stringMap(raw, 'step ${entry.key} matrix').entries) {
+        final values = _stringList(axis.value, 'matrix ${axis.key}');
+        if (!RegExp(r'^[a-zA-Z0-9_]+$').hasMatch(axis.key) ||
+            values.isEmpty ||
+            values.any((v) => !RegExp(r'^[a-zA-Z0-9_-]+$').hasMatch(v))) {
+          throw FormatException('Invalid matrix axis ${axis.key}.');
+        }
+        combinations = [
+          for (final c in combinations)
+            for (final v in values) {...c, axis.key: v},
+        ];
+        if (combinations.length > 64)
+          throw const FormatException('Matrix exceeds 64 combinations.');
+      }
+    }
+    names[entry.key] = [];
+    for (final axes in combinations) {
+      final id = axes.isEmpty
+          ? entry.key
+          : '${entry.key}__${axes.entries.map((e) => '${e.key}_${e.value}').join('__')}';
+      if (expanded.containsKey(id))
+        throw FormatException('Duplicate expanded step "$id".');
+      names[entry.key]!.add(id);
+      expanded[id] = substitute(step, axes);
+    }
+  }
+  for (final entry in expanded.entries.toList()) {
+    final step = entry.value as Map<String, Object?>;
+    if (step['needs'] != null) {
+      final needs = _stringList(step['needs'], 'step ${entry.key} needs');
+      step['needs'] = [
+        for (final id in needs) ...(names[id] ?? [id]),
+      ];
+    }
+  }
+  return expanded;
 }
 
 Map<String, int> _positiveIntMap(Object? value, String label) {

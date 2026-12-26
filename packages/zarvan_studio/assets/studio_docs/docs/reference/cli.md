@@ -184,6 +184,8 @@ refusal Flutter would sign with the debug key, which Google Play rejects. See [R
     Passwords on the command line end up in shell history. Prefer environment
     variables (as above) or your CI's secret store.
 
+For platform builds, `--verbose` forwards verbose logging to Flutter. Silent builds emit a periodic heartbeat.
+
 ## build-flutter and build-install
 
 Use these commands for Flutter package and game builds so dependency resolution,

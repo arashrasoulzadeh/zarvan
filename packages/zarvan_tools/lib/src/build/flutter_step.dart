@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -56,8 +57,9 @@ class FlutterStepHandler implements PipelineStepHandler {
 Future<StepResult> runFlutterProcess(
   PipelineStepContext context,
   String executable,
-  List<String> args,
-) async {
+  List<String> args, {
+  Duration heartbeatInterval = const Duration(seconds: 15),
+}) async {
   context.cancellation.throwIfCancelled();
   context.log('Starting Flutter ${args.isEmpty ? 'command' : args.first}.');
   final process = await Process.start(
@@ -66,6 +68,18 @@ Future<StepResult> runFlutterProcess(
     workingDirectory: context.projectDirectory,
     runInShell: Platform.isWindows,
   );
+  final elapsed = Stopwatch()..start();
+  var lastOutputMs = 0;
+  final heartbeat = Timer.periodic(heartbeatInterval, (_) {
+    final now = elapsed.elapsedMilliseconds;
+    if (now - lastOutputMs >= heartbeatInterval.inMilliseconds) {
+      final command = args.isEmpty ? 'command' : args.first;
+      context.log(
+        'Flutter $command is still running (${now ~/ 1000}s elapsed).',
+      );
+      lastOutputMs = now;
+    }
+  });
   Future<void> forward(
     Stream<List<int>> stream,
     PipelineLogStream source,
@@ -74,6 +88,7 @@ Future<StepResult> runFlutterProcess(
         in stream
             .transform(const Utf8Decoder(allowMalformed: true))
             .transform(const LineSplitter())) {
+      lastOutputMs = elapsed.elapsedMilliseconds;
       context.emit(
         PipelineEvent(
           kind: PipelineEventKind.stepLog,
@@ -86,18 +101,24 @@ Future<StepResult> runFlutterProcess(
     }
   }
 
-  final streams = Future.wait([
-    forward(process.stdout, PipelineLogStream.stdout),
-    forward(process.stderr, PipelineLogStream.stderr),
-  ]);
-  final exit = process.exitCode;
-  final completed = await Future.any<int?>([
-    exit,
-    context.cancellation.whenCancelled.then<int?>((_) => null),
-  ]);
-  if (completed == null) await terminateBuildProcess(process);
-  final code = completed ?? await exit;
-  await streams;
+  int code;
+  try {
+    final streams = Future.wait([
+      forward(process.stdout, PipelineLogStream.stdout),
+      forward(process.stderr, PipelineLogStream.stderr),
+    ]);
+    final exit = process.exitCode;
+    final completed = await Future.any<int?>([
+      exit,
+      context.cancellation.whenCancelled.then<int?>((_) => null),
+    ]);
+    if (completed == null) await terminateBuildProcess(process);
+    code = completed ?? await exit;
+    await streams;
+  } finally {
+    heartbeat.cancel();
+    elapsed.stop();
+  }
   context.cancellation.throwIfCancelled();
   if (code != 0) {
     throw ProcessException(

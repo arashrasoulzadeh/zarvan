@@ -140,6 +140,13 @@ pipeline:
 
 ## Flutter steps and build tracing
 
+Use `zarvan build web --release --verbose` to forward Flutter's verbose logging.
+Flutter output is streamed into the console, JSONL events and build history.
+When Flutter is silent, a heartbeat is emitted about every 15 seconds. The
+progress percentage counts completed steps and can remain at 75% during compilation.
+Verbose output may contain paths or command arguments, so review logs before sharing.
+
+
 `zarvan build <platform> --json` runs dependency resolution, the configured
 project pipeline and compilation under one run ID. `build-install` also
 records installation, and `build-release --json` records release preparation
@@ -609,3 +616,105 @@ On macOS arm64 with Flutter 3.50.2 and Dart 3.14.2, one offline
 accounted for about 65.8 s, 43.8 s and 43.8 s respectively. Asset packing
 fell from 3.0 s to 0.4 s and 0.3 s through its incremental path.
 This was a single run with other tests active, so timings are indicative.
+
+## Profiles, plugins and lifecycle hooks
+
+Select a named profile with `zarvan build web --build-profile ci --release`.
+Profiles are mappings under the top-level `profiles` key and recursively
+override `pipeline` settings. Lists are replaced. Set `pipeline.profile` for a
+default. Use `--build-profile` with `zarvan build --dry-run` to inspect the
+resolved graph. `--profile` still selects Flutter's profiling build mode.
+
+```yaml
+version: 1
+pipeline:
+  maxParallel: 3
+  plugins:
+    analyze@1:
+      uses: zarvan.quality
+      with: {tool: flutter, check: analyze}
+  hooks:
+    before: [announce]
+    onFailure: [failed]
+    finally: [cleanup]
+  steps:
+    announce: {uses: zarvan.notify, with: {message: Build starting}}
+    analyze: {uses: analyze@1}
+    test:
+      uses: zarvan.quality
+      needs: [analyze]
+      with: {tool: flutter, check: test}
+    variant:
+      uses: zarvan.flutter
+      needs: [test]
+      matrix: {target: [web, apk]}
+      resources: [flutter-sdk]
+      with:
+        args: [build, '${matrix.target}', --release, --no-pub]
+    failed: {uses: zarvan.notify, with: {message: Build failed}}
+    cleanup: {uses: command, with: {command: dart, args: [run, tool/cleanup.dart]}}
+profiles:
+  ci:
+    maxParallel: 2
+```
+
+This example runs explicit Flutter builds with `zarvan build --build-profile ci`.
+Resolve Flutter dependencies first or add a `zarvan.flutter` step with
+`args: [pub, get]` as a prerequisite. Platform builds such as `zarvan build web`
+also append their own compilation step. Replace the cleanup command with a
+project script. Matrix axes accept nonempty lists of simple strings, with at
+most 64 combinations. Expanded IDs use `variant__target_web` and
+`variant__target_apk`. A dependency on `variant` waits for every combination.
+Use resource locks when builds share mutable files.
+
+Plugins in YAML are versioned aliases for registered handlers. The step's
+`with` mapping overrides plugin defaults. New executable handler code must be
+registered by the trusted Dart host. YAML does not load arbitrary Dart code.
+Unknown handlers and plugin cycles fail validation.
+
+Hook lists refer to ordinary step IDs without `needs`. `before` runs in order
+before the graph, `after` runs after success, `onFailure` runs after a failed
+step, and `finally` runs after the other phases, including on cancellation.
+Cleanup receives an independent cancellation token and can have a timeout.
+Use `when` with a boolean or one structured condition. Supported keys are
+`profile`, `platform`, `env`, `output`, `all`, `any` and `not`. An output
+condition requires a direct dependency, for example
+`when: {output: {step: inspect, key: ready, equals: true}}`. An environment
+condition compares strings, for example `when: {env: {CI: 'true'}}`.
+A skipped step succeeds with `outputs.skipped: true`, allowing dependents to
+continue. Platform conditions use the Flutter target name and are unset for
+platform-free runs.
+
+## Built-in quality and delivery modules
+
+Use `zarvan build --capabilities` to discover registered step types. The
+following options go in each step's `with` mapping.
+
+| Handler | Options |
+|---|---|
+| `zarvan.quality` | `tool: dart` or `flutter`, `check: analyze` or `test`, optional string `args` |
+| `zarvan.coverage` | `report` LCOV path, `minimum` percentage from 0 to 100 |
+| `zarvan.benchmark` | `baseline` and `current` JSON paths with `metrics` maps, `maxRegressionPercent` for lower-is-better metrics |
+| `zarvan.archive` | `source` file or directory and `output` ZIP path |
+| `zarvan.artifact.manifest` | `files` list and `output` JSON path for sizes and SHA-256 hashes |
+| `zarvan.notify` | `message`, optional HTTPS `url`, `allowedHosts` and `tokenSecret` |
+| `zarvan.deploy.http` | `file`, HTTPS `url`, `allowedHosts`, optional `tokenSecret`; uploads with PUT, up to 64 MiB |
+| `zarvan.deploy.command` | `provider` of `web`, `appstore` or `cdn`, trusted `command`, `args` and optional `secretEnv` |
+
+Benchmark files use `{"metrics":{"durationMs":100}}`. LCOV checks count
+unique source lines with at least one hit. They do not establish completeness
+of the report. Archive and manifest paths are project-relative and reject links.
+
+Network delivery and deployment commands require the host environment variable
+`ZARVAN_ALLOW_DEPLOY=1`. HTTP delivery requires an explicitly allowlisted HTTPS
+host and rejects redirects, URL credentials and query strings. Configure a
+trusted provider CLI for store, hosting or CDN deployment commands. Review
+its arguments and obtain authorization before enabling delivery.
+
+Declare secret aliases under `pipeline.secrets`, for example
+`deploy_token: ZARVAN_DEPLOY_TOKEN`. Use `tokenSecret: deploy_token` for HTTP or
+`secretEnv: {TOKEN: deploy_token}` for command steps. Values are read from the
+host environment and known values are redacted from event messages. Cache is
+disabled for runs declaring secrets. Trusted subprocesses can still access the
+host environment and may transform secrets before logging them. Keep secrets
+out of YAML, arguments, artifacts and benchmark files.

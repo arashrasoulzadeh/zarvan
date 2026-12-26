@@ -2,7 +2,7 @@
 
 # zarvan_tools
 
-[Inventory home](README.md) · 149 paths · Exact paths relative to repository root.
+[Inventory home](README.md) · 151 paths · Exact paths relative to repository root.
 
 Use the public entrypoints, implementation, docs and corresponding tests together. Presence here is not a claim that a file is public API or that its tests pass.
 
@@ -15,7 +15,7 @@ Use the public entrypoints, implementation, docs and corresponding tests togethe
 - `packages/zarvan_tools/lib/cli.dart`
 - `packages/zarvan_tools/lib/zarvan_tools.dart`
 
-## Library implementation (53)
+## Library implementation (54)
 
 ### `packages/zarvan_tools/lib/src/api`
 
@@ -53,6 +53,7 @@ Use the public entrypoints, implementation, docs and corresponding tests togethe
 - `packages/zarvan_tools/lib/src/build/pipeline_diagnostic.dart`
 - `packages/zarvan_tools/lib/src/build/pipeline_event.dart`
 - `packages/zarvan_tools/lib/src/build/pipeline_history.dart`
+- `packages/zarvan_tools/lib/src/build/pipeline_modules.dart`
 - `packages/zarvan_tools/lib/src/build/pipeline_runner.dart`
 - `packages/zarvan_tools/lib/src/build/process_tree.dart`
 
@@ -85,7 +86,7 @@ Use the public entrypoints, implementation, docs and corresponding tests togethe
 - `packages/zarvan_tools/lib/src/cli/upgrade_command.dart`
 - `packages/zarvan_tools/lib/src/cli/webp_transform.dart`
 
-## Tests and test support (56)
+## Tests and test support (57)
 
 ### `packages/zarvan_tools/test`
 
@@ -101,6 +102,7 @@ Use the public entrypoints, implementation, docs and corresponding tests togethe
 - `packages/zarvan_tools/test/build_retry_test.dart`
 - `packages/zarvan_tools/test/build_server_test.dart`
 - `packages/zarvan_tools/test/build_timeouts_test.dart`
+- `packages/zarvan_tools/test/pipeline_extensions_test.dart`
 - `packages/zarvan_tools/test/process_tree_test.dart`
 
 ### `packages/zarvan_tools/test/api`

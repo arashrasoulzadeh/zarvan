@@ -225,8 +225,11 @@ class PipelineEvent {
   /// Correlated artifact metadata, if the event supplies all required fields.
   PipelineArtifactReference? get artifactReference {
     if (kind != PipelineEventKind.artifactPublished ||
-        runId == null || stepId == null || artifactPath == null ||
-        artifactSize == null || artifactSha256 == null) {
+        runId == null ||
+        stepId == null ||
+        artifactPath == null ||
+        artifactSize == null ||
+        artifactSha256 == null) {
       return null;
     }
     return PipelineArtifactReference(
@@ -273,13 +276,16 @@ class PipelineEvent {
 
     final kind = enumValue('kind', PipelineEventKind.values);
     final rawTimestamp = optional<String>('timestamp');
-    final timestamp = rawTimestamp == null ? null : DateTime.tryParse(rawTimestamp);
+    final timestamp = rawTimestamp == null
+        ? null
+        : DateTime.tryParse(rawTimestamp);
     final sequence = optional<int>('sequence');
     final size = optional<int>('artifactSize');
     final durationMs = optional<int>('durationMs');
     final estimatedRemainingMs = optional<int>('estimatedRemainingMs');
     final diagnostic = optional<Map<String, Object?>>('diagnostic');
-    if (kind == null || timestamp == null ||
+    if (kind == null ||
+        timestamp == null ||
         (sequence != null && sequence < 1) ||
         (size != null && size < 0) ||
         (durationMs != null && durationMs < 0) ||
@@ -305,7 +311,9 @@ class PipelineEvent {
       durationMs: durationMs,
       cacheStatus: enumValue('cacheStatus', PipelineCacheStatus.values),
       cacheReason: optional<String>('cacheReason'),
-      diagnostic: diagnostic == null ? null : PipelineDiagnostic.fromJson(diagnostic),
+      diagnostic: diagnostic == null
+          ? null
+          : PipelineDiagnostic.fromJson(diagnostic),
       estimatedRemainingMs: estimatedRemainingMs,
     );
   }
@@ -332,42 +340,59 @@ class PipelineEvent {
     if (cacheStatus != null) 'cacheStatus': cacheStatus!.name,
     if (cacheReason != null) 'cacheReason': cacheReason,
     if (diagnostic != null) 'diagnostic': diagnostic!.toJson(),
-    if (estimatedRemainingMs != null) 'estimatedRemainingMs': estimatedRemainingMs,
+    if (estimatedRemainingMs != null)
+      'estimatedRemainingMs': estimatedRemainingMs,
   };
 
   /// Copies this event with a host-assigned run ID.
   PipelineEvent withRunId(String runId) => _copy(runId: runId);
 
   /// Copies this event with a pipeline-wide progress value.
-  PipelineEvent withOverallProgress(double progress, {int? estimatedRemainingMs}) =>
-      _copy(overallProgress: progress, estimatedRemainingMs: estimatedRemainingMs);
+  PipelineEvent withOverallProgress(
+    double progress, {
+    int? estimatedRemainingMs,
+  }) => _copy(
+    overallProgress: progress,
+    estimatedRemainingMs: estimatedRemainingMs,
+  );
 
   /// Copies this event with a one-based sequence within the run.
   PipelineEvent withSequence(int sequence) => _copy(sequence: sequence);
 
-  PipelineEvent _copy({String? runId, double? overallProgress, int? sequence, int? estimatedRemainingMs}) =>
-      PipelineEvent(
-        runId: runId ?? this.runId,
-        kind: kind,
-        stepId: stepId,
-        timestamp: timestamp,
-        message: message,
-        progress: progress,
-        exitCode: exitCode,
-        stream: stream,
-        artifactPath: artifactPath,
-        artifactSize: artifactSize,
-        artifactSha256: artifactSha256,
-        artifactKind: artifactKind,
-        cacheKey: cacheKey,
-        overallProgress: overallProgress ?? this.overallProgress,
-        sequence: sequence ?? this.sequence,
-        durationMs: durationMs,
-        cacheStatus: cacheStatus,
-        cacheReason: cacheReason,
-        diagnostic: diagnostic,
-        estimatedRemainingMs: estimatedRemainingMs ?? this.estimatedRemainingMs,
-      );
+  /// Copies an event with a sanitized message and diagnostic.
+  PipelineEvent sanitized(String? message, PipelineDiagnostic? diagnostic) =>
+      _copy(message: message, diagnostic: diagnostic, replaceContent: true);
+
+  PipelineEvent _copy({
+    String? runId,
+    double? overallProgress,
+    int? sequence,
+    int? estimatedRemainingMs,
+    String? message,
+    PipelineDiagnostic? diagnostic,
+    bool replaceContent = false,
+  }) => PipelineEvent(
+    runId: runId ?? this.runId,
+    kind: kind,
+    stepId: stepId,
+    timestamp: timestamp,
+    message: replaceContent ? message : this.message,
+    progress: progress,
+    exitCode: exitCode,
+    stream: stream,
+    artifactPath: artifactPath,
+    artifactSize: artifactSize,
+    artifactSha256: artifactSha256,
+    artifactKind: artifactKind,
+    cacheKey: cacheKey,
+    overallProgress: overallProgress ?? this.overallProgress,
+    sequence: sequence ?? this.sequence,
+    durationMs: durationMs,
+    cacheStatus: cacheStatus,
+    cacheReason: cacheReason,
+    diagnostic: replaceContent ? diagnostic : this.diagnostic,
+    estimatedRemainingMs: estimatedRemainingMs ?? this.estimatedRemainingMs,
+  );
 }
 
 /// Values a step makes available to its direct dependents.

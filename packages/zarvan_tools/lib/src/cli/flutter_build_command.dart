@@ -47,6 +47,12 @@ class FlutterBuildCommand extends Command<int> {
         help: 'Resolve Flutter dependencies from the local cache only.',
         negatable: false,
       )
+      ..addFlag(
+        'verbose',
+        help: 'Enable verbose Flutter build output.',
+        negatable: false,
+      )
+      ..addOption('build-profile', help: 'Select a named pipeline profile.')
       ..addOption('base-href', help: 'Base URL for web builds.')
       ..addOption('pwa-strategy', help: 'PWA strategy for web builds.')
       ..addOption('target', abbr: 't', help: 'Dart entrypoint to compile.')
@@ -139,6 +145,7 @@ class FlutterBuildCommand extends Command<int> {
     if (argResults!['release'] as bool) buildArgs.add('--release');
     if (argResults!['profile'] as bool) buildArgs.add('--profile');
     if (argResults!['debug'] as bool) buildArgs.add('--debug');
+    if (argResults!['verbose'] as bool) buildArgs.add('--verbose');
     for (final option in [
       'base-href',
       'pwa-strategy',
@@ -208,6 +215,8 @@ class FlutterBuildCommand extends Command<int> {
           .runForProject(
             projectDirectory,
             configPath: configPath,
+            buildProfile: argResults!['build-profile'] as String?,
+            platform: target,
             cacheDirectory: argResults!['cache-dir'] as String,
             jsonOutput: _jsonOutput,
             consoleMode: argResults!['console'] as String,

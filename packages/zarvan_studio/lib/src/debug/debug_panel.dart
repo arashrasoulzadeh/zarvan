@@ -27,6 +27,8 @@ class _DebugPanelState extends State<DebugPanel> {
   final _uri = TextEditingController();
   DartDebugAdapter? _adapter;
   StreamSubscription<Map<String, dynamic>>? _events;
+  int? _thread;
+  bool _paused = false;
   bool _attach = false;
   bool _busy = false;
   String _status = 'Ready';
@@ -56,7 +58,20 @@ class _DebugPanelState extends State<DebugPanel> {
         if (event['event'] == 'initialized' && !initialized.isCompleted) {
           initialized.complete();
         }
-        if (mounted) setState(() => _status = 'Event: ${event['event']}');
+        if (mounted) {
+          setState(() {
+            _status = 'Event: ${event['event']}';
+            final body = event['body'];
+            if (event['event'] == 'stopped') {
+              _paused = true;
+              _thread = body is Map ? body['threadId'] as int? : null;
+            } else if (event['event'] == 'continued' ||
+                event['event'] == 'terminated') {
+              _paused = false;
+              if (event['event'] == 'terminated') _thread = null;
+            }
+          });
+        }
       });
       await adapter.session.request('initialize', {
         'adapterID': 'dart',
@@ -87,9 +102,26 @@ class _DebugPanelState extends State<DebugPanel> {
     }
   }
 
+  Future<void> _control(String command) async {
+    final session = _adapter?.session;
+    final thread = _thread;
+    if (session == null || thread == null || _busy) return;
+    setState(() => _busy = true);
+    try {
+      await session.request(command, {'threadId': thread});
+      if (mounted) setState(() => _status = command);
+    } on Object catch (error) {
+      if (mounted) setState(() => _status = '$error');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   Future<void> _stop() async {
     final adapter = _adapter;
     _adapter = null;
+    _thread = null;
+    _paused = false;
     await _events?.cancel();
     await adapter?.close();
     if (mounted) setState(() => _status = 'Disconnected');
@@ -129,6 +161,29 @@ class _DebugPanelState extends State<DebugPanel> {
             ),
             const SizedBox(height: 12),
             Text(_status),
+            if (_adapter != null)
+              Wrap(
+                children: [
+                  for (final (label, command) in const [
+                    ('Continue', 'continue'),
+                    ('Step over', 'next'),
+                    ('Step in', 'stepIn'),
+                    ('Step out', 'stepOut'),
+                  ])
+                    TextButton(
+                      onPressed: !_busy && _paused && _thread != null
+                          ? () => _control(command)
+                          : null,
+                      child: Text(label),
+                    ),
+                  TextButton(
+                    onPressed: !_busy && !_paused && _thread != null
+                        ? () => _control('pause')
+                        : null,
+                    child: const Text('Pause'),
+                  ),
+                ],
+              ),
           ],
         ),
       ),

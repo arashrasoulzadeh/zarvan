@@ -106,8 +106,9 @@ class _PreviewViewState extends State<PreviewView> with WidgetsBindingObserver {
       if (!_liveReload ||
           !widget.running ||
           _atlasPolling ||
-          widget.projectRoot == null)
+          widget.projectRoot == null) {
         return;
+      }
       _atlasPolling = true;
       try {
         await _loadAtlases();

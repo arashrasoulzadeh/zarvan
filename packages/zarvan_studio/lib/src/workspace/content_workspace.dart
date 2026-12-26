@@ -138,8 +138,10 @@ class _ContentWorkspaceState extends State<ContentWorkspace> with SingleTickerPr
 
   Widget browser() {
     final data = index;
-    if (data == null) return Center(child: error == null
-        ? const CircularProgressIndicator() : Text(error!));
+    if (data == null) {
+      return Center(child: error == null
+          ? const CircularProgressIndicator() : Text(error!));
+    }
     final query = search.text.trim().toLowerCase();
     final files = data.files.where((file) =>
         (filter == null || file.kind == filter) && file.path.toLowerCase().contains(query)).toList();

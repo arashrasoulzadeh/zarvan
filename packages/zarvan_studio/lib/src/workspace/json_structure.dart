@@ -74,8 +74,8 @@ List<JsonFieldIssue> validateStructure(dynamic value, Map<String, dynamic> schem
       issues.add(JsonFieldIssue(path, 'Value is outside the allowed options'));
     }
     if (data is num) {
-      if (rule['minimum'] is num && data < rule['minimum'] as num) issues.add(JsonFieldIssue(path, 'Below minimum'));
-      if (rule['maximum'] is num && data > rule['maximum'] as num) issues.add(JsonFieldIssue(path, 'Above maximum'));
+      if (rule['minimum'] is num && data < (rule['minimum'] as num)) issues.add(JsonFieldIssue(path, 'Below minimum'));
+      if (rule['maximum'] is num && data > (rule['maximum'] as num)) issues.add(JsonFieldIssue(path, 'Above maximum'));
     }
     if (data is Map) {
       final required = rule['required'];

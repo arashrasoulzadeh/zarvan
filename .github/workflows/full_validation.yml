@@ -192,9 +192,8 @@ jobs:
           if-no-files-found: error
 
   external_template:
-    # Published main dependencies cannot resolve a pull request merge ref.
-    # PRs retain the local package and integration checks above.
-    if: github.ref == 'refs/heads/main'
+    # On pull requests, test the checkout's templates against published main.
+    # On main, the same check also validates the newly published engine.
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     strategy:

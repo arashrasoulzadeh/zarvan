@@ -34,6 +34,37 @@ void main() {
     expect(jsonOutline(source, limit: 1), hasLength(1));
   });
 
+  test('JSON validation reports UTF-16 locations and accepts scalar roots', () {
+    expect(validateJson('null'), isNull);
+    expect(validateJson('{"ok": true}'), isNull);
+    final issue = validateJson('{\n  "x": ]\n}');
+    expect(issue, isNotNull);
+    expect(issue!.line, 1);
+    expect(issue.column, 7);
+    expect(issue.offset, 9);
+  });
+
+  testWidgets('JSON errors update and link to the problems panel', (
+    tester,
+  ) async {
+    final path = '${root.path}/assets/data.json';
+    File(path).writeAsStringSync('{"value": ]}');
+    await tester.pumpWidget(
+      MaterialApp(
+        builder: studioUiTestBuilder,
+        home: CodeEditorScreen(filePath: path, useLanguageServer: false),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 350));
+    expect(find.text('JSON error'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('code-problem-count')));
+    await tester.pump();
+    expect(find.byKey(const Key('live-problems')), findsOneWidget);
+    await tester.enterText(find.byKey(const Key('code-text')), '{"value": 1}');
+    await tester.pump(const Duration(milliseconds: 350));
+    expect(find.text('Valid JSON'), findsOneWidget);
+  });
+
   test('script dependency graph links relative and package imports to files', () async {
     final lib = Directory('${root.path}/lib');
     File('${lib.path}/main.dart').writeAsStringSync(

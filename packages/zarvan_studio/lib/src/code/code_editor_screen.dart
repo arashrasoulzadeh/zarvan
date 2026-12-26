@@ -213,6 +213,7 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
   bool _replaceOpen = false;
   bool _outlineSidebarVisible = false;
   Timer? _jsonOutlineTimer;
+  Timer? _jsonValidationTimer;
   bool _dockVisible = true;
   double _dockHeight = 210;
   _CodeDockPanel? _activeDockPanel;
@@ -281,6 +282,7 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
         ? JsonHighlightController(text: _saved)
         : TextEditingController(text: _saved);
     if (_isDart) _refreshFlow();
+    if (_isJson) _scheduleJsonValidation(immediate: true);
     _text.addListener(_onTextChanged);
     _editorScroll.addListener(_syncGutterScroll);
     if (widget.initialLine > 0 || widget.initialCharacter > 0) {
@@ -505,6 +507,7 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
   }
 
   void _onTextChanged() {
+    if (_isJson && _text.text != _previousText) _scheduleJsonValidation();
     if (_isJson && _outlineSidebarVisible && _text.text != _previousText) {
       _jsonOutlineTimer?.cancel();
       _jsonOutlineTimer = Timer(const Duration(milliseconds: 250), () {
@@ -854,6 +857,7 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
     _symbolScanRequest++;
     _recoveryTimer?.cancel();
     _jsonOutlineTimer?.cancel();
+    _jsonValidationTimer?.cancel();
     _flowTimer?.cancel();
     if (widget.shouldSaveRecoveryOnDispose?.call() ?? true) {
       if (_dirty) _recovery?.write(_text.text);
@@ -1292,6 +1296,30 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
     });
   }
 
+  void _scheduleJsonValidation({bool immediate = false}) {
+    _jsonValidationTimer?.cancel();
+    _jsonValidationTimer = Timer(
+      immediate ? Duration.zero : const Duration(milliseconds: 300),
+      () {
+        if (!mounted) return;
+        final issue = validateJson(_text.text);
+        final diagnostics = <LiveDiagnostic>[
+          if (issue != null)
+            LiveDiagnostic(
+              line: issue.line,
+              character: issue.column,
+              endLine: issue.line,
+              endCharacter: issue.column + 1,
+              severity: 1,
+              message: issue.message,
+            ),
+        ];
+        setState(() => _live = diagnostics);
+        _underline(diagnostics);
+      },
+    );
+  }
+
   /// Lists the file's classes/methods/fields. Tapping one moves the cursor
   /// there. Toggling it closed again when it's already open, rather than
   /// re-requesting it, matches how the hover/references/quick-fix panels
@@ -1638,7 +1666,10 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
   /// Underlines each live problem in the text, from where it starts to where it ends.
   void _underline(List<LiveDiagnostic> diagnostics) {
     final highlighter = _text;
-    if (highlighter is! DartHighlightController) return;
+    if (highlighter is! DartHighlightController &&
+        highlighter is! JsonHighlightController) {
+      return;
+    }
     final lineStarts = <int>[0];
     for (var i = 0; i < _text.text.length; i++) {
       if (_text.text.codeUnitAt(i) == 10) lineStarts.add(i + 1);
@@ -1648,14 +1679,24 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
       return (lineStarts[line] + character).clamp(0, _text.text.length);
     }
 
-    highlighter.marks = [
+    final marks = [
       for (final d in diagnostics)
         TextMark(
-          offsetOf(d.line, d.character),
+          highlighter is JsonHighlightController &&
+                  offsetOf(d.line, d.character) == _text.text.length &&
+                  _text.text.isNotEmpty
+              ? _text.text.length - 1
+              : offsetOf(d.line, d.character),
           offsetOf(d.endLine, d.endCharacter),
           kind: d.isError ? MarkKind.error : MarkKind.warning,
         ),
     ];
+    if (highlighter is DartHighlightController) {
+      highlighter.marks = marks;
+    }
+    if (highlighter is JsonHighlightController) {
+      highlighter.diagnosticMarks = marks;
+    }
   }
 
   /// The find bar's matches in the current text, recomputed from the query.
@@ -3165,35 +3206,66 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
       color: theme.colorScheme.surfaceContainerHighest,
       child: Row(
         children: [
-          Icon(
-            _readySession == null
-                ? _connectingServer
-                      ? Icons.sync
-                      : Icons.cloud_off_outlined
-                : Icons.check_circle_outline,
-            size: 13,
-            color: _readySession == null
-                ? theme.colorScheme.onSurfaceVariant
-                : theme.colorScheme.tertiary,
-          ),
-          const SizedBox(width: 6),
-          Text(
-            StudioStrings.t(
+          if (_isJson) ...[
+            Icon(
+              diagnosticCount == 0
+                  ? Icons.check_circle_outline
+                  : Icons.error_outline,
+              size: 13,
+              color: diagnosticCount == 0
+                  ? theme.colorScheme.tertiary
+                  : theme.colorScheme.error,
+            ),
+            const SizedBox(width: 6),
+            Text(
+              diagnosticCount == 0
+                  ? (StudioStrings.isRtl ? 'JSON معتبر' : 'Valid JSON')
+                  : (StudioStrings.isRtl ? 'خطای JSON' : 'JSON error'),
+              style: theme.textTheme.labelSmall,
+            ),
+          ] else ...[
+            Icon(
               _readySession == null
                   ? _connectingServer
-                        ? 'code.analyzerConnecting'
-                        : 'code.analyzerOffline'
-                  : 'code.analyzerReady',
+                        ? Icons.sync
+                        : Icons.cloud_off_outlined
+                  : Icons.check_circle_outline,
+              size: 13,
+              color: _readySession == null
+                  ? theme.colorScheme.onSurfaceVariant
+                  : theme.colorScheme.tertiary,
             ),
-            style: theme.textTheme.labelSmall?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
+            const SizedBox(width: 6),
+            Text(
+              StudioStrings.t(
+                _readySession == null
+                    ? _connectingServer
+                          ? 'code.analyzerConnecting'
+                          : 'code.analyzerOffline'
+                    : 'code.analyzerReady',
+              ),
+              style: theme.textTheme.labelSmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
             ),
-          ),
+          ],
           if (diagnosticCount > 0) ...[
             const SizedBox(width: 14),
-            Icon(Icons.error_outline, size: 13, color: theme.colorScheme.error),
-            const SizedBox(width: 4),
-            Text('$diagnosticCount', style: theme.textTheme.labelSmall),
+            InkWell(
+              key: const Key('code-problem-count'),
+              onTap: () => _selectDockPanel(_CodeDockPanel.problems),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.error_outline,
+                    size: 13,
+                    color: theme.colorScheme.error,
+                  ),
+                  const SizedBox(width: 4),
+                  Text('$diagnosticCount', style: theme.textTheme.labelSmall),
+                ],
+              ),
+            ),
           ],
           const Spacer(),
           if (selectionLength > 0) ...[

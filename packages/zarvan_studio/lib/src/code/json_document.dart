@@ -102,3 +102,26 @@ List<JsonOutlineEntry> jsonOutline(String source, {int limit = 2000}) {
   }
   return entries;
 }
+
+/// A JSON syntax error, with a zero-based UTF-16 location.
+class JsonSyntaxIssue {
+  const JsonSyntaxIssue(this.message, this.offset, this.line, this.column);
+  final String message;
+  final int offset;
+  final int line;
+  final int column;
+}
+
+/// Validates the current buffer using Dart's JSON decoder.
+JsonSyntaxIssue? validateJson(String source) {
+  try {
+    jsonDecode(source);
+    return null;
+  } on FormatException catch (error) {
+    final offset = (error.offset ?? 0).clamp(0, source.length);
+    final before = source.substring(0, offset);
+    final line = '\n'.allMatches(before).length;
+    final column = offset - (before.lastIndexOf('\n') + 1);
+    return JsonSyntaxIssue(error.message, offset, line, column);
+  }
+}

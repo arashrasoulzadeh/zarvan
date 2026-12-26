@@ -60,7 +60,10 @@ optional. Expand **Project files → Files** and open any JSON file to edit its
 content. Studio opens engine level documents in the level editor and other JSON
 files in the text editor. JSON keys, strings and values are highlighted.
 Open **Outline** to navigate nested properties in the current buffer, and use
-find to highlight matching text. The outline shows up to 2,000 properties.
+find to highlight matching text. The outline shows up to 2,000 properties. Studio validates JSON syntax as you type.
+Click the problem count in the status bar to see the error and jump to its
+location. Syntax checks do not validate game-specific schemas. You can save
+an incomplete document when needed.
 Use **Format document** in the editor menu or
 `Shift+Alt+F` to validate and indent JSON. Invalid JSON remains unchanged and
 the editor displays the parse error. Save with `Cmd/Ctrl+S`.

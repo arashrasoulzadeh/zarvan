@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Validate JSON syntax while editing in Studio, with inline errors and
+  navigable problem locations.
+
 - Highlight JSON syntax and search matches in Studio, and add a live property
   outline for navigating nested JSON documents.
 

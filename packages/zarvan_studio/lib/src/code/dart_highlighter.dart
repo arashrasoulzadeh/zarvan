@@ -289,6 +289,14 @@ class JsonHighlightController extends TextEditingController {
   JsonHighlightController({super.text});
 
   List<TextMark> _searchMarks = const [];
+  List<TextMark> _diagnosticMarks = const [];
+
+  /// Underlines syntax errors in the current buffer.
+  set diagnosticMarks(List<TextMark> value) {
+    if (listEquals(_diagnosticMarks, value)) return;
+    _diagnosticMarks = value;
+    notifyListeners();
+  }
 
   /// Highlights search results in the current buffer.
   set searchMarks(List<TextMark> value) {
@@ -319,11 +327,23 @@ class JsonHighlightController extends TextEditingController {
     return TextSpan(
       style: style,
       children: [
-        for (final run in applyMarks(tokens, _searchMarks))
+        for (final run in applyMarks(tokens, [
+          ..._diagnosticMarks,
+          ..._searchMarks,
+        ]))
           TextSpan(
             text: run.text,
             style: TextStyle(
               color: palette[run.kind],
+              decoration: run.mark?.kind == MarkKind.error
+                  ? TextDecoration.underline
+                  : null,
+              decorationStyle: run.mark?.kind == MarkKind.error
+                  ? TextDecorationStyle.wavy
+                  : null,
+              decorationColor: run.mark?.kind == MarkKind.error
+                  ? const Color(0xFFF14C4C)
+                  : null,
               backgroundColor: switch (run.mark?.kind) {
                 MarkKind.currentMatch => const Color(0xAAFFA500),
                 MarkKind.searchMatch => const Color(0x66FFA500),

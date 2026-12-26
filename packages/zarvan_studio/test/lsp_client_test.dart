@@ -70,4 +70,38 @@ void main() {
     await expectLater(result, throwsA(isA<StateError>()));
     await incoming.close();
   });
+
+  test('disposing completes pending requests and rejects new ones', () async {
+    final incoming = StreamController<List<int>>();
+    final client = LspClient(input: incoming.stream, output: (_) {});
+    final pending = client.request('initialize', {});
+    final failure = expectLater(pending, throwsA(isA<StateError>()));
+    await client.dispose();
+    await failure;
+    expect(client.isRunning, isFalse);
+    await expectLater(client.request('other', {}), throwsA(isA<StateError>()));
+    await incoming.close();
+    await client.dispose();
+  });
+
+  test('server requests may reuse an outstanding client request ID', () async {
+    final sent = <int>[];
+    final incoming = StreamController<List<int>>();
+    final client = LspClient(input: incoming.stream, output: sent.addAll);
+    client.onRequest('workspace/test', (_) async => {'ok': true});
+    final result = client.request('client/test', {});
+    final id = jsonDecode(utf8.decode(sent).split('\r\n\r\n').last)['id'];
+    incoming.add(
+      _frame({'jsonrpc': '2.0', 'id': id, 'method': 'workspace/test'}),
+    );
+    await Future<void>.delayed(Duration.zero);
+    final frames = utf8.decode(sent).split('Content-Length: ');
+    expect(frames.length, 3);
+    final reply = jsonDecode(frames.last.split('\r\n\r\n').last);
+    expect(reply['result'], {'ok': true});
+    incoming.add(_frame({'jsonrpc': '2.0', 'id': id, 'result': 'done'}));
+    expect(await result, 'done');
+    await client.dispose();
+    await incoming.close();
+  });
 }

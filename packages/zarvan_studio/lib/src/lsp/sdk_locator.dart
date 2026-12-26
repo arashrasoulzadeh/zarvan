@@ -2,41 +2,52 @@ import 'dart:io';
 
 import 'package:path/path.dart' as p;
 
-/// Finds the Dart binary the language server should run. Apps launched from Finder
-/// do not inherit the shell's PATH, so the search covers the places a Flutter or
-/// Dart SDK is usually installed, not only PATH.
+import '../project/studio_tool_paths.dart' show findFlutterSdk;
+
+/// Finds the Dart executable used by the language server.
 ///
-/// Order: the DART_SDK or FLUTTER_ROOT environment variables, then common install
-/// locations, then PATH. Returns null when none is found, so the caller can say so.
+/// An explicit DART_SDK takes precedence, followed by Studio's configured
+/// Flutter SDK, the project's FVM SDK and other Flutter installations. PATH
+/// is the final fallback. Returns null when no executable is found.
 String? findDartBinary({
   Map<String, String>? environment,
   String? home,
+  String? projectRoot,
+  String? flutterSdk,
   bool Function(String path)? exists,
 }) {
   final env = environment ?? Platform.environment;
-  final userHome = home ?? env['HOME'] ?? '';
   final present = exists ?? (path) => File(path).existsSync();
+  String? value(String name) {
+    for (final entry in env.entries) {
+      if (entry.key.toLowerCase() == name.toLowerCase()) return entry.value;
+    }
+    return null;
+  }
 
+  final executable = Platform.isWindows ? 'dart.exe' : 'dart';
+  final sdk = value('DART_SDK');
+  final flutter =
+      flutterSdk ??
+      findFlutterSdk(
+        environment: env,
+        home: home,
+        projectRoot: projectRoot,
+        exists: present,
+      );
   final candidates = <String>[
-    if (env['DART_SDK'] != null) p.join(env['DART_SDK']!, 'bin', 'dart'),
-    if (env['FLUTTER_ROOT'] != null)
-      p.join(env['FLUTTER_ROOT']!, 'bin', 'cache', 'dart-sdk', 'bin', 'dart'),
-    p.join(
-      userHome,
-      'develop',
-      'flutter',
-      'bin',
-      'cache',
-      'dart-sdk',
-      'bin',
-      'dart',
-    ),
-    p.join(userHome, 'flutter', 'bin', 'cache', 'dart-sdk', 'bin', 'dart'),
-    '/opt/homebrew/bin/dart',
-    '/usr/local/bin/dart',
-    '/opt/homebrew/opt/dart/libexec/bin/dart',
-    for (final dir in (env['PATH'] ?? '').split(':'))
-      if (dir.isNotEmpty) p.join(dir, 'dart'),
+    if (sdk != null && sdk.isNotEmpty) p.join(sdk, 'bin', executable),
+    if (flutter != null)
+      p.join(flutter, 'bin', 'cache', 'dart-sdk', 'bin', executable),
+    if (!Platform.isWindows) ...[
+      '/opt/homebrew/bin/dart',
+      '/usr/local/bin/dart',
+      '/opt/homebrew/opt/dart/libexec/bin/dart',
+    ],
+    for (final dir in (value('PATH') ?? '').split(
+      Platform.isWindows ? ';' : ':',
+    ))
+      if (dir.isNotEmpty) p.join(dir, executable),
   ];
   for (final candidate in candidates) {
     if (present(candidate)) return candidate;

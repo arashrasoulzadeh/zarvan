@@ -3407,6 +3407,7 @@ class _ProjectScreenState extends State<ProjectScreen> {
         filePath: fullPath,
         projectRoot: widget.project.root,
         useLanguageServer: widget.useLanguageServer,
+        flutterSdk: _toolPaths.flutterSdk,
         externalConflict: document.externalConflict,
         canSave: (hasLocalEdits) =>
             _allowDocumentSave(open, hasLocalEdits: hasLocalEdits),

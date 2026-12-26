@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:zarvan_studio/src/project/project_screen.dart';
@@ -6,6 +7,7 @@ import 'package:zarvan_studio/src/project/studio_project.dart';
 import 'package:zarvan_studio/src/project/studio_terminal.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+
 import 'test_support/studio_ui_test_builder.dart';
 
 class _FakeProcess implements Process {
@@ -13,6 +15,11 @@ class _FakeProcess implements Process {
     : _exit = Completer<int>()..complete(code),
       stdout = Stream.value(out.codeUnits),
       stderr = Stream.value(err.codeUnits);
+
+  _FakeProcess.withOutput(Stream<List<int>> output)
+    : _exit = Completer<int>()..complete(0),
+      stdout = output,
+      stderr = const Stream.empty();
 
   final Completer<int> _exit;
 
@@ -48,6 +55,43 @@ void main() {
     expect(session.transcript, contains('hi'));
     expect(session.transcript, contains('[exit 0]'));
     session.dispose();
+  });
+
+  test('decodes UTF-8 across chunks and bounds retained output', () async {
+    final bytes = utf8.encode('سلام 🌟');
+    final session = TerminalSession(
+      command: 'test',
+      workingDirectory: '/proj',
+      start: (exe, args, {required workingDirectory}) async =>
+          _FakeProcess.withOutput(
+            Stream.fromIterable([
+              bytes.sublist(0, 1),
+              bytes.sublist(1, bytes.length - 1),
+              bytes.sublist(bytes.length - 1),
+              utf8.encode('x' * TerminalSession.maxTranscriptLength),
+            ]),
+          ),
+    );
+    await session.run();
+    expect(session.transcript.length, TerminalSession.maxTranscriptLength);
+    expect(session.transcript, endsWith('[exit 0]\n'));
+    session.dispose();
+
+    final unicode = TerminalSession(
+      command: 'test',
+      workingDirectory: '/proj',
+      start: (exe, args, {required workingDirectory}) async =>
+          _FakeProcess.withOutput(
+            Stream.fromIterable([
+              bytes.sublist(0, 1),
+              bytes.sublist(1, bytes.length - 1),
+              bytes.sublist(bytes.length - 1),
+            ]),
+          ),
+    );
+    await unicode.run();
+    expect(unicode.transcript, contains('سلام 🌟'));
+    unicode.dispose();
   });
 
   testWidgets('project terminal button opens the panel and runs a command', (

@@ -10,12 +10,11 @@ import 'studio_diagnostics.dart';
 
 /// How a studio terminal starts a process. Same injectability shape as
 /// pub-get's starter so widget tests never need a real shell.
-typedef TerminalProcessStarter =
-    Future<Process> Function(
-      String executable,
-      List<String> arguments, {
-      required String workingDirectory,
-    });
+typedef TerminalProcessStarter = Future<Process> Function(
+  String executable,
+  List<String> arguments, {
+  required String workingDirectory,
+});
 
 /// One shell command run in a project folder, with a live transcript.
 class TerminalSession {
@@ -32,14 +31,17 @@ class TerminalSession {
   final String workingDirectory;
   final TerminalProcessStarter _start;
 
-  final StringBuffer _output = StringBuffer();
+  /// Maximum retained transcript size, in UTF-16 code units.
+  static const maxTranscriptLength = 256 * 1024;
+
+  String _output = '';
   final _outputController = StreamController<String>.broadcast();
   Process? _process;
   int? exitCode;
   bool _running = false;
 
   Stream<String> get output => _outputController.stream;
-  String get transcript => _output.toString();
+  String get transcript => _output;
   bool get isRunning => _running;
 
   /// Runs [command] in the host shell in [workingDirectory].
@@ -56,8 +58,17 @@ class TerminalSession {
         workingDirectory: workingDirectory,
       );
       _process = process;
-      final stdoutDone = process.stdout.listen(_onBytes).asFuture<void>();
-      final stderrDone = process.stderr.listen(_onBytes).asFuture<void>();
+      // Each stream has its own decoder so a character split across pipe
+      // chunks is retained until its remaining bytes arrive.
+      const decoder = Utf8Decoder(allowMalformed: true);
+      final stdoutDone = process.stdout
+          .transform(decoder)
+          .listen(_append)
+          .asFuture<void>();
+      final stderrDone = process.stderr
+          .transform(decoder)
+          .listen(_append)
+          .asFuture<void>();
       final code = await process.exitCode;
       await Future.wait([stdoutDone, stderrDone]);
       exitCode = code;
@@ -81,12 +92,15 @@ class TerminalSession {
     _outputController.close();
   }
 
-  void _onBytes(List<int> bytes) {
-    _append(utf8.decode(bytes, allowMalformed: true));
-  }
-
   void _append(String chunk) {
-    _output.write(chunk);
+    _output += chunk;
+    if (_output.length > maxTranscriptLength) {
+      var start = _output.length - maxTranscriptLength;
+      // Do not retain half of a UTF-16 surrogate pair at the boundary.
+      final unit = _output.codeUnitAt(start);
+      if (unit >= 0xDC00 && unit <= 0xDFFF) start++;
+      _output = _output.substring(start);
+    }
     if (!_outputController.isClosed) {
       _outputController.add(transcript);
     }

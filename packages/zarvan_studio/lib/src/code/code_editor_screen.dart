@@ -78,6 +78,9 @@ class CodeEditorScreen extends StatefulWidget {
   /// project-specific completions.
   final String? projectRoot;
 
+  /// Flutter SDK selected in Studio tool settings.
+  final String? flutterSdk;
+
   /// Runs the analyzer. Tests pass a fake; the app uses the default.
   final ProjectAnalyzer? analyzer;
 
@@ -126,6 +129,7 @@ class CodeEditorScreen extends StatefulWidget {
     super.key,
     required this.filePath,
     this.projectRoot,
+    this.flutterSdk,
     this.analyzer,
     this.useLanguageServer = true,
     this.onDirtyChanged,
@@ -431,7 +435,10 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
   /// server cannot start, completion falls back to the local list.
   Future<void> _startServer(String root) async {
     try {
-      final session = await DartSession.open(root);
+      final session = await DartSession.open(
+        root,
+        flutterSdk: widget.flutterSdk,
+      );
       if (!mounted) {
         await session.close();
         return;

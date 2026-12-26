@@ -452,10 +452,12 @@ Per-user settings live outside any project, in `~/.zarvan/`:
     on macOS and `Ctrl+Shift+Z` on Windows/Linux).
 - **Default project folder** — choose a directory used to prefill the Create Project wizard.
 - **ZARVAN CLI executable** — optionally set the full path used by Create Project.
-- **Flutter SDK** — optionally pin the SDK folder used by Create Project, Get Packages, and
+- **Flutter SDK** — optionally pin the SDK folder used by Create Project, Get Packages, the Dart language server, and
   terminal commands. Without a pinned path Studio searches the project FVM SDK, common install
   folders, `FLUTTER_ROOT`, and Flutter's `bin` on `PATH`; it adds the selected `bin` folder to
   child command `PATH`.
+  The language server prefers an explicit `DART_SDK` environment setting, then
+  the selected Flutter SDK and the project SDK.
 - **Appearance** — choose System, Dark, or Light theme. Changes apply after saving.
 - **Language** — `locale` above, plus `locales/<code>.json` containing `{"key": "text"}`.
   Keys are the ones in `StudioStrings` (`packages/zarvan_studio/lib/src/prefs/strings.dart`);

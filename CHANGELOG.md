@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Use the selected Flutter SDK and project FVM installation for Studio's Dart
+  language server, including Windows executable discovery. Release the server
+  process after failed initialization or shutdown.
+- Preserve Unicode across terminal output chunks and limit retained terminal
+  transcripts to 256 Ki UTF-16 code units.
+
 - Ship scoped variable authoring in Studio with typed definitions, reusable
   entity templates, rules, signals, configurable hooks and live inspection.
   Game values persist across scenes and saves, and scene and entity values

@@ -21,6 +21,7 @@ class LspClient {
   final _notifications = StreamController<Map<String, dynamic>>.broadcast();
   final _buffer = BytesBuilder(copy: false);
   int _nextId = 1;
+  Process? _process;
   bool _disposed = false;
   bool _connectionEnded = false;
 
@@ -51,7 +52,8 @@ class LspClient {
       '--protocol=lsp',
     ], workingDirectory: projectRoot);
     process.stderr.listen((_) {});
-    return LspClient(input: process.stdout, output: process.stdin.add);
+    return LspClient(input: process.stdout, output: process.stdin.add)
+      .._process = process;
   }
 
   /// Sends a request and completes with its `result`. An error response completes
@@ -140,15 +142,15 @@ class LspClient {
     if (_disposed || _connectionEnded) return;
     final id = message['id'];
     final method = message['method'];
-    if (id is int && _pending.containsKey(id)) {
-      _pending.remove(id)!.complete(message);
-    } else if (id != null && method is String) {
-      // A request from the server to the client, not a response to one of ours.
+    if (id != null && method is String) {
+      // Request IDs belong to each sender independently and may overlap.
       _handleServerRequest(
         id,
         method,
         (message['params'] as Map?)?.cast<String, dynamic>() ?? const {},
       );
+    } else if (id is int && _pending.containsKey(id)) {
+      _pending.remove(id)!.complete(message);
     } else if (method is String && !_notifications.isClosed) {
       _notifications.add(message);
     }
@@ -220,6 +222,8 @@ class LspClient {
       }
     }
     _pending.clear();
+    _process?.kill();
+    _process = null;
     await _notifications.close();
   }
 }

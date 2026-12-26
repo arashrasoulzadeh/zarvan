@@ -98,8 +98,14 @@ class DartSession {
 
   /// Acquires the project's shared server and completes its protocol handshake
   /// on first use. Call [close] once for every successful acquisition.
-  static Future<DartSession> open(String projectRoot, {String? dart}) async {
-    final binary = dart ?? findDartBinary();
+  static Future<DartSession> open(
+    String projectRoot, {
+    String? dart,
+    String? flutterSdk,
+  }) async {
+    final binary =
+        dart ??
+        findDartBinary(projectRoot: projectRoot, flutterSdk: flutterSdk);
     if (binary == null) {
       throw StateError('No Dart SDK found. Set DART_SDK or install Flutter.');
     }
@@ -127,37 +133,44 @@ class DartSession {
       dart: binary,
       projectRoot: projectRoot,
     );
-    await client.request('initialize', {
-      'processId': pid,
-      'rootUri': Uri.directory(projectRoot).toString(),
-      // workspace.applyEdit tells the server it may send us a workspace/applyEdit
-      // request, which is how a quick fix's edit actually arrives (see
-      // applyCodeAction). Without declaring it, the server refuses to run the
-      // fix's command at all.
-      'capabilities': <String, dynamic>{
-        'workspace': {
-          'applyEdit': true,
-          'workspaceEdit': {'documentChanges': true},
-        },
-        'textDocument': {
-          'completion': {
-            'completionItem': {
-              'snippetSupport': true,
-              'documentationFormat': ['markdown', 'plaintext'],
-              'deprecatedSupport': true,
-              'preselectSupport': true,
+    try {
+      await client
+          .request('initialize', {
+            'processId': pid,
+            'rootUri': Uri.directory(projectRoot).toString(),
+            // workspace.applyEdit tells the server it may send us a workspace/applyEdit
+            // request, which is how a quick fix's edit actually arrives (see
+            // applyCodeAction). Without declaring it, the server refuses to run the
+            // fix's command at all.
+            'capabilities': <String, dynamic>{
+              'workspace': {
+                'applyEdit': true,
+                'workspaceEdit': {'documentChanges': true},
+              },
+              'textDocument': {
+                'completion': {
+                  'completionItem': {
+                    'snippetSupport': true,
+                    'documentationFormat': ['markdown', 'plaintext'],
+                    'deprecatedSupport': true,
+                    'preselectSupport': true,
+                  },
+                },
+              },
             },
-          },
-        },
-      },
-      'workspaceFolders': [
-        {
-          'uri': Uri.directory(projectRoot).toString(),
-          'name': p.basename(projectRoot),
-        },
-      ],
-    });
-    client.notify('initialized', {});
+            'workspaceFolders': [
+              {
+                'uri': Uri.directory(projectRoot).toString(),
+                'name': p.basename(projectRoot),
+              },
+            ],
+          })
+          .timeout(const Duration(seconds: 30));
+      client.notify('initialized', {});
+    } on Object {
+      await client.dispose();
+      rethrow;
+    }
     return DartSession._(client, projectRoot);
   }
 
@@ -542,7 +555,9 @@ class DartSession {
     _pool.remove(key);
     if (_client.isRunning) {
       try {
-        await _client.request('shutdown', {});
+        await _client
+            .request('shutdown', {})
+            .timeout(const Duration(seconds: 3));
       } on Object {
         // The server may exit between the liveness check and the shutdown reply.
       }

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Add Studio's **Copy JSON Pointer** action for nested JSON properties and
+  array elements, including RFC 6901 escaping.
+
 - Validate JSON syntax while editing in Studio, with inline errors and
   navigable problem locations.
 

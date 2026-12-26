@@ -125,3 +125,65 @@ JsonSyntaxIssue? validateJson(String source) {
     return JsonSyntaxIssue(error.message, offset, line, column);
   }
 }
+
+class _PointerFrame {
+  _PointerFrame(this.pointer, this.isObject);
+  final String pointer;
+  final bool isObject;
+  String? key;
+  int index = 0;
+}
+
+/// Returns the RFC 6901 pointer at a UTF-16 cursor offset.
+/// The root pointer is an empty string. Invalid JSON returns null.
+String? jsonPointerAtOffset(String source, int offset) {
+  if (validateJson(source) != null) return null;
+  final cursor = offset.clamp(0, source.length);
+  final stack = <_PointerFrame>[];
+  var current = '';
+  String escape(String value) =>
+      value.replaceAll('~', '~0').replaceAll('/', '~1');
+  String consumeValue() {
+    if (stack.isEmpty) return '';
+    final parent = stack.last;
+    if (parent.isObject) {
+      final key = parent.key!;
+      parent.key = null;
+      return '${parent.pointer}/${escape(key)}';
+    }
+    return '${parent.pointer}/${parent.index++}';
+  }
+
+  for (final token in scanJsonTokens(source)) {
+    final text = source.substring(token.start, token.end);
+    if (token.kind == JsonTokenKind.plain) {
+      if (cursor < token.end) return current;
+      continue;
+    }
+    if (token.kind == JsonTokenKind.key) {
+      final parent = stack.last;
+      parent.key = jsonDecode(text) as String;
+      current = '${parent.pointer}/${escape(parent.key!)}';
+    } else if (text == '{' || text == '[') {
+      current = consumeValue();
+      stack.add(_PointerFrame(current, text == '{'));
+    } else if (text == '}' || text == ']') {
+      current = stack.removeLast().pointer;
+    } else if (text == ',') {
+      current = stack.last.pointer;
+    } else if (text == ':') {
+      // The key's pointer also identifies its value.
+    } else {
+      current = consumeValue();
+    }
+    if (cursor < token.end ||
+        (cursor == token.end &&
+            (token.kind == JsonTokenKind.key ||
+                token.kind == JsonTokenKind.string ||
+                token.kind == JsonTokenKind.number ||
+                token.kind == JsonTokenKind.literal))) {
+      return current;
+    }
+  }
+  return current;
+}

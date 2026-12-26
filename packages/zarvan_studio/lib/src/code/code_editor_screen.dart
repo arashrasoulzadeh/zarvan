@@ -634,6 +634,24 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
     }
   }
 
+  Future<void> _copyJsonPointer() async {
+    final pointer = jsonPointerAtOffset(_text.text, _text.selection.baseOffset);
+    final rtl = StudioStrings.isRtl;
+    if (pointer != null) {
+      await Clipboard.setData(ClipboardData(text: pointer));
+    }
+    if (!mounted) return;
+    final message = pointer == null
+        ? (rtl
+              ? 'ابتدا خطای JSON را برطرف کنید'
+              : 'Fix JSON syntax before copying a pointer')
+        : pointer.isEmpty
+        ? (rtl ? 'مسیر ریشه کپی شد' : 'Root JSON Pointer copied')
+        : (rtl ? 'مسیر کپی شد: $pointer' : 'JSON Pointer copied: $pointer');
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
+  }
+
   Future<void> _copyErrorText(String text) async {
     await Clipboard.setData(ClipboardData(text: text));
     if (!mounted) return;
@@ -2777,7 +2795,7 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
               ],
             ),
           ),
-          if (widget.projectRoot != null || _isDart)
+          if (widget.projectRoot != null || _isDart || _isJson)
             PopupMenuButton<_CodeHeaderAction>(
               key: const Key('code-more-actions'),
               tooltip: StudioStrings.t('code.moreActions'),
@@ -2805,6 +2823,9 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
                   case _CodeHeaderAction.format:
                     _format();
                     break;
+                  case _CodeHeaderAction.copyJsonPointer:
+                    _copyJsonPointer();
+                    break;
                 }
               },
               itemBuilder: (context) => [
@@ -2829,6 +2850,16 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
                     child: _codeActionMenuItem(
                       Icons.comment_outlined,
                       StudioStrings.t('code.toggleComment'),
+                    ),
+                  ),
+                if (_isJson)
+                  PopupMenuItem(
+                    value: _CodeHeaderAction.copyJsonPointer,
+                    child: _codeActionMenuItem(
+                      Icons.link,
+                      StudioStrings.isRtl
+                          ? 'کپی مسیر JSON'
+                          : 'Copy JSON Pointer',
                     ),
                   ),
                 if (_isJson || (_isDart && _readySession != null))
@@ -3479,6 +3510,7 @@ enum _CodeHeaderAction {
   goToLine,
   toggleComment,
   format,
+  copyJsonPointer,
 }
 
 class _QuickOpenDialog extends StatefulWidget {

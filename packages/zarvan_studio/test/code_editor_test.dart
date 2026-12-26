@@ -34,6 +34,23 @@ void main() {
     expect(jsonOutline(source, limit: 1), hasLength(1));
   });
 
+  test('JSON pointers identify nested values and escape property names', () {
+    const source = '{"a/b": [{"~key": 42}, null]}';
+    expect(jsonPointerAtOffset(source, source.indexOf('42')), '/a~1b/0/~0key');
+    expect(
+      jsonPointerAtOffset(source, source.indexOf('42') + 2),
+      '/a~1b/0/~0key',
+    );
+    expect(
+      jsonPointerAtOffset(source, source.indexOf('~key')),
+      '/a~1b/0/~0key',
+    );
+    expect(jsonPointerAtOffset(source, source.indexOf('null')), '/a~1b/1');
+    expect(jsonPointerAtOffset(source, 0), '');
+    expect(jsonPointerAtOffset(source, source.length), '');
+    expect(jsonPointerAtOffset('{', 0), isNull);
+  });
+
   test('JSON validation reports UTF-16 locations and accepts scalar roots', () {
     expect(validateJson('null'), isNull);
     expect(validateJson('{"ok": true}'), isNull);

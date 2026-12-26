@@ -36,4 +36,36 @@ void main() {
     await assertion;
     await session.close();
   });
+
+  test('failed responses surface adapter errors', () async {
+    final input = StreamController<List<int>>();
+    final sent = <int>[];
+    final session = DapSession(input: input.stream, send: sent.addAll);
+    final response = session.request('unknown', {});
+    final assertion = expectLater(response, throwsStateError);
+    final request = DapDecoder().add(sent).single;
+    input.add(
+      encodeDapMessage({
+        'type': 'response',
+        'request_seq': request['seq'],
+        'success': false,
+        'message': 'Unsupported command',
+      }),
+    );
+    await assertion;
+    await session.close();
+    await input.close();
+  });
+
+  test('requests time out and closed sessions reject new requests', () async {
+    final input = StreamController<List<int>>();
+    final session = DapSession(input: input.stream, send: (_) {});
+    await expectLater(
+      session.request('threads', {}, timeout: Duration.zero),
+      throwsA(isA<TimeoutException>()),
+    );
+    await session.close();
+    await expectLater(session.request('threads', {}), throwsStateError);
+    await input.close();
+  });
 }

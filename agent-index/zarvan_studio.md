@@ -2,7 +2,7 @@
 
 # zarvan_studio
 
-[Inventory home](README.md) · 457 paths · Exact paths relative to repository root.
+[Inventory home](README.md) · 464 paths · Exact paths relative to repository root.
 
 Use the public entrypoints, implementation, docs and corresponding tests together. Presence here is not a claim that a file is public API or that its tests pass.
 
@@ -15,7 +15,7 @@ Use the public entrypoints, implementation, docs and corresponding tests togethe
 - `packages/zarvan_studio/lib/studio_ui.dart`
 - `packages/zarvan_studio/lib/zarvan_studio.dart`
 
-## Library implementation (103)
+## Library implementation (109)
 
 ### `packages/zarvan_studio/lib/src`
 
@@ -34,6 +34,8 @@ Use the public entrypoints, implementation, docs and corresponding tests togethe
 - `packages/zarvan_studio/lib/src/assets/asset_browser.dart`
 - `packages/zarvan_studio/lib/src/assets/asset_index.dart`
 - `packages/zarvan_studio/lib/src/assets/asset_references.dart`
+- `packages/zarvan_studio/lib/src/assets/asset_workflow.dart`
+- `packages/zarvan_studio/lib/src/assets/asset_workflow_panel.dart`
 - `packages/zarvan_studio/lib/src/assets/atlas_view.dart`
 - `packages/zarvan_studio/lib/src/assets/brush_panel.dart`
 - `packages/zarvan_studio/lib/src/assets/project_asset_scans.dart`
@@ -118,9 +120,12 @@ Use the public entrypoints, implementation, docs and corresponding tests togethe
 
 ### `packages/zarvan_studio/lib/src/preview`
 
+- `packages/zarvan_studio/lib/src/preview/live_document_patch.dart`
+- `packages/zarvan_studio/lib/src/preview/performance_capture.dart`
 - `packages/zarvan_studio/lib/src/preview/preview_view.dart`
 - `packages/zarvan_studio/lib/src/preview/preview_world.dart`
 - `packages/zarvan_studio/lib/src/preview/profiler_panel.dart`
+- `packages/zarvan_studio/lib/src/preview/runtime_inspector.dart`
 
 ### `packages/zarvan_studio/lib/src/project`
 
@@ -187,9 +192,10 @@ Use the public entrypoints, implementation, docs and corresponding tests togethe
 - `packages/zarvan_studio/lib/src/workspace/content_workspace.dart`
 - `packages/zarvan_studio/lib/src/workspace/json_structure.dart`
 - `packages/zarvan_studio/lib/src/workspace/json_structure_editor.dart`
+- `packages/zarvan_studio/lib/src/workspace/local_build_dashboard.dart`
 - `packages/zarvan_studio/lib/src/workspace/project_runner.dart`
 
-## Tests and test support (92)
+## Tests and test support (93)
 
 ### `packages/zarvan_studio/test`
 
@@ -274,6 +280,7 @@ Use the public entrypoints, implementation, docs and corresponding tests togethe
 - `packages/zarvan_studio/test/strings_test.dart`
 - `packages/zarvan_studio/test/studio_completion_regression_test.dart`
 - `packages/zarvan_studio/test/studio_file_poller_test.dart`
+- `packages/zarvan_studio/test/studio_live_workflow_test.dart`
 - `packages/zarvan_studio/test/studio_plugins_test.dart`
 - `packages/zarvan_studio/test/studio_terminal_test.dart`
 - `packages/zarvan_studio/test/textures_test.dart`

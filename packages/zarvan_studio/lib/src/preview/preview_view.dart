@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -21,6 +22,8 @@ import '../level/level_geometry.dart';
 import '../level/variable_editor.dart';
 import '../textures/atlas_catalog.dart';
 import 'profiler_panel.dart';
+import 'performance_capture.dart';
+import 'runtime_inspector.dart';
 import 'preview_world.dart';
 import '../prefs/strings.dart';
 
@@ -71,6 +74,9 @@ class _PreviewViewState extends State<PreviewView> with WidgetsBindingObserver {
   bool _textures = true;
   bool _profiler = false;
   bool _variables = false;
+  bool _liveReload = true;
+  bool _atlasPolling = false;
+  Timer? _assetTimer;
   Map<String, SpriteAtlas> _atlases = const {};
   final AtlasRegistry _atlasRegistry = AtlasRegistry();
   final AtlasRegistry _emptyAtlasRegistry = AtlasRegistry();
@@ -96,6 +102,17 @@ class _PreviewViewState extends State<PreviewView> with WidgetsBindingObserver {
       _start();
     }
     _loadAtlases();
+    _assetTimer = Timer.periodic(const Duration(seconds: 2), (_) async {
+      if (!_liveReload || !widget.running || _atlasPolling || widget.projectRoot == null) return;
+      _atlasPolling = true;
+      try {
+        await _loadAtlases();
+      } on Object catch (error) {
+        if (mounted) setState(() => _error = 'Asset reload failed: $error');
+      } finally {
+        _atlasPolling = false;
+      }
+    });
   }
 
   GameConfig _readGameConfig() {
@@ -227,13 +244,17 @@ class _PreviewViewState extends State<PreviewView> with WidgetsBindingObserver {
       _loadAtlases();
     } else if (widget.running && !old.running) {
       _start(rebuild: true, reloadAtlases: true);
-    } else if (widget.running && widget.document != old.document) {
-      _start(rebuild: true, reloadProjectConfig: false);
+    } else if (widget.running && _liveReload &&
+        !(_preview?.matchesDocument(widget.document) ?? false)) {
+      if (!(_preview?.tryApplyDocument(widget.document) ?? false)) {
+        _start(rebuild: true, reloadProjectConfig: false);
+      }
     }
   }
 
   @override
   void dispose() {
+    _assetTimer?.cancel();
     _preview?.world.dispose();
     _atlasLoadGeneration++;
     _releaseAtlases();
@@ -364,6 +385,30 @@ class _PreviewViewState extends State<PreviewView> with WidgetsBindingObserver {
             onProfilerChanged: (value) => setState(() => _profiler = value),
             onHold: _hold,
           ),
+          Wrap(children: [
+            TextButton(
+              onPressed: () => setState(() => _liveReload = !_liveReload),
+              child: Text(_liveReload ? 'Live reload on' : 'Live reload off'),
+            ),
+            TextButton(
+              onPressed: () => _start(rebuild: true, reloadAtlases: true),
+              child: const Text('Restart preview'),
+            ),
+            TextButton(
+              onPressed: () => showDialog<void>(
+                context: context,
+                builder: (_) => PerformanceCapture(world: preview.world, frames: _frameStats),
+              ),
+              child: const Text('Capture performance'),
+            ),
+            TextButton(
+              onPressed: () => showDialog<void>(
+                context: context,
+                builder: (_) => RuntimeInspector(world: preview.world),
+              ),
+              child: const Text('Inspect runtime'),
+            ),
+          ]),
           if (preview.world.variables?.definitions.isNotEmpty ?? false)
             TextButton(
               onPressed: () => setState(() => _variables = !_variables),

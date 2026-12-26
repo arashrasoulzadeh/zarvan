@@ -55,6 +55,13 @@ Project Explorer available at the left:
 
 ### Projects without levels
 
+Open **Project workspace** from the project header or Explorer to browse all
+content, inspect resolved Dart and JSON file references, edit JSON as a tree,
+and run a Flutter or Dart entry point. The tree supports search, undo/redo,
+scalar replacement and optional local schema checks. Close an already-open
+document before editing its JSON tree. Refresh the workspace after external
+changes. Dynamic references and external packages are outside the graph.
+
 Open the folder containing `pubspec.yaml` and `assets/`. A levels directory is
 optional. Expand **Project files → Files** and open any JSON file to edit its
 content. Studio opens engine level documents in the level editor and other JSON

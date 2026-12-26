@@ -16,11 +16,6 @@ and executable-line coverage rules in [AGENTS.md](AGENTS.md) and
 
 ## Engine performance and rendering
 
-- [ ] Profile remaining large-level zone scans in `TeleporterSystem` and
-  `ConveyorZoneSystem`; introduce spatial filtering or additional
-  allocation/lookup improvements only where the data supports them. Preserve
-  deterministic visitation and behavior; compare representative workloads
-  against the [P0/P1/P2 benchmark report](docs/performance-baseline.md).
 - [ ] Evaluate the direct `ImageFilter.shader` route for Impeller post-FX
   without frame snapshots; measure Android/iOS device frame times and keep
   the existing compatibility path where required. See

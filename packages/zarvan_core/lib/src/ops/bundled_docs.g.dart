@@ -3159,6 +3159,8 @@ destroyed far end leaves the joint inert.
 
 `ConveyorZone` drags bodies inside its rectangle at a velocity; `Teleporter` moves bodies to a point or entity with a per-body cooldown and emits `Teleported`. Register `ConveyorZoneSystem` before movement and `TeleporterSystem` anywhere. `DestructibleTiles(map, {tileId: DestructibleTile(hits:, becomes:)})` breaks tiles via `hit(col,row)` or `blast(x,y,radius)`. Both components have schemas, so the studio can place them.
 
+Large sparse conveyor and teleporter workloads use a tick-local spatial index. Candidates retain dense component order and moved bodies are updated for later zones. Small, clustered or unsupported coordinate layouts use the ordered scan. See the [zone benchmark](../performance-baseline.md#level-zones-spatial-filtering) for measured tradeoffs.
+
 ## UI toolkit models
 
 Pure-Dart building blocks for in-game UI: `layoutStack(bounds, [40, null, null], gap:, padding:, vertical:)` splits space between fixed and flexible children; `anchorRect(parent, UiAnchor.bottomRight, w, h, dx:, dy:)` pins a box to a corner, edge or centre; `ScrollListModel` handles clamped scrolling, fling inertia, hit-testing and keyboard selection; `TextInputModel` holds text, caret, length limit and character filter. `zarvan_flutter` renders them as widgets: `ModelScrollList` (drag, fling, wheel, arrow-key selection, tap hit-testing; builds only visible rows), `ModelTextField`, `GameTabs`, `showGamePopup` (pinned with `anchorRect`) and `GameTooltip`.

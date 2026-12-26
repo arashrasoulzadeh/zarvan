@@ -89,6 +89,8 @@ world.componentsOf<Velocity>().set(id, Velocity(50, 0));
 
 `ConveyorZone` اجسام درون مستطیل خود را با یک سرعت مشخص می‌کشاند؛ `Teleporter` اجسام را با یک زمان انتظار (cooldown) برای هر جسم به یک نقطه یا موجودیت منتقل می‌کند و رخداد `Teleported` را منتشر می‌سازد. `ConveyorZoneSystem` را پیش از حرکت و `TeleporterSystem` را در هر جا ثبت کنید. `DestructibleTiles(map, {tileId: DestructibleTile(hits:, becomes:)})` کاشی‌ها را از طریق `hit(col,row)` یا `blast(x,y,radius)` می‌شکند. هر دو مؤلفه دارای شما (schema) هستند، بنابراین استودیو می‌تواند آن‌ها را قرار دهد.
 
+در صحنه‌های بزرگ و پراکنده، سیستم‌های ناحیه از نمایه مکانی هر گام استفاده می‌کنند. ترتیب پردازش موجودیت‌ها حفظ می‌شود و موقعیت اجسام جابه‌جا شده برای ناحیه‌های بعدی به‌روز می‌شود. در حالت‌های کوچک یا متراکم، پیمایش معمول انجام می‌شود. [نتایج بنچمارک](../../performance-baseline.md#level-zones-spatial-filtering) را ببینید.
+
 ## مدل‌های جعبهٔ ابزار رابط کاربری
 
 بلوک‌های سازندهٔ Dart خالص برای رابط کاربری درون بازی: `layoutStack(bounds, [40, null, null], gap:, padding:, vertical:)` فضا را بین فرزندان ثابت و انعطاف‌پذیر تقسیم می‌کند؛ `anchorRect(parent, UiAnchor.bottomRight, w, h, dx:, dy:)` یک جعبه را به گوشه، لبه یا مرکز سنجاق می‌کند؛ `ScrollListModel` پیمایش محدودشده، لختی پرتاب (fling inertia)، آزمایش برخورد (hit-testing) و انتخاب با صفحه‌کلید را مدیریت می‌کند؛ `TextInputModel` متن، مکان‌نما، محدودیت طول و فیلتر نویسه را نگه می‌دارد. `zarvan_flutter` آن‌ها را به‌صورت ویجت رندر می‌کند: `ModelScrollList` (کشیدن، پرتاب، چرخ ماوس، انتخاب با کلیدهای جهت، آزمایش برخورد لمس؛ فقط ردیف‌های قابل مشاهده را می‌سازد)، `ModelTextField`، `GameTabs`، `showGamePopup` (سنجاق‌شده با `anchorRect`) و `GameTooltip`.

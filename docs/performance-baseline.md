@@ -285,3 +285,41 @@ python3 tool/run_benchmarks.py --mode=full --aot \
 (cd packages/zarvan_core && dart test test/determinism_regression_test.dart)
 (cd packages/zarvan_physics && dart test test/physics_determinism_regression_test.dart)
 ```
+
+
+## Level zones spatial filtering
+
+A native AOT microbenchmark on macOS arm64, Dart 3.14.2, compared the
+previous ordered scan with the spatial implementation. The benchmark uses
+seed 42, five warm-up updates and 15 measured updates per process. Values below
+are the median of each metric across five alternating before/after processes.
+[Raw run metrics](data/level_zones_aot.json) are included. Times are milliseconds
+per system update. Event flushing and world creation
+are outside the timed region.
+
+| Workload | Median before | Median after | P95 before | P95 after |
+|---|---:|---:|---:|---:|
+| Conveyor, 1,000 bodies / 10 sparse zones | 0.028 | 0.028 | 0.042 | 0.029 |
+| Teleporter, 1,000 bodies / 10 sparse zones | 0.082 | 0.087 | 0.091 | 0.129 |
+| Conveyor, 20,000 bodies / 200 sparse zones | 9.320 | 2.621 | 9.505 | 10.322 |
+| Teleporter, 20,000 bodies / 200 sparse zones | 30.694 | 2.882 | 31.074 | 12.282 |
+| Conveyor, 4,000 bodies / 80 clustered zones | 0.854 | 0.855 | 0.911 | 0.922 |
+| Teleporter, 4,000 bodies / 80 clustered zones | 2.589 | 2.546 | 2.702 | 2.701 |
+
+The large sparse medians improved approximately 3.6× and 10.6×. Large conveyor and small teleporter P95 increased. Index construction can
+still cause allocation/GC spikes, and short samples are sensitive to noise. Clustered and small workloads use the scan path.
+These are host CPU microbenchmarks, not device frame-time measurements.
+
+To reproduce, from `packages/zarvan_physics` run:
+
+```bash
+dart compile exe benchmark/level_zones_benchmark.dart -o /tmp/zarvan-zones
+/tmp/zarvan-zones
+```
+
+For a before/after comparison, copy the same benchmark into a separate
+checkout of the preceding revision and compile it there. Alternate runs on
+the same host and compare both median and P95. The differential tests in
+`test/level_zone_spatial_test.dart` compare positions and event order with
+the original scans, including moving zones, shared positions and nonfinite
+coordinates.

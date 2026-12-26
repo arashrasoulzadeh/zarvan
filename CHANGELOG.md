@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Spatially filter large sparse conveyor and teleporter workloads while
+  preserving dense visitation order and scan fallbacks.
+
 - Add toolchain locks, profiling, reproducibility checks, provenance and Dart
   SBOM reports, watch mode, trusted plugins, remote caching and workers,
   signing and device hooks, and release promotion and rollback.

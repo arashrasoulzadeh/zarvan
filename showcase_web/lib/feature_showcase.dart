@@ -430,6 +430,13 @@ class _FeatureShowcaseAppState extends State<FeatureShowcaseApp> {
       maxY: 340,
     );
     final overlaps = queryCircle(_world, cx: 360, cy: 240, radius: 65);
+    final aabbOverlaps = queryAabb(
+      _world,
+      minX: 260,
+      minY: 190,
+      maxX: 480,
+      maxY: 290,
+    );
     final endHit = tileHit ?? aabbHit;
     final endX = endHit?.x ?? toX;
     final endY = endHit?.y ?? toY;
@@ -447,7 +454,7 @@ class _FeatureShowcaseAppState extends State<FeatureShowcaseApp> {
     final n = endHit == null
         ? 'none'
         : '(${endHit.normalX.toStringAsFixed(1)}, ${endHit.normalY.toStringAsFixed(1)})';
-    _lastRaycastSummary = 'hits=${hits.length}, overlap=${overlaps.length}, N=$n';
+    _lastRaycastSummary = 'hits=${hits.length}, circ=${overlaps.length}, box=${aabbOverlaps.length}, N=$n';
   }
 
   void _buildRigidBodiesScene() {

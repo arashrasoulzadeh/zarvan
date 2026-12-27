@@ -403,6 +403,19 @@ void main() {
 
       final overlaps = queryCircle(world, cx: 0, cy: 0, radius: 10);
       expect(overlaps, [close]);
+
+      final aabbOverlaps = queryAabb(
+        world,
+        minX: 0,
+        minY: -5,
+        maxX: 20,
+        maxY: 5,
+      );
+      expect(aabbOverlaps, [close]);
+      expect(
+        queryAabb(world, minX: -50, minY: -50, maxX: -20, maxY: -20),
+        isEmpty,
+      );
     });
   });
 }

@@ -470,6 +470,38 @@ List<EntityId> queryCircle(
   return [for (final m in matches) m.$1];
 }
 
+/// Returns all `Collider` entities overlapping the axis-aligned rectangle
+/// `[minX, minY, maxX, maxY]` (circle-vs-AABB test), sorted by entity ID for
+/// deterministic iteration order.
+List<EntityId> queryAabb(
+  World world, {
+  required double minX,
+  required double minY,
+  required double maxX,
+  required double maxY,
+  EntityId? exclude,
+}) {
+  final positions = world.componentsOf<Position>();
+  final colliders = world.componentsOf<Collider>();
+  final matches = <EntityId>[];
+  for (var i = 0; i < colliders.length; i++) {
+    final entity = colliders.entityAt(i);
+    if (entity == exclude) continue;
+    final pos = positions.get(entity);
+    if (pos == null) continue;
+    final r = colliders.denseAt(i).radius;
+    final closestX = pos.x.clamp(minX, maxX);
+    final closestY = pos.y.clamp(minY, maxY);
+    final dx = pos.x - closestX;
+    final dy = pos.y - closestY;
+    if (dx * dx + dy * dy <= r * r) {
+      matches.add(entity);
+    }
+  }
+  matches.sort();
+  return matches;
+}
+
 /// The segment-parameter `t` (0..1 along `from` -> `from + (dx,dy)`)
 /// where the ray first enters [center]'s circle of [radius], or `null`
 /// if it never does (including entirely behind `from` or past the

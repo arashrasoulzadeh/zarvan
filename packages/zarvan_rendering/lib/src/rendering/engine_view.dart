@@ -5245,6 +5245,28 @@ class _SpriteBatchPool {
 class _ShapeBatch {
   static final _ShapeBatch shared = _ShapeBatch();
   static const int _circleSegments = 12;
+  static const int _maxVertsPerChunk = 60000;
+  static Uint16List _sharedQuadIndices = Uint16List(0);
+
+  static Uint16List _quadIndicesFor(int quads) {
+    final needed = quads * 6;
+    if (_sharedQuadIndices.length < needed) {
+      var cap = quads;
+      final next = Uint16List(cap * 6);
+      for (var i = 0; i < cap; i++) {
+        final v = i * 4;
+        final o = i * 6;
+        next[o] = v;
+        next[o + 1] = v + 1;
+        next[o + 2] = v + 2;
+        next[o + 3] = v;
+        next[o + 4] = v + 2;
+        next[o + 5] = v + 3;
+      }
+      _sharedQuadIndices = next;
+    }
+    return _sharedQuadIndices;
+  }
   static const List<double> _cos = [
     1.0,
     0.8660254037844386,
@@ -5278,9 +5300,58 @@ class _ShapeBatch {
   Int32List _col = Int32List(512);
   int _vertCount = 0;
 
-  bool get hasVertices => _vertCount > 0;
+  // Separate indexed quad buffer (4 verts/quad vs 6 verts/quad = -33% RAM & CPU).
+  Float32List _qPos = Float32List(1024);
+  Int32List _qCol = Int32List(512);
+  int _quadCount = 0;
 
-  void reset() => _vertCount = 0;
+  bool get hasVertices => _vertCount > 0 || _quadCount > 0;
+
+  void reset() {
+    _vertCount = 0;
+    _quadCount = 0;
+  }
+
+  void _ensureQuads(int extraQuads) {
+    final neededVerts = (_quadCount + extraQuads) * 4;
+    if (neededVerts > _qCol.length) {
+      var cap = _qCol.length;
+      while (cap < neededVerts) {
+        cap *= 2;
+      }
+      _qPos = Float32List(cap * 2)..setRange(0, _quadCount * 8, _qPos);
+      _qCol = Int32List(cap)..setRange(0, _quadCount * 4, _qCol);
+    }
+  }
+
+  @pragma('vm:prefer-inline')
+  void _quad(
+    double x0,
+    double y0,
+    double x1,
+    double y1,
+    double x2,
+    double y2,
+    double x3,
+    double y3,
+    int color,
+  ) {
+    final p = _quadCount * 8;
+    _qPos[p] = x0;
+    _qPos[p + 1] = y0;
+    _qPos[p + 2] = x1;
+    _qPos[p + 3] = y1;
+    _qPos[p + 4] = x2;
+    _qPos[p + 5] = y2;
+    _qPos[p + 6] = x3;
+    _qPos[p + 7] = y3;
+    final c = _quadCount * 4;
+    _qCol[c] = color;
+    _qCol[c + 1] = color;
+    _qCol[c + 2] = color;
+    _qCol[c + 3] = color;
+    _quadCount++;
+  }
 
   void _ensure(int extraVerts) {
     final neededVerts = _vertCount + extraVerts;
@@ -5327,15 +5398,14 @@ class _ShapeBatch {
     double rot,
     int color,
   ) {
-    _ensure(6);
+    _ensureQuads(1);
     final c = rot == 0 ? 1.0 : cos(rot);
     final s = rot == 0 ? 0.0 : sin(rot);
     final x0 = cx - hw * c + hh * s, y0 = cy - hw * s - hh * c;
     final x1 = cx + hw * c + hh * s, y1 = cy + hw * s - hh * c;
     final x2 = cx + hw * c - hh * s, y2 = cy + hw * s + hh * c;
     final x3 = cx - hw * c - hh * s, y3 = cy - hw * s + hh * c;
-    _tri(x0, y0, x1, y1, x2, y2, color);
-    _tri(x0, y0, x2, y2, x3, y3, color);
+    _quad(x0, y0, x1, y1, x2, y2, x3, y3, color);
   }
 
   void addOutlinedQuad(
@@ -5418,15 +5488,14 @@ class _ShapeBatch {
     double rot,
     int color,
   ) {
-    _ensure(6);
+    _ensureQuads(1);
     final c = rot == 0 ? 1.0 : cos(rot);
     final s = rot == 0 ? 0.0 : sin(rot);
     final x0 = cx + hh * s, y0 = cy - hh * c;
     final x1 = cx + hw * c, y1 = cy + hw * s;
     final x2 = cx - hh * s, y2 = cy + hh * c;
     final x3 = cx - hw * c, y3 = cy - hw * s;
-    _tri(x0, y0, x1, y1, x2, y2, color);
-    _tri(x0, y0, x2, y2, x3, y3, color);
+    _quad(x0, y0, x1, y1, x2, y2, x3, y3, color);
   }
 
   void addCircle(double cx, double cy, double r, int color) {
@@ -5560,26 +5629,44 @@ class _ShapeBatch {
   }
 
   void flush(Canvas canvas, Paint paint) {
-    if (_vertCount == 0) return;
+    if (_vertCount == 0 && _quadCount == 0) return;
     paint
       ..shader = null
       ..style = PaintingStyle.fill
       ..color = const Color(0xFFFFFFFF);
-    // Chunk drawVertices to avoid giant single Vulkan vertex-buffer spikes.
-    const maxVertsPerCall = 48000;
-    for (var from = 0; from < _vertCount; from += maxVertsPerCall) {
-      final n = (_vertCount - from) < maxVertsPerCall
-          ? (_vertCount - from)
-          : maxVertsPerCall;
-      final verts = ui.Vertices.raw(
-        ui.VertexMode.triangles,
-        Float32List.sublistView(_pos, from * 2, (from + n) * 2),
-        colors: Int32List.sublistView(_col, from, from + n),
-      );
-      canvas.drawVertices(verts, BlendMode.srcOver, paint);
-      verts.dispose();
+    if (_quadCount > 0) {
+      const maxQuadsPerCall = _maxVertsPerChunk ~/ 4;
+      for (var from = 0; from < _quadCount; from += maxQuadsPerCall) {
+        final q = (_quadCount - from) < maxQuadsPerCall
+            ? (_quadCount - from)
+            : maxQuadsPerCall;
+        final verts = ui.Vertices.raw(
+          ui.VertexMode.triangles,
+          Float32List.sublistView(_qPos, from * 8, (from + q) * 8),
+          colors: Int32List.sublistView(_qCol, from * 4, (from + q) * 4),
+          indices: Uint16List.sublistView(_quadIndicesFor(q), 0, q * 6),
+        );
+        canvas.drawVertices(verts, BlendMode.srcOver, paint);
+        verts.dispose();
+      }
+      _quadCount = 0;
     }
-    _vertCount = 0;
+    if (_vertCount > 0) {
+      const maxVertsPerCall = 48000;
+      for (var from = 0; from < _vertCount; from += maxVertsPerCall) {
+        final n = (_vertCount - from) < maxVertsPerCall
+            ? (_vertCount - from)
+            : maxVertsPerCall;
+        final verts = ui.Vertices.raw(
+          ui.VertexMode.triangles,
+          Float32List.sublistView(_pos, from * 2, (from + n) * 2),
+          colors: Int32List.sublistView(_col, from, from + n),
+        );
+        canvas.drawVertices(verts, BlendMode.srcOver, paint);
+        verts.dispose();
+      }
+      _vertCount = 0;
+    }
   }
 }
 

@@ -195,10 +195,22 @@ class _DebugPanelState extends State<DebugPanel> {
     final session = _adapter?.session;
     final thread = _thread;
     if (session == null || thread == null || _busy) return;
+    final generation = _inspection;
     setState(() => _busy = true);
     try {
       await session.request(command, {'threadId': thread});
-      if (mounted) setState(() => _status = command);
+      if (mounted && generation == _inspection) {
+        setState(() {
+          _status = command;
+          if (command != 'pause') {
+            _paused = false;
+            _inspection++;
+            _frames = [];
+            _variables = [];
+            _selectedFrame = null;
+          }
+        });
+      }
     } on Object catch (error) {
       if (mounted) setState(() => _status = '$error');
     } finally {

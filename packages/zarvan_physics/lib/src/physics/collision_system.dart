@@ -82,6 +82,8 @@ class CollisionSystem implements System {
   Int32List _denseMask = Int32List(0);
   Uint8List _densePushable = Uint8List(0);
   Int32List _denseEntity = Int32List(0);
+  Int32List _jobIds = Int32List(0);
+  Float64List _jobPositions = Float64List(0);
 
   void _ensureDenseCapacity(int count) {
     if (_denseX.length >= count) return;
@@ -239,8 +241,12 @@ class CollisionSystem implements System {
         !hasNonCircle &&
         _largeEntities.isEmpty &&
         count >= packedJobThreshold) {
-      final jobIds = Int32List(count);
-      final jobPositions = Float64List(count * 2);
+      if (_jobIds.length < count) {
+        _jobIds = Int32List(count);
+        _jobPositions = Float64List(count * 2);
+      }
+      final jobIds = _jobIds;
+      final jobPositions = _jobPositions;
       var packedCount = 0;
       for (var i = 0; i < count; i++) {
         if (denseR[i] <= 0 && positions.get(colliders.entityAt(i)) == null) {

@@ -8,6 +8,7 @@ import 'package:zarvan_flutter/zarvan_flutter.dart' as ztext
     show Text, TextAlignment;
 import 'package:zarvan_physics/zarvan_physics.dart';
 
+import 'showcase_agent_bridge.dart';
 import 'showcase_audio.dart';
 import 'showcase_catalog.dart';
 import 'showcase_debugger.dart';
@@ -42,9 +43,22 @@ const List<String> _allShaderEffectKinds = [
 /// with search, category filters with counts, and a 6-tab Live Debugger &
 /// performance sparkline profiler.
 class FeatureShowcaseApp extends StatefulWidget {
-  const FeatureShowcaseApp({super.key, this.initialScene});
+  const FeatureShowcaseApp({
+    super.key,
+    this.initialScene,
+    this.initialCategory,
+    this.initialSearch,
+    this.initialPaused = false,
+    this.initialDebuggerTab,
+    this.initialShowDebugger,
+  });
 
   final String? initialScene;
+  final String? initialCategory;
+  final String? initialSearch;
+  final bool initialPaused;
+  final int? initialDebuggerTab;
+  final bool? initialShowDebugger;
 
   @override
   State<FeatureShowcaseApp> createState() => _FeatureShowcaseAppState();
@@ -129,8 +143,211 @@ class _FeatureShowcaseAppState extends State<FeatureShowcaseApp> {
   void initState() {
     super.initState();
     _activeScene = _parseInitialScene(widget.initialScene);
+    if (widget.initialCategory != null) {
+      for (final c in ShowcaseCategory.values) {
+        if (c.name.toLowerCase() == widget.initialCategory!.toLowerCase()) {
+          _activeCategory = c;
+          break;
+        }
+      }
+    }
+    if (widget.initialSearch != null) _searchQuery = widget.initialSearch!;
+    _paused = widget.initialPaused;
+    if (widget.initialDebuggerTab != null) {
+      _debuggerTab = widget.initialDebuggerTab!.clamp(0, 2);
+    }
+    if (widget.initialShowDebugger != null) {
+      _showDebugger = widget.initialShowDebugger!;
+    }
     _log('Initialized showcase on "${_activeScene.title}"');
     _rebuildScene();
+    ShowcaseAgentBridge.install(
+      ShowcaseAgentCallbacks(
+        getState: _agentState,
+        getLogs: (limit) => _eventLog.take(limit.clamp(0, 100)).toList(),
+        getWorldSnapshot: () => _world.toJson(),
+        selectScene: (id) {
+          for (final s in ShowcaseSceneId.values) {
+            if (s.name.toLowerCase() == id.toLowerCase()) {
+              _selectScene(s);
+              ShowcaseAgentBridge.publishDomState(_agentState());
+              return true;
+            }
+          }
+          return false;
+        },
+        setSearch: (q) {
+          setState(() => _searchQuery = q);
+          ShowcaseAgentBridge.publishDomState(_agentState());
+        },
+        setCategory: (cat) {
+          for (final c in ShowcaseCategory.values) {
+            if (c.name.toLowerCase() == cat.toLowerCase()) {
+              setState(() => _activeCategory = c);
+              ShowcaseAgentBridge.publishDomState(_agentState());
+              return true;
+            }
+          }
+          return false;
+        },
+        setPaused: (p) {
+          setState(() => _paused = p);
+          ShowcaseAgentBridge.publishDomState(_agentState());
+        },
+        setDebuggerTab: (t) {
+          setState(() => _debuggerTab = t.clamp(0, 2));
+          ShowcaseAgentBridge.publishDomState(_agentState());
+        },
+        setShowDebugger: (v) {
+          setState(() => _showDebugger = v);
+          ShowcaseAgentBridge.publishDomState(_agentState());
+        },
+        setControl: _setAgentControl,
+        stepTicks: (ticks) {
+          final n = ticks.clamp(1, 120);
+          for (var i = 0; i < n; i++) {
+            _world.step(1 / 60);
+            _tickCount++;
+            _simTime += 1 / 60;
+          }
+          setState(() {});
+          ShowcaseAgentBridge.publishDomState(_agentState());
+        },
+        resetScene: () {
+          setState(_rebuildScene);
+          ShowcaseAgentBridge.publishDomState(_agentState());
+        },
+      ),
+    );
+  }
+
+  @override
+  void dispose() {
+    ShowcaseAgentBridge.uninstall();
+    super.dispose();
+  }
+
+  Map<String, dynamic> _agentState() => {
+    'scene': _activeScene.name,
+    'sceneTitle': _activeScene.title,
+    'category': _activeCategory.name,
+    'searchQuery': _searchQuery,
+    'paused': _paused,
+    'debuggerTab': _debuggerTab,
+    'showDebugger': _showDebugger,
+    'tick': _tickCount,
+    'simTime': double.parse(_simTime.toStringAsFixed(3)),
+    'entityCount': _world.entities.count,
+    'collisionCount': _collisionCount,
+    'eventCount': _eventCount,
+    'paintMs': double.parse(_lastPaintMs.toStringAsFixed(3)),
+    'filteredScenes': [for (final s in _filteredScenes) s.name],
+    'recentLogs': _eventLog.take(10).toList(),
+    'controls': {
+      'ySort': _ySort,
+      'cameraRotationDeg': _cameraRotationDeg,
+      'cameraShakeMag': _cameraShakeMag,
+      'rayAngleDeg': _rayAngleDeg,
+      'dayHour': _dayHour,
+      'postFxPreset': _postFxPreset,
+      'colorblindMode': _colorblindMode,
+      'shaderEffectIdx': _shaderEffectIdx,
+      'shaderSize': _shaderSize,
+      'procMode': _procMode,
+      'seed': _seed,
+      'particlePreset': _particlePreset,
+      'particleRate': _particleRate,
+      'audioDistance': _audioDistance,
+      'audioDopplerVel': _audioDopplerVel,
+      'ropeWind': _ropeWind,
+      'ecsSpeed': _ecsSpeed,
+      'shapeStroke': _shapeStroke,
+      'vortexEnabled': _vortexEnabled,
+      'vortexStrength': _vortexStrength,
+      'bufferWindow': _bufferWindow,
+      'rtlPreview': _rtlPreview,
+      'netLatencyMs': _netLatencyMs,
+      'netDropPct': _netDropPct,
+      'parallaxLayers': _parallaxLayers,
+      'showTileBitmask': _showTileBitmask,
+      'logPaused': _logPaused,
+      'logFilter': _logFilter,
+      'entityFilter': _entityFilter,
+    },
+  };
+
+  bool _setAgentControl(String key, dynamic value) {
+    double asDouble(dynamic v) => (v as num).toDouble();
+    int asInt(dynamic v) => (v as num).toInt();
+    bool asBool(dynamic v) => v == true || v == 'true' || v == 1;
+    var ok = true;
+    setState(() {
+      switch (key) {
+        case 'ySort':
+          _ySort = asBool(value);
+        case 'cameraRotationDeg':
+          _cameraRotationDeg = asDouble(value);
+          _camera.rotation = _cameraRotationDeg * math.pi / 180;
+        case 'cameraShakeMag':
+          _cameraShakeMag = asDouble(value);
+        case 'rayAngleDeg':
+          _rayAngleDeg = asDouble(value);
+        case 'dayHour':
+          _dayHour = asDouble(value);
+        case 'postFxPreset':
+          _postFxPreset = asInt(value);
+        case 'colorblindMode':
+          _colorblindMode = '$value';
+        case 'shaderEffectIdx':
+          _shaderEffectIdx = asInt(value).clamp(0, _allShaderEffectKinds.length - 1);
+        case 'shaderSize':
+          _shaderSize = asDouble(value);
+        case 'procMode':
+          _procMode = asInt(value);
+        case 'seed':
+          _seed = asInt(value);
+        case 'particlePreset':
+          _particlePreset = asInt(value);
+        case 'particleRate':
+          _particleRate = asDouble(value);
+        case 'audioDistance':
+          _audioDistance = asDouble(value);
+        case 'audioDopplerVel':
+          _audioDopplerVel = asDouble(value);
+        case 'ropeWind':
+          _ropeWind = asDouble(value);
+        case 'ecsSpeed':
+          _ecsSpeed = asDouble(value);
+        case 'shapeStroke':
+          _shapeStroke = asDouble(value);
+        case 'vortexEnabled':
+          _vortexEnabled = asBool(value);
+        case 'vortexStrength':
+          _vortexStrength = asDouble(value);
+        case 'bufferWindow':
+          _bufferWindow = asDouble(value);
+        case 'rtlPreview':
+          _rtlPreview = asBool(value);
+        case 'netLatencyMs':
+          _netLatencyMs = asInt(value);
+        case 'netDropPct':
+          _netDropPct = asInt(value);
+        case 'parallaxLayers':
+          _parallaxLayers = asInt(value).clamp(1, 5);
+        case 'showTileBitmask':
+          _showTileBitmask = asBool(value);
+        case 'logPaused':
+          _logPaused = asBool(value);
+        case 'logFilter':
+          _logFilter = '$value';
+        case 'entityFilter':
+          _entityFilter = '$value';
+        default:
+          ok = false;
+      }
+    });
+    if (ok) ShowcaseAgentBridge.publishDomState(_agentState());
+    return ok;
   }
 
   ShowcaseSceneId _parseInitialScene(String? raw) {

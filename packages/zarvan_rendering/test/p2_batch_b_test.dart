@@ -88,4 +88,31 @@ void main() {
     // Parent died and spawned 2 sub-emitter particles.
     expect(particles.length, 2);
   });
+
+  test('Particle trail ring-buffer wraps cleanly without growing past trailLength', () {
+    final world = World(width: 400, height: 400);
+    registerCoreComponents(world);
+    registerRenderingComponents(world);
+    world.addSystem(ParticleSystem());
+
+    final e = world.spawn();
+    world.componentsOf<Position>().set(e, Position(0, 0));
+    world.componentsOf<Velocity>().set(e, Velocity(10, 0));
+    world.componentsOf<Particle>().set(
+      e,
+      Particle(
+        lifetime: 10.0,
+        trailEnabled: true,
+        trailLength: 3,
+        trailPoints: <(double, double)>[],
+      ),
+    );
+    for (var i = 0; i < 6; i++) {
+      world.componentsOf<Position>().get(e)!.x = i * 10.0;
+      world.step(0.016);
+    }
+    final p = world.componentsOf<Particle>().get(e)!;
+    expect(p.trailPoints, hasLength(3));
+    expect(p.trailWriteIndex, 0);
+  });
 }

@@ -32,6 +32,12 @@ void main() {
     final occluderCopy = LightOccluder2D.fromJson(occluder.toJson());
     expect(occluderCopy.vertices, hasLength(3));
     expect(occluderCopy.enabled, isTrue);
+
+    final cached1 = occluder.toWorldSegments(100, 50);
+    final cached2 = occluder.toWorldSegments(100, 50);
+    expect(identical(cached1, cached2), isTrue);
+    final moved = occluder.toWorldSegments(120, 50);
+    expect(moved[0], (120.0, 50.0, 130.0, 50.0));
   });
 
   test('SpriteMaterial serializes and resolves blendMode', () {

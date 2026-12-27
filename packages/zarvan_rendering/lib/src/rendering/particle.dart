@@ -51,6 +51,9 @@ class Particle {
   final int trailLength;
   final List<(double x, double y)>? trailPoints;
 
+  /// Next ring-buffer write index when [trailPoints] reaches [trailLength].
+  int trailWriteIndex = 0;
+
   /// Optional sub-emitter burst triggered at this particle's position on death.
   final ParticleEmitter? subEmitterOnDeath;
 

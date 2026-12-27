@@ -10,6 +10,26 @@ import 'shape.dart';
 /// Optionally accepts a [texture] image used by [ShapeKind.texturedPolygon]
 /// and textured strokes.
 final Path _scratchDiamondPath = Path();
+final Path _scratchShapePath = Path();
+final Float64List _identityMatrix = Float64List.fromList(const [
+  1, 0, 0, 0,
+  0, 1, 0, 0,
+  0, 0, 1, 0,
+  0, 0, 0, 1,
+]);
+final Expando<ImageShader> _repeatShaderCache = Expando<ImageShader>();
+final Expando<ImageShader> _clampShaderCache = Expando<ImageShader>();
+
+ImageShader _cachedImageShader(Image image, {required bool repeat}) {
+  final cache = repeat ? _repeatShaderCache : _clampShaderCache;
+  var shader = cache[image];
+  if (shader == null) {
+    final mode = repeat ? TileMode.repeated : TileMode.clamp;
+    shader = ImageShader(image, mode, mode, _identityMatrix);
+    cache[image] = shader;
+  }
+  return shader;
+}
 
 void paintShape(
   Canvas canvas,
@@ -50,17 +70,7 @@ void paintShape(
     ..strokeWidth = lineWidth;
 
   if (texture != null && (isRibbon || isBezier)) {
-    p.shader = ImageShader(
-      texture,
-      TileMode.repeated,
-      TileMode.repeated,
-      Float64List.fromList(const [
-        1, 0, 0, 0,
-        0, 1, 0, 0,
-        0, 0, 1, 0,
-        0, 0, 0, 1,
-      ]),
-    );
+    p.shader = _cachedImageShader(texture, repeat: true);
   }
 
   if (isTexturedPoly) {
@@ -100,22 +110,13 @@ void paintShape(
         textureCoordinates: texCoords,
         indices: indices,
       );
-      p.shader = ImageShader(
-        texture,
-        TileMode.clamp,
-        TileMode.clamp,
-        Float64List.fromList(const [
-          1, 0, 0, 0,
-          0, 1, 0, 0,
-          0, 0, 1, 0,
-          0, 0, 0, 1,
-        ]),
-      );
+      p.shader = _cachedImageShader(texture, repeat: false);
       canvas.drawVertices(verts, BlendMode.modulate, p);
       if (rotated) canvas.restore();
       return;
     }
-    final poly = Path()
+    final poly = _scratchShapePath
+      ..reset()
       ..moveTo(center.dx + pts[0] * scale, center.dy + pts[1] * scale);
     for (var i = 2; i + 1 < pts.length; i += 2) {
       poly.lineTo(center.dx + pts[i] * scale, center.dy + pts[i + 1] * scale);
@@ -135,7 +136,8 @@ void paintShape(
     p
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round;
-    final path = Path()
+    final path = _scratchShapePath
+      ..reset()
       ..moveTo(center.dx + pts[0] * scale, center.dy + pts[1] * scale);
     for (var i = 2; i + 5 < pts.length; i += 6) {
       path.cubicTo(
@@ -173,7 +175,8 @@ void paintShape(
     p
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round;
-    final path = Path()
+    final path = _scratchShapePath
+      ..reset()
       ..moveTo(center.dx + pts[0] * scale, center.dy + pts[1] * scale);
     final vertCount = pts.length ~/ 2;
     if (vertCount == 2) {

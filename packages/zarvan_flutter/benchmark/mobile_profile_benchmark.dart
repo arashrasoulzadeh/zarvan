@@ -4911,6 +4911,166 @@ class _MobileBenchmarkAppState extends State<_MobileBenchmarkApp> {
       );
     }
 
+    // P2-5. Shape cubicBezier & texturedPolygon raster recording (100 shapes)
+    {
+      final bezier = Shape(
+        kind: ShapeKind.cubicBezier,
+        strokeWidth: 2.5,
+        points: const [-20, 0, -10, -18, 10, 18, 20, 0],
+        colorArgb: 0xFF00FFAA,
+      );
+      final texPoly = Shape(
+        kind: ShapeKind.texturedPolygon,
+        points: const [-12, -12, 12, -12, 12, 12, -12, 12],
+        uvs: const [0, 0, 1, 0, 1, 1, 0, 1],
+      );
+      final texImg = await _makeAtlasImage();
+      results.add(
+        runBenchmarkCase(
+          id: 'mobile.p2.bezier_textured_shapes.100',
+          suite: 'physics',
+          name: 'P2 Shapes cubicBezier + texturedPolygon (100 draws)',
+          entityCount: 100,
+          seed: seed,
+          warmupIterations: 3,
+          measuredIterations: 15,
+          unit: 'ms/pass',
+          body: () {
+            final rec = ui.PictureRecorder();
+            final canvas = Canvas(rec);
+            for (var i = 0; i < 50; i++) {
+              final off = Offset((i % 10) * 32.0, (i ~/ 10) * 32.0);
+              paintShape(canvas, bezier, off, 1.0);
+              paintShape(canvas, texPoly, off, 1.0, texture: texImg);
+            }
+            rec.endRecording().dispose();
+          },
+        ),
+      );
+      texImg.dispose();
+    }
+
+    // P2-6. 8-bit Autotile + Blob47 + Isometric/Hex coord conversion (32x32)
+    {
+      final map = TileMap(
+        cols: 32,
+        rows: 32,
+        tileWidth: 32,
+        tileHeight: 16,
+        tiles: [for (var i = 0; i < 1024; i++) (i % 3 == 0 ? 0 : 1)],
+        solidTileIds: const {1},
+      );
+      results.add(
+        runBenchmarkCase(
+          id: 'mobile.p2.autotile_8bit_iso.32x32',
+          suite: 'physics',
+          name: 'P2 Autotile8 + Blob47 + Iso/Hex coords (32x32)',
+          entityCount: 1024,
+          seed: seed,
+          warmupIterations: 3,
+          measuredIterations: 20,
+          unit: 'ms/grid',
+          body: () {
+            for (var r = 0; r < 32; r++) {
+              for (var c = 0; c < 32; c++) {
+                final m = autotileBitmask8(map, c, r, const {1});
+                autotileBlob47Index(m);
+                final (wx, wy) = tileToWorldCoords(
+                  c,
+                  r,
+                  tileWidth: 32,
+                  tileHeight: 16,
+                  layout: TileMapLayout.isometric,
+                );
+                worldToTileCoords(
+                  wx,
+                  wy,
+                  tileWidth: 32,
+                  tileHeight: 16,
+                  layout: TileMapLayout.isometric,
+                );
+              }
+            }
+          },
+        ),
+      );
+    }
+
+    // P2-7. ParticleSystem with colorRamp + trails (500 live particles)
+    {
+      final w = World(width: 1000, height: 1000);
+      registerCoreComponents(w);
+      registerRenderingComponents(w);
+      w.addSystem(ParticleSystem());
+      for (var i = 0; i < 500; i++) {
+        final e = w.spawn();
+        w.componentsOf<Position>().set(e, Position(i * 1.0, i * 0.5));
+        w.componentsOf<Velocity>().set(e, Velocity(10, -5));
+        w.componentsOf<Particle>().set(
+          e,
+          Particle(
+            lifetime: 100.0,
+            colorRamp: const [0xFFFFAA00, 0xFFFF0044, 0x00000000],
+            trailEnabled: true,
+            trailLength: 6,
+            trailPoints: <(double, double)>[],
+          ),
+        );
+      }
+      results.add(
+        runBenchmarkCase(
+          id: 'mobile.p2.particles_ramps_trails.500',
+          suite: 'physics',
+          name: 'P2 Particles colorRamp + trails (500 particles)',
+          entityCount: 500,
+          seed: seed,
+          warmupIterations: 3,
+          measuredIterations: 20,
+          unit: 'ms/tick',
+          body: () {
+            w.step(1 / 60);
+            final ps = w.componentsOf<Particle>();
+            for (var i = 0; i < ps.length; i++) {
+              ps.denseAt(i).resolvedColorArgb;
+            }
+          },
+        ),
+      );
+    }
+
+    // P2-8. LightOccluder2D segment extraction + Light2D/SpriteMaterial (64)
+    {
+      final occluders = [
+        for (var i = 0; i < 64; i++)
+          LightOccluder2D(
+            vertices: const [(-10, -10), (10, -10), (10, 10), (-10, 10)],
+          ),
+      ];
+      final mat = SpriteMaterial(
+        shaderAssetId: 'shaders/outline.frag',
+        uniforms: [1.0, 0.5, 0.25],
+        specularAtlasId: 'spec_hero',
+      );
+      results.add(
+        runBenchmarkCase(
+          id: 'mobile.p2.light_occluders_material.64',
+          suite: 'physics',
+          name: 'P2 LightOccluder2D + SpriteMaterial (64 entities)',
+          entityCount: 64,
+          seed: seed,
+          warmupIterations: 3,
+          measuredIterations: 25,
+          unit: 'ms/pass',
+          body: () {
+            for (var i = 0; i < occluders.length; i++) {
+              occluders[i].toWorldSegments(i * 20.0, i * 10.0);
+              SpriteMaterial.fromJson(mat.toJson());
+            }
+          },
+        ),
+      );
+    }
+
     // ALGO-9. Verlet Cloth/Chain Network (50 coupled long ropes x 48 nodes)
     {
       final ropes = [

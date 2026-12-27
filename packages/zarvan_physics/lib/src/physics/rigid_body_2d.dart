@@ -354,6 +354,7 @@ class RigidBodyWorld2D {
 
   /// Persistent contact manifolds keyed by `(i << 20) | j` for warm-starting.
   final Map<int, ContactManifold2D> manifolds = {};
+  final Set<int> _activeManifoldKeys = {};
 
   final ForceAccumulator _accum = ForceAccumulator();
   SpatialHash? _broadphase;
@@ -528,7 +529,7 @@ class RigidBodyWorld2D {
     }
 
     final count = bodies.length;
-    final activeManifoldKeys = <int>{};
+    final activeManifoldKeys = _activeManifoldKeys..clear();
 
     void resolvePair(int i, int j, int iter) {
       final a = bodies[i];

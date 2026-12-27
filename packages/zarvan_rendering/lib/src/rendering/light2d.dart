@@ -23,18 +23,39 @@ class LightOccluder2D {
   /// Whether this occluder currently casts shadows.
   bool enabled;
 
-  /// Extracts world-space edge segments `(ax, ay, bx, by)` for shadow tests.
+  List<(double ax, double ay, double bx, double by)>? _cachedSegments;
+  double _cachedOriginX = double.nan;
+  double _cachedOriginY = double.nan;
+  int _cachedVertexCount = -1;
+
+  /// Extracts world-space edge segments `(ax, ay, bx, by)` for shadow tests,
+  /// caching the result while `(originX, originY, vertices.length)` is
+  /// unchanged to avoid per-frame allocations.
   List<(double ax, double ay, double bx, double by)> toWorldSegments(
     double originX,
     double originY,
   ) {
     if (!enabled || vertices.length < 2) return const [];
-    final out = <(double, double, double, double)>[];
-    for (var i = 0; i < vertices.length; i++) {
-      final (x0, y0) = vertices[i];
-      final (x1, y1) = vertices[(i + 1) % vertices.length];
-      out.add((originX + x0, originY + y0, originX + x1, originY + y1));
+    final cached = _cachedSegments;
+    if (cached != null &&
+        _cachedOriginX == originX &&
+        _cachedOriginY == originY &&
+        _cachedVertexCount == vertices.length) {
+      return cached;
     }
+    final n = vertices.length;
+    final out = cached != null && cached.length == n
+        ? cached
+        : List<(double, double, double, double)>.filled(n, (0, 0, 0, 0));
+    for (var i = 0; i < n; i++) {
+      final (x0, y0) = vertices[i];
+      final (x1, y1) = vertices[(i + 1) % n];
+      out[i] = (originX + x0, originY + y0, originX + x1, originY + y1);
+    }
+    _cachedSegments = out;
+    _cachedOriginX = originX;
+    _cachedOriginY = originY;
+    _cachedVertexCount = n;
     return out;
   }
 

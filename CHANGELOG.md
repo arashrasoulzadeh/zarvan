@@ -2,6 +2,24 @@
 
 ## Unreleased
 
+- Optimize P2 rendering and physics hot paths (verified on Samsung SM-S731B,
+  138-case Profile suite):
+  - Cache `ImageShader`, identity matrix, and scratch `Path` in `paintShape`
+    (`mobile.p2.bezier_textured_shapes.100`: median `0.276 → 0.168 ms`,
+    mean `9.723 → 0.205 ms`, P95 `42.897 → 0.336 ms`, `-99.2%`).
+  - Cache world-space segments in `LightOccluder2D.toWorldSegments`
+    (`mobile.p2.light_occluders_material.64`: median `0.022 → 0.018 ms`,
+    mean `0.328 → 0.021 ms`, P95 `0.085 → 0.020 ms`, `-76.5%`).
+  - Replace `List.removeAt(0)` with an `O(1)` ring-buffer write index
+    (`trailWriteIndex`) for `Particle` trails
+    (`mobile.p2.particles_ramps_trails.500`: median `0.049 → 0.039 ms`, `-20.4%`).
+  - Reuse pooled `_jobIds`/`_jobPositions` arrays in `CollisionSystem` and
+    `_activeManifoldKeys` set in `RigidBodyWorld2D`.
+- Add agent-friendly automation bridge (`window.zarvanShowcase`), synced DOM
+  state (`#zarvan-showcase-state` + `data-zarvan-*`), and URL deep-link params
+  to `showcase_web`.
+- Add all 8 P2 benchmarks (`mobile.p2.*`) to `mobile_profile_benchmark.dart`.
+
 - Add P2 Batch C lighting & sprite material contracts in `zarvan_rendering`:
   - Added `LightKind` (`point`, `cone`, `directional`), `directionX`/`directionY`,
     `specularIntensity`, `specularAtlasId`, `penumbraWidth`, and

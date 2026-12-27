@@ -19,7 +19,18 @@ void main() {
       loader.classes.add('done');
       Future<void>.delayed(const Duration(milliseconds: 350), loader.remove);
     }
-    runApp(FeatureShowcaseApp(initialScene: params['scene']));
+    runApp(
+      FeatureShowcaseApp(
+        initialScene: params['scene'],
+        initialCategory: params['category'],
+        initialSearch: params['search'],
+        initialPaused: params['paused'] == '1' || params['paused'] == 'true',
+        initialDebuggerTab: int.tryParse(params['tab'] ?? ''),
+        initialShowDebugger: params['debug'] == '0' || params['debug'] == 'false'
+            ? false
+            : null,
+      ),
+    );
     return;
   }
   runGame(ShowcaseGame(demo));

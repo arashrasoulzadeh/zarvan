@@ -254,9 +254,12 @@ class ParticleSystem implements System {
         final pos = positions.get(entity);
         final trail = particle.trailPoints;
         if (pos != null && trail != null) {
-          trail.add((pos.x, pos.y));
-          if (trail.length > particle.trailLength) {
-            trail.removeAt(0);
+          if (trail.length < particle.trailLength) {
+            trail.add((pos.x, pos.y));
+          } else {
+            trail[particle.trailWriteIndex] = (pos.x, pos.y);
+            particle.trailWriteIndex =
+                (particle.trailWriteIndex + 1) % particle.trailLength;
           }
         }
       }

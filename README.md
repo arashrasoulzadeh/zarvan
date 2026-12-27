@@ -91,7 +91,7 @@ A fresh Flutter Profile AOT capture on a physical **Samsung SM S731B** (Exynos 2
 
 Highlights (P0 → 27 Dec 2026): `WorldSnapshot.capture (n=5k)` **18.629 → 8.208 ms (P95 14.284 ms · 2.27×)**, `sprites batched (n=1000)` GPU **1.242 → 0.626 ms (1.98×)**, `sprites batched (n=10000)` GPU **1.268 → 0.899 ms (1.41×)**, `Collision mixed-radius (n=2000)` **44.456 → 1.427 ms**, and `PathfindingJob inline (128×128)` **29.020 → 1.354 ms**.
 
-Raw data: [Android SM S731B 2026-12-27 JSON](docs/data/android_sm_s731b_2026-12-27.json) · [P0 Android baseline JSON](docs/data/p0_baseline_android_sm_s731b.json).
+Raw data: [Android SM S731B 2026-12-27 JSON](docs/data/android_sm_s731b_2026-12-27.json) · [P0 Android baseline JSON](docs/data/p0_baseline_android_sm_s731b.json). Follow-up safe optimizations (`Uint8List _aliveFlags` in `EntityManager`, fast-path hits in `TextPainterCache`, and trig-free bloom directions in `post_fx.frag`) further reduced `spawn_destroy.core (n=10k)` from `3.435` to **`2.745 ms` (−20.1%)** and `postfx.crt` GPU from `0.838` to **`0.799 ms` (−4.7%)** on the same phone.
 
 ### Observation and allocation diagnostics
 

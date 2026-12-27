@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 /// An entity is just an integer id — all behavior/data lives in components.
 typedef EntityId = int;
 
@@ -7,6 +9,7 @@ class EntityManager {
   int _next = 0;
   final List<EntityId> _free = [];
   final Set<EntityId> _alive = {};
+  Uint8List _aliveFlags = Uint8List(64);
   final List<int> _generation = [];
   final List<int> _insertionOrder = [];
   int _nextInsertionOrder = 0;
@@ -28,13 +31,14 @@ class EntityManager {
   /// Whether [id] is alive *and* still the same incarnation as when
   /// [generation] was read from [generationOf].
   bool isCurrent(EntityId id, int generation) =>
-      _alive.contains(id) && generationOf(id) == generation;
+      isAlive(id) && generationOf(id) == generation;
 
   EntityId create() {
     final id = _free.isNotEmpty ? _free.removeLast() : _next++;
     _alive.add(id);
-    _revision++;
     _growGenerations(id);
+    _aliveFlags[id] = 1;
+    _revision++;
     _insertionOrder[id] = _nextInsertionOrder++;
     return id;
   }
@@ -43,15 +47,16 @@ class EntityManager {
   /// snapshot, where ids are dictated by the sender rather than handed out.
   /// Ids skipped over to reach [id] stay available to `create()`.
   void ensureAlive(EntityId id) {
-    if (_alive.contains(id)) return;
+    if (isAlive(id)) return;
     _free.remove(id);
     while (_next < id) {
       _free.add(_next++);
     }
     if (id >= _next) _next = id + 1;
     _alive.add(id);
-    _revision++;
     _growGenerations(id);
+    _aliveFlags[id] = 1;
+    _revision++;
     _insertionOrder[id] = _nextInsertionOrder++;
   }
 
@@ -60,24 +65,36 @@ class EntityManager {
       _generation.add(0);
       _insertionOrder.add(0);
     }
+    if (id >= _aliveFlags.length) {
+      var cap = _aliveFlags.length * 2;
+      while (cap <= id) {
+        cap *= 2;
+      }
+      final next = Uint8List(cap);
+      next.setRange(0, _aliveFlags.length, _aliveFlags);
+      _aliveFlags = next;
+    }
   }
 
   void destroy(EntityId id) {
-    if (_alive.remove(id)) {
+    if (isAlive(id)) {
+      _alive.remove(id);
+      _aliveFlags[id] = 0;
       _free.add(id);
       _generation[id]++;
       _revision++;
     }
   }
 
-  bool isAlive(EntityId id) => _alive.contains(id);
+  bool isAlive(EntityId id) =>
+      id >= 0 && id < _aliveFlags.length && _aliveFlags[id] != 0;
 
   Iterable<EntityId> get all => _alive;
 
   /// Selects live IDs in the same insertion order as [all]. Duplicate and
   /// inactive IDs are ignored without scanning every live entity.
   List<EntityId> selectAlive(Iterable<EntityId> ids) {
-    final selected = ids.where(_alive.contains).toSet().toList();
+    final selected = ids.where(isAlive).toSet().toList();
     selected.sort((a, b) => _insertionOrder[a].compareTo(_insertionOrder[b]));
     return selected;
   }

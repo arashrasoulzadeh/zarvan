@@ -28,7 +28,7 @@ A fresh Flutter Profile AOT run on a physical **Samsung SM S731B** (Exynos 2400e
 - **`sprites batched (n=1000 / n=10000)` GPU:** **0.626 ms** (P95 **0.846 ms**) / **0.899 ms** (P95 **1.103 ms**).
 - **`Lighting shadows (48 rays)` GPU:** **4.456 → 3.942 ms** (P95 **6.858 ms**).
 
-See the [raw dataset](data/android_sm_s731b_2026-12-27.json). Single-run device GPU medians vary with thermal state and clock scaling.
+See the [raw dataset](data/android_sm_s731b_2026-12-27.json). Follow-up safe optimizations (`EntityManager` `Uint8List _aliveFlags`, `TextPainterCache` non-evicting hit fast-path, and precomputed unit directions in `post_fx.frag` bloom) further reduced `spawn_destroy.core (n=10k)` from `3.435` to **`2.745 ms` (−20.1%)**, `fixed_step (n=100k)` from `0.512` to **`0.491 ms` (−4.1%)**, and `postfx.crt` GPU from `0.838` to **`0.799 ms` (−4.7%)**. Single-run device GPU medians vary with thermal state and clock scaling.
 
 ## Observation and allocation diagnostics
 

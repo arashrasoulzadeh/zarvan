@@ -28,7 +28,7 @@ description: "اندازه‌گیری‌های اجرای زروان و مقای
 - **`sprites batched (n=1000 / n=10000)` روی GPU:** **0.626 ms** (P95 **0.846 ms**) / **0.899 ms** (P95 **1.103 ms**).
 - **`Lighting shadows (48 rays)` روی GPU:** **4.456 ← 3.942 ms** (P95 **6.858 ms**).
 
-[دادهٔ خام](../data/android_sm_s731b_2026-12-27.json) را ببینید. میانه‌های GPU در اجرای تکی روی دستگاه به دما و فرکانس وابسته‌اند.
+[دادهٔ خام](../data/android_sm_s731b_2026-12-27.json) را ببینید. بهینه‌سازی‌های ایمن بعدی (`Uint8List _aliveFlags` در `EntityManager`، مسیر سریع cache hit در `TextPainterCache` و بردارهای ثابت در bloom شیدر `post_fx.frag`) همچنین `spawn_destroy.core (n=10k)` را از `3.435` به **`2.745 ms` (−20.1%)**، `fixed_step (n=100k)` را از `0.512` به **`0.491 ms` (−4.1%)** و GPU در `postfx.crt` را از `0.838` به **`0.799 ms` (−4.7%)** کاهش دادند. میانه‌های GPU در اجرای تکی روی دستگاه به دما و فرکانس وابسته‌اند.
 
 ## تشخیص مشاهده و تخصیص حافظه { #observation-diagnostics }
 

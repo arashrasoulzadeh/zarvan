@@ -18,10 +18,15 @@ class TextPainterCache {
 
   /// The painter for [key], made by [create] the first time it is asked for.
   TextPainter obtain(Object key, TextPainter Function() create) {
-    final hit = _byKey.remove(key);
-    if (hit != null) {
-      _byKey[key] = hit; // most recently used goes last
-      return hit;
+    if (_byKey.length < capacity) {
+      final hit = _byKey[key];
+      if (hit != null) return hit;
+    } else {
+      final hit = _byKey.remove(key);
+      if (hit != null) {
+        _byKey[key] = hit; // most recently used goes last
+        return hit;
+      }
     }
     final fresh = create();
     _byKey[key] = fresh;

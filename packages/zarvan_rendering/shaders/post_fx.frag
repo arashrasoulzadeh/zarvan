@@ -60,23 +60,25 @@ void main() {
     col = grab(uv);
   }
 
-  // bloom: bright-pass of a two-ring blur added back on top
+  // bloom: bright-pass of a two-ring blur added back on top using precomputed
+  // unit directions (eliminates 16 cos/sin calls per pixel).
   if (uA.x > 0.0) {
     vec3 sum = vec3(0.0);
-    float total = 0.0;
+    vec2 invSize = 1.0 / uSize;
     for (int ring = 1; ring <= 2; ring++) {
-      float r = uA.z * float(ring) * 0.5;
-      for (int i = 0; i < 8; i++) {
-        float a = float(i) * 0.785398;
-        vec2 o = vec2(cos(a), sin(a)) * r / uSize;
-        vec3 s = grab(uv + o);
-        float lum = dot(s, vec3(0.299, 0.587, 0.114));
-        float w = smoothstep(uA.y, uA.y + 0.25, lum);
-        sum += s * w;
-        total += 1.0;
-      }
+      vec2 stepUv = (uA.z * float(ring) * 0.5) * invSize;
+      vec2 diag = stepUv * 0.70710678;
+      vec3 s;
+      s = grab(uv + vec2(stepUv.x, 0.0));  sum += s * smoothstep(uA.y, uA.y + 0.25, dot(s, vec3(0.299, 0.587, 0.114)));
+      s = grab(uv + vec2(diag.x, diag.y)); sum += s * smoothstep(uA.y, uA.y + 0.25, dot(s, vec3(0.299, 0.587, 0.114)));
+      s = grab(uv + vec2(0.0, stepUv.y));  sum += s * smoothstep(uA.y, uA.y + 0.25, dot(s, vec3(0.299, 0.587, 0.114)));
+      s = grab(uv + vec2(-diag.x, diag.y));sum += s * smoothstep(uA.y, uA.y + 0.25, dot(s, vec3(0.299, 0.587, 0.114)));
+      s = grab(uv - vec2(stepUv.x, 0.0));  sum += s * smoothstep(uA.y, uA.y + 0.25, dot(s, vec3(0.299, 0.587, 0.114)));
+      s = grab(uv - vec2(diag.x, diag.y)); sum += s * smoothstep(uA.y, uA.y + 0.25, dot(s, vec3(0.299, 0.587, 0.114)));
+      s = grab(uv - vec2(0.0, stepUv.y));  sum += s * smoothstep(uA.y, uA.y + 0.25, dot(s, vec3(0.299, 0.587, 0.114)));
+      s = grab(uv + vec2(diag.x, -diag.y));sum += s * smoothstep(uA.y, uA.y + 0.25, dot(s, vec3(0.299, 0.587, 0.114)));
     }
-    col += sum / total * uA.x * 2.0;
+    col += sum * (uA.x * 0.125);
   }
 
   // scanlines + phosphor mask

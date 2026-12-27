@@ -28,7 +28,7 @@ description: "اندازه‌گیری‌های اجرای زروان و مقای
 - **`sprites batched (n=1000 / n=10000)` روی GPU:** **0.626 ms** (P95 **0.846 ms**) / **0.899 ms** (P95 **1.103 ms**).
 - **`Lighting shadows (48 rays)` روی GPU:** **4.456 ← 3.942 ms** (P95 **6.858 ms**).
 
-[دادهٔ خام](../data/android_sm_s731b_2026-12-27.json) را ببینید. بهینه‌سازی‌های ایمن بعدی (`Uint8List _aliveFlags` در `EntityManager`، مسیر سریع cache hit در `TextPainterCache` و بردارهای ثابت در bloom شیدر `post_fx.frag`) همچنین `spawn_destroy.core (n=10k)` را از `3.435` به **`2.745 ms` (−20.1%)**، `fixed_step (n=100k)` را از `0.512` به **`0.491 ms` (−4.1%)** و GPU در `postfx.crt` را از `0.838` به **`0.799 ms` (−4.7%)** کاهش دادند. میانه‌های GPU در اجرای تکی روی دستگاه به دما و فرکانس وابسته‌اند.
+[دادهٔ خام ۳۶موردی](../data/android_sm_s731b_2026-12-27.json) را ببینید. بهینه‌سازی‌های ایمن بعدی (`Uint8List _aliveFlags`، مسیر سریع `TextPainterCache`، bloom بدون مثلثات در `post_fx.frag`، دسته‌بندی `Shape`ها با `drawCircle`/`drawRRect` مستقیم و جدول stride-4 در `SpatialHash`) صحنهٔ `shapes.n2000` را از **۹۰ به ۱۴۴ FPS** رساندند (**paint از 7.35 به 1.90 ms، −74.1% · UI از 5.89 به 2.21 ms، −62.5% · GPU P95 از 9.74 به 6.27 ms، −35.6%**) و `spatial_hash.n50k` را از `8.293` به **`7.848 ms` (−5.4%)** کاهش دادند. میانه‌های GPU در اجرای تکی روی دستگاه به دما و فرکانس وابسته‌اند.
 
 ## تشخیص مشاهده و تخصیص حافظه { #observation-diagnostics }
 

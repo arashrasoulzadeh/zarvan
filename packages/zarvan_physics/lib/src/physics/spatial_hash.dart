@@ -18,10 +18,10 @@ class SpatialHash {
   /// remain exact on both native VM and web.
   static const _bias = 1 << 20;
 
-  Int32List _tableCx = Int32List(64);
-  Int32List _tableCy = Int32List(64);
-  Int32List _tableBucketIdx = Int32List(64);
-  Uint32List _tableStamps = Uint32List(64);
+  /// Interleaved open-addressing hash table (stride 4):
+  /// `[cx, cy, bucketIdx, stamp]` so each probe touches a single cache line.
+  Int32List _table = Int32List(64 * 4);
+  int _tableSlots = 64;
   int _tableMask = 63;
   int _generation = 1;
 
@@ -48,10 +48,8 @@ class SpatialHash {
       while (cap < expectedCapacity * 2) {
         cap *= 2;
       }
-      _tableCx = Int32List(cap);
-      _tableCy = Int32List(cap);
-      _tableBucketIdx = Int32List(cap);
-      _tableStamps = Uint32List(cap);
+      _tableSlots = cap;
+      _table = Int32List(cap * 4);
       _tableMask = cap - 1;
       final activeCap = expectedCapacity > 32 ? expectedCapacity : 32;
       _activeCx = Int32List(activeCap);
@@ -68,31 +66,27 @@ class SpatialHash {
   static int _hashCell(int cx, int cy) => (cx * 73856093) ^ (cy * 19349663);
 
   void _growTable() {
-    final newCap = _tableStamps.length * 2;
+    final newCap = _tableSlots * 2;
     final newMask = newCap - 1;
-    final newCx = Int32List(newCap);
-    final newCy = Int32List(newCap);
-    final newBucketIdx = Int32List(newCap);
-    final newStamps = Uint32List(newCap);
+    final newTable = Int32List(newCap * 4);
     final gen = _generation;
 
     for (var i = 0; i < _activeCount; i++) {
       final cx = _activeCx[i];
       final cy = _activeCy[i];
       var slot = _hashCell(cx, cy) & newMask;
-      while (newStamps[slot] == gen) {
+      while (newTable[slot * 4 + 3] == gen) {
         slot = (slot + 1) & newMask;
       }
-      newStamps[slot] = gen;
-      newCx[slot] = cx;
-      newCy[slot] = cy;
-      newBucketIdx[slot] = i;
+      final base = slot * 4;
+      newTable[base] = cx;
+      newTable[base + 1] = cy;
+      newTable[base + 2] = i;
+      newTable[base + 3] = gen;
     }
 
-    _tableCx = newCx;
-    _tableCy = newCy;
-    _tableBucketIdx = newBucketIdx;
-    _tableStamps = newStamps;
+    _table = newTable;
+    _tableSlots = newCap;
     _tableMask = newMask;
   }
 
@@ -105,8 +99,8 @@ class SpatialHash {
     }
     _activeCount = 0;
     _generation++;
-    if (_generation == 0xFFFFFFFF) {
-      _tableStamps.fillRange(0, _tableStamps.length, 0);
+    if (_generation == 0x7FFFFFFF) {
+      _table.fillRange(0, _table.length, 0);
       _generation = 1;
     }
   }
@@ -117,22 +111,28 @@ class SpatialHash {
 
     var gen = _generation;
     var mask = _tableMask;
+    var table = _table;
     var slot = _hashCell(cx, cy) & mask;
-    while (_tableStamps[slot] == gen) {
-      if (_tableCx[slot] == cx && _tableCy[slot] == cy) {
-        _buckets[_tableBucketIdx[slot]].add(id);
+    var base = slot * 4;
+    while (table[base + 3] == gen) {
+      if (table[base] == cx && table[base + 1] == cy) {
+        _buckets[table[base + 2]].add(id);
         return;
       }
       slot = (slot + 1) & mask;
+      base = slot * 4;
     }
 
-    if ((_activeCount + 1) * 2 > _tableStamps.length) {
+    if ((_activeCount + 1) * 2 > _tableSlots) {
       _growTable();
       gen = _generation;
       mask = _tableMask;
+      table = _table;
       slot = _hashCell(cx, cy) & mask;
-      while (_tableStamps[slot] == gen) {
+      base = slot * 4;
+      while (table[base + 3] == gen) {
         slot = (slot + 1) & mask;
+        base = slot * 4;
       }
     }
 
@@ -148,10 +148,10 @@ class SpatialHash {
     _activeCx[bucketIdx] = cx;
     _activeCy[bucketIdx] = cy;
 
-    _tableStamps[slot] = gen;
-    _tableCx[slot] = cx;
-    _tableCy[slot] = cy;
-    _tableBucketIdx[slot] = bucketIdx;
+    table[base] = cx;
+    table[base + 1] = cy;
+    table[base + 2] = bucketIdx;
+    table[base + 3] = gen;
 
     _buckets[bucketIdx].add(id);
   }
@@ -161,12 +161,31 @@ class SpatialHash {
   List<EntityId>? bucketAtCell(int cx, int cy) {
     final gen = _generation;
     final mask = _tableMask;
+    final table = _table;
     var slot = _hashCell(cx, cy) & mask;
-    while (_tableStamps[slot] == gen) {
-      if (_tableCx[slot] == cx && _tableCy[slot] == cy) {
-        return _buckets[_tableBucketIdx[slot]];
+    var base = slot * 4;
+    while (table[base + 3] == gen) {
+      if (table[base] == cx && table[base + 1] == cy) {
+        return _buckets[table[base + 2]];
       }
       slot = (slot + 1) & mask;
+      base = slot * 4;
+    }
+    return null;
+  }
+
+  List<EntityId>? _bucketAtCellHashed(int cx, int cy, int cxHash) {
+    final gen = _generation;
+    final mask = _tableMask;
+    final table = _table;
+    var slot = (cxHash ^ (cy * 19349663)) & mask;
+    var base = slot * 4;
+    while (table[base + 3] == gen) {
+      if (table[base] == cx && table[base + 1] == cy) {
+        return _buckets[table[base + 2]];
+      }
+      slot = (slot + 1) & mask;
+      base = slot * 4;
     }
     return null;
   }
@@ -190,10 +209,32 @@ class SpatialHash {
       }
 
       // Forward-half neighbor cells: (0, +1), (+1, -1), (+1, 0), (+1, +1).
-      _visitNeighbor(bucket, len, bucketAtCell(cx, cy + 1), onPair);
-      _visitNeighbor(bucket, len, bucketAtCell(cx + 1, cy - 1), onPair);
-      _visitNeighbor(bucket, len, bucketAtCell(cx + 1, cy), onPair);
-      _visitNeighbor(bucket, len, bucketAtCell(cx + 1, cy + 1), onPair);
+      final cxHash = cx * 73856093;
+      final cx1Hash = (cx + 1) * 73856093;
+      _visitNeighbor(
+        bucket,
+        len,
+        _bucketAtCellHashed(cx, cy + 1, cxHash),
+        onPair,
+      );
+      _visitNeighbor(
+        bucket,
+        len,
+        _bucketAtCellHashed(cx + 1, cy - 1, cx1Hash),
+        onPair,
+      );
+      _visitNeighbor(
+        bucket,
+        len,
+        _bucketAtCellHashed(cx + 1, cy, cx1Hash),
+        onPair,
+      );
+      _visitNeighbor(
+        bucket,
+        len,
+        _bucketAtCellHashed(cx + 1, cy + 1, cx1Hash),
+        onPair,
+      );
     }
   }
 

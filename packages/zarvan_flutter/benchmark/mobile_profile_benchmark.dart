@@ -798,6 +798,317 @@ class _MobileBenchmarkAppState extends State<_MobileBenchmarkApp> {
       );
     }
 
+    // --- Deep Android Diagnostic Stages (blind spots not previously measured) ---
+
+    // 1. WorldSnapshot.capture (20 measured iterations to avoid single-GC noise)
+    {
+      final w = World(width: 4000, height: 4000, seed: seed);
+      registerCoreComponents(w);
+      for (var i = 0; i < 5000; i++) {
+        final e = w.spawn();
+        w.setComponent(e, Position(i * 1.0, (i % 100) * 2.0));
+        w.setComponent(e, Velocity(1.0, -0.5));
+        w.setComponent(e, Collider(4));
+      }
+      results.add(
+        runBenchmarkCase(
+          id: 'mobile.ecs.snapshot.capture_20.n5000',
+          suite: 'ecs',
+          name: 'WorldSnapshot.capture (n=5000, 20 runs)',
+          entityCount: 5000,
+          seed: seed,
+          warmupIterations: 3,
+          measuredIterations: 20,
+          unit: 'ms/snapshot',
+          body: () => WorldSnapshot.capture(w),
+          teardown: () => w.dispose(),
+        ),
+      );
+    }
+
+    // 2. WorldDeltaExporter (10k entities, 5% dirty, JSON encode)
+    {
+      final w = World(width: 4000, height: 4000, seed: seed);
+      registerCoreComponents(w);
+      final ids = <EntityId>[];
+      for (var i = 0; i < 10000; i++) {
+        final e = w.spawn();
+        w.setComponent(e, Position(i * 0.5, (i % 100) * 2.0));
+        w.setComponent(e, Velocity(1.0, 0.5));
+        ids.add(e);
+      }
+      final exporter = WorldDeltaExporter();
+      exporter.export(w); // baseline
+      final dirty = ids.sublist(0, 500);
+      var tick = 0;
+      results.add(
+        runBenchmarkCase(
+          id: 'mobile.ecs.world_delta.10k_5pct',
+          suite: 'ecs',
+          name: 'WorldDeltaExporter + jsonEncode (10k, 5% dirty)',
+          entityCount: 10000,
+          seed: seed,
+          warmupIterations: 3,
+          measuredIterations: 15,
+          unit: 'ms/export',
+          body: () {
+            tick++;
+            final pos = w.componentsOf<Position>();
+            for (final id in dirty) {
+              pos.get(id)!.x = tick * 1.5;
+            }
+            w.setTick(tick);
+            jsonEncode(exporter.export(w, dirtyEntities: dirty));
+          },
+          teardown: () => w.dispose(),
+        ),
+      );
+    }
+
+    // 3. SpatialHash 50k clear+insert+pairs
+    {
+      final hash = SpatialHash(cellSize: 32, worldWidth: 4096, expectedCapacity: 50000);
+      final rng = WorldRandom(seed);
+      final xs = List<double>.generate(50000, (_) => rng.nextDouble() * 4096);
+      final ys = List<double>.generate(50000, (_) => rng.nextDouble() * 4096);
+      results.add(
+        runBenchmarkCase(
+          id: 'mobile.physics.spatial_hash.n50k',
+          suite: 'physics',
+          name: 'SpatialHash clear+insert+pairs (n=50k)',
+          entityCount: 50000,
+          seed: seed,
+          warmupIterations: 2,
+          measuredIterations: 10,
+          unit: 'ms/pass',
+          body: () {
+            hash.clear();
+            for (var i = 0; i < 50000; i++) {
+              hash.insert(i, xs[i], ys[i]);
+            }
+            var pairs = 0;
+            hash.forEachNearbyPair((_, __) => pairs++);
+          },
+        ),
+      );
+    }
+
+    // 4. raycastEntities & findNear w/ SpatialHash (10k entities)
+    {
+      final w = World(width: 2048, height: 2048, seed: seed);
+      registerCoreComponents(w);
+      final hash = SpatialHash(cellSize: 32, worldWidth: 2048, expectedCapacity: 10000);
+      for (var i = 0; i < 10000; i++) {
+        final e = w.spawn();
+        final x = (i % 100) * 20.0;
+        final y = (i ~/ 100) * 20.0;
+        w.setComponent(e, Position(x, y));
+        w.setComponent(e, Collider(6));
+        hash.insert(e, x, y);
+      }
+      results.add(
+        runBenchmarkCase(
+          id: 'mobile.physics.raycast_entities.hash.n10k',
+          suite: 'physics',
+          name: 'raycastEntities w/ SpatialHash (50 rays, n=10k)',
+          entityCount: 10000,
+          seed: seed,
+          warmupIterations: 2,
+          measuredIterations: 15,
+          unit: 'ms/50rays',
+          body: () {
+            for (var r = 0; r < 50; r++) {
+              raycastEntities(
+                w,
+                fromX: r * 30.0,
+                fromY: 0,
+                toX: r * 30.0 + 400.0,
+                toY: 800.0,
+                spatialHash: hash,
+                maxColliderRadius: 6,
+              );
+            }
+          },
+        ),
+      );
+      results.add(
+        runBenchmarkCase(
+          id: 'mobile.physics.find_near.hash.n10k',
+          suite: 'physics',
+          name: 'WorldSpatial.findNear w/ SpatialHash (20 queries, n=10k)',
+          entityCount: 10000,
+          seed: seed,
+          warmupIterations: 2,
+          measuredIterations: 15,
+          unit: 'ms/20q',
+          body: () {
+            for (var q = 0; q < 20; q++) {
+              w.findNear(q * 80.0 + 100, q * 80.0 + 100, 120, spatialHash: hash);
+            }
+          },
+          teardown: () => w.dispose(),
+        ),
+      );
+    }
+
+    // 5. Mirrored sprites (5k, exercises _MirrorBatch + ImageShader + drawVertices)
+    {
+      final w = World(width: 800, height: 1200, seed: seed);
+      registerCoreComponents(w);
+      registerFlutterComponents(w);
+      for (var i = 0; i < 5000; i++) {
+        final e = w.spawn();
+        w.setComponent(e, Position(-180.0 + (i % 50) * 7.2, -320.0 + (i ~/ 50) * 6.4));
+        w.setComponent(e, Sprite('bench', 'a', scaleX: -1.0, scaleY: 1.0));
+      }
+      results.add(
+        await _runRenderScene(
+          id: 'mobile.render.sprites.mirrored.n5000',
+          name: 'Mirrored sprites (5k, _MirrorBatch)',
+          entityCount: 5000,
+          world: w,
+          registry: registry,
+        ),
+      );
+    }
+
+    // 6. Non-uniform scale sprites (2k, exercises _paintSpriteIndividually fallback)
+    {
+      final w = World(width: 800, height: 1200, seed: seed);
+      registerCoreComponents(w);
+      registerFlutterComponents(w);
+      for (var i = 0; i < 2000; i++) {
+        final e = w.spawn();
+        w.setComponent(e, Position(-180.0 + (i % 40) * 9.0, -320.0 + (i ~/ 40) * 12.8));
+        w.setComponent(e, Sprite('bench', 'a', scaleX: 1.5, scaleY: 0.75));
+      }
+      results.add(
+        await _runRenderScene(
+          id: 'mobile.render.sprites.nonuniform.n2000',
+          name: 'Non-uniform sprites (2k, fallback path)',
+          entityCount: 2000,
+          world: w,
+          registry: registry,
+        ),
+      );
+    }
+
+    // 7. Multi-zIndex sprites (5k across 10 layers)
+    {
+      final w = World(width: 800, height: 1200, seed: seed);
+      registerCoreComponents(w);
+      registerFlutterComponents(w);
+      for (var i = 0; i < 5000; i++) {
+        final e = w.spawn();
+        w.setComponent(e, Position(-180.0 + (i % 50) * 7.2, -320.0 + (i ~/ 50) * 6.4));
+        w.setComponent(e, Sprite('bench', 'a', zIndex: i % 10));
+      }
+      results.add(
+        await _runRenderScene(
+          id: 'mobile.render.sprites.multiz_10layers.n5000',
+          name: 'Multi-zIndex sprites (5k, 10 layers)',
+          entityCount: 5000,
+          world: w,
+          registry: registry,
+        ),
+      );
+    }
+
+    // 8. Vector shapes (2k)
+    {
+      final w = World(width: 800, height: 1200, seed: seed);
+      registerCoreComponents(w);
+      registerFlutterComponents(w);
+      for (var i = 0; i < 2000; i++) {
+        final e = w.spawn();
+        w.setComponent(e, Position(-180.0 + (i % 40) * 9.0, -320.0 + (i ~/ 40) * 12.8));
+        w.setComponent(
+          e,
+          Shape(
+            kind: ShapeKind.circle,
+            width: 10,
+            height: 10,
+            colorArgb: 0xFF44AAFF,
+          ),
+        );
+      }
+      results.add(
+        await _runRenderScene(
+          id: 'mobile.render.shapes.n2000',
+          name: 'Vector shapes (2k circles)',
+          entityCount: 2000,
+          world: w,
+          registry: registry,
+        ),
+      );
+    }
+
+    // 9. GPU shadow-casting lights (8 lights on walled TileMap)
+    {
+      final w = World(width: 800, height: 1200, seed: seed);
+      registerCoreComponents(w);
+      registerFlutterComponents(w);
+      final mapEntity = w.spawn();
+      final tiles = List<int>.filled(32 * 32, 0);
+      for (var r = 4; r < 28; r += 4) {
+        for (var c = 4; c < 28; c += 4) {
+          tiles[r * 32 + c] = 1;
+        }
+      }
+      w.setComponent(mapEntity, Position(-256, -256));
+      w.setComponent(
+        mapEntity,
+        TileMap(cols: 32, rows: 32, tileWidth: 16, tileHeight: 16, tiles: tiles, solidTileIds: const {1}),
+      );
+      await GpuLightShader.warmUp();
+      for (var i = 0; i < 8; i++) {
+        final l = w.spawn();
+        w.setComponent(l, Position(-140.0 + (i % 4) * 90.0, -100.0 + (i ~/ 4) * 160.0));
+        w.setComponent(l, Light2D(radius: 160, castsShadows: true, useGpuShadows: true));
+      }
+      results.add(
+        await _runRenderScene(
+          id: 'mobile.render.lighting.gpu_shadows_8',
+          name: 'GPU shadow lighting (8 lights)',
+          entityCount: 8,
+          world: w,
+          registry: registry,
+          ambientBrightness: 0.3,
+        ),
+      );
+    }
+
+    // 10. Full Post-FX "everything" preset (400 moving sprites)
+    {
+      final w = World(width: 800, height: 1200, seed: seed);
+      registerCoreComponents(w);
+      registerFlutterComponents(w);
+      for (var i = 0; i < 400; i++) {
+        final e = w.spawn();
+        w.setComponent(e, Position(-180.0 + (i % 20) * 18.0, -320.0 + (i ~/ 20) * 32.0));
+        w.setComponent(e, Velocity((i % 2 == 0 ? 1 : -1) * 40.0, 20.0));
+        w.setComponent(e, Sprite('bench', 'a', scaleX: 1.5, scaleY: 1.5));
+      }
+      results.add(
+        await _runRenderScene(
+          id: 'mobile.render.postfx.everything',
+          name: 'Post-FX Everything (400 sprites)',
+          entityCount: 400,
+          world: w,
+          registry: registry,
+          postFx: const ShaderPostFx(
+            bloom: 0.45,
+            chromaticAberration: 1.5,
+            scanlines: 0.35,
+            curvature: 0.5,
+            phosphorMask: 0.15,
+            vignette: 0.45,
+            grain: 0.04,
+          ),
+        ),
+      );
+    }
+
     final report = BenchmarkReport(
       suite: 'mobile_device',
       mode: 'profile',

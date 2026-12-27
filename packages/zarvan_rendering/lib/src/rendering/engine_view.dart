@@ -4518,6 +4518,8 @@ class _EnginePainter extends CustomPainter {
     ComponentStore<Position> positions,
   ) {
     final shapes = world.componentsOf<Shape>();
+    if (shapes.length == 0) return order;
+    Map<int, List<({Shape shape, Offset center, double zoom})>>? byZ;
     for (var i = 0; i < shapes.length; i++) {
       final entity = shapes.entityAt(i);
       final shape = shapes.denseAt(i);
@@ -4543,12 +4545,29 @@ class _EnginePainter extends CustomPainter {
       )) {
         continue;
       }
+      ((byZ ??= {})[shape.zIndex] ??= []).add((
+        shape: shape,
+        center: center,
+        zoom: zoom,
+      ));
+    }
+    if (byZ == null) return order;
+    for (final entry in byZ.entries) {
+      final batch = entry.value;
       items.add(
-        _DrawItem(
-          shape.zIndex,
-          order++,
-          (canvas) => paintShape(canvas, shape, center, zoom),
-        ),
+        _DrawItem(entry.key, order++, (canvas) {
+          final paint = Paint();
+          for (var i = 0; i < batch.length; i++) {
+            final item = batch[i];
+            paintShape(
+              canvas,
+              item.shape,
+              item.center,
+              item.zoom,
+              paint: paint,
+            );
+          }
+        }),
       );
     }
     return order;

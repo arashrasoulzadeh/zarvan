@@ -9,7 +9,13 @@ import 'shape.dart';
 /// Kept apart from `EngineView` so the geometry is testable on a bare
 /// `Canvas` and shared by anything else that needs to draw a `Shape`
 /// (e.g. an image capture) without a widget tree.
-void paintShape(Canvas canvas, Shape shape, Offset center, double scale) {
+void paintShape(
+  Canvas canvas,
+  Shape shape,
+  Offset center,
+  double scale, {
+  Paint? paint,
+}) {
   final alpha = shape.alpha.clamp(0.0, 1.0);
   if (alpha <= 0) return;
   final rotated = shape.rotation != 0;
@@ -20,7 +26,7 @@ void paintShape(Canvas canvas, Shape shape, Offset center, double scale) {
     canvas.translate(-center.dx, -center.dy);
   }
   final base = Color(shape.colorArgb);
-  final color = base.withValues(alpha: base.a * alpha);
+  final color = alpha >= 1.0 ? base : base.withValues(alpha: base.a * alpha);
 
   final w = shape.width * scale;
   final h = shape.height * scale;
@@ -30,7 +36,7 @@ void paintShape(Canvas canvas, Shape shape, Offset center, double scale) {
   final outlined = isRing || isRibbon || stroke > 0;
   final lineWidth = (isRing || isRibbon) ? max(stroke, 1.0) : stroke;
 
-  final paint = Paint()
+  final p = (paint ?? Paint())
     ..color = color
     ..isAntiAlias = true
     ..style = outlined ? PaintingStyle.stroke : PaintingStyle.fill
@@ -42,7 +48,7 @@ void paintShape(Canvas canvas, Shape shape, Offset center, double scale) {
       if (rotated) canvas.restore();
       return;
     }
-    paint
+    p
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round;
     final path = Path()
@@ -70,12 +76,12 @@ void paintShape(Canvas canvas, Shape shape, Offset center, double scale) {
       for (final metric in path.computeMetrics()) {
         var d = 0.0;
         while (d < metric.length) {
-          canvas.drawPath(metric.extractPath(d, d + dash), paint);
+          canvas.drawPath(metric.extractPath(d, d + dash), p);
           d += dash + gap;
         }
       }
     } else {
-      canvas.drawPath(path, paint);
+      canvas.drawPath(path, p);
     }
     if (rotated) canvas.restore();
     return;
@@ -84,6 +90,39 @@ void paintShape(Canvas canvas, Shape shape, Offset center, double scale) {
   // An outline is centred on the path edge; pull it inwards by half its
   // width so the shape's stated size is its outer bound.
   final inset = outlined ? lineWidth / 2 : 0.0;
+  final isDashed = outlined && shape.isDashed;
+  if (!isDashed) {
+    switch (shape.kind) {
+      case ShapeKind.circle:
+      case ShapeKind.ring:
+        canvas.drawCircle(center, w / 2 - inset, p);
+        if (rotated) canvas.restore();
+        return;
+      case ShapeKind.roundedRect:
+        final rect = Rect.fromCenter(
+          center: center,
+          width: w - 2 * inset,
+          height: h - 2 * inset,
+        );
+        final r = max(0.0, shape.cornerRadius * scale - inset);
+        canvas.drawRRect(RRect.fromRectAndRadius(rect, Radius.circular(r)), p);
+        if (rotated) canvas.restore();
+        return;
+      case ShapeKind.diamond:
+        final path = Path()
+          ..moveTo(center.dx, center.dy - h / 2 + inset)
+          ..lineTo(center.dx + w / 2 - inset, center.dy)
+          ..lineTo(center.dx, center.dy + h / 2 - inset)
+          ..lineTo(center.dx - w / 2 + inset, center.dy)
+          ..close();
+        canvas.drawPath(path, p);
+        if (rotated) canvas.restore();
+        return;
+      case ShapeKind.ribbon:
+        return;
+    }
+  }
+
   final Path path;
   switch (shape.kind) {
     case ShapeKind.circle:
@@ -110,18 +149,14 @@ void paintShape(Canvas canvas, Shape shape, Offset center, double scale) {
       return;
   }
 
-  if (outlined && shape.isDashed) {
-    final dash = shape.dashLength * scale;
-    final gap = shape.gapLength * scale;
-    for (final metric in path.computeMetrics()) {
-      var d = 0.0;
-      while (d < metric.length) {
-        canvas.drawPath(metric.extractPath(d, d + dash), paint);
-        d += dash + gap;
-      }
+  final dash = shape.dashLength * scale;
+  final gap = shape.gapLength * scale;
+  for (final metric in path.computeMetrics()) {
+    var d = 0.0;
+    while (d < metric.length) {
+      canvas.drawPath(metric.extractPath(d, d + dash), p);
+      d += dash + gap;
     }
-  } else {
-    canvas.drawPath(path, paint);
   }
   if (rotated) canvas.restore();
 }

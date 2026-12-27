@@ -1,4 +1,4 @@
-import 'package:test/test.dart';
+import 'package:flutter_test/flutter_test.dart';
 import 'package:zarvan_core/zarvan_core.dart';
 import 'package:zarvan_gameplay/factory_puzzle.dart';
 

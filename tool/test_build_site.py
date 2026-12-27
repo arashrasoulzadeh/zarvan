@@ -39,7 +39,7 @@ class BuildSiteTests(unittest.TestCase):
 
     def test_strict_build_enforces_bilingual_parity_and_ai_outputs(self):
         with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
+            root = Path(tmp).resolve()
             docs = root / "docs"
             (docs / "assets").mkdir(parents=True)
             (docs / "img").mkdir(parents=True)
@@ -148,7 +148,7 @@ legacy_redirects:
 
     def test_rejects_unsafe_output_paths(self):
         with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp).resolve()
+            root = Path(tmp).resolve().resolve()
             docs = root / 'docs'
             docs.mkdir()
             keep = docs / 'keep.txt'
@@ -174,7 +174,7 @@ legacy_redirects:
 
     def test_invalid_navigation_rejected_before_publication(self):
         with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp).resolve()
+            root = Path(tmp).resolve().resolve()
             nav = root/'nav.yaml'
             valid = {'site':{'name':'Fixture','url':'https://example.test/','repo_url':'https://example.test/repo',
                              'repo_name':'repo','edit_uri':'edit/main/docs/'},

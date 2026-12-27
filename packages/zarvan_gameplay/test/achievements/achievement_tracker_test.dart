@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import 'package:test/test.dart';
+import 'package:flutter_test/flutter_test.dart';
 import 'package:zarvan_gameplay/achievements.dart';
 
 AchievementCatalog makeCatalog() => AchievementCatalog.fromJson({

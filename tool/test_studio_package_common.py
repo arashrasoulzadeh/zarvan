@@ -14,7 +14,7 @@ class TestStudioPackageCommon(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
-        self.cwd = Path(tmp.name)
+        self.cwd = Path(tmp.name).resolve()
         self.env = os.environ.copy()
         self.env.pop('FLUTTER_ARGS', None)
         self.env['TMPDIR'] = tmp.name

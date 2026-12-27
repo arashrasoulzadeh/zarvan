@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/services.dart';
 
 import 'dart_adapter.dart';
 import 'dap_session.dart';
@@ -279,6 +280,27 @@ class _DebugPanelState extends State<DebugPanel> {
                             : FontWeight.normal,
                       ),
                     ),
+                  ),
+              for (final frame in _frames)
+                if (frame is Map &&
+                    frame['id'] == _selectedFrame &&
+                    frame['source'] is Map &&
+                    (frame['source'] as Map)['path'] is String)
+                  Builder(
+                    builder: (context) {
+                      final path = (frame['source'] as Map)['path'] as String;
+                      final location = '$path:${frame['line'] ?? 1}';
+                      return ListTile(
+                        title: SelectableText(location),
+                        trailing: IconButton(
+                          tooltip: 'Copy source location',
+                          icon: const Icon(Icons.copy),
+                          onPressed: () => Clipboard.setData(
+                            ClipboardData(text: location),
+                          ),
+                        ),
+                      );
+                    },
                   ),
               const Text('Variables'),
               for (final variable in _variables)

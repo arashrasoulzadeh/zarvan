@@ -50,6 +50,7 @@ export 'src/rendering/split_screen.dart';
 export 'src/rendering/sprite.dart';
 export 'src/rendering/sprite_atlas.dart';
 export 'src/rendering/sprite_culling.dart';
+export 'src/rendering/sprite_material.dart';
 export 'src/rendering/sprite_pivots.dart';
 export 'src/rendering/sprite_sheet_loader.dart';
 export 'src/rendering/sprite_states.dart';

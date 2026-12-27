@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Add P2 Batch C lighting & sprite material contracts in `zarvan_rendering`:
+  - Added `LightKind` (`point`, `cone`, `directional`), `directionX`/`directionY`,
+    `specularIntensity`, `specularAtlasId`, `penumbraWidth`, and
+    `LightOccluder2D` in `light2d.dart`.
+  - Added `SpriteMaterial` component (`shaderAssetId`, ordered float uniforms,
+    `specularAtlasId`, `blendModeName`, `applyUniforms`) in
+    `sprite_material.dart`.
+
 - Add P2 Batch B rendering & tilemap features:
   - Added `ShapeKind.cubicBezier`, `ShapeKind.texturedPolygon`, `Shape.uvs`,
     `Shape.textureAssetId`, and optional `texture` support in `paintShape`.

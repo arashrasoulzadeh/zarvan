@@ -51,17 +51,16 @@ Standalone priority tiers separated from the existing backlog sections below.
 
 ### P2 — Lighting, rendering, tilemaps, navigation, and joints
 
-- [ ] Expand 2D lighting beyond point/cone tilemap lights in
-  [`light2d.dart`](packages/zarvan_rendering/lib/src/rendering/light2d.dart),
-  [`gpu_light_shader.dart`](packages/zarvan_rendering/lib/src/rendering/gpu_light_shader.dart),
-  [`ambient_lighting_shader.dart`](packages/zarvan_rendering/lib/src/rendering/ambient_lighting_shader.dart),
-  and `packages/zarvan_rendering/shaders/light_shadow.frag`: directional lights,
-  specular maps/lighting, arbitrary polygon occluders, true soft-shadow penumbra
-  (beyond `MaskFilter.blur`), and raising or tiling past the 32-segment GPU
-  shadow and 32-light single-pass caps.
-- [ ] Add a per-entity/per-sprite custom shader/material pipeline beyond
-  `tintArgb` and `normalAtlasId` (current `ShaderEffect` renders into a separate
-  rect via [`shader_effect.dart`](packages/zarvan_rendering/lib/src/rendering/shader_effect.dart)).
+- All P2 data/algorithm/API contracts are shipped (`CollisionSystem` opt-in
+  `PackedBroadphaseJob`, extended `JointKind`, `VerletRopeSystem`,
+  `ForceFieldComponent`/`ForceFieldSystem`, `NavMesh2D` + `computeRvoVelocity`,
+  `ShapeKind.cubicBezier`/`texturedPolygon`, `autotileBitmask8`/
+  `autotileBlob47Index`/`TileMapLayout`/flip-rotate encoding, `Particle`
+  color ramps/textures/trails/`subEmitterOnDeath`, `LightKind.directional`/
+  `LightOccluder2D`/specular/penumbra, and `SpriteMaterial`).
+- [ ] Optional follow-up: wire multi-pass tiled lighting past the 32-light /
+  32-segment caps in `light_shadow.frag` + live `EngineView` shader sampling
+  for `SpriteMaterial` and `Light2D.specularAtlasId`.
 
 ### P3 — Specialized animation, procedural, media, transport, and Studio editors
 

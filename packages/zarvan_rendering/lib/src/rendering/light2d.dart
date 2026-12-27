@@ -1,4 +1,64 @@
-/// A point (or cone) light for `EngineView`'s ambient-darkness lighting
+/// Emission geometry for a [Light2D].
+enum LightKind {
+  /// Omni-directional 360° point light (default).
+  point,
+
+  /// Cone/spot beam constrained by [Light2D.coneAngle] and [Light2D.coneDirection].
+  cone,
+
+  /// Infinite parallel light (sun/moon) oriented along `(directionX, directionY)`.
+  directional,
+}
+
+/// Arbitrary closed polygon shadow occluder for 2D lighting passes.
+class LightOccluder2D {
+  LightOccluder2D({
+    required this.vertices,
+    this.enabled = true,
+  });
+
+  /// Local-space vertices `(x, y)` relative to the entity's `Position`.
+  List<(double x, double y)> vertices;
+
+  /// Whether this occluder currently casts shadows.
+  bool enabled;
+
+  /// Extracts world-space edge segments `(ax, ay, bx, by)` for shadow tests.
+  List<(double ax, double ay, double bx, double by)> toWorldSegments(
+    double originX,
+    double originY,
+  ) {
+    if (!enabled || vertices.length < 2) return const [];
+    final out = <(double, double, double, double)>[];
+    for (var i = 0; i < vertices.length; i++) {
+      final (x0, y0) = vertices[i];
+      final (x1, y1) = vertices[(i + 1) % vertices.length];
+      out.add((originX + x0, originY + y0, originX + x1, originY + y1));
+    }
+    return out;
+  }
+
+  Map<String, dynamic> toJson() => {
+    'vertices': [
+      for (final (x, y) in vertices) [x, y],
+    ],
+    'enabled': enabled,
+  };
+
+  factory LightOccluder2D.fromJson(Map<String, dynamic> json) =>
+      LightOccluder2D(
+        vertices: [
+          for (final v in (json['vertices'] as List? ?? const []))
+            (
+              ((v as List)[0] as num).toDouble(),
+              (v[1] as num).toDouble(),
+            ),
+        ],
+        enabled: json['enabled'] as bool? ?? true,
+      );
+}
+
+/// A point, cone, or directional light for `EngineView`'s ambient-darkness lighting
 /// pass (see `EngineView.ambientBrightness`) — a torch glow, a
 /// flashlight highlight, an explosion flash. Reveals the already-drawn
 /// scene through the darkness rather than recoloring it by default:
@@ -284,7 +344,24 @@ class Light2D {
   /// the GPU by itself when the result matches (see
   /// `EngineView.autoGpuShadows`). Shadows beyond 32 occluder segments per
   /// light are dropped, which is why the automatic choice requires fewer.
+  /// When `true`, forces the GPU shadow shader path.
   bool useGpuShadows;
+
+  /// Light emission type (`point`, `cone`, or `directional`).
+  LightKind kind;
+
+  /// Unit direction X/Y for [LightKind.directional] lights.
+  double directionX;
+  double directionY;
+
+  /// Specular highlight multiplier (`0` = diffuse only).
+  double specularIntensity;
+
+  /// Optional companion specular-map atlas id paired with normal maps.
+  String? specularAtlasId;
+
+  /// Soft-shadow penumbra angular/world width (`0` = hard shadow edge).
+  double penumbraWidth;
 
   /// Internal render-side cache for [cacheShadowGeometry] — the world-
   /// space per-ray hit distances from the last time this light's shadow
@@ -329,6 +406,12 @@ class Light2D {
     this.overbrightIntensity = 0,
     this.openAirFalloffScale = 1.0,
     this.useGpuShadows = false,
+    this.kind = LightKind.point,
+    this.directionX = 0.0,
+    this.directionY = 1.0,
+    this.specularIntensity = 0.0,
+    this.specularAtlasId,
+    this.penumbraWidth = 0.0,
   }) : baseIntensity = baseIntensity ?? intensity,
        baseRadius = baseRadius ?? radius;
 
@@ -355,6 +438,12 @@ class Light2D {
     'overbrightIntensity': overbrightIntensity,
     'openAirFalloffScale': openAirFalloffScale,
     'useGpuShadows': useGpuShadows,
+    if (kind != LightKind.point) 'kind': kind.name,
+    if (directionX != 0.0) 'directionX': directionX,
+    if (directionY != 1.0) 'directionY': directionY,
+    if (specularIntensity != 0.0) 'specularIntensity': specularIntensity,
+    if (specularAtlasId != null) 'specularAtlasId': specularAtlasId,
+    if (penumbraWidth != 0.0) 'penumbraWidth': penumbraWidth,
   };
 
   factory Light2D.fromJson(Map<String, dynamic> json) => Light2D(
@@ -382,5 +471,14 @@ class Light2D {
     openAirFalloffScale:
         (json['openAirFalloffScale'] as num?)?.toDouble() ?? 1.0,
     useGpuShadows: json['useGpuShadows'] as bool? ?? false,
+    kind: LightKind.values.firstWhere(
+      (k) => k.name == json['kind'],
+      orElse: () => LightKind.point,
+    ),
+    directionX: (json['directionX'] as num?)?.toDouble() ?? 0.0,
+    directionY: (json['directionY'] as num?)?.toDouble() ?? 1.0,
+    specularIntensity: (json['specularIntensity'] as num?)?.toDouble() ?? 0.0,
+    specularAtlasId: json['specularAtlasId'] as String?,
+    penumbraWidth: (json['penumbraWidth'] as num?)?.toDouble() ?? 0.0,
   );
 }

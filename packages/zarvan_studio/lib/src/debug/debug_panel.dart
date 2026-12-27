@@ -160,8 +160,9 @@ class _DebugPanelState extends State<DebugPanel> {
         await _inspectFrame(frames.first['id'] as int);
       }
     } on Object catch (error) {
-      if (mounted && generation == _inspection)
+      if (mounted && generation == _inspection) {
         setState(() => _status = '$error');
+      }
     }
   }
 
@@ -184,11 +185,13 @@ class _DebugPanelState extends State<DebugPanel> {
         });
         variables.addAll((result['body'] as Map?)?['variables'] as List? ?? []);
       }
-      if (mounted && generation == _inspection)
+      if (mounted && generation == _inspection) {
         setState(() => _variables = variables);
+      }
     } on Object catch (error) {
-      if (mounted && generation == _inspection)
+      if (mounted && generation == _inspection) {
         setState(() => _status = '$error');
+      }
     }
   }
 
@@ -306,7 +309,7 @@ class _DebugPanelState extends State<DebugPanel> {
               for (final variable in _variables)
                 if (variable is Map)
                   _DebugVariable(
-                    key: ValueKey('${_selectedFrame}:${variable['name']}:${variable['variablesReference']}'),
+                    key: ValueKey('$_selectedFrame:${variable['name']}:${variable['variablesReference']}'),
                     variable: variable,
                     session: _adapter!.session,
                   ),
@@ -373,7 +376,9 @@ class _DebugVariableState extends State<_DebugVariable> {
   Future<void> _expand(bool expanded) async {
     final reference = widget.variable['variablesReference'];
     if (!expanded || reference is! int || reference <= 0 ||
-        _children != null || _loading) return;
+        _children != null || _loading) {
+      return;
+    }
     setState(() => _loading = true);
     try {
       final result = await widget.session.request('variables', {

@@ -37,7 +37,7 @@ class DartDebugAdapter {
 
   /// Launches a Dart program after the caller has initialized the adapter.
   Future<Map<String, dynamic>> launch(String program, {String? cwd}) => session
-      .request('launch', {'program': program, if (cwd != null) 'cwd': cwd});
+      .request('launch', {'program': program, 'cwd': ?cwd});
 
   /// Attaches to an explicitly selected Dart VM service URI.
   Future<Map<String, dynamic>> attach(Uri vmServiceUri) {

@@ -4,7 +4,7 @@ import 'dap_codec.dart';
 
 /// Manages a DAP connection over an adapter's input and output streams.
 class DapSession {
-  final void Function(List<int>) _send;
+  final void Function(List<int>) send;
   final DapDecoder _decoder;
   final _events = StreamController<Map<String, dynamic>>.broadcast();
   final _pending = <int, Completer<Map<String, dynamic>>>{};
@@ -14,10 +14,9 @@ class DapSession {
 
   DapSession({
     required Stream<List<int>> input,
-    required void Function(List<int>) send,
+    required this.send,
     DapDecoder? decoder,
-  }) : _send = send,
-       _decoder = decoder ?? DapDecoder() {
+  }) : _decoder = decoder ?? DapDecoder() {
     _subscription = input.listen(
       _receive,
       onError: (Object error) => _fail(error),
@@ -39,7 +38,7 @@ class DapSession {
     final result = Completer<Map<String, dynamic>>();
     _pending[seq] = result;
     try {
-      _send(
+      send(
         encodeDapMessage({
           'seq': seq,
           'type': 'request',

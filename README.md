@@ -91,7 +91,16 @@ A fresh Flutter Profile AOT capture on a physical **Samsung SM S731B** (Exynos 2
 
 Highlights (P0 → 27 Dec 2026): `WorldSnapshot.capture (n=5k)` **18.629 → 8.208 ms (P95 14.284 ms · 2.27×)**, `sprites batched (n=1000)` GPU **1.242 → 0.626 ms (1.98×)**, `sprites batched (n=10000)` GPU **1.268 → 0.899 ms (1.41×)**, `Collision mixed-radius (n=2000)` **44.456 → 1.427 ms**, and `PathfindingJob inline (128×128)` **29.020 → 1.354 ms**.
 
-Raw data: [Android SM S731B 2026-12-27 JSON](docs/data/android_sm_s731b_2026-12-27.json) (36 cases including Post-FX, GPU shadows, mirrored/non-uniform sprites, and 2k vector shapes) · [P0 Android baseline JSON](docs/data/p0_baseline_android_sm_s731b.json). Batching `Shape`s per `zIndex` with direct `drawCircle`/`drawRRect` calls moved `shapes.n2000` from **90 FPS to 144 FPS** (**paint 7.35 → 1.90 ms, −74.1% · UI 5.89 → 2.21 ms, −62.5% · GPU P95 9.74 → 6.27 ms, −35.6%**). Interleaving `SpatialHash` into a stride-4 `Int32List` reduced `spatial_hash.n50k` from `8.293` to **`7.848 ms` (−5.4%)** and `collision.dense.n5000` P95 from `2.679` to **`1.187 ms` (−55.7%)**.
+Raw data: [Android SM S731B 2026-12-27 JSON](docs/data/android_sm_s731b_2026-12-27.json) (78 fullscreen cases: baseline, Post-FX, GPU/CPU shadows, Parallax, NineSlice, DayNight/HitFlash/ClipShape, RigidBody2D, VerletRope, extreme, ultra, and titan combined suites on `384×832` logical viewport) · [P0 Android baseline JSON](docs/data/p0_baseline_android_sm_s731b.json). Latest verified safe optimizations (`_MirrorBatch` generalized for non-uniform/negative scales, `TextPainterCache` default `512 → 2048`, batched `ParallaxLayer` via `drawVertices`, `_ShapeBatch` `drawVertices` batching for small shapes, dense flat `CollisionSystem` typed arrays, and positive-space fullscreen benchmark bounds matching `MovementSystem`):
+
+- `ultra.bullet_hell.45k_physics` (45k live colliding bullets, fullscreen): UI **`23.57 ms → 22.86 ms`** (down from **`2,181.31 ms`** when negative coords piled into one quadrant), GPU **`4.96 ms`** (**0/15 jank at 60/120/144 FPS**).
+- `ultra.ui_overload.3000hud_1500text`: UI **`55.53 → 10.41–11.21 ms` (−80%+)**, paint **`54.79 → 9.81 ms` (−82%)**.
+- `titan.mixed_sprites_25k_fx` (25k mixed sprites + 20 z-layers + 16 lights + Bloom): UI **`28.94 → 7.16 ms` (−75.3%)**, GPU **`17.62 → 4.11 ms` (−76.7%)**, **0/20 jank at 60/120/144 FPS**.
+- `render.sprites.nonuniform.n2000`: GPU **`5.68 → 1.94 ms` (−65.8%)**, **0/90 jank at 144 FPS**.
+- `render.parallax.5_layers`: UI **`6.08 → 2.27 ms` (−62.7%)**, GPU **`8.89 → 1.98 ms` (−77.7%)**, **0/45 jank at 144 FPS**.
+- `render.shapes.n2000` / `rounded_rect` / `diamond`: GPU **`4.98 → 1.81 ms` (−63.7%)** / **`4.92 → 2.00 ms` (−59.3%)** / **`6.17 → 1.98 ms` (−67.9%)**, all **0/90 jank at 144 FPS**.
+- `ultra.shape_hell.45k_mixed`: GPU **`76.22 → 51.19 ms` (−32.8%)**.
+- `titan.full_engine_kitchen_sink` (all engine systems fullscreen): UI **`45.38 → 17.27 ms` (−61.9%)**, GPU **`30.85 → 14.79 ms` (−52.1%)**.
 
 ### Observation and allocation diagnostics
 

@@ -9,6 +9,8 @@ import 'shape.dart';
 /// Kept apart from `EngineView` so the geometry is testable on a bare
 /// `Canvas` and shared by anything else that needs to draw a `Shape`
 /// (e.g. an image capture) without a widget tree.
+final Path _scratchDiamondPath = Path();
+
 void paintShape(
   Canvas canvas,
   Shape shape,
@@ -18,7 +20,9 @@ void paintShape(
 }) {
   final alpha = shape.alpha.clamp(0.0, 1.0);
   if (alpha <= 0) return;
-  final rotated = shape.rotation != 0;
+  final isSymmetric =
+      shape.kind == ShapeKind.circle || shape.kind == ShapeKind.ring;
+  final rotated = shape.rotation != 0 && !isSymmetric;
   if (rotated) {
     canvas.save();
     canvas.translate(center.dx, center.dy);
@@ -109,13 +113,16 @@ void paintShape(
         if (rotated) canvas.restore();
         return;
       case ShapeKind.diamond:
-        final path = Path()
-          ..moveTo(center.dx, center.dy - h / 2 + inset)
-          ..lineTo(center.dx + w / 2 - inset, center.dy)
-          ..lineTo(center.dx, center.dy + h / 2 - inset)
-          ..lineTo(center.dx - w / 2 + inset, center.dy)
+        final hw = w / 2 - inset;
+        final hh = h / 2 - inset;
+        _scratchDiamondPath
+          ..reset()
+          ..moveTo(center.dx, center.dy - hh)
+          ..lineTo(center.dx + hw, center.dy)
+          ..lineTo(center.dx, center.dy + hh)
+          ..lineTo(center.dx - hw, center.dy)
           ..close();
-        canvas.drawPath(path, p);
+        canvas.drawPath(_scratchDiamondPath, p);
         if (rotated) canvas.restore();
         return;
       case ShapeKind.ribbon:

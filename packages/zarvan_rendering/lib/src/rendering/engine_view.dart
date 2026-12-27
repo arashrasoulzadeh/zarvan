@@ -2943,22 +2943,18 @@ class _EnginePainter extends CustomPainter {
           }
         }
 
-        // `FacingSystem` flips with a negative scaleX of the same magnitude;
-        // `drawRawAtlas` cannot mirror, so those go through one
-        // `drawVertices` per image with mirrored texture coordinates.
-        final mirrored = sprite.scaleX < 0 && -sprite.scaleX == sprite.scaleY;
         if (sprite.clipTop > 0 || sprite.clipBottom < 1) {
           fallbackIndices.add(i);
           continue;
         }
-        if (!mirrored &&
-            (sprite.scaleX != sprite.scaleY || sprite.scaleX <= 0)) {
-          fallbackIndices.add(i);
-          continue;
-        }
-
+        // Mirrored and non-uniformly scaled sprites cannot use `drawRawAtlas`,
+        // so batch them through one `drawVertices` call per image instead of
+        // per-sprite `save/translate/rotate/scale/drawImageRect/restore`.
+        final needsQuadBatch =
+            sprite.scaleX != sprite.scaleY || sprite.scaleX <= 0;
         final tint = sprite.tintArgb;
-        if (mirrored) {
+        if (needsQuadBatch) {
+          if (sprite.scaleX == 0 || sprite.scaleY == 0) continue;
           mirroredByImage
               .putIfAbsent(
                 atlas.image,
@@ -2967,7 +2963,10 @@ class _EnginePainter extends CustomPainter {
               .add(
                 srcRect,
                 rotation: sprite.rotation,
-                scale: -sprite.scaleX * renderScale * zoom,
+                scale: sprite.scaleX.abs() * renderScale * zoom,
+                scaleY: sprite.scaleY.abs() * renderScale * zoom,
+                flipX: sprite.scaleX < 0,
+                flipY: sprite.scaleY < 0,
                 translateX: screenX,
                 translateY: screenY,
                 colorArgb: tint,
@@ -3782,19 +3781,41 @@ class _EnginePainter extends CustomPainter {
               ? _tileStarts(anchorY, tileHeight, size.height)
               : [anchorY];
 
-          final paint = Paint();
+          if (xs.length == 1 && ys.length == 1) {
+            canvas.drawImageRect(
+              atlas.image,
+              srcRect,
+              // +1px so fractional tile widths (non-integer zoom) don't leave
+              // a hairline gap between adjacent tiles while scrolling.
+              Rect.fromLTWH(xs[0], ys[0], tileWidth + 1, tileHeight),
+              Paint(),
+            );
+            return;
+          }
+          // Batch repeated parallax tiles into one drawVertices call instead of
+          // issuing hundreds/thousands of individual drawImageRect calls.
+          final batch = mirrorBatchPool?.acquire() ?? _MirrorBatch();
+          final drawW = tileWidth + 1;
+          final scX = drawW / srcRect.width;
+          final scY = tileHeight / srcRect.height;
+          final halfDrawW = drawW * 0.5;
+          final halfDrawH = tileHeight * 0.5;
           for (final y in ys) {
+            final cy = y + halfDrawH;
             for (final x in xs) {
-              canvas.drawImageRect(
-                atlas.image,
+              batch.add(
                 srcRect,
-                // +1px so fractional tile widths (non-integer zoom) don't leave
-                // a hairline gap between adjacent tiles while scrolling.
-                Rect.fromLTWH(x, y, tileWidth + 1, tileHeight),
-                paint,
+                rotation: 0,
+                scale: scX,
+                scaleY: scY,
+                flipX: false,
+                flipY: false,
+                translateX: x + halfDrawW,
+                translateY: cy,
               );
             }
           }
+          batch.draw(canvas, atlas.image);
         }),
       );
     }
@@ -4348,7 +4369,9 @@ class _EnginePainter extends CustomPainter {
               ? double.infinity
               : text.maxWidth! * scale;
           final baseColor = Color(text.colorArgb);
-          final color = baseColor.withValues(alpha: baseColor.a * text.alpha);
+          final color = text.alpha >= 1.0
+              ? baseColor
+              : baseColor.withValues(alpha: baseColor.a * text.alpha);
           final key = (
             text.text,
             effectiveFontSize,
@@ -4557,15 +4580,31 @@ class _EnginePainter extends CustomPainter {
       items.add(
         _DrawItem(entry.key, order++, (canvas) {
           final paint = Paint();
+          _ShapeBatch? vBatch;
           for (var i = 0; i < batch.length; i++) {
             final item = batch[i];
-            paintShape(
-              canvas,
-              item.shape,
+            final shape = item.shape;
+            final added = _tryBatchShape(
+              vBatch ??= _ShapeBatch(),
+              shape,
               item.center,
               item.zoom,
-              paint: paint,
             );
+            if (!added) {
+              if (vBatch.hasVertices) {
+                vBatch.flush(canvas, paint);
+              }
+              paintShape(
+                canvas,
+                shape,
+                item.center,
+                item.zoom,
+                paint: paint,
+              );
+            }
+          }
+          if (vBatch != null && vBatch.hasVertices) {
+            vBatch.flush(canvas, paint);
           }
         }),
       );
@@ -5166,6 +5205,231 @@ class _SpriteBatchPool {
 }
 
 // Mirrors follow the same frame lifetime as ordinary sprite batches.
+/// Batches small solid/ring vector shapes into a single `Canvas.drawVertices`
+/// call (preserving exact painter's-algorithm order) instead of issuing
+/// thousands of individual `drawCircle`/`drawPath`/`drawRRect` calls.
+class _ShapeBatch {
+  static const int _circleSegments = 12;
+  static const List<double> _cos = [
+    1.0,
+    0.8660254037844386,
+    0.5,
+    0.0,
+    -0.5,
+    -0.8660254037844386,
+    -1.0,
+    -0.8660254037844386,
+    -0.5,
+    0.0,
+    0.5,
+    0.8660254037844386,
+  ];
+  static const List<double> _sin = [
+    0.0,
+    0.5,
+    0.8660254037844386,
+    1.0,
+    0.8660254037844386,
+    0.5,
+    0.0,
+    -0.5,
+    -0.8660254037844386,
+    -1.0,
+    -0.8660254037844386,
+    -0.5,
+  ];
+
+  Float32List _pos = Float32List(1024);
+  Int32List _col = Int32List(512);
+  int _vertCount = 0;
+
+  bool get hasVertices => _vertCount > 0;
+
+  void _ensure(int extraVerts) {
+    final neededVerts = _vertCount + extraVerts;
+    if (neededVerts > _col.length) {
+      var cap = _col.length;
+      while (cap < neededVerts) {
+        cap *= 2;
+      }
+      final nextPos = Float32List(cap * 2)..setRange(0, _vertCount * 2, _pos);
+      final nextCol = Int32List(cap)..setRange(0, _vertCount, _col);
+      _pos = nextPos;
+      _col = nextCol;
+    }
+  }
+
+  @pragma('vm:prefer-inline')
+  void _tri(
+    double x0,
+    double y0,
+    double x1,
+    double y1,
+    double x2,
+    double y2,
+    int color,
+  ) {
+    final p = _vertCount * 2;
+    _pos[p] = x0;
+    _pos[p + 1] = y0;
+    _pos[p + 2] = x1;
+    _pos[p + 3] = y1;
+    _pos[p + 4] = x2;
+    _pos[p + 5] = y2;
+    _col[_vertCount] = color;
+    _col[_vertCount + 1] = color;
+    _col[_vertCount + 2] = color;
+    _vertCount += 3;
+  }
+
+  void addQuad(
+    double cx,
+    double cy,
+    double hw,
+    double hh,
+    double rot,
+    int color,
+  ) {
+    _ensure(6);
+    final c = rot == 0 ? 1.0 : cos(rot);
+    final s = rot == 0 ? 0.0 : sin(rot);
+    final x0 = cx - hw * c + hh * s, y0 = cy - hw * s - hh * c;
+    final x1 = cx + hw * c + hh * s, y1 = cy + hw * s - hh * c;
+    final x2 = cx + hw * c - hh * s, y2 = cy + hw * s + hh * c;
+    final x3 = cx - hw * c - hh * s, y3 = cy - hw * s + hh * c;
+    _tri(x0, y0, x1, y1, x2, y2, color);
+    _tri(x0, y0, x2, y2, x3, y3, color);
+  }
+
+  void addDiamond(
+    double cx,
+    double cy,
+    double hw,
+    double hh,
+    double rot,
+    int color,
+  ) {
+    _ensure(6);
+    final c = rot == 0 ? 1.0 : cos(rot);
+    final s = rot == 0 ? 0.0 : sin(rot);
+    final x0 = cx + hh * s, y0 = cy - hh * c;
+    final x1 = cx + hw * c, y1 = cy + hw * s;
+    final x2 = cx - hh * s, y2 = cy + hh * c;
+    final x3 = cx - hw * c, y3 = cy - hw * s;
+    _tri(x0, y0, x1, y1, x2, y2, color);
+    _tri(x0, y0, x2, y2, x3, y3, color);
+  }
+
+  void addCircle(double cx, double cy, double r, int color) {
+    _ensure(_circleSegments * 3);
+    for (var i = 0; i < _circleSegments; i++) {
+      final j = (i + 1) == _circleSegments ? 0 : i + 1;
+      _tri(
+        cx,
+        cy,
+        cx + _cos[i] * r,
+        cy + _sin[i] * r,
+        cx + _cos[j] * r,
+        cy + _sin[j] * r,
+        color,
+      );
+    }
+  }
+
+  void addRing(double cx, double cy, double rOuter, double rInner, int color) {
+    _ensure(_circleSegments * 6);
+    for (var i = 0; i < _circleSegments; i++) {
+      final j = (i + 1) == _circleSegments ? 0 : i + 1;
+      final ox0 = cx + _cos[i] * rOuter, oy0 = cy + _sin[i] * rOuter;
+      final ox1 = cx + _cos[j] * rOuter, oy1 = cy + _sin[j] * rOuter;
+      final ix0 = cx + _cos[i] * rInner, iy0 = cy + _sin[i] * rInner;
+      final ix1 = cx + _cos[j] * rInner, iy1 = cy + _sin[j] * rInner;
+      _tri(ox0, oy0, ox1, oy1, ix1, iy1, color);
+      _tri(ox0, oy0, ix1, iy1, ix0, iy0, color);
+    }
+  }
+
+  void flush(Canvas canvas, Paint paint) {
+    if (_vertCount == 0) return;
+    paint
+      ..shader = null
+      ..style = PaintingStyle.fill
+      ..color = const Color(0xFFFFFFFF);
+    final verts = ui.Vertices.raw(
+      ui.VertexMode.triangles,
+      Float32List.sublistView(_pos, 0, _vertCount * 2),
+      colors: Int32List.sublistView(_col, 0, _vertCount),
+    );
+    canvas.drawVertices(verts, BlendMode.srcOver, paint);
+    verts.dispose();
+    _vertCount = 0;
+  }
+}
+
+bool _tryBatchShape(
+  _ShapeBatch batch,
+  Shape shape,
+  Offset center,
+  double scale,
+) {
+  final alpha = shape.alpha.clamp(0.0, 1.0);
+  if (alpha <= 0) return true;
+  if (shape.isDashed) return false;
+  final w = shape.width * scale;
+  final h = shape.height * scale;
+  // Keep large shapes on exact anti-aliased Canvas primitives.
+  if (w > 32 || h > 32) return false;
+
+  final base = shape.colorArgb;
+  final color = alpha >= 1.0
+      ? base
+      : (((((base >> 24) & 0xFF) * alpha).round() << 24) |
+            (base & 0x00FFFFFF));
+  final stroke = shape.strokeWidth * scale;
+
+  switch (shape.kind) {
+    case ShapeKind.diamond:
+      if (stroke > 0) return false;
+      batch.addDiamond(
+        center.dx,
+        center.dy,
+        w * 0.5,
+        h * 0.5,
+        shape.rotation,
+        color,
+      );
+      return true;
+    case ShapeKind.roundedRect:
+      if (stroke > 0) return false;
+      if (shape.cornerRadius * scale > 0.5 && (w > 16 || h > 16)) return false;
+      batch.addQuad(
+        center.dx,
+        center.dy,
+        w * 0.5,
+        h * 0.5,
+        shape.rotation,
+        color,
+      );
+      return true;
+    case ShapeKind.circle:
+      if (stroke > 0) return false;
+      batch.addCircle(center.dx, center.dy, w * 0.5, color);
+      return true;
+    case ShapeKind.ring:
+      final lineW = stroke > 1.0 ? stroke : 1.0;
+      final rOuter = w * 0.5;
+      final rInner = rOuter - lineW;
+      if (rInner <= 0) {
+        batch.addCircle(center.dx, center.dy, rOuter, color);
+      } else {
+        batch.addRing(center.dx, center.dy, rOuter, rInner, color);
+      }
+      return true;
+    case ShapeKind.ribbon:
+      return false;
+  }
+}
+
 class _MirrorBatchPool {
   final List<_MirrorBatch> _pool = [];
   int _used = 0;
@@ -5198,6 +5462,9 @@ class _MirrorBatch {
     Rect src, {
     required double rotation,
     required double scale,
+    double? scaleY,
+    bool flipX = true,
+    bool flipY = false,
     required double translateX,
     required double translateY,
     int? colorArgb,
@@ -5206,10 +5473,10 @@ class _MirrorBatch {
       _positions = _grow(_positions);
       _texCoords = _grow(_texCoords);
     }
-    final c = cos(rotation) * scale;
-    final s = sin(rotation) * scale;
-    final hw = src.width / 2;
-    final hh = src.height / 2;
+    final c = rotation == 0 ? 1.0 : cos(rotation);
+    final s = rotation == 0 ? 0.0 : sin(rotation);
+    final hw = src.width / 2 * scale;
+    final hh = src.height / 2 * (scaleY ?? scale);
     final o = _count * 8;
     // Corners (clockwise from top-left) in the sprite's local frame, rotated
     // about its centre.
@@ -5219,9 +5486,12 @@ class _MirrorBatch {
       final ly = corners[k * 2 + 1] * hh;
       _positions[o + k * 2] = translateX + lx * c - ly * s;
       _positions[o + k * 2 + 1] = translateY + lx * s + ly * c;
-      // Mirrored: the left corners sample the right edge of the region.
-      _texCoords[o + k * 2] = corners[k * 2] < 0 ? src.right : src.left;
-      _texCoords[o + k * 2 + 1] = corners[k * 2 + 1] < 0 ? src.top : src.bottom;
+      _texCoords[o + k * 2] = flipX
+          ? (corners[k * 2] < 0 ? src.right : src.left)
+          : (corners[k * 2] < 0 ? src.left : src.right);
+      _texCoords[o + k * 2 + 1] = flipY
+          ? (corners[k * 2 + 1] < 0 ? src.bottom : src.top)
+          : (corners[k * 2 + 1] < 0 ? src.top : src.bottom);
     }
     // Always carry colours: one image's batch can mix tinted and plain
     // sprites, and a plain one must modulate by white, not by 0.

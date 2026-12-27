@@ -48,11 +48,14 @@ class EntityManager {
   /// Ids skipped over to reach [id] stay available to `create()`.
   void ensureAlive(EntityId id) {
     if (isAlive(id)) return;
-    _free.remove(id);
-    while (_next < id) {
-      _free.add(_next++);
+    if (id < _next) {
+      _free.remove(id);
+    } else {
+      while (_next < id) {
+        _free.add(_next++);
+      }
+      _next = id + 1;
     }
-    if (id >= _next) _next = id + 1;
     _alive.add(id);
     _growGenerations(id);
     _aliveFlags[id] = 1;

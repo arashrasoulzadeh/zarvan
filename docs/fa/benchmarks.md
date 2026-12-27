@@ -28,7 +28,17 @@ description: "اندازه‌گیری‌های اجرای زروان و مقای
 - **`sprites batched (n=1000 / n=10000)` روی GPU:** **0.626 ms** (P95 **0.846 ms**) / **0.899 ms** (P95 **1.103 ms**).
 - **`Lighting shadows (48 rays)` روی GPU:** **4.456 ← 3.942 ms** (P95 **6.858 ms**).
 
-[دادهٔ خام ۳۶موردی](../data/android_sm_s731b_2026-12-27.json) را ببینید. بهینه‌سازی‌های ایمن بعدی (`Uint8List _aliveFlags`، مسیر سریع `TextPainterCache`، bloom بدون مثلثات در `post_fx.frag`، دسته‌بندی `Shape`ها با `drawCircle`/`drawRRect` مستقیم و جدول stride-4 در `SpatialHash`) صحنهٔ `shapes.n2000` را از **۹۰ به ۱۴۴ FPS** رساندند (**paint از 7.35 به 1.90 ms، −74.1% · UI از 5.89 به 2.21 ms، −62.5% · GPU P95 از 9.74 به 6.27 ms، −35.6%**) و `spatial_hash.n50k` را از `8.293` به **`7.848 ms` (−5.4%)** کاهش دادند. میانه‌های GPU در اجرای تکی روی دستگاه به دما و فرکانس وابسته‌اند.
+[دادهٔ خام ۷۸موردی تمام‌صفحه](../data/android_sm_s731b_2026-12-27.json) را ببینید (اندازه‌گیری روی نمایشگر منطقی `384×832`، گوشی Samsung SM S731B / Exynos 2400e / Impeller Vulkan). آخرین بهینه‌سازی‌های ایمن شامل `Uint8List _aliveFlags` در `EntityManager`، مسیر سریع و ظرفیت پیش‌فرض `512 → 2048` در `TextPainterCache`، bloom بدون مثلثات در `post_fx.frag`، جدول stride-4 در `SpatialHash`، آرایه‌های typed متراکم در `CollisionSystem`، تعمیم `_MirrorBatch` برای مقیاس غیرهم‌مقیاس/منفی، بَتچینگ `ParallaxLayer` با `drawVertices` و بَتچینگ `_ShapeBatch` برای شکل‌های کوچک است:
+
+- `ultra.bullet_hell.45k_physics` (۴۵ هزار گلوله برخوردی تمام‌صفحه): UI برابر **`22.86 ms`** (کاهش از **`2,181.31 ms`** در حالت تلنبار مختصات منفی)، GPU برابر **`4.96 ms`** و **۰/۱۵ جَنک در ۶۰/۱۲۰/۱۴۴ FPS**.
+- `ultra.ui_overload.3000hud_1500text`: UI از **`55.53` به `10.41–11.21 ms`** و paint از **`54.79` به `9.81 ms`**.
+- `titan.mixed_sprites_25k_fx` (۲۵ هزار اسپرایت ترکیبی + ۲۰ لایه z + ۱۶ نور + Bloom): UI از **`28.94` به `7.16 ms` (−75.3%)**، GPU از **`17.62` به `4.11 ms` (−76.7%)** و **۰/۲۰ جَنک در ۶۰/۱۲۰/۱۴۴ FPS**.
+- `render.sprites.nonuniform.n2000`: GPU از **`5.68` به `1.94 ms` (−65.8%)** و **۰/۹۰ جَنک در ۱۴۴ FPS**.
+- `render.parallax.5_layers`: UI از **`6.08` به `2.27 ms` (−62.7%)**، GPU از **`8.89` به `1.98 ms` (−77.7%)** و **۰/۴۵ جَنک در ۱۴۴ FPS**.
+- `render.shapes.n2000` / `rounded_rect` / `diamond`: GPU از **`4.98 ← 1.81 ms` (−63.7%)** / **`4.92 ← 2.00 ms` (−59.3%)** / **`6.17 ← 1.98 ms` (−67.9%)**، همگی **۰/۹۰ جَنک در ۱۴۴ FPS**.
+- `ultra.shape_hell.45k_mixed`: GPU از **`76.22` به `51.19 ms` (−32.8%)**.
+- `titan.full_engine_kitchen_sink` (تمام سیستم‌های انجین تمام‌صفحه): UI از **`45.38` به `17.27 ms` (−61.9%)** و GPU از **`30.85` به `14.79 ms` (−52.1%)**.
+- تست‌های پوشش جدید: `render.nineslice.200_panels` (UI **2.01 ms** / GPU **4.75 ms**)، `render.day_night_flicker_tint` (UI **1.02 ms** / GPU **1.09 ms**)، `physics.rigid_body_2d.500` (**1.315 ms/tick**) و `physics.verlet_rope.100` (**2.885 ms/tick**). میانه‌های GPU در اجرای تکی روی دستگاه به دما و فرکانس وابسته‌اند.
 
 ## تشخیص مشاهده و تخصیص حافظه { #observation-diagnostics }
 

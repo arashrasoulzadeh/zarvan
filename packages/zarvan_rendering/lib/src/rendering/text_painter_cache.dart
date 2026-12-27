@@ -11,7 +11,7 @@ import 'package:flutter/painting.dart' show TextPainter;
 /// recently used entries are dropped past [capacity]. An `EngineView` keeps
 /// one in its `State`, because its painter is rebuilt every frame.
 class TextPainterCache {
-  TextPainterCache({this.capacity = 512});
+  TextPainterCache({this.capacity = 2048});
 
   final int capacity;
   final LinkedHashMap<Object, TextPainter> _byKey = LinkedHashMap();

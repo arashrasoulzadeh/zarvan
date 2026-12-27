@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:zarvan_core/zarvan_core.dart';
 import 'spatial_hash.dart';
 
@@ -58,6 +60,28 @@ class CollisionSystem implements System {
   double? _hashWorldWidth;
   final List<EntityId> _smallEntities = [];
   final List<EntityId> _largeEntities = [];
+  Float64List _denseX = Float64List(0);
+  Float64List _denseY = Float64List(0);
+  Float64List _denseR = Float64List(0);
+  Int32List _denseGroup = Int32List(0);
+  Int32List _denseMask = Int32List(0);
+  Uint8List _densePushable = Uint8List(0);
+  Int32List _denseEntity = Int32List(0);
+
+  void _ensureDenseCapacity(int count) {
+    if (_denseX.length >= count) return;
+    var cap = _denseX.isEmpty ? 64 : _denseX.length;
+    while (cap < count) {
+      cap *= 2;
+    }
+    _denseX = Float64List(cap);
+    _denseY = Float64List(cap);
+    _denseR = Float64List(cap);
+    _denseGroup = Int32List(cap);
+    _denseMask = Int32List(cap);
+    _densePushable = Uint8List(cap);
+    _denseEntity = Int32List(cap);
+  }
 
   @override
   String get name => 'collision';
@@ -87,6 +111,14 @@ class CollisionSystem implements System {
     }
     final hash = _hash!;
     final maxSmallRadius = resolvedCellSize * 0.5;
+    _ensureDenseCapacity(count);
+    final denseX = _denseX;
+    final denseY = _denseY;
+    final denseR = _denseR;
+    final denseGroup = _denseGroup;
+    final denseMask = _denseMask;
+    final densePushable = _densePushable;
+    final denseEntity = _denseEntity;
     _smallEntities.clear();
     _largeEntities.clear();
 
@@ -95,12 +127,21 @@ class CollisionSystem implements System {
       final pos = positions.get(entity);
       if (pos == null) continue;
       final col = colliders.denseAt(i);
+      denseX[i] = pos.x;
+      denseY[i] = pos.y;
+      denseR[i] = col.radius;
+      denseGroup[i] = col.collisionGroup;
+      denseMask[i] = col.collisionMask;
+      densePushable[i] = col.pushable ? 1 : 0;
+      denseEntity[i] = entity;
       if (cellSize == null && col.radius > maxSmallRadius) {
-        _largeEntities.add(entity);
+        _largeEntities.add(i);
       } else {
-        hash.insert(entity, pos.x, pos.y);
+        // Store dense index `i` so broadphase pair resolution reads flat typed
+        // arrays with zero sparse-set `positions.get`/`colliders.get` calls.
+        hash.insert(i, pos.x, pos.y);
         if (_largeEntities.isNotEmpty || _hasLargeHint) {
-          _smallEntities.add(entity);
+          _smallEntities.add(i);
         }
       }
     }
@@ -114,8 +155,8 @@ class CollisionSystem implements System {
         for (var i = 0; i < count; i++) {
           final entity = colliders.entityAt(i);
           if (positions.get(entity) == null) continue;
-          if (colliders.denseAt(i).radius <= maxSmallRadius) {
-            _smallEntities.add(entity);
+          if (denseR[i] <= maxSmallRadius) {
+            _smallEntities.add(i);
           }
         }
       }
@@ -125,33 +166,25 @@ class CollisionSystem implements System {
 
     final emitEvents = world.events.hasListeners<CollisionEvent>();
 
-    void resolveResolvedPair(
-      EntityId a,
-      EntityId b,
-      Position posA,
-      Collider colA,
-      Velocity? velA, {
-      required bool hasVelA,
-    }) {
-      final posB = positions.get(b);
-      final colB = colliders.get(b);
-      if (posB == null || colB == null) return;
+    void resolveDensePair(int ia, int ib, Velocity? velA, bool hasVelA) {
+      final ga = denseGroup[ia];
+      final mb = denseMask[ib];
+      final gb = denseGroup[ib];
+      final ma = denseMask[ia];
+      if ((ga & mb) == 0 || (gb & ma) == 0) return;
 
-      if ((colA.collisionGroup & colB.collisionMask) == 0 ||
-          (colB.collisionGroup & colA.collisionMask) == 0) {
-        return;
-      }
-
-      final dx = posB.x - posA.x;
-      final dy = posB.y - posA.y;
-      final minDist = colA.radius + colB.radius;
+      final dx = denseX[ib] - denseX[ia];
+      final dy = denseY[ib] - denseY[ia];
+      final minDist = denseR[ia] + denseR[ib];
       final distSq = dx * dx + dy * dy;
       if (distSq >= minDist * minDist || distSq < 0.0001) return;
 
-      if (colA.pushable && colB.pushable) {
-        final resolvedVelA = hasVelA ? velA : velocities.get(a);
+      final ea = denseEntity[ia];
+      final eb = denseEntity[ib];
+      if (densePushable[ia] != 0 && densePushable[ib] != 0) {
+        final resolvedVelA = hasVelA ? velA : velocities.get(ea);
         if (resolvedVelA != null) {
-          final velB = velocities.get(b);
+          final velB = velocities.get(eb);
           if (velB != null) {
             final tmpX = resolvedVelA.x, tmpY = resolvedVelA.y;
             resolvedVelA.x = velB.x;
@@ -163,18 +196,11 @@ class CollisionSystem implements System {
       }
 
       if (emitEvents) {
-        world.events.emit(CollisionEvent(a, b));
+        world.events.emit(CollisionEvent(ea, eb));
       }
     }
 
-    void resolvePair(EntityId a, EntityId b) {
-      final posA = positions.get(a);
-      final colA = colliders.get(a);
-      if (posA == null || colA == null) return;
-      resolveResolvedPair(a, b, posA, colA, null, hasVelA: false);
-    }
-
-    hash.forEachNearbyPair(resolvePair);
+    hash.forEachNearbyPair((ia, ib) => resolveDensePair(ia, ib, null, false));
 
     // Check large-vs-small and large-vs-large pairs directly so a handful of
     // oversized colliders never force a giant cell size onto small colliders.
@@ -182,30 +208,14 @@ class CollisionSystem implements System {
     if (largeCount > 0) {
       final smallCount = _smallEntities.length;
       for (var i = 0; i < largeCount; i++) {
-        final large = _largeEntities[i];
-        final posA = positions.get(large);
-        final colA = colliders.get(large);
-        if (posA == null || colA == null) continue;
-        final velA = colA.pushable ? velocities.get(large) : null;
+        final ia = _largeEntities[i];
+        final isPushable = densePushable[ia] != 0;
+        final velA = isPushable ? velocities.get(denseEntity[ia]) : null;
         for (var j = 0; j < smallCount; j++) {
-          resolveResolvedPair(
-            large,
-            _smallEntities[j],
-            posA,
-            colA,
-            velA,
-            hasVelA: colA.pushable,
-          );
+          resolveDensePair(ia, _smallEntities[j], velA, isPushable);
         }
         for (var j = i + 1; j < largeCount; j++) {
-          resolveResolvedPair(
-            large,
-            _largeEntities[j],
-            posA,
-            colA,
-            velA,
-            hasVelA: colA.pushable,
-          );
+          resolveDensePair(ia, _largeEntities[j], velA, isPushable);
         }
       }
     }

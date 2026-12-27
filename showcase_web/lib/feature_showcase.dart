@@ -601,7 +601,7 @@ class _FeatureShowcaseAppState extends State<FeatureShowcaseApp> {
           for (var x = 0; x < cols; x++)
             y * cols + x: perlin.fbm(x * 0.2, y * 0.2, octaves: 4) > 0.5 ? 2 : 1,
       };
-    } else {
+    } else if (_procMode == 5) {
       final pts = PoissonDiscSampler(seed: _seed).sample(
         width: 580,
         height: 310,
@@ -617,6 +617,23 @@ class _FeatureShowcaseAppState extends State<FeatureShowcaseApp> {
         );
       }
       _header('PROCEDURAL GEN · PoissonDiscSampler', 'Seed=$_seed · ${pts.length} evenly spaced points');
+      return;
+    } else if (_procMode == 6) {
+      name = 'DrunkardWalk';
+      tiles = DrunkardWalkGenerator(seed: _seed).generate(cols, rows);
+    } else {
+      final cells = VoronoiCells2D(seed: _seed).generate(cols, rows, seedCount: 8);
+      const colors = [
+        0xFF5C6BC0, 0xFF26A69A, 0xFFFFCA28, 0xFFEF5350,
+        0xFFAB47BC, 0xFF42A5F5, 0xFF66BB6A, 0xFFFF8A65,
+      ];
+      for (var y = 0; y < rows; y++) {
+        for (var x = 0; x < cols; x++) {
+          final id = cells[y * cols + x];
+          _spawnRect(100 + x * cellW + cellW / 2, 85 + y * cellH + cellH / 2, cellW - 1.5, cellH - 1.5, colors[id % colors.length]);
+        }
+      }
+      _header('PROCEDURAL GEN · VoronoiCells2D', 'Seed=$_seed · 8 Voronoi regions across $cols×$rows');
       return;
     }
     for (var y = 0; y < rows; y++) {
@@ -1109,7 +1126,7 @@ class _FeatureShowcaseAppState extends State<FeatureShowcaseApp> {
             Wrap(
               spacing: 6,
               children: [
-                for (final (idx, label) in [(0, 'Maze'), (1, 'Noise'), (2, 'BSP'), (3, 'CA'), (4, 'Perlin'), (5, 'Poisson')])
+                for (final (idx, label) in [(0, 'Maze'), (1, 'Noise'), (2, 'BSP'), (3, 'CA'), (4, 'Perlin'), (5, 'Poisson'), (6, 'Walk'), (7, 'Voronoi')])
                   ChoiceChip(
                     label: Text(label, style: const TextStyle(fontSize: 10)),
                     selected: _procMode == idx,

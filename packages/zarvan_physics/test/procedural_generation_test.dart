@@ -287,5 +287,29 @@ void main() {
         }
       }
     });
+
+    test('DrunkardWalkGenerator carves interior deterministically and preserves border walls', () {
+      final a = DrunkardWalkGenerator(seed: 5).generate(15, 11);
+      final b = DrunkardWalkGenerator(seed: 5).generate(15, 11);
+      expect(a, equals(b));
+      expect(a.values.where((v) => v == 1).length, greaterThan(15));
+      for (var x = 0; x < 15; x++) {
+        expect(a[x], 2);
+        expect(a[10 * 15 + x], 2);
+      }
+      for (var y = 0; y < 11; y++) {
+        expect(a[y * 15], 2);
+        expect(a[y * 15 + 14], 2);
+      }
+    });
+
+    test('VoronoiCells2D assigns every cell deterministically within region range', () {
+      final a = VoronoiCells2D(seed: 13).generate(12, 8, seedCount: 6);
+      final b = VoronoiCells2D(seed: 13).generate(12, 8, seedCount: 6);
+      expect(a, equals(b));
+      expect(a.length, 96);
+      expect(a.every((id) => id >= 0 && id < 6), isTrue);
+      expect(a.toSet().length, greaterThan(2));
+    });
   });
 }

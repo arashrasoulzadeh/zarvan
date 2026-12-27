@@ -145,11 +145,6 @@ Standalone priority tiers separated from the existing backlog sections below.
   [`animation.dart`](packages/zarvan_rendering/lib/src/rendering/animation.dart),
   [`animation_system.dart`](packages/zarvan_rendering/lib/src/rendering/animation_system.dart),
   and [`animation_transition.dart`](packages/zarvan_rendering/lib/src/rendering/animation_transition.dart).
-- [ ] Add additional sampling generators to
-  [`procedural_generation.dart`](packages/zarvan_physics/lib/src/physics/procedural_generation.dart)
-  (beyond BSP, Cellular Automata, WFC, `ValueNoise2D`, and `MazeGenerator`):
-  Perlin/Simplex/OpenSimplex noise, Poisson-disc sampling, Voronoi, and
-  drunkard's walk.
 - [ ] Add interactive/beat-synced music support (BPM clock, beat callbacks,
   stem/layer mixing, quantized transitions) in
   [`audio_manager.dart`](packages/zarvan_flutter/lib/src/audio/audio_manager.dart)

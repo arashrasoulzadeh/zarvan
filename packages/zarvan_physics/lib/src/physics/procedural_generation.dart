@@ -849,3 +849,76 @@ class PoissonDiscSampler {
     return points;
   }
 }
+
+/// Deterministic random-walk cave/room carver ("drunkard's walk").
+/// Produces a grid map (`index = y * width + x`) where `1` = floor and `2` = wall.
+class DrunkardWalkGenerator {
+  DrunkardWalkGenerator({required int seed}) : _rng = Random(seed);
+
+  final Random _rng;
+
+  Map<int, int> generate(
+    int width,
+    int height, {
+    double fillFraction = 0.42,
+    int maxSteps = 2000,
+  }) {
+    final tiles = <int, int>{
+      for (var y = 0; y < height; y++)
+        for (var x = 0; x < width; x++) y * width + x: 2,
+    };
+    if (width < 3 || height < 3) return tiles;
+
+    var x = width ~/ 2;
+    var y = height ~/ 2;
+    var carved = 0;
+    final target = ((width - 2) * (height - 2) * fillFraction.clamp(0.05, 0.9)).round();
+    const dirs = <(int, int)>[(1, 0), (-1, 0), (0, 1), (0, -1)];
+
+    for (var step = 0; step < maxSteps && carved < target; step++) {
+      final idx = y * width + x;
+      if (tiles[idx] == 2) {
+        tiles[idx] = 1;
+        carved++;
+      }
+      final d = dirs[_rng.nextInt(4)];
+      x = (x + d.$1).clamp(1, width - 2);
+      y = (y + d.$2).clamp(1, height - 2);
+    }
+    return tiles;
+  }
+}
+
+/// Deterministic grid Voronoi region partitioner: assigns every cell `(x, y)`
+/// the index of its nearest seed point (`0..seedCount - 1`).
+class VoronoiCells2D {
+  VoronoiCells2D({required int seed}) : _rng = Random(seed);
+
+  final Random _rng;
+
+  List<int> generate(int width, int height, {int seedCount = 12}) {
+    if (width <= 0 || height <= 0 || seedCount <= 0) return const [];
+    final seeds = <(double, double)>[
+      for (var i = 0; i < seedCount; i++)
+        (_rng.nextDouble() * width, _rng.nextDouble() * height),
+    ];
+    final out = List<int>.filled(width * height, 0);
+    for (var y = 0; y < height; y++) {
+      for (var x = 0; x < width; x++) {
+        var best = 0;
+        var bestDistSq = double.infinity;
+        for (var i = 0; i < seeds.length; i++) {
+          final dx = x - seeds[i].$1;
+          final dy = y - seeds[i].$2;
+          final dSq = dx * dx + dy * dy;
+          if (dSq < bestDistSq) {
+            bestDistSq = dSq;
+            best = i;
+          }
+        }
+        out[y * width + x] = best;
+      }
+    }
+    return out;
+  }
+}

@@ -37,6 +37,22 @@ void main() {
     await session.close();
   });
 
+  test('stream errors reject pending requests and cancel input', () async {
+    final cancelled = Completer<void>();
+    final input = StreamController<List<int>>(
+      onCancel: () => cancelled.complete(),
+    );
+    final session = DapSession(input: input.stream, send: (_) {});
+    final response = session.request('threads', {});
+    final assertion = expectLater(response, throwsStateError);
+    input.addError(StateError('Adapter failed'));
+    await assertion;
+    await cancelled.future;
+    await expectLater(session.request('threads', {}), throwsStateError);
+    await session.close();
+    await input.close();
+  });
+
   test('failed responses surface adapter errors', () async {
     final input = StreamController<List<int>>();
     final sent = <int>[];

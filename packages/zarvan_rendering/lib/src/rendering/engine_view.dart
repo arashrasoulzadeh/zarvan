@@ -6053,6 +6053,8 @@ bool _tryBatchShape(
         return true;
       case ShapeKind.ribbon:
       case ShapeKind.polygon:
+      case ShapeKind.cubicBezier:
+      case ShapeKind.texturedPolygon:
         return false;
     }
   }
@@ -6127,6 +6129,8 @@ bool _tryBatchShape(
       }
       return true;
     case ShapeKind.polygon:
+    case ShapeKind.cubicBezier:
+    case ShapeKind.texturedPolygon:
       return false;
     case ShapeKind.ribbon:
       final pts = shape.points;

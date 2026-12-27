@@ -1,4 +1,5 @@
 import 'dart:math' show max;
+import 'dart:typed_data';
 import 'dart:ui';
 
 import 'shape.dart';
@@ -6,9 +7,8 @@ import 'shape.dart';
 /// Paints [shape] centred on [center] at [scale] (the camera zoom for a
 /// world-space shape, `1` for a screen-space one).
 ///
-/// Kept apart from `EngineView` so the geometry is testable on a bare
-/// `Canvas` and shared by anything else that needs to draw a `Shape`
-/// (e.g. an image capture) without a widget tree.
+/// Optionally accepts a [texture] image used by [ShapeKind.texturedPolygon]
+/// and textured strokes.
 final Path _scratchDiamondPath = Path();
 
 void paintShape(
@@ -17,6 +17,7 @@ void paintShape(
   Offset center,
   double scale, {
   Paint? paint,
+  Image? texture,
 }) {
   final alpha = shape.alpha.clamp(0.0, 1.0);
   if (alpha <= 0) return;
@@ -37,14 +38,131 @@ void paintShape(
   final stroke = shape.strokeWidth * scale;
   final isRing = shape.kind == ShapeKind.ring;
   final isRibbon = shape.kind == ShapeKind.ribbon;
-  final outlined = isRing || isRibbon || stroke > 0;
-  final lineWidth = (isRing || isRibbon) ? max(stroke, 1.0) : stroke;
+  final isBezier = shape.kind == ShapeKind.cubicBezier;
+  final isTexturedPoly = shape.kind == ShapeKind.texturedPolygon;
+  final outlined = isRing || isRibbon || isBezier || stroke > 0;
+  final lineWidth = (isRing || isRibbon || isBezier) ? max(stroke, 1.0) : stroke;
 
   final p = (paint ?? Paint())
     ..color = color
     ..isAntiAlias = true
     ..style = outlined ? PaintingStyle.stroke : PaintingStyle.fill
     ..strokeWidth = lineWidth;
+
+  if (texture != null && (isRibbon || isBezier)) {
+    p.shader = ImageShader(
+      texture,
+      TileMode.repeated,
+      TileMode.repeated,
+      Float64List.fromList(const [
+        1, 0, 0, 0,
+        0, 1, 0, 0,
+        0, 0, 1, 0,
+        0, 0, 0, 1,
+      ]),
+    );
+  }
+
+  if (isTexturedPoly) {
+    final pts = shape.points;
+    if (pts == null || pts.length < 6) {
+      if (rotated) canvas.restore();
+      return;
+    }
+    final count = pts.length ~/ 2;
+    if (texture != null) {
+      final positions = Float32List(count * 2);
+      final texCoords = Float32List(count * 2);
+      final uvs = shape.uvs;
+      final tw = texture.width.toDouble();
+      final th = texture.height.toDouble();
+      for (var i = 0; i < count; i++) {
+        positions[i * 2] = center.dx + pts[i * 2] * scale;
+        positions[i * 2 + 1] = center.dy + pts[i * 2 + 1] * scale;
+        if (uvs != null && uvs.length >= (i + 1) * 2) {
+          texCoords[i * 2] = uvs[i * 2] * tw;
+          texCoords[i * 2 + 1] = uvs[i * 2 + 1] * th;
+        } else {
+          texCoords[i * 2] = (pts[i * 2] / max(1.0, shape.width) + 0.5) * tw;
+          texCoords[i * 2 + 1] = (pts[i * 2 + 1] / max(1.0, shape.height) + 0.5) * th;
+        }
+      }
+      final indices = Uint16List((count - 2) * 3);
+      var k = 0;
+      for (var i = 1; i < count - 1; i++) {
+        indices[k++] = 0;
+        indices[k++] = i;
+        indices[k++] = i + 1;
+      }
+      final verts = Vertices.raw(
+        VertexMode.triangles,
+        positions,
+        textureCoordinates: texCoords,
+        indices: indices,
+      );
+      p.shader = ImageShader(
+        texture,
+        TileMode.clamp,
+        TileMode.clamp,
+        Float64List.fromList(const [
+          1, 0, 0, 0,
+          0, 1, 0, 0,
+          0, 0, 1, 0,
+          0, 0, 0, 1,
+        ]),
+      );
+      canvas.drawVertices(verts, BlendMode.modulate, p);
+      if (rotated) canvas.restore();
+      return;
+    }
+    final poly = Path()
+      ..moveTo(center.dx + pts[0] * scale, center.dy + pts[1] * scale);
+    for (var i = 2; i + 1 < pts.length; i += 2) {
+      poly.lineTo(center.dx + pts[i] * scale, center.dy + pts[i + 1] * scale);
+    }
+    poly.close();
+    canvas.drawPath(poly, p);
+    if (rotated) canvas.restore();
+    return;
+  }
+
+  if (isBezier) {
+    final pts = shape.points;
+    if (pts == null || pts.length < 8) {
+      if (rotated) canvas.restore();
+      return;
+    }
+    p
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+    final path = Path()
+      ..moveTo(center.dx + pts[0] * scale, center.dy + pts[1] * scale);
+    for (var i = 2; i + 5 < pts.length; i += 6) {
+      path.cubicTo(
+        center.dx + pts[i] * scale,
+        center.dy + pts[i + 1] * scale,
+        center.dx + pts[i + 2] * scale,
+        center.dy + pts[i + 3] * scale,
+        center.dx + pts[i + 4] * scale,
+        center.dy + pts[i + 5] * scale,
+      );
+    }
+    if (shape.isDashed) {
+      final dash = shape.dashLength * scale;
+      final gap = shape.gapLength * scale;
+      for (final metric in path.computeMetrics()) {
+        var d = 0.0;
+        while (d < metric.length) {
+          canvas.drawPath(metric.extractPath(d, d + dash), p);
+          d += dash + gap;
+        }
+      }
+    } else {
+      canvas.drawPath(path, p);
+    }
+    if (rotated) canvas.restore();
+    return;
+  }
 
   if (isRibbon) {
     final pts = shape.points;
@@ -126,6 +244,8 @@ void paintShape(
         if (rotated) canvas.restore();
         return;
       case ShapeKind.ribbon:
+      case ShapeKind.cubicBezier:
+      case ShapeKind.texturedPolygon:
         return;
       case ShapeKind.polygon:
         final pts = shape.points;
@@ -168,6 +288,8 @@ void paintShape(
         ..lineTo(center.dx - w / 2 + inset, center.dy)
         ..close();
     case ShapeKind.ribbon:
+    case ShapeKind.cubicBezier:
+    case ShapeKind.texturedPolygon:
       return;
     case ShapeKind.polygon:
       final pts = shape.points;

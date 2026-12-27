@@ -62,27 +62,6 @@ Standalone priority tiers separated from the existing backlog sections below.
 - [ ] Add a per-entity/per-sprite custom shader/material pipeline beyond
   `tintArgb` and `normalAtlasId` (current `ShaderEffect` renders into a separate
   rect via [`shader_effect.dart`](packages/zarvan_rendering/lib/src/rendering/shader_effect.dart)).
-- [ ] Expand particle rendering beyond CPU entities using the single 8×8 circle
-  [`particle_dot_texture.dart`](packages/zarvan_rendering/lib/src/rendering/particle_dot_texture.dart):
-  custom sprite/atlas textures, lifetime color ramps, trails, sub-emitters, and
-  optional GPU particle simulation
-  ([`particle.dart`](packages/zarvan_rendering/lib/src/rendering/particle.dart),
-  [`particle_emitter.dart`](packages/zarvan_rendering/lib/src/rendering/particle_emitter.dart),
-  [`particle_system.dart`](packages/zarvan_rendering/lib/src/rendering/particle_system.dart)).
-- [ ] Expand 2D vector/geometry primitives in
-  [`shape.dart`](packages/zarvan_rendering/lib/src/rendering/shape.dart) and
-  [`shape_painter.dart`](packages/zarvan_rendering/lib/src/rendering/shape_painter.dart):
-  textured/UV polygons, cubic Bézier / general path curves, and standalone
-  textured lines (`ShapeKind.polygon` filled/stroked/dashed is shipped).
-- [ ] Expand [`tile_map.dart`](packages/zarvan_core/lib/src/world/tile_map.dart)
-  and [`autotile.dart`](packages/zarvan_core/lib/src/world/autotile.dart)
-  alongside [`static_tile_map_cache.dart`](packages/zarvan_rendering/lib/src/rendering/static_tile_map_cache.dart)
-  and [`engine_view.dart`](packages/zarvan_rendering/lib/src/rendering/engine_view.dart):
-  isometric/hexagonal/half-offset coordinate layouts and rendering, 8-bit /
-  47-tile blob and Wang/corner/edge autotiling (beyond the current 4-bit
-  orthogonal mask), alternative tiles with flip/rotate flags, scene-collection
-  tiles, and per-tile animation FPS (`occludesLightTileIds` and `blocksLightAt`
-  are shipped).
 
 ### P3 — Specialized animation, procedural, media, transport, and Studio editors
 

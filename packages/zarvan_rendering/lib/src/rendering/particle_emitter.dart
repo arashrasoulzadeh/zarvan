@@ -70,6 +70,20 @@ class ParticleEmitter {
   /// Useful for trailing effects that move with the emitter.
   bool followEmitter = false;
 
+  /// Optional lifetime ARGB color ramp copied to spawned particles.
+  List<int>? colorRamp;
+
+  /// Optional custom sprite/atlas texture copied to spawned particles.
+  String? textureAssetId;
+  String? textureRegion;
+
+  /// Optional trail recording for spawned particles.
+  bool trailEnabled;
+  int trailLength;
+
+  /// Optional sub-emitter burst spawned where a particle dies.
+  ParticleEmitter? subEmitterOnDeath;
+
   /// Fractional particles owed to the next tick(s) from [rate] — internal
   /// bookkeeping so a rate like 2.5/sec doesn't lose the ".5" every tick.
   double accumulator;
@@ -98,6 +112,12 @@ class ParticleEmitter {
     this.edgeEndX = 0,
     this.edgeEndY = 0,
     this.followEmitter = false,
+    this.colorRamp,
+    this.textureAssetId,
+    this.textureRegion,
+    this.trailEnabled = false,
+    this.trailLength = 0,
+    this.subEmitterOnDeath,
     this.accumulator = 0,
   });
 

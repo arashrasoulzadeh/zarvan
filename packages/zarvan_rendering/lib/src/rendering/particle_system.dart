@@ -137,6 +137,13 @@ class ParticleSystem implements System {
           endAlpha: emitter.endAlpha,
           colorArgb: emitter.colorArgb,
           zIndex: emitter.zIndex,
+          colorRamp: emitter.colorRamp,
+          textureAssetId: emitter.textureAssetId,
+          textureRegion: emitter.textureRegion,
+          trailEnabled: emitter.trailEnabled,
+          trailLength: emitter.trailLength,
+          trailPoints: emitter.trailEnabled ? <(double, double)>[] : null,
+          subEmitterOnDeath: emitter.subEmitterOnDeath,
         )
         ..followEmitter = emitter.followEmitter
         ..emitterEntityId = emitter.followEmitter ? emitterEntityId : null,
@@ -236,14 +243,36 @@ class ParticleSystem implements System {
   void _age(World world, double dt) {
     final particles = world.componentsOf<Particle>();
     if (particles.length == 0) return;
+    final positions = world.componentsOf<Position>();
+    final velocities = world.componentsOf<Velocity>();
     List<EntityId>? expired;
     for (var i = 0; i < particles.length; i++) {
+      final entity = particles.entityAt(i);
       final particle = particles.denseAt(i);
       particle.age += dt;
-      if (particle.isExpired) (expired ??= <EntityId>[]).add(particles.entityAt(i));
+      if (particle.trailEnabled && particle.trailLength > 0) {
+        final pos = positions.get(entity);
+        final trail = particle.trailPoints;
+        if (pos != null && trail != null) {
+          trail.add((pos.x, pos.y));
+          if (trail.length > particle.trailLength) {
+            trail.removeAt(0);
+          }
+        }
+      }
+      if (particle.isExpired) (expired ??= <EntityId>[]).add(entity);
     }
     if (expired == null) return;
     for (final id in expired) {
+      final particle = particles.get(id);
+      final sub = particle?.subEmitterOnDeath;
+      final deathPos = sub == null ? null : positions.get(id);
+      if (sub != null && deathPos != null && sub.burstCount > 0) {
+        final origin = Position(deathPos.x, deathPos.y);
+        for (var n = 0; n < sub.burstCount; n++) {
+          _spawnParticle(world, positions, velocities, particles, sub, origin, id);
+        }
+      }
       world.destroy(id);
     }
   }

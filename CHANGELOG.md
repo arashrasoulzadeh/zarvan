@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- Add P2 Batch B rendering & tilemap features:
+  - Added `ShapeKind.cubicBezier`, `ShapeKind.texturedPolygon`, `Shape.uvs`,
+    `Shape.textureAssetId`, and optional `texture` support in `paintShape`.
+  - Added `autotileBitmask8`, `autotileBlob47Index`, `encodeTileAlternative`/
+    `decodeTileAlternative`, `TileMapLayout`, `tileToWorldCoords`, and
+    `worldToTileCoords` in `autotile.dart`.
+  - Added `colorRamp`/`resolvedColorArgb`, `textureAssetId`/`textureRegion`,
+    breadcrumb trails (`trailEnabled`/`trailLength`/`trailPoints`), and
+    `subEmitterOnDeath` in `Particle`, `ParticleEmitter`, and `ParticleSystem`.
+
 - Add P2 Batch A physics/AI features in `zarvan_physics`:
   - Extended `JointKind` (`hinge`, `prismatic`, `weld`, `wheel`, `gear`,
     `pulley`) with limits, motors, ratios, and pulley lengths.

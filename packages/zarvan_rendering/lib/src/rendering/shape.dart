@@ -22,6 +22,14 @@ enum ShapeKind {
   /// (`[dx0, dy0, dx1, dy1, ...]` relative to the entity's `Position`),
   /// filled when [Shape.strokeWidth] is `0` or stroked when `> 0`.
   polygon,
+
+  /// A piecewise cubic Bézier curve through [Shape.points]
+  /// (`[p0x, p0y, c1x, c1y, c2x, c2y, p1x, p1y, ...]`, 2 + 6*k values).
+  cubicBezier,
+
+  /// A closed polygon optionally filled with [Shape.textureAssetId] mapped via
+  /// [Shape.uvs] (`[u0, v0, u1, v1, ...]` in normalized `[0, 1]` coords).
+  texturedPolygon,
 }
 
 /// A flat, code-drawn geometric primitive (circle, rounded rectangle, ring)
@@ -55,8 +63,17 @@ class Shape {
   /// Draw order relative to every other renderable -- see `Sprite.zIndex`.
   int zIndex;
 
-  /// Relative vertices `[dx0, dy0, dx1, dy1, ...]` used by [ShapeKind.ribbon].
+  /// Relative vertices `[dx0, dy0, dx1, dy1, ...]` used by [ShapeKind.ribbon],
+  /// [ShapeKind.polygon], [ShapeKind.cubicBezier], and [ShapeKind.texturedPolygon].
   List<double>? points;
+
+  /// Optional normalized UV coordinates `[u0, v0, u1, v1, ...]` matching
+  /// [points] for [ShapeKind.texturedPolygon].
+  List<double>? uvs;
+
+  /// Optional atlas/texture asset id for [ShapeKind.texturedPolygon] or
+  /// textured strokes.
+  String? textureAssetId;
 
   Shape({
     this.kind = ShapeKind.circle,
@@ -72,6 +89,8 @@ class Shape {
     this.alpha = 1,
     this.zIndex = 0,
     this.points,
+    this.uvs,
+    this.textureAssetId,
   });
 
   /// Whether the outline is drawn as dashes rather than a solid line.
@@ -91,6 +110,8 @@ class Shape {
     'alpha': alpha,
     'zIndex': zIndex,
     if (points != null) 'points': points,
+    if (uvs != null) 'uvs': uvs,
+    if (textureAssetId != null) 'textureAssetId': textureAssetId,
   };
 
   factory Shape.fromJson(Map<String, dynamic> json) => Shape(
@@ -112,5 +133,9 @@ class Shape {
     points: (json['points'] as List<dynamic>?)
         ?.map((v) => (v as num).toDouble())
         .toList(),
+    uvs: (json['uvs'] as List<dynamic>?)
+        ?.map((v) => (v as num).toDouble())
+        .toList(),
+    textureAssetId: json['textureAssetId'] as String?,
   );
 }

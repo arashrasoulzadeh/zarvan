@@ -1,5 +1,7 @@
 import 'package:zarvan_core/zarvan_core.dart' show EntityId;
 
+import 'particle_emitter.dart';
+
 /// One spawned particle: a fixed lifetime plus a scale/alpha ramp over
 /// that lifetime, computed generically here so `zarvan_flutter`'s
 /// renderer doesn't need particle-specific logic beyond reading
@@ -37,6 +39,21 @@ class Particle {
   /// The entity ID of the emitter this particle follows (if [followEmitter]).
   EntityId? emitterEntityId;
 
+  /// Optional lifetime ARGB color ramp interpolated by [progress].
+  final List<int>? colorRamp;
+
+  /// Optional sprite/atlas asset id and region for textured particles.
+  final String? textureAssetId;
+  final String? textureRegion;
+
+  /// Optional breadcrumb trail recording recent world positions.
+  final bool trailEnabled;
+  final int trailLength;
+  final List<(double x, double y)>? trailPoints;
+
+  /// Optional sub-emitter burst triggered at this particle's position on death.
+  final ParticleEmitter? subEmitterOnDeath;
+
   Particle({
     this.age = 0,
     required this.lifetime,
@@ -46,12 +63,43 @@ class Particle {
     this.endAlpha = 0,
     this.colorArgb = 0xFFFFFFFF,
     this.zIndex = 0,
+    this.colorRamp,
+    this.textureAssetId,
+    this.textureRegion,
+    this.trailEnabled = false,
+    this.trailLength = 0,
+    this.trailPoints,
+    this.subEmitterOnDeath,
   });
 
   double get progress => lifetime <= 0 ? 1 : (age / lifetime).clamp(0.0, 1.0);
   double get scale => startScale + (endScale - startScale) * progress;
   double get alpha => startAlpha + (endAlpha - startAlpha) * progress;
   bool get isExpired => age >= lifetime;
+
+  /// Resolved ARGB color at the current [progress], interpolating [colorRamp]
+  /// when provided or returning [colorArgb].
+  int get resolvedColorArgb {
+    final ramp = colorRamp;
+    if (ramp == null || ramp.isEmpty) return colorArgb;
+    if (ramp.length == 1) return ramp[0];
+    final scaled = progress * (ramp.length - 1);
+    final i0 = scaled.floor().clamp(0, ramp.length - 1);
+    final i1 = (i0 + 1).clamp(0, ramp.length - 1);
+    final t = scaled - i0;
+    final c0 = ramp[i0];
+    final c1 = ramp[i1];
+    int lerpCh(int shift) {
+      final a = (c0 >> shift) & 0xFF;
+      final b = (c1 >> shift) & 0xFF;
+      return (a + ((b - a) * t)).round().clamp(0, 255);
+    }
+
+    return (lerpCh(24) << 24) |
+        (lerpCh(16) << 16) |
+        (lerpCh(8) << 8) |
+        lerpCh(0);
+  }
 
   void applyForce(double dt) {
     // Apply accumulated force to velocity (handled by ParticleSystem)

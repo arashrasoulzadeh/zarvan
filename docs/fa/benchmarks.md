@@ -19,26 +19,13 @@ description: "اندازه‌گیری‌های اجرای زروان و مقای
 
 ## پروفایل دستگاه اندروید · ۲۷ دسامبر ۲۰۲۶ { #android-profile-2026-12-27 }
 
-اجرای تازهٔ Flutter Profile AOT روی گوشی واقعی **Samsung SM S731B** (تراشه Exynos 2400e، اندروید ۱۷ / API 37، Impeller Vulkan) **۲۵ مورد** (۲۳ مورد مشترک با [خط پایهٔ P0 اندروید](../data/p0_baseline_android_sm_s731b.json) به‌اضافه ۲ صحنهٔ جدید Post-FX با ۴۰۰ اسپرایت متحرک) را اندازه‌گیری کرد. هر **۱۲ صحنهٔ رندرینگ** **۰/۹۰ فریم jank (بالای ۱۶٫۶۷ میلی‌ثانیه)** ثبت کردند و در P95 از بودجه **۱۴۴ FPS** (`6.94 ms`) عبور کردند.
+آخرین اجرای Flutter Profile AOT روی گوشی واقعی **Samsung SM S731B** (تراشه Exynos 2400e، اندروید ۱۷ / API 37، Impeller Vulkan، نمایشگر منطقی `384×832`) با **۷۸ تست تمام‌صفحه** — دادهٔ خام: [android_sm_s731b_2026-12-27.json](../data/android_sm_s731b_2026-12-27.json).
 
-- **مجموع CPU (۱۳ مورد مشترک):** **201.002 ms ← 27.517 ms** (**−86.3% · 7.30× سریع‌تر**)
-- **مجموع GPU raster (۱۰ صحنهٔ مشترک):** **21.080 ms ← 18.288 ms** (**−13.2% · 1.15× سریع‌تر**)
-- **صحنه‌های جدید Post-FX (۴۰۰ اسپرایت متحرک):** `postfx.bloom` روی GPU برابر **0.773 / 1.053 ms** (میانه/P95) · `postfx.crt` روی GPU برابر **0.838 / 1.093 ms** (میانه/P95).
-- **`WorldSnapshot.capture (n=5k)`:** **18.629 ← 8.208 ms** (P95 **14.284 ms · 2.27× سریع‌تر**).
-- **`sprites batched (n=1000 / n=10000)` روی GPU:** **0.626 ms** (P95 **0.846 ms**) / **0.899 ms** (P95 **1.103 ms**).
-- **`Lighting shadows (48 rays)` روی GPU:** **4.456 ← 3.942 ms** (P95 **6.858 ms**).
+- **CPU و فیزیک:** `ecs.fixed_step (n=100k)` برابر **0.386 ms** (P95 **0.416 ms**) · `ultra.ecs_cpu.1M_step` برابر **5.090 ms** · `collision.dense (n=5k)` برابر **1.179 ms** · `collision.mixed_radius (n=2k)` برابر **1.679 ms** · `pathfinding.find_path (128×128)` برابر **0.347 ms** · `pathfinding.job_linear (128×128)` برابر **1.304 ms** · `rigid_body_2d (500)` برابر **1.157 ms** · `verlet_rope (100)` برابر **2.555 ms** · `WorldSnapshot.capture (n=5k)` برابر **8.307 ms** · `WorldSnapshot.restoreInto (n=5k)` برابر **7.276 ms**.
+- **رندرینگ (قفل ۱۴۴ FPS بدون جَنک):** `sprites.batched (n=1k)` روی GPU برابر **0.58 ms** (P95 **0.77 ms**) · `sprites.batched (n=10k)` برابر **0.91 ms** (P95 **1.06 ms**) · `sprites.nonuniform (n=2k)` برابر **1.94 ms** (P95 **2.18 ms**) · `parallax.5_layers` برابر **1.98 ms** (P95 **2.64 ms**) · `shapes.n2000` / `rounded_rect` / `diamond` برابر **1.81 / 2.00 / 1.98 ms** · `postfx.bloom` / `postfx.crt` برابر **0.97 / 0.97 ms** · `titan.mixed_sprites_25k_fx` با UI برابر **7.16 ms** و GPU برابر **4.11 ms** · `ultra.bullet_hell.45k_physics` با GPU برابر **4.96 ms** (UI **22.86 ms**).
+- **فشار سنگین و UI:** `nineslice.200_panels` با UI برابر **2.11 ms** / GPU **4.94 ms** · `day_night_flicker_tint` با UI برابر **2.23 ms** / GPU **2.50 ms** · `lighting.shadows_48rays` با GPU برابر **4.26 ms** (P95 **6.83 ms**) · `ultra.ui_overload.3000hud_1500text` با UI برابر **11.21 ms** / GPU **15.12 ms** · `ultra.shape_hell.45k_mixed` با UI برابر **64.14 ms** / GPU **51.19 ms** · `titan.everything_at_once` با UI برابر **12.72 ms** / GPU **9.03 ms** · `titan.full_engine_kitchen_sink` با UI برابر **17.27 ms** / GPU **14.79 ms**.
 
-[دادهٔ خام ۷۸موردی تمام‌صفحه](../data/android_sm_s731b_2026-12-27.json) را ببینید (اندازه‌گیری روی نمایشگر منطقی `384×832`، گوشی Samsung SM S731B / Exynos 2400e / Impeller Vulkan). آخرین بهینه‌سازی‌های ایمن شامل `Uint8List _aliveFlags` در `EntityManager`، مسیر سریع و ظرفیت پیش‌فرض `512 → 2048` در `TextPainterCache`، bloom بدون مثلثات در `post_fx.frag`، جدول stride-4 در `SpatialHash`، آرایه‌های typed متراکم در `CollisionSystem`، تعمیم `_MirrorBatch` برای مقیاس غیرهم‌مقیاس/منفی، بَتچینگ `ParallaxLayer` با `drawVertices` و بَتچینگ `_ShapeBatch` برای شکل‌های کوچک است:
-
-- `ultra.bullet_hell.45k_physics` (۴۵ هزار گلوله برخوردی تمام‌صفحه): UI برابر **`22.86 ms`** (کاهش از **`2,181.31 ms`** در حالت تلنبار مختصات منفی)، GPU برابر **`4.96 ms`** و **۰/۱۵ جَنک در ۶۰/۱۲۰/۱۴۴ FPS**.
-- `ultra.ui_overload.3000hud_1500text`: UI از **`55.53` به `10.41–11.21 ms`** و paint از **`54.79` به `9.81 ms`**.
-- `titan.mixed_sprites_25k_fx` (۲۵ هزار اسپرایت ترکیبی + ۲۰ لایه z + ۱۶ نور + Bloom): UI از **`28.94` به `7.16 ms` (−75.3%)**، GPU از **`17.62` به `4.11 ms` (−76.7%)** و **۰/۲۰ جَنک در ۶۰/۱۲۰/۱۴۴ FPS**.
-- `render.sprites.nonuniform.n2000`: GPU از **`5.68` به `1.94 ms` (−65.8%)** و **۰/۹۰ جَنک در ۱۴۴ FPS**.
-- `render.parallax.5_layers`: UI از **`6.08` به `2.27 ms` (−62.7%)**، GPU از **`8.89` به `1.98 ms` (−77.7%)** و **۰/۴۵ جَنک در ۱۴۴ FPS**.
-- `render.shapes.n2000` / `rounded_rect` / `diamond`: GPU از **`4.98 ← 1.81 ms` (−63.7%)** / **`4.92 ← 2.00 ms` (−59.3%)** / **`6.17 ← 1.98 ms` (−67.9%)**، همگی **۰/۹۰ جَنک در ۱۴۴ FPS**.
-- `ultra.shape_hell.45k_mixed`: GPU از **`76.22` به `51.19 ms` (−32.8%)**.
-- `titan.full_engine_kitchen_sink` (تمام سیستم‌های انجین تمام‌صفحه): UI از **`45.38` به `17.27 ms` (−61.9%)** و GPU از **`30.85` به `14.79 ms` (−52.1%)**.
-- تست‌های پوشش جدید: `render.nineslice.200_panels` (UI **2.01 ms** / GPU **4.75 ms**)، `render.day_night_flicker_tint` (UI **1.02 ms** / GPU **1.09 ms**)، `physics.rigid_body_2d.500` (**1.315 ms/tick**) و `physics.verlet_rope.100` (**2.885 ms/tick**). میانه‌های GPU در اجرای تکی روی دستگاه به دما و فرکانس وابسته‌اند.
+میانه‌های GPU در اجرای تکی روی دستگاه به دما و فرکانس وابسته‌اند.
 
 ## تشخیص مشاهده و تخصیص حافظه { #observation-diagnostics }
 

@@ -110,6 +110,9 @@ class ShaderPostProcessed extends StatefulWidget {
     required this.child,
     this.scale = 1,
     this.maxPixels = defaultMaxPixels,
+    this.maxFps,
+    this.paused = false,
+    this.shouldContinueTicking,
   });
 
   /// The effect strengths; change it any time (for example on a hit).
@@ -120,6 +123,17 @@ class ShaderPostProcessed extends StatefulWidget {
 
   /// Snapshot resolution relative to the screen, 0.25..1.
   final double scale;
+
+  /// Optional frame-rate cap matching `EngineView.maxFps`, so a 120 Hz display
+  /// does not re-snapshot the frame faster than the game renders.
+  final int? maxFps;
+
+  /// Pauses the post-FX capture ticker while the game is paused.
+  final bool paused;
+
+  /// Optional idle callback matching `EngineView.shouldContinueTicking`. When
+  /// it returns `false`, post-FX stops re-capturing on every vsync.
+  final bool Function()? shouldContinueTicking;
 
   /// Upper bound on the snapshot's pixel count. The snapshot is the whole cost of
   /// this widget (the shader itself measured under 1 ms), and it grows with pixels:
@@ -171,6 +185,7 @@ class _ShaderPostProcessedState extends State<ShaderPostProcessed>
   ui.Image? _frame;
   Ticker? _ticker;
   Duration _t = Duration.zero;
+  Duration? _nextCaptureDue;
 
   @override
   void initState() {
@@ -183,6 +198,21 @@ class _ShaderPostProcessedState extends State<ShaderPostProcessed>
       });
     });
     _ticker = createTicker((d) {
+      final elapsed = SchedulerBinding.instance.currentFrameTimeStamp;
+      if (widget.shouldContinueTicking?.call() == false) {
+        return;
+      }
+      final maxFps = widget.maxFps;
+      if (maxFps != null && maxFps > 0) {
+        final minInterval = Duration(microseconds: (1e6 / maxFps).round());
+        if (_nextCaptureDue != null && elapsed < _nextCaptureDue!) {
+          return;
+        }
+        final due = (_nextCaptureDue ?? elapsed) + minInterval;
+        _nextCaptureDue = due < elapsed ? elapsed + minInterval : due;
+      } else {
+        _nextCaptureDue = null;
+      }
       _t = d;
       _capture();
     });
@@ -192,17 +222,19 @@ class _ShaderPostProcessedState extends State<ShaderPostProcessed>
   @override
   void didUpdateWidget(ShaderPostProcessed oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.maxFps != widget.maxFps) _nextCaptureDue = null;
     _syncTicker();
   }
 
-  /// Runs the capture ticker only while an effect is on. `runGame` wraps every
-  /// game in this widget, and a ticker that returns early still wakes the app
-  /// at the display rate: on a 120 Hz phone it made a 30 fps game render ~120
-  /// frames/s with post-processing off.
+  /// Runs the capture ticker only while an effect is on and not paused.
+  /// `runGame` wraps every game in this widget, and a ticker that returns
+  /// early still wakes the app at the display rate: on a 120 Hz phone it made
+  /// a 30 fps game render ~120 frames/s with post-processing off.
   void _syncTicker() {
     final ticker = _ticker;
     if (ticker == null) return;
-    if (widget.fx.isIdentity) {
+    if (widget.fx.isIdentity || widget.paused) {
+      _nextCaptureDue = null;
       if (ticker.isActive) ticker.stop();
     } else if (!ticker.isActive) {
       ticker.start();

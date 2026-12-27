@@ -193,18 +193,20 @@ class PackedBroadphaseJob
 
     final ids = input.ids.materialize().asInt32List(0, n);
     final positions = input.positions.materialize().asFloat64List(0, n * 2);
-    final hash = SpatialHash(
-      cellSize: input.cellSize,
-      worldWidth: input.worldWidth,
-    );
+    final hash = _acquireBroadphaseHash(input.cellSize, input.worldWidth, n);
 
     for (var i = 0; i < n; i++) {
       hash.insert(ids[i], positions[i * 2], positions[i * 2 + 1]);
     }
 
-    var capacity = n * 2;
-    if (capacity < 64) capacity = 64;
-    var pairBuf = Int32List(capacity);
+    var pairBuf = _packedPairScratch;
+    var capacity = pairBuf.length;
+    final minCapacity = n * 2 > 64 ? n * 2 : 64;
+    if (capacity < minCapacity) {
+      capacity = minCapacity;
+      pairBuf = Int32List(capacity);
+      _packedPairScratch = pairBuf;
+    }
     var writeIdx = 0;
 
     hash.forEachNearbyPair((a, b) {
@@ -213,6 +215,7 @@ class PackedBroadphaseJob
         final next = Int32List(capacity);
         next.setRange(0, writeIdx, pairBuf);
         pairBuf = next;
+        _packedPairScratch = pairBuf;
       }
       pairBuf[writeIdx++] = a;
       pairBuf[writeIdx++] = b;
@@ -225,6 +228,30 @@ class PackedBroadphaseJob
       ]),
     );
   }
+}
+
+SpatialHash? _packedHashScratch;
+double? _packedHashCellSize;
+Int32List _packedPairScratch = Int32List(64);
+
+SpatialHash _acquireBroadphaseHash(
+  double cellSize,
+  double worldWidth,
+  int expectedCapacity,
+) {
+  final existing = _packedHashScratch;
+  if (existing != null && _packedHashCellSize == cellSize) {
+    existing.clear();
+    return existing;
+  }
+  final hash = SpatialHash(
+    cellSize: cellSize,
+    worldWidth: worldWidth,
+    expectedCapacity: expectedCapacity,
+  );
+  _packedHashScratch = hash;
+  _packedHashCellSize = cellSize;
+  return hash;
 }
 
 /// A job for pathfinding: A* over a tile grid, four-way, each step costing one.

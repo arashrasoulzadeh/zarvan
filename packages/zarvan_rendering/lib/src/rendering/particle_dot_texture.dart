@@ -48,6 +48,10 @@ class ParticleDotTexture {
         ..isAntiAlias = true,
     );
     final picture = recorder.endRecording();
-    return picture.toImage(size, size);
+    try {
+      return await picture.toImage(size, size);
+    } finally {
+      picture.dispose();
+    }
   }
 }

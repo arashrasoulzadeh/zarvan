@@ -38,8 +38,26 @@ class SpatialHash {
   /// the edge) are hashed like any other instead of aliasing into a
   /// neighbouring row, which used to pile unrelated entities into one bucket
   /// and make the broad-phase quadratic.
-  SpatialHash({required this.cellSize, required double worldWidth})
-    : _invCellSize = 1.0 / cellSize;
+  SpatialHash({
+    required this.cellSize,
+    required double worldWidth,
+    int expectedCapacity = 0,
+  }) : _invCellSize = 1.0 / cellSize {
+    if (expectedCapacity > 32) {
+      var cap = 64;
+      while (cap < expectedCapacity * 2) {
+        cap *= 2;
+      }
+      _tableCx = Int32List(cap);
+      _tableCy = Int32List(cap);
+      _tableBucketIdx = Int32List(cap);
+      _tableStamps = Uint32List(cap);
+      _tableMask = cap - 1;
+      final activeCap = expectedCapacity > 32 ? expectedCapacity : 32;
+      _activeCx = Int32List(activeCap);
+      _activeCy = Int32List(activeCap);
+    }
+  }
 
   static int _clamp(int cell) => cell < 2 - _bias
       ? 2 - _bias
@@ -97,12 +115,8 @@ class SpatialHash {
     final cx = _clamp((x * _invCellSize).floor());
     final cy = _clamp((y * _invCellSize).floor());
 
-    if ((_activeCount + 1) * 2 > _tableStamps.length) {
-      _growTable();
-    }
-
-    final gen = _generation;
-    final mask = _tableMask;
+    var gen = _generation;
+    var mask = _tableMask;
     var slot = _hashCell(cx, cy) & mask;
     while (_tableStamps[slot] == gen) {
       if (_tableCx[slot] == cx && _tableCy[slot] == cy) {
@@ -110,6 +124,16 @@ class SpatialHash {
         return;
       }
       slot = (slot + 1) & mask;
+    }
+
+    if ((_activeCount + 1) * 2 > _tableStamps.length) {
+      _growTable();
+      gen = _generation;
+      mask = _tableMask;
+      slot = _hashCell(cx, cy) & mask;
+      while (_tableStamps[slot] == gen) {
+        slot = (slot + 1) & mask;
+      }
     }
 
     final bucketIdx = _activeCount++;

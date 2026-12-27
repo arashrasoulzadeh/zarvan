@@ -422,7 +422,12 @@ ui.Image blankShaderImage() {
       const ui.Rect.fromLTWH(0, 0, 1, 1),
       ui.Paint()..color = const ui.Color(0xFF000000),
     );
-    return rec.endRecording().toImageSync(1, 1);
+    final picture = rec.endRecording();
+    try {
+      return picture.toImageSync(1, 1);
+    } finally {
+      picture.dispose();
+    }
   }();
 }
 

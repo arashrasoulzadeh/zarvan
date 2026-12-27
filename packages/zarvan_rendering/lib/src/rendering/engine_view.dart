@@ -389,8 +389,16 @@ class _EngineViewState extends State<EngineView>
   // per-frame cost beyond a null check) when `fixedTimestepSeconds` is
   // null.
   double _accumulator = 0;
+  final Map<EntityId, Position> _previousPositionsBuffer = {};
   Map<EntityId, Position> _previousPositions = const {};
   double _interpolationAlpha = 1;
+  final _RenderFrameState _renderFrame = _RenderFrameState();
+  final _FrameRepaintSignal _repaintSignal = _FrameRepaintSignal();
+  final ValueNotifier<String> _debugTextNotifier = ValueNotifier<String>('');
+  final Float64List _ambientLightData = Float64List(32 * 4);
+  final Float64List _ambientLightColorData = Float64List(32 * 4);
+  final Float64List _ambientLightFlagData = Float64List(32 * 4);
+  final Float64List _ambientLightConeDirData = Float64List(32);
 
   // Camera-velocity tracking (world units/sec) -- used only to give
   // _collectTileMapItems's culling buffer a little predictive
@@ -525,7 +533,12 @@ class _EngineViewState extends State<EngineView>
       _accumulator += dt;
       var steps = 0;
       while (_accumulator >= fixedDt && steps < _maxStepsPerFrame) {
-        _previousPositions = _snapshotPositions();
+        final isFinalStep =
+            (_accumulator - fixedDt) < fixedDt ||
+            steps + 1 == _maxStepsPerFrame;
+        if (isFinalStep) {
+          _previousPositions = _snapshotPositions();
+        }
         widget.world.step(fixedDt);
         _accumulator -= fixedDt;
         steps++;
@@ -635,7 +648,16 @@ class _EngineViewState extends State<EngineView>
       _frameStats.onSpike?.call(_frameStats);
     }
 
-    setState(() {});
+    _renderFrame
+      ..previousPositions = _previousPositions
+      ..interpolationAlpha = _interpolationAlpha
+      ..frameDtSeconds = _lastDt
+      ..cameraVelocityX = _cameraVelocityX
+      ..cameraVelocityY = _cameraVelocityY;
+    if (widget.showFpsOverlay) {
+      _debugTextNotifier.value = _debugText();
+    }
+    _repaintSignal.markNeedsPaint();
     if (widget.shouldContinueTicking?.call() == false) {
       _wakeTimer?.cancel();
       _wakeTimer = null;
@@ -657,7 +679,7 @@ class _EngineViewState extends State<EngineView>
     _nextTickDue = null;
     _wakeFrame = true;
     _ticker.start();
-    setState(() {});
+    _repaintSignal.markNeedsPaint();
   }
 
   /// Under a `maxFps` cap that leaves room between frames, stops the ticker
@@ -687,18 +709,26 @@ class _EngineViewState extends State<EngineView>
     });
   }
 
-  /// A plain copy of every entity's current `Position` (value fields,
-  /// not references — a `Position` is mutated in place by systems like
-  /// `MovementSystem`, so keeping the same instance would make this
-  /// "snapshot" silently track the live value instead of the moment it
-  /// was taken). Only fixed-timestep mode calls this.
+  /// Reuses [_previousPositionsBuffer] to avoid reallocating a full map and
+  /// `Position` wrapper per entity on every fixed-timestep frame. Only
+  /// fixed-timestep mode calls this, and only right before the final sub-step.
   Map<EntityId, Position> _snapshotPositions() {
     final positions = widget.world.componentsOf<Position>();
-    final snapshot = <EntityId, Position>{};
+    final snapshot = _previousPositionsBuffer;
     for (var i = 0; i < positions.length; i++) {
       final entity = positions.entityAt(i);
       final p = positions.denseAt(i);
-      snapshot[entity] = Position(p.x, p.y);
+      final existing = snapshot[entity];
+      if (existing != null) {
+        existing
+          ..x = p.x
+          ..y = p.y;
+      } else {
+        snapshot[entity] = Position(p.x, p.y);
+      }
+    }
+    if (snapshot.length > positions.length) {
+      snapshot.removeWhere((id, _) => positions.get(id) == null);
     }
     return snapshot;
   }
@@ -708,6 +738,8 @@ class _EngineViewState extends State<EngineView>
     _wakeTimer?.cancel();
     widget.frameRequests?.removeListener(_wakeTicker);
     _ticker.dispose();
+    _repaintSignal.dispose();
+    _debugTextNotifier.dispose();
     _focusNode.dispose();
     _effectShaders.dispose();
     _textPainters.dispose();
@@ -751,6 +783,15 @@ class _EngineViewState extends State<EngineView>
   @override
   Widget build(BuildContext context) {
     final controller = widget.inputController;
+    _renderFrame
+      ..previousPositions = _previousPositions
+      ..interpolationAlpha = _interpolationAlpha
+      ..frameDtSeconds = _lastDt
+      ..cameraVelocityX = _cameraVelocityX
+      ..cameraVelocityY = _cameraVelocityY;
+    if (widget.showFpsOverlay) {
+      _debugTextNotifier.value = _debugText();
+    }
     final painter = _EnginePainter(
       world: widget.world,
       atlasRegistry: widget.atlasRegistry,
@@ -780,6 +821,12 @@ class _EngineViewState extends State<EngineView>
       effectShaders: _effectShaders,
       textPainters: _textPainters,
       textDirection: widget.textDirection,
+      repaint: _repaintSignal,
+      frameState: _renderFrame,
+      ambientLightData: _ambientLightData,
+      ambientLightColorData: _ambientLightColorData,
+      ambientLightFlagData: _ambientLightFlagData,
+      ambientLightConeDirData: _ambientLightConeDirData,
     );
 
     Widget child;
@@ -838,12 +885,15 @@ class _EngineViewState extends State<EngineView>
                 Positioned(
                   left: layout.contentRect.left + 4,
                   top: layout.contentRect.top + 4,
-                  child: Text(
-                    _debugText(),
-                    style: const TextStyle(
-                      color: Color(0xFF00FF00),
-                      fontSize: 12,
-                      fontFamily: 'monospace',
+                  child: ValueListenableBuilder<String>(
+                    valueListenable: _debugTextNotifier,
+                    builder: (_, value, __) => Text(
+                      value,
+                      style: const TextStyle(
+                        color: Color(0xFF00FF00),
+                        fontSize: 12,
+                        fontFamily: 'monospace',
+                      ),
                     ),
                   ),
                 ),
@@ -865,12 +915,15 @@ class _EngineViewState extends State<EngineView>
           Positioned(
             left: 4,
             top: 4,
-            child: Text(
-              _debugText(),
-              style: const TextStyle(
-                color: Color(0xFF00FF00),
-                fontSize: 12,
-                fontFamily: 'monospace',
+            child: ValueListenableBuilder<String>(
+              valueListenable: _debugTextNotifier,
+              builder: (_, value, __) => Text(
+                value,
+                style: const TextStyle(
+                  color: Color(0xFF00FF00),
+                  fontSize: 12,
+                  fontFamily: 'monospace',
+                ),
               ),
             ),
           ),
@@ -1181,6 +1234,19 @@ class _EnginePainter extends CustomPainter {
   final _MirrorBatchPool? mirrorBatchPool;
   final _EffectShaderCache effectShaders;
   final TextPainterCache textPainters;
+  final _RenderFrameState? frameState;
+  final Float64List? ambientLightData;
+  final Float64List? ambientLightColorData;
+  final Float64List? ambientLightFlagData;
+  final Float64List? ambientLightConeDirData;
+
+  Map<EntityId, Position> get _prevPositions =>
+      frameState?.previousPositions ?? previousPositions;
+  double get _interpAlpha =>
+      frameState?.interpolationAlpha ?? interpolationAlpha;
+  double get _frameDt => frameState?.frameDtSeconds ?? frameDtSeconds;
+  double get _camVelX => frameState?.cameraVelocityX ?? cameraVelocityX;
+  double get _camVelY => frameState?.cameraVelocityY ?? cameraVelocityY;
 
   _EnginePainter({
     required this.world,
@@ -1211,7 +1277,13 @@ class _EnginePainter extends CustomPainter {
     this.mirrorBatchPool,
     required this.effectShaders,
     required this.textPainters,
-  }) : super(repaint: null);
+    Listenable? repaint,
+    this.frameState,
+    this.ambientLightData,
+    this.ambientLightColorData,
+    this.ambientLightFlagData,
+    this.ambientLightConeDirData,
+  }) : super(repaint: repaint);
 
   /// [current]'s position blended with wherever that entity was just
   /// before the last fixed step, by [interpolationAlpha] — smooths
@@ -1220,11 +1292,12 @@ class _EnginePainter extends CustomPainter {
   /// entity with no recorded previous position (just spawned this
   /// frame, or fixed-timestep mode isn't in use at all).
   Offset _interpolated(EntityId entity, Position current) {
-    final prev = previousPositions[entity];
+    final prev = _prevPositions[entity];
     if (prev == null) return Offset(current.x, current.y);
+    final alpha = _interpAlpha;
     return Offset(
-      prev.x + (current.x - prev.x) * interpolationAlpha,
-      prev.y + (current.y - prev.y) * interpolationAlpha,
+      prev.x + (current.x - prev.x) * alpha,
+      prev.y + (current.y - prev.y) * alpha,
     );
   }
 
@@ -1567,12 +1640,9 @@ class _EnginePainter extends CustomPainter {
       final screenPos = camera.worldToScreen(worldPos.x, worldPos.y, size);
       final screenRadius = light.radius * camera.zoom;
       if (!_circleIntersectsRect(screenPos, screenRadius, fullRect)) continue;
-      final useGpu = _useGpuShadowsFor(
-        light,
-        entity,
-        _LightRenderInfo(light, screenPos, screenRadius, null, worldPos),
-        size,
-      );
+      final probe = _LightRenderInfo(light, screenPos, screenRadius, null, worldPos);
+      final useGpu = _useGpuShadowsFor(light, entity, probe, size);
+      final gpuSegments = useGpu ? probe.gpuSegments : null;
       final clipPath = _lightClipPath(
         light,
         worldPos,
@@ -1588,6 +1658,7 @@ class _EnginePainter extends CustomPainter {
           clipPath,
           worldPos,
           useGpu: useGpu,
+          gpuSegments: gpuSegments,
         ),
       );
     }
@@ -1619,7 +1690,9 @@ class _EnginePainter extends CustomPainter {
       return false;
     }
     if (_collectLightBlockingColliders(lightEntity).isNotEmpty) return false;
-    return _gpuLightSegmentsFor(probe, size).length < _gpuMaxSegments * 2;
+    final segments = _gpuLightSegmentsFor(probe, size);
+    probe.gpuSegments = segments;
+    return segments.length < _gpuMaxSegments * 2;
   }
 
   /// Draws one `Light2D.useGpuShadows` light with the `light_shadow.frag`
@@ -1645,7 +1718,7 @@ class _EnginePainter extends CustomPainter {
     final shader = GpuLightShader.shader();
     if (shader == null) return;
 
-    final segments = _gpuLightSegmentsFor(info, size);
+    final segments = info.gpuSegments ??= _gpuLightSegmentsFor(info, size);
     final segmentCount = segments.length ~/ 2;
     final color = revealDarkness
         ? const Color(0xFFFFFFFF)
@@ -1788,8 +1861,7 @@ class _EnginePainter extends CustomPainter {
           info.screenRadius,
           _falloffColors(tintColor),
           _falloffStops,
-        )
-        ..maskFilter = _shadowEdgeMaskFilter(info);
+        );
       _drawLightGradientCircle(canvas, info, tintPaint);
     }
 
@@ -1815,8 +1887,7 @@ class _EnginePainter extends CustomPainter {
           info.screenRadius,
           _falloffColors(Color.fromRGBO(255, 255, 255, peak)),
           _falloffStops,
-        )
-        ..maskFilter = _shadowEdgeMaskFilter(info);
+        );
       _drawLightGradientCircle(canvas, info, overbrightPaint);
     }
 
@@ -1883,11 +1954,15 @@ class _EnginePainter extends CustomPainter {
     final fullRect = Offset.zero & size;
     const int maxLights = 32;
 
-    // Pack light data into uniform arrays
-    final List<double> lightData = List.filled(maxLights * 4, 0.0);
-    final List<double> lightColorData = List.filled(maxLights * 4, 0.0);
-    final List<double> lightFlagData = List.filled(maxLights * 4, 0.0);
-    final List<double> lightConeDirData = List.filled(maxLights, 0.0);
+    // Pack light data into reusable uniform arrays (avoids 416-double alloc/frame).
+    final lightData = ambientLightData ?? Float64List(maxLights * 4);
+    final lightColorData = ambientLightColorData ?? Float64List(maxLights * 4);
+    final lightFlagData = ambientLightFlagData ?? Float64List(maxLights * 4);
+    final lightConeDirData = ambientLightConeDirData ?? Float64List(maxLights);
+    lightData.fillRange(0, lightData.length, 0.0);
+    lightColorData.fillRange(0, lightColorData.length, 0.0);
+    lightFlagData.fillRange(0, lightFlagData.length, 0.0);
+    lightConeDirData.fillRange(0, lightConeDirData.length, 0.0);
 
     int lightCount = 0;
     for (var i = 0; i < lights.length && lightCount < maxLights; i++) {
@@ -2224,7 +2299,7 @@ class _EnginePainter extends CustomPainter {
     final startAngle = hasCone ? light.coneDirection - sweep / 2 : 0.0;
 
     final smoothingSeconds = light.shadowSmoothingSeconds;
-    final smoothing = smoothingSeconds > 0 && frameDtSeconds > 0;
+    final smoothing = smoothingSeconds > 0 && _frameDt > 0;
     if (smoothing && light.smoothedShadowDistances.length != rayCount + 1) {
       light.smoothedShadowDistances = List<double>.filled(
         rayCount + 1,
@@ -2237,7 +2312,7 @@ class _EnginePainter extends CustomPainter {
     // per-frame blend factor that would smooth more at high framerates
     // and less at low ones for the same tau).
     final smoothingAlpha = smoothing
-        ? 1 - exp(-frameDtSeconds / smoothingSeconds)
+        ? 1 - exp(-_frameDt / smoothingSeconds)
         : 1.0;
 
     // See Light2D.cacheShadowGeometry's doc comment: this only ever
@@ -2772,15 +2847,15 @@ class _EnginePainter extends CustomPainter {
         }
         final atlas = lastAtlas!;
         final srcRect = lastSrcRect!;
-        final previousPosition = previousPositions[entity];
+        final previousPosition = _prevPositions[entity];
         final worldX = previousPosition == null
             ? pos.x
             : previousPosition.x +
-                  (pos.x - previousPosition.x) * interpolationAlpha;
+                  (pos.x - previousPosition.x) * _interpAlpha;
         final worldY = previousPosition == null
             ? pos.y
             : previousPosition.y +
-                  (pos.y - previousPosition.y) * interpolationAlpha;
+                  (pos.y - previousPosition.y) * _interpAlpha;
         final anchorX = worldX + sprite.offsetX * sprite.scaleX;
         final anchorY = worldY + sprite.offsetY * sprite.scaleY;
         final zoom = sprite.screenSpace ? 1.0 : cameraZoom;
@@ -3804,15 +3879,15 @@ class _EnginePainter extends CustomPainter {
             // likely to immediately outrun the buffer it was just given.
             final bufferWorld = cullBufferPx / camera.zoom;
             const predictSeconds = 0.25;
-            final aheadX = (cameraVelocityX * predictSeconds).abs();
-            final aheadY = (cameraVelocityY * predictSeconds).abs();
+            final aheadX = (_camVelX * predictSeconds).abs();
+            final aheadY = (_camVelY * predictSeconds).abs();
             final buffered = Rect.fromLTRB(
-              realRect.left - bufferWorld - (cameraVelocityX < 0 ? aheadX : 0),
-              realRect.top - bufferWorld - (cameraVelocityY < 0 ? aheadY : 0),
-              realRect.right + bufferWorld + (cameraVelocityX > 0 ? aheadX : 0),
+              realRect.left - bufferWorld - (_camVelX < 0 ? aheadX : 0),
+              realRect.top - bufferWorld - (_camVelY < 0 ? aheadY : 0),
+              realRect.right + bufferWorld + (_camVelX > 0 ? aheadX : 0),
               realRect.bottom +
                   bufferWorld +
-                  (cameraVelocityY > 0 ? aheadY : 0),
+                  (_camVelY > 0 ? aheadY : 0),
             );
             // Plus the original 1-tile safety margin, same reasoning as
             // before this cache existed: a tile straddling the buffered
@@ -4201,14 +4276,24 @@ class _EnginePainter extends CustomPainter {
     for (var i = 0; i < texts.length; i++) {
       final entity = texts.entityAt(i);
       final text = texts.denseAt(i);
+      if (text.alpha <= 0) continue;
       final pos = positions.get(entity);
       if (pos == null) continue;
+      final screenPos = text.screenSpace
+          ? Offset(pos.x, pos.y)
+          : camera.worldToScreen(pos.x, pos.y, size, zIndex: text.zIndex);
+      if (!text.screenSpace) {
+        final margin = cullBufferPx + (text.maxWidth ?? 256.0) * camera.zoom;
+        if (screenPos.dx < -margin ||
+            screenPos.dx > size.width + margin ||
+            screenPos.dy < -margin ||
+            screenPos.dy > size.height + margin) {
+          continue;
+        }
+      }
 
       items.add(
         _DrawItem(text.zIndex, order++, (canvas) {
-          final screenPos = text.screenSpace
-              ? Offset(pos.x, pos.y)
-              : camera.worldToScreen(pos.x, pos.y, size, zIndex: text.zIndex);
           final scale = text.screenSpace ? 1.0 : camera.zoom;
           final effectiveFontSize = text.fontSize * scale * text.textScale;
           final fontFamily =
@@ -4216,9 +4301,8 @@ class _EnginePainter extends CustomPainter {
           final maxWidthPx = text.maxWidth == null
               ? double.infinity
               : text.maxWidth! * scale;
-          final color = Color(
-            text.colorArgb,
-          ).withValues(alpha: Color(text.colorArgb).a * text.alpha);
+          final baseColor = Color(text.colorArgb);
+          final color = baseColor.withValues(alpha: baseColor.a * text.alpha);
           final key = (
             text.text,
             effectiveFontSize,
@@ -4237,9 +4321,7 @@ class _EnginePainter extends CustomPainter {
                   text: TextSpan(
                     text: text.text,
                     style: TextStyle(
-                      color: Color(
-                        text.colorArgb,
-                      ).withValues(alpha: Color(text.colorArgb).a * text.alpha),
+                      color: color,
                       fontSize: effectiveFontSize,
                       // No fontFamily means "whatever the platform's default
                       // is" — fine on mobile/desktop (the OS always has one)
@@ -4335,26 +4417,36 @@ class _EnginePainter extends CustomPainter {
               zIndex: bar.zIndex,
             );
       final zoom = bar.screenSpace ? 1.0 : camera.zoom;
+      final barW = bar.width * zoom;
+      final barH = bar.height * zoom;
+      if (!bar.screenSpace) {
+        if (screenPos.dx + barW < -cullBufferPx ||
+            screenPos.dx > size.width + cullBufferPx ||
+            screenPos.dy + barH < -cullBufferPx ||
+            screenPos.dy > size.height + cullBufferPx) {
+          continue;
+        }
+      }
 
       items.add(
         _DrawItem(bar.zIndex, order++, (canvas) {
-          final rect = Rect.fromLTWH(
-            screenPos.dx,
-            screenPos.dy,
-            bar.width * zoom,
-            bar.height * zoom,
-          );
+          final paint = Paint()..color = Color(bar.backgroundColorArgb);
           canvas.drawRect(
-            rect,
-            Paint()..color = Color(bar.backgroundColorArgb),
+            Rect.fromLTWH(screenPos.dx, screenPos.dy, barW, barH),
+            paint,
           );
-          final fillRect = Rect.fromLTWH(
-            screenPos.dx,
-            screenPos.dy,
-            bar.width * bar.fraction * zoom,
-            bar.height * zoom,
-          );
-          canvas.drawRect(fillRect, Paint()..color = Color(bar.fillColorArgb));
+          if (bar.fraction > 0) {
+            paint.color = Color(bar.fillColorArgb);
+            canvas.drawRect(
+              Rect.fromLTWH(
+                screenPos.dx,
+                screenPos.dy,
+                barW * bar.fraction,
+                barH,
+              ),
+              paint,
+            );
+          }
         }),
       );
     }
@@ -4840,6 +4932,18 @@ class _CachedStaticTileChunk {
   int lastUsed;
 }
 
+class _RenderFrameState {
+  Map<EntityId, Position> previousPositions = const {};
+  double interpolationAlpha = 1;
+  double frameDtSeconds = 0;
+  double cameraVelocityX = 0;
+  double cameraVelocityY = 0;
+}
+
+class _FrameRepaintSignal extends ChangeNotifier {
+  void markNeedsPaint() => notifyListeners();
+}
+
 class _LightRenderInfo {
   final Light2D light;
   final Offset screenPos;
@@ -4850,6 +4954,10 @@ class _LightRenderInfo {
   /// Whether this light's shadow is drawn by the GPU shader this frame
   /// (forced or chosen automatically) and needs no CPU raycast.
   final bool useGpu;
+
+  /// Cached screen-space solid-tile boundary segments for this frame so
+  /// `_gpuLightSegmentsFor` is computed at most once per light per frame.
+  List<Offset>? gpuSegments;
   _LightRenderInfo(
     this.light,
     this.screenPos,
@@ -4857,6 +4965,7 @@ class _LightRenderInfo {
     this.clipPath,
     this.worldPos, {
     this.useGpu = false,
+    this.gpuSegments,
   });
 }
 

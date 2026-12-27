@@ -136,13 +136,17 @@ class SpriteAtlas {
   }) async {
     final bytes = await (bundle ?? rootBundle).load(imageAssetPath);
     final codec = await ui.instantiateImageCodec(bytes.buffer.asUint8List());
-    final frame = await codec.getNextFrame();
-    return SpriteAtlas.fromStrip(
-      frame.image,
-      cell: cell,
-      frames: frames,
-      gap: gap,
-    );
+    try {
+      final frame = await codec.getNextFrame();
+      return SpriteAtlas.fromStrip(
+        frame.image,
+        cell: cell,
+        frames: frames,
+        gap: gap,
+      );
+    } finally {
+      codec.dispose();
+    }
   }
 
   /// Decodes [imageAssetPath] into a single-region [fromFullImage] atlas.

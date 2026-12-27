@@ -32,6 +32,16 @@ class WorkerMessage<Input> {
   WorkerMessage(this.jobId, this.job, this.input, this.replyPort);
 }
 
+/// Chunked batch message sent once per worker instead of once per input item.
+class _BatchWorkerMessage<Input> {
+  final int jobId;
+  final Job<Input, dynamic> job;
+  final List<Input> inputs;
+  final SendPort replyPort;
+
+  _BatchWorkerMessage(this.jobId, this.job, this.inputs, this.replyPort);
+}
+
 /// A simple job queue that distributes work across multiple worker isolates.
 /// Designed for CPU-intensive tasks like collision broadphase, pathfinding, etc.
 class JobSystem {
@@ -102,6 +112,17 @@ class JobSystem {
         } catch (e, st) {
           message.replyPort.send(JobResult.failure(message.jobId, e, st));
         }
+      } else if (message is _BatchWorkerMessage) {
+        try {
+          final inputs = message.inputs;
+          final outputs = List<dynamic>.filled(inputs.length, null);
+          for (var i = 0; i < inputs.length; i++) {
+            outputs[i] = message.job.run(inputs[i]);
+          }
+          message.replyPort.send(JobResult.success(message.jobId, outputs));
+        } catch (e, st) {
+          message.replyPort.send(JobResult.failure(message.jobId, e, st));
+        }
       }
     });
   }
@@ -136,16 +157,64 @@ class JobSystem {
     return result.output as Output;
   }
 
-  /// Dispatches multiple jobs of the same type and waits for all results.
+  /// Dispatches multiple jobs of the same type across workers in chunks (at
+  /// most one message per worker) and returns results in exact input order.
   Future<List<Output>> dispatchBatch<Input, Output>(
     Job<Input, Output> job,
     List<Input> inputs,
   ) async {
-    final futures = <Future<Output>>[];
-    for (final input in inputs) {
-      futures.add(dispatch(job, input));
+    final total = inputs.length;
+    if (total == 0) return <Output>[];
+    if (total == 1) return <Output>[await dispatch(job, inputs[0])];
+
+    await start();
+    final replyPort = _replyPort;
+    final workerCount = _workerPorts.length;
+    if (workerCount == 0 || replyPort == null) {
+      throw StateError('JobSystem was shut down');
     }
-    return Future.wait(futures);
+
+    final chunks = total < workerCount ? total : workerCount;
+    final baseSize = total ~/ chunks;
+    final remainder = total % chunks;
+    final futures = <Future<JobResult>>[];
+    final starts = <int>[];
+    var offset = 0;
+
+    for (var c = 0; c < chunks; c++) {
+      final size = baseSize + (c < remainder ? 1 : 0);
+      final end = offset + size;
+      starts.add(offset);
+      final jobId = _nextJobId++;
+      final completer = Completer<JobResult>();
+      _pendingJobs[jobId] = completer;
+
+      final workerPort = _workerPorts[_currentWorker];
+      _currentWorker = (_currentWorker + 1) % workerCount;
+      workerPort.send(
+        _BatchWorkerMessage(
+          jobId,
+          job,
+          inputs.sublist(offset, end),
+          replyPort.sendPort,
+        ),
+      );
+      futures.add(completer.future);
+      offset = end;
+    }
+
+    final chunkResults = await Future.wait(futures);
+    final results = List<Output?>.filled(total, null);
+    for (var c = 0; c < chunkResults.length; c++) {
+      final res = chunkResults[c];
+      if (!res.isSuccess) throw res.error!;
+      final list = res.output as List;
+      final start = starts[c];
+      for (var i = 0; i < list.length; i++) {
+        results[start + i] = list[i] as Output;
+      }
+    }
+    return results.cast<Output>();
   }
 
   /// Shuts down all worker isolates. Jobs still in flight fail with a [StateError] rather than

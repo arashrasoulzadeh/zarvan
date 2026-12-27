@@ -70,13 +70,14 @@ class WorldDeltaExporter {
     final alive = world.entities.all;
     final changedEntities = <Map<String, dynamic>>[];
     final removed = <EntityId>[];
+    final active = world.components.activeRegistrations();
 
     if (isFull) {
       _knownAlive.clear();
       _lastSerialized.clear();
       for (final id in alive) {
         _knownAlive[id] = world.entities.generationOf(id);
-        final serialized = world.components.serializeEntity(id);
+        final serialized = world.components.serializeEntityWith(id, active);
         if (compareValues) {
           _lastSerialized[id] = serialized;
         }
@@ -135,7 +136,7 @@ class WorldDeltaExporter {
       for (final id in ordered) {
         final isNew = !_knownAlive.containsKey(id);
         if (isNew) _knownAlive[id] = world.entities.generationOf(id);
-        final serialized = world.components.serializeEntity(id);
+        final serialized = world.components.serializeEntityWith(id, active);
         if (!isNew && compareValues) {
           final prev = _lastSerialized[id];
           if (prev != null && _jsonEquals(prev, serialized)) {
@@ -152,7 +153,7 @@ class WorldDeltaExporter {
       for (final id in alive) {
         final isNew = !_knownAlive.containsKey(id);
         if (isNew) _knownAlive[id] = world.entities.generationOf(id);
-        final serialized = world.components.serializeEntity(id);
+        final serialized = world.components.serializeEntityWith(id, active);
         final prev = _lastSerialized[id];
         if (!isNew && prev != null && _jsonEquals(prev, serialized)) {
           continue;

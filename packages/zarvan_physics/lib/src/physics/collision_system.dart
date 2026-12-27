@@ -71,11 +71,16 @@ class CollisionSystem implements System {
     if (count < 2) return;
 
     final resolvedCellSize = _resolveCellSize(colliders);
+    final hashCellSize = _selectHashCellSize(resolvedCellSize);
     if (_hash == null ||
-        _hashCellSize != resolvedCellSize ||
+        _hashCellSize != hashCellSize ||
         _hashWorldWidth != world.width) {
-      _hash = SpatialHash(cellSize: resolvedCellSize, worldWidth: world.width);
-      _hashCellSize = resolvedCellSize;
+      _hash = SpatialHash(
+        cellSize: hashCellSize,
+        worldWidth: world.width,
+        expectedCapacity: count,
+      );
+      _hashCellSize = hashCellSize;
       _hashWorldWidth = world.width;
     } else {
       _hash!.clear();
@@ -125,8 +130,9 @@ class CollisionSystem implements System {
       EntityId b,
       Position posA,
       Collider colA,
-      Velocity? velA,
-    ) {
+      Velocity? velA, {
+      required bool hasVelA,
+    }) {
       final posB = positions.get(b);
       final colB = colliders.get(b);
       if (posB == null || colB == null) return;
@@ -142,14 +148,17 @@ class CollisionSystem implements System {
       final distSq = dx * dx + dy * dy;
       if (distSq >= minDist * minDist || distSq < 0.0001) return;
 
-      if (velA != null && colA.pushable && colB.pushable) {
-        final velB = velocities.get(b);
-        if (velB != null) {
-          final tmpX = velA.x, tmpY = velA.y;
-          velA.x = velB.x;
-          velA.y = velB.y;
-          velB.x = tmpX;
-          velB.y = tmpY;
+      if (colA.pushable && colB.pushable) {
+        final resolvedVelA = hasVelA ? velA : velocities.get(a);
+        if (resolvedVelA != null) {
+          final velB = velocities.get(b);
+          if (velB != null) {
+            final tmpX = resolvedVelA.x, tmpY = resolvedVelA.y;
+            resolvedVelA.x = velB.x;
+            resolvedVelA.y = velB.y;
+            velB.x = tmpX;
+            velB.y = tmpY;
+          }
         }
       }
 
@@ -162,7 +171,7 @@ class CollisionSystem implements System {
       final posA = positions.get(a);
       final colA = colliders.get(a);
       if (posA == null || colA == null) return;
-      resolveResolvedPair(a, b, posA, colA, velocities.get(a));
+      resolveResolvedPair(a, b, posA, colA, null, hasVelA: false);
     }
 
     hash.forEachNearbyPair(resolvePair);
@@ -177,15 +186,43 @@ class CollisionSystem implements System {
         final posA = positions.get(large);
         final colA = colliders.get(large);
         if (posA == null || colA == null) continue;
-        final velA = velocities.get(large);
+        final velA = colA.pushable ? velocities.get(large) : null;
         for (var j = 0; j < smallCount; j++) {
-          resolveResolvedPair(large, _smallEntities[j], posA, colA, velA);
+          resolveResolvedPair(
+            large,
+            _smallEntities[j],
+            posA,
+            colA,
+            velA,
+            hasVelA: colA.pushable,
+          );
         }
         for (var j = i + 1; j < largeCount; j++) {
-          resolveResolvedPair(large, _largeEntities[j], posA, colA, velA);
+          resolveResolvedPair(
+            large,
+            _largeEntities[j],
+            posA,
+            colA,
+            velA,
+            hasVelA: colA.pushable,
+          );
         }
       }
     }
+  }
+
+  /// Reuses the existing `_hash` cell width when auto-sized [resolved] stays
+  /// within a tight band (prevents full table rebuilds from minor `avgRadius`
+  /// drift in mixed-radius scenes without inflating cell area like power-of-2
+  /// rounding does).
+  double _selectHashCellSize(double resolved) {
+    final fixed = cellSize;
+    if (fixed != null) return fixed;
+    final current = _hashCellSize;
+    if (current != null && resolved <= current && resolved >= current * 0.85) {
+      return current;
+    }
+    return resolved;
   }
 
   bool _hasLargeHint = false;

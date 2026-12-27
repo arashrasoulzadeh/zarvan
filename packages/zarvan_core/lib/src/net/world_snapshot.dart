@@ -25,30 +25,42 @@ class WorldSnapshot {
   }) : entities = Map.unmodifiable(entities);
 
   factory WorldSnapshot.capture(World world) {
+    final active = world.components.activeRegistrations();
     return WorldSnapshot(world.tick, {
       for (final id in world.entities.all)
-        id: _copy(world.components.serializeEntity(id)),
+        id: _copy(world.components.serializeEntityWith(id, active)),
     }, randomState: world.random.state);
   }
 
   /// Rebuilds [world] to match this snapshot exactly: entities not in it are
   /// destroyed, missing ones are created *with their original ids*, and any
-  /// entity whose components differ is recreated from the snapshot. Entities
+  /// entity whose components differ is updated from the snapshot. Entities
   /// already identical are left alone, so a rollback of a mostly-unchanged
   /// world touches only what moved.
   void restoreInto(World world) {
     for (final id in world.entities.all.toList()) {
       if (!entities.containsKey(id)) world.destroy(id);
     }
+    final active = world.components.activeRegistrations();
     for (final entry in entities.entries) {
       final id = entry.key;
-      if (world.entities.isAlive(id) &&
-          _same(world.components.serializeEntity(id), entry.value)) {
+      final target = entry.value;
+      if (world.entities.isAlive(id)) {
+        final current = world.components.serializeEntityWith(id, active);
+        if (_same(current, target)) continue;
+        // Patch in place instead of destroy + ensureAlive (avoids O(free) scan
+        // and keeps live insertion order intact).
+        for (var i = 0; i < active.length; i++) {
+          final reg = active[i];
+          if (!target.containsKey(reg.name) && current.containsKey(reg.name)) {
+            reg.store.remove(id);
+          }
+        }
+        world.components.applyToEntity(id, _copy(target));
         continue;
       }
-      if (world.entities.isAlive(id)) world.destroy(id);
       world.entities.ensureAlive(id);
-      world.components.applyToEntity(id, _copy(entry.value));
+      world.components.applyToEntity(id, _copy(target));
     }
     world.setTick(tick);
     final random = randomState;

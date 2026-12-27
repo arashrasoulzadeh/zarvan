@@ -17,6 +17,27 @@ description: "اندازه‌گیری‌های اجرای زروان و مقای
 <div class="zv-metric-card"><strong>۳.۴۲× سریع‌تر</strong><span>CPU دسکتاپ AOT · خط پایهٔ P0 تا اجرای تازه · ۱۰۶ مورد مشترک</span></div>
 </div>
 
+## پروفایل دستگاه اندروید · ۲۷ دسامبر ۲۰۲۶ { #android-profile-2026-12-27 }
+
+اجرای تازهٔ Flutter Profile AOT روی گوشی واقعی **Samsung SM S731B** (تراشه Exynos 2400e، اندروید ۱۷ / API 37، Impeller Vulkan) همه **۲۳ مورد مشترک** را با [خط پایهٔ P0 اندروید](../data/p0_baseline_android_sm_s731b.json) مقایسه کرد. هر ۱۰ صحنهٔ رندرینگ **۰/۹۰ فریم jank (بالای ۱۶٫۶۷ میلی‌ثانیه)** ثبت کردند و در P95 از بودجه **۱۴۴ FPS** (`6.94 ms`) عبور کردند.
+
+- **مجموع CPU (۱۳ مورد مشترک):** **201.002 ms ← 27.412 ms** (**−86.4% · 7.33× سریع‌تر**)
+- **مجموع GPU raster (۱۰ صحنهٔ مشترک):** **21.080 ms ← 20.535 ms** (**−2.6%**)
+
+| مورد | میانه P0 | میانه ۲۷ دسامبر | P95 ۲۷ دسامبر | ضریب سرعت |
+|---|---:|---:|---:|---:|
+| `Collision mixed-radius (n=2000)` | 44.456 ms | 1.427 ms | 1.950 ms | 31.15× |
+| `PathfindingJob inline (128×128)` | 29.020 ms | 1.354 ms | 3.522 ms | 21.43× |
+| `Entity spawn+destroy (core, n=10k)` | 30.239 ms | 2.794 ms | 8.699 ms | 10.82× |
+| `WorldSnapshot.restoreInto (n=5k)` | 27.459 ms | 3.055 ms | 4.861 ms | 8.99× |
+| `PathfindingJob seq (batch=32)` | 18.727 ms | 2.213 ms | 2.221 ms | 8.46× |
+| `PathfindingJob par4 (batch=32)` | 7.888 ms | 1.980 ms | 3.881 ms | 3.98× |
+| `WorldSnapshot.capture (n=5k)` | 18.629 ms | 9.115 ms | 16.159 ms | 2.04× |
+| `Lighting shadows (48 rays)` GPU | 4.456 ms | 4.079 ms | 5.843 ms | 1.09× |
+| `UI overlays (50 HudBar + 50 Text)` GPU | 2.880 ms | 2.604 ms | 3.695 ms | 1.11× |
+
+[دادهٔ خام](../data/android_sm_s731b_2026-12-27.json) را ببینید. میانه‌های GPU در اجرای تکی روی دستگاه به دما و فرکانس وابسته‌اند.
+
 ## تشخیص مشاهده و تخصیص حافظه { #observation-diagnostics }
 
 در آزمون AOT روی macOS arm64 با ۱۰۰ هزار موجودیت، انتخاب مستقیم ۱۰ شناسه

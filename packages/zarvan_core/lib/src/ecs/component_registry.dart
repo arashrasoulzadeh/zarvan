@@ -258,6 +258,8 @@ class ComponentRegistry {
 
   /// The schema registered under [name], or null if that component has
   /// none (or isn't registered at all).
+  ComponentRegistration? registrationByName(String name) => _byName[name];
+
   ComponentSchema? schemaFor(String name) => _byName[name]?.schema;
 
   /// Whether a component is registered under [name].

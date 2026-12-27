@@ -588,9 +588,13 @@ List<Operation> worldOperations() => [
       final world = _world(ctx, a);
       final name = a['component']! as String;
       final where = (a['where'] as Map?) ?? const {};
+      final reg = world.components.registrationByName(name);
+      if (reg == null || reg.store.length == 0) {
+        return OpOutcome.data(const <Map<String, Object?>>[]);
+      }
       final out = <Map<String, Object?>>[];
       for (final id in world.entities.all) {
-        final c = world.components.serializeEntity(id)[name];
+        final c = reg.serialize(id);
         if (c == null) continue;
         final ok = where.entries.every((e) => (c as Map)[e.key] == e.value);
         if (ok) out.add({'id': id, 'component': c});

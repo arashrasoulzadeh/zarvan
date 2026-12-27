@@ -94,7 +94,7 @@ class DisintegrationSystem implements System {
   /// a game can hold a pause or a popup back until this is false.
   bool get isBusy => _jobs.isNotEmpty;
 
-  final _opaque = <ui.Image, Map<String, List<_Grain>>>{};
+  final _opaque = Expando<Map<String, List<_Grain>>>('disintegration_opaque');
 
   /// The opaque pixels of [region] in [atlas] (u, v in 0..1 and colour), cached
   /// and thinned to a few hundred so each frame of a death clip is cheap to

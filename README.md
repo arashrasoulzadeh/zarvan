@@ -82,6 +82,17 @@ Across **106 shared ECS, physics, and concurrency CPU cases**, the sum of each c
 
 Raw data: [138-case JSON](docs/data/zarvan_runtime_2026-12-19.json), [CSV](docs/data/zarvan_runtime_2026-12-19.csv), and [P0 baseline JSON](docs/data/p0_baseline_aot.json). The fresh JSON records per-suite timestamps, SDKs, compilation modes, sample counts, and p95/p99 values.
 
+### On-device Android profile (27 Dec 2026 · Samsung SM S731B · Impeller Vulkan)
+
+A fresh Flutter Profile AOT capture on a physical **Samsung SM S731B** (Exynos 2400e, Android 17 / API 37, Impeller Vulkan) measured **23 cases** (13 CPU + 10 real `FrameTiming` GPU raster scenes). Compared against the checked-in P0 baseline on the same device:
+
+- **CPU (13 shared cases):** **201.002 ms → 27.412 ms** (**86.4% lower · 7.33× faster**)
+- **GPU raster (10 shared scenes):** **21.080 ms → 20.535 ms** (**2.6% lower**), **0/90 jank frames (>16.67 ms)** across all 10 scenes, and **10/10 scenes pass 144 FPS at P95** (including `shadows_48rays` at P95 **5.843 ms**).
+
+Highlights (P0 → 27 Dec 2026): `Collision mixed-radius (n=2000)` **44.456 → 1.427 ms (31.15×)**, `PathfindingJob inline (128×128)` **29.020 → 1.354 ms (21.43×)**, `Entity spawn+destroy (core, n=10k)` **30.239 → 2.794 ms (10.82×)**, `WorldSnapshot.restoreInto (n=5k)` **27.459 → 3.055 ms (8.99×)**, `PathfindingJob par4 (batch=32)` **7.888 → 1.980 ms (3.98×)**, and `WorldSnapshot.capture (n=5k)` **18.629 → 9.115 ms (2.04×)**.
+
+Raw data: [Android SM S731B 2026-12-27 JSON](docs/data/android_sm_s731b_2026-12-27.json) · [P0 Android baseline JSON](docs/data/p0_baseline_android_sm_s731b.json).
+
 ### Observation and allocation diagnostics
 
 The new opt-in observation benchmark covers full, delta, adaptive and spatial

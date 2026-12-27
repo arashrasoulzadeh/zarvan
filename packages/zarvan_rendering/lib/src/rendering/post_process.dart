@@ -199,11 +199,15 @@ class _OverlayPainter extends CustomPainter {
               ).createShader(Rect.fromCircle(center: rect.center, radius: r)),
           );
         case Scanlines():
-          final p = Paint()
-            ..color = Color.fromRGBO(0, 0, 0, e.opacity.clamp(0, 1));
+          if (e.spacing <= 0 || e.opacity <= 0) break;
+          final path = Path();
           for (var y = 0.0; y < size.height; y += e.spacing) {
-            canvas.drawRect(Rect.fromLTWH(0, y, size.width, 1), p);
+            path.addRect(Rect.fromLTWH(0, y, size.width, 1));
           }
+          canvas.drawPath(
+            path,
+            Paint()..color = Color.fromRGBO(0, 0, 0, e.opacity.clamp(0, 1)),
+          );
         case ColorGrade():
           break;
       }

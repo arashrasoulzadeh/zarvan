@@ -225,14 +225,28 @@ RaycastHit? raycastEntities(
       }
     }
 
+    var firstStep = true;
+    var lastStepX = 0;
+    var lastStepY = 0;
     while (true) {
       if (margin == 0) {
         testCell(col, row);
-      } else {
+      } else if (firstStep) {
+        firstStep = false;
         for (var oy = -margin; oy <= margin; oy++) {
           for (var ox = -margin; ox <= margin; ox++) {
             testCell(col + ox, row + oy);
           }
+        }
+      } else if (lastStepX != 0) {
+        final edgeX = col + margin * lastStepX;
+        for (var oy = -margin; oy <= margin; oy++) {
+          testCell(edgeX, row + oy);
+        }
+      } else if (lastStepY != 0) {
+        final edgeY = row + margin * lastStepY;
+        for (var ox = -margin; ox <= margin; ox++) {
+          testCell(col + ox, edgeY);
         }
       }
       if (col == endCol && row == endRow) break;
@@ -243,9 +257,13 @@ RaycastHit? raycastEntities(
       if (tMaxX < tMaxY) {
         col += stepX;
         tMaxX += tDeltaX;
+        lastStepX = stepX;
+        lastStepY = 0;
       } else {
         row += stepY;
         tMaxY += tDeltaY;
+        lastStepX = 0;
+        lastStepY = stepY;
       }
     }
   } else {

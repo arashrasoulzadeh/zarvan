@@ -151,5 +151,29 @@ void main() {
         expect(scaled.y, 0);
       });
     });
+
+    group('separation', () {
+      test('pushes away from nearby neighbors at maxSpeed', () {
+        final v = separation(
+          Position(0, 0),
+          [Position(10, 0)],
+          radius: 50,
+          maxSpeed: 80,
+        );
+        expect(v.x, closeTo(-80, 1e-6));
+        expect(v.y, closeTo(0, 1e-6));
+      });
+
+      test('returns zero when all neighbors are outside radius', () {
+        final v = separation(
+          Position(0, 0),
+          [Position(100, 0), Position(0, 100)],
+          radius: 30,
+          maxSpeed: 80,
+        );
+        expect(v.x, 0);
+        expect(v.y, 0);
+      });
+    });
   });
 }

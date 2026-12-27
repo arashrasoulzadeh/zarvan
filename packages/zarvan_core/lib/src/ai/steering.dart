@@ -59,6 +59,42 @@ Velocity wander(
   return Velocity(vx, vy);
 }
 
+/// Computes a deterministic separation steering velocity pushing [from] away
+/// from all [neighbors] closer than [radius], weighted inversely by distance
+/// and clamped to [maxSpeed]. Returns zero velocity when no neighbor is inside
+/// [radius].
+Velocity separation(
+  Position from,
+  Iterable<Position> neighbors, {
+  required double radius,
+  required double maxSpeed,
+}) {
+  if (radius <= 0 || maxSpeed <= 0) return Velocity(0, 0);
+  final rSq = radius * radius;
+  var steerX = 0.0;
+  var steerY = 0.0;
+  var count = 0;
+
+  for (final other in neighbors) {
+    final dx = from.x - other.x;
+    final dy = from.y - other.y;
+    final dSq = dx * dx + dy * dy;
+    if (dSq < 1e-12 || dSq >= rSq) continue;
+    final dist = math.sqrt(dSq);
+    final weight = (radius - dist) / radius;
+    steerX += (dx / dist) * weight;
+    steerY += (dy / dist) * weight;
+    count++;
+  }
+
+  if (count == 0) return Velocity(0, 0);
+  steerX /= count;
+  steerY /= count;
+  final mag = math.sqrt(steerX * steerX + steerY * steerY);
+  if (mag < 1e-9) return Velocity(0, 0);
+  return Velocity((steerX / mag) * maxSpeed, (steerY / mag) * maxSpeed);
+}
+
 /// Extension on [Velocity] for convenience.
 extension VelocitySteering on Velocity {
   /// Angle of this velocity in radians.

@@ -14,146 +14,11 @@ to find the relevant source, tests and docs. Keep the 100% agent-reference
 and executable-line coverage rules in [AGENTS.md](AGENTS.md) and
 [CONTRIBUTING.md](CONTRIBUTING.md).
 
-## Engine performance and rendering
+## 2D engine roadmap (by priority)
 
-- [ ] Evaluate the direct `ImageFilter.shader` route on **iOS Impeller**
-  (Android Impeller Vulkan was measured on Samsung SM-S731B on 27 Dec 2026:
-  direct `ImageFilter.shader` was 1.4×–2.4× slower than the 1.6 MP capped
-  snapshot route, so the snapshot path is kept; see
-  [post-processing limitations](docs/concepts/post-processing.md#limits-and-what-is-next)).
-- [ ] Verify remaining real-device GPU/shadow/post-FX behavior, fallback
-  correctness and rendering performance on **iOS** and desktop targets
-  (Android SM-S731B 130-case profile and post-FX comparison are recorded in
-  [benchmarks](docs/benchmarks.md) and
-  [post-processing](docs/concepts/post-processing.md)); capture comparable
-  Windows/Linux desktop baselines where missing.
-- [ ] Evaluate additional post-FX: depth of field, motion blur, and localized
-  shockwave/heat-haze distortion (distinct from the shipped CRT curvature).
-  Define visual, accessibility and performance requirements before implementing;
-  verify supported backends and compatibility fallbacks. See
-  [post-processing limitations](docs/concepts/post-processing.md).
-- [ ] Add optional Y-sort depth ordering for top-down and isometric scenes in
-  [`engine_view.dart`](packages/zarvan_rendering/lib/src/rendering/engine_view.dart)
-  alongside integer `zIndex` sorting (`sprite.dart`).
-- [ ] Add camera rotation support to
-  [`camera.dart`](packages/zarvan_rendering/lib/src/rendering/camera.dart) and
-  [`camera_rig.dart`](packages/zarvan_rendering/lib/src/rendering/camera_rig.dart)
-  (currently `x`, `y`, and `zoom` only), including viewport and culling transforms.
-- [ ] Add render-to-texture / sub-viewport targets, grouped compositing layers
-  (opacity/shader applied once over a subtree of entities), and per-entity or
-  polygon/alpha-texture masking beyond the global scene `ClipShape` in
-  [`clip_shape.dart`](packages/zarvan_rendering/lib/src/rendering/clip_shape.dart)
-  and [`engine_view.dart`](packages/zarvan_rendering/lib/src/rendering/engine_view.dart).
-- [ ] Add a per-entity/per-sprite custom shader/material pipeline beyond
-  `tintArgb` and `normalAtlasId` (current `ShaderEffect` renders into a separate
-  rect via [`shader_effect.dart`](packages/zarvan_rendering/lib/src/rendering/shader_effect.dart)).
-- [ ] Expand 2D lighting beyond point/cone tilemap lights in
-  [`light2d.dart`](packages/zarvan_rendering/lib/src/rendering/light2d.dart),
-  [`gpu_light_shader.dart`](packages/zarvan_rendering/lib/src/rendering/gpu_light_shader.dart),
-  [`ambient_lighting_shader.dart`](packages/zarvan_rendering/lib/src/rendering/ambient_lighting_shader.dart),
-  and `packages/zarvan_rendering/shaders/light_shadow.frag`: directional lights,
-  specular maps/lighting, arbitrary polygon occluders, true soft-shadow penumbra
-  (beyond `MaskFilter.blur`), and raising or tiling past the 32-segment GPU
-  shadow and 32-light single-pass caps.
-- [ ] Expand particle rendering beyond CPU entities using the single 8×8 circle
-  [`particle_dot_texture.dart`](packages/zarvan_rendering/lib/src/rendering/particle_dot_texture.dart):
-  custom sprite/atlas textures, lifetime color ramps, trails, sub-emitters, and
-  optional GPU particle simulation
-  ([`particle.dart`](packages/zarvan_rendering/lib/src/rendering/particle.dart),
-  [`particle_emitter.dart`](packages/zarvan_rendering/lib/src/rendering/particle_emitter.dart),
-  [`particle_system.dart`](packages/zarvan_rendering/lib/src/rendering/particle_system.dart)).
-- [ ] Expand 2D vector/geometry primitives in
-  [`shape.dart`](packages/zarvan_rendering/lib/src/rendering/shape.dart) and
-  [`shape_painter.dart`](packages/zarvan_rendering/lib/src/rendering/shape_painter.dart):
-  arbitrary filled/stroked polygons, textured/UV polygons, cubic Bézier / general
-  path curves, and standalone textured lines beyond the current 5 `ShapeKind`
-  primitives (`circle`, `roundedRect`, `ring`, `diamond`, quadratic `ribbon`).
-- [ ] Add property/transform keyframe animation tracks with easing curves,
-  animation blending/blend spaces, and skeletal/bone/IK animation (plus optional
-  external skeletal format import) beyond frame-by-frame sprite clips and
-  frozen-frame crossfade in
-  [`animation.dart`](packages/zarvan_rendering/lib/src/rendering/animation.dart),
-  [`animation_system.dart`](packages/zarvan_rendering/lib/src/rendering/animation_system.dart),
-  and [`animation_transition.dart`](packages/zarvan_rendering/lib/src/rendering/animation_transition.dart).
-- [ ] Add isometric and hexagonal tilemap rendering alongside orthogonal chunks
-  in [`static_tile_map_cache.dart`](packages/zarvan_rendering/lib/src/rendering/static_tile_map_cache.dart)
-  and [`engine_view.dart`](packages/zarvan_rendering/lib/src/rendering/engine_view.dart).
+Standalone priority tiers separated from the existing backlog sections below.
 
-## 2D physics, tilemaps, navigation, and AI
-
-- [ ] Add additional collision shapes beyond circle-circle in
-  [`collider.dart`](packages/zarvan_core/lib/src/world/collider.dart) and
-  [`collision_system.dart`](packages/zarvan_physics/lib/src/physics/collision_system.dart)
-  (and beyond AABB/top-surface ramp helpers in
-  `packages/zarvan_gameplay/lib/src/platformer/physics/`): capsules, rotated
-  rectangles (OBB), convex/concave polygons, segments/chains, compound shapes,
-  and entity-vs-entity AABB collision.
-- [ ] Expand [`rigid_body_2d.dart`](packages/zarvan_physics/lib/src/physics/rigid_body_2d.dart)
-  beyond standalone circular bodies with horizontal bounds only: ECS world
-  integration (so `WorldSnapshot`/`RollbackSession` cover it), non-circular
-  shapes, floor/ceiling and `TileMap` collision, explicit kinematic bodies,
-  collision layers/masks, per-body friction/material properties, persistent
-  contact manifolds with warm-starting, sleeping/islands, and continuous
-  collision detection (CCD).
-- [ ] Expand [`joint.dart`](packages/zarvan_physics/lib/src/physics/joint.dart)
-  beyond `spring`, `rope`, and `rod`: hinge/revolute, prismatic/slider, weld,
-  wheel, gear, and pulley joints with angular limits and motors.
-- [ ] Add tearing/breaking, world/collider collision, and an ECS wrapper system
-  for [`verlet_rope.dart`](packages/zarvan_physics/lib/src/physics/verlet_rope.dart),
-  plus optional ECS force-field components for general `Position`/`Velocity`
-  entities.
-- [ ] Extend spatial queries in
-  [`raycast.dart`](packages/zarvan_physics/lib/src/physics/raycast.dart) and
-  [`world_spatial.dart`](packages/zarvan_physics/lib/src/physics/world_spatial.dart):
-  hit normals, multi-hit / raycast-all, shape casts (circle/box/capsule sweep),
-  raycasts against `PlatformBody` and `RigidBody2D`, and AABB/polygon overlap
-  queries.
-- [ ] Wire `CollisionBroadphaseJob` / `PackedBroadphaseJob` / `PathfindingJob`
-  ([`collision_job.dart`](packages/zarvan_physics/lib/src/physics/collision_job.dart))
-  as opt-in execution paths in `CollisionSystem` where beneficial.
-- [ ] Expand [`tile_map.dart`](packages/zarvan_core/lib/src/world/tile_map.dart)
-  and [`autotile.dart`](packages/zarvan_core/lib/src/world/autotile.dart):
-  isometric/hexagonal/half-offset coordinate layouts, 8-bit / 47-tile blob and
-  Wang/corner/edge autotiling (beyond the current 4-bit orthogonal mask),
-  alternative tiles with flip/rotate flags, per-tile light-occlusion overrides
-  separate from `solidTileIds`, scene-collection tiles, and per-tile animation
-  FPS.
-- [ ] Add continuous/noise and sampling generators to
-  [`procedural_generation.dart`](packages/zarvan_physics/lib/src/physics/procedural_generation.dart)
-  (beyond BSP, Cellular Automata, and WFC): Perlin/Simplex/OpenSimplex noise,
-  Poisson-disc sampling, Voronoi, drunkard's walk, and maze generation.
-- [ ] Add polygon navigation meshes (beyond grid A* in
-  [`pathfinding.dart`](packages/zarvan_physics/lib/src/physics/pathfinding.dart),
-  [`grid_navigation.dart`](packages/zarvan_core/lib/src/turn/grid_navigation.dart),
-  and [`flow_field.dart`](packages/zarvan_core/lib/src/turn/flow_field.dart)),
-  velocity-obstacle multi-agent avoidance (RVO/ORCA), off-mesh navigation links,
-  dynamic navigation obstacles, and a built-in vision cone / FOV perception
-  component.
-
-## Audio, input, and media
-
-- [ ] Replace the hardcoded 3-bus audio enum (`effects`, `ui`, `voice` in
-  [`audio_manager.dart`](packages/zarvan_flutter/lib/src/audio/audio_manager.dart))
-  with configurable nested audio buses and real DSP effects (EQ, compressor,
-  pitch shift, low-pass filter, limiter, delay, reverb playback).
-- [ ] Add interactive/beat-synced music support (BPM clock, beat callbacks,
-  stem/layer mixing, quantized transitions) in
-  [`audio_manager.dart`](packages/zarvan_flutter/lib/src/audio/audio_manager.dart)
-  and [`game_audio.dart`](packages/zarvan_flutter/lib/src/audio/game_audio.dart).
-- [ ] Extend [`input.dart`](packages/zarvan_flutter/lib/src/input/input.dart)
-  and [`input_facade.dart`](packages/zarvan_flutter/lib/src/input/input_facade.dart)
-  to unify mouse button/wheel bindings with keyboard and gamepad actions, and
-  add a general-purpose action input buffer (currently buffering/coyote time is
-  platformer-specific).
-- [ ] Bundle a compact binary wire transport option (and browser WebSocket
-  `NetEndpoint` helper) alongside the existing JSON transports in
-  `packages/zarvan_core/lib/src/net/` (`udp_transport.dart`, `state_sync.dart`,
-  `rollback_session.dart`).
-- [ ] Implement real platform video playback and texture rendering in
-  [`video_scene.dart`](packages/zarvan_flutter/lib/src/logic/video_scene.dart)
-  (currently a placeholder `Future.delayed(100ms)` with a hardcoded 30s duration).
-
-## Engine bugs, stubs, and unwired paths
+### P0 — Bugs, stubs, and determinism fixes
 
 - [ ] Fix normal-mapping shader mismatch and dead warmup shader:
   `packages/zarvan_rendering/shaders/normal_mapping.frag` is warmed up in
@@ -193,6 +58,166 @@ and executable-line coverage rules in [AGENTS.md](AGENTS.md) and
 - [ ] Wire or remove the unused `movingPlatforms` parameter in
   [`platformer_pathfinding.dart`](packages/zarvan_gameplay/lib/src/platformer/physics/platformer_pathfinding.dart)
   `PlatformerPathfinder.findPath`.
+
+### P1 — High-impact 2D core capabilities
+
+- [ ] Add additional collision shapes beyond circle-circle in
+  [`collider.dart`](packages/zarvan_core/lib/src/world/collider.dart) and
+  [`collision_system.dart`](packages/zarvan_physics/lib/src/physics/collision_system.dart)
+  (and beyond AABB/top-surface ramp helpers in
+  `packages/zarvan_gameplay/lib/src/platformer/physics/`): capsules, rotated
+  rectangles (OBB), convex/concave polygons, segments/chains, compound shapes,
+  and entity-vs-entity AABB collision.
+- [ ] Expand [`rigid_body_2d.dart`](packages/zarvan_physics/lib/src/physics/rigid_body_2d.dart)
+  beyond standalone circular bodies with horizontal bounds only: ECS world
+  integration (so `WorldSnapshot`/`RollbackSession` cover it), non-circular
+  shapes, floor/ceiling and `TileMap` collision, explicit kinematic bodies,
+  collision layers/masks, per-body friction/material properties, persistent
+  contact manifolds with warm-starting, sleeping/islands, and continuous
+  collision detection (CCD).
+- [ ] Extend spatial queries in
+  [`raycast.dart`](packages/zarvan_physics/lib/src/physics/raycast.dart) and
+  [`world_spatial.dart`](packages/zarvan_physics/lib/src/physics/world_spatial.dart):
+  hit normals, multi-hit / raycast-all, shape casts (circle/box/capsule sweep),
+  raycasts against `PlatformBody` and `RigidBody2D`, and AABB/polygon overlap
+  queries.
+- [ ] Add optional Y-sort depth ordering for top-down and isometric scenes in
+  [`engine_view.dart`](packages/zarvan_rendering/lib/src/rendering/engine_view.dart)
+  alongside integer `zIndex` sorting (`sprite.dart`), and add camera rotation
+  support to
+  [`camera.dart`](packages/zarvan_rendering/lib/src/rendering/camera.dart) and
+  [`camera_rig.dart`](packages/zarvan_rendering/lib/src/rendering/camera_rig.dart)
+  (currently `x`, `y`, and `zoom` only), including viewport and culling transforms.
+- [ ] Add render-to-texture / sub-viewport targets, grouped compositing layers
+  (opacity/shader applied once over a subtree of entities), and per-entity or
+  polygon/alpha-texture masking beyond the global scene `ClipShape` in
+  [`clip_shape.dart`](packages/zarvan_rendering/lib/src/rendering/clip_shape.dart)
+  and [`engine_view.dart`](packages/zarvan_rendering/lib/src/rendering/engine_view.dart).
+- [ ] Replace the hardcoded 3-bus audio enum (`effects`, `ui`, `voice` in
+  [`audio_manager.dart`](packages/zarvan_flutter/lib/src/audio/audio_manager.dart))
+  with configurable nested audio buses and real DSP effects (EQ, compressor,
+  pitch shift, low-pass filter, limiter, delay, reverb playback), and extend
+  [`input.dart`](packages/zarvan_flutter/lib/src/input/input.dart) and
+  [`input_facade.dart`](packages/zarvan_flutter/lib/src/input/input_facade.dart)
+  to unify mouse button/wheel bindings with keyboard and gamepad actions plus a
+  general-purpose action input buffer.
+
+### P2 — Lighting, rendering, tilemaps, navigation, and joints
+
+- [ ] Expand 2D lighting beyond point/cone tilemap lights in
+  [`light2d.dart`](packages/zarvan_rendering/lib/src/rendering/light2d.dart),
+  [`gpu_light_shader.dart`](packages/zarvan_rendering/lib/src/rendering/gpu_light_shader.dart),
+  [`ambient_lighting_shader.dart`](packages/zarvan_rendering/lib/src/rendering/ambient_lighting_shader.dart),
+  and `packages/zarvan_rendering/shaders/light_shadow.frag`: directional lights,
+  specular maps/lighting, arbitrary polygon occluders, true soft-shadow penumbra
+  (beyond `MaskFilter.blur`), and raising or tiling past the 32-segment GPU
+  shadow and 32-light single-pass caps.
+- [ ] Add a per-entity/per-sprite custom shader/material pipeline beyond
+  `tintArgb` and `normalAtlasId` (current `ShaderEffect` renders into a separate
+  rect via [`shader_effect.dart`](packages/zarvan_rendering/lib/src/rendering/shader_effect.dart)).
+- [ ] Expand particle rendering beyond CPU entities using the single 8×8 circle
+  [`particle_dot_texture.dart`](packages/zarvan_rendering/lib/src/rendering/particle_dot_texture.dart):
+  custom sprite/atlas textures, lifetime color ramps, trails, sub-emitters, and
+  optional GPU particle simulation
+  ([`particle.dart`](packages/zarvan_rendering/lib/src/rendering/particle.dart),
+  [`particle_emitter.dart`](packages/zarvan_rendering/lib/src/rendering/particle_emitter.dart),
+  [`particle_system.dart`](packages/zarvan_rendering/lib/src/rendering/particle_system.dart)).
+- [ ] Expand 2D vector/geometry primitives in
+  [`shape.dart`](packages/zarvan_rendering/lib/src/rendering/shape.dart) and
+  [`shape_painter.dart`](packages/zarvan_rendering/lib/src/rendering/shape_painter.dart):
+  arbitrary filled/stroked polygons, textured/UV polygons, cubic Bézier / general
+  path curves, and standalone textured lines beyond the current 5 `ShapeKind`
+  primitives (`circle`, `roundedRect`, `ring`, `diamond`, quadratic `ribbon`).
+- [ ] Expand [`joint.dart`](packages/zarvan_physics/lib/src/physics/joint.dart)
+  beyond `spring`, `rope`, and `rod`: hinge/revolute, prismatic/slider, weld,
+  wheel, gear, and pulley joints with angular limits and motors; add
+  tearing/breaking, world/collider collision, and an ECS wrapper system for
+  [`verlet_rope.dart`](packages/zarvan_physics/lib/src/physics/verlet_rope.dart),
+  plus optional ECS force-field components for general `Position`/`Velocity`
+  entities.
+- [ ] Expand [`tile_map.dart`](packages/zarvan_core/lib/src/world/tile_map.dart)
+  and [`autotile.dart`](packages/zarvan_core/lib/src/world/autotile.dart)
+  alongside [`static_tile_map_cache.dart`](packages/zarvan_rendering/lib/src/rendering/static_tile_map_cache.dart)
+  and [`engine_view.dart`](packages/zarvan_rendering/lib/src/rendering/engine_view.dart):
+  isometric/hexagonal/half-offset coordinate layouts and rendering, 8-bit /
+  47-tile blob and Wang/corner/edge autotiling (beyond the current 4-bit
+  orthogonal mask), alternative tiles with flip/rotate flags, per-tile
+  light-occlusion overrides separate from `solidTileIds`, scene-collection
+  tiles, and per-tile animation FPS.
+- [ ] Add polygon navigation meshes (beyond grid A* in
+  [`pathfinding.dart`](packages/zarvan_physics/lib/src/physics/pathfinding.dart),
+  [`grid_navigation.dart`](packages/zarvan_core/lib/src/turn/grid_navigation.dart),
+  and [`flow_field.dart`](packages/zarvan_core/lib/src/turn/flow_field.dart)),
+  velocity-obstacle multi-agent avoidance (RVO/ORCA), off-mesh navigation links,
+  dynamic navigation obstacles, and a built-in vision cone / FOV perception
+  component.
+- [ ] Wire `CollisionBroadphaseJob` / `PackedBroadphaseJob` / `PathfindingJob`
+  ([`collision_job.dart`](packages/zarvan_physics/lib/src/physics/collision_job.dart))
+  as opt-in execution paths in `CollisionSystem` where beneficial.
+
+### P3 — Specialized animation, procedural, media, transport, and Studio editors
+
+- [ ] Add property/transform keyframe animation tracks with easing curves,
+  animation blending/blend spaces, and skeletal/bone/IK animation (plus optional
+  external skeletal format import) beyond frame-by-frame sprite clips and
+  frozen-frame crossfade in
+  [`animation.dart`](packages/zarvan_rendering/lib/src/rendering/animation.dart),
+  [`animation_system.dart`](packages/zarvan_rendering/lib/src/rendering/animation_system.dart),
+  and [`animation_transition.dart`](packages/zarvan_rendering/lib/src/rendering/animation_transition.dart).
+- [ ] Add continuous/noise and sampling generators to
+  [`procedural_generation.dart`](packages/zarvan_physics/lib/src/physics/procedural_generation.dart)
+  (beyond BSP, Cellular Automata, and WFC): Perlin/Simplex/OpenSimplex noise,
+  Poisson-disc sampling, Voronoi, drunkard's walk, and maze generation.
+- [ ] Add interactive/beat-synced music support (BPM clock, beat callbacks,
+  stem/layer mixing, quantized transitions) in
+  [`audio_manager.dart`](packages/zarvan_flutter/lib/src/audio/audio_manager.dart)
+  and [`game_audio.dart`](packages/zarvan_flutter/lib/src/audio/game_audio.dart).
+- [ ] Bundle a compact binary wire transport option (and browser WebSocket
+  `NetEndpoint` helper) alongside the existing JSON transports in
+  `packages/zarvan_core/lib/src/net/` (`udp_transport.dart`, `state_sync.dart`,
+  `rollback_session.dart`).
+- [ ] Implement real platform video playback and texture rendering in
+  [`video_scene.dart`](packages/zarvan_flutter/lib/src/logic/video_scene.dart)
+  (currently a placeholder `Future.delayed(100ms)` with a hardcoded 30s duration).
+- [ ] Add Studio 2D authoring editors: canvas rotation gizmos, rulers, alignment
+  guides, and entity-edge snapping in
+  [`level_canvas.dart`](packages/zarvan_studio/lib/src/level/level_canvas.dart)
+  and [`level_editor.dart`](packages/zarvan_studio/lib/src/level/level_editor.dart);
+  an arbitrary parent/child scene hierarchy tree in
+  [`scene_panel.dart`](packages/zarvan_studio/lib/src/level/scene_panel.dart)
+  (currently fixed category groups); and interactive editors for
+  polygon/collision vertices, trigger-zone drawing, paths/curves, tilemap
+  autotile/terrain bitmask rules (`showAutoTileBitmask` in
+  [`preview_view.dart`](packages/zarvan_studio/lib/src/preview/preview_view.dart)
+  is currently a read-only overlay), visual tile-pattern painting
+  ([`tile_pattern.dart`](packages/zarvan_studio/lib/src/assets/tile_pattern.dart)
+  is text-based), sprite atlas packing GUI
+  ([`atlas_view.dart`](packages/zarvan_studio/lib/src/assets/atlas_view.dart)
+  is viewer/picker only), visual shader graphs
+  ([`graph_editor.dart`](packages/zarvan_studio/lib/src/graph/graph_editor.dart)
+  currently handles dialogue/behavior tree/state machine), visual particle
+  emitters, audio bus mixing, bone/IK rigging, and property/curve keyframe
+  timelines beyond sprite frames in
+  [`clip_editor_screen.dart`](packages/zarvan_studio/lib/src/animation/clip_editor_screen.dart).
+
+## Engine performance and rendering
+
+- [ ] Evaluate the direct `ImageFilter.shader` route on **iOS Impeller**
+  (Android Impeller Vulkan was measured on Samsung SM-S731B on 27 Dec 2026:
+  direct `ImageFilter.shader` was 1.4×–2.4× slower than the 1.6 MP capped
+  snapshot route, so the snapshot path is kept; see
+  [post-processing limitations](docs/concepts/post-processing.md#limits-and-what-is-next)).
+- [ ] Verify remaining real-device GPU/shadow/post-FX behavior, fallback
+  correctness and rendering performance on **iOS** and desktop targets
+  (Android SM-S731B 130-case profile and post-FX comparison are recorded in
+  [benchmarks](docs/benchmarks.md) and
+  [post-processing](docs/concepts/post-processing.md)); capture comparable
+  Windows/Linux desktop baselines where missing.
+- [ ] Evaluate additional post-FX: depth of field, motion blur, and localized
+  shockwave/heat-haze distortion (distinct from the shipped CRT curvature).
+  Define visual, accessibility and performance requirements before implementing;
+  verify supported backends and compatibility fallbacks. See
+  [post-processing limitations](docs/concepts/post-processing.md).
 
 ## Strategy gameplay
 
@@ -251,32 +276,6 @@ and executable-line coverage rules in [AGENTS.md](AGENTS.md) and
   breakpoint sync while running/paused, conditional breakpoints, watch
   expressions, debug console/REPL, and automatic jump/highlight on stopped line.
   See [Studio status](docs/studio/studio.md) and [design](docs/studio/design.md).
-
-### Additional 2D authoring editors
-
-- [ ] Add canvas rotation gizmos, rulers, alignment guides, and entity-edge
-  snapping in
-  [`level_canvas.dart`](packages/zarvan_studio/lib/src/level/level_canvas.dart)
-  and [`level_editor.dart`](packages/zarvan_studio/lib/src/level/level_editor.dart)
-  (currently sprite resize handles and grid snap only; rotation is inspector-only).
-- [ ] Add an arbitrary parent/child scene hierarchy tree in
-  [`scene_panel.dart`](packages/zarvan_studio/lib/src/level/scene_panel.dart)
-  (currently fixed category groups: `Camera`, `Player`, `Terrain`, `Platforms`,
-  `Enemies`, `Objects`).
-- [ ] Add interactive authoring editors for polygon/collision vertices,
-  trigger-zone drawing, paths/curves, tilemap autotile/terrain bitmask rules
-  (`showAutoTileBitmask` in
-  [`preview_view.dart`](packages/zarvan_studio/lib/src/preview/preview_view.dart)
-  is currently a read-only overlay), visual tile-pattern painting
-  ([`tile_pattern.dart`](packages/zarvan_studio/lib/src/assets/tile_pattern.dart)
-  is text-based), sprite atlas packing GUI
-  ([`atlas_view.dart`](packages/zarvan_studio/lib/src/assets/atlas_view.dart)
-  is viewer/picker only), visual shader graphs
-  ([`graph_editor.dart`](packages/zarvan_studio/lib/src/graph/graph_editor.dart)
-  currently handles dialogue/behavior tree/state machine), visual particle
-  emitters, audio bus mixing, bone/IK rigging, and property/curve keyframe
-  timelines beyond sprite frames in
-  [`clip_editor_screen.dart`](packages/zarvan_studio/lib/src/animation/clip_editor_screen.dart).
 
 ## Repository validation and technical debt
 

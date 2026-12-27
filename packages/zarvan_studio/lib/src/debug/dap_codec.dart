@@ -41,8 +41,9 @@ class DapDecoder {
         caseSensitive: false,
         multiLine: true,
       ).allMatches(header).toList();
-      if (lengths.length != 1)
+      if (lengths.length != 1) {
         throw const FormatException('Invalid DAP length');
+      }
       final length = int.tryParse(lengths.single.group(1)!);
       if (length == null || length > maxMessageBytes) {
         throw const FormatException('DAP message too large');

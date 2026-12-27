@@ -65,6 +65,7 @@ export 'src/validation/reachability.dart';
 export 'src/content/string_table.dart';
 export 'src/content/player_options.dart';
 export 'src/content/action_aliases.dart';
+export 'src/content/beat_clock.dart';
 export 'src/content/analytics.dart';
 export 'src/content/localization.dart';
 export 'src/ecs/system.dart';

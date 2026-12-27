@@ -2,7 +2,7 @@
 
 # zarvan_core
 
-[Inventory home](README.md) · 553 paths · Exact paths relative to repository root.
+[Inventory home](README.md) · 555 paths · Exact paths relative to repository root.
 
 Use the public entrypoints, implementation, docs and corresponding tests together. Presence here is not a claim that a file is public API or that its tests pass.
 
@@ -360,7 +360,7 @@ Use the public entrypoints, implementation, docs and corresponding tests togethe
 - `packages/zarvan_core/lib/src/world/tile_map.dart`
 - `packages/zarvan_core/lib/src/world/velocity.dart`
 
-## Tests and test support (223)
+## Tests and test support (225)
 
 ### `packages/zarvan_core`
 
@@ -537,6 +537,10 @@ Use the public entrypoints, implementation, docs and corresponding tests togethe
 
 - `packages/zarvan_core/test/database/database_test.dart`
 
+### `packages/zarvan_core/test/ecs`
+
+- `packages/zarvan_core/test/ecs/job_system_test.dart`
+
 ### `packages/zarvan_core/test/fixtures`
 
 - `packages/zarvan_core/test/fixtures/main_level.json`
@@ -620,6 +624,10 @@ Use the public entrypoints, implementation, docs and corresponding tests togethe
 - `packages/zarvan_core/test/schemas/component_docs_test.dart`
 - `packages/zarvan_core/test/schemas/did_you_mean_test.dart`
 - `packages/zarvan_core/test/schemas/field_schema_test.dart`
+
+### `packages/zarvan_core/test/ui`
+
+- `packages/zarvan_core/test/ui/dev_console_test.dart`
 
 ## Recorded coverage artifacts (34)
 

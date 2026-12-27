@@ -269,8 +269,18 @@ and throw away any run where the no-effect preset is not steady.
 
 ## Limits and what is next
 
-- **The snapshot is the whole cost.** On Impeller platforms (iOS, Android) `ImageFilter.shader` could run the same
-  shader with no snapshot at all; that path is not built yet. See [TODO](https://github.com/arashrasoulzadeh/zarvan/blob/main/TODO.md).
+- **The snapshot route beat `ImageFilter.shader` on Android Impeller Vulkan.** On 27 Dec 2026 we benchmarked direct `ImageFiltered(imageFilter: ui.ImageFilter.shader(...))` against the existing `ShaderPostProcessed` snapshot route (1.6 MP cap) interleaved in one Flutter 3.50.2 profile run on Samsung SM-S731B (Android 17, DPR 2.8125, `isShaderFilterSupported: true`, ~37.8 °C USB charging; raw data in [`docs/data/postfx-benchmark.json`](../data/postfx-benchmark.json)). Direct `ImageFilter.shader` was **1.4×–2.4× slower** across every preset and pushed GPU raster time from under 1 ms to 10–14 ms because it runs over the full-resolution layer without the 1.6 MP cap (and GLES Impeller also requires inverting `uv.y`):
+
+  | Preset | Snapshot avg (fps / raster) | `ImageFilter.shader` avg (fps / raster) |
+  |---|---:|---:|
+  | bloom | **10.64 ms** (118.0 fps / 0.36 ms) | 17.81 ms (80.6 fps / 10.58 ms) |
+  | chromatic | **7.23 ms** (117.3 fps / 0.66 ms) | 17.02 ms (88.7 fps / 9.99 ms) |
+  | pixelate | **9.35 ms** (117.7 fps / 0.47 ms) | 21.19 ms (74.7 fps / 12.05 ms) |
+  | CRT | **12.32 ms** (113.6 fps / 0.55 ms) | 25.74 ms (63.6 fps / 14.36 ms) |
+  | CRT @0.5x | **6.61 ms** (121.3 fps / 1.21 ms) | — |
+  | everything | **16.09 ms** (101.3 fps / 0.61 ms) | 22.00 ms (74.0 fps / 12.55 ms) |
+
+  We therefore keep the existing snapshot compatibility path. iOS Impeller remains unmeasured. See [TODO](https://github.com/arashrasoulzadeh/zarvan/blob/main/TODO.md).
 - **One frame behind.** The overlay shows the previous frame's snapshot. For a CRT or bloom this is invisible; do not
   use it for a hit flash that must land on the exact frame (use `PostProcessed`, or accept 16 ms).
 - **No depth of field, motion blur or localized distortion yet** (shockwaves,

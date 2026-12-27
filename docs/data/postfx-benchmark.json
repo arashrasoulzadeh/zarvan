@@ -151,6 +151,29 @@
         "note": "measured hot, so the snapshot size barely showed"
       },
       "shader_split_experiment": "A lite shader without the bloom loop was no faster than the combined one when interleaved in the same run (chromatic 37.1 vs 28.2 ms, pixelate 27.4 vs 23.7, CRT 20.1 vs 20.0), so it was reverted."
+    },
+    "image_filter_shader_comparison": {
+      "date": "2026-12-27",
+      "device": "Samsung SM-S731B (Exynos 2400e), Android 17 (API 37), 120 Hz, DPR 2.8125",
+      "build": "flutter run --profile (Flutter 3.50.2, Impeller Vulkan)",
+      "is_shader_filter_supported": true,
+      "thermal_state": "86% battery, ~37.8 C, charging over USB",
+      "method": "Interleaved in one run; 400 random procedural sprites (seed 7); 1.2 s warm-up, 3.0 s measured window, 0.4 s cooldown per case",
+      "decision": "Keep existing ShaderPostProcessed snapshot route (1.6 MP cap + optional scale). ImageFilter.shader was 1.4x-2.4x slower in total frame time and pushed raster time from <1 ms to 10-14 ms on Impeller Vulkan because it filters the full-resolution layer without downscaling; GLES also requires Y-axis inversion.",
+      "rows": [
+        {"case": "off", "route": "off", "frames": 180, "fps": 60.0, "buildAvgMs": 0.62, "rasterAvgMs": 1.45, "totalAvgMs": 4.39, "totalP95Ms": 6.88},
+        {"case": "bloom.snapshot", "route": "snapshot", "frames": 354, "fps": 118.0, "buildAvgMs": 0.86, "rasterAvgMs": 0.36, "totalAvgMs": 10.64, "totalP95Ms": 16.72},
+        {"case": "bloom.imgfilter", "route": "imageFilter", "frames": 242, "fps": 80.6, "buildAvgMs": 0.62, "rasterAvgMs": 10.58, "totalAvgMs": 17.81, "totalP95Ms": 38.12},
+        {"case": "chromatic.snapshot", "route": "snapshot", "frames": 352, "fps": 117.3, "buildAvgMs": 0.71, "rasterAvgMs": 0.66, "totalAvgMs": 7.23, "totalP95Ms": 9.12},
+        {"case": "chromatic.imgfilter", "route": "imageFilter", "frames": 266, "fps": 88.7, "buildAvgMs": 0.69, "rasterAvgMs": 9.99, "totalAvgMs": 17.02, "totalP95Ms": 33.82},
+        {"case": "pixelate.snapshot", "route": "snapshot", "frames": 353, "fps": 117.7, "buildAvgMs": 1.28, "rasterAvgMs": 0.47, "totalAvgMs": 9.35, "totalP95Ms": 11.63},
+        {"case": "pixelate.imgfilter", "route": "imageFilter", "frames": 224, "fps": 74.7, "buildAvgMs": 0.94, "rasterAvgMs": 12.05, "totalAvgMs": 21.19, "totalP95Ms": 39.88},
+        {"case": "crt.snapshot", "route": "snapshot", "frames": 341, "fps": 113.6, "buildAvgMs": 1.49, "rasterAvgMs": 0.55, "totalAvgMs": 12.32, "totalP95Ms": 17.52},
+        {"case": "crt.imgfilter", "route": "imageFilter", "frames": 191, "fps": 63.6, "buildAvgMs": 1.2, "rasterAvgMs": 14.36, "totalAvgMs": 25.74, "totalP95Ms": 47.93},
+        {"case": "crt_0.5x.snapshot", "route": "snapshot", "frames": 364, "fps": 121.3, "buildAvgMs": 1.21, "rasterAvgMs": 1.21, "totalAvgMs": 6.61, "totalP95Ms": 8.56},
+        {"case": "everything.snapshot", "route": "snapshot", "frames": 304, "fps": 101.3, "buildAvgMs": 1.83, "rasterAvgMs": 0.61, "totalAvgMs": 16.09, "totalP95Ms": 20.07},
+        {"case": "everything.imgfilter", "route": "imageFilter", "frames": 222, "fps": 74.0, "buildAvgMs": 1.0, "rasterAvgMs": 12.55, "totalAvgMs": 22.0, "totalP95Ms": 42.48}
+      ]
     }
   }
 }

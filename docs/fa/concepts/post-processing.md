@@ -238,7 +238,18 @@ SchedulerBinding.instance.addTimingsCallback((timings) {
 
 ## محدودیت‌ها و گام‌های بعدی
 
-- **اسنپ‌شات تمام هزینه است.** در پلتفرم‌های Impeller (iOS و Android)، `ImageFilter.shader` می‌تواند همان شیدر را اصلاً بدون اسنپ‌شات اجرا کند؛ این مسیر هنوز پیاده‌سازی نشده است. ببینید: [TODO](https://github.com/arashrasoulzadeh/zarvan/blob/main/TODO.md).
+- **مسیر اسنپ‌شات روی Android Impeller Vulkan سریع‌تر از `ImageFilter.shader` بود.** در ۲۷ دسامبر ۲۰۲۶، مسیر مستقیم `ImageFiltered(imageFilter: ui.ImageFilter.shader(...))` را در برابر مسیر فعلی اسنپ‌شات `ShaderPostProcessed` (سقف ۱.۶ مگاپیکسل) به‌صورت درهم‌تنیده در یک اجرای پروفایل Flutter 3.50.2 روی **Samsung SM-S731B** (اندروید ۱۷، DPR 2.8125، `isShaderFilterSupported: true`، دمای باتری حدود ۳۷.۸ °C در حال شارژ USB؛ دادهٔ خام در [`docs/data/postfx-benchmark.json`](../data/postfx-benchmark.json)) اندازه‌گیری کردیم. `ImageFilter.shader` در تمام پیش‌تنظیم‌ها **۱.۴ تا ۲.۴ برابر کندتر** بود و زمان raster را از زیر ۱ میلی‌ثانیه به ۱۰ تا ۱۴ میلی‌ثانیه رساند، چون بدون سقف ۱.۶ مگاپیکسل روی تمام وضوح لایه اجرا می‌شود (و در بک‌اند GLES هم نیازمند معکوس‌کردن `uv.y` است):
+
+  | پیش‌تنظیم | میانگین اسنپ‌شات (fps / raster) | میانگین `ImageFilter.shader` (fps / raster) |
+  |---|---:|---:|
+  | bloom | **10.64 ms** (118.0 fps / 0.36 ms) | 17.81 ms (80.6 fps / 10.58 ms) |
+  | chromatic | **7.23 ms** (117.3 fps / 0.66 ms) | 17.02 ms (88.7 fps / 9.99 ms) |
+  | pixelate | **9.35 ms** (117.7 fps / 0.47 ms) | 21.19 ms (74.7 fps / 12.05 ms) |
+  | CRT | **12.32 ms** (113.6 fps / 0.55 ms) | 25.74 ms (63.6 fps / 14.36 ms) |
+  | CRT @0.5x | **6.61 ms** (121.3 fps / 1.21 ms) | — |
+  | everything | **16.09 ms** (101.3 fps / 0.61 ms) | 22.00 ms (74.0 fps / 12.55 ms) |
+
+  به همین دلیل فعلاً مسیر سازگار اسنپ‌شات حفظ می‌شود. Impeller روی iOS هنوز اندازه‌گیری نشده است. ببینید: [TODO](https://github.com/arashrasoulzadeh/zarvan/blob/main/TODO.md).
 - **یک فریم تأخیر.** لایهٔ رویی اسنپ‌شات فریم قبلی را نمایش می‌دهد. برای CRT یا bloom این موضوع نامرئی است؛ از آن برای چشمک برخوردی که باید دقیقاً روی همان فریم بنشیند استفاده نکنید (از `PostProcessed` استفاده کنید یا ۱۶ میلی‌ثانیه تأخیر را بپذیرید).
 - **هنوز عمق میدان، تاری حرکت یا اعوجاج موضعی (موج شوک، موج گرما) وجود ندارد؛** انحنای CRT در دسترس است. جلوه‌های پیشنهادی در [TODO اصلی](https://github.com/arashrasoulzadeh/zarvan/blob/main/TODO.md#engine-performance-and-rendering) ثبت شده‌اند.
 - **وب.** فقط روی رندرکنندهٔ CanvasKit اندازه‌گیری و آزمایش شده است؛ رندرکنندهٔ قدیمی‌تر HTML هیچ fragment shader ندارد.

@@ -11,6 +11,9 @@
 - Refresh Studio with a graphite and violet desktop theme, bundled typography,
   project cover cards, and a shared level workspace header with Preview and Run.
 
+- Benchmark direct `ImageFilter.shader` against `ShaderPostProcessed` (1.6 MP snapshot cap) on Android Impeller Vulkan (Samsung SM-S731B, Flutter 3.50.2). Direct `ImageFilter.shader` ran 1.4×–2.4× slower (raster jumped from < 1 ms to 10–14 ms), so the existing snapshot route is retained; update EN/FA post-processing docs, raw benchmark JSON, and `TODO.md`.
+- Verify `zarvan_rendering` (3/3) and `zarvan_flutter` (2/2) integration suites on Samsung SM-S731B (Android 17) and `zarvan_tools` CLI integration (3/3) on macOS.
+
 - Skip sorting already ordered draw items and reuse sprite source radii for consecutive atlas regions. Add rendering benchmarks and regression tests.
 
 - Visit selected live IDs directly for sparse snapshots while preserving insertion order.

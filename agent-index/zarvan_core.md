@@ -2,7 +2,7 @@
 
 # zarvan_core
 
-[Inventory home](README.md) · 556 paths · Exact paths relative to repository root.
+[Inventory home](README.md) · 558 paths · Exact paths relative to repository root.
 
 Use the public entrypoints, implementation, docs and corresponding tests together. Presence here is not a claim that a file is public API or that its tests pass.
 
@@ -25,7 +25,7 @@ Use the public entrypoints, implementation, docs and corresponding tests togethe
 - `packages/zarvan_core/lib/zarvan_core_testing.dart`
 - `packages/zarvan_core/lib/zarvan_core_web.dart`
 
-## Library implementation (261)
+## Library implementation (262)
 
 ### `packages/zarvan_core/lib/src/ai`
 
@@ -188,6 +188,7 @@ Use the public entrypoints, implementation, docs and corresponding tests togethe
 
 ### `packages/zarvan_core/lib/src/net`
 
+- `packages/zarvan_core/lib/src/net/binary_codec.dart`
 - `packages/zarvan_core/lib/src/net/lag_compensation.dart`
 - `packages/zarvan_core/lib/src/net/lobby.dart`
 - `packages/zarvan_core/lib/src/net/loopback_link.dart`
@@ -360,7 +361,7 @@ Use the public entrypoints, implementation, docs and corresponding tests togethe
 - `packages/zarvan_core/lib/src/world/tile_map.dart`
 - `packages/zarvan_core/lib/src/world/velocity.dart`
 
-## Tests and test support (226)
+## Tests and test support (227)
 
 ### `packages/zarvan_core`
 
@@ -387,6 +388,7 @@ Use the public entrypoints, implementation, docs and corresponding tests togethe
 - `packages/zarvan_core/test/benchmark_harness_test.dart`
 - `packages/zarvan_core/test/big_number_test.dart`
 - `packages/zarvan_core/test/big_treasury_test.dart`
+- `packages/zarvan_core/test/binary_codec_test.dart`
 - `packages/zarvan_core/test/builder_test.dart`
 - `packages/zarvan_core/test/button_hit_test_test.dart`
 - `packages/zarvan_core/test/carry_ai_test.dart`

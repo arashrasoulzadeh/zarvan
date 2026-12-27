@@ -99,6 +99,7 @@ export 'src/ecs/entity_builder.dart';
 export 'src/ecs/name.dart';
 export 'src/ecs/tags.dart';
 export 'src/ecs/world_profiler.dart';
+export 'src/net/binary_codec.dart';
 export 'src/net/world_snapshot.dart';
 export 'src/net/lobby.dart';
 export 'src/net/net_endpoint.dart';

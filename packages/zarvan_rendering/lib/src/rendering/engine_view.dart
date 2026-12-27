@@ -1323,6 +1323,11 @@ class _EnginePainter extends CustomPainter {
     );
   }
 
+  final List<_ClipShapeInfo> _clipReveals = [];
+  final List<_ClipShapeInfo> _clipCutouts = [];
+  final List<_ClipShapeInfo> _clipGlobalRevealTextures = [];
+  final Map<double, Path> _cutoutsBySoftness = {};
+
   @override
   void paint(Canvas canvas, Size size) {
     final paintStopwatch = Stopwatch()..start();
@@ -1341,8 +1346,8 @@ class _EnginePainter extends CustomPainter {
         0; // accumulated across every _drawLighting call this frame
     final positions = world.componentsOf<Position>();
     final clipShapes = world.componentsOf<ClipShape>();
-    final reveals = <_ClipShapeInfo>[];
-    final cutouts = <_ClipShapeInfo>[];
+    final reveals = _clipReveals..clear();
+    final cutouts = _clipCutouts..clear();
     Map<int, List<_ClipShapeInfo>>? scopedClips;
     for (var i = 0; i < clipShapes.length; i++) {
       final entity = clipShapes.entityAt(i);
@@ -1378,7 +1383,7 @@ class _EnginePainter extends CustomPainter {
     if (cutouts.isNotEmpty) canvas.saveLayer(Offset.zero & size, Paint());
 
     canvas.save();
-    final globalRevealTextures = <_ClipShapeInfo>[];
+    final globalRevealTextures = _clipGlobalRevealTextures..clear();
     if (reveals.isNotEmpty) {
       final combined = Path();
       var hasPathReveal = false;
@@ -1508,7 +1513,7 @@ class _EnginePainter extends CustomPainter {
     if (cutouts.isNotEmpty) {
       // Group cutouts sharing the same blur softness into one Path so Impeller
       // runs one MaskFilter.blur pass per softness level instead of one per shape.
-      final bySoftness = <double, Path>{};
+      final bySoftness = _cutoutsBySoftness..clear();
       final texCutouts = <_ClipShapeInfo>[];
       for (final info in cutouts) {
         if (info.shape.maskTextureAssetId != null) {

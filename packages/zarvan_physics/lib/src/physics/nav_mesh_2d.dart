@@ -124,24 +124,12 @@ class NavMesh2D {
       start.id: _dist(start.centroid.$1, start.centroid.$2, goal.centroid.$1, goal.centroid.$2),
     };
     final cameFrom = <int, int>{};
-    final open = <int>[start.id];
+    final heap = _NavMinHeap()..push(start.id, fScore[start.id]!);
     final closed = <int>{};
 
-    while (open.isNotEmpty) {
-      // Deterministic lowest (fScore, id) selection.
-      var bestIdx = 0;
-      var bestId = open[0];
-      var bestF = fScore[bestId] ?? double.infinity;
-      for (var i = 1; i < open.length; i++) {
-        final id = open[i];
-        final f = fScore[id] ?? double.infinity;
-        if (f < bestF || (f == bestF && id < bestId)) {
-          bestF = f;
-          bestId = id;
-          bestIdx = i;
-        }
-      }
-      open.removeAt(bestIdx);
+    while (heap.isNotEmpty) {
+      final bestId = heap.pop();
+      if (!closed.add(bestId)) continue;
       if (bestId == goal.id) {
         final polyPath = <NavPolygon2D>[];
         var cur = goal.id;
@@ -158,7 +146,6 @@ class NavMesh2D {
         return out;
       }
 
-      closed.add(bestId);
       final current = _polygons[bestId]!;
       final baseG = gScore[bestId]!;
 
@@ -170,10 +157,11 @@ class NavMesh2D {
         if (tentativeG < (gScore[nextId] ?? double.infinity)) {
           cameFrom[nextId] = bestId;
           gScore[nextId] = tentativeG;
-          fScore[nextId] =
+          final f =
               tentativeG +
               _dist(next.centroid.$1, next.centroid.$2, goal.centroid.$1, goal.centroid.$2);
-          if (!open.contains(nextId)) open.add(nextId);
+          fScore[nextId] = f;
+          heap.push(nextId, f);
         }
       }
 
@@ -197,6 +185,60 @@ class NavMesh2D {
     final dx = x2 - x1;
     final dy = y2 - y1;
     return math.sqrt(dx * dx + dy * dy);
+  }
+}
+
+class _NavMinHeap {
+  final List<int> _ids = [];
+  final List<double> _fs = [];
+
+  bool get isNotEmpty => _ids.isNotEmpty;
+
+  void push(int id, double f) {
+    var i = _ids.length;
+    _ids.add(id);
+    _fs.add(f);
+    while (i > 0) {
+      final p = (i - 1) >> 1;
+      if (_fs[p] < f || (_fs[p] == f && _ids[p] <= id)) break;
+      _ids[i] = _ids[p];
+      _fs[i] = _fs[p];
+      i = p;
+    }
+    _ids[i] = id;
+    _fs[i] = f;
+  }
+
+  int pop() {
+    final top = _ids[0];
+    final lastId = _ids.removeLast();
+    final lastF = _fs.removeLast();
+    final len = _ids.length;
+    if (len > 0) {
+      var i = 0;
+      while (true) {
+        final left = (i << 1) + 1;
+        if (left >= len) break;
+        var best = left;
+        final right = left + 1;
+        if (right < len &&
+            (_fs[right] < _fs[left] ||
+                (_fs[right] == _fs[left] && _ids[right] < _ids[left]))) {
+          best = right;
+        }
+        if (_fs[best] < lastF ||
+            (_fs[best] == lastF && _ids[best] < lastId)) {
+          _ids[i] = _ids[best];
+          _fs[i] = _fs[best];
+          i = best;
+        } else {
+          break;
+        }
+      }
+      _ids[i] = lastId;
+      _fs[i] = lastF;
+    }
+    return top;
   }
 }
 
@@ -231,8 +273,12 @@ class RvoAgent {
   required double preferredVy,
   double timeHorizon = 1.5,
   int radialSamples = 12,
+  double? maxNeighborDist,
 }) {
   if (neighbors.isEmpty) return (preferredVx, preferredVy);
+  final maxDistSq = maxNeighborDist == null
+      ? double.infinity
+      : maxNeighborDist * maxNeighborDist;
 
   double penalty(double cvx, double cvy) {
     final dpx = cvx - preferredVx;
@@ -240,11 +286,12 @@ class RvoAgent {
     var score = math.sqrt(dpx * dpx + dpy * dpy);
     for (var i = 0; i < neighbors.length; i++) {
       final n = neighbors[i];
+      final relX = n.x - agent.x;
+      final relY = n.y - agent.y;
+      if (relX * relX + relY * relY > maxDistSq) continue;
       // Reciprocal average velocity in RVO space.
       final rvx = (cvx + agent.vx) * 0.5 - n.vx;
       final rvy = (cvy + agent.vy) * 0.5 - n.vy;
-      final relX = n.x - agent.x;
-      final relY = n.y - agent.y;
       final combinedR = agent.radius + n.radius;
       final rSpeedSq = rvx * rvx + rvy * rvy;
       if (rSpeedSq < 1e-6) continue;

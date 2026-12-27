@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+- Add `O(1)` `Int8List(256)` lookup table for `autotileBlob47Index`, zero-copy
+  `BinaryWriter.toBytesView()`, and reusable `ClipShape` list/map buffers in
+  `EngineView`.
+
+- Optimize `NavMesh2D.findPath` with a deterministic binary min-heap and add
+  `maxNeighborDist` early-out pruning to `computeRvoVelocity` in `zarvan_physics`.
+- Add safe P3 pure-Dart foundations:
+  - `BinaryWriter` / `BinaryReader` compact little-endian codec in
+    `zarvan_core` (`binary_codec.dart`).
+  - `EaseCurve`, `FloatKeyframe`, `FloatKeyframeTrack`, and `TransformTrack`
+    in `zarvan_rendering` (`keyframe_track.dart`).
+  - `MusicStem` and `StemMixer` (beat-quantized transitions over `BeatClock`)
+    in `zarvan_flutter` (`stem_mixer.dart`).
+
 - Optimize P2 rendering and physics hot paths (verified on Samsung SM-S731B,
   138-case Profile suite):
   - Cache `ImageShader`, identity matrix, and scratch `Path` in `paintShape`

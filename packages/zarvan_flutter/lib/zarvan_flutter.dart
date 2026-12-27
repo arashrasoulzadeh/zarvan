@@ -4,6 +4,7 @@ export 'package:zarvan_rendering/zarvan_rendering.dart';
 
 export 'src/audio/audio_bus_graph.dart';
 export 'src/audio/audio_manager.dart';
+export 'src/audio/stem_mixer.dart';
 export 'src/audio/game_audio.dart';
 export 'src/audio/animation_sfx_system.dart';
 export 'src/audio/dialogue_sfx_system.dart';

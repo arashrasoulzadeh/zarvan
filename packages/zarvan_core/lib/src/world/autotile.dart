@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'tile_map.dart';
 
 /// Computes the 4-bit orthogonal-neighbor bitmask (0-15) for the cell at
@@ -66,12 +68,19 @@ const List<int> _blob47Masks = [
   125, 127, 193, 197, 199, 209, 213, 215, 221, 223, 241, 245, 247, 253, 255,
 ];
 
-/// Maps a canonically gated 8-bit mask (from [autotileBitmask8]) to its
-/// compact `0..46` blob autotile index.
-int autotileBlob47Index(int mask8) {
-  final idx = _blob47Masks.indexOf(mask8);
-  return idx >= 0 ? idx : 0;
+final Int8List _blob47Lut = _buildBlob47Lut();
+
+Int8List _buildBlob47Lut() {
+  final lut = Int8List(256);
+  for (var i = 0; i < _blob47Masks.length; i++) {
+    lut[_blob47Masks[i]] = i;
+  }
+  return lut;
 }
+
+/// Maps a canonically gated 8-bit mask (from [autotileBitmask8]) to its
+/// compact `0..46` blob autotile index in O(1) via a precomputed lookup table.
+int autotileBlob47Index(int mask8) => _blob47Lut[mask8 & 0xFF];
 
 /// Bit flags for alternative tile orientations stored in high bits of tile IDs.
 const int kTileFlipH = 0x80000000;

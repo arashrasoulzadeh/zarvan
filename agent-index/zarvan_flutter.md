@@ -2,7 +2,7 @@
 
 # zarvan_flutter
 
-[Inventory home](README.md) · 235 paths · Exact paths relative to repository root.
+[Inventory home](README.md) · 237 paths · Exact paths relative to repository root.
 
 Use the public entrypoints, implementation, docs and corresponding tests together. Presence here is not a claim that a file is public API or that its tests pass.
 
@@ -12,7 +12,7 @@ Use the public entrypoints, implementation, docs and corresponding tests togethe
 
 - `packages/zarvan_flutter/lib/zarvan_flutter.dart`
 
-## Library implementation (84)
+## Library implementation (85)
 
 ### `packages/zarvan_flutter/lib/src`
 
@@ -27,6 +27,7 @@ Use the public entrypoints, implementation, docs and corresponding tests togethe
 - `packages/zarvan_flutter/lib/src/audio/game_audio.dart`
 - `packages/zarvan_flutter/lib/src/audio/install_animation_cue_systems.dart`
 - `packages/zarvan_flutter/lib/src/audio/reverb_zone.dart`
+- `packages/zarvan_flutter/lib/src/audio/stem_mixer.dart`
 
 ### `packages/zarvan_flutter/lib/src/input`
 
@@ -116,7 +117,7 @@ Use the public entrypoints, implementation, docs and corresponding tests togethe
 - `packages/zarvan_flutter/lib/src/ui/world_text.dart`
 - `packages/zarvan_flutter/lib/src/ui/world_text_fitter.dart`
 
-## Tests and test support (135)
+## Tests and test support (136)
 
 ### `packages/zarvan_flutter/test`
 
@@ -240,6 +241,7 @@ Use the public entrypoints, implementation, docs and corresponding tests togethe
 - `packages/zarvan_flutter/test/sprite_states_test.dart`
 - `packages/zarvan_flutter/test/sprite_test.dart`
 - `packages/zarvan_flutter/test/startup_timeline_test.dart`
+- `packages/zarvan_flutter/test/stem_mixer_test.dart`
 - `packages/zarvan_flutter/test/text_rendering_test.dart`
 - `packages/zarvan_flutter/test/text_test.dart`
 - `packages/zarvan_flutter/test/tile_rendering_test.dart`

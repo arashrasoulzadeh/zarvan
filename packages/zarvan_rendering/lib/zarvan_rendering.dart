@@ -26,6 +26,7 @@ export 'src/rendering/gpu_light_shader.dart';
 export 'src/rendering/hit_flash.dart';
 export 'src/rendering/hud_bar.dart';
 export 'src/rendering/image_card_artwork.dart';
+export 'src/rendering/keyframe_track.dart';
 export 'src/rendering/light2d.dart';
 export 'src/rendering/light_flicker_system.dart';
 export 'src/rendering/nine_slice_sprite.dart';

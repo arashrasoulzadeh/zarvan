@@ -2,7 +2,7 @@
 
 # zarvan_rendering
 
-[Inventory home](README.md) · 115 paths · Exact paths relative to repository root.
+[Inventory home](README.md) · 117 paths · Exact paths relative to repository root.
 
 Use the public entrypoints, implementation, docs and corresponding tests together. Presence here is not a claim that a file is public API or that its tests pass.
 
@@ -12,7 +12,7 @@ Use the public entrypoints, implementation, docs and corresponding tests togethe
 
 - `packages/zarvan_rendering/lib/zarvan_rendering.dart`
 
-## Library implementation (64)
+## Library implementation (65)
 
 ### `packages/zarvan_rendering/lib/src`
 
@@ -49,6 +49,7 @@ Use the public entrypoints, implementation, docs and corresponding tests togethe
 - `packages/zarvan_rendering/lib/src/rendering/hit_flash.dart`
 - `packages/zarvan_rendering/lib/src/rendering/hud_bar.dart`
 - `packages/zarvan_rendering/lib/src/rendering/image_card_artwork.dart`
+- `packages/zarvan_rendering/lib/src/rendering/keyframe_track.dart`
 - `packages/zarvan_rendering/lib/src/rendering/light2d.dart`
 - `packages/zarvan_rendering/lib/src/rendering/light_flicker_system.dart`
 - `packages/zarvan_rendering/lib/src/rendering/nine_slice_sprite.dart`
@@ -84,7 +85,7 @@ Use the public entrypoints, implementation, docs and corresponding tests togethe
 - `packages/zarvan_rendering/lib/src/rendering/text_painter_cache.dart`
 - `packages/zarvan_rendering/lib/src/rendering/viewport.dart`
 
-## Tests and test support (14)
+## Tests and test support (15)
 
 ### `packages/zarvan_rendering/test`
 
@@ -94,6 +95,7 @@ Use the public entrypoints, implementation, docs and corresponding tests togethe
 - `packages/zarvan_rendering/test/doc_examples_day_night_test.dart`
 - `packages/zarvan_rendering/test/doc_examples_effects_test.dart`
 - `packages/zarvan_rendering/test/frame_observability_test.dart`
+- `packages/zarvan_rendering/test/keyframe_track_test.dart`
 - `packages/zarvan_rendering/test/p2_batch_b_test.dart`
 - `packages/zarvan_rendering/test/p2_batch_c_test.dart`
 - `packages/zarvan_rendering/test/particle_presets_test.dart`

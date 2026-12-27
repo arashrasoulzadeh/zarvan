@@ -245,6 +245,38 @@ enum ShowcaseSceneId {
     'zarvan_studio',
     Icons.build_circle,
     ['studio', 'cli', 'mcp', 'build', 'lsp', 'dap', 'ads', 'analytics'],
+  ),
+  navMeshRvo(
+    'NavMesh2D & RVO Avoidance',
+    'Polygon A*, dynamic obstacles & reciprocal velocity avoidance',
+    ShowcaseCategory.aiStrategy,
+    'zarvan_physics',
+    Icons.alt_route,
+    ['navmesh', 'rvo', 'orca', 'avoidance', 'polygon', 'astar', 'p2'],
+  ),
+  extendedJoints(
+    'Extended Joints & Force Fields',
+    'hinge, prismatic, weld, wheel, gear, pulley & ForceFieldSystem',
+    ShowcaseCategory.physics,
+    'zarvan_physics',
+    Icons.settings_input_component,
+    ['hinge', 'prismatic', 'weld', 'wheel', 'gear', 'pulley', 'force', 'p2'],
+  ),
+  curvesParticles(
+    'Bézier Curves & Particle Trails',
+    'ShapeKind.cubicBezier, texturedPolygon, colorRamp & sub-emitters',
+    ShowcaseCategory.fx,
+    'zarvan_rendering',
+    Icons.gesture,
+    ['bezier', 'curve', 'textured', 'ramp', 'trail', 'sub-emitter', 'p2'],
+  ),
+  keyframeStemBinary(
+    'Keyframes, StemMixer & Binary',
+    'FloatKeyframeTrack, BeatClock StemMixer & BinaryWriter/Reader',
+    ShowcaseCategory.dataNet,
+    'zarvan_core',
+    Icons.timeline,
+    ['keyframe', 'ease', 'stem', 'beat', 'binary', 'codec', 'p3'],
   );
 
   const ShowcaseSceneId(

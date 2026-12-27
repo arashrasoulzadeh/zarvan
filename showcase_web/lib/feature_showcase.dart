@@ -456,6 +456,14 @@ class _FeatureShowcaseAppState extends State<FeatureShowcaseApp> {
         _buildGameplayGenresScene();
       case ShowcaseSceneId.studioTools:
         _buildStudioToolsScene();
+      case ShowcaseSceneId.navMeshRvo:
+        _buildNavMeshRvoScene();
+      case ShowcaseSceneId.extendedJoints:
+        _buildExtendedJointsScene();
+      case ShowcaseSceneId.curvesParticles:
+        _buildCurvesParticlesScene();
+      case ShowcaseSceneId.keyframeStemBinary:
+        _buildKeyframeStemBinaryScene();
     }
   }
 
@@ -1109,6 +1117,173 @@ class _FeatureShowcaseAppState extends State<FeatureShowcaseApp> {
     _header('GAMEPLAY GENRES (zarvan_gameplay)', '${_genreIndex + 1}/${genres.length} built-in feature modules');
   }
 
+  EntityId _spawnShape(double x, double y, Shape shape) {
+    final e = _world.spawn();
+    _world.componentsOf<Position>().set(e, Position(x, y));
+    _world.componentsOf<Shape>().set(e, shape);
+    return e;
+  }
+
+  void _buildNavMeshRvoScene() {
+    final blockCenter = _blockedCells.contains(99);
+    final mesh = NavMesh2D([
+      NavPolygon2D(
+        id: 0,
+        vertices: const [(80, 180), (260, 180), (260, 320), (80, 320)],
+        neighbors: [1, 2],
+      ),
+      NavPolygon2D(
+        id: 1,
+        vertices: const [(260, 180), (520, 180), (520, 320), (260, 320)],
+        neighbors: [0, 3],
+        blocked: blockCenter,
+      ),
+      NavPolygon2D(
+        id: 2,
+        vertices: const [(260, 80), (520, 80), (520, 180), (260, 180)],
+        neighbors: [0, 3],
+      ),
+      NavPolygon2D(
+        id: 3,
+        vertices: const [(520, 180), (720, 180), (720, 320), (520, 320)],
+        neighbors: [1, 2],
+      ),
+    ]);
+    for (final p in mesh.polygons) {
+      final (cx, cy) = p.centroid;
+      final w = p.id == 1 || p.id == 2 ? 256.0 : 180.0;
+      final h = p.id == 2 ? 96.0 : 136.0;
+      _spawnRect(cx, cy, w, h, p.blocked ? 0xFF5D2121 : 0xFF1F2A3A);
+      _spawnLabel(cx, cy, p.blocked ? 'BLOCKED' : 'Poly ${p.id}', 11, 0xFFE0E0E0, center: true, screenSpace: false);
+    }
+    final path = mesh.findPath(fromX: 120, fromY: 250, toX: 680, toY: 250);
+    for (final (px, py) in path) {
+      _spawnShape(px, py, Shape(kind: ShapeKind.circle, width: 12, height: 12, colorArgb: 0xFF4CAF50));
+    }
+    final a = const RvoAgent(x: 340, y: 250, vx: 60, vy: 0, radius: 12);
+    final b = const RvoAgent(x: 420, y: 250, vx: -60, vy: 0, radius: 12);
+    final (rvx, rvy) = computeRvoVelocity(agent: a, neighbors: [b], preferredVx: 60, preferredVy: 0);
+    _spawnShape(a.x, a.y, Shape(kind: ShapeKind.circle, width: 22, height: 22, colorArgb: 0xFF2196F3));
+    _spawnShape(b.x, b.y, Shape(kind: ShapeKind.circle, width: 22, height: 22, colorArgb: 0xFFFF7043));
+    _header(
+      'NAVMESH2D & RVO (P2)',
+      'Path nodes: ${path.length} · center=${blockCenter ? "blocked" : "open"} · RVO v=(${rvx.toStringAsFixed(1)}, ${rvy.toStringAsFixed(1)})',
+    );
+  }
+
+  void _buildExtendedJointsScene() {
+    registerJointComponents(_world);
+    registerForceFieldComponent(_world);
+    _world.addSystem(JointSystem());
+    _world.addSystem(ForceFieldSystem());
+    _world.addSystem(MovementSystem());
+
+    final field = _world.spawn();
+    _world.componentsOf<Position>().set(field, Position(400, 260));
+    _world.componentsOf<ForceFieldComponent>().set(
+      field,
+      ForceFieldComponent(radius: 260, strength: _vortexStrength, isRadial: true),
+    );
+    _spawnShape(400, 260, Shape(kind: ShapeKind.ring, width: 160, height: 160, strokeWidth: 2, colorArgb: 0x664CAF50));
+
+    final kinds = [JointKind.hinge, JointKind.prismatic, JointKind.weld, JointKind.wheel, JointKind.gear, JointKind.pulley];
+    for (var i = 0; i < kinds.length; i++) {
+      final x = 120.0 + i * 112.0;
+      final e = _world.spawn();
+      _world.componentsOf<Position>().set(e, Position(x, 220));
+      _world.componentsOf<Velocity>().set(e, Velocity((i.isEven ? 1 : -1) * 18, 0));
+      _world.componentsOf<Joint>().set(
+        e,
+        Joint(
+          kind: kinds[i],
+          anchorX: x,
+          anchorY: 160,
+          length: 60,
+          minTranslation: -40,
+          maxTranslation: 40,
+          motorSpeed: 1.5,
+          maxMotorForce: 40,
+        ),
+      );
+      _world.componentsOf<Shape>().set(e, Shape(kind: ShapeKind.circle, width: 22, height: 22, colorArgb: 0xFFFFB74D));
+      _spawnLabel(x, 315, kinds[i].name, 10, 0xFFE0E0E0, center: true, screenSpace: false);
+    }
+    _header('EXTENDED JOINTS & FORCE FIELDS (P2)', 'hinge · prismatic · weld · wheel · gear · pulley · force=${_vortexStrength.round()}');
+  }
+
+  void _buildCurvesParticlesScene() {
+    _world.addSystem(ParticleSystem());
+    _world.addSystem(MovementSystem());
+    _spawnShape(
+      400,
+      250,
+      Shape(
+        kind: ShapeKind.cubicBezier,
+        strokeWidth: _shapeStroke,
+        colorArgb: 0xFF00E5FF,
+        points: const [-220, 40, -90, -140, 90, 160, 220, -20],
+      ),
+    );
+    _spawnShape(
+      240,
+      280,
+      Shape(
+        kind: ShapeKind.texturedPolygon,
+        colorArgb: 0xFFFFD54F,
+        points: const [-36, -24, 0, -48, 42, -16, 28, 36, -24, 28],
+      ),
+    );
+    final em = _world.spawn();
+    _world.componentsOf<Position>().set(em, Position(520, 260));
+    _world.componentsOf<ParticleEmitter>().set(
+      em,
+      ParticleEmitter(
+        rate: _particleRate,
+        speedMin: 20,
+        speedMax: 80,
+        lifetimeMin: 0.6,
+        lifetimeMax: 1.2,
+        colorRamp: const [0xFFFFEE58, 0xFFFF5722, 0x00000000],
+        trailEnabled: true,
+        trailLength: 5,
+      ),
+    );
+    _header('BÉZIER CURVES & PARTICLE TRAILS (P2)', 'stroke=${_shapeStroke.round()}px · rate=${_particleRate.round()}/s · colorRamp + ring-buffer trails');
+  }
+
+  void _buildKeyframeStemBinaryScene() {
+    final track = FloatKeyframeTrack(
+      const [
+        FloatKeyframe(0.0, 0.0, curve: EaseCurve.easeInOutCubic),
+        FloatKeyframe(1.0, 100.0),
+      ],
+      loop: true,
+    );
+    final clock = BeatClock(bpm: 120)..advance(2.0);
+    final mixer = StemMixer(
+      clock: clock,
+      stems: [
+        MusicStem(name: 'drums', volume: 0.8, targetVolume: 1.0),
+        MusicStem(name: 'bass', volume: 0.5, targetVolume: 0.5),
+      ],
+    )..update(0.1);
+    final bw = BinaryWriter()
+      ..writeInt32(42)
+      ..writeFloat64(track.sample(0.35))
+      ..writeString('zarvan-p3');
+    final bytes = bw.toBytesView();
+    final br = BinaryReader(bytes);
+    final id = br.readInt32();
+    final val = br.readFloat64();
+    final tag = br.readString();
+
+    _spawnRect(400, 240, 620, 160, 0xFF1F2A3A);
+    _spawnLabel(400, 195, 'FloatKeyframeTrack(0.35) = ${val.toStringAsFixed(2)}', 14, 0xFFFFD54F, center: true, screenSpace: false);
+    _spawnLabel(400, 238, 'StemMixer @ beat ${clock.beatIndex}: drums=${mixer["drums"]!.volume.toStringAsFixed(2)}, bass=${mixer["bass"]!.volume.toStringAsFixed(2)}', 12, 0xFF81C784, center: true, screenSpace: false);
+    _spawnLabel(400, 280, 'BinaryCodec: ${bytes.length} bytes → id=$id tag="$tag"', 12, 0xFF64B5F6, center: true, screenSpace: false);
+    _header('KEYFRAMES, STEMMIXER & BINARY (P3)', 'Deterministic pure-Dart foundations · ${bytes.length} byte binary payload');
+  }
+
   void _buildStudioToolsScene() {
     const pkgs = [
       ('zarvan_studio', 'Level / Graph / Clip editors · Dart LSP & DAP debugger · Live preview'),
@@ -1685,6 +1860,59 @@ class _FeatureShowcaseAppState extends State<FeatureShowcaseApp> {
           ElevatedButton(
             onPressed: () => setState(() { _genreIndex = (_genreIndex + 1) % 7; _rebuildScene(); }),
             child: const Text('Next Genre Module', style: TextStyle(fontSize: 11)),
+          ),
+        ];
+      case ShowcaseSceneId.navMeshRvo:
+        return [
+          const Text('Polygon NavMesh2D (min-heap A*) + RVO agents', style: TextStyle(fontSize: 11, color: Colors.white70)),
+          SwitchListTile(
+            dense: true,
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Block Center Obstacle', style: TextStyle(fontSize: 11)),
+            value: _blockedCells.contains(99),
+            onChanged: (v) => setState(() {
+              if (v) {
+                _blockedCells.add(99);
+              } else {
+                _blockedCells.remove(99);
+              }
+              _rebuildScene();
+            }),
+          ),
+        ];
+      case ShowcaseSceneId.extendedJoints:
+        return [
+          const Text('JointKind: hinge, prismatic, weld, wheel, gear, pulley', style: TextStyle(fontSize: 11, color: Colors.white70)),
+          Slider(
+            value: _vortexStrength,
+            min: 0,
+            max: 400,
+            onChanged: (v) => setState(() { _vortexStrength = v; _rebuildScene(); }),
+          ),
+        ];
+      case ShowcaseSceneId.curvesParticles:
+        return [
+          Text('Stroke: ${_shapeStroke.toStringAsFixed(0)}px', style: const TextStyle(fontSize: 11, color: Colors.white70)),
+          Slider(
+            value: _shapeStroke,
+            min: 1,
+            max: 14,
+            onChanged: (v) => setState(() { _shapeStroke = v; _rebuildScene(); }),
+          ),
+          Text('Particle Rate: ${_particleRate.toStringAsFixed(0)}/s', style: const TextStyle(fontSize: 11, color: Colors.white70)),
+          Slider(
+            value: _particleRate,
+            min: 4,
+            max: 60,
+            onChanged: (v) => setState(() { _particleRate = v; _rebuildScene(); }),
+          ),
+        ];
+      case ShowcaseSceneId.keyframeStemBinary:
+        return [
+          const Text('FloatKeyframeTrack + StemMixer + BinaryCodec', style: TextStyle(fontSize: 11, color: Colors.white70)),
+          ElevatedButton(
+            onPressed: () => setState(() { _rebuildScene(); _log('Sampled keyframe, beat stem & binary round-trip'); }),
+            child: const Text('Resample & Encode', style: TextStyle(fontSize: 11)),
           ),
         ];
     }

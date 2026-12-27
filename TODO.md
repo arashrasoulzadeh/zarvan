@@ -39,45 +39,28 @@ Standalone priority tiers separated from the existing backlog sections below.
 
 ### P1 — High-impact 2D core capabilities
 
-- All pure-Dart/Flutter P1 core capabilities are shipped (`ColliderShape`
-  AABB/OBB/capsule/polygon/segment/compound, `testColliderPair`, `RigidBody2D`
-  friction/sleeping/CCD/manifolds/`TileMap` + `RigidBodyWorldSnapshotExtension`
-  for `WorldSnapshot`/`RollbackSession`, `boxCast`/`capsuleCast`/
-  `raycastRigidBodies`, `Camera.visibleWorldBounds` + rotated clamping,
-  `EngineView.ySort` across sprites/`Shape`/`Text`/`HudBar`/`ShaderEffect`/
-  `NineSliceSprite`/`AnimationTransition`, `ClipShape` polygon/per-entity/
-  alpha-texture live draw paths, `SubViewport`, `CanvasGroup`, `AudioBusGraph`,
-  and unified mouse button/wheel bindings).
+- *(No remaining pure-Dart/Flutter items.)*
 
 ### P2 — Lighting, rendering, tilemaps, navigation, and joints
 
-- All P2 data/algorithm/API contracts are shipped (`CollisionSystem` opt-in
-  `PackedBroadphaseJob`, extended `JointKind`, `VerletRopeSystem`,
-  `ForceFieldComponent`/`ForceFieldSystem`, `NavMesh2D` + `computeRvoVelocity`,
-  `ShapeKind.cubicBezier`/`texturedPolygon`, `autotileBitmask8`/
-  `autotileBlob47Index`/`TileMapLayout`/flip-rotate encoding, `Particle`
-  color ramps/textures/trails/`subEmitterOnDeath`, `LightKind.directional`/
-  `LightOccluder2D`/specular/penumbra, and `SpriteMaterial`).
-- [ ] Optional follow-up: wire multi-pass tiled lighting past the 32-light /
-  32-segment caps in `light_shadow.frag` + live `EngineView` shader sampling
-  for `SpriteMaterial` and `Light2D.specularAtlasId`.
+- [ ] Wire multi-pass tiled lighting past the 32-light / 32-segment caps in
+  `light_shadow.frag` + live `EngineView` shader sampling for `SpriteMaterial`
+  and `Light2D.specularAtlasId`.
 
 ### P3 — Specialized animation, procedural, media, transport, and Studio editors
 
-- [ ] Add property/transform keyframe animation tracks with easing curves,
-  animation blending/blend spaces, and skeletal/bone/IK animation (plus optional
-  external skeletal format import) beyond frame-by-frame sprite clips and
-  frozen-frame crossfade in
+- [ ] Add animation blending/blend spaces and skeletal/bone/IK animation (plus
+  optional external skeletal format import) beyond `FloatKeyframeTrack`/
+  `TransformTrack` and sprite clips in
+  [`keyframe_track.dart`](packages/zarvan_rendering/lib/src/rendering/keyframe_track.dart),
   [`animation.dart`](packages/zarvan_rendering/lib/src/rendering/animation.dart),
   [`animation_system.dart`](packages/zarvan_rendering/lib/src/rendering/animation_system.dart),
   and [`animation_transition.dart`](packages/zarvan_rendering/lib/src/rendering/animation_transition.dart).
-- [ ] Wire stem/layer mixing and quantized music transitions in
+- [ ] Connect `StemMixer` to live multi-player audio streams in
   [`audio_manager.dart`](packages/zarvan_flutter/lib/src/audio/audio_manager.dart)
-  and [`game_audio.dart`](packages/zarvan_flutter/lib/src/audio/game_audio.dart)
-  (deterministic `BeatClock` is shipped in
-  [`beat_clock.dart`](packages/zarvan_core/lib/src/content/beat_clock.dart)).
-- [ ] Bundle a compact binary wire transport option (and browser WebSocket
-  `NetEndpoint` helper) alongside the existing JSON transports in
+  and [`game_audio.dart`](packages/zarvan_flutter/lib/src/audio/game_audio.dart).
+- [ ] Add a browser WebSocket `NetEndpoint` helper using `BinaryWriter`/
+  `BinaryReader` alongside the existing JSON transports in
   `packages/zarvan_core/lib/src/net/` (`udp_transport.dart`, `state_sync.dart`,
   `rollback_session.dart`).
 - [ ] Implement real platform video playback and texture rendering in

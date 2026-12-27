@@ -93,7 +93,7 @@ String playShowcaseTestTone({
     gain.connectNode(panner);
     panner.connectNode(ctx.destination!);
 
-    osc.start(now);
+    osc.start2(now);
     osc.stop(now + durationSeconds + 0.02);
     return 'Played WebAudio (${ctx.state}): ${freq.round()}Hz vol=${clampedVol.toStringAsFixed(2)} pan=${clampedPan.toStringAsFixed(2)}';
   } catch (_) {

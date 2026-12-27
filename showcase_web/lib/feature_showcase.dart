@@ -492,6 +492,7 @@ class _FeatureShowcaseAppState extends State<FeatureShowcaseApp> {
     }
 
     if (_tickCount % 6 == 0 && mounted) {
+      ShowcaseAgentBridge.publishDomState(_agentState());
       setState(() {});
     }
   }

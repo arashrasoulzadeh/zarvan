@@ -1417,7 +1417,7 @@
           <span class="tele-sub" data-i18n="tele.2s">Strict one-way dependency DAG</span>
         </div>
         <div class="tele-item">
-          <span class="tele-val" data-i18n="tele.3v">115+ operations</span>
+          <span class="tele-val" data-i18n="tele.3v">123 operations</span>
           <span class="tele-sub" data-i18n="tele.3s">1:1 across MCP, REST, RPC &amp; CLI</span>
         </div>
         <div class="tele-item">
@@ -1484,7 +1484,7 @@
               </div>
               <div class="loop-card">
                 <span class="loop-num" data-i18n="agents.l3n">03 / ACT</span>
-                <strong data-i18n="agents.l3t">115+ typed ops</strong>
+                <strong data-i18n="agents.l3t">123 typed ops</strong>
                 <span data-i18n="agents.l3d">Drive worlds or author files identically via MCP, HTTP REST, JSON-RPC, or CLI.</span>
               </div>
               <div class="loop-card">
@@ -1496,7 +1496,7 @@
 
             <div class="btns compact">
               <a class="btn primary" href="agents/" data-href-en="agents/" data-href-fa="fa/agents/" data-i18n="agents.ctaHub">Explore the Agent Hub →</a>
-              <a class="btn ghost" href="reference/operations/" data-href-en="reference/operations/" data-href-fa="fa/reference/operations/" data-i18n="agents.ctaOps">115+ Operations</a>
+              <a class="btn ghost" href="reference/operations/" data-href-en="reference/operations/" data-href-fa="fa/reference/operations/" data-i18n="agents.ctaOps">123 Operations</a>
               <a class="btn ghost" href="https://github.com/arashrasoulzadeh/zarvan/blob/main/FOR_AGENTS.MD">FOR_AGENTS.MD ↗</a>
             </div>
           </div>
@@ -1513,7 +1513,7 @@
                 <div class="term-bar">
                   <div class="term-dots"><i></i><i></i><i></i></div>
                   <span class="term-title" data-i18n="agents.t1">discover → dry-run patch → confirm</span>
-                  <div class="term-actions"><span class="term-badge">17 groups</span></div>
+                  <div class="term-actions"><span class="term-badge" data-i18n="agents.groups">19 groups</span></div>
                 </div>
 <pre><span class="c">// 1. Discover schemas from the live registry</span>
 $ zarvan engine capabilities --json
@@ -1532,7 +1532,7 @@ $ zarvan engine operation world.patch --json
 }
 <span class="c">// Every file edit returns a diff preview + undo journal entry.</span></pre>
                 <div class="op-chips" aria-label="Operation groups">
-                  <span>world</span><span>level</span><span>graph</span><span>animation</span><span>asset</span><span>db</span><span>i18n</span><span>idle</span><span>quiz</span><span>strategy</span><span>prefab</span><span>project</span><span>save</span><span>schema</span><span>release</span><span>undo</span><span>engine</span>
+                  <span>world</span><span>level</span><span>graph</span><span>animation</span><span>asset</span><span>db</span><span>game</span><span>i18n</span><span>idle</span><span>quiz</span><span>strategy</span><span>prefab</span><span>project</span><span>save</span><span>schema</span><span>release</span><span>undo</span><span>variable</span><span>engine</span>
                 </div>
               </div>
             </div>
@@ -1802,7 +1802,7 @@ game.update(<span class="t">1</span> / <span class="t">60</span>);
             <div>
               <div class="route-kicker" data-i18n="routes.r3k">AI Agents</div>
               <strong data-i18n="routes.r3t">MCP &amp; WorldView ↗</strong>
-              <span data-i18n="routes.r3d">Discover 115+ operations, dry-run patches, and machine-readable docs.</span>
+              <span data-i18n="routes.r3d">Discover 123 operations, dry-run patches, and machine-readable docs.</span>
             </div>
           </a>
           <a class="route-card reveal" href="fa/" data-href-en="fa/" data-href-fa="fa/concepts/concept/">
@@ -2197,7 +2197,7 @@ game.update(<span class="t">1</span> / <span class="t">60</span>);
       'tele.1s': 'بدون وابستگی به Flutter در شبیه‌سازی',
       'tele.2v': '۹ بستهٔ ماژولار',
       'tele.2s': 'گراف وابستگی یک‌سویه و شفاف',
-      'tele.3v': 'بیش از ۱۱۵ عملیات',
+      'tele.3v': '۱۲۳ عملیات',
       'tele.3s': 'هم‌ارزی ۱:۱ در MCP، REST، RPC و CLI',
       'tele.4v': 'ECS قطعی',
       'tele.4s': 'گام ثابت، RNG دانه‌دار و بازپخش',
@@ -2221,13 +2221,14 @@ game.update(<span class="t">1</span> / <span class="t">60</span>);
       'agents.l2t': 'طرح‌واره و اجرای آزمایشی',
       'agents.l2d': 'بررسی patchها با <code>dryRun: true</code>، <code>level.validate</code> و پیش‌نمایش تغییرات پیش از نوشتن.',
       'agents.l3n': '۰۳ / کنش',
-      'agents.l3t': 'بیش از ۱۱۵ عملیات تایپ‌شده',
+      'agents.l3t': '۱۲۳ عملیات تایپ‌شده',
       'agents.l3d': 'هدایت جهان‌ها یا ویرایش فایل‌ها به یک شکل یکسان از طریق MCP، REST، JSON-RPC و CLI.',
       'agents.l4n': '۰۴ / بازپخش',
       'agents.l4t': 'تاریخچهٔ قطعی (Chronicle)',
       'agents.l4d': 'ثبت فرمان‌ها، بازپخش بی‌صفحه در CI و مقایسهٔ دقیق خروجی JSON جهان.',
       'agents.ctaHub': 'ورود به مرکز عامل‌ها ←',
-      'agents.ctaOps': '۱۱۵+ عملیات',
+      'agents.ctaOps': '۱۲۳ عملیات',
+      'agents.groups': '۱۹ گروه',
       'agents.m1': 'MCP · REST · CLI',
       'agents.m2': 'WorldView زمان اجرا',
       'agents.m3': 'llms.txt و مانیفست',
@@ -2301,7 +2302,7 @@ game.update(<span class="t">1</span> / <span class="t">60</span>);
       'routes.r2d': '۹ آموزش گام‌به‌گام شامل پلتفرمر، استراتژی، چندنفره، آیدل و آزمون.',
       'routes.r3k': 'عامل‌های هوش مصنوعی',
       'routes.r3t': 'MCP و WorldView ↗',
-      'routes.r3d': 'کشف ۱۱۵+ عملیات، patchهای آزمایشی و مستندات خوانا برای ماشین.',
+      'routes.r3d': 'کشف ۱۲۳ عملیات، patchهای آزمایشی و مستندات خوانا برای ماشین.',
       'routes.r4k': 'مفهوم زروان',
       'routes.r4t': 'چرا زروان؟ ↗',
       'routes.r4d': 'آشنایی با ریشهٔ نام زروان، واژه‌نامهٔ جهان‌سازی و پنج اصل طراحی موتور.',

@@ -12,7 +12,7 @@ hide:
 
 # Where worlds begin.
 
-Build deterministic 2D games with a pure-Dart simulation and physics package, a Flutter rendering shell, desktop Studio, and 115+ validated operations for both humans and AI agents.
+Build deterministic 2D games with a pure-Dart simulation and physics package, a Flutter rendering shell, desktop Studio, and 123 validated operations for both humans and AI agents.
 
 <div class="zv-landing__actions" markdown>
 [:material-arrow-right: **Get started**](getting-started.md){ .md-button .md-button--primary }
@@ -27,7 +27,7 @@ Build deterministic 2D games with a pure-Dart simulation and physics package, a 
 </div>
 
 <div class="zv-landing__proof" markdown>
-<span>Pure Dart core</span><span>9 modular packages</span><span>115+ MCP · REST · CLI ops</span><span>Fixed-timestep ECS</span><span>Android · iOS · Web · Desktop</span>
+<span>Pure Dart core</span><span>9 modular packages</span><span>123 MCP · REST · CLI ops</span><span>Fixed-timestep ECS</span><span>Android · iOS · Web · Desktop</span>
 </div>
 
 <div class="zv-landing__section-head" markdown>

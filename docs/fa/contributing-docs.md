@@ -79,4 +79,4 @@ dart run tool/gen_api_docs.dart --transports > ../../docs/reference/transports.m
 - `llms.txt` و `llms-full.txt`
 - `agent-docs/manifest.json` با هش‌های SHA-256 و تفکیک زبان `en`/`fa`
 - `agent-docs/pages/<src_uri>` (نسخهٔ خام Markdown هر صفحه، متصل به تگ `<link rel="alternate" type="text/markdown">` و دکمهٔ «کپی Markdown»)
-- `agent-docs/operations/<group>.md` برای هر ۱۷ گروه عملیات
+- `agent-docs/operations/<group>.md` برای هر ۱۹ گروه عملیات

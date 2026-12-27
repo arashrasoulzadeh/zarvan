@@ -1,10 +1,10 @@
 ---
 title: "Core · Component schemas"
-description: "Zero-dependency pure-Dart component schemas (114 built-in components) for JSON validation, default templates, and Studio inspector layouts."
+description: "Zero-dependency pure-Dart component schemas (125 built-in components) for JSON validation, default templates, and Studio inspector layouts."
 ---
 
 <div class="zv-hero-panel" markdown>
-<p class="zv-kicker">PURE DART · ZERO DEPENDENCIES · 114 COMPONENT SCHEMAS</p>
+<p class="zv-kicker">PURE DART · ZERO DEPENDENCIES · 125 COMPONENT SCHEMAS</p>
 
 # Component schemas
 
@@ -66,7 +66,7 @@ The schemas are **plain Dart data**. Each `ComponentSchema` must match its runti
 
 | Symbol / Module | What it does |
 |---|---|
-| `allComponentSchemas` | `const Map<String, ComponentSchema>` containing all **114** registered components keyed by `World.components` name. |
+| `allComponentSchemas` | `const Map<String, ComponentSchema>` containing all **125** registered components keyed by `World.components` name. |
 | `ComponentSchema` | Holds `name` and `fields`; provides `validate(json)`, `validateField(fieldName, value, {siblings})`, `fieldNamed(name)`, `fieldNames`, `defaults`, and `template`. |
 | `FieldSchema` | Describes one field (`type`, `min`, `max`, `options`, `defaultValue`, `required`, `optional`, `items`, `minItems`, `maxItems`, `properties`, `discriminator`, `variants`, `values`, `sameLengthAs`, `lengthEqualsProductOf`) and `validate(value)`. |
 | `FieldType` | Coarse JSON type enum: `int`, `double`, `bool`, `string`, `enumeration`, `vector2`, `list`, `object`. |
@@ -121,7 +121,7 @@ void main() {
 
 ## Next steps
 
-- [Component reference](../reference/components.md) — auto-generated table of all 114 components derived from `zarvan_core/schemas.dart`
+- [Component reference](../reference/components.md) — auto-generated table of all 125 components derived from `zarvan_core/schemas.dart`
 - [Custom component & system recipe](../examples/custom-component-system.md) — registering a new component and wiring its schema
 - [`zarvan_core`](../packages/zarvan_core.md) and [`zarvan_tools`](../packages/zarvan_tools.md) — `LevelValidator` and `zarvan studio validate`
 - [Source and README](https://github.com/arashrasoulzadeh/zarvan/tree/main/packages/zarvan_core/lib/src/schemas) · [Changelog](https://github.com/arashrasoulzadeh/zarvan/blob/main/packages/zarvan_core/CHANGELOG.md) · [Generated API reference](https://meetarash.ir/zarvan/api/zarvan_core/) · [All packages](../packages.md)

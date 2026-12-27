@@ -13,8 +13,8 @@ description: "مرکز مستندات کامل فارسی موتور بازی د
 
 <div class="zv-metrics">
 <div class="zv-metric-card"><strong>۹ بسته</strong><span>گراف وابستگی یک‌سویه؛ هستهٔ کاملاً Dart خالص</span></div>
-<div class="zv-metric-card"><strong>۱۱۵+ عملیات</strong><span>هم‌ارزی ۱:۱ در MCP، REST، JSON-RPC و CLI</span></div>
-<div class="zv-metric-card"><strong>برابری ۱۰۰٪</strong><span>تمامی ۱۱۰ صفحهٔ مستندات هم به فارسی و هم به انگلیسی</span></div>
+<div class="zv-metric-card"><strong>۱۲۳ عملیات</strong><span>هم‌ارزی ۱:۱ در MCP، REST، JSON-RPC و CLI</span></div>
+<div class="zv-metric-card"><strong>برابری ۱۰۰٪</strong><span>تمامی ۱۱۶ صفحهٔ مستندات هم به فارسی و هم به انگلیسی</span></div>
 </div>
 
 ## پنج اصل بنیادین زروان
@@ -47,7 +47,7 @@ description: "مرکز مستندات کامل فارسی موتور بازی د
 
 <div class="zv-agent-card" markdown>
 ### عامل‌ها، بسته‌ها و مراجع
-بیش از ۱۱۵ عملیات MCP/REST/CLI، هر ۹ بستهٔ ماژولار و ۱۱۴ مؤلفهٔ استاندارد را بررسی کنید.
+۱۲۳ عملیات MCP/REST/CLI، هر ۹ بستهٔ ماژولار و ۱۲۵ مؤلفهٔ استاندارد را بررسی کنید.
 
 [مرکز عامل‌ها ←](agents.md) · [همهٔ ۹ بسته ←](packages.md) · [مرجع عملیات ←](reference/operations.md)
 </div>
@@ -68,7 +68,7 @@ description: "مرکز مستندات کامل فارسی موتور بازی د
 | بنچمارک‌ها و کارایی پس‌پردازش را ببینم | [بنچمارک‌ها و کارایی](benchmarks.md) |
 | ۹ آموزش گام‌به‌گام را دنبال کنم | [آموزش‌ها](tutorials/README.md) |
 | مثال‌ها و الگوهای آماده را کپی کنم | [مثال‌ها](examples/README.md) |
-| تمام ۱۱۴ مؤلفه و ۱۱۵ عملیات را ببینم | [مؤلفه‌ها](reference/components.md) · [عملیات](reference/operations.md) |
+| تمام ۱۲۵ مؤلفه و ۱۲۳ عملیات را ببینم | [مؤلفه‌ها](reference/components.md) · [عملیات](reference/operations.md) |
 | معنی یک واژهٔ تخصصی را پیدا کنم | [واژه‌نامه](reference/glossary.md) |
 
 !!! tip "تغییر زبان و جستجو در کل سایت"

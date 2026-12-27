@@ -14,7 +14,7 @@ description: نقاط ورود، مرزهای دسترسی و حلقه‌های 
 <div class="zv-pillars" markdown>
 <div markdown>**۰۱ / مشاهده**`WorldView` فشرده، تصویرهای لحظه‌ای JSON یا درخت فایل‌های پروژه را بدون تغییر مرجعیت بخوانید.</div>
 <div markdown>**۰۲ / اعتبارسنجی**تغییرات را پیش از نوشتن با `dryRun: true`، `level.validate` و پیش‌نمایش‌های diff بررسی کنید.</div>
-<div markdown>**۰۳ / کنش**بیش از ۱۱۵ عملیات نوع‌دار (typed) را به‌صورت یکسان از طریق MCP، HTTP REST، JSON-RPC یا CLI اجرا کنید.</div>
+<div markdown>**۰۳ / کنش**۱۲۳ عملیات نوع‌دار (typed) را به‌صورت یکسان از طریق MCP، HTTP REST، JSON-RPC یا CLI اجرا کنید.</div>
 <div markdown>**۰۴ / بازپخش**فرمان‌ها و مولد اعداد تصادفی دانه‌دار را ثبت کنید تا در CI به‌صورت قطعی بازپخش شوند.</div>
 </div>
 

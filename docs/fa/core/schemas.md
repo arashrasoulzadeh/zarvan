@@ -1,10 +1,10 @@
 ---
 title: هسته · طرح‌واره‌های مؤلفه
-description: "طرح‌واره‌های دست‌نویس مؤلفه‌ها به زبان Dart خالص (۱۱۴ مؤلفهٔ ثبت‌شده) بدون وابستگی خارجی برای اعتبارسنجی JSON، تولید الگو و بازرس Studio."
+description: "طرح‌واره‌های دست‌نویس مؤلفه‌ها به زبان Dart خالص (۱۲۵ مؤلفهٔ ثبت‌شده) بدون وابستگی خارجی برای اعتبارسنجی JSON، تولید الگو و بازرس Studio."
 ---
 
 <div class="zv-hero-panel" markdown>
-<p class="zv-kicker">DART خالص · بدون وابستگی · ۱۱۴ طرح‌وارهٔ مؤلفه</p>
+<p class="zv-kicker">DART خالص · بدون وابستگی · ۱۲۵ طرح‌وارهٔ مؤلفه</p>
 
 # طرح‌واره‌های مؤلفه
 
@@ -66,7 +66,7 @@ void main() {
 
 | نماد / ماژول | کارکرد |
 |---|---|
-| `allComponentSchemas` | نقشهٔ ثابت `const Map<String, ComponentSchema>` شامل هر **۱۱۴** مؤلفهٔ ثبت‌شده با کلید نام در `World.components`. |
+| `allComponentSchemas` | نقشهٔ ثابت `const Map<String, ComponentSchema>` شامل هر **۱۲۵** مؤلفهٔ ثبت‌شده با کلید نام در `World.components`. |
 | `ComponentSchema` | دارای `name` و `fields`؛ ارائه‌دهندهٔ `validate(json)`، `validateField(fieldName, value, {siblings})`، `fieldNamed(name)`، `fieldNames`، `defaults` و `template`. |
 | `FieldSchema` | توصیف یک فیلد (`type`، `min`، `max`، `options`، `defaultValue`، `required`، `optional`، `items`، `minItems`، `maxItems`، `properties`، `discriminator`، `variants`، `values`، `sameLengthAs`، `lengthEqualsProductOf`) و متد `validate(value)`. |
 | `FieldType` | شمارندهٔ انواع JSON: `int`، `double`، `bool`، `string`، `enumeration`، `vector2`، `list`، `object`. |
@@ -121,7 +121,7 @@ void main() {
 
 ## گام‌های بعدی
 
-- [مرجع مؤلفه‌ها](../reference/components.md) — جدول خودکار تولیدشده برای تمام ۱۱۴ مؤلفه از روی `zarvan_core/schemas.dart`
+- [مرجع مؤلفه‌ها](../reference/components.md) — جدول خودکار تولیدشده برای تمام ۱۲۵ مؤلفه از روی `zarvan_core/schemas.dart`
 - [دستورالعمل مؤلفه و سیستم سفارشی](../examples/custom-component-system.md) — ثبت یک مؤلفهٔ جدید و اتصال طرح‌وارهٔ آن
 - [`zarvan_core`](../packages/zarvan_core.md) و [`zarvan_tools`](../packages/zarvan_tools.md) — کلاس `LevelValidator` و دستور `zarvan studio validate`
 - [سورس و README](https://github.com/arashrasoulzadeh/zarvan/tree/main/packages/zarvan_core/lib/src/schemas) · [تاریخچهٔ تغییرات (Changelog)](https://github.com/arashrasoulzadeh/zarvan/blob/main/packages/zarvan_core/CHANGELOG.md) · [مرجع API تولیدشده](https://meetarash.ir/zarvan/api/zarvan_core/) · [همهٔ بسته‌ها](../packages.md)

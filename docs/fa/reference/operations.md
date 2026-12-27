@@ -1,11 +1,11 @@
 ---
-title: مرجع عملیات (۱۲۲ عملیات در ۱۸ گروه)
-description: مرجع کامل تمام ۱۲۲ عملیات موتور ZARVAN روی CLI، MCP، REST و JSON-RPC.
+title: مرجع عملیات (۱۲۳ عملیات در ۱۹ گروه)
+description: مرجع کامل تمام ۱۲۳ عملیات موتور ZARVAN روی CLI، MCP، REST و JSON-RPC.
 ---
 
 # مرجع عملیات (CLI، MCP، REST و JSON-RPC)
 
-<!-- ترجمهٔ docs/reference/operations.md (۱۲۲ عملیات در ۱۸ گروه). -->
+<!-- ترجمهٔ docs/reference/operations.md (۱۲۳ عملیات در ۱۹ گروه). -->
 
 تمام عملیات موتور به‌صورت یکسان روی **CLI**، **MCP**، **REST** و **JSON-RPC** در دسترس هستند. عملیات وابسته به Flutter توسط سرور API به ابزار نصب‌شدهٔ `zarvan` CLI (`--cli-executable`) سپرده می‌شوند. عملیات خواندنی (`read`) فایل‌های پروژه را تغییر نمی‌دهند اما ممکن است وضعیت نشست یا جهان داخل حافظه را تغییر دهند. نوشتن‌های ثبت‌شده در ژورنال با `undo.undo` قابل بازگشت‌اند و عملیات مخرب (`destructive`) نیازمند پیش‌نمایش و توکن تأیید هستند. خروجی هر عملیات در قالب `{ok, data, warnings, diff?, undoId?, durationMs}` یا `{ok:false, error:{code, message, hint?}}` برگردانده می‌شود.
 

@@ -7,8 +7,8 @@ site:
   repo_url: https://github.com/arashrasoulzadeh/zarvan
   repo_name: arashrasoulzadeh/zarvan
   edit_uri: edit/main/docs/
-  description_en: "ZARVAN is an agent-native, simulation-first 2D game engine built with Dart: deterministic ECS, Flutter shell, 115+ MCP/REST/CLI operations, visual Studio, and content as data."
-  description_fa: "زروان (ZARVAN) یک موتور بازی دوبعدی عامل‌محور و شبیه‌سازی‌محور ساخته‌شده با Dart است: ECS قطعی، پوستهٔ Flutter، بیش از ۱۱۵ عملیات MCP/REST/CLI، استودیوی بصری و محتوا به‌عنوان داده."
+  description_en: "ZARVAN is an agent-native, simulation-first 2D game engine built with Dart: deterministic ECS, Flutter shell, 123 MCP/REST/CLI operations, visual Studio, and content as data."
+  description_fa: "زروان (ZARVAN) یک موتور بازی دوبعدی عامل‌محور و شبیه‌سازی‌محور ساخته‌شده با Dart است: ECS قطعی، پوستهٔ Flutter، ۱۲۳ عملیات MCP/REST/CLI، استودیوی بصری و محتوا به‌عنوان داده."
 
 sections:
   - id: start
@@ -154,7 +154,7 @@ sections:
     pages:
       - { path: reference/cheatsheet.md, en: Cheat sheet, fa: برگهٔ تقلب }
       - { path: reference/components.md, en: Components (125), fa: مؤلفه‌ها (۱۲۵ مؤلفه) }
-      - { path: reference/operations.md, en: Operations (122), fa: عملیات (۱۲۲ عملیات) }
+      - { path: reference/operations.md, en: Operations (123), fa: عملیات (۱۲۳ عملیات) }
       - { path: reference/transports.md, en: Transports quick start, fa: راهنمای سریع انتقال‌ها }
       - { path: reference/events.md, en: Events, fa: رویدادها }
       - { path: reference/cli.md, en: CLI, fa: خط فرمان (CLI) }

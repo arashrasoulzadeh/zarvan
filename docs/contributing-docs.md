@@ -91,4 +91,4 @@ dart test test/ops/engine_docs_test.dart
 - `llms-full.txt` — complete technical documentation corpus in one Markdown stream
 - `agent-docs/manifest.json` — versioned JSON manifest with canonical URLs, raw Markdown URLs, language, and SHA-256 hashes
 - `agent-docs/pages/<src_uri>` — raw Markdown copy of every page (also linked from every HTML page's `<link rel="alternate" type="text/markdown">` header and `Copy Markdown` button)
-- `agent-docs/operations/<group>.md` — focused Markdown references for all 17 operation groups
+- `agent-docs/operations/<group>.md` — focused Markdown references for all 19 operation groups

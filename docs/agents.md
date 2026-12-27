@@ -14,7 +14,7 @@ Choose the role before choosing an API. A repository coding agent, a game-conten
 <div class="zv-pillars" markdown>
 <div markdown>**01 / Observe**Compact `WorldView`, JSON snapshots, or project file trees without mutating authority.</div>
 <div markdown>**02 / Validate**Check mutations with `dryRun: true`, `level.validate`, and diff previews before writes.</div>
-<div markdown>**03 / Act**Execute 115+ typed operations identically via MCP, HTTP REST, JSON-RPC, or CLI.</div>
+<div markdown>**03 / Act**Execute 123 typed operations identically via MCP, HTTP REST, JSON-RPC, or CLI.</div>
 <div markdown>**04 / Replay**Record commands and seeded RNG to replay deterministically in CI.</div>
 </div>
 

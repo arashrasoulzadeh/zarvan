@@ -12,8 +12,8 @@ This page reports the **latest measured runtime snapshot** of ZARVAN — strictl
 </div>
 
 <div class="zv-metrics">
-<div class="zv-metric-card"><strong>35 / 81</strong><span>Android scenes · 144 FPS Lock (P95 + dRSS gated)</span></div>
-<div class="zv-metric-card"><strong>1.41 / 4.89 ms</strong><span>Platformer 1M map · UI / GPU · 0/36 jank</span></div>
+<div class="zv-metric-card"><strong>41 / 81</strong><span>Android scenes · 144 FPS Lock (P95 + dRSS gated)</span></div>
+<div class="zv-metric-card"><strong>1.12 / 4.53 ms</strong><span>Platformer 1M map · UI / GPU · 0/36 jank</span></div>
 <div class="zv-metric-card"><strong>3.14 ms</strong><span>Web avg · 400 sprites · Post-FX off</span></div>
 </div>
 
@@ -21,12 +21,12 @@ This page reports the **latest measured runtime snapshot** of ZARVAN — strictl
     - **Timings (`ms`, `µs`, `P95`):** **↓ Lower is better** — less time per operation leaves more headroom inside the `16.7 ms` (60 FPS), `8.3 ms` (120 FPS), and `6.9 ms` (144 FPS) frame budgets.
     - **FPS lock counts & completion scores (`F / 100`, `%`):** **↑ Higher is better**.
 
-## 1. Android device profile · 27 Dec 2026 { #android-profile-2026-12-27 }
+## 1. Android device profile · 28 Dec 2026 { #android-profile-2026-12-28 }
 
-Measured in **Flutter Profile AOT** on a physical **Samsung SM S731B** (Exynos 2400e, Android 17 / API 37, Impeller Vulkan, `384×832` logical viewport, DPR `2.8125`) across **130 fullscreen cases**. Raw dataset: [android_sm_s731b_2026-12-27.json](data/android_sm_s731b_2026-12-27.json).
+Measured in **Flutter Profile AOT** on a physical **Samsung SM S731B** (Exynos 2400e, Android 17 / API 37, Impeller Vulkan, `384×832` logical viewport, DPR `2.8125`) across **138 fullscreen cases**. Raw dataset: [android_sm_s731b_2026-12-28.json](data/android_sm_s731b_2026-12-28.json).
 
 **GPU grade summary (81 render scenes, gated on P95 + zero jank + `dRSS < 25 MB` · ↑ more in green is better):**
-**35** `144 FPS Lock` (43.2%) · **8** `120 FPS Lock` (9.9%) · **23** `60 FPS Lock` (28.4%) · **14** `Over 60 Jank` (17.3%) · **1** `Critical Drop` (1.2%, `unity2d.shapes_100k_mixed`).
+**41** `144 FPS Lock` (50.6%) · **2** `120 FPS Lock` (2.5%) · **23** `60 FPS Lock` (28.4%) · **13** `Over 60 Jank` (16.0%) · **2** `Critical Drop` (2.5%, `unity2d.sprites_250k_static`, `unity2d.sprites_250k_moving`).
 
 ![ZARVAN Latest Android GPU Grades (81 Render Scenes) — More in green is better](img/runtime-suite-comparison.svg)
 
@@ -34,20 +34,20 @@ Measured in **Flutter Profile AOT** on a physical **Samsung SM S731B** (Exynos 2
 
 | Scene | UI Median ↓ | GPU Median ↓ | GPU P95 ↓ | Jank (60 FPS) ↓ | Grade ↑ |
 |---|---:|---:|---:|---:|---|
-| `mobile.render.sprites.batched.n10000` | 1.56 ms | 0.81 ms | 1.51 ms | 0/90 | `144 FPS Lock` |
-| `mobile.render.parallax.5_layers` | 0.34 ms | 0.64 ms | 0.82 ms | 0/75 | `144 FPS Lock` |
-| `mobile.render.tilemap.128x128.cached` | 0.41 ms | 0.80 ms | 1.64 ms | 0/90 | `144 FPS Lock` |
-| `mobile.stress.tilemap_cache_zoom.512x512` | 2.68 ms | 0.94 ms | 2.41 ms | 0/45 | `144 FPS Lock` |
-| `algo.render.frame_pacing_soak.180f` | 3.91 ms | 1.15 ms | 2.42 ms | 0/180 | `144 FPS Lock` |
-| `unity2d.sprite_animation.10k_animated` | 3.59 ms | 1.30 ms | 1.96 ms | 0/36 | `144 FPS Lock` |
-| `unity2d.lighting_night_city.128_lights` | 2.99 ms | 1.96 ms | 3.90 ms | 0/36 | `144 FPS Lock` |
-| `mobile.brutal.nineslice_storm.1k_panels` | 2.56 ms | 1.74 ms | 2.90 ms | 0/36 | `144 FPS Lock` |
-| `algo.render.fillrate_overdraw.16x` | 0.92 ms | 1.96 ms | 3.41 ms | 0/45 | `144 FPS Lock` |
-| `mobile.brutal.hudbar_hell.10k_anim` | 4.71 ms | 1.54 ms | 2.87 ms | 0/36 | `120 FPS Lock` |
-| `algo.render.frustum_cull.50k_98pct` | 5.48 ms | 1.38 ms | 1.68 ms | 0/45 | `120 FPS Lock` |
-| `unity2d.ribbon_bullet_trails.2500_x16` | 5.01 ms | 3.34 ms | 3.77 ms | 0/36 | `120 FPS Lock` |
-| `unity2d.rts_army.20k_units_selection` | 5.58 ms | 4.21 ms | 5.11 ms | 0/36 | `120 FPS Lock` |
-| `unity2d.platformer.huge_level_1024` | 1.41 ms | 4.89 ms | 13.35 ms | 0/36 | `60 FPS Lock` |
+| `mobile.render.sprites.batched.n10000` | 1.59 ms | 0.68 ms | 0.89 ms | 0/90 | `144 FPS Lock` |
+| `mobile.render.parallax.5_layers` | 0.42 ms | 0.78 ms | 1.02 ms | 0/75 | `144 FPS Lock` |
+| `mobile.render.tilemap.128x128.cached` | 1.04 ms | 2.09 ms | 2.48 ms | 0/90 | `144 FPS Lock` |
+| `mobile.stress.tilemap_cache_zoom.512x512` | 2.56 ms | 0.96 ms | 2.70 ms | 0/45 | `144 FPS Lock` |
+| `algo.render.frame_pacing_soak.180f` | 4.69 ms | 0.64 ms | 1.13 ms | 0/180 | `144 FPS Lock` |
+| `unity2d.sprite_animation.10k_animated` | 3.18 ms | 1.29 ms | 2.91 ms | 0/36 | `144 FPS Lock` |
+| `unity2d.lighting_night_city.128_lights` | 3.05 ms | 1.08 ms | 1.98 ms | 0/36 | `144 FPS Lock` |
+| `mobile.brutal.nineslice_storm.1k_panels` | 2.73 ms | 1.72 ms | 2.52 ms | 0/36 | `144 FPS Lock` |
+| `algo.render.fillrate_overdraw.16x` | 1.24 ms | 2.09 ms | 2.83 ms | 0/45 | `144 FPS Lock` |
+| `unity2d.ribbon_bullet_trails.2500_x16` | 4.73 ms | 2.38 ms | 2.86 ms | 0/36 | `144 FPS Lock` |
+| `mobile.brutal.hudbar_hell.10k_anim` | 3.98 ms | 1.86 ms | 3.18 ms | 0/36 | `60 FPS Lock` |
+| `algo.render.frustum_cull.50k_98pct` | 6.89 ms | 1.17 ms | 1.81 ms | 0/45 | `60 FPS Lock` |
+| `unity2d.rts_army.20k_units_selection` | 5.69 ms | 2.93 ms | 3.96 ms | 0/36 | `60 FPS Lock` |
+| `unity2d.platformer.huge_level_1024` | 1.12 ms | 4.53 ms | 9.95 ms | 0/36 | `60 FPS Lock` |
 
 ![Latest GPU Raster Time — Median and P95 (Lower is better)](img/runtime-workload-snapshot.svg)
 
@@ -55,28 +55,29 @@ Measured in **Flutter Profile AOT** on a physical **Samsung SM S731B** (Exynos 2
 
 | Scene | UI Median ↓ | GPU Median ↓ | GPU P95 ↓ | Grade ↑ |
 |---|---:|---:|---:|---|
-| `unity2d.grand_finale.all_systems_60k` | 20.88 ms | 4.91 ms | 7.09 ms | `Over 60 Jank` |
-| `unity2d.sprites_250k_static` | 26.19 ms | 10.66 ms | 13.06 ms | `Over 60 Jank` |
-| `unity2d.sprites_250k_moving` | 27.60 ms | 10.32 ms | 14.34 ms | `Over 60 Jank` |
-| `unity2d.shapes_100k_mixed` | 37.99 ms | 22.41 ms | 26.79 ms | `Critical Drop` |
+| `unity2d.grand_finale.all_systems_60k` | 20.12 ms | 5.72 ms | 10.84 ms | `Over 60 Jank` |
+| `unity2d.shapes_100k_mixed` | 18.65 ms | 11.58 ms | 12.80 ms | `Over 60 Jank` |
+| `unity2d.sprites_250k_static` | 33.60 ms | 11.51 ms | 13.94 ms | `Critical Drop` |
+| `unity2d.sprites_250k_moving` | 36.09 ms | 13.57 ms | 15.76 ms | `Critical Drop` |
 
 ### ECS, physics & concurrency (on-device AOT · ↓ Lower times are better)
 
 | Category | Workload | Median ↓ | P95 ↓ |
 |---|---|---:|---:|
-| ECS | `MovementSystem` · 1,000,000 entities | 5.266 ms/tick | 5.773 ms |
-| ECS | Contiguous iteration · 500,000 entities | 1.132 ms/pass | 1.168 ms |
-| ECS | `FixedStepper` integrate · 100,000 entities | 0.547 ms/tick | 0.657 ms |
-| ECS | Structural add/remove churn · 20,000 entities | 0.826 ms/pass | 5.179 ms |
-| ECS | Typed `EventBus` dispatch · 100,000 events | 5.537 ms/100k | 6.573 ms |
-| Physics | `RigidBodyWorld2D` · 2,000 bodies | 1.088 ms/tick | 1.163 ms |
-| Physics | `RigidBodyWorld2D` stack · 500 bodies (4 iters) | 0.418 ms/tick | 0.967 ms |
-| Physics | Dense collision · 5,000 entities | 1.041 ms/tick | 1.662 ms |
-| Physics | Mixed-radius collision · 2,000 entities | 1.081 ms/tick | 1.099 ms |
-| Physics | CCD swept raycasts · 2,000 bullets vs 10k | 2.584 ms | 3.068 ms |
-| Physics | Verlet chains · 50×48 (2,400 nodes) | 2.128 ms/tick | 2.253 ms |
-| Pathfinding | A* spiral maze · 128×128 | 0.077 ms/path | 0.081 ms |
-| Concurrency | `JobSystem` pathfinding batch · 64 (4 workers) | 3.590 ms/batch | 4.182 ms |
+| ECS | `MovementSystem` · 1,000,000 entities | 4.412 ms/tick | 9.046 ms |
+| ECS | Contiguous iteration · 500,000 entities | 1.160 ms/pass | 1.198 ms |
+| ECS | `FixedStepper` integrate · 100,000 entities | 0.359 ms/tick | 0.401 ms |
+| ECS | Structural add/remove churn · 20,000 entities | 0.805 ms/pass | 6.389 ms |
+| ECS | Typed `EventBus` dispatch · 100,000 events | 5.483 ms/100k | 5.997 ms |
+| Physics | `RigidBodyWorld2D` · 2,000 bodies | 1.306 ms/tick | 1.460 ms |
+| Physics | `RigidBodyWorld2D` stack · 500 bodies (4 iters) | 0.286 ms/tick | 0.314 ms |
+| Physics | Dense collision · 5,000 entities | 0.826 ms/tick | 0.851 ms |
+| Physics | Mixed-radius collision · 2,000 entities | 0.931 ms/tick | 0.957 ms |
+| Physics | Broadphase spatial hash · 100,000 entities | 17.195 ms | 25.082 ms |
+| Physics | CCD swept raycasts · 2,000 bullets vs 10k | 2.297 ms | 6.121 ms |
+| Physics | Verlet chains · 50×48 (2,400 nodes) | 2.280 ms/tick | 2.419 ms |
+| Pathfinding | A* spiral maze · 128×128 | 0.070 ms/path | 0.076 ms |
+| Concurrency | `JobSystem` pathfinding batch · 64 (4 workers) | 2.248 ms/batch | 2.636 ms |
 
 ![Fastest 12 On-Device CPU and Physics Benchmarks — Median and P95 (Lower is better)](img/runtime-scaling.svg)
 

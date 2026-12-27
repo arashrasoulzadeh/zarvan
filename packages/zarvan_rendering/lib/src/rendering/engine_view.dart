@@ -260,6 +260,13 @@ class EngineView extends StatefulWidget {
   /// shader pass). The legacy path remains the default for compatibility.
   final bool singlePassLighting;
 
+  /// Resolution scale for the offscreen ambient-lighting darkness layer
+  /// (`0.25` to `1.0`). Defaults to `1.0` for exact pixel parity. Setting
+  /// `0.5` renders the low-frequency darkness mask at quarter pixel count
+  /// (**4× less GPU fillrate**) and upscales smoothly, dramatically improving
+  /// multi-light and shadow-heavy mobile scenes.
+  final double lightingResolutionScale;
+
   /// Let shadow-casting lights use the GPU shadow shader on their own when
   /// that is safe: the shader is loaded, the light blocks only on tile edges
   /// (no `Collider(blocksLight)` entities, no one-way platforms), it uses no
@@ -329,6 +336,7 @@ class EngineView extends StatefulWidget {
     this.frameStats,
     this.cullBufferPx = 96.0,
     this.singlePassLighting = false,
+    this.lightingResolutionScale = 1.0,
     this.autoGpuShadows = true,
     this.showAutoTileBitmask = false,
     this.ySort = false,
@@ -431,6 +439,7 @@ class _EngineViewState extends State<EngineView>
   final _MirrorBatchPool _mirrorBatchPool = _MirrorBatchPool();
   final Map<int, List<int>> _spriteIndicesByZ = {};
   final Map<int, List<Position>> _spritePositionsByZ = {};
+  final Map<int, _ShapeBucket> _shapeBucketsByZ = {};
 
   /// Viewport manager for aspect-ratio and safe-area handling.
   ViewportManager? _viewportManager;
@@ -824,6 +833,7 @@ class _EngineViewState extends State<EngineView>
       staticTileMapChunkCache: _staticTileMapChunkCache,
       parallaxTileCache: _parallaxTileCache,
       singlePassLighting: widget.singlePassLighting,
+      lightingResolutionScale: widget.lightingResolutionScale,
       autoGpuShadows: widget.autoGpuShadows,
       showAutoTileBitmask: widget.showAutoTileBitmask,
       ySort: widget.ySort,
@@ -832,6 +842,7 @@ class _EngineViewState extends State<EngineView>
       mirrorBatchPool: _mirrorBatchPool,
       spriteIndicesByZ: _spriteIndicesByZ,
       spritePositionsByZ: _spritePositionsByZ,
+      shapeBucketsByZ: _shapeBucketsByZ,
       effectShaders: _effectShaders,
       textPainters: _textPainters,
       textDirection: widget.textDirection,
@@ -1230,6 +1241,7 @@ class _EnginePainter extends CustomPainter {
   /// multi-pass approach is skipped and `ambient_lighting.frag` computes
   /// the combined darkness mask in one fragment shader pass.
   final bool singlePassLighting;
+  final double lightingResolutionScale;
 
   /// See `EngineView.autoGpuShadows`.
   final bool autoGpuShadows;
@@ -1250,6 +1262,7 @@ class _EnginePainter extends CustomPainter {
   final _MirrorBatchPool? mirrorBatchPool;
   final Map<int, List<int>>? spriteIndicesByZ;
   final Map<int, List<Position>>? spritePositionsByZ;
+  final Map<int, _ShapeBucket>? shapeBucketsByZ;
   final _EffectShaderCache effectShaders;
   final TextPainterCache textPainters;
   final _RenderFrameState? frameState;
@@ -1289,6 +1302,7 @@ class _EnginePainter extends CustomPainter {
     this.staticTileMapChunkCache,
     this.parallaxTileCache,
     this.singlePassLighting = false,
+    this.lightingResolutionScale = 1.0,
     this.autoGpuShadows = true,
     this.showAutoTileBitmask = false,
     this.ySort = false,
@@ -1297,6 +1311,7 @@ class _EnginePainter extends CustomPainter {
     this.mirrorBatchPool,
     this.spriteIndicesByZ,
     this.spritePositionsByZ,
+    this.shapeBucketsByZ,
     required this.effectShaders,
     required this.textPainters,
     Listenable? repaint,
@@ -1314,9 +1329,12 @@ class _EnginePainter extends CustomPainter {
   /// entity with no recorded previous position (just spawned this
   /// frame, or fixed-timestep mode isn't in use at all).
   Offset _interpolated(EntityId entity, Position current) {
-    final prev = _prevPositions[entity];
-    if (prev == null) return Offset(current.x, current.y);
     final alpha = _interpAlpha;
+    if (alpha >= 1.0) return Offset(current.x, current.y);
+    final prevMap = _prevPositions;
+    if (prevMap.isEmpty) return Offset(current.x, current.y);
+    final prev = prevMap[entity];
+    if (prev == null) return Offset(current.x, current.y);
     return Offset(
       prev.x + (current.x - prev.x) * alpha,
       prev.y + (current.y - prev.y) * alpha,
@@ -1847,6 +1865,8 @@ class _EnginePainter extends CustomPainter {
   /// An earlier version drew every GPU light as an additive white glow over
   /// the scene and never lifted the darkness, so an untinted light showed as
   /// a solid white disc (confirmed on a Samsung SM-S731B, release build).
+  static int _lastGpuSegmentCount = _gpuMaxSegments;
+
   void _drawGpuLight(
     Canvas canvas,
     _LightRenderInfo info,
@@ -1857,11 +1877,32 @@ class _EnginePainter extends CustomPainter {
     // on the GPU, not a clean no-op, so it must never reach the shader.
     if (!info.screenRadius.isFinite || info.screenRadius <= 0) return;
     if (!info.screenPos.dx.isFinite || !info.screenPos.dy.isFinite) return;
-    final shader = GpuLightShader.shader();
-    if (shader == null) return;
 
     final segments = info.gpuSegments ??= _gpuLightSegmentsFor(info, size);
     final segmentCount = segments.length ~/ 2;
+
+    // Fast path: an unoccluded GPU light produces the exact same radial falloff
+    // as a CPU gradient circle without invoking the ray-segment shader.
+    if (segmentCount == 0 && revealDarkness) {
+      final intensity = info.light.intensity.clamp(0.0, 1.0);
+      canvas.drawCircle(
+        info.screenPos,
+        info.screenRadius,
+        Paint()
+          ..blendMode = BlendMode.dstOut
+          ..shader = ui.Gradient.radial(
+            info.screenPos,
+            info.screenRadius,
+            _falloffColors(Color.fromRGBO(255, 255, 255, intensity)),
+            _falloffStops,
+          ),
+      );
+      return;
+    }
+
+    final shader = GpuLightShader.shader();
+    if (shader == null) return;
+
     final color = revealDarkness
         ? const Color(0xFFFFFFFF)
         : Color(info.light.colorArgb);
@@ -1879,16 +1920,19 @@ class _EnginePainter extends CustomPainter {
       ..setFloat(u++, color.b)
       ..setFloat(u++, color.a)
       ..setFloat(u++, segmentCount.toDouble());
-    for (var i = 0; i < _gpuMaxSegments; i++) {
-      if (i < segmentCount) {
-        final a = segments[i * 2];
-        final b = segments[i * 2 + 1];
-        shader
-          ..setFloat(u++, a.dx)
-          ..setFloat(u++, a.dy)
-          ..setFloat(u++, b.dx)
-          ..setFloat(u++, b.dy);
-      } else {
+    for (var i = 0; i < segmentCount; i++) {
+      final a = segments[i * 2];
+      final b = segments[i * 2 + 1];
+      shader
+        ..setFloat(u++, a.dx)
+        ..setFloat(u++, a.dy)
+        ..setFloat(u++, b.dx)
+        ..setFloat(u++, b.dy);
+    }
+    // Only zero slots that were populated by the previous call instead of
+    // writing all 128 floats for every light.
+    if (_lastGpuSegmentCount > segmentCount) {
+      for (var i = segmentCount; i < _lastGpuSegmentCount; i++) {
         shader
           ..setFloat(u++, 0)
           ..setFloat(u++, 0)
@@ -1896,9 +1940,13 @@ class _EnginePainter extends CustomPainter {
           ..setFloat(u++, 0);
       }
     }
+    _lastGpuSegmentCount = segmentCount;
 
-    canvas.drawRect(
-      Rect.fromCircle(center: info.screenPos, radius: info.screenRadius),
+    // Draw a circle instead of a square bounding rect to skip ~27% wasted
+    // corner fragment shader invocations.
+    canvas.drawCircle(
+      info.screenPos,
+      info.screenRadius,
       Paint()
         ..shader = shader
         ..blendMode = revealDarkness ? BlendMode.dstOut : BlendMode.screen,
@@ -1951,10 +1999,28 @@ class _EnginePainter extends CustomPainter {
       infos = _collectLightRenderInfo(size, positions);
     }
 
-    canvas.saveLayer(
-      fullRect,
-      lightFilter != null ? (Paint()..blendMode = BlendMode.srcATop) : Paint(),
-    );
+    final lightScale = lightingResolutionScale.clamp(0.25, 1.0);
+    final useScaledLayer = lightScale < 0.999 && lightFilter == null;
+    if (useScaledLayer) {
+      final invScale = 1.0 / lightScale;
+      final scaledRect = Rect.fromLTWH(
+        0,
+        0,
+        size.width * lightScale,
+        size.height * lightScale,
+      );
+      canvas.save();
+      canvas.scale(invScale, invScale);
+      canvas.saveLayer(scaledRect, Paint());
+      canvas.scale(lightScale, lightScale);
+    } else {
+      canvas.saveLayer(
+        fullRect,
+        lightFilter != null
+            ? (Paint()..blendMode = BlendMode.srcATop)
+            : Paint(),
+      );
+    }
     canvas.drawRect(
       fullRect,
       Paint()
@@ -1985,6 +2051,7 @@ class _EnginePainter extends CustomPainter {
     }
 
     canvas.restore();
+    if (useScaledLayer) canvas.restore();
 
     // Color tint: additive, drawn *after* the darkness mask is
     // composited back onto the real scene (BlendMode.plus needs the
@@ -2993,6 +3060,16 @@ class _EnginePainter extends CustomPainter {
     final cameraZoom = camera.zoom;
     final cameraShake = camera.shakeOffset;
     final shakeFreeFromZ = camera.shakeFreeFromZ;
+    final prevPositions = _prevPositions;
+    final interpAlpha = _interpAlpha;
+    final useInterp = interpAlpha < 1.0 && prevPositions.isNotEmpty;
+    final halfW = size.width * 0.5;
+    final halfH = size.height * 0.5;
+    final shakeDx = cameraShake.dx * cameraZoom;
+    final shakeDy = cameraShake.dy * cameraZoom;
+    final hasShake = shakeDx != 0 || shakeDy != 0;
+    final canSkipRenderScale =
+        !autoSpriteLod && spriteRenderScale == 1.0;
 
     for (final zEntry in indicesByZ.entries) {
       final zIndices = zEntry.value;
@@ -3011,6 +3088,7 @@ class _EnginePainter extends CustomPainter {
       ui.Image? lastBatchImage;
       bool? lastBatchTinted;
       _SpriteBatch? lastBatch;
+      final zNoShake = shakeFreeFromZ != null && z >= shakeFreeFromZ;
 
       for (var k = 0; k < zIndices.length; k++) {
         final i = zIndices[k];
@@ -3032,38 +3110,48 @@ class _EnginePainter extends CustomPainter {
         }
         final atlas = lastAtlas!;
         final srcRect = lastSrcRect!;
-        final previousPosition = _prevPositions[entity];
-        final worldX = previousPosition == null
-            ? pos.x
-            : previousPosition.x +
-                  (pos.x - previousPosition.x) * _interpAlpha;
-        final worldY = previousPosition == null
-            ? pos.y
-            : previousPosition.y +
-                  (pos.y - previousPosition.y) * _interpAlpha;
+        final double worldX;
+        final double worldY;
+        if (useInterp) {
+          final previousPosition = prevPositions[entity];
+          if (previousPosition == null) {
+            worldX = pos.x;
+            worldY = pos.y;
+          } else {
+            worldX =
+                previousPosition.x + (pos.x - previousPosition.x) * interpAlpha;
+            worldY =
+                previousPosition.y + (pos.y - previousPosition.y) * interpAlpha;
+          }
+        } else {
+          worldX = pos.x;
+          worldY = pos.y;
+        }
         final anchorX = worldX + sprite.offsetX * sprite.scaleX;
         final anchorY = worldY + sprite.offsetY * sprite.scaleY;
-        final zoom = sprite.screenSpace ? 1.0 : cameraZoom;
-        final still =
-            !sprite.screenSpace &&
-            shakeFreeFromZ != null &&
-            sprite.zIndex >= shakeFreeFromZ;
-        final screenX = sprite.screenSpace
-            ? anchorX
-            : (anchorX - cameraX) * cameraZoom +
-                  size.width / 2 +
-                  (still ? 0 : cameraShake.dx * cameraZoom);
-        final screenY = sprite.screenSpace
-            ? anchorY
-            : (anchorY - cameraY) * cameraZoom +
-                  size.height / 2 +
-                  (still ? 0 : cameraShake.dy * cameraZoom);
-        final renderScale = _effectiveSpriteRenderScale(
-          sprite,
-          srcRect,
-          zoom,
-          size,
-        );
+        final isScreenSpace = sprite.screenSpace;
+        final zoom = isScreenSpace ? 1.0 : cameraZoom;
+        final double screenX;
+        final double screenY;
+        if (isScreenSpace) {
+          screenX = anchorX;
+          screenY = anchorY;
+        } else {
+          screenX = (anchorX - cameraX) * cameraZoom +
+              halfW +
+              (zNoShake || !hasShake ? 0 : shakeDx);
+          screenY = (anchorY - cameraY) * cameraZoom +
+              halfH +
+              (zNoShake || !hasShake ? 0 : shakeDy);
+        }
+        final renderScale = canSkipRenderScale
+            ? 1.0
+            : _effectiveSpriteRenderScale(
+                sprite,
+                srcRect,
+                zoom,
+                size,
+              );
         final cullRadius =
             lastSourceRadius *
             max(sprite.scaleX.abs(), sprite.scaleY.abs()) *
@@ -4759,7 +4847,8 @@ class _EnginePainter extends CustomPainter {
           entry.key,
           order++,
           (canvas) {
-          final vBatch = _ShapeBatch.shared..reset();
+          final paint = Paint();
+          final vBatch = _ShapeBatch.shared..reset()..attachSink(canvas, paint);
           for (var i = 0; i < batch.length; i++) {
             final b = batch[i];
             final hh = b.h * 0.5;
@@ -4770,7 +4859,8 @@ class _EnginePainter extends CustomPainter {
               vBatch.addQuad(b.x + fw * 0.5, cy, fw * 0.5, hh, 0, b.fg);
             }
           }
-          vBatch.flush(canvas, Paint());
+          vBatch.flush(canvas, paint);
+          vBatch.detachSink();
         },
           sortY: batchSortY,
         ),
@@ -4789,58 +4879,122 @@ class _EnginePainter extends CustomPainter {
   ) {
     final shapes = world.componentsOf<Shape>();
     if (shapes.length == 0) return order;
-    Map<int, List<({Shape shape, Offset center, double zoom, double sortY})>>? byZ;
+    final byZ = shapeBucketsByZ ?? <int, _ShapeBucket>{};
+    if (shapeBucketsByZ != null) {
+      for (final bucket in byZ.values) {
+        bucket.reset();
+      }
+    }
+    final prevPositions = _prevPositions;
+    final interpAlpha = _interpAlpha;
+    final useInterp = interpAlpha < 1.0 && prevPositions.isNotEmpty;
+    final cameraX = camera.x;
+    final cameraY = camera.y;
+    final cameraZoom = camera.zoom;
+    final cameraShake = camera.shakeOffset;
+    final shakeFreeFromZ = camera.shakeFreeFromZ;
+    final hasRotation = camera.rotation != 0;
+    final shakeDx = cameraShake.dx * cameraZoom;
+    final shakeDy = cameraShake.dy * cameraZoom;
+    final hasShake = shakeDx != 0 || shakeDy != 0;
+    final halfW = size.width * 0.5;
+    final halfH = size.height * 0.5;
+    final viewW = size.width;
+    final viewH = size.height;
+    final buffer = cullBufferPx;
+    final doYSort = ySort;
+    int? lastZ;
+    _ShapeBucket? lastBucket;
+    var anyVisible = false;
+
     for (var i = 0; i < shapes.length; i++) {
       final entity = shapes.entityAt(i);
       final shape = shapes.denseAt(i);
       final pos = positions.get(entity);
       if (pos == null) continue;
-      final worldPos = _interpolated(entity, pos);
-      final center = shape.screenSpace
-          ? worldPos
-          : camera.worldToScreen(
-              worldPos.dx,
-              worldPos.dy,
-              size,
-              zIndex: shape.zIndex,
-            );
-      final zoom = shape.screenSpace ? 1.0 : camera.zoom;
-      if (!spriteOnScreen(
-        center,
-        shape.width,
-        shape.height,
-        zoom,
-        size,
-        cullBufferPx + shape.strokeWidth * zoom,
-      )) {
+      final double wx;
+      final double wy;
+      if (useInterp) {
+        final prev = prevPositions[entity];
+        if (prev == null) {
+          wx = pos.x;
+          wy = pos.y;
+        } else {
+          wx = prev.x + (pos.x - prev.x) * interpAlpha;
+          wy = prev.y + (pos.y - prev.y) * interpAlpha;
+        }
+      } else {
+        wx = pos.x;
+        wy = pos.y;
+      }
+      final z = shape.zIndex;
+      final double cx;
+      final double cy;
+      final double zoom;
+      if (shape.screenSpace) {
+        cx = wx;
+        cy = wy;
+        zoom = 1.0;
+      } else if (hasRotation) {
+        final screen = camera.worldToScreen(wx, wy, size, zIndex: z);
+        cx = screen.dx;
+        cy = screen.dy;
+        zoom = cameraZoom;
+      } else {
+        final still = shakeFreeFromZ != null && z >= shakeFreeFromZ;
+        cx = (wx - cameraX) * cameraZoom +
+            halfW +
+            (still || !hasShake ? 0 : shakeDx);
+        cy = (wy - cameraY) * cameraZoom +
+            halfH +
+            (still || !hasShake ? 0 : shakeDy);
+        zoom = cameraZoom;
+      }
+      final halfSpanW = shape.width * zoom * 0.5;
+      final halfSpanH = shape.height * zoom * 0.5;
+      final reachX = halfSpanW + buffer + shape.strokeWidth * zoom;
+      final reachY = halfSpanH + buffer + shape.strokeWidth * zoom;
+      if (cx + reachX <= 0 ||
+          cy + reachY <= 0 ||
+          cx - reachX >= viewW ||
+          cy - reachY >= viewH) {
         continue;
       }
-      ((byZ ??= {})[shape.zIndex] ??= []).add((
-        shape: shape,
-        center: center,
-        zoom: zoom,
-        sortY: worldPos.dy,
-      ));
+      anyVisible = true;
+      if (z != lastZ) {
+        lastZ = z;
+        lastBucket = byZ[z] ??= _ShapeBucket();
+      }
+      lastBucket!.add(shape, cx, cy, zoom, doYSort ? wy : 0.0);
     }
-    if (byZ == null) return order;
+    if (!anyVisible) return order;
     for (final entry in byZ.entries) {
-      final batch = entry.value;
-      if (ySort && batch.length > 1) {
-        batch.sort((a, b) => a.sortY.compareTo(b.sortY));
+      final bucket = entry.value;
+      if (bucket.count == 0) continue;
+      if (doYSort && bucket.count > 1) {
+        bucket.sortByY();
       }
       items.add(
         _DrawItem(entry.key, order++, (canvas) {
           final paint = Paint();
-          final vBatch = _ShapeBatch.shared;
-          vBatch.reset();
-          for (var i = 0; i < batch.length; i++) {
-            final item = batch[i];
-            final shape = item.shape;
-            final added = _tryBatchShape(
+          final vBatch = _ShapeBatch.shared
+            ..reset()
+            ..attachSink(canvas, paint);
+          final n = bucket.count;
+          final bucketShapes = bucket.shapes;
+          final centers = bucket.centers;
+          final zooms = bucket.zooms;
+          for (var i = 0; i < n; i++) {
+            final shape = bucketShapes[i];
+            final cx = centers[i * 2];
+            final cy = centers[i * 2 + 1];
+            final zoom = zooms[i];
+            final added = _tryBatchShapeXY(
               vBatch,
               shape,
-              item.center,
-              item.zoom,
+              cx,
+              cy,
+              zoom,
             );
             if (!added) {
               if (vBatch.hasVertices) {
@@ -4849,8 +5003,8 @@ class _EnginePainter extends CustomPainter {
               paintShape(
                 canvas,
                 shape,
-                item.center,
-                item.zoom,
+                Offset(cx, cy),
+                zoom,
                 paint: paint,
               );
             }
@@ -4858,6 +5012,7 @@ class _EnginePainter extends CustomPainter {
           if (vBatch.hasVertices) {
             vBatch.flush(canvas, paint);
           }
+          vBatch.detachSink();
         }),
       );
     }
@@ -5589,34 +5744,71 @@ class _SpriteBatchPool {
 }
 
 // Mirrors follow the same frame lifetime as ordinary sprite batches.
-/// Batches small solid/ring vector shapes into a single `Canvas.drawVertices`
-/// call (preserving exact painter's-algorithm order) instead of issuing
+/// Pooled flat-buffer storage for visible [Shape] instances in one `zIndex`
+/// band — avoids allocating a Dart record and two `Offset` objects per shape
+/// every frame.
+class _ShapeBucket {
+  final List<Shape> shapes = [];
+  Float32List centers = Float32List(128);
+  Float32List zooms = Float32List(64);
+  Float32List sortYs = Float32List(64);
+  int count = 0;
+
+  void reset() {
+    shapes.clear();
+    count = 0;
+  }
+
+  @pragma('vm:prefer-inline')
+  void add(Shape shape, double cx, double cy, double zoom, double sortY) {
+    final i = count;
+    if (i == zooms.length) {
+      final nextCap = zooms.length * 2;
+      centers = Float32List(nextCap * 2)..setRange(0, i * 2, centers);
+      zooms = Float32List(nextCap)..setRange(0, i, zooms);
+      sortYs = Float32List(nextCap)..setRange(0, i, sortYs);
+    }
+    shapes.add(shape);
+    centers[i * 2] = cx;
+    centers[i * 2 + 1] = cy;
+    zooms[i] = zoom;
+    sortYs[i] = sortY;
+    count = i + 1;
+  }
+
+  void sortByY() {
+    final n = count;
+    if (n <= 1) return;
+    final indices = List<int>.generate(n, (i) => i);
+    final ys = sortYs;
+    indices.sort((a, b) => ys[a].compareTo(ys[b]));
+    final nextShapes = List<Shape>.generate(n, (i) => shapes[indices[i]]);
+    final nextCenters = Float32List(centers.length);
+    final nextZooms = Float32List(zooms.length);
+    final nextYs = Float32List(sortYs.length);
+    for (var i = 0; i < n; i++) {
+      final src = indices[i];
+      nextCenters[i * 2] = centers[src * 2];
+      nextCenters[i * 2 + 1] = centers[src * 2 + 1];
+      nextZooms[i] = zooms[src];
+      nextYs[i] = ys[src];
+    }
+    shapes
+      ..clear()
+      ..addAll(nextShapes);
+    centers = nextCenters;
+    zooms = nextZooms;
+    sortYs = nextYs;
+  }
+}
+
+/// Batches small solid/ring vector shapes into indexed `Canvas.drawVertices`
+/// calls (preserving exact painter's-algorithm order) instead of issuing
 /// thousands of individual `drawCircle`/`drawPath`/`drawRRect` calls.
 class _ShapeBatch {
   static final _ShapeBatch shared = _ShapeBatch();
   static const int _circleSegments = 12;
   static const int _maxVertsPerChunk = 60000;
-  static Uint16List _sharedQuadIndices = Uint16List(0);
-
-  static Uint16List _quadIndicesFor(int quads) {
-    final needed = quads * 6;
-    if (_sharedQuadIndices.length < needed) {
-      var cap = quads;
-      final next = Uint16List(cap * 6);
-      for (var i = 0; i < cap; i++) {
-        final v = i * 4;
-        final o = i * 6;
-        next[o] = v;
-        next[o + 1] = v + 1;
-        next[o + 2] = v + 2;
-        next[o + 3] = v;
-        next[o + 4] = v + 2;
-        next[o + 5] = v + 3;
-      }
-      _sharedQuadIndices = next;
-    }
-    return _sharedQuadIndices;
-  }
   static const List<double> _cos = [
     1.0,
     0.8660254037844386,
@@ -5646,32 +5838,68 @@ class _ShapeBatch {
     -0.5,
   ];
 
-  Float32List _pos = Float32List(1024);
-  Int32List _col = Int32List(512);
+  // Unified indexed geometry buffer so mixed quads/circles/rings/outlines
+  // preserve exact painter's order in a single drawVertices call per 60k verts.
+  Float32List _pos = Float32List(2048);
+  Int32List _col = Int32List(1024);
+  Uint16List _idx = Uint16List(3072);
   int _vertCount = 0;
+  int _idxCount = 0;
 
-  // Separate indexed quad buffer (4 verts/quad vs 6 verts/quad = -33% RAM & CPU).
-  Float32List _qPos = Float32List(1024);
-  Int32List _qCol = Int32List(512);
-  int _quadCount = 0;
+  // Flush target used only when a single batch exceeds Uint16 index capacity.
+  Canvas? _activeCanvas;
+  Paint? _activePaint;
 
-  bool get hasVertices => _vertCount > 0 || _quadCount > 0;
+  bool get hasVertices => _idxCount > 0;
 
   void reset() {
     _vertCount = 0;
-    _quadCount = 0;
+    _idxCount = 0;
   }
 
-  void _ensureQuads(int extraQuads) {
-    final neededVerts = (_quadCount + extraQuads) * 4;
-    if (neededVerts > _qCol.length) {
-      var cap = _qCol.length;
+  /// Optional flush sink for huge mixed scenes (>60k vertices per z-layer) so
+  /// chunk flushes happen automatically while preserving exact painter's order.
+  void attachSink(Canvas canvas, Paint paint) {
+    _activeCanvas = canvas;
+    _activePaint = paint;
+  }
+
+  void detachSink() {
+    _activeCanvas = null;
+    _activePaint = null;
+  }
+
+  @pragma('vm:prefer-inline')
+  void _ensure(int extraVerts, int extraIndices) {
+    if (_vertCount + extraVerts > _maxVertsPerChunk && _activeCanvas != null) {
+      flush(_activeCanvas!, _activePaint!);
+    }
+    final neededVerts = _vertCount + extraVerts;
+    if (neededVerts > _col.length) {
+      var cap = _col.length;
       while (cap < neededVerts) {
         cap *= 2;
       }
-      _qPos = Float32List(cap * 2)..setRange(0, _quadCount * 8, _qPos);
-      _qCol = Int32List(cap)..setRange(0, _quadCount * 4, _qCol);
+      _pos = Float32List(cap * 2)..setRange(0, _vertCount * 2, _pos);
+      _col = Int32List(cap)..setRange(0, _vertCount, _col);
     }
+    final neededIdx = _idxCount + extraIndices;
+    if (neededIdx > _idx.length) {
+      var cap = _idx.length;
+      while (cap < neededIdx) {
+        cap *= 2;
+      }
+      _idx = Uint16List(cap)..setRange(0, _idxCount, _idx);
+    }
+  }
+
+  @pragma('vm:prefer-inline')
+  int _vert(double x, double y, int color) {
+    final v = _vertCount++;
+    _pos[v * 2] = x;
+    _pos[v * 2 + 1] = y;
+    _col[v] = color;
+    return v;
   }
 
   @pragma('vm:prefer-inline')
@@ -5686,58 +5914,29 @@ class _ShapeBatch {
     double y3,
     int color,
   ) {
-    final p = _quadCount * 8;
-    _qPos[p] = x0;
-    _qPos[p + 1] = y0;
-    _qPos[p + 2] = x1;
-    _qPos[p + 3] = y1;
-    _qPos[p + 4] = x2;
-    _qPos[p + 5] = y2;
-    _qPos[p + 6] = x3;
-    _qPos[p + 7] = y3;
-    final c = _quadCount * 4;
-    _qCol[c] = color;
-    _qCol[c + 1] = color;
-    _qCol[c + 2] = color;
-    _qCol[c + 3] = color;
-    _quadCount++;
-  }
-
-  void _ensure(int extraVerts) {
-    final neededVerts = _vertCount + extraVerts;
-    if (neededVerts > _col.length) {
-      var cap = _col.length;
-      while (cap < neededVerts) {
-        cap *= 2;
-      }
-      final nextPos = Float32List(cap * 2)..setRange(0, _vertCount * 2, _pos);
-      final nextCol = Int32List(cap)..setRange(0, _vertCount, _col);
-      _pos = nextPos;
-      _col = nextCol;
-    }
-  }
-
-  @pragma('vm:prefer-inline')
-  void _tri(
-    double x0,
-    double y0,
-    double x1,
-    double y1,
-    double x2,
-    double y2,
-    int color,
-  ) {
-    final p = _vertCount * 2;
+    final base = _vertCount;
+    final p = base * 2;
     _pos[p] = x0;
     _pos[p + 1] = y0;
     _pos[p + 2] = x1;
     _pos[p + 3] = y1;
     _pos[p + 4] = x2;
     _pos[p + 5] = y2;
-    _col[_vertCount] = color;
-    _col[_vertCount + 1] = color;
-    _col[_vertCount + 2] = color;
-    _vertCount += 3;
+    _pos[p + 6] = x3;
+    _pos[p + 7] = y3;
+    _col[base] = color;
+    _col[base + 1] = color;
+    _col[base + 2] = color;
+    _col[base + 3] = color;
+    _vertCount = base + 4;
+    final o = _idxCount;
+    _idx[o] = base;
+    _idx[o + 1] = base + 1;
+    _idx[o + 2] = base + 2;
+    _idx[o + 3] = base;
+    _idx[o + 4] = base + 2;
+    _idx[o + 5] = base + 3;
+    _idxCount = o + 6;
   }
 
   void addQuad(
@@ -5748,7 +5947,7 @@ class _ShapeBatch {
     double rot,
     int color,
   ) {
-    _ensureQuads(1);
+    _ensure(4, 6);
     final c = rot == 0 ? 1.0 : cos(rot);
     final s = rot == 0 ? 0.0 : sin(rot);
     final x0 = cx - hw * c + hh * s, y0 = cy - hw * s - hh * c;
@@ -5773,25 +5972,30 @@ class _ShapeBatch {
       addQuad(cx, cy, hw, hh, rot, color);
       return;
     }
-    _ensure(24);
+    // 8 indexed verts + 24 indices instead of 24 unindexed verts (-67%).
+    _ensure(8, 24);
     final c = rot == 0 ? 1.0 : cos(rot);
     final s = rot == 0 ? 0.0 : sin(rot);
-    final ox0 = cx - hw * c + hh * s, oy0 = cy - hw * s - hh * c;
-    final ox1 = cx + hw * c + hh * s, oy1 = cy + hw * s - hh * c;
-    final ox2 = cx + hw * c - hh * s, oy2 = cy + hw * s + hh * c;
-    final ox3 = cx - hw * c - hh * s, oy3 = cy - hw * s + hh * c;
-    final ix0 = cx - ihw * c + ihh * s, iy0 = cy - ihw * s - ihh * c;
-    final ix1 = cx + ihw * c + ihh * s, iy1 = cy + ihw * s - ihh * c;
-    final ix2 = cx + ihw * c - ihh * s, iy2 = cy + ihw * s + ihh * c;
-    final ix3 = cx - ihw * c - ihh * s, iy3 = cy - ihw * s + ihh * c;
-    _tri(ox0, oy0, ox1, oy1, ix1, iy1, color);
-    _tri(ox0, oy0, ix1, iy1, ix0, iy0, color);
-    _tri(ox1, oy1, ox2, oy2, ix2, iy2, color);
-    _tri(ox1, oy1, ix2, iy2, ix1, iy1, color);
-    _tri(ox2, oy2, ox3, oy3, ix3, iy3, color);
-    _tri(ox2, oy2, ix3, iy3, ix2, iy2, color);
-    _tri(ox3, oy3, ox0, oy0, ix0, iy0, color);
-    _tri(ox3, oy3, ix0, iy0, ix3, iy3, color);
+    final b = _vertCount;
+    _vert(cx - hw * c + hh * s, cy - hw * s - hh * c, color);
+    _vert(cx + hw * c + hh * s, cy + hw * s - hh * c, color);
+    _vert(cx + hw * c - hh * s, cy + hw * s + hh * c, color);
+    _vert(cx - hw * c - hh * s, cy - hw * s + hh * c, color);
+    _vert(cx - ihw * c + ihh * s, cy - ihw * s - ihh * c, color);
+    _vert(cx + ihw * c + ihh * s, cy + ihw * s - ihh * c, color);
+    _vert(cx + ihw * c - ihh * s, cy + ihw * s + ihh * c, color);
+    _vert(cx - ihw * c - ihh * s, cy - ihw * s + ihh * c, color);
+    var o = _idxCount;
+    for (var i = 0; i < 4; i++) {
+      final j = (i + 1) & 3;
+      _idx[o++] = b + i;
+      _idx[o++] = b + j;
+      _idx[o++] = b + 4 + j;
+      _idx[o++] = b + i;
+      _idx[o++] = b + 4 + j;
+      _idx[o++] = b + 4 + i;
+    }
+    _idxCount = o;
   }
 
   void addOutlinedDiamond(
@@ -5809,25 +6013,30 @@ class _ShapeBatch {
       addDiamond(cx, cy, hw, hh, rot, color);
       return;
     }
-    _ensure(24);
+    // 8 indexed verts + 24 indices instead of 24 unindexed verts (-67%).
+    _ensure(8, 24);
     final c = rot == 0 ? 1.0 : cos(rot);
     final s = rot == 0 ? 0.0 : sin(rot);
-    final ox0 = cx + hh * s, oy0 = cy - hh * c;
-    final ox1 = cx + hw * c, oy1 = cy + hw * s;
-    final ox2 = cx - hh * s, oy2 = cy + hh * c;
-    final ox3 = cx - hw * c, oy3 = cy - hw * s;
-    final ix0 = cx + ihh * s, iy0 = cy - ihh * c;
-    final ix1 = cx + ihw * c, iy1 = cy + ihw * s;
-    final ix2 = cx - ihh * s, iy2 = cy + ihh * c;
-    final ix3 = cx - ihw * c, iy3 = cy - ihw * s;
-    _tri(ox0, oy0, ox1, oy1, ix1, iy1, color);
-    _tri(ox0, oy0, ix1, iy1, ix0, iy0, color);
-    _tri(ox1, oy1, ox2, oy2, ix2, iy2, color);
-    _tri(ox1, oy1, ix2, iy2, ix1, iy1, color);
-    _tri(ox2, oy2, ox3, oy3, ix3, iy3, color);
-    _tri(ox2, oy2, ix3, iy3, ix2, iy2, color);
-    _tri(ox3, oy3, ox0, oy0, ix0, iy0, color);
-    _tri(ox3, oy3, ix0, iy0, ix3, iy3, color);
+    final b = _vertCount;
+    _vert(cx + hh * s, cy - hh * c, color);
+    _vert(cx + hw * c, cy + hw * s, color);
+    _vert(cx - hh * s, cy + hh * c, color);
+    _vert(cx - hw * c, cy - hw * s, color);
+    _vert(cx + ihh * s, cy - ihh * c, color);
+    _vert(cx + ihw * c, cy + ihw * s, color);
+    _vert(cx - ihh * s, cy + ihh * c, color);
+    _vert(cx - ihw * c, cy - ihw * s, color);
+    var o = _idxCount;
+    for (var i = 0; i < 4; i++) {
+      final j = (i + 1) & 3;
+      _idx[o++] = b + i;
+      _idx[o++] = b + j;
+      _idx[o++] = b + 4 + j;
+      _idx[o++] = b + i;
+      _idx[o++] = b + 4 + j;
+      _idx[o++] = b + 4 + i;
+    }
+    _idxCount = o;
   }
 
   void addDiamond(
@@ -5838,7 +6047,7 @@ class _ShapeBatch {
     double rot,
     int color,
   ) {
-    _ensureQuads(1);
+    _ensure(4, 6);
     final c = rot == 0 ? 1.0 : cos(rot);
     final s = rot == 0 ? 0.0 : sin(rot);
     final x0 = cx + hh * s, y0 = cy - hh * c;
@@ -5849,21 +6058,24 @@ class _ShapeBatch {
   }
 
   void addCircle(double cx, double cy, double r, int color) {
-    // Sub-7px circles are visually identical at 6 segments and use half the triangles.
+    // Sub-7px circles are visually identical at 6 segments and use half the tris.
+    // Indexed fan: 13 verts (7 verts small) vs 36 (18 small) unindexed (-64%).
     final step = r <= 3.5 ? 2 : 1;
-    _ensure((_circleSegments ~/ step) * 3);
+    final segs = _circleSegments ~/ step;
+    _ensure(segs + 1, segs * 3);
+    final center = _vert(cx, cy, color);
+    final ringStart = center + 1;
     for (var i = 0; i < _circleSegments; i += step) {
-      final j = (i + step) >= _circleSegments ? 0 : i + step;
-      _tri(
-        cx,
-        cy,
-        cx + _cos[i] * r,
-        cy + _sin[i] * r,
-        cx + _cos[j] * r,
-        cy + _sin[j] * r,
-        color,
-      );
+      _vert(cx + _cos[i] * r, cy + _sin[i] * r, color);
     }
+    var o = _idxCount;
+    for (var k = 0; k < segs; k++) {
+      final next = (k + 1) == segs ? 0 : k + 1;
+      _idx[o++] = center;
+      _idx[o++] = ringStart + k;
+      _idx[o++] = ringStart + next;
+    }
+    _idxCount = o;
   }
 
   void addDashedSegment(
@@ -5889,9 +6101,18 @@ class _ShapeBatch {
       final end = (d + dash < len) ? d + dash : len;
       final ax = x0 + ux * d, ay = y0 + uy * d;
       final bx = x0 + ux * end, by = y0 + uy * end;
-      _ensure(6);
-      _tri(ax + nx, ay + ny, bx + nx, by + ny, bx - nx, by - ny, color);
-      _tri(ax + nx, ay + ny, bx - nx, by - ny, ax - nx, ay - ny, color);
+      _ensure(4, 6);
+      _quad(
+        ax + nx,
+        ay + ny,
+        bx + nx,
+        by + ny,
+        bx - nx,
+        by - ny,
+        ax - nx,
+        ay - ny,
+        color,
+      );
       d += step;
     }
   }
@@ -5919,9 +6140,18 @@ class _ShapeBatch {
       final l = sqrt(dx * dx + dy * dy);
       if (l > 0.001) {
         final nx = -dy / l * stroke * 0.5, ny = dx / l * stroke * 0.5;
-        _ensure(6);
-        _tri(x0 + nx, y0 + ny, x1 + nx, y1 + ny, x1 - nx, y1 - ny, color);
-        _tri(x0 + nx, y0 + ny, x1 - nx, y1 - ny, x0 - nx, y0 - ny, color);
+        _ensure(4, 6);
+        _quad(
+          x0 + nx,
+          y0 + ny,
+          x1 + nx,
+          y1 + ny,
+          x1 - nx,
+          y1 - ny,
+          x0 - nx,
+          y0 - ny,
+          color,
+        );
       }
       d += step;
     }
@@ -5955,9 +6185,18 @@ class _ShapeBatch {
         final inv = halfW / len;
         final nx = -dy * inv;
         final ny = dx * inv;
-        _ensure(6);
-        _tri(x0 + nx, y0 + ny, x1 + nx, y1 + ny, x1 - nx, y1 - ny, color);
-        _tri(x0 + nx, y0 + ny, x1 - nx, y1 - ny, x0 - nx, y0 - ny, color);
+        _ensure(4, 6);
+        _quad(
+          x0 + nx,
+          y0 + ny,
+          x1 + nx,
+          y1 + ny,
+          x1 - nx,
+          y1 - ny,
+          x0 - nx,
+          y0 - ny,
+          color,
+        );
       }
       x0 = x1;
       y0 = y1;
@@ -5965,65 +6204,55 @@ class _ShapeBatch {
   }
 
   void addRing(double cx, double cy, double rOuter, double rInner, int color) {
+    // Indexed ring: 24 verts (12 small) vs 72 (36 small) unindexed (-67%).
     final step = rOuter <= 3.5 ? 2 : 1;
-    _ensure((_circleSegments ~/ step) * 6);
+    final segs = _circleSegments ~/ step;
+    _ensure(segs * 2, segs * 6);
+    final outerStart = _vertCount;
+    final innerStart = outerStart + segs;
     for (var i = 0; i < _circleSegments; i += step) {
-      final j = (i + step) >= _circleSegments ? 0 : i + step;
-      final ox0 = cx + _cos[i] * rOuter, oy0 = cy + _sin[i] * rOuter;
-      final ox1 = cx + _cos[j] * rOuter, oy1 = cy + _sin[j] * rOuter;
-      final ix0 = cx + _cos[i] * rInner, iy0 = cy + _sin[i] * rInner;
-      final ix1 = cx + _cos[j] * rInner, iy1 = cy + _sin[j] * rInner;
-      _tri(ox0, oy0, ox1, oy1, ix1, iy1, color);
-      _tri(ox0, oy0, ix1, iy1, ix0, iy0, color);
+      _vert(cx + _cos[i] * rOuter, cy + _sin[i] * rOuter, color);
     }
+    for (var i = 0; i < _circleSegments; i += step) {
+      _vert(cx + _cos[i] * rInner, cy + _sin[i] * rInner, color);
+    }
+    var o = _idxCount;
+    for (var k = 0; k < segs; k++) {
+      final next = (k + 1) == segs ? 0 : k + 1;
+      _idx[o++] = outerStart + k;
+      _idx[o++] = outerStart + next;
+      _idx[o++] = innerStart + next;
+      _idx[o++] = outerStart + k;
+      _idx[o++] = innerStart + next;
+      _idx[o++] = innerStart + k;
+    }
+    _idxCount = o;
   }
 
   void flush(Canvas canvas, Paint paint) {
-    if (_vertCount == 0 && _quadCount == 0) return;
+    if (_idxCount == 0) return;
     paint
       ..shader = null
       ..style = PaintingStyle.fill
       ..color = const Color(0xFFFFFFFF);
-    if (_quadCount > 0) {
-      const maxQuadsPerCall = _maxVertsPerChunk ~/ 4;
-      for (var from = 0; from < _quadCount; from += maxQuadsPerCall) {
-        final q = (_quadCount - from) < maxQuadsPerCall
-            ? (_quadCount - from)
-            : maxQuadsPerCall;
-        final verts = ui.Vertices.raw(
-          ui.VertexMode.triangles,
-          Float32List.sublistView(_qPos, from * 8, (from + q) * 8),
-          colors: Int32List.sublistView(_qCol, from * 4, (from + q) * 4),
-          indices: Uint16List.sublistView(_quadIndicesFor(q), 0, q * 6),
-        );
-        canvas.drawVertices(verts, BlendMode.srcOver, paint);
-        verts.dispose();
-      }
-      _quadCount = 0;
-    }
-    if (_vertCount > 0) {
-      const maxVertsPerCall = 48000;
-      for (var from = 0; from < _vertCount; from += maxVertsPerCall) {
-        final n = (_vertCount - from) < maxVertsPerCall
-            ? (_vertCount - from)
-            : maxVertsPerCall;
-        final verts = ui.Vertices.raw(
-          ui.VertexMode.triangles,
-          Float32List.sublistView(_pos, from * 2, (from + n) * 2),
-          colors: Int32List.sublistView(_col, from, from + n),
-        );
-        canvas.drawVertices(verts, BlendMode.srcOver, paint);
-        verts.dispose();
-      }
-      _vertCount = 0;
-    }
+    final verts = ui.Vertices.raw(
+      ui.VertexMode.triangles,
+      Float32List.sublistView(_pos, 0, _vertCount * 2),
+      colors: Int32List.sublistView(_col, 0, _vertCount),
+      indices: Uint16List.sublistView(_idx, 0, _idxCount),
+    );
+    canvas.drawVertices(verts, BlendMode.srcOver, paint);
+    verts.dispose();
+    _vertCount = 0;
+    _idxCount = 0;
   }
 }
 
-bool _tryBatchShape(
+bool _tryBatchShapeXY(
   _ShapeBatch batch,
   Shape shape,
-  Offset center,
+  double centerX,
+  double centerY,
   double scale,
 ) {
   final alpha = shape.alpha.clamp(0.0, 1.0);
@@ -6050,15 +6279,15 @@ bool _tryBatchShape(
     switch (shape.kind) {
       case ShapeKind.circle:
       case ShapeKind.ring:
-        batch.addDashedCircle(center.dx, center.dy, hw, lineW, dash, gap, color);
+        batch.addDashedCircle(centerX, centerY, hw, lineW, dash, gap, color);
         return true;
       case ShapeKind.roundedRect:
         final c = shape.rotation == 0 ? 1.0 : cos(shape.rotation);
         final s = shape.rotation == 0 ? 0.0 : sin(shape.rotation);
-        final x0 = center.dx - hw * c + hh * s, y0 = center.dy - hw * s - hh * c;
-        final x1 = center.dx + hw * c + hh * s, y1 = center.dy + hw * s - hh * c;
-        final x2 = center.dx + hw * c - hh * s, y2 = center.dy + hw * s + hh * c;
-        final x3 = center.dx - hw * c - hh * s, y3 = center.dy - hw * s + hh * c;
+        final x0 = centerX - hw * c + hh * s, y0 = centerY - hw * s - hh * c;
+        final x1 = centerX + hw * c + hh * s, y1 = centerY + hw * s - hh * c;
+        final x2 = centerX + hw * c - hh * s, y2 = centerY + hw * s + hh * c;
+        final x3 = centerX - hw * c - hh * s, y3 = centerY - hw * s + hh * c;
         batch.addDashedSegment(x0, y0, x1, y1, lineW, dash, gap, color);
         batch.addDashedSegment(x1, y1, x2, y2, lineW, dash, gap, color);
         batch.addDashedSegment(x2, y2, x3, y3, lineW, dash, gap, color);
@@ -6067,10 +6296,10 @@ bool _tryBatchShape(
       case ShapeKind.diamond:
         final c = shape.rotation == 0 ? 1.0 : cos(shape.rotation);
         final s = shape.rotation == 0 ? 0.0 : sin(shape.rotation);
-        final x0 = center.dx + hh * s, y0 = center.dy - hh * c;
-        final x1 = center.dx + hw * c, y1 = center.dy + hw * s;
-        final x2 = center.dx - hh * s, y2 = center.dy + hh * c;
-        final x3 = center.dx - hw * c, y3 = center.dy - hw * s;
+        final x0 = centerX + hh * s, y0 = centerY - hh * c;
+        final x1 = centerX + hw * c, y1 = centerY + hw * s;
+        final x2 = centerX - hh * s, y2 = centerY + hh * c;
+        final x3 = centerX - hw * c, y3 = centerY - hw * s;
         batch.addDashedSegment(x0, y0, x1, y1, lineW, dash, gap, color);
         batch.addDashedSegment(x1, y1, x2, y2, lineW, dash, gap, color);
         batch.addDashedSegment(x2, y2, x3, y3, lineW, dash, gap, color);
@@ -6088,8 +6317,8 @@ bool _tryBatchShape(
     case ShapeKind.diamond:
       if (stroke > 0) {
         batch.addOutlinedDiamond(
-          center.dx,
-          center.dy,
+          centerX,
+          centerY,
           w * 0.5,
           h * 0.5,
           stroke,
@@ -6099,8 +6328,8 @@ bool _tryBatchShape(
         return true;
       }
       batch.addDiamond(
-        center.dx,
-        center.dy,
+        centerX,
+        centerY,
         w * 0.5,
         h * 0.5,
         shape.rotation,
@@ -6111,8 +6340,8 @@ bool _tryBatchShape(
       if (shape.cornerRadius * scale > 0.5 && (w > 16 || h > 16)) return false;
       if (stroke > 0) {
         batch.addOutlinedQuad(
-          center.dx,
-          center.dy,
+          centerX,
+          centerY,
           w * 0.5,
           h * 0.5,
           stroke,
@@ -6122,8 +6351,8 @@ bool _tryBatchShape(
         return true;
       }
       batch.addQuad(
-        center.dx,
-        center.dy,
+        centerX,
+        centerY,
         w * 0.5,
         h * 0.5,
         shape.rotation,
@@ -6135,22 +6364,22 @@ bool _tryBatchShape(
       if (stroke > 0) {
         final rInner = rOuter - stroke;
         if (rInner <= 0) {
-          batch.addCircle(center.dx, center.dy, rOuter, color);
+          batch.addCircle(centerX, centerY, rOuter, color);
         } else {
-          batch.addRing(center.dx, center.dy, rOuter, rInner, color);
+          batch.addRing(centerX, centerY, rOuter, rInner, color);
         }
         return true;
       }
-      batch.addCircle(center.dx, center.dy, rOuter, color);
+      batch.addCircle(centerX, centerY, rOuter, color);
       return true;
     case ShapeKind.ring:
       final lineW = stroke > 1.0 ? stroke : 1.0;
       final rOuter = w * 0.5;
       final rInner = rOuter - lineW;
       if (rInner <= 0) {
-        batch.addCircle(center.dx, center.dy, rOuter, color);
+        batch.addCircle(centerX, centerY, rOuter, color);
       } else {
-        batch.addRing(center.dx, center.dy, rOuter, rInner, color);
+        batch.addRing(centerX, centerY, rOuter, rInner, color);
       }
       return true;
     case ShapeKind.polygon:
@@ -6163,8 +6392,8 @@ bool _tryBatchShape(
       final lineW = stroke > 1.0 ? stroke : 1.0;
       batch.addRibbon(
         pts,
-        center.dx,
-        center.dy,
+        centerX,
+        centerY,
         scale,
         lineW,
         shape.rotation,

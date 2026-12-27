@@ -54,12 +54,15 @@ class WorldSnapshot {
         extMap[ext.key] = _copy(ext.capture());
       }
     }
+    final entities = <EntityId, Map<String, dynamic>>{};
+    for (final id in world.entities.all) {
+      final serialized = world.components.serializeEntityWith(id, active);
+      _copyNestedValuesInPlace(serialized);
+      entities[id] = serialized;
+    }
     return WorldSnapshot(
       world.tick,
-      {
-        for (final id in world.entities.all)
-          id: _copy(world.components.serializeEntityWith(id, active)),
-      },
+      entities,
       randomState: world.random.state,
       extensions: extMap,
     );
@@ -149,6 +152,27 @@ class WorldSnapshot {
       out[entry.key] = (v is Map || v is List) ? _copyValue(v) : v;
     }
     return out;
+  }
+
+  /// Mutates a freshly serialized entity map so any nested [Map] or [List]
+  /// values are isolated copies without re-allocating the outer entity and
+  /// component maps returned by `ComponentRegistry.serializeEntityWith`.
+  static void _copyNestedValuesInPlace(Map<String, dynamic> entityMap) {
+    if (entityMap.isEmpty) return;
+    for (final key in entityMap.keys) {
+      final comp = entityMap[key];
+      if (comp is Map<String, dynamic>) {
+        if (comp.isEmpty) continue;
+        for (final ck in comp.keys) {
+          final v = comp[ck];
+          if (v is Map || v is List) {
+            comp[ck] = _copyValue(v);
+          }
+        }
+      } else if (comp is Map || comp is List) {
+        entityMap[key] = _copyValue(comp);
+      }
+    }
   }
 
   static Object? _copyValue(Object? v) {

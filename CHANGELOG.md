@@ -2,6 +2,43 @@
 
 ## Unreleased
 
+- Optimize rendering, lighting, snapshot, and broadphase hot paths (verified on
+  physical Samsung SM-S731B, 138-case Flutter Profile AOT suite;
+  `docs/data/android_sm_s731b_2026-12-28.json`, `144 FPS Lock`: `35 → 41 / 81`):
+  - **Shapes (`zarvan_rendering`):** replace `_collectShapeItems` per-frame
+    record/`Offset` allocations with pooled flat `_ShapeBucket` buffers and
+    convert `_ShapeBatch` to a unified indexed vertex buffer preserving painter's
+    order (circles `36 → 13` verts, rings `72 → 24`, outlined quads/diamonds
+    `24 → 8`). `unity2d.shapes_100k_mixed`: `0 → 30 FPS` (UI
+    `37.99 → 18.65 ms`, `-50.9%`; GPU `22.41 → 11.58 ms`, `-48.3%`);
+    `mobile.ultra.shape_hell.45k_mixed`: `30 → 60 FPS` (UI `15.65 → 7.15 ms`,
+    `-54.3%`; GPU `10.23 → 5.91 ms`, `-42.2%`; `dRSS +86.9 → +27.9 MB`).
+  - **Sprites & interpolation (`zarvan_rendering`):** guard `_prevPositions`
+    lookups in `_collectSpriteItems` and `_interpolated` when interpolation is
+    inactive, and skip `_effectiveSpriteRenderScale` when LOD and scale are at
+    defaults (`mobile.render.sprites.batched.n10000` GPU P95
+    `1.51 → 0.89 ms`).
+  - **Snapshots (`zarvan_core`):** avoid redundant outer entity/component map
+    cloning in `WorldSnapshot.capture` via `_copyNestedValuesInPlace`
+    (`mobile.ecs.snapshot.capture_20.n5000`: `9.207 → 7.482 ms`, `-18.7%`;
+    `algo.net.snapshot_delta_roundtrip.10k`: `16.044 → 13.953 ms`, `-13.0%`).
+  - **Lighting (`zarvan_rendering`):** add `EngineView.lightingResolutionScale`
+    (default `1.0` for exact parity; `0.5` = 4× fewer darkness-mask pixels),
+    switch `_drawGpuLight` from `drawRect` to `drawCircle` (-27% corner
+    fragments), track `_lastGpuSegmentCount` to skip redundant zero-uniform
+    writes, and fast-path unoccluded `segmentCount == 0` GPU lights to a radial
+    gradient (`mobile.render.lighting.gpu_shadows_8` UI `2.13 → 1.84 ms`, GPU
+    `2.33 → 2.12 ms`; `mobile.brutal.lighting_64_gpu_shadows` GPU
+    `29.67 → 27.85 ms`).
+  - **Broadphase (`zarvan_physics`):** replace `List<List<EntityId>>` buckets
+    in `SpatialHash` with flat `Int32List` intrusive linked lists for O(1)
+    `clear()` and zero per-cell heap allocations
+    (`algo.physics.broadphase_hash.100k`: `22.954 → 17.195 ms`, `-25.1%`;
+    `mobile.stress.physics_isolate_broadphase.50k`: `12.368 → 9.890 ms`,
+    `-20.0%`; `mobile.physics.collision.dense.n5000`: `1.041 → 0.826 ms`,
+    `-20.7%`; `mobile.ultra.physics_cpu.150k_bodies`: `233.175 → 195.612 ms`,
+    `-16.1%`).
+
 - Migrate `showcase_web` (`main.dart`, `showcase_audio.dart`,
   `showcase_agent_bridge.dart`) from legacy `dart:html` / `dart:js_util` /
   `dart:web_audio` to `package:web` + `dart:js_interop` for clean WebAssembly

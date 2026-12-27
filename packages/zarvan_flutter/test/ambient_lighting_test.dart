@@ -113,6 +113,69 @@ void main() {
     );
 
     testWidgets(
+      'lightingResolutionScale=0.5 reveals lights while leaving unlit corners dark',
+      (tester) async {
+        final world = World(width: 400, height: 300);
+        registerCoreComponents(world);
+        registerFlutterComponents(world);
+
+        final registry = AtlasRegistry();
+        registry.register(
+          'atlas',
+          SpriteAtlas(await _tinyImage(const Color(0xFFFFFFFF)), {
+            'white': const Rect.fromLTWH(0, 0, 4, 4),
+          }),
+        );
+
+        final sprite = world.spawn();
+        world.componentsOf<Position>().set(sprite, Position(0, 0));
+        world.componentsOf<Sprite>().set(
+          sprite,
+          Sprite('atlas', 'white', zIndex: 0, scaleX: 100, scaleY: 100),
+        );
+
+        final light = world.spawn();
+        world.componentsOf<Position>().set(light, Position(0, 0));
+        world.componentsOf<Light2D>().set(
+          light,
+          Light2D(radius: 60, intensity: 1.0),
+        );
+
+        final boundaryKey = UniqueKey();
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Center(
+              child: SizedBox(
+                width: 400,
+                height: 300,
+                child: RepaintBoundary(
+                  key: boundaryKey,
+                  child: EngineView(
+                    world: world,
+                    atlasRegistry: registry,
+                    camera: Camera(),
+                    ambientBrightness: 0.2,
+                    lightingResolutionScale: 0.5,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pump(const Duration(milliseconds: 16));
+
+        final lit = (await tester.runAsync(
+          () => _pixelAt(tester, boundaryKey, const Offset(200, 150)),
+        ))!;
+        final dark = (await tester.runAsync(
+          () => _pixelAt(tester, boundaryKey, const Offset(20, 20)),
+        ))!;
+        expect(lit.r, greaterThan(0.85));
+        expect(dark.r, lessThan(0.35));
+      },
+    );
+
+    testWidgets(
       'singlePassLighting=true: a tinted light falls back to legacy, which applies the tint',
       (tester) async {
         final world = World(width: 400, height: 300);

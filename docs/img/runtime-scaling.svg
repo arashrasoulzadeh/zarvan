@@ -27,72 +27,72 @@
   <rect x="275" y="112" width="445" height="18" rx="4" fill="#162032"/>
   <rect x="275" y="112" width="3.0" height="18" rx="4" fill="#a78bfa" opacity="0.30"/>
   <rect x="275" y="112" width="3.0" height="18" rx="4" fill="#a78bfa"/>
-  <text x="852" y="125" text-anchor="end" class="mono">0.027 / 0.029</text>
+  <text x="852" y="125" text-anchor="end" class="mono">0.026 / 0.026</text>
   <circle cx="34" cy="155" r="4" fill="#2dd4bf"/>
   <text x="46" y="159" class="label">Hash raycast · 50 rays / 10k</text>
   <rect x="275" y="146" width="445" height="18" rx="4" fill="#162032"/>
-  <rect x="275" y="146" width="3.0" height="18" rx="4" fill="#2dd4bf" opacity="0.30"/>
-  <rect x="275" y="146" width="3.0" height="18" rx="4" fill="#2dd4bf"/>
-  <text x="852" y="159" text-anchor="end" class="mono">0.029 / 0.031</text>
+  <rect x="275" y="146" width="4.3" height="18" rx="4" fill="#2dd4bf" opacity="0.30"/>
+  <rect x="275" y="146" width="3.2" height="18" rx="4" fill="#2dd4bf"/>
+  <text x="852" y="159" text-anchor="end" class="mono">0.040 / 0.054</text>
   <circle cx="34" cy="189" r="4" fill="#2dd4bf"/>
   <text x="46" y="193" class="label">A* spiral maze · 128×128</text>
   <rect x="275" y="180" width="445" height="18" rx="4" fill="#162032"/>
-  <rect x="275" y="180" width="6.6" height="18" rx="4" fill="#2dd4bf" opacity="0.30"/>
-  <rect x="275" y="180" width="6.2" height="18" rx="4" fill="#2dd4bf"/>
-  <text x="852" y="193" text-anchor="end" class="mono">0.077 / 0.081</text>
+  <rect x="275" y="180" width="6.1" height="18" rx="4" fill="#2dd4bf" opacity="0.30"/>
+  <rect x="275" y="180" width="5.7" height="18" rx="4" fill="#2dd4bf"/>
+  <text x="852" y="193" text-anchor="end" class="mono">0.070 / 0.076</text>
   <circle cx="34" cy="223" r="4" fill="#2dd4bf"/>
   <text x="46" y="227" class="label">TileMap raycast · 200 rays</text>
   <rect x="275" y="214" width="445" height="18" rx="4" fill="#162032"/>
-  <rect x="275" y="214" width="6.8" height="18" rx="4" fill="#2dd4bf" opacity="0.30"/>
-  <rect x="275" y="214" width="6.6" height="18" rx="4" fill="#2dd4bf"/>
-  <text x="852" y="227" text-anchor="end" class="mono">0.082 / 0.084</text>
+  <rect x="275" y="214" width="10.0" height="18" rx="4" fill="#2dd4bf" opacity="0.30"/>
+  <rect x="275" y="214" width="9.4" height="18" rx="4" fill="#2dd4bf"/>
+  <text x="852" y="227" text-anchor="end" class="mono">0.116 / 0.123</text>
   <circle cx="34" cy="257" r="4" fill="#2dd4bf"/>
   <text x="46" y="261" class="label">Spatial findNear · 20q / 10k</text>
   <rect x="275" y="248" width="445" height="18" rx="4" fill="#162032"/>
-  <rect x="275" y="248" width="28.6" height="18" rx="4" fill="#2dd4bf" opacity="0.30"/>
-  <rect x="275" y="248" width="27.5" height="18" rx="4" fill="#2dd4bf"/>
-  <text x="852" y="261" text-anchor="end" class="mono">0.340 / 0.354</text>
+  <rect x="275" y="248" width="128.0" height="18" rx="4" fill="#2dd4bf" opacity="0.30"/>
+  <rect x="275" y="248" width="31.6" height="18" rx="4" fill="#2dd4bf"/>
+  <text x="852" y="261" text-anchor="end" class="mono">0.390 / 1.582</text>
   <circle cx="34" cy="291" r="4" fill="#2dd4bf"/>
   <text x="46" y="295" class="label">Grid pathfinding · 128×128</text>
   <rect x="275" y="282" width="445" height="18" rx="4" fill="#162032"/>
-  <rect x="275" y="282" width="31.1" height="18" rx="4" fill="#2dd4bf" opacity="0.30"/>
-  <rect x="275" y="282" width="28.3" height="18" rx="4" fill="#2dd4bf"/>
-  <text x="852" y="295" text-anchor="end" class="mono">0.349 / 0.384</text>
+  <rect x="275" y="282" width="32.1" height="18" rx="4" fill="#2dd4bf" opacity="0.30"/>
+  <rect x="275" y="282" width="27.1" height="18" rx="4" fill="#2dd4bf"/>
+  <text x="852" y="295" text-anchor="end" class="mono">0.335 / 0.397</text>
   <circle cx="34" cy="325" r="4" fill="#2dd4bf"/>
   <text x="46" y="329" class="label">Rigid stack · 500 bodies (4 it)</text>
   <rect x="275" y="316" width="445" height="18" rx="4" fill="#162032"/>
-  <rect x="275" y="316" width="78.2" height="18" rx="4" fill="#2dd4bf" opacity="0.30"/>
-  <rect x="275" y="316" width="33.8" height="18" rx="4" fill="#2dd4bf"/>
-  <text x="852" y="329" text-anchor="end" class="mono">0.418 / 0.967</text>
+  <rect x="275" y="316" width="25.4" height="18" rx="4" fill="#2dd4bf" opacity="0.30"/>
+  <rect x="275" y="316" width="23.1" height="18" rx="4" fill="#2dd4bf"/>
+  <text x="852" y="329" text-anchor="end" class="mono">0.286 / 0.314</text>
   <circle cx="34" cy="359" r="4" fill="#a78bfa"/>
   <text x="46" y="363" class="label">3-component query · 100k</text>
   <rect x="275" y="350" width="445" height="18" rx="4" fill="#162032"/>
-  <rect x="275" y="350" width="215.0" height="18" rx="4" fill="#a78bfa" opacity="0.30"/>
-  <rect x="275" y="350" width="34.1" height="18" rx="4" fill="#a78bfa"/>
-  <text x="852" y="363" text-anchor="end" class="mono">0.421 / 2.657</text>
+  <rect x="275" y="350" width="445.0" height="18" rx="4" fill="#a78bfa" opacity="0.30"/>
+  <rect x="275" y="350" width="33.7" height="18" rx="4" fill="#a78bfa"/>
+  <text x="852" y="363" text-anchor="end" class="mono">0.416 / 6.819</text>
   <circle cx="34" cy="393" r="4" fill="#a78bfa"/>
   <text x="46" y="397" class="label">Query churn · 200k sparse</text>
   <rect x="275" y="384" width="445" height="18" rx="4" fill="#162032"/>
-  <rect x="275" y="384" width="384.4" height="18" rx="4" fill="#a78bfa" opacity="0.30"/>
-  <rect x="275" y="384" width="39.3" height="18" rx="4" fill="#a78bfa"/>
-  <text x="852" y="397" text-anchor="end" class="mono">0.486 / 4.751</text>
+  <rect x="275" y="384" width="40.6" height="18" rx="4" fill="#a78bfa" opacity="0.30"/>
+  <rect x="275" y="384" width="37.9" height="18" rx="4" fill="#a78bfa"/>
+  <text x="852" y="397" text-anchor="end" class="mono">0.469 / 0.501</text>
   <circle cx="34" cy="427" r="4" fill="#a78bfa"/>
   <text x="46" y="431" class="label">FixedStepper · 100k entities</text>
   <rect x="275" y="418" width="445" height="18" rx="4" fill="#162032"/>
-  <rect x="275" y="418" width="53.2" height="18" rx="4" fill="#a78bfa" opacity="0.30"/>
-  <rect x="275" y="418" width="44.3" height="18" rx="4" fill="#a78bfa"/>
-  <text x="852" y="431" text-anchor="end" class="mono">0.547 / 0.657</text>
+  <rect x="275" y="418" width="32.5" height="18" rx="4" fill="#a78bfa" opacity="0.30"/>
+  <rect x="275" y="418" width="29.1" height="18" rx="4" fill="#a78bfa"/>
+  <text x="852" y="431" text-anchor="end" class="mono">0.359 / 0.401</text>
   <circle cx="34" cy="461" r="4" fill="#a78bfa"/>
   <text x="46" y="465" class="label">Structural churn · 20k</text>
   <rect x="275" y="452" width="445" height="18" rx="4" fill="#162032"/>
-  <rect x="275" y="452" width="419.0" height="18" rx="4" fill="#a78bfa" opacity="0.30"/>
-  <rect x="275" y="452" width="66.8" height="18" rx="4" fill="#a78bfa"/>
-  <text x="852" y="465" text-anchor="end" class="mono">0.826 / 5.179</text>
+  <rect x="275" y="452" width="445.0" height="18" rx="4" fill="#a78bfa" opacity="0.30"/>
+  <rect x="275" y="452" width="65.1" height="18" rx="4" fill="#a78bfa"/>
+  <text x="852" y="465" text-anchor="end" class="mono">0.805 / 6.389</text>
   <circle cx="34" cy="495" r="4" fill="#2dd4bf"/>
   <text x="46" y="499" class="label">RigidBodyWorld2D · 500 bodies</text>
   <rect x="275" y="486" width="445" height="18" rx="4" fill="#162032"/>
-  <rect x="275" y="486" width="75.7" height="18" rx="4" fill="#2dd4bf" opacity="0.30"/>
-  <rect x="275" y="486" width="71.0" height="18" rx="4" fill="#2dd4bf"/>
-  <text x="852" y="499" text-anchor="end" class="mono">0.878 / 0.936</text>
+  <rect x="275" y="486" width="22.2" height="18" rx="4" fill="#2dd4bf" opacity="0.30"/>
+  <rect x="275" y="486" width="19.6" height="18" rx="4" fill="#2dd4bf"/>
+  <text x="852" y="499" text-anchor="end" class="mono">0.242 / 0.274</text>
   <text x="28" y="576" class="footer">Values shown as Median / P95 ms per operation. Units differ by test (pass, tick, path, query batch) — compare against each row's frame budget.</text>
 </svg>

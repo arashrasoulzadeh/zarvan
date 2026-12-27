@@ -1,4 +1,3 @@
-
 import 'dart:typed_data';
 
 import 'package:zarvan_core/zarvan_core.dart';
@@ -8,8 +7,9 @@ import 'package:zarvan_core/zarvan_core.dart';
 /// stress-test prototype before this engine was built.
 ///
 /// Backed by a flat power-of-two open-addressing table with generation stamps
-/// so [clear] is O(active cells) without `Map.remove` churn or linked-list
-/// overhead.
+/// and flat `Int32List` intrusive linked-list buckets so [clear] is O(1) (no
+/// per-cell `List` clears or `Map.remove` churn) and [insert] /
+/// [forEachNearbyPair] incur zero per-cell heap allocations.
 class SpatialHash {
   final double cellSize;
   final double _invCellSize;
@@ -19,18 +19,24 @@ class SpatialHash {
   static const _bias = 1 << 20;
 
   /// Interleaved open-addressing hash table (stride 4):
-  /// `[cx, cy, bucketIdx, stamp]` so each probe touches a single cache line.
+  /// `[cx, cy, cellIdx, stamp]` so each probe touches a single cache line.
   Int32List _table = Int32List(64 * 4);
   int _tableSlots = 64;
   int _tableMask = 63;
   int _generation = 1;
 
   /// Active cells touched since the last [clear], stored in parallel dense
-  /// arrays so [forEachNearbyPair] and [clear] iterate linearly.
+  /// arrays so [forEachNearbyPair] iterates linearly.
   Int32List _activeCx = Int32List(32);
   Int32List _activeCy = Int32List(32);
-  final List<List<EntityId>> _buckets = [];
+  Int32List _cellHead = Int32List(32);
   int _activeCount = 0;
+
+  /// Flat intrusive linked-list nodes storing all inserted entities without
+  /// allocating one `List<EntityId>` per occupied cell.
+  Int32List _entityIds = Int32List(64);
+  Int32List _entityNext = Int32List(64);
+  int _entityCount = 0;
 
   /// [worldWidth] is kept for source compatibility and no longer matters:
   /// cells are keyed by their own (column, row), so positions outside
@@ -51,18 +57,23 @@ class SpatialHash {
       _tableSlots = cap;
       _table = Int32List(cap * 4);
       _tableMask = cap - 1;
-      final activeCap = expectedCapacity > 32 ? expectedCapacity : 32;
+      final activeCap = expectedCapacity;
       _activeCx = Int32List(activeCap);
       _activeCy = Int32List(activeCap);
+      _cellHead = Int32List(activeCap);
+      _entityIds = Int32List(activeCap);
+      _entityNext = Int32List(activeCap);
     }
   }
 
+  @pragma('vm:prefer-inline')
   static int _clamp(int cell) => cell < 2 - _bias
       ? 2 - _bias
       : cell > _bias - 2
       ? _bias - 2
       : cell;
 
+  @pragma('vm:prefer-inline')
   static int _hashCell(int cx, int cy) => (cx * 73856093) ^ (cy * 19349663);
 
   void _growTable() {
@@ -90,14 +101,12 @@ class SpatialHash {
     _tableMask = newMask;
   }
 
-  /// Resets this hash to empty, ready for the next `insert`/
-  /// `forEachNearbyPair` cycle — empties active bucket lists in place and
-  /// advances the table generation without `Map.remove` churn.
+  /// Resets this hash to empty in O(1), ready for the next `insert`/
+  /// `forEachNearbyPair` cycle — advances the table generation without
+  /// clearing per-cell lists or `Map.remove` churn.
   void clear() {
-    for (var i = 0; i < _activeCount; i++) {
-      _buckets[i].clear();
-    }
     _activeCount = 0;
+    _entityCount = 0;
     _generation++;
     if (_generation == 0x7FFFFFFF) {
       _table.fillRange(0, _table.length, 0);
@@ -109,6 +118,15 @@ class SpatialHash {
     final cx = _clamp((x * _invCellSize).floor());
     final cy = _clamp((y * _invCellSize).floor());
 
+    // Allocate node slot first (amortized O(1)).
+    final node = _entityCount++;
+    if (node == _entityIds.length) {
+      final nextCap = _entityIds.length * 2;
+      _entityIds = Int32List(nextCap)..setRange(0, node, _entityIds);
+      _entityNext = Int32List(nextCap)..setRange(0, node, _entityNext);
+    }
+    _entityIds[node] = id;
+
     var gen = _generation;
     var mask = _tableMask;
     var table = _table;
@@ -116,7 +134,9 @@ class SpatialHash {
     var base = slot * 4;
     while (table[base + 3] == gen) {
       if (table[base] == cx && table[base + 1] == cy) {
-        _buckets[table[base + 2]].add(id);
+        final cellIdx = table[base + 2];
+        _entityNext[node] = _cellHead[cellIdx];
+        _cellHead[cellIdx] = node;
         return;
       }
       slot = (slot + 1) & mask;
@@ -136,29 +156,42 @@ class SpatialHash {
       }
     }
 
-    final bucketIdx = _activeCount++;
-    if (bucketIdx == _buckets.length) {
-      _buckets.add(<EntityId>[]);
-    }
-    if (bucketIdx == _activeCx.length) {
+    final cellIdx = _activeCount++;
+    if (cellIdx == _activeCx.length) {
       final nextCap = _activeCx.length * 2;
-      _activeCx = Int32List(nextCap)..setRange(0, bucketIdx, _activeCx);
-      _activeCy = Int32List(nextCap)..setRange(0, bucketIdx, _activeCy);
+      _activeCx = Int32List(nextCap)..setRange(0, cellIdx, _activeCx);
+      _activeCy = Int32List(nextCap)..setRange(0, cellIdx, _activeCy);
+      _cellHead = Int32List(nextCap)..setRange(0, cellIdx, _cellHead);
     }
-    _activeCx[bucketIdx] = cx;
-    _activeCy[bucketIdx] = cy;
+    _activeCx[cellIdx] = cx;
+    _activeCy[cellIdx] = cy;
+    _cellHead[cellIdx] = node;
+    _entityNext[node] = -1;
 
     table[base] = cx;
     table[base + 1] = cy;
-    table[base + 2] = bucketIdx;
+    table[base + 2] = cellIdx;
     table[base + 3] = gen;
-
-    _buckets[bucketIdx].add(id);
   }
 
   /// Returns the entities currently stored in cell `(cx, cy)`, or `null` if
-  /// that cell is empty. Does not allocate.
+  /// that cell is empty.
   List<EntityId>? bucketAtCell(int cx, int cy) {
+    final head = _headAtCell(cx, cy);
+    if (head < 0) return null;
+    final out = <EntityId>[];
+    var node = head;
+    final ids = _entityIds;
+    final next = _entityNext;
+    while (node >= 0) {
+      out.add(ids[node]);
+      node = next[node];
+    }
+    return out;
+  }
+
+  @pragma('vm:prefer-inline')
+  int _headAtCell(int cx, int cy) {
     final gen = _generation;
     final mask = _tableMask;
     final table = _table;
@@ -166,12 +199,12 @@ class SpatialHash {
     var base = slot * 4;
     while (table[base + 3] == gen) {
       if (table[base] == cx && table[base + 1] == cy) {
-        return _buckets[table[base + 2]];
+        return _cellHead[table[base + 2]];
       }
       slot = (slot + 1) & mask;
       base = slot * 4;
     }
-    return null;
+    return -1;
   }
 
   /// Runs [onPair] for every entity pair that might collide (same or
@@ -183,19 +216,20 @@ class SpatialHash {
     final table = _table;
     final activeCx = _activeCx;
     final activeCy = _activeCy;
-    final buckets = _buckets;
+    final cellHead = _cellHead;
+    final ids = _entityIds;
+    final next = _entityNext;
 
     for (var c = 0; c < cellCount; c++) {
       final cx = activeCx[c];
       final cy = activeCy[c];
-      final bucket = buckets[c];
-      final len = bucket.length;
+      final head = cellHead[c];
 
       // Same-cell pairs (no hash lookup needed).
-      for (var i = 0; i < len; i++) {
-        final a = bucket[i];
-        for (var j = i + 1; j < len; j++) {
-          onPair(a, bucket[j]);
+      for (var i = head; i >= 0; i = next[i]) {
+        final a = ids[i];
+        for (var j = next[i]; j >= 0; j = next[j]) {
+          onPair(a, ids[j]);
         }
       }
 
@@ -204,65 +238,54 @@ class SpatialHash {
       final cx1 = cx + 1;
       final cx1Hash = cx1 * 73856093;
 
-      var slot = (cxHash ^ ((cy + 1) * 19349663)) & mask;
-      var base = slot * 4;
-      while (table[base + 3] == gen) {
-        if (table[base] == cx && table[base + 1] == cy + 1) {
-          _visitNeighbor(bucket, len, buckets[table[base + 2]], onPair);
-          break;
-        }
-        slot = (slot + 1) & mask;
-        base = slot * 4;
-      }
-
-      slot = (cx1Hash ^ ((cy - 1) * 19349663)) & mask;
-      base = slot * 4;
-      while (table[base + 3] == gen) {
-        if (table[base] == cx1 && table[base + 1] == cy - 1) {
-          _visitNeighbor(bucket, len, buckets[table[base + 2]], onPair);
-          break;
-        }
-        slot = (slot + 1) & mask;
-        base = slot * 4;
-      }
-
-      slot = (cx1Hash ^ (cy * 19349663)) & mask;
-      base = slot * 4;
-      while (table[base + 3] == gen) {
-        if (table[base] == cx1 && table[base + 1] == cy) {
-          _visitNeighbor(bucket, len, buckets[table[base + 2]], onPair);
-          break;
-        }
-        slot = (slot + 1) & mask;
-        base = slot * 4;
-      }
-
-      slot = (cx1Hash ^ ((cy + 1) * 19349663)) & mask;
-      base = slot * 4;
-      while (table[base + 3] == gen) {
-        if (table[base] == cx1 && table[base + 1] == cy + 1) {
-          _visitNeighbor(bucket, len, buckets[table[base + 2]], onPair);
-          break;
-        }
-        slot = (slot + 1) & mask;
-        base = slot * 4;
-      }
+      _probeAndVisit(
+        table, mask, gen, cellHead, ids, next, head,
+        cx, cy + 1, (cxHash ^ ((cy + 1) * 19349663)) & mask, onPair,
+      );
+      _probeAndVisit(
+        table, mask, gen, cellHead, ids, next, head,
+        cx1, cy - 1, (cx1Hash ^ ((cy - 1) * 19349663)) & mask, onPair,
+      );
+      _probeAndVisit(
+        table, mask, gen, cellHead, ids, next, head,
+        cx1, cy, (cx1Hash ^ (cy * 19349663)) & mask, onPair,
+      );
+      _probeAndVisit(
+        table, mask, gen, cellHead, ids, next, head,
+        cx1, cy + 1, (cx1Hash ^ ((cy + 1) * 19349663)) & mask, onPair,
+      );
     }
   }
 
-  static void _visitNeighbor(
-    List<EntityId> bucket,
-    int len,
-    List<EntityId>? neighbors,
+  @pragma('vm:prefer-inline')
+  static void _probeAndVisit(
+    Int32List table,
+    int mask,
+    int gen,
+    Int32List cellHead,
+    Int32List ids,
+    Int32List next,
+    int headA,
+    int targetCx,
+    int targetCy,
+    int startSlot,
     void Function(EntityId a, EntityId b) onPair,
   ) {
-    if (neighbors == null) return;
-    final nLen = neighbors.length;
-    for (var i = 0; i < len; i++) {
-      final a = bucket[i];
-      for (var j = 0; j < nLen; j++) {
-        onPair(a, neighbors[j]);
+    var slot = startSlot;
+    var base = slot * 4;
+    while (table[base + 3] == gen) {
+      if (table[base] == targetCx && table[base + 1] == targetCy) {
+        final headB = cellHead[table[base + 2]];
+        for (var i = headA; i >= 0; i = next[i]) {
+          final a = ids[i];
+          for (var j = headB; j >= 0; j = next[j]) {
+            onPair(a, ids[j]);
+          }
+        }
+        return;
       }
+      slot = (slot + 1) & mask;
+      base = slot * 4;
     }
   }
 }

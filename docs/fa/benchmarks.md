@@ -12,8 +12,8 @@ description: "آخرین نتایج اندازه‌گیری‌شدهٔ زروا�
 </div>
 
 <div class="zv-metrics">
-<div class="zv-metric-card"><strong>۳۵ / ۸۱</strong><span>صحنهٔ اندروید · قفل ۱۴۴ FPS (بر اساس P95 و dRSS)</span></div>
-<div class="zv-metric-card"><strong>1.41 / 4.89 ms</strong><span>پلتفرمر با نقشهٔ ۱ میلیونی · UI / GPU · ۰/۳۶ جَنک</span></div>
+<div class="zv-metric-card"><strong>۴۱ / ۸۱</strong><span>صحنهٔ اندروید · قفل ۱۴۴ FPS (بر اساس P95 و dRSS)</span></div>
+<div class="zv-metric-card"><strong>1.12 / 4.53 ms</strong><span>پلتفرمر با نقشهٔ ۱ میلیونی · UI / GPU · ۰/۳۶ جَنک</span></div>
 <div class="zv-metric-card"><strong>3.14 ms</strong><span>میانگین وب · ۴۰۰ اسپرایت · بدون پس‌پردازش</span></div>
 </div>
 
@@ -21,12 +21,12 @@ description: "آخرین نتایج اندازه‌گیری‌شدهٔ زروا�
     - **زمان‌ها (`ms`، `µs`، `P95`):** **↓ کمتر بهتر است** — زمان کمتر یعنی حاشیهٔ امن بیشتر درون بودجهٔ `16.7 ms` (۶۰ FPS)، `8.3 ms` (۱۲۰ FPS) و `6.9 ms` (۱۴۴ FPS).
     - **تعداد صحنه‌های قفل‌شده در FPS بالا و امتیازهای تکمیل (`F / 100`، `٪`):** **↑ بیشتر بهتر است**.
 
-## ۱. پروفایل واقعی اندروید · ۲۷ دسامبر ۲۰۲۶ { #android-profile-2026-12-27 }
+## ۱. پروفایل واقعی اندروید · ۲۸ دسامبر ۲۰۲۶ { #android-profile-2026-12-28 }
 
-اجرای **Flutter Profile AOT** روی گوشی فیزیکی **Samsung SM S731B** (تراشهٔ Exynos 2400e، اندروید ۱۷ / API 37، رندرر Impeller Vulkan، نمای منطقی `384×832` با DPR برابر `2.8125`) شامل **۱۳۰ سناریوی تمام‌صفحه**. دادهٔ خام: [android_sm_s731b_2026-12-27.json](../data/android_sm_s731b_2026-12-27.json).
+اجرای **Flutter Profile AOT** روی گوشی فیزیکی **Samsung SM S731B** (تراشهٔ Exynos 2400e، اندروید ۱۷ / API 37، رندرر Impeller Vulkan، نمای منطقی `384×832` با DPR برابر `2.8125`) شامل **۱۳۸ سناریوی تمام‌صفحه**. دادهٔ خام: [android_sm_s731b_2026-12-28.json](../data/android_sm_s731b_2026-12-28.json).
 
 **جمع‌بندی گرید GPU (۸۱ صحنهٔ رندر، با گیت سخت‌گیرانهٔ P95، جَنک صفر و `dRSS < 25 MB` · ↑ سهم بیشتر در رده‌های سبز بهتر است):**
-**۳۵** `144 FPS Lock` (۴۳٫۲٪) · **۸** `120 FPS Lock` (۹٫۹٪) · **۲۳** `60 FPS Lock` (۲۸٫۴٪) · **۱۴** `Over 60 Jank` (۱۷٫۳٪) · **۱** `Critical Drop` (۱٫۲٪، `unity2d.shapes_100k_mixed`).
+**۴۱** `144 FPS Lock` (۵۰٫۶٪) · **۲** `120 FPS Lock` (۲٫۵٪) · **۲۳** `60 FPS Lock` (۲۸٫۴٪) · **۱۳** `Over 60 Jank` (۱۶٫۰٪) · **۲** `Critical Drop` (۲٫۵٪، `unity2d.sprites_250k_static`، `unity2d.sprites_250k_moving`).
 
 ![نمرات GPU آخرین اجرای اندروید زروان (۸۱ صحنه) — سهم بیشتر در سبز بهتر است](../img/runtime-suite-comparison.svg)
 
@@ -34,20 +34,20 @@ description: "آخرین نتایج اندازه‌گیری‌شدهٔ زروا�
 
 | سناریو | میانهٔ UI ↓ | میانهٔ GPU ↓ | P95 GPU ↓ | جَنک (60 FPS) ↓ | گرید ↑ |
 |---|---:|---:|---:|---:|---|
-| `mobile.render.sprites.batched.n10000` | 1.56 ms | 0.81 ms | 1.51 ms | 0/90 | `144 FPS Lock` |
-| `mobile.render.parallax.5_layers` | 0.34 ms | 0.64 ms | 0.82 ms | 0/75 | `144 FPS Lock` |
-| `mobile.render.tilemap.128x128.cached` | 0.41 ms | 0.80 ms | 1.64 ms | 0/90 | `144 FPS Lock` |
-| `mobile.stress.tilemap_cache_zoom.512x512` | 2.68 ms | 0.94 ms | 2.41 ms | 0/45 | `144 FPS Lock` |
-| `algo.render.frame_pacing_soak.180f` | 3.91 ms | 1.15 ms | 2.42 ms | 0/180 | `144 FPS Lock` |
-| `unity2d.sprite_animation.10k_animated` | 3.59 ms | 1.30 ms | 1.96 ms | 0/36 | `144 FPS Lock` |
-| `unity2d.lighting_night_city.128_lights` | 2.99 ms | 1.96 ms | 3.90 ms | 0/36 | `144 FPS Lock` |
-| `mobile.brutal.nineslice_storm.1k_panels` | 2.56 ms | 1.74 ms | 2.90 ms | 0/36 | `144 FPS Lock` |
-| `algo.render.fillrate_overdraw.16x` | 0.92 ms | 1.96 ms | 3.41 ms | 0/45 | `144 FPS Lock` |
-| `mobile.brutal.hudbar_hell.10k_anim` | 4.71 ms | 1.54 ms | 2.87 ms | 0/36 | `120 FPS Lock` |
-| `algo.render.frustum_cull.50k_98pct` | 5.48 ms | 1.38 ms | 1.68 ms | 0/45 | `120 FPS Lock` |
-| `unity2d.ribbon_bullet_trails.2500_x16` | 5.01 ms | 3.34 ms | 3.77 ms | 0/36 | `120 FPS Lock` |
-| `unity2d.rts_army.20k_units_selection` | 5.58 ms | 4.21 ms | 5.11 ms | 0/36 | `120 FPS Lock` |
-| `unity2d.platformer.huge_level_1024` | 1.41 ms | 4.89 ms | 13.35 ms | 0/36 | `60 FPS Lock` |
+| `mobile.render.sprites.batched.n10000` | 1.59 ms | 0.68 ms | 0.89 ms | 0/90 | `144 FPS Lock` |
+| `mobile.render.parallax.5_layers` | 0.42 ms | 0.78 ms | 1.02 ms | 0/75 | `144 FPS Lock` |
+| `mobile.render.tilemap.128x128.cached` | 1.04 ms | 2.09 ms | 2.48 ms | 0/90 | `144 FPS Lock` |
+| `mobile.stress.tilemap_cache_zoom.512x512` | 2.56 ms | 0.96 ms | 2.70 ms | 0/45 | `144 FPS Lock` |
+| `algo.render.frame_pacing_soak.180f` | 4.69 ms | 0.64 ms | 1.13 ms | 0/180 | `144 FPS Lock` |
+| `unity2d.sprite_animation.10k_animated` | 3.18 ms | 1.29 ms | 2.91 ms | 0/36 | `144 FPS Lock` |
+| `unity2d.lighting_night_city.128_lights` | 3.05 ms | 1.08 ms | 1.98 ms | 0/36 | `144 FPS Lock` |
+| `mobile.brutal.nineslice_storm.1k_panels` | 2.73 ms | 1.72 ms | 2.52 ms | 0/36 | `144 FPS Lock` |
+| `algo.render.fillrate_overdraw.16x` | 1.24 ms | 2.09 ms | 2.83 ms | 0/45 | `144 FPS Lock` |
+| `unity2d.ribbon_bullet_trails.2500_x16` | 4.73 ms | 2.38 ms | 2.86 ms | 0/36 | `144 FPS Lock` |
+| `mobile.brutal.hudbar_hell.10k_anim` | 3.98 ms | 1.86 ms | 3.18 ms | 0/36 | `60 FPS Lock` |
+| `algo.render.frustum_cull.50k_98pct` | 6.89 ms | 1.17 ms | 1.81 ms | 0/45 | `60 FPS Lock` |
+| `unity2d.rts_army.20k_units_selection` | 5.69 ms | 2.93 ms | 3.96 ms | 0/36 | `60 FPS Lock` |
+| `unity2d.platformer.huge_level_1024` | 1.12 ms | 4.53 ms | 9.95 ms | 0/36 | `60 FPS Lock` |
 
 ![میانه و P95 زمان GPU در آخرین اجرا (کمتر بهتر است)](../img/runtime-workload-snapshot.svg)
 
@@ -55,28 +55,29 @@ description: "آخرین نتایج اندازه‌گیری‌شدهٔ زروا�
 
 | سناریو | میانهٔ UI ↓ | میانهٔ GPU ↓ | P95 GPU ↓ | گرید ↑ |
 |---|---:|---:|---:|---|
-| `unity2d.grand_finale.all_systems_60k` | 20.88 ms | 4.91 ms | 7.09 ms | `Over 60 Jank` |
-| `unity2d.sprites_250k_static` | 26.19 ms | 10.66 ms | 13.06 ms | `Over 60 Jank` |
-| `unity2d.sprites_250k_moving` | 27.60 ms | 10.32 ms | 14.34 ms | `Over 60 Jank` |
-| `unity2d.shapes_100k_mixed` | 37.99 ms | 22.41 ms | 26.79 ms | `Critical Drop` |
+| `unity2d.grand_finale.all_systems_60k` | 20.12 ms | 5.72 ms | 10.84 ms | `Over 60 Jank` |
+| `unity2d.shapes_100k_mixed` | 18.65 ms | 11.58 ms | 12.80 ms | `Over 60 Jank` |
+| `unity2d.sprites_250k_static` | 33.60 ms | 11.51 ms | 13.94 ms | `Critical Drop` |
+| `unity2d.sprites_250k_moving` | 36.09 ms | 13.57 ms | 15.76 ms | `Critical Drop` |
 
 ### ECS، فیزیک و هم‌زمانی (AOT روی گوشی · ↓ زمان کمتر بهتر است)
 
 | بخش | سناریو | میانه ↓ | P95 ↓ |
 |---|---|---:|---:|
-| ECS | `MovementSystem` · ۱٬۰۰۰٬۰۰۰ موجودیت | 5.266 ms/tick | 5.773 ms |
-| ECS | پیمایش پیوسته · ۵۰۰٬۰۰۰ موجودیت | 1.132 ms/pass | 1.168 ms |
-| ECS | `FixedStepper` · ۱۰۰٬۰۰۰ موجودیت | 0.547 ms/tick | 0.657 ms |
-| ECS | ساخت و حذف ساختاری · ۲۰٬۰۰۰ موجودیت | 0.826 ms/pass | 5.179 ms |
-| ECS | ارسال رویداد نوع‌دار `EventBus` · ۱۰۰٬۰۰۰ رویداد | 5.537 ms/100k | 6.573 ms |
-| فیزیک | `RigidBodyWorld2D` · ۲٬۰۰۰ جسم | 1.088 ms/tick | 1.163 ms |
-| فیزیک | پشتهٔ `RigidBodyWorld2D` · ۵۰۰ جسم (۴ تکرار) | 0.418 ms/tick | 0.967 ms |
-| فیزیک | برخورد متراکم · ۵٬۰۰۰ موجودیت | 1.041 ms/tick | 1.662 ms |
-| فیزیک | برخورد با شعاع ترکیبی · ۲٬۰۰۰ موجودیت | 1.081 ms/tick | 1.099 ms |
-| فیزیک | پرتوکاوی پیوسته (CCD) · ۲٬۰۰۰ گلوله در برابر ۱۰٬۰۰۰ جسم | 2.584 ms | 3.068 ms |
-| فیزیک | زنجیره‌های Verlet · ۵۰×۴۸ (۲٬۴۰۰ گره) | 2.128 ms/tick | 2.253 ms |
-| مسیریابی | مارپیچ A* · ۱۲۸×۱۲۸ | 0.077 ms/path | 0.081 ms |
-| هم‌زمانی | دستهٔ ۶۴ مسیریابی روی `JobSystem` (۴ کارگر) | 3.590 ms/batch | 4.182 ms |
+| ECS | `MovementSystem` · ۱٬۰۰۰٬۰۰۰ موجودیت | 4.412 ms/tick | 9.046 ms |
+| ECS | پیمایش پیوسته · ۵۰۰٬۰۰۰ موجودیت | 1.160 ms/pass | 1.198 ms |
+| ECS | `FixedStepper` · ۱۰۰٬۰۰۰ موجودیت | 0.359 ms/tick | 0.401 ms |
+| ECS | ساخت و حذف ساختاری · ۲۰٬۰۰۰ موجودیت | 0.805 ms/pass | 6.389 ms |
+| ECS | ارسال رویداد نوع‌دار `EventBus` · ۱۰۰٬۰۰۰ رویداد | 5.483 ms/100k | 5.997 ms |
+| فیزیک | `RigidBodyWorld2D` · ۲٬۰۰۰ جسم | 1.306 ms/tick | 1.460 ms |
+| فیزیک | پشتهٔ `RigidBodyWorld2D` · ۵۰۰ جسم (۴ تکرار) | 0.286 ms/tick | 0.314 ms |
+| فیزیک | برخورد متراکم · ۵٬۰۰۰ موجودیت | 0.826 ms/tick | 0.851 ms |
+| فیزیک | برخورد با شعاع ترکیبی · ۲٬۰۰۰ موجودیت | 0.931 ms/tick | 0.957 ms |
+| فیزیک | هش فضایی broadphase · ۱۰۰٬۰۰۰ موجودیت | 17.195 ms | 25.082 ms |
+| فیزیک | پرتوکاوی پیوسته (CCD) · ۲٬۰۰۰ گلوله در برابر ۱۰٬۰۰۰ جسم | 2.297 ms | 6.121 ms |
+| فیزیک | زنجیره‌های Verlet · ۵۰×۴۸ (۲٬۴۰۰ گره) | 2.280 ms/tick | 2.419 ms |
+| مسیریابی | مارپیچ A* · ۱۲۸×۱۲۸ | 0.070 ms/path | 0.076 ms |
+| هم‌زمانی | دستهٔ ۶۴ مسیریابی روی `JobSystem` (۴ کارگر) | 2.248 ms/batch | 2.636 ms |
 
 ![سریع‌ترین ۱۲ بنچمارک CPU و فیزیک روی دستگاه — میانه و P95 (کمتر بهتر است)](../img/runtime-scaling.svg)
 

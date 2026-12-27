@@ -69,11 +69,11 @@ def build_gpu_grades_svg() -> None:
     width, height = 820, 390
     total = 81
     tiers = [
-        ("144 FPS Lock", "P95 ≤ 6.9 ms · 0 jank", 35, "#22c55e", "#15803d"),
-        ("120 FPS Lock", "P95 ≤ 8.3 ms · 0 jank", 8, "#38bdf8", "#0284c7"),
+        ("144 FPS Lock", "P95 ≤ 6.9 ms · 0 jank", 41, "#22c55e", "#15803d"),
+        ("120 FPS Lock", "P95 ≤ 8.3 ms · 0 jank", 2, "#38bdf8", "#0284c7"),
         ("60 FPS Lock", "P95 ≤ 16.7 ms · 0 jank", 23, "#eab308", "#a16207"),
-        ("Over 60 Jank", "P95 > 16.7 ms or jank", 14, "#f97316", "#c2410c"),
-        ("Critical Drop", "Severe frame drop", 1, "#ef4444", "#b91c1c"),
+        ("Over 60 Jank", "P95 > 16.7 ms or jank", 13, "#f97316", "#c2410c"),
+        ("Critical Drop", "Severe frame drop", 2, "#ef4444", "#b91c1c"),
     ]
     lines = svg_open(
         width,
@@ -118,7 +118,7 @@ def build_gpu_grades_svg() -> None:
 
 
 def build_gpu_workload_svg() -> None:
-    raw = json.loads((DATA_DIR / "android_sm_s731b_2026-12-27.json").read_text(encoding="utf-8"))
+    raw = json.loads((DATA_DIR / "android_sm_s731b_2026-12-28.json").read_text(encoding="utf-8"))
     by_id = {r["id"]: r for r in raw["results"]}
     selected = [
         ("mobile.render.parallax.5_layers", "Parallax · 5 layers", "#22c55e"),
@@ -190,7 +190,7 @@ def build_gpu_workload_svg() -> None:
 
 
 def build_cpu_physics_svg() -> None:
-    raw = json.loads((DATA_DIR / "android_sm_s731b_2026-12-27.json").read_text(encoding="utf-8"))
+    raw = json.loads((DATA_DIR / "android_sm_s731b_2026-12-28.json").read_text(encoding="utf-8"))
     by_id = {r["id"]: r for r in raw["results"]}
     rows = [
         ("mobile.ecs.world_view.entities_with.10k", "WorldView query · 10k", "ecs"),

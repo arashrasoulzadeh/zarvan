@@ -148,5 +148,27 @@ void main() {
       expect(back.changed[0]!['position']['x'], 2);
       expect(back.baseTick, 1);
     });
+
+    test(
+      'capture isolates nested mutable lists without double-copying outer maps',
+      () {
+        final w = World(width: 100, height: 100);
+        final backing = <String>['alpha', 'beta'];
+        w.components.register<List<String>>(
+          'items',
+          (v) => {'v': backing},
+          (j) => (j['v'] as List).cast<String>(),
+        );
+        final e = w.spawn();
+        w.componentsOf<List<String>>().set(e, backing);
+
+        final snap = WorldSnapshot.capture(w);
+        expect(snap.entities[e]!['items']['v'], ['alpha', 'beta']);
+
+        // Mutating the live list after capture does not alter the snapshot.
+        backing.add('gamma');
+        expect(snap.entities[e]!['items']['v'], ['alpha', 'beta']);
+      },
+    );
   });
 }

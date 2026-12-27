@@ -144,5 +144,25 @@ void main() {
       expect(rope.isPointInLoop(25.0, 50.0, loop), isTrue);
       expect(rope.isPointInLoop(200.0, 200.0, loop), isFalse);
     });
+
+    test('resolveFloor, resolveCircleObstacle, and splitAt work cleanly', () {
+      final rope = VerletRope(nodeCount: 8, segmentLength: 10)
+        ..reset(0, 0, 0, 70);
+      rope.ys[4] = 100;
+      rope.resolveFloor(50);
+      expect(rope.ys[4], 50);
+
+      rope.xs[2] = 5;
+      rope.ys[2] = 0;
+      rope.resolveCircleObstacle(0, 0, 20);
+      expect(rope.xs[2], closeTo(20, 1e-6));
+
+      final (left, right) = rope.splitAt(3);
+      expect(left.nodeCount, 4);
+      expect(right.nodeCount, 5);
+      expect(left.xs[3], right.xs[0]);
+      expect(left.ys[3], right.ys[0]);
+      expect(() => rope.splitAt(1), throwsArgumentError);
+    });
   });
 }

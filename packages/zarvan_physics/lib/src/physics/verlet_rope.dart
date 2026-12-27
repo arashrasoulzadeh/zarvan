@@ -688,4 +688,79 @@ class VerletRope {
     }
     return sum;
   }
+
+  /// Clamps every rope node above [floorY] (screen/world Y pointing downward)
+  /// and damps horizontal sliding velocity by [friction] (`0..1`).
+  void resolveFloor(double floorY, {double friction = 0.85}) {
+    final damp = friction.clamp(0.0, 1.0);
+    for (var i = 0; i < nodeCount; i++) {
+      if (ys[i] > floorY) {
+        final vx = xs[i] - oldXs[i];
+        ys[i] = floorY;
+        oldYs[i] = floorY;
+        oldXs[i] = xs[i] - vx * damp;
+      }
+    }
+  }
+
+  /// Pushes every rope node outside a circular world obstacle centered at
+  /// ([cx], [cy]) with [radius].
+  void resolveCircleObstacle(double cx, double cy, double radius) {
+    if (radius <= 0) return;
+    final rSq = radius * radius;
+    for (var i = 0; i < nodeCount; i++) {
+      final dx = xs[i] - cx;
+      final dy = ys[i] - cy;
+      final dSq = dx * dx + dy * dy;
+      if (dSq >= rSq) continue;
+      if (dSq < 1e-12) {
+        ys[i] = cy - radius;
+        continue;
+      }
+      final dist = math.sqrt(dSq);
+      final scale = radius / dist;
+      xs[i] = cx + dx * scale;
+      ys[i] = cy + dy * scale;
+    }
+  }
+
+  /// Tears/splits this rope at node [index] into two independent [VerletRope]
+  /// instances while preserving current positions and velocities.
+  ///
+  /// Requires `index >= 2` and `nodeCount - index >= 3` so both halves satisfy
+  /// `VerletRope`'s minimum node count (`>= 3`).
+  (VerletRope, VerletRope) splitAt(int index) {
+    final leftCount = index + 1;
+    final rightCount = nodeCount - index;
+    if (leftCount < 3 || rightCount < 3) {
+      throw ArgumentError(
+        'Cannot split VerletRope($nodeCount) at $index: both halves need >= 3 nodes.',
+      );
+    }
+    VerletRope slice(int start, int count) {
+      final half = VerletRope(
+        nodeCount: count,
+        segmentLength: segmentLength,
+        damping: damping,
+        substeps: substeps,
+        constraintIterations: constraintIterations,
+        bendStiffness: bendStiffness,
+        tensionStiffness: tensionStiffness,
+        tensionDamping: tensionDamping,
+        maxStretchRatio: maxStretchRatio,
+        forces: List<PhysicsForce>.from(forces),
+      );
+      for (var i = 0; i < count; i++) {
+        half.xs[i] = xs[start + i];
+        half.ys[i] = ys[start + i];
+        half.oldXs[i] = oldXs[start + i];
+        half.oldYs[i] = oldYs[start + i];
+        half.masses[i] = masses[start + i];
+        half.invMasses[i] = invMasses[start + i];
+      }
+      return half;
+    }
+
+    return (slice(0, leftCount), slice(index, rightCount));
+  }
 }

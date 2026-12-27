@@ -10,47 +10,47 @@
   <rect x="28" y="80" width="764" height="18" rx="9" fill="#162032"/>
   <clipPath id="stackClip"><rect x="28" y="80" width="764" height="18" rx="9"/></clipPath>
   <g clip-path="url(#stackClip)">
-    <rect x="28.0" y="80" width="386.7" height="18" fill="#22c55e"/>
-    <rect x="414.7" y="80" width="18.9" height="18" fill="#38bdf8"/>
-    <rect x="433.6" y="80" width="216.9" height="18" fill="#eab308"/>
-    <rect x="650.5" y="80" width="122.6" height="18" fill="#f97316"/>
-    <rect x="773.1" y="80" width="18.9" height="18" fill="#ef4444"/>
+    <rect x="28.0" y="80" width="386.6" height="18" fill="#22c55e"/>
+    <rect x="414.6" y="80" width="82.8" height="18" fill="#38bdf8"/>
+    <rect x="497.4" y="80" width="147.3" height="18" fill="#eab308"/>
+    <rect x="644.7" y="80" width="119.7" height="18" fill="#f97316"/>
+    <rect x="764.4" y="80" width="27.6" height="18" fill="#ef4444"/>
   </g>
   <circle cx="36" cy="137" r="5" fill="#22c55e"/>
   <text x="50" y="134" class="label">144 FPS Lock</text>
   <text x="50" y="149" class="sublabel">P95 ≤ 6.9 ms · 0 jank</text>
   <rect x="240" y="126" width="440" height="22" rx="6" fill="#162032"/>
-  <rect x="240" y="126" width="451.0" height="22" rx="6" fill="#22c55e"/>
-  <text x="694" y="141.5" class="mono">41 / 81</text>
+  <rect x="240" y="126" width="462.0" height="22" rx="6" fill="#22c55e"/>
+  <text x="694" y="141.5" class="mono">42 / 83</text>
   <text x="792" y="141.5" text-anchor="end" class="axis">50.6%</text>
   <circle cx="36" cy="181" r="5" fill="#38bdf8"/>
   <text x="50" y="178" class="label">120 FPS Lock</text>
   <text x="50" y="193" class="sublabel">P95 ≤ 8.3 ms · 0 jank</text>
   <rect x="240" y="170" width="440" height="22" rx="6" fill="#162032"/>
-  <rect x="240" y="170" width="22.0" height="22" rx="6" fill="#38bdf8"/>
-  <text x="694" y="185.5" class="mono"> 2 / 81</text>
-  <text x="792" y="185.5" text-anchor="end" class="axis"> 2.5%</text>
+  <rect x="240" y="170" width="99.0" height="22" rx="6" fill="#38bdf8"/>
+  <text x="694" y="185.5" class="mono"> 9 / 83</text>
+  <text x="792" y="185.5" text-anchor="end" class="axis">10.8%</text>
   <circle cx="36" cy="225" r="5" fill="#eab308"/>
   <text x="50" y="222" class="label">60 FPS Lock</text>
   <text x="50" y="237" class="sublabel">P95 ≤ 16.7 ms · 0 jank</text>
   <rect x="240" y="214" width="440" height="22" rx="6" fill="#162032"/>
-  <rect x="240" y="214" width="253.0" height="22" rx="6" fill="#eab308"/>
-  <text x="694" y="229.5" class="mono">23 / 81</text>
-  <text x="792" y="229.5" text-anchor="end" class="axis">28.4%</text>
+  <rect x="240" y="214" width="176.0" height="22" rx="6" fill="#eab308"/>
+  <text x="694" y="229.5" class="mono">16 / 83</text>
+  <text x="792" y="229.5" text-anchor="end" class="axis">19.3%</text>
   <circle cx="36" cy="269" r="5" fill="#f97316"/>
   <text x="50" y="266" class="label">Over 60 Jank</text>
   <text x="50" y="281" class="sublabel">P95 &gt; 16.7 ms or jank</text>
   <rect x="240" y="258" width="440" height="22" rx="6" fill="#162032"/>
   <rect x="240" y="258" width="143.0" height="22" rx="6" fill="#f97316"/>
-  <text x="694" y="273.5" class="mono">13 / 81</text>
-  <text x="792" y="273.5" text-anchor="end" class="axis">16.0%</text>
+  <text x="694" y="273.5" class="mono">13 / 83</text>
+  <text x="792" y="273.5" text-anchor="end" class="axis">15.7%</text>
   <circle cx="36" cy="313" r="5" fill="#ef4444"/>
   <text x="50" y="310" class="label">Critical Drop</text>
   <text x="50" y="325" class="sublabel">Severe frame drop</text>
   <rect x="240" y="302" width="440" height="22" rx="6" fill="#162032"/>
-  <rect x="240" y="302" width="22.0" height="22" rx="6" fill="#ef4444"/>
-  <text x="694" y="317.5" class="mono"> 2 / 81</text>
-  <text x="792" y="317.5" text-anchor="end" class="axis"> 2.5%</text>
+  <rect x="240" y="302" width="33.0" height="22" rx="6" fill="#ef4444"/>
+  <text x="694" y="317.5" class="mono"> 3 / 83</text>
+  <text x="792" y="317.5" text-anchor="end" class="axis"> 3.6%</text>
   <line x1="28" y1="354" x2="792" y2="354" stroke="#233044" stroke-width="1"/>
   <text x="28" y="373" class="footer">81.5% (66 / 81) lock at ≥ 60 FPS with zero jank · 53.1% (43 / 81) lock at ≥ 120 FPS · Only 1 critical drop: shapes_100k_mixed.</text>
 </svg>

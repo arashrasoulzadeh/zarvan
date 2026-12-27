@@ -42,74 +42,74 @@
   <circle cx="34" cy="121" r="4" fill="#22c55e"/>
   <text x="46" y="125" class="label">Parallax · 5 layers</text>
   <rect x="265" y="112" width="460" height="18" rx="4" fill="#162032"/>
-  <rect x="265" y="112" width="28.2" height="18" rx="4" fill="#22c55e" opacity="0.33"/>
-  <rect x="265" y="112" width="21.6" height="18" rx="4" fill="#22c55e"/>
-  <text x="852" y="125" text-anchor="end" class="mono">0.78 / 1.02 ms</text>
+  <rect x="265" y="112" width="66.3" height="18" rx="4" fill="#22c55e" opacity="0.33"/>
+  <rect x="265" y="112" width="53.5" height="18" rx="4" fill="#22c55e"/>
+  <text x="852" y="125" text-anchor="end" class="mono">1.94 / 2.41 ms</text>
   <circle cx="34" cy="155" r="4" fill="#22c55e"/>
   <text x="46" y="159" class="label">TileMap cache · 128×128</text>
   <rect x="265" y="146" width="460" height="18" rx="4" fill="#162032"/>
-  <rect x="265" y="146" width="68.2" height="18" rx="4" fill="#22c55e" opacity="0.33"/>
-  <rect x="265" y="146" width="57.5" height="18" rx="4" fill="#22c55e"/>
-  <text x="852" y="159" text-anchor="end" class="mono">2.09 / 2.48 ms</text>
+  <rect x="265" y="146" width="70.1" height="18" rx="4" fill="#22c55e" opacity="0.33"/>
+  <rect x="265" y="146" width="57.8" height="18" rx="4" fill="#22c55e"/>
+  <text x="852" y="159" text-anchor="end" class="mono">2.10 / 2.54 ms</text>
   <circle cx="34" cy="189" r="4" fill="#22c55e"/>
   <text x="46" y="193" class="label">Batched sprites · 10k</text>
   <rect x="265" y="180" width="460" height="18" rx="4" fill="#162032"/>
-  <rect x="265" y="180" width="24.6" height="18" rx="4" fill="#22c55e" opacity="0.33"/>
-  <rect x="265" y="180" width="18.8" height="18" rx="4" fill="#22c55e"/>
-  <text x="852" y="193" text-anchor="end" class="mono">0.68 / 0.89 ms</text>
+  <rect x="265" y="180" width="28.3" height="18" rx="4" fill="#22c55e" opacity="0.33"/>
+  <rect x="265" y="180" width="20.5" height="18" rx="4" fill="#22c55e"/>
+  <text x="852" y="193" text-anchor="end" class="mono">0.74 / 1.03 ms</text>
   <circle cx="34" cy="223" r="4" fill="#22c55e"/>
   <text x="46" y="227" class="label">TileMap zoom · 512×512</text>
   <rect x="265" y="214" width="460" height="18" rx="4" fill="#162032"/>
-  <rect x="265" y="214" width="74.3" height="18" rx="4" fill="#22c55e" opacity="0.33"/>
-  <rect x="265" y="214" width="26.5" height="18" rx="4" fill="#22c55e"/>
-  <text x="852" y="227" text-anchor="end" class="mono">0.96 / 2.70 ms</text>
+  <rect x="265" y="214" width="70.8" height="18" rx="4" fill="#22c55e" opacity="0.33"/>
+  <rect x="265" y="214" width="28.2" height="18" rx="4" fill="#22c55e"/>
+  <text x="852" y="227" text-anchor="end" class="mono">1.02 / 2.57 ms</text>
   <circle cx="34" cy="257" r="4" fill="#22c55e"/>
   <text x="46" y="261" class="label">Frame pacing soak · 180f</text>
   <rect x="265" y="248" width="460" height="18" rx="4" fill="#162032"/>
-  <rect x="265" y="248" width="31.3" height="18" rx="4" fill="#22c55e" opacity="0.33"/>
-  <rect x="265" y="248" width="17.5" height="18" rx="4" fill="#22c55e"/>
-  <text x="852" y="261" text-anchor="end" class="mono">0.64 / 1.13 ms</text>
+  <rect x="265" y="248" width="56.0" height="18" rx="4" fill="#22c55e" opacity="0.33"/>
+  <rect x="265" y="248" width="30.1" height="18" rx="4" fill="#22c55e"/>
+  <text x="852" y="261" text-anchor="end" class="mono">1.09 / 2.03 ms</text>
   <circle cx="34" cy="291" r="4" fill="#22c55e"/>
   <text x="46" y="295" class="label">Sprite animation · 10k</text>
   <rect x="265" y="282" width="460" height="18" rx="4" fill="#162032"/>
-  <rect x="265" y="282" width="80.2" height="18" rx="4" fill="#22c55e" opacity="0.33"/>
-  <rect x="265" y="282" width="35.5" height="18" rx="4" fill="#22c55e"/>
-  <text x="852" y="295" text-anchor="end" class="mono">1.29 / 2.91 ms</text>
+  <rect x="265" y="282" width="51.2" height="18" rx="4" fill="#22c55e" opacity="0.33"/>
+  <rect x="265" y="282" width="36.4" height="18" rx="4" fill="#22c55e"/>
+  <text x="852" y="295" text-anchor="end" class="mono">1.32 / 1.86 ms</text>
   <circle cx="34" cy="325" r="4" fill="#22c55e"/>
   <text x="46" y="329" class="label">Night city · 128 lights</text>
   <rect x="265" y="316" width="460" height="18" rx="4" fill="#162032"/>
-  <rect x="265" y="316" width="54.7" height="18" rx="4" fill="#22c55e" opacity="0.33"/>
-  <rect x="265" y="316" width="29.7" height="18" rx="4" fill="#22c55e"/>
-  <text x="852" y="329" text-anchor="end" class="mono">1.08 / 1.98 ms</text>
+  <rect x="265" y="316" width="43.8" height="18" rx="4" fill="#22c55e" opacity="0.33"/>
+  <rect x="265" y="316" width="31.5" height="18" rx="4" fill="#22c55e"/>
+  <text x="852" y="329" text-anchor="end" class="mono">1.14 / 1.59 ms</text>
   <circle cx="34" cy="359" r="4" fill="#38bdf8"/>
   <text x="46" y="363" class="label">Ribbon trails · 2,500×16</text>
   <rect x="265" y="350" width="460" height="18" rx="4" fill="#162032"/>
-  <rect x="265" y="350" width="78.7" height="18" rx="4" fill="#38bdf8" opacity="0.33"/>
-  <rect x="265" y="350" width="65.5" height="18" rx="4" fill="#38bdf8"/>
-  <text x="852" y="363" text-anchor="end" class="mono">2.38 / 2.86 ms</text>
+  <rect x="265" y="350" width="70.1" height="18" rx="4" fill="#38bdf8" opacity="0.33"/>
+  <rect x="265" y="350" width="61.1" height="18" rx="4" fill="#38bdf8"/>
+  <text x="852" y="363" text-anchor="end" class="mono">2.22 / 2.55 ms</text>
   <circle cx="34" cy="393" r="4" fill="#38bdf8"/>
   <text x="46" y="397" class="label">RTS army · 20k units</text>
   <rect x="265" y="384" width="460" height="18" rx="4" fill="#162032"/>
-  <rect x="265" y="384" width="109.1" height="18" rx="4" fill="#38bdf8" opacity="0.33"/>
-  <rect x="265" y="384" width="80.6" height="18" rx="4" fill="#38bdf8"/>
-  <text x="852" y="397" text-anchor="end" class="mono">2.93 / 3.96 ms</text>
+  <rect x="265" y="384" width="99.1" height="18" rx="4" fill="#38bdf8" opacity="0.33"/>
+  <rect x="265" y="384" width="93.3" height="18" rx="4" fill="#38bdf8"/>
+  <text x="852" y="397" text-anchor="end" class="mono">3.39 / 3.60 ms</text>
   <circle cx="34" cy="427" r="4" fill="#eab308"/>
   <text x="46" y="431" class="label">Platformer · 1M tile map</text>
   <rect x="265" y="418" width="460" height="18" rx="4" fill="#162032"/>
-  <rect x="265" y="418" width="274.1" height="18" rx="4" fill="#eab308" opacity="0.33"/>
-  <rect x="265" y="418" width="124.9" height="18" rx="4" fill="#eab308"/>
-  <text x="852" y="431" text-anchor="end" class="mono">4.53 / 9.95 ms</text>
+  <rect x="265" y="418" width="222.4" height="18" rx="4" fill="#eab308" opacity="0.33"/>
+  <rect x="265" y="418" width="68.3" height="18" rx="4" fill="#eab308"/>
+  <text x="852" y="431" text-anchor="end" class="mono">2.48 / 8.07 ms</text>
   <circle cx="34" cy="461" r="4" fill="#f97316"/>
   <text x="46" y="465" class="label">Grand finale · 60k all</text>
   <rect x="265" y="452" width="460" height="18" rx="4" fill="#162032"/>
-  <rect x="265" y="452" width="298.7" height="18" rx="4" fill="#f97316" opacity="0.33"/>
-  <rect x="265" y="452" width="157.5" height="18" rx="4" fill="#f97316"/>
-  <text x="852" y="465" text-anchor="end" class="mono">5.72 / 10.84 ms</text>
+  <rect x="265" y="452" width="180.9" height="18" rx="4" fill="#f97316" opacity="0.33"/>
+  <rect x="265" y="452" width="131.5" height="18" rx="4" fill="#f97316"/>
+  <text x="852" y="465" text-anchor="end" class="mono">4.77 / 6.57 ms</text>
   <circle cx="34" cy="495" r="4" fill="#f97316"/>
   <text x="46" y="499" class="label">Sprites stress · 250k static</text>
   <rect x="265" y="486" width="460" height="18" rx="4" fill="#162032"/>
-  <rect x="265" y="486" width="383.9" height="18" rx="4" fill="#f97316" opacity="0.33"/>
-  <rect x="265" y="486" width="316.9" height="18" rx="4" fill="#f97316"/>
-  <text x="852" y="499" text-anchor="end" class="mono">11.51 / 13.94 ms</text>
+  <rect x="265" y="486" width="361.5" height="18" rx="4" fill="#f97316" opacity="0.33"/>
+  <rect x="265" y="486" width="255.5" height="18" rx="4" fill="#f97316"/>
+  <text x="852" y="499" text-anchor="end" class="mono">9.28 / 13.12 ms</text>
   <text x="28" y="576" class="footer">Values shown as Median / P95 ms. Lower bars indicate more headroom within the 16.7 ms (60 FPS) and 6.9 ms (144 FPS) frame budgets.</text>
 </svg>

@@ -52,38 +52,39 @@ The generated Flutter app extends `Game`, supplies a starting `Scene`, then call
 - **Agent-accessible tools:** the operation registry exposes consistent schemas and errors across MCP, HTTP, JSON-RPC, and CLI transports.
 - **Modular engine:** use the pure-Dart core alone, add Flutter rendering, or choose focused packages for a genre or service.
 
-## ZARVAN Runtime Benchmarks (27 Dec 2026)
+## ZARVAN Runtime Benchmarks (28 Dec 2026)
 
-Latest **130-case fullscreen benchmark** measured on a physical **Samsung SM S731B** (Exynos 2400e, Android 17 / API 37, Flutter Profile AOT, Impeller Vulkan, `384×832` logical viewport) — raw data: [Android SM S731B 2026-12-27 JSON](docs/data/android_sm_s731b_2026-12-27.json). All charts and tables report the **latest run only**; the [full benchmark report](https://meetarash.ir/zarvan/benchmarks/) includes methodology and cross-engine comparisons.
+Latest **141-case fullscreen benchmark** measured on a physical **Samsung SM S731B** (Exynos 2400e, Android 17 / API 37, Flutter Profile AOT, Impeller Vulkan, `384×832` logical viewport) — raw data: [Android SM S731B 2026-12-28 JSON](docs/data/android_sm_s731b_2026-12-28.json). All charts and tables report the **latest run only**; the [full benchmark report](https://meetarash.ir/zarvan/benchmarks/) includes methodology and cross-engine comparisons.
 
 > **How to read comparisons:** For **timings (`ms`, `µs`, `P95`)**, **↓ lower is better**. For **FPS lock counts and completion scores**, **↑ higher is better**.
 
 | Category | Workload | Median ↓ | P95 ↓ |
 |---|---|---:|---:|
-| ECS · AOT | `MovementSystem` · 1,000,000 entities | 5.266 ms/tick | 5.773 ms |
-| ECS · AOT | Contiguous iteration · 500,000 entities | 1.132 ms/pass | 1.168 ms |
-| ECS · AOT | `FixedStepper` integrate · 100,000 entities | 0.547 ms/tick | 0.657 ms |
-| ECS · AOT | Structural add/remove churn · 20,000 entities | 0.826 ms/pass | 5.179 ms |
-| ECS · AOT | Typed `EventBus` dispatch · 100,000 events | 5.537 ms/100k | 6.573 ms |
-| Physics · AOT | `RigidBodyWorld2D` · 2,000 bodies | 1.088 ms/tick | 1.163 ms |
-| Physics · AOT | `RigidBodyWorld2D` stack · 500 bodies (4 iters) | 0.418 ms/tick | 0.967 ms |
-| Physics · AOT | Dense collision · 5,000 entities | 1.041 ms/tick | 1.662 ms |
-| Physics · AOT | Mixed-radius collision · 2,000 entities | 1.081 ms/tick | 1.099 ms |
-| Physics · AOT | CCD swept raycasts · 2,000 bullets vs 10k | 2.584 ms | 3.068 ms |
-| Physics · AOT | Verlet chains · 50×48 (2,400 nodes) | 2.128 ms/tick | 2.253 ms |
-| Pathfinding · AOT | A* spiral maze · 128×128 | 0.077 ms/path | 0.081 ms |
-| Concurrency · AOT | `JobSystem` pathfinding batch · 64 (4 workers) | 3.590 ms/batch | 4.182 ms |
+| ECS · AOT | `MovementSystem` · 1,000,000 entities | 4.574 ms/tick | 5.404 ms |
+| ECS · AOT | Contiguous iteration · 500,000 entities | 1.162 ms/pass | 1.245 ms |
+| ECS · AOT | `FixedStepper` integrate · 100,000 entities | 0.414 ms/tick | 0.474 ms |
+| ECS · AOT | Binary snapshot+delta · 20,000 entities | 36.476 ms/cycle | 68.709 ms |
+| ECS · AOT | Typed `EventBus` dispatch · 100,000 events | 5.275 ms/100k | 6.194 ms |
+| Physics · AOT | `RigidBodyWorld2D` · 2,000 bodies | 1.235 ms/tick | 1.326 ms |
+| Physics · AOT | `RigidBodyWorld2D` stack · 500 bodies (4 iters) | 0.259 ms/tick | 0.275 ms |
+| Physics · AOT | Broadphase spatial hash · 100,000 entities | 15.570 ms | 15.942 ms |
+| Physics · AOT | Dense collision · 5,000 entities | 0.889 ms/tick | 0.936 ms |
+| Physics · AOT | Mixed-radius collision · 2,000 entities | 0.958 ms/tick | 0.981 ms |
+| Physics · AOT | CCD swept raycasts · 2,000 bullets vs 10k | 2.308 ms | 7.437 ms |
+| Physics · AOT | Verlet chains · 50×48 (2,400 nodes) | 2.000 ms/tick | 2.241 ms |
+| Pathfinding · AOT | A* spiral maze · 128×128 | 0.067 ms/path | 0.070 ms |
+| Concurrency · AOT | `JobSystem` pathfinding batch · 64 (4 workers) | 2.554 ms/batch | 3.651 ms |
 
-### Latest GPU & UI Highlights (81 Render Scenes · P95 + dRSS Gated · ↑ Higher FPS tiers are better)
+### Latest GPU & UI Highlights (83 Render Scenes · P95 + dRSS Gated · ↑ Higher FPS tiers are better)
 
-**35** `144 FPS Lock` (43.2%) · **8** `120 FPS Lock` (9.9%) · **23** `60 FPS Lock` (28.4%) · **14** `Over 60 Jank` (17.3%) · **1** `Critical Drop` (1.2%, `unity2d.shapes_100k_mixed`).
+**42** `144 FPS Lock` (50.6%) · **9** `120 FPS Lock` (10.8%) · **16** `60 FPS Lock` (19.3%) · **13** `Over 60 Jank` (15.7%) · **3** `Critical Drop` (3.6%: `unity2d.sprites_250k_static`, `unity2d.sprites_250k_moving`, `mobile.ultra.shapes_150k_mixed`).
 
-- **144 FPS Lock (≤ 6.9 ms, 0 jank):** `sprites.batched (n=10k)` **1.56 / 0.81 ms** (UI/GPU) · `sprite_animation.10k` **3.59 / 1.30 ms** · `parallax.5_layers` **0.34 / 0.64 ms** · `tilemap_cache_zoom.512x512` **2.68 / 0.94 ms** · `nineslice_storm.1k_panels` **2.56 / 1.74 ms** · `lighting_night_city.128_lights` **2.99 / 1.96 ms** · `frame_pacing_soak.180f` (**0/180 jank**) **3.91 / 1.15 ms**.
-- **120 FPS Lock (≤ 8.3 ms, 0 jank):** `hudbar_hell.10k_anim` **4.71 / 1.54 ms** · `frustum_cull.50k_98pct` **5.48 / 1.38 ms** · `rts_army.20k_units_selection` **5.58 / 4.21 ms** · `ribbon_bullet_trails.2500_x16` **5.01 / 3.34 ms**.
-- **60 FPS Lock (≤ 16.7 ms, 0 jank):** `platformer.huge_level_1024` **1.41 / 4.89 ms** (**0/36 jank**) · `shape_dashed_5k` **4.58 / 4.61 ms** · `vampire_survivors.25k_swarm` **6.31 / 2.87 ms** · `z_sort_stress.40k_1000z` **10.61 / 6.52 ms**.
-- **Extreme Ceilings:** `sprites_250k_static` UI **26.19 ms** / GPU **10.66 ms** (**0/24 jank GPU**) · `sprites_250k_moving` UI **27.60 ms** / GPU **10.32 ms** (**0/24 jank GPU**) · `grand_finale.all_systems_60k` UI **20.88 ms** / GPU **4.91 ms** · `shapes_100k_mixed` UI **37.99 ms** / GPU **22.41 ms**.
+- **144 FPS Lock (≤ 6.9 ms, 0 jank):** `sprites.batched (n=10k)` **1.63 / 0.74 ms** (UI/GPU) · `sprite_animation.10k` **4.00 / 1.32 ms** · `parallax.5_layers` **0.97 / 1.94 ms** · `nineslice_storm.1k_panels` **3.45 / 2.12 ms** · `lighting_night_city.128_lights` **3.20 / 1.14 ms** · `rts_army.20k_units_selection` **5.78 / 3.39 ms** · `ribbon_bullet_trails.2500_x16` **4.87 / 2.22 ms**.
+- **120 FPS Lock (≤ 8.3 ms, 0 jank):** `lighting_64_halfres (0.5x)` **4.25 / 5.11 ms** (**0/60 jank**) · `shape_hell.45k_mixed` **7.50 / 4.14 ms** · `tilemap_cache_zoom.512x512` **2.49 / 1.02 ms** · `frame_pacing_soak.180f` (**0/240 jank**) **4.76 / 1.09 ms**.
+- **60 FPS Lock (≤ 16.7 ms, 0 jank):** `platformer.huge_level_1024` **1.88 / 2.48 ms** (**0/54 jank**) · `frustum_cull.50k_98pct` **7.57 / 1.31 ms**.
+- **Extreme Ceilings:** `sprites_250k_static` UI **34.86 ms** / GPU **9.28 ms** (**0/36 jank GPU**) · `sprites_250k_moving` UI **36.60 ms** / GPU **7.08 ms** (**0/36 jank GPU**) · `grand_finale.all_systems_60k` UI **20.25 ms** / GPU **4.77 ms** · `shapes_100k_mixed` UI **18.98 ms** / GPU **11.83 ms** · `shapes_150k_mixed` UI **38.67 ms** / GPU **108.26 ms**.
 
-![ZARVAN Latest Android GPU Grades (81 Render Scenes) — More in green is better](docs/img/runtime-suite-comparison.svg)
+![ZARVAN Latest Android GPU Grades (83 Render Scenes) — More in green is better](docs/img/runtime-suite-comparison.svg)
 
 ![Latest GPU Raster Time — Median and P95 (Lower is better)](docs/img/runtime-workload-snapshot.svg)
 

@@ -2,6 +2,34 @@
 
 ## Unreleased
 
+- Add binary snapshot/delta codecs, particle/GPU-light pooling, shape LOD, and
+  extended 141-case SM S731B benchmarks (`42 / 83` `144 FPS Lock`, `9 / 83`
+  `120 FPS Lock`):
+  - **Binary snapshots & saves (`zarvan_core`):** add `WorldSnapshot.toBytes()`
+    / `fromBytes()`, `WorldDelta.toBytes()` / `fromBytes()`, `World.saveBytes()`
+    / `loadBytes()` with an interned string table (`mobile.ecs.binary_snapshot_delta.20k`:
+    **36.48 ms**, `5.7×` faster than JSON `save_load_20k` at `208.68 ms`).
+    Avoid intermediate `WorldSnapshot` capture in `World.save()`, record
+    allocations in `World.load()`, and full-entity re-serialization via
+    `reg.store.has(id)`.
+  - **Lighting (`zarvan_rendering`):** add opt-in
+    `EngineView.autoHalfResLighting` (drops ambient mask to `0.5×` when > 8
+    lights are active; `mobile.stress.lighting_64_halfres`: **120 FPS Lock**,
+    GPU `5.11 ms`, `0/60` jank vs `23.86 ms` / `53/54` jank at full res). Pool
+    `_gpuCellScratch` and inline screen-space projection in
+    `_gpuLightSegmentsFor` (`mobile.brutal.lighting_64_gpu_shadows` UI
+    `9.41 → 3.88 ms`).
+  - **Particles & shapes (`zarvan_rendering`):** reuse force scratch lists in
+    `ParticleSystem._applyForces`; pool `particleIndicesByZ` /
+    `particlePositionsByZ` and inline scalar projection in
+    `_collectParticleItems`; add 8-segment indexed LOD for medium circles/rings
+    (`r <= 5.5`) in `_ShapeBatch` (`mobile.ultra.shape_hell.45k_mixed`:
+    **120 FPS Lock**, GPU `4.14 ms`, P95 `4.26 ms`).
+  - **Benchmark suite (`zarvan_flutter`):** extend warmup (`≥ 30` frames) and
+    sample windows (`1.5×`), add `mobile.ecs.binary_snapshot_delta.20k`,
+    `mobile.stress.lighting_64_halfres`, and `mobile.ultra.shapes_150k_mixed`
+    (`docs/data/android_sm_s731b_2026-12-28.json`).
+
 - Optimize rendering, lighting, snapshot, and broadphase hot paths (verified on
   physical Samsung SM-S731B, 138-case Flutter Profile AOT suite;
   `docs/data/android_sm_s731b_2026-12-28.json`, `144 FPS Lock`: `35 → 41 / 81`):

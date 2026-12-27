@@ -12,8 +12,8 @@ description: "آخرین نتایج اندازه‌گیری‌شدهٔ زروا�
 </div>
 
 <div class="zv-metrics">
-<div class="zv-metric-card"><strong>۴۱ / ۸۱</strong><span>صحنهٔ اندروید · قفل ۱۴۴ FPS (بر اساس P95 و dRSS)</span></div>
-<div class="zv-metric-card"><strong>1.12 / 4.53 ms</strong><span>پلتفرمر با نقشهٔ ۱ میلیونی · UI / GPU · ۰/۳۶ جَنک</span></div>
+<div class="zv-metric-card"><strong>۴۲ / ۸۳</strong><span>صحنهٔ اندروید · قفل ۱۴۴ FPS (بر اساس P95 و dRSS)</span></div>
+<div class="zv-metric-card"><strong>1.88 / 2.48 ms</strong><span>پلتفرمر با نقشهٔ ۱ میلیونی · UI / GPU · ۰/۵۴ جَنک</span></div>
 <div class="zv-metric-card"><strong>3.14 ms</strong><span>میانگین وب · ۴۰۰ اسپرایت · بدون پس‌پردازش</span></div>
 </div>
 
@@ -23,10 +23,10 @@ description: "آخرین نتایج اندازه‌گیری‌شدهٔ زروا�
 
 ## ۱. پروفایل واقعی اندروید · ۲۸ دسامبر ۲۰۲۶ { #android-profile-2026-12-28 }
 
-اجرای **Flutter Profile AOT** روی گوشی فیزیکی **Samsung SM S731B** (تراشهٔ Exynos 2400e، اندروید ۱۷ / API 37، رندرر Impeller Vulkan، نمای منطقی `384×832` با DPR برابر `2.8125`) شامل **۱۳۸ سناریوی تمام‌صفحه**. دادهٔ خام: [android_sm_s731b_2026-12-28.json](../data/android_sm_s731b_2026-12-28.json).
+اجرای **Flutter Profile AOT** روی گوشی فیزیکی **Samsung SM S731B** (تراشهٔ Exynos 2400e، اندروید ۱۷ / API 37، رندرر Impeller Vulkan، نمای منطقی `384×832` با DPR برابر `2.8125`) شامل **۱۴۱ سناریوی تمام‌صفحه** (گرم‌کردن ≥ ۳۰ فریم و نمونه‌برداری ۱٫۵ برابر). دادهٔ خام: [android_sm_s731b_2026-12-28.json](../data/android_sm_s731b_2026-12-28.json).
 
-**جمع‌بندی گرید GPU (۸۱ صحنهٔ رندر، با گیت سخت‌گیرانهٔ P95، جَنک صفر و `dRSS < 25 MB` · ↑ سهم بیشتر در رده‌های سبز بهتر است):**
-**۴۱** `144 FPS Lock` (۵۰٫۶٪) · **۲** `120 FPS Lock` (۲٫۵٪) · **۲۳** `60 FPS Lock` (۲۸٫۴٪) · **۱۳** `Over 60 Jank` (۱۶٫۰٪) · **۲** `Critical Drop` (۲٫۵٪، `unity2d.sprites_250k_static`، `unity2d.sprites_250k_moving`).
+**جمع‌بندی گرید GPU (۸۳ صحنهٔ رندر، با گیت سخت‌گیرانهٔ P95، جَنک صفر و `dRSS < 25 MB` · ↑ سهم بیشتر در رده‌های سبز بهتر است):**
+**۴۲** `144 FPS Lock` (۵۰٫۶٪) · **۹** `120 FPS Lock` (۱۰٫۸٪) · **۱۶** `60 FPS Lock` (۱۹٫۳٪) · **۱۳** `Over 60 Jank` (۱۵٫۷٪) · **۳** `Critical Drop` (۳٫۶٪: `unity2d.sprites_250k_static`، `unity2d.sprites_250k_moving`، `mobile.ultra.shapes_150k_mixed`).
 
 ![نمرات GPU آخرین اجرای اندروید زروان (۸۱ صحنه) — سهم بیشتر در سبز بهتر است](../img/runtime-suite-comparison.svg)
 
@@ -44,7 +44,9 @@ description: "آخرین نتایج اندازه‌گیری‌شدهٔ زروا�
 | `mobile.brutal.nineslice_storm.1k_panels` | 2.73 ms | 1.72 ms | 2.52 ms | 0/36 | `144 FPS Lock` |
 | `algo.render.fillrate_overdraw.16x` | 1.24 ms | 2.09 ms | 2.83 ms | 0/45 | `144 FPS Lock` |
 | `unity2d.ribbon_bullet_trails.2500_x16` | 4.73 ms | 2.38 ms | 2.86 ms | 0/36 | `144 FPS Lock` |
-| `mobile.brutal.hudbar_hell.10k_anim` | 3.98 ms | 1.86 ms | 3.18 ms | 0/36 | `60 FPS Lock` |
+| `mobile.ultra.shape_hell.45k_mixed` | 7.50 ms | 4.14 ms | 4.26 ms | 0/54 | `120 FPS Lock` |
+| `mobile.stress.lighting_64_halfres` | 4.25 ms | 5.11 ms | 8.11 ms | 0/60 | `120 FPS Lock` |
+| `mobile.brutal.lighting_64_gpu_shadows` | 3.88 ms | 23.86 ms | 24.76 ms | 53/54 | `Over 60 Jank` |
 | `algo.render.frustum_cull.50k_98pct` | 6.89 ms | 1.17 ms | 1.81 ms | 0/45 | `60 FPS Lock` |
 | `unity2d.rts_army.20k_units_selection` | 5.69 ms | 2.93 ms | 3.96 ms | 0/36 | `60 FPS Lock` |
 | `unity2d.platformer.huge_level_1024` | 1.12 ms | 4.53 ms | 9.95 ms | 0/36 | `60 FPS Lock` |
@@ -73,7 +75,9 @@ description: "آخرین نتایج اندازه‌گیری‌شدهٔ زروا�
 | فیزیک | پشتهٔ `RigidBodyWorld2D` · ۵۰۰ جسم (۴ تکرار) | 0.286 ms/tick | 0.314 ms |
 | فیزیک | برخورد متراکم · ۵٬۰۰۰ موجودیت | 0.826 ms/tick | 0.851 ms |
 | فیزیک | برخورد با شعاع ترکیبی · ۲٬۰۰۰ موجودیت | 0.931 ms/tick | 0.957 ms |
-| فیزیک | هش فضایی broadphase · ۱۰۰٬۰۰۰ موجودیت | 17.195 ms | 25.082 ms |
+| ECS | اسنپ‌شات و دلتای باینری · ۲۰٬۰۰۰ موجودیت | 36.476 ms/cycle | 68.709 ms |
+| ECS | ذخیره و بارگذاری JSON · ۲۰٬۰۰۰ موجودیت | 208.676 ms/cycle | 224.074 ms |
+| فیزیک | هش فضایی broadphase · ۱۰۰٬۰۰۰ موجودیت | 15.570 ms | 15.942 ms |
 | فیزیک | پرتوکاوی پیوسته (CCD) · ۲٬۰۰۰ گلوله در برابر ۱۰٬۰۰۰ جسم | 2.297 ms | 6.121 ms |
 | فیزیک | زنجیره‌های Verlet · ۵۰×۴۸ (۲٬۴۰۰ گره) | 2.280 ms/tick | 2.419 ms |
 | مسیریابی | مارپیچ A* · ۱۲۸×۱۲۸ | 0.070 ms/path | 0.076 ms |

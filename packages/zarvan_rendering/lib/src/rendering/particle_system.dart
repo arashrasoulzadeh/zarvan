@@ -23,6 +23,9 @@ import 'package:zarvan_core/zarvan_core.dart';
 /// seeded [random] when visuals should vary between runs.
 class ParticleSystem implements System {
   final Random random;
+  final List<double> _windX = [];
+  final List<double> _windY = [];
+  final List<Position?> _forcePosList = [];
 
   ParticleSystem({Random? random}) : random = random ?? Random(0);
 
@@ -159,16 +162,25 @@ class ParticleSystem implements System {
     final velocities = world.componentsOf<Velocity>();
 
     final forceCount = forces.length;
-    final windX = List<double>.filled(forceCount, 0.0);
-    final windY = List<double>.filled(forceCount, 0.0);
-    final forcePosList = List<Position?>.filled(forceCount, null);
+    while (_windX.length < forceCount) {
+      _windX.add(0.0);
+      _windY.add(0.0);
+      _forcePosList.add(null);
+    }
+    final windX = _windX;
+    final windY = _windY;
+    final forcePosList = _forcePosList;
     for (var j = 0; j < forceCount; j++) {
       final force = forces.denseAt(j);
-      forcePosList[j] = positions.get(forces.entityAt(j));
-      if (force.isWind && forcePosList[j] != null) {
+      final fp = positions.get(forces.entityAt(j));
+      forcePosList[j] = fp;
+      if (force.isWind && fp != null) {
         final accel = force.strength * dt;
         windX[j] = cos(force.windDirection) * accel;
         windY[j] = sin(force.windDirection) * accel;
+      } else {
+        windX[j] = 0.0;
+        windY[j] = 0.0;
       }
     }
 

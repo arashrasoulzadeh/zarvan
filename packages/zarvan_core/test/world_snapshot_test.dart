@@ -170,5 +170,50 @@ void main() {
         expect(snap.entities[e]!['items']['v'], ['alpha', 'beta']);
       },
     );
+
+    test('WorldSnapshot and WorldDelta binary round-trip', () {
+      final w = World(width: 200, height: 200, seed: 7);
+      registerCoreComponents(w);
+      final e1 = w.spawn();
+      final e2 = w.spawn();
+      w.componentsOf<Position>().set(e1, Position(12.5, -34.25));
+      w.componentsOf<Position>().set(e2, Position(99.0, 42.0));
+      w.setTick(5);
+
+      final snap1 = WorldSnapshot.capture(w);
+      final decoded1 = WorldSnapshot.fromBytes(snap1.toBytes());
+      expect(decoded1.tick, 5);
+      expect(decoded1.randomState, snap1.randomState);
+      expect(decoded1.entities[e1]!['position']['x'], 12.5);
+      expect(decoded1.entities[e1]!['position']['y'], -34.25);
+      expect(decoded1.entities[e2]!['position']['x'], 99.0);
+
+      w.componentsOf<Position>().set(e1, Position(100.0, 200.0));
+      w.destroy(e2);
+      w.setTick(6);
+      final snap2 = WorldSnapshot.capture(w);
+      final delta = WorldDelta.between(snap1, snap2);
+      final deltaDecoded = WorldDelta.fromBytes(delta.toBytes());
+      expect(deltaDecoded.baseTick, 5);
+      expect(deltaDecoded.tick, 6);
+      expect(deltaDecoded.removed, [e2]);
+      expect(deltaDecoded.changed[e1]!['position']['x'], 100.0);
+
+      final rebuilt = deltaDecoded.applyTo(decoded1);
+      expect(rebuilt.tick, 6);
+      expect(rebuilt.entities.containsKey(e2), isFalse);
+      expect(rebuilt.entities[e1]!['position']['y'], 200.0);
+
+      // World.saveBytes / loadBytes round-trip.
+      final bytes = w.saveBytes();
+      final w2 = World(width: 200, height: 200, seed: 7);
+      registerCoreComponents(w2);
+      w2.loadBytes(bytes);
+      expect(w2.tick, 6);
+      expect(w2.entities.isAlive(e1), isTrue);
+      expect(w2.entities.isAlive(e2), isFalse);
+      expect(w2.componentsOf<Position>().get(e1)!.x, 100.0);
+      expect(w2.componentsOf<Position>().get(e1)!.y, 200.0);
+    });
   });
 }

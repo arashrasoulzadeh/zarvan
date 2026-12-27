@@ -74,25 +74,29 @@ class _MobileBenchmarkAppState extends State<_MobileBenchmarkApp> {
     double ambientBrightness = 1.0,
     DayNightCycle? dayNightCycle,
     bool singlePassLighting = false,
+    double lightingResolutionScale = 1.0,
     bool showFpsOverlay = false,
     ShaderPostFx? postFx,
-    int warmupFrames = 20,
-    int measuredFrames = 90,
+    int warmupFrames = 30,
+    int measuredFrames = 135,
     void Function(int frame)? onFrame,
   }) async {
+    // Longer warmup & sample windows reduce thermal/GC noise in medians & P95s.
+    final effWarmup = warmupFrames < 30 ? 30 : warmupFrames;
+    final effMeasured = (measuredFrames * 1.5).round().clamp(36, 240);
     final stats = FrameStats();
     final monitor = FrameTimingMonitor()..jankThresholdMs = FrameBudget.fps60Ms;
     final buildUs = <double>[];
     final rasterUs = <double>[];
     final paintMsList = <double>[];
     final lightMsList = <double>[];
-    final totalFrames = warmupFrames + measuredFrames;
+    final totalFrames = effWarmup + effMeasured;
     var tickCount = 0;
     final doneCompleter = Completer<void>();
 
     void onTimings(List<ui.FrameTiming> timings) {
       for (final t in timings) {
-        if (tickCount >= warmupFrames && buildUs.length < measuredFrames) {
+        if (tickCount >= effWarmup && buildUs.length < effMeasured) {
           buildUs.add(t.buildDuration.inMicroseconds.toDouble());
           rasterUs.add(t.rasterDuration.inMicroseconds.toDouble());
         }
@@ -114,10 +118,11 @@ class _MobileBenchmarkAppState extends State<_MobileBenchmarkApp> {
         ambientBrightness: ambientBrightness,
         dayNightCycle: dayNightCycle,
         singlePassLighting: singlePassLighting,
+        lightingResolutionScale: lightingResolutionScale,
         showFpsOverlay: showFpsOverlay,
         onPostTick: (_, __) {
           onFrame?.call(tickCount);
-          if (tickCount >= warmupFrames && paintMsList.length < measuredFrames) {
+          if (tickCount >= effWarmup && paintMsList.length < effMeasured) {
             paintMsList.add(stats.paintMs);
             lightMsList.add(stats.lightingMs);
           }
@@ -134,16 +139,16 @@ class _MobileBenchmarkAppState extends State<_MobileBenchmarkApp> {
     initWatch.stop();
 
     await doneCompleter.future.timeout(
-      const Duration(seconds: 25),
+      const Duration(seconds: 45),
       onTimeout: () {},
     );
     // Allow final FrameTiming callback batch to flush.
-    await Future<void>.delayed(const Duration(milliseconds: 120));
+    await Future<void>.delayed(const Duration(milliseconds: 140));
     WidgetsBinding.instance.removeTimingsCallback(onTimings);
 
     setState(() => _activeScene = null);
     world.dispose();
-    await Future<void>.delayed(const Duration(milliseconds: 50));
+    await Future<void>.delayed(const Duration(milliseconds: 120));
 
     final samples = rasterUs.isNotEmpty
         ? rasterUs
@@ -5420,6 +5425,141 @@ class _MobileBenchmarkAppState extends State<_MobileBenchmarkApp> {
             WorldSnapshot.capture(w);
           },
           teardown: () => w.dispose(),
+        ),
+      );
+    }
+
+    // Harder case: Binary WorldSnapshot + WorldDelta round-trip at 20k entities.
+    {
+      const n = 20000;
+      final w = World(width: 4000, height: 4000, seed: seed);
+      registerCoreComponents(w);
+      final ids = <EntityId>[];
+      for (var i = 0; i < n; i++) {
+        final e = w.spawn();
+        w.setComponent(e, Position(i * 0.5, (i % 200) * 2.0));
+        w.setComponent(e, Velocity(1.0, -0.5));
+        ids.add(e);
+      }
+      final base = WorldSnapshot.capture(w);
+      final pos = w.componentsOf<Position>();
+      for (var i = 0; i < 2000; i++) {
+        pos.get(ids[i])!.x += 3.0;
+      }
+      w.setTick(1);
+      final next = WorldSnapshot.capture(w);
+      final delta = WorldDelta.between(base, next);
+      results.add(
+        runBenchmarkCase(
+          id: 'mobile.ecs.binary_snapshot_delta.20k',
+          suite: 'ecs',
+          name: 'Binary Snapshot+Delta Round-Trip (20k, 10% delta)',
+          entityCount: n,
+          seed: seed,
+          warmupIterations: 3,
+          measuredIterations: 8,
+          unit: 'ms/cycle',
+          body: () {
+            final snapBytes = base.toBytes();
+            final restored = WorldSnapshot.fromBytes(snapBytes);
+            final dBytes = delta.toBytes();
+            WorldDelta.fromBytes(dBytes).applyTo(restored);
+          },
+          teardown: () => w.dispose(),
+        ),
+      );
+    }
+
+    // Harder case: 64 GPU-shadowed lights with lightingResolutionScale: 0.5.
+    {
+      final w = World(width: 1200, height: 1200, seed: seed);
+      registerCoreComponents(w);
+      registerFlutterComponents(w);
+      final mapEntity = w.spawn();
+      w.setComponent(mapEntity, Position(0, 0));
+      final map = TileMap(
+        cols: 36,
+        rows: 36,
+        tileWidth: 32,
+        tileHeight: 32,
+        tiles: List.generate(
+          36 * 36,
+          (i) => ((i ~/ 36) % 6 == 2 && (i % 36) % 6 == 2) ? 1 : 0,
+        ),
+        solidTileIds: const {1},
+      );
+      w.setComponent(mapEntity, map);
+      for (var i = 0; i < 64; i++) {
+        final e = w.spawn();
+        w.setComponent(
+          e,
+          Position((i % 8) * 140.0 + 60, (i ~/ 8) * 140.0 + 60),
+        );
+        w.setComponent(
+          e,
+          Light2D(
+            radius: 170,
+            intensity: 0.85,
+            castsShadows: true,
+            useGpuShadows: true,
+          ),
+        );
+      }
+      results.add(
+        await _runRenderScene(
+          id: 'mobile.stress.lighting_64_halfres',
+          name: 'STRESS Lighting 64 GPU Shadows (0.5x res)',
+          entityCount: 64,
+          world: w,
+          registry: registry,
+          camera: Camera(x: 560, y: 560, zoom: 0.65),
+          ambientBrightness: 0.15,
+          lightingResolutionScale: 0.5,
+          warmupFrames: 30,
+          measuredFrames: 40,
+        ),
+      );
+    }
+
+    // Harder case: 150,000 mixed shapes (50% heavier than shapes_100k_mixed).
+    {
+      const n = 150000;
+      final w = World(width: 4000, height: 4000, seed: seed);
+      registerCoreComponents(w);
+      registerFlutterComponents(w);
+      final rng = math.Random(seed);
+      final kinds = [
+        ShapeKind.circle,
+        ShapeKind.roundedRect,
+        ShapeKind.diamond,
+        ShapeKind.ring,
+      ];
+      for (var i = 0; i < n; i++) {
+        final e = w.spawn();
+        w.setComponent(
+          e,
+          Position(rng.nextDouble() * 384.0, rng.nextDouble() * 832.0),
+        );
+        w.setComponent(
+          e,
+          Shape(
+            kind: kinds[i & 3],
+            width: 4.0 + (i % 6),
+            height: 4.0 + (i % 6),
+            colorArgb: 0xCC000000 | (rng.nextInt(0xFFFFFF)),
+            screenSpace: true,
+          ),
+        );
+      }
+      results.add(
+        await _runRenderScene(
+          id: 'mobile.ultra.shapes_150k_mixed',
+          name: 'ULTRA Shapes 150k Mixed (indexed batch)',
+          entityCount: n,
+          world: w,
+          registry: registry,
+          warmupFrames: 30,
+          measuredFrames: 36,
         ),
       );
     }

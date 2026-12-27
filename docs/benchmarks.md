@@ -12,8 +12,8 @@ This page reports the **latest measured runtime snapshot** of ZARVAN — strictl
 </div>
 
 <div class="zv-metrics">
-<div class="zv-metric-card"><strong>41 / 81</strong><span>Android scenes · 144 FPS Lock (P95 + dRSS gated)</span></div>
-<div class="zv-metric-card"><strong>1.12 / 4.53 ms</strong><span>Platformer 1M map · UI / GPU · 0/36 jank</span></div>
+<div class="zv-metric-card"><strong>42 / 83</strong><span>Android scenes · 144 FPS Lock (P95 + dRSS gated)</span></div>
+<div class="zv-metric-card"><strong>1.88 / 2.48 ms</strong><span>Platformer 1M map · UI / GPU · 0/54 jank</span></div>
 <div class="zv-metric-card"><strong>3.14 ms</strong><span>Web avg · 400 sprites · Post-FX off</span></div>
 </div>
 
@@ -23,10 +23,10 @@ This page reports the **latest measured runtime snapshot** of ZARVAN — strictl
 
 ## 1. Android device profile · 28 Dec 2026 { #android-profile-2026-12-28 }
 
-Measured in **Flutter Profile AOT** on a physical **Samsung SM S731B** (Exynos 2400e, Android 17 / API 37, Impeller Vulkan, `384×832` logical viewport, DPR `2.8125`) across **138 fullscreen cases**. Raw dataset: [android_sm_s731b_2026-12-28.json](data/android_sm_s731b_2026-12-28.json).
+Measured in **Flutter Profile AOT** on a physical **Samsung SM S731B** (Exynos 2400e, Android 17 / API 37, Impeller Vulkan, `384×832` logical viewport, DPR `2.8125`) across **141 fullscreen cases** (extended warmup ≥ 30 frames, 1.5× sample frames). Raw dataset: [android_sm_s731b_2026-12-28.json](data/android_sm_s731b_2026-12-28.json).
 
-**GPU grade summary (81 render scenes, gated on P95 + zero jank + `dRSS < 25 MB` · ↑ more in green is better):**
-**41** `144 FPS Lock` (50.6%) · **2** `120 FPS Lock` (2.5%) · **23** `60 FPS Lock` (28.4%) · **13** `Over 60 Jank` (16.0%) · **2** `Critical Drop` (2.5%, `unity2d.sprites_250k_static`, `unity2d.sprites_250k_moving`).
+**GPU grade summary (83 render scenes, gated on P95 + zero jank + `dRSS < 25 MB` · ↑ more in green is better):**
+**42** `144 FPS Lock` (50.6%) · **9** `120 FPS Lock` (10.8%) · **16** `60 FPS Lock` (19.3%) · **13** `Over 60 Jank` (15.7%) · **3** `Critical Drop` (3.6%: `unity2d.sprites_250k_static`, `unity2d.sprites_250k_moving`, `mobile.ultra.shapes_150k_mixed`).
 
 ![ZARVAN Latest Android GPU Grades (81 Render Scenes) — More in green is better](img/runtime-suite-comparison.svg)
 
@@ -44,7 +44,9 @@ Measured in **Flutter Profile AOT** on a physical **Samsung SM S731B** (Exynos 2
 | `mobile.brutal.nineslice_storm.1k_panels` | 2.73 ms | 1.72 ms | 2.52 ms | 0/36 | `144 FPS Lock` |
 | `algo.render.fillrate_overdraw.16x` | 1.24 ms | 2.09 ms | 2.83 ms | 0/45 | `144 FPS Lock` |
 | `unity2d.ribbon_bullet_trails.2500_x16` | 4.73 ms | 2.38 ms | 2.86 ms | 0/36 | `144 FPS Lock` |
-| `mobile.brutal.hudbar_hell.10k_anim` | 3.98 ms | 1.86 ms | 3.18 ms | 0/36 | `60 FPS Lock` |
+| `mobile.ultra.shape_hell.45k_mixed` | 7.50 ms | 4.14 ms | 4.26 ms | 0/54 | `120 FPS Lock` |
+| `mobile.stress.lighting_64_halfres` | 4.25 ms | 5.11 ms | 8.11 ms | 0/60 | `120 FPS Lock` |
+| `mobile.brutal.lighting_64_gpu_shadows` | 3.88 ms | 23.86 ms | 24.76 ms | 53/54 | `Over 60 Jank` |
 | `algo.render.frustum_cull.50k_98pct` | 6.89 ms | 1.17 ms | 1.81 ms | 0/45 | `60 FPS Lock` |
 | `unity2d.rts_army.20k_units_selection` | 5.69 ms | 2.93 ms | 3.96 ms | 0/36 | `60 FPS Lock` |
 | `unity2d.platformer.huge_level_1024` | 1.12 ms | 4.53 ms | 9.95 ms | 0/36 | `60 FPS Lock` |
@@ -73,7 +75,9 @@ Measured in **Flutter Profile AOT** on a physical **Samsung SM S731B** (Exynos 2
 | Physics | `RigidBodyWorld2D` stack · 500 bodies (4 iters) | 0.286 ms/tick | 0.314 ms |
 | Physics | Dense collision · 5,000 entities | 0.826 ms/tick | 0.851 ms |
 | Physics | Mixed-radius collision · 2,000 entities | 0.931 ms/tick | 0.957 ms |
-| Physics | Broadphase spatial hash · 100,000 entities | 17.195 ms | 25.082 ms |
+| ECS | Binary snapshot+delta · 20,000 entities | 36.476 ms/cycle | 68.709 ms |
+| ECS | JSON save+load · 20,000 entities | 208.676 ms/cycle | 224.074 ms |
+| Physics | Broadphase spatial hash · 100,000 entities | 15.570 ms | 15.942 ms |
 | Physics | CCD swept raycasts · 2,000 bullets vs 10k | 2.297 ms | 6.121 ms |
 | Physics | Verlet chains · 50×48 (2,400 nodes) | 2.280 ms/tick | 2.419 ms |
 | Pathfinding | A* spiral maze · 128×128 | 0.070 ms/path | 0.076 ms |

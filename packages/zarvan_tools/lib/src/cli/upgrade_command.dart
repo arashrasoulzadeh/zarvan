@@ -27,6 +27,7 @@ RegExp _refPatternFor(String packageName) => RegExp(
   '($packageName:\\s*\\n\\s*git:\\s*\\n\\s*url:[^\\n]*\\n\\s*path:[^\\n]*\\n\\s*ref:\\s*)(\\S+)',
 );
 
+/// CLI command (`zarvan upgrade`) that updates engine git-dependency refs and refetches packages.
 class UpgradeCommand extends Command<int> {
   @override
   final name = 'upgrade';

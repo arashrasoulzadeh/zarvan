@@ -37,8 +37,10 @@ abstract class AssetSource {
   Future<Uint8List> read(String path);
 }
 
+/// Type of filesystem change detected for a watched asset.
 enum AssetChangeKind { added, changed, removed }
 
+/// A single asset addition, modification, or removal detected by [AssetChangeTracker].
 class AssetChange {
   final String path;
   final AssetChangeKind kind;

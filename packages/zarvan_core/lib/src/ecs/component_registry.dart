@@ -126,6 +126,7 @@ class ComponentRegistration<T> {
   }
 }
 
+/// Stores registered component types, their sparse-set stores, and JSON codecs for a [World].
 class ComponentRegistry {
   /// Where re-registration warnings go; set by `World`, null for a bare registry.
   DevWarnings? warnings;

@@ -25,6 +25,7 @@ import 'world_timers.dart';
 /// One thing wrong with a patch, found by [World.checkPatch].
 typedef PatchProblem = ErrorProblem;
 
+/// Thrown when a `World` patch is structurally invalid or rejected in strict mode.
 class WorldPatchException implements EngineError {
   @override
   final String message;

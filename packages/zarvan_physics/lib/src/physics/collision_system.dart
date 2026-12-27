@@ -9,6 +9,7 @@ import 'spatial_hash.dart';
 /// same as before this became auto-sizing.
 const _defaultCellSize = 24.0;
 
+/// Emitted when two entities with [Collider] components overlap during [CollisionSystem.update].
 class CollisionEvent {
   final EntityId a, b;
   CollisionEvent(this.a, this.b);

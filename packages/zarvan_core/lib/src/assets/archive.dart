@@ -219,6 +219,7 @@ class ZarvanAssetArchive {
   }
 }
 
+/// Metadata entry describing a single file stored inside a `.zarvanasset` archive.
 class ZarvanAssetEntry {
   const ZarvanAssetEntry(
     this.name,

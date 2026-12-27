@@ -112,12 +112,14 @@ class FlagRules {
   );
 }
 
+/// Emitted when a unit picks up a carryable flag entity.
 class FlagPickedUpEvent {
   final EntityId flag;
   final EntityId carrier;
   FlagPickedUpEvent(this.flag, this.carrier);
 }
 
+/// Emitted when a carrier drops a flag entity.
 class FlagDroppedEvent {
   final EntityId flag;
   final EntityId formerCarrier;

@@ -51,9 +51,9 @@ typedef FieldEditorBuilder = Widget Function(
   FieldEditorContext editing,
 );
 
-/// Values a package page needs while it is open inside a Studio project.
 void _ignorePageDirtyState(bool _) {}
 
+/// Values a package page needs while it is open inside a Studio project.
 class StudioProjectPageContext {
   const StudioProjectPageContext({
     required this.packageName,

@@ -240,6 +240,7 @@ enum QuizHaptic {
   wrong,
 }
 
+/// High-level bundle wiring a quiz session, widget factory, themes, strings, and optional services.
 class QuizKit {
   QuizKit({
     required this.session,

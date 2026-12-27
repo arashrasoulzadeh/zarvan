@@ -162,6 +162,7 @@ class LocalizedString {
       );
 }
 
+/// Singleton manager for registered locales, string lookup, and locale-change callbacks.
 class LocalizationManager {
   final Map<String, LocalizedString> _resources = {};
   final List<LocaleInfo> _availableLocales = [];

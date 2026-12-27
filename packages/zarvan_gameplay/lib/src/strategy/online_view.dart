@@ -57,6 +57,7 @@ class OnlineStrategyView extends StatefulWidget {
   State<OnlineStrategyView> createState() => OnlineStrategyViewState();
 }
 
+/// State backing [OnlineStrategyView], managing the local [World], [ClientSession], and selection.
 class OnlineStrategyViewState extends State<OnlineStrategyView> {
   late final World world;
   late final ClientSession session;

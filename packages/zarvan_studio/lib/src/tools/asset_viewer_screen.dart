@@ -11,6 +11,7 @@ import 'package:zarvan_studio/studio_ui.dart';
 
 import '../prefs/strings.dart';
 
+/// Visual viewer screen for inspecting `.zarvanasset` archives and bundled assets in Studio.
 class AssetViewerScreen extends StatefulWidget {
   const AssetViewerScreen({super.key, this.initialPath, this.embedded = false});
   final String? initialPath;

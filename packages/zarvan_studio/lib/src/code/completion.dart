@@ -27,6 +27,7 @@ class CompletionItem {
   }) : label = label ?? name;
 }
 
+/// Character-offset replacement edit produced by a completion item.
 class CompletionTextEdit {
   const CompletionTextEdit(this.start, this.end, this.newText);
   final int start;

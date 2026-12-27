@@ -48,6 +48,7 @@ class ProjectProblem {
   String toString() => '$file: $message';
 }
 
+/// Identifies which project asset category produced a [ProjectProblem].
 enum ProblemSource { level, graph }
 
 /// One project scan shared by the Engine summary and its content checks.

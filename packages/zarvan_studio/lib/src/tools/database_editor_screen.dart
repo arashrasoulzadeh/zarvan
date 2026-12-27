@@ -8,6 +8,7 @@ import 'package:file_selector/file_selector.dart';
 import '../prefs/shortcuts.dart';
 import '../prefs/strings.dart';
 
+/// Visual editor screen for browsing, querying, and editing ZARVAN document databases in Studio.
 class DatabaseEditorScreen extends StatefulWidget {
   const DatabaseEditorScreen({super.key});
   @override

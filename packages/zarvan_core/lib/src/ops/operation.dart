@@ -24,6 +24,7 @@ class Example {
   final Map<String, Object?>? expect;
 }
 
+/// Metadata marking an operation as deprecated along with its removal schedule.
 class Deprecation {
   const Deprecation({
     required this.since,

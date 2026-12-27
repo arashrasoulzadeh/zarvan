@@ -12,6 +12,7 @@ enum GraphIssueKind {
   cycleWithoutWait,
 }
 
+/// A single validation problem found while checking a behavior or dialogue graph.
 class GraphIssue {
   final GraphIssueKind kind;
   final String message;

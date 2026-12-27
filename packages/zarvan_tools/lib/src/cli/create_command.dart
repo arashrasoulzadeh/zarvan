@@ -7,6 +7,7 @@ import 'template.dart';
 
 const defaultEngineRepoUrl = 'https://github.com/arashrasoulzadeh/zarvan.git';
 
+/// CLI command (`zarvan create`) that scaffolds a new Flutter game wired to ZARVAN packages.
 class CreateCommand extends Command<int> {
   @override
   final name = 'create';

@@ -356,6 +356,7 @@ class _PathfindingScratch {
 
 final _PathfindingScratch _pathfindingScratch = _PathfindingScratch();
 
+/// Worker job that runs A* grid pathfinding off the main thread.
 class PathfindingJob implements Job<PathfindingInput, PathfindingOutput> {
   @override
   PathfindingOutput run(PathfindingInput input) {

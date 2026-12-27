@@ -53,12 +53,14 @@ class StatusEffects {
 /// The status id of a unit holding an overwatch stance (see `OverwatchOrder`).
 const overwatchStatus = 'overwatch';
 
+/// Emitted when a [StatusEffect] is applied or refreshed on an entity.
 class StatusAppliedEvent {
   final EntityId entity;
   final String id;
   StatusAppliedEvent(this.entity, this.id);
 }
 
+/// Emitted when a [StatusEffect] expires and is removed from an entity.
 class StatusExpiredEvent {
   final EntityId entity;
   final String id;

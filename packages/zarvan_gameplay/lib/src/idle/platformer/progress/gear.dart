@@ -42,4 +42,5 @@ class Gear {
   );
 }
 
+/// Rarity tier assigned to equippable idle platformer gear.
 enum GearRarity { common, rare, epic }

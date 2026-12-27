@@ -43,6 +43,7 @@ InterestFilter Function() nearbyInterest({
   };
 }
 
+/// Authoritative server helper that tracks client acks, snapshot history, and delta broadcasts.
 class StateSyncServer {
   StateSyncServer({required this.world, this.maxHistory = 128});
 

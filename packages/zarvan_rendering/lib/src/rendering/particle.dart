@@ -1,3 +1,5 @@
+import 'package:zarvan_core/zarvan_core.dart' show EntityId;
+
 /// One spawned particle: a fixed lifetime plus a scale/alpha ramp over
 /// that lifetime, computed generically here so `zarvan_flutter`'s
 /// renderer doesn't need particle-specific logic beyond reading
@@ -8,8 +10,6 @@
 ///
 /// Can optionally follow its parent emitter (see [ParticleEmitter.followEmitter])
 /// and be affected by force fields (see [ParticleForces]).
-import 'package:zarvan_core/zarvan_core.dart' show EntityId;
-
 class Particle {
   double age;
   final double lifetime;

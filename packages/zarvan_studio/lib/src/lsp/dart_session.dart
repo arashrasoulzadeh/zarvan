@@ -33,6 +33,7 @@ class ServerCompletion {
   });
 }
 
+/// Line-and-character text edit returned by the Dart language server for a completion.
 class ServerCompletionEdit {
   const ServerCompletionEdit(
     this.startLine,

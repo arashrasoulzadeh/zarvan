@@ -1,5 +1,6 @@
 import 'game_flow_logic.dart';
 
+/// Immutable configuration resolved from a [GameFlow]'s logic rules.
 class GameFlowSettings {
   const GameFlowSettings({
     this.timeLimit = 0,
@@ -76,4 +77,5 @@ class DefaultGameFlow extends GameFlow {
   List<GameFlowLogic> get logic => const [];
 }
 
+/// High-level category for a [GameFlow] ruleset.
 enum GameFlowKind { main, arcade }

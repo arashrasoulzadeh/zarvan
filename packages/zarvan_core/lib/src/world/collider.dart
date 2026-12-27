@@ -1,3 +1,4 @@
+/// Circle collider component for entity-vs-entity overlap checks and optional shadow casting.
 class Collider {
   double radius;
 

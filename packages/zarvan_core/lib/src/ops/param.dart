@@ -1,5 +1,6 @@
 import 'result.dart';
 
+/// Supported JSON value types for operation parameters.
 enum ParamType {
   string,
   integer,

@@ -310,6 +310,7 @@ class GameLoadingCancellation {
   }
 }
 
+/// Thrown when an in-progress game loading pipeline run is cancelled.
 class GameLoadingCancelledException implements Exception {
   const GameLoadingCancelledException();
 

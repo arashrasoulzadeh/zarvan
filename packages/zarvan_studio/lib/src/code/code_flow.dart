@@ -6,6 +6,7 @@ import 'package:analyzer/dart/ast/ast.dart';
 import 'package:analyzer/dart/ast/visitor.dart';
 import 'package:path/path.dart' as p;
 
+/// A function (or Dart file) summarized in Studio's code-flow graph.
 class CodeFlowFunction {
   const CodeFlowFunction({
     required this.id,
@@ -34,6 +35,7 @@ class CodeFlowFunction {
   final bool isFile;
 }
 
+/// A single control-flow or statement node within a [CodeFlowFunction].
 class CodeFlowNode {
   const CodeFlowNode({
     required this.label,
@@ -47,12 +49,14 @@ class CodeFlowNode {
   final List<CodeFlowCall> calls;
 }
 
+/// A call site referenced by a [CodeFlowNode].
 class CodeFlowCall {
   const CodeFlowCall(this.name, this.line);
   final String name;
   final int line;
 }
 
+/// A named root directory grouping functions in the code-flow browser.
 class CodeFlowGroup {
   const CodeFlowGroup({
     required this.name,

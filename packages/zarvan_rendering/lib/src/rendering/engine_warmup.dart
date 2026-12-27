@@ -6,7 +6,6 @@ import 'ambient_lighting_shader.dart';
 import 'gpu_light_shader.dart';
 import 'light2d.dart';
 import 'normal_mapping_combined_shader.dart';
-import 'normal_mapping_shader.dart';
 import 'shader_effect.dart';
 import 'shader_post_fx.dart';
 import 'sprite.dart';
@@ -86,18 +85,12 @@ class EngineWarmup {
             ),
           if (needs.contains('gpuShadow'))
             ('shadows', GpuLightShader.warmUp, GpuLightShader.shader),
-          if (needs.contains('normalMap')) ...[
-            (
-              'normal maps',
-              NormalMappingShader.warmUp,
-              NormalMappingShader.shader,
-            ),
+          if (needs.contains('normalMap'))
             (
               'normal maps',
               NormalMappingCombinedShader.warmUp,
               NormalMappingCombinedShader.shader,
             ),
-          ],
           for (final need in needs.where((n) => n.startsWith('effect:')))
             (
               'effects',

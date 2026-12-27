@@ -643,6 +643,11 @@ class AudioManager
 
   /// Plays a sound with advanced spatial audio features including occlusion,
   /// Doppler effect, and configurable attenuation.
+  ///
+  /// Note: the current `audioplayers` backend applies volume, stereo balance,
+  /// and Doppler playback rate (`pitch`). `lowPassFrequency` and `reverbSend`
+  /// are computed by [calculateSpatialAudioParams] as data contracts but are
+  /// not applied as live DSP filters.
   Future<void> playAdvancedPositionalSound(
     String assetPath, {
     required double sourceX,
@@ -746,6 +751,9 @@ class AudioManager
         (requestedVolume * (busVolumes[bus] ?? 1.0)).clamp(0.0, 1.0),
       );
       await player.setBalance(balance.clamp(-1.0, 1.0));
+      if (pitch != 1.0) {
+        await player.setPlaybackRate(pitch.clamp(0.5, 2.0));
+      }
       await player.play(await _sourceFor(assetPath));
       return player;
     } catch (_) {

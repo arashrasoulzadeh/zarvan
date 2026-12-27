@@ -215,6 +215,9 @@ class PlatformerPathfinder {
   ///
   /// Returns a list of [PlatformerPathPoint] from the step after the start
   /// through the goal (inclusive), or empty if no path exists.
+  ///
+  /// Note: [movingPlatforms] is currently reserved for future dynamic-platform
+  /// planning and is not yet used during path expansion.
   List<PlatformerPathPoint> findPath({
     required TileMap map,
     required Position origin,

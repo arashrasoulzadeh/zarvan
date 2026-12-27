@@ -20,44 +20,23 @@ Standalone priority tiers separated from the existing backlog sections below.
 
 ### P0 — Bugs, stubs, and determinism fixes
 
-- [ ] Fix normal-mapping shader mismatch and dead warmup shader:
-  `packages/zarvan_rendering/shaders/normal_mapping.frag` is warmed up in
-  [`engine_warmup.dart`](packages/zarvan_rendering/lib/src/rendering/engine_warmup.dart)
-  but never called; `_paintNormalMappedSprite` in
-  [`engine_view.dart`](packages/zarvan_rendering/lib/src/rendering/engine_view.dart)
-  uploads `light.screenPos`/`light.screenRadius` (screen px) while
-  `packages/zarvan_rendering/shaders/normal_mapping_combined.frag` compares
-  against `fragWorldPos` (world units), approximates sprite size using viewport
-  `uSize`, and multiplies `normal.xy` by `uSpriteScale` instead of inverse scale.
-- [ ] Stop [`engine_view.dart`](packages/zarvan_rendering/lib/src/rendering/engine_view.dart)
-  from silently skipping
-  [`backdrop_blur.dart`](packages/zarvan_rendering/lib/src/rendering/backdrop_blur.dart)
-  when `ambientBrightness < _ambientBrightnessSkipThreshold` (`_paintZBanded`
-  bypasses `_paintItems`).
-- [ ] Wire or remove silently dropped audio DSP parameters:
-  `AudioManager._play()` in
-  [`audio_manager.dart`](packages/zarvan_flutter/lib/src/audio/audio_manager.dart)
-  accepts `pitch`, `lowPassFrequency`, and `reverbSend` from
-  `playAdvancedPositionalSound` without applying them to `AudioPlayer`;
-  [`reverb_zone.dart`](packages/zarvan_flutter/lib/src/audio/reverb_zone.dart)
-  (`ReverbZoneManager`) is not read by `AudioManager` or any audio system; and
-  `AttenuationModel.custom` falls through to `falloff = 1.0`.
-- [ ] Fix gamepad integration gaps and stubs:
+- [ ] Finish remaining gamepad platform work:
   [`gamepad_vibration_haptics.dart`](packages/zarvan_flutter/lib/src/input/gamepad_vibration_haptics.dart)
-  `_setVibration` is a `Future.delayed(10ms)` stub;
+  `_setVibration` is still a `Future.delayed(10ms)` stub;
   [`gamepad_manager.dart`](packages/zarvan_flutter/lib/src/input/gamepad_manager.dart)
-  `onGamepadConnected` constructs a detached `GamepadController(input: InputController())`
-  instead of using `this.input`; `GamepadRemapManager.startGamepadRebind` never
-  assigns the captured `buttonId`, and `saveGamepadBindings`/`loadGamepadBindings`
-  are empty stubs; no platform gamepad plugin dependency is bundled in
+  `saveGamepadBindings`/`loadGamepadBindings` are empty stubs; and no platform
+  gamepad plugin dependency is bundled in
   `packages/zarvan_flutter/pubspec.yaml`.
-- [ ] Fix non-deterministic shuffling in `BTRandomSelector` and
-  `BTRandomSequence` in
-  [`behavior_tree.dart`](packages/zarvan_core/lib/src/ai/behavior_tree.dart)
-  (currently calls unseeded `List.shuffle()` instead of `DeterministicRandom`).
-- [ ] Wire or remove the unused `movingPlatforms` parameter in
+- [ ] Implement real dynamic-platform expansion for the `movingPlatforms`
+  parameter in
   [`platformer_pathfinding.dart`](packages/zarvan_gameplay/lib/src/platformer/physics/platformer_pathfinding.dart)
-  `PlatformerPathfinder.findPath`.
+  `PlatformerPathfinder.findPath` (now explicitly documented as reserved).
+- [ ] Wire live DSP playback for `lowPassFrequency`, `reverbSend`,
+  [`reverb_zone.dart`](packages/zarvan_flutter/lib/src/audio/reverb_zone.dart)
+  (`ReverbZoneManager`), and `AttenuationModel.custom` once an audio backend
+  with DSP support is available (`pitch`/Doppler playback rate is now applied
+  in [`audio_manager.dart`](packages/zarvan_flutter/lib/src/audio/audio_manager.dart),
+  and the data-only contracts are documented).
 
 ### P1 — High-impact 2D core capabilities
 

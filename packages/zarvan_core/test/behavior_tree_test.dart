@@ -287,7 +287,74 @@ void main() {
       behavior.decide(WorldView(world), entity).apply(world);
       expect(world.componentsOf<_TestValue>().get(entity)?.value, 2);
     });
+
+    test('BTRandomSelector and BTRandomSequence shuffle deterministically', () {
+      List<String> runSelector(int seed) {
+        final world = _buildWorld();
+        final e = world.spawn();
+        final log = <String>[];
+        final ctx = BTContext(
+          WorldView(world),
+          e,
+          blackboard: {'_bt_rng': DeterministicRandom(seed)},
+        );
+        final node = BTRandomSelector(
+          id: 'sel',
+          children: [
+            _RecordOrderNode('a', log, BTStatus.failure),
+            _RecordOrderNode('b', log, BTStatus.failure),
+            _RecordOrderNode('c', log, BTStatus.failure),
+            _RecordOrderNode('d', log, BTStatus.failure),
+          ],
+        );
+        expect(node.tick(ctx), BTStatus.failure);
+        return log;
+      }
+
+      List<String> runSequence(int seed) {
+        final world = _buildWorld();
+        final e = world.spawn();
+        final log = <String>[];
+        final ctx = BTContext(
+          WorldView(world),
+          e,
+          blackboard: {'_bt_rng': DeterministicRandom(seed)},
+        );
+        final node = BTRandomSequence(
+          id: 'seq',
+          children: [
+            _RecordOrderNode('a', log, BTStatus.success),
+            _RecordOrderNode('b', log, BTStatus.success),
+            _RecordOrderNode('c', log, BTStatus.success),
+            _RecordOrderNode('d', log, BTStatus.success),
+          ],
+        );
+        expect(node.tick(ctx), BTStatus.success);
+        return log;
+      }
+
+      expect(runSelector(42), equals(runSelector(42)));
+      expect(runSequence(42), equals(runSequence(42)));
+      expect(runSelector(42), isNot(equals(runSelector(99))));
+    });
   });
+}
+
+class _RecordOrderNode extends BTNode {
+  final String label;
+  final List<String> log;
+  final BTStatus result;
+
+  _RecordOrderNode(this.label, this.log, this.result);
+
+  @override
+  BTStatus tick(BTContext context) {
+    log.add(label);
+    return result;
+  }
+
+  @override
+  Map<String, dynamic> toJson() => {'type': 'record', 'label': label};
 }
 
 class _TestValue {

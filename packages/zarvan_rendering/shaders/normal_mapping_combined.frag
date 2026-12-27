@@ -108,22 +108,16 @@ void main() {
     normal.xy = rot * normal.xy;
   }
 
-  // Scale normal by sprite scale (for non-uniform scaling)
-  // Note: we don't scale Z, only XY
-  normal.xy *= uSpriteScale;
+  // Inverse-scale normal XY for non-uniform scaling (inverse-transpose).
+  // Note: we don't scale Z, only XY. Guard against zero scale.
+  if (uSpriteScale.x != 0.0) normal.x /= uSpriteScale.x;
+  if (uSpriteScale.y != 0.0) normal.y /= uSpriteScale.y;
   normal = normalize(normal);
 
-  // Calculate fragment world position
-  vec2 fragWorldPos;
-  if (uIsScreenSpace > 0.5) {
-    // Screen-space sprite
-    fragWorldPos = uSpriteWorldPos;
-  } else {
-    // World-space sprite: reconstruct world position
-    // Approximation: use sprite world pos + local offset
-    vec2 spriteWorldSize = uSpriteScale * uSize / uCameraZoom;
-    fragWorldPos = uSpriteWorldPos + (localCoord - 0.5) * spriteWorldSize;
-  }
+  // Light positions and radii are uploaded in screen pixels (`light.screenPos`
+  // / `light.screenRadius`), so compute lighting in screen space to match
+  // `FlutterFragCoord().xy`.
+  vec2 fragLightPos = fragCoord;
 
   vec3 totalLight = vec3(0.0);
 
@@ -137,7 +131,7 @@ void main() {
 
     if (radius <= 0.0 || intensity <= 0.0) continue;
 
-    vec2 toLight = lightPos - fragWorldPos;
+    vec2 toLight = lightPos - fragLightPos;
     float dist = length(toLight);
 
     if (dist > radius) continue;

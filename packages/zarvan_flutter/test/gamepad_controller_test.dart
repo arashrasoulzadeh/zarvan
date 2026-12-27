@@ -110,4 +110,55 @@ void main() {
       expect(input.state.isPressed('up'), isTrue);
     },
   );
+
+  test(
+    'GamepadManager connects controllers to its own InputController',
+    () {
+      final input = InputController();
+      final manager = GamepadManager(input: input);
+
+      manager.onGamepadConnected(
+        index: 0,
+        gamepad: const <String, Object>{},
+        buttonCount: 16,
+        axisCount: 4,
+      );
+
+      final controller = manager.getController(0);
+      expect(controller, isNotNull);
+      expect(controller!.input, same(input));
+
+      manager.handleButtonDown(0, 0);
+      expect(input.state.isPressed('jump'), isTrue);
+      manager.handleButtonUp(0, 0);
+      expect(input.state.isPressed('jump'), isFalse);
+    },
+  );
+
+  test(
+    'GamepadRemapManager.startGamepadRebind binds the captured button and clears capture',
+    () {
+      final input = InputController();
+      final manager = GamepadManager(input: input);
+      manager.onGamepadConnected(
+        index: 0,
+        gamepad: const <String, Object>{},
+        buttonCount: 16,
+        axisCount: 4,
+      );
+      final remap = GamepadRemapManager(
+        inputController: input,
+        gamepadManager: manager,
+      );
+
+      remap.startGamepadRebind('jump', 0);
+      final controller = manager.getController(0)!;
+      expect(controller.captureNextButtonDown, isNotNull);
+
+      manager.handleButtonDown(0, 7);
+      expect(controller.captureNextButtonDown, isNull);
+      expect(controller.buttonBindings[7], 'jump');
+      expect(controller.buttonBindings.containsKey(0), isFalse);
+    },
+  );
 }

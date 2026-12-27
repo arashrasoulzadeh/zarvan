@@ -1,5 +1,6 @@
 import '../ecs/behavior.dart';
 import '../ecs/action.dart';
+import '../ecs/deterministic_random.dart';
 import '../ecs/entity.dart';
 import '../ecs/world_view.dart';
 import '../ecs/world.dart';
@@ -559,7 +560,39 @@ class BTCooldown extends BTNode {
   );
 }
 
+/// Helper that returns a deterministic shuffled copy of [children] using
+/// a `DeterministicRandom` stored on [context.blackboard] (under `'_bt_rng'`
+/// if provided, otherwise seeded once per node/entity).
+List<BTNode> _deterministicShuffle(
+  List<BTNode> children,
+  BTContext context,
+  String nodeKey,
+) {
+  final copy = List<BTNode>.from(children);
+  final rngKey = '_bt_rng';
+  final rng = context.get<DeterministicRandom>(rngKey) ??
+      (() {
+        final perNodeKey = '${nodeKey}_rng';
+        final existing = context.get<DeterministicRandom>(perNodeKey);
+        if (existing != null) return existing;
+        final created = DeterministicRandom(
+          context.entity ^ nodeKey.hashCode,
+        );
+        context.set(perNodeKey, created);
+        return created;
+      })();
+  for (var i = copy.length - 1; i > 0; i--) {
+    final j = rng.nextInt(i + 1);
+    final tmp = copy[i];
+    copy[i] = copy[j];
+    copy[j] = tmp;
+  }
+  return copy;
+}
+
 /// Decorator that runs its child in a random order each tick (for Selector-like behavior).
+/// Uses a `DeterministicRandom` from `context.blackboard['_bt_rng']` when
+/// supplied, or a per-node/per-entity seeded `DeterministicRandom` otherwise.
 class BTRandomSelector extends BTNode {
   final List<BTNode> children;
 
@@ -567,7 +600,11 @@ class BTRandomSelector extends BTNode {
 
   @override
   BTStatus tick(BTContext context) {
-    final shuffled = List<BTNode>.from(children)..shuffle();
+    final shuffled = _deterministicShuffle(
+      children,
+      context,
+      id ?? 'randomSelector',
+    );
     for (final child in shuffled) {
       final status = child.tick(context);
       if (status == BTStatus.success) {
@@ -597,6 +634,8 @@ class BTRandomSelector extends BTNode {
 }
 
 /// Decorator that runs its child in a random order each tick (for Sequence-like behavior).
+/// Uses a `DeterministicRandom` from `context.blackboard['_bt_rng']` when
+/// supplied, or a per-node/per-entity seeded `DeterministicRandom` otherwise.
 class BTRandomSequence extends BTNode {
   final List<BTNode> children;
 
@@ -604,7 +643,11 @@ class BTRandomSequence extends BTNode {
 
   @override
   BTStatus tick(BTContext context) {
-    final shuffled = List<BTNode>.from(children)..shuffle();
+    final shuffled = _deterministicShuffle(
+      children,
+      context,
+      id ?? 'randomSequence',
+    );
     for (final child in shuffled) {
       final status = child.tick(context);
       if (status == BTStatus.failure) {

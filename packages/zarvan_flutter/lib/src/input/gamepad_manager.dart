@@ -55,8 +55,8 @@ class GamepadManager {
       onGamepadDisconnected(index);
     }
 
-    // Create a new controller for this gamepad
-    final controller = GamepadController(input: InputController());
+    // Create a new controller for this gamepad wired to this manager's input.
+    final controller = GamepadController(input: input);
     _controllers[index] = controller;
 
     // Try to initialize haptics if supported
@@ -163,14 +163,12 @@ class GamepadRemapManager {
 
     controller.captureNextButtonDown = (buttonId) {
       // Remove any existing binding for this action
-      gamepadManager
-          .getController(playerIndex)
-          ?.buttonBindings
-          .removeWhere((_, boundAction) => boundAction == action);
-
-      // Add the new binding
-      // We need to find the buttonId that was just pressed
-      // This would be called from the capture callback
+      controller.buttonBindings.removeWhere(
+        (_, boundAction) => boundAction == action,
+      );
+      // Bind the newly captured button and clear capture mode.
+      controller.buttonBindings[buttonId] = action;
+      controller.captureNextButtonDown = null;
     };
   }
 

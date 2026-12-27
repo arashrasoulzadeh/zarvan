@@ -1,7 +1,11 @@
 import 'dart:math' as math;
 
-/// A reverb zone that applies reverb to sounds within its bounds.
+/// A reverb zone that describes reverb parameters within its bounds.
 /// Can be used for caves, halls, outdoor spaces, etc.
+///
+/// Note: `ReverbZoneManager` is currently a pure data/math contract and is
+/// not wired into `AudioManager` DSP playback (the `audioplayers` backend does
+/// not apply live reverb filters).
 class ReverbZone {
   final double x;
   final double y;

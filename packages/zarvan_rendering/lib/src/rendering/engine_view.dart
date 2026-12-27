@@ -1550,9 +1550,7 @@ class _EnginePainter extends CustomPainter {
     }
 
     if (boundaries.isEmpty) {
-      for (final item in items) {
-        item.paint(canvas);
-      }
+      _paintItems(canvas, size, items);
       _drawLighting(
         canvas,
         size,

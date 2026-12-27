@@ -33,6 +33,38 @@ void main() {
     expect(map.tileAt(0, 2), 0);
   });
 
+  test('occludesLightTileIds overrides solidTileIds for light occlusion and round-trips JSON', () {
+    final map = TileMap(
+      cols: 3,
+      rows: 1,
+      tileWidth: 16,
+      tileHeight: 16,
+      tiles: [1, 2, 3], // 1=solid wall, 2=glass (solid, transparent), 3=fog (walkable, opaque)
+      solidTileIds: {1, 2},
+      occludesLightTileIds: {1, 3},
+    );
+    expect(map.blocksLightAt(0, 0), isTrue);
+    expect(map.blocksLightAt(1, 0), isFalse);
+    expect(map.blocksLightAt(2, 0), isTrue);
+
+    final copy = TileMap.fromJson(map.toJson());
+    expect(copy.occludesLightTileIds, {1, 3});
+    expect(copy.blocksLightAt(1, 0), isFalse);
+    expect(copy.blocksLightAt(2, 0), isTrue);
+
+    // Default null override falls back to solidTileIds.
+    final fallback = TileMap(
+      cols: 2,
+      rows: 1,
+      tileWidth: 16,
+      tileHeight: 16,
+      tiles: [0, 1],
+      solidTileIds: {1},
+    );
+    expect(fallback.blocksLightAt(0, 0), isFalse);
+    expect(fallback.blocksLightAt(1, 0), isTrue);
+  });
+
   test('isSolid/isOneWay check tileAt against the configured id sets', () {
     final map = TileMap(
       cols: 2,

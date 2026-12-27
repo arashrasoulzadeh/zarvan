@@ -15,6 +15,12 @@ class TileMap {
   final Set<int> solidTileIds;
   final Set<int> oneWayTileIds;
 
+  /// Optional per-tile light-occlusion override separate from [solidTileIds]
+  /// (e.g. glass walls that block movement without blocking light, or smoke
+  /// walls that block light without blocking movement). When `null` (default),
+  /// [blocksLightAt] falls back to [solidTileIds].
+  final Set<int>? occludesLightTileIds;
+
   /// Collision group for each tile id (bitmask). Default group is 1.
   /// A tile's collision group determines which entities can collide with it.
   /// Entities only collide with this tile if `(entity.collisionGroup & this.collisionMask) != 0`
@@ -141,6 +147,7 @@ class TileMap {
     required this.tiles,
     Set<int>? solidTileIds,
     Set<int>? oneWayTileIds,
+    this.occludesLightTileIds,
     Set<int>? slopeUpRightTileIds,
     Set<int>? slopeUpLeftTileIds,
     Set<int>? ladderTileIds,
@@ -185,6 +192,15 @@ class TileMap {
   int tileAt(int col, int row) {
     if (col < 0 || col >= cols || row < 0 || row >= rows) return 0;
     return tiles[row * cols + col];
+  }
+
+  /// Whether the tile at ([col], [row]) occludes light. Uses
+  /// [occludesLightTileIds] when set, otherwise falls back to [solidTileIds].
+  bool blocksLightAt(int col, int row) {
+    final id = tileAt(col, row);
+    if (id == 0) return false;
+    final override = occludesLightTileIds;
+    return override != null ? override.contains(id) : solidTileIds.contains(id);
   }
 
   int backgroundTileAt(int col, int row) {
@@ -331,6 +347,7 @@ class TileMap {
       tileAnimations: tileAnimations,
       tileAnimationFps: tileAnimationFps,
       collisionGroups: collisionGroups,
+      occludesLightTileIds: occludesLightTileIds,
     );
   }
 
@@ -363,6 +380,8 @@ class TileMap {
       'collisionGroups': collisionGroups.map(
         (k, v) => MapEntry(k.toString(), v),
       ),
+    if (occludesLightTileIds != null)
+      'occludesLightTileIds': occludesLightTileIds!.toList(),
   };
 
   /// Accepts either the raw `cols`/`rows`/`tiles` (flat id array) shape
@@ -413,6 +432,9 @@ class TileMap {
     final collisionGroups = ((json['collisionGroups'] as Map?) ?? const {}).map(
       (k, v) => MapEntry(int.parse(k as String), (v as num).toInt()),
     );
+    final occludesLightTileIds = (json['occludesLightTileIds'] as List?)
+        ?.cast<int>()
+        .toSet();
     if (legend != null) {
       return _fromLegend(
         legend: (legend as Map).cast<String, dynamic>(),
@@ -452,6 +474,7 @@ class TileMap {
       tileAnimations: tileAnimations,
       tileAnimationFps: tileAnimationFps,
       collisionGroups: collisionGroups,
+      occludesLightTileIds: occludesLightTileIds,
     );
   }
 

@@ -1302,10 +1302,22 @@ class _EnginePainter extends CustomPainter {
     // parallax, then tiles, then sprites, then particles, each in
     // ComponentStore order) -- ties at the same zIndex (the default:
     // everything at 0) reproduce that original order exactly.
-    items.sort((a, b) {
-      final byZ = a.zIndex.compareTo(b.zIndex);
-      return byZ != 0 ? byZ : a.order.compareTo(b.order);
-    });
+    var needsSort = false;
+    for (var i = 1; i < items.length; i++) {
+      final previous = items[i - 1];
+      final current = items[i];
+      if (previous.zIndex > current.zIndex ||
+          (previous.zIndex == current.zIndex && previous.order > current.order)) {
+        needsSort = true;
+        break;
+      }
+    }
+    if (needsSort) {
+      items.sort((a, b) {
+        final byZ = a.zIndex.compareTo(b.zIndex);
+        return byZ != 0 ? byZ : a.order.compareTo(b.order);
+      });
+    }
 
     // Skip the whole ambient-darkness/lighting pass (a real, measured
     // GPU cost -- see the doc comment on _ambientBrightnessSkipThreshold)
@@ -2726,6 +2738,7 @@ class _EnginePainter extends CustomPainter {
       SpriteAtlas? lastAtlas;
       String? lastRegion;
       Rect? lastSrcRect;
+      var lastSourceRadius = 0.0;
       ui.Image? lastBatchImage;
       bool? lastBatchTinted;
       _SpriteBatch? lastBatch;
@@ -2742,6 +2755,10 @@ class _EnginePainter extends CustomPainter {
         if (sprite.region != lastRegion) {
           lastRegion = sprite.region;
           lastSrcRect = lastAtlas!.regionFor(sprite.region);
+          lastSourceRadius = sqrt(
+            lastSrcRect.width * lastSrcRect.width +
+                lastSrcRect.height * lastSrcRect.height,
+          ) / 2;
         }
         final atlas = lastAtlas!;
         final srcRect = lastSrcRect!;
@@ -2778,10 +2795,7 @@ class _EnginePainter extends CustomPainter {
           size,
         );
         final cullRadius =
-            sqrt(
-              srcRect.width * srcRect.width + srcRect.height * srcRect.height,
-            ) /
-            2 *
+            lastSourceRadius *
             max(sprite.scaleX.abs(), sprite.scaleY.abs()) *
             renderScale *
             zoom;

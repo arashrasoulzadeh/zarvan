@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Skip sorting already ordered draw items and reuse sprite source radii for consecutive atlas regions. Add rendering benchmarks and regression tests.
+
 - Spatially filter large sparse conveyor and teleporter workloads while
   preserving dense visitation order and scan fallbacks.
 

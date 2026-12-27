@@ -167,3 +167,15 @@ python3 tool/gen_runtime_benchmark_charts.py --input-dir=build/benchmarks/YYYY-M
 گزارش کامل مقایسه قبل/بعد و نقشه راه P2: [خط پایه کارایی P0/P1](performance-baseline.md)
 
 مرجع کامل انگلیسی و فایل دادهٔ خام JSON: [Performance and benchmarks](../benchmarks.md) · [Performance concepts](../concepts/performance.md)
+
+## ترتیب رسم و حذف اسپرایت‌های خارج از نما { #render-order-and-sprite-culling }
+
+در سه اجرای آزمون Flutter روی macOS arm64، میانهٔ زمان رسم ۱۰ هزار شکل
+با عمق یکسان از ۱۰٫۱۷۴ به ۸٫۶۹۰ میلی‌ثانیه رسید. برای عمق‌های متفاوت،
+زمان از ۱۱٫۵۵۷ به ۱۲٫۲۱۰ میلی‌ثانیه افزایش یافت. میانهٔ اسپرایت‌های دسته‌ای
+از ۱٫۱۷۴ به ۱٫۱۴۲ و اسپرایت‌های آینه‌ای از ۱٫۹۷۱ به ۲٫۰۳۰ رسید.
+این اعداد زمان CPU هستند و زمان GPU یا نرخ فریم دستگاه را نشان نمی‌دهند.
+
+هر اجرا شامل ۵ فریم گرم‌کردن و ۳۰ فریم اندازه‌گیری بود. اجرای شکل‌ها به صورت
+متناوب انجام شد. [داده‌های هر اجرا](../data/render_order_tuning.json) و
+[روش اجرا](../benchmarks.md#render-order-and-sprite-culling) را ببینید.

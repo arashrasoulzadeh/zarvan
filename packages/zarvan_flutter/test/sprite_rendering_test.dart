@@ -17,6 +17,51 @@ Future<ui.Image> _tinyImage() async {
 }
 
 void main() {
+  testWidgets('sprite culling uses each region size and sprite scale', (
+    tester,
+  ) async {
+    final world = World(width: 100, height: 100);
+    registerCoreComponents(world);
+    registerFlutterComponents(world);
+    final image = await _tinyImage();
+    final atlas = AtlasRegistry()
+      ..register(
+        'a',
+        SpriteAtlas(image, {
+          'large': const Rect.fromLTWH(0, 0, 8, 8),
+          'small': const Rect.fromLTWH(0, 0, 2, 2),
+        }),
+      );
+    for (final sprite in [
+      Sprite('a', 'large', scaleX: 8, scaleY: 8, screenSpace: true),
+      Sprite('a', 'small', scaleX: 8, scaleY: 8, screenSpace: true),
+      Sprite('a', 'large', screenSpace: true),
+    ]) {
+      final id = world.spawn();
+      world.componentsOf<Position>().set(id, Position(-20, 30));
+      world.componentsOf<Sprite>().set(id, sprite);
+    }
+    final stats = FrameStats()..collectSpriteDiagnostics = true;
+    await tester.pumpWidget(
+      Directionality(
+        textDirection: TextDirection.ltr,
+        child: EngineView(
+          world: world,
+          atlasRegistry: atlas,
+          camera: Camera(),
+          cullBufferPx: 0,
+          frameStats: stats,
+        ),
+      ),
+    );
+    expect(stats.spriteCandidates, 3);
+    expect(stats.spritesVisible, 1);
+    expect(stats.spritesCulled, 2);
+    await tester.pumpWidget(const SizedBox.shrink());
+    image.dispose();
+    world.dispose();
+  });
+
   testWidgets(
     'auto sprite LOD shrinks large world sprites but keeps screen-space HUD',
     (tester) async {

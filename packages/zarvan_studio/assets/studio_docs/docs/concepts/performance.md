@@ -131,3 +131,9 @@ jobs.shutdown();
   returning tile centres; it knows nothing about gravity, so it is for top-down or flying movement).
 
 These behaviours are tested in `packages/zarvan_core/test/job_system_test.dart`.
+
+## Draw order and culling
+
+The painter checks depth and original order before sorting. Consecutive sprites
+in the same atlas region reuse its source radius for conservative culling.
+See the [render order measurements](../benchmarks.md#render-order-and-sprite-culling).

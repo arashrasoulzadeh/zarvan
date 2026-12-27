@@ -267,6 +267,14 @@ void main() {
       expect(_isRed(px(200, 150)), isTrue);
     });
 
+    testWidgets('equal z shapes retain their insertion order', (tester) async {
+      final world = _world();
+      _spawn(world, 0, 0, Shape(width: 60, colorArgb: 0xFF0000FF));
+      _spawn(world, 0, 0, Shape(width: 60, colorArgb: _red));
+      final px = await _render(tester, world);
+      expect(_isRed(px(200, 150)), isTrue);
+    });
+
     testWidgets('culling keeps an edge shape, a thick outline whose centre is '
         'just off-screen, and skips far ones without disturbing the rest', (
       tester,

@@ -255,3 +255,30 @@ See the full Before/After report, datasets, and P2 roadmap in [P0/P1 Performance
 - [Rendering pipeline](concepts/rendering.md)
 - [Performance concepts](concepts/performance.md)
 - [Post-processing and screen effects](concepts/post-processing.md)
+
+## Render order and sprite culling
+
+Three runs per variant on macOS arm64 with Dart 3.14.2 measured CPU paint in
+Flutter's test harness. The table shows the median of the three run medians
+and the median of the three P95 values. Each run used 5 warmup and 30 measured
+frames. The focused shape runs alternated baseline and optimized source.
+
+| Workload | Median before | Median after | P95 before | P95 after |
+|---|---:|---:|---:|---:|
+| 10k shapes, same depth | 10.174 ms | 8.690 ms | 15.685 ms | 13.938 ms |
+| 10k shapes, mixed depth | 11.557 ms | 12.210 ms | 17.656 ms | 17.795 ms |
+| 10k batched sprites | 1.174 ms | 1.142 ms | 2.424 ms | 2.171 ms |
+| 10k mirrored sprites | 1.971 ms | 2.030 ms | 2.481 ms | 2.476 ms |
+| 5k sprites, 90% off screen | 0.423 ms | 0.383 ms | 0.842 ms | 0.923 ms |
+
+Ordered shapes improved by 14.6% at the median. Mixed depth shapes were 5.6%
+slower. Sprite results varied by workload. These timings exclude GPU raster
+work and do not establish an FPS improvement. The baseline included the
+preexisting local renderer changes. Full suite runs were collected before and
+after in groups, so host load may affect the comparison.
+
+[Per-run measurements](data/render_order_tuning.json) include all cases.
+Run `flutter test --no-pub benchmark/rendering_stress_benchmark_test.dart --reporter expanded`
+from `packages/zarvan_flutter`. Set `ZARVAN_BENCH_JSON_OUT` to an output path to
+save the report. Use `--name '10k shapes'` to run the focused cases. Compare
+against the same checkout with the renderer optimization reverted.

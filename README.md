@@ -159,3 +159,11 @@ All packages are currently **0.1.0, pre-1.0**. Public APIs may change before the
 ## License
 
 MIT. See [LICENSE](LICENSE).
+
+### Render ordering benchmark
+
+The renderer skips sorting when draw items are already in order and reuses the
+source radius for consecutive sprites in the same atlas region. In three host
+CPU benchmark runs, the median for 10,000 ordered shapes fell from 10.174 to
+8.690 ms. Mixed depth shapes rose from 11.557 to 12.210 ms. See the
+[results and limitations](docs/benchmarks.md#render-order-and-sprite-culling).

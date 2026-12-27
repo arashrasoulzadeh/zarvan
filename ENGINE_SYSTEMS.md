@@ -199,3 +199,11 @@ only by chance. Regenerate the exact-file catalog after all staged path
 changes and pass `python3 tool/update_agent_index.py --check`. The catalog
 must maintain 100% tracked-path coverage; behavioral and executable-line
 coverage have separate validation rules.
+
+### Renderer draw ordering
+
+`engine_view.dart` checks the collected draw order before sorting and reuses
+sprite source radii for consecutive regions. See [performance](docs/concepts/performance.md#draw-order-and-culling),
+[benchmarks](docs/benchmarks.md#render-order-and-sprite-culling), and the Flutter
+`shape_test.dart`, `sprite_rendering_test.dart` and
+`benchmark/rendering_stress_benchmark_test.dart` cases.

@@ -1,0 +1,651 @@
+{
+  "method": "Three Flutter test processes per variant. Full rendering runs were sequential before/after. Shape runs alternated before/after. Each case uses 5 warmup and 30 measured frames. CPU paint only, no GPU or device FPS measurement. Baseline includes the preexisting staged renderer changes.",
+  "full": {
+    "before": [
+      {
+        "environment": {
+          "platform": "macos",
+          "osVersion": "Version 27.2.1 (Build 26B131)",
+          "cpuModel": "Apple Silicon / macOS",
+          "cpuCores": 8,
+          "memoryBytes": 0,
+          "dartVersion": "3.14.2",
+          "compilationMode": "flutter_test_jit",
+          "rendererBackend": "flutter_test_canvas_cpu_only",
+          "timestampUtc": "2026-12-27T07:37:17.785797Z",
+          "extra": {
+            "note": "CPU-side CustomPainter.paint time under flutter test; GPU raster time is not measured here."
+          }
+        },
+        "cases": {
+          "render.sprites.batched.n100": {
+            "medianMs": 0.2645,
+            "p95Ms": 0.4131,
+            "meanMs": 0.238
+          },
+          "render.sprites.batched.n1000": {
+            "medianMs": 0.1665,
+            "p95Ms": 0.2304,
+            "meanMs": 0.1695
+          },
+          "render.sprites.batched.n10000": {
+            "medianMs": 1.1305,
+            "p95Ms": 2.4243,
+            "meanMs": 1.3821
+          },
+          "render.sprites.mirrored.n1000": {
+            "medianMs": 0.2335,
+            "p95Ms": 0.4287,
+            "meanMs": 0.2698
+          },
+          "render.sprites.mirrored.n10000": {
+            "medianMs": 1.925,
+            "p95Ms": 2.1317,
+            "meanMs": 1.9613
+          },
+          "render.camera_culling.5k_90pct_offscreen": {
+            "medianMs": 0.415,
+            "p95Ms": 0.7642,
+            "meanMs": 0.4683
+          },
+          "render.tilemap.128x128.uncached": {
+            "medianMs": 0.0975,
+            "p95Ms": 0.1856,
+            "meanMs": 0.1245
+          },
+          "render.tilemap.128x128.cached": {
+            "medianMs": 0.048,
+            "p95Ms": 0.0807,
+            "meanMs": 0.0535
+          },
+          "render.particles.50_emitters": {
+            "medianMs": 0.2165,
+            "p95Ms": 0.3502,
+            "meanMs": 0.2263
+          },
+          "render.lighting.8lights.unshadowed": {
+            "medianMs": 0.153,
+            "p95Ms": 0.2381,
+            "meanMs": 0.1582
+          },
+          "render.lighting.8lights.shadows": {
+            "medianMs": 0.336,
+            "p95Ms": 0.7693,
+            "meanMs": 0.4289
+          },
+          "render.ui_overlays.50hud_50text": {
+            "medianMs": 0.2255,
+            "p95Ms": 0.346,
+            "meanMs": 0.23
+          }
+        }
+      },
+      {
+        "environment": {
+          "platform": "macos",
+          "osVersion": "Version 27.2.1 (Build 26B131)",
+          "cpuModel": "Apple Silicon / macOS",
+          "cpuCores": 8,
+          "memoryBytes": 0,
+          "dartVersion": "3.14.2",
+          "compilationMode": "flutter_test_jit",
+          "rendererBackend": "flutter_test_canvas_cpu_only",
+          "timestampUtc": "2026-12-27T07:37:22.833875Z",
+          "extra": {
+            "note": "CPU-side CustomPainter.paint time under flutter test; GPU raster time is not measured here."
+          }
+        },
+        "cases": {
+          "render.sprites.batched.n100": {
+            "medianMs": 0.27,
+            "p95Ms": 0.4269,
+            "meanMs": 0.2578
+          },
+          "render.sprites.batched.n1000": {
+            "medianMs": 0.185,
+            "p95Ms": 0.3046,
+            "meanMs": 0.2036
+          },
+          "render.sprites.batched.n10000": {
+            "medianMs": 1.184,
+            "p95Ms": 2.3669,
+            "meanMs": 1.3801
+          },
+          "render.sprites.mirrored.n1000": {
+            "medianMs": 0.242,
+            "p95Ms": 0.5092,
+            "meanMs": 0.2739
+          },
+          "render.sprites.mirrored.n10000": {
+            "medianMs": 1.9705,
+            "p95Ms": 2.4814,
+            "meanMs": 1.9878
+          },
+          "render.camera_culling.5k_90pct_offscreen": {
+            "medianMs": 0.4225,
+            "p95Ms": 0.8415,
+            "meanMs": 0.4767
+          },
+          "render.tilemap.128x128.uncached": {
+            "medianMs": 0.1035,
+            "p95Ms": 0.3101,
+            "meanMs": 0.1307
+          },
+          "render.tilemap.128x128.cached": {
+            "medianMs": 0.044,
+            "p95Ms": 0.0971,
+            "meanMs": 0.0549
+          },
+          "render.particles.50_emitters": {
+            "medianMs": 0.2145,
+            "p95Ms": 0.5474,
+            "meanMs": 0.2495
+          },
+          "render.lighting.8lights.unshadowed": {
+            "medianMs": 0.155,
+            "p95Ms": 0.5532,
+            "meanMs": 0.2089
+          },
+          "render.lighting.8lights.shadows": {
+            "medianMs": 0.3215,
+            "p95Ms": 0.7819,
+            "meanMs": 0.4141
+          },
+          "render.ui_overlays.50hud_50text": {
+            "medianMs": 0.215,
+            "p95Ms": 0.316,
+            "meanMs": 0.2282
+          }
+        }
+      },
+      {
+        "environment": {
+          "platform": "macos",
+          "osVersion": "Version 27.2.1 (Build 26B131)",
+          "cpuModel": "Apple Silicon / macOS",
+          "cpuCores": 8,
+          "memoryBytes": 0,
+          "dartVersion": "3.14.2",
+          "compilationMode": "flutter_test_jit",
+          "rendererBackend": "flutter_test_canvas_cpu_only",
+          "timestampUtc": "2026-12-27T07:37:27.963530Z",
+          "extra": {
+            "note": "CPU-side CustomPainter.paint time under flutter test; GPU raster time is not measured here."
+          }
+        },
+        "cases": {
+          "render.sprites.batched.n100": {
+            "medianMs": 0.2635,
+            "p95Ms": 0.4941,
+            "meanMs": 0.2684
+          },
+          "render.sprites.batched.n1000": {
+            "medianMs": 0.17,
+            "p95Ms": 0.2802,
+            "meanMs": 0.1847
+          },
+          "render.sprites.batched.n10000": {
+            "medianMs": 1.1735,
+            "p95Ms": 3.1089,
+            "meanMs": 1.4487
+          },
+          "render.sprites.mirrored.n1000": {
+            "medianMs": 0.266,
+            "p95Ms": 0.8019,
+            "meanMs": 0.324
+          },
+          "render.sprites.mirrored.n10000": {
+            "medianMs": 2.2825,
+            "p95Ms": 2.6431,
+            "meanMs": 2.2772
+          },
+          "render.camera_culling.5k_90pct_offscreen": {
+            "medianMs": 0.4735,
+            "p95Ms": 1.0216,
+            "meanMs": 0.5185
+          },
+          "render.tilemap.128x128.uncached": {
+            "medianMs": 0.094,
+            "p95Ms": 0.2269,
+            "meanMs": 0.1197
+          },
+          "render.tilemap.128x128.cached": {
+            "medianMs": 0.05,
+            "p95Ms": 0.0864,
+            "meanMs": 0.058
+          },
+          "render.particles.50_emitters": {
+            "medianMs": 0.2255,
+            "p95Ms": 0.471,
+            "meanMs": 0.2553
+          },
+          "render.lighting.8lights.unshadowed": {
+            "medianMs": 0.157,
+            "p95Ms": 0.4418,
+            "meanMs": 0.1972
+          },
+          "render.lighting.8lights.shadows": {
+            "medianMs": 0.373,
+            "p95Ms": 0.7534,
+            "meanMs": 0.4276
+          },
+          "render.ui_overlays.50hud_50text": {
+            "medianMs": 0.2145,
+            "p95Ms": 0.3134,
+            "meanMs": 0.2147
+          }
+        }
+      }
+    ],
+    "after": [
+      {
+        "environment": {
+          "platform": "macos",
+          "osVersion": "Version 27.2.1 (Build 26B131)",
+          "cpuModel": "Apple Silicon / macOS",
+          "cpuCores": 8,
+          "memoryBytes": 0,
+          "dartVersion": "3.14.2",
+          "compilationMode": "flutter_test_jit",
+          "rendererBackend": "flutter_test_canvas_cpu_only",
+          "timestampUtc": "2026-12-27T07:38:00.684100Z",
+          "extra": {
+            "note": "CPU-side CustomPainter.paint time under flutter test; GPU raster time is not measured here."
+          }
+        },
+        "cases": {
+          "render.sprites.batched.n100": {
+            "medianMs": 0.2345,
+            "p95Ms": 0.6844,
+            "meanMs": 0.2627
+          },
+          "render.sprites.batched.n1000": {
+            "medianMs": 0.1725,
+            "p95Ms": 0.2418,
+            "meanMs": 0.1747
+          },
+          "render.sprites.batched.n10000": {
+            "medianMs": 1.1145,
+            "p95Ms": 1.407,
+            "meanMs": 1.1635
+          },
+          "render.sprites.mirrored.n1000": {
+            "medianMs": 0.212,
+            "p95Ms": 0.5619,
+            "meanMs": 0.3659
+          },
+          "render.sprites.mirrored.n10000": {
+            "medianMs": 2.325,
+            "p95Ms": 2.7436,
+            "meanMs": 2.3109
+          },
+          "render.camera_culling.5k_90pct_offscreen": {
+            "medianMs": 0.3755,
+            "p95Ms": 0.9228,
+            "meanMs": 0.4655
+          },
+          "render.tilemap.128x128.uncached": {
+            "medianMs": 0.091,
+            "p95Ms": 0.2333,
+            "meanMs": 0.1094
+          },
+          "render.tilemap.128x128.cached": {
+            "medianMs": 0.0535,
+            "p95Ms": 0.1373,
+            "meanMs": 0.0653
+          },
+          "render.particles.50_emitters": {
+            "medianMs": 0.255,
+            "p95Ms": 0.363,
+            "meanMs": 0.2394
+          },
+          "render.lighting.8lights.unshadowed": {
+            "medianMs": 0.149,
+            "p95Ms": 0.2431,
+            "meanMs": 0.1761
+          },
+          "render.lighting.8lights.shadows": {
+            "medianMs": 0.3575,
+            "p95Ms": 0.7503,
+            "meanMs": 0.4315
+          },
+          "render.ui_overlays.50hud_50text": {
+            "medianMs": 0.2025,
+            "p95Ms": 0.3203,
+            "meanMs": 0.2161
+          }
+        }
+      },
+      {
+        "environment": {
+          "platform": "macos",
+          "osVersion": "Version 27.2.1 (Build 26B131)",
+          "cpuModel": "Apple Silicon / macOS",
+          "cpuCores": 8,
+          "memoryBytes": 0,
+          "dartVersion": "3.14.2",
+          "compilationMode": "flutter_test_jit",
+          "rendererBackend": "flutter_test_canvas_cpu_only",
+          "timestampUtc": "2026-12-27T07:38:05.622749Z",
+          "extra": {
+            "note": "CPU-side CustomPainter.paint time under flutter test; GPU raster time is not measured here."
+          }
+        },
+        "cases": {
+          "render.sprites.batched.n100": {
+            "medianMs": 0.2535,
+            "p95Ms": 0.3994,
+            "meanMs": 0.2522
+          },
+          "render.sprites.batched.n1000": {
+            "medianMs": 0.1705,
+            "p95Ms": 0.2502,
+            "meanMs": 0.1801
+          },
+          "render.sprites.batched.n10000": {
+            "medianMs": 1.1545,
+            "p95Ms": 3.44,
+            "meanMs": 1.4575
+          },
+          "render.sprites.mirrored.n1000": {
+            "medianMs": 0.248,
+            "p95Ms": 0.489,
+            "meanMs": 0.2688
+          },
+          "render.sprites.mirrored.n10000": {
+            "medianMs": 2.03,
+            "p95Ms": 2.4756,
+            "meanMs": 2.0587
+          },
+          "render.camera_culling.5k_90pct_offscreen": {
+            "medianMs": 0.389,
+            "p95Ms": 1.0719,
+            "meanMs": 0.4919
+          },
+          "render.tilemap.128x128.uncached": {
+            "medianMs": 0.0905,
+            "p95Ms": 0.2588,
+            "meanMs": 0.1137
+          },
+          "render.tilemap.128x128.cached": {
+            "medianMs": 0.0455,
+            "p95Ms": 0.1039,
+            "meanMs": 0.0543
+          },
+          "render.particles.50_emitters": {
+            "medianMs": 0.2495,
+            "p95Ms": 0.354,
+            "meanMs": 0.2273
+          },
+          "render.lighting.8lights.unshadowed": {
+            "medianMs": 0.168,
+            "p95Ms": 0.4043,
+            "meanMs": 0.2083
+          },
+          "render.lighting.8lights.shadows": {
+            "medianMs": 0.34,
+            "p95Ms": 0.7769,
+            "meanMs": 0.4353
+          },
+          "render.ui_overlays.50hud_50text": {
+            "medianMs": 0.202,
+            "p95Ms": 0.2779,
+            "meanMs": 0.2144
+          }
+        }
+      },
+      {
+        "environment": {
+          "platform": "macos",
+          "osVersion": "Version 27.2.1 (Build 26B131)",
+          "cpuModel": "Apple Silicon / macOS",
+          "cpuCores": 8,
+          "memoryBytes": 0,
+          "dartVersion": "3.14.2",
+          "compilationMode": "flutter_test_jit",
+          "rendererBackend": "flutter_test_canvas_cpu_only",
+          "timestampUtc": "2026-12-27T07:38:10.268630Z",
+          "extra": {
+            "note": "CPU-side CustomPainter.paint time under flutter test; GPU raster time is not measured here."
+          }
+        },
+        "cases": {
+          "render.sprites.batched.n100": {
+            "medianMs": 0.2565,
+            "p95Ms": 0.3576,
+            "meanMs": 0.2256
+          },
+          "render.sprites.batched.n1000": {
+            "medianMs": 0.1725,
+            "p95Ms": 0.2511,
+            "meanMs": 0.1756
+          },
+          "render.sprites.batched.n10000": {
+            "medianMs": 1.1415,
+            "p95Ms": 2.1714,
+            "meanMs": 1.3551
+          },
+          "render.sprites.mirrored.n1000": {
+            "medianMs": 0.258,
+            "p95Ms": 0.4056,
+            "meanMs": 0.2783
+          },
+          "render.sprites.mirrored.n10000": {
+            "medianMs": 1.9935,
+            "p95Ms": 2.3989,
+            "meanMs": 2.0059
+          },
+          "render.camera_culling.5k_90pct_offscreen": {
+            "medianMs": 0.3825,
+            "p95Ms": 0.8431,
+            "meanMs": 0.4468
+          },
+          "render.tilemap.128x128.uncached": {
+            "medianMs": 0.099,
+            "p95Ms": 0.2924,
+            "meanMs": 0.1349
+          },
+          "render.tilemap.128x128.cached": {
+            "medianMs": 0.0425,
+            "p95Ms": 0.0955,
+            "meanMs": 0.0532
+          },
+          "render.particles.50_emitters": {
+            "medianMs": 0.1735,
+            "p95Ms": 0.3891,
+            "meanMs": 0.2197
+          },
+          "render.lighting.8lights.unshadowed": {
+            "medianMs": 0.1465,
+            "p95Ms": 0.4152,
+            "meanMs": 0.1889
+          },
+          "render.lighting.8lights.shadows": {
+            "medianMs": 0.3635,
+            "p95Ms": 0.8385,
+            "meanMs": 0.4392
+          },
+          "render.ui_overlays.50hud_50text": {
+            "medianMs": 0.2035,
+            "p95Ms": 0.2846,
+            "meanMs": 0.2049
+          }
+        }
+      }
+    ]
+  },
+  "shapes": {
+    "before": [
+      {
+        "environment": {
+          "platform": "macos",
+          "osVersion": "Version 27.2.1 (Build 26B131)",
+          "cpuModel": "Apple Silicon / macOS",
+          "cpuCores": 8,
+          "memoryBytes": 0,
+          "dartVersion": "3.14.2",
+          "compilationMode": "flutter_test_jit",
+          "rendererBackend": "flutter_test_canvas_cpu_only",
+          "timestampUtc": "2026-12-27T07:39:21.320079Z",
+          "extra": {
+            "note": "CPU-side CustomPainter.paint time under flutter test; GPU raster time is not measured here."
+          }
+        },
+        "cases": {
+          "render.shapes.10k.ordered": {
+            "medianMs": 10.0075,
+            "p95Ms": 15.5807,
+            "meanMs": 12.2293
+          },
+          "render.shapes.10k.mixed": {
+            "medianMs": 11.0645,
+            "p95Ms": 17.9379,
+            "meanMs": 13.4475
+          }
+        }
+      },
+      {
+        "environment": {
+          "platform": "macos",
+          "osVersion": "Version 27.2.1 (Build 26B131)",
+          "cpuModel": "Apple Silicon / macOS",
+          "cpuCores": 8,
+          "memoryBytes": 0,
+          "dartVersion": "3.14.2",
+          "compilationMode": "flutter_test_jit",
+          "rendererBackend": "flutter_test_canvas_cpu_only",
+          "timestampUtc": "2026-12-27T07:39:32.130725Z",
+          "extra": {
+            "note": "CPU-side CustomPainter.paint time under flutter test; GPU raster time is not measured here."
+          }
+        },
+        "cases": {
+          "render.shapes.10k.ordered": {
+            "medianMs": 10.1735,
+            "p95Ms": 15.6848,
+            "meanMs": 12.3745
+          },
+          "render.shapes.10k.mixed": {
+            "medianMs": 11.557,
+            "p95Ms": 16.695,
+            "meanMs": 13.2018
+          }
+        }
+      },
+      {
+        "environment": {
+          "platform": "macos",
+          "osVersion": "Version 27.2.1 (Build 26B131)",
+          "cpuModel": "Apple Silicon / macOS",
+          "cpuCores": 8,
+          "memoryBytes": 0,
+          "dartVersion": "3.14.2",
+          "compilationMode": "flutter_test_jit",
+          "rendererBackend": "flutter_test_canvas_cpu_only",
+          "timestampUtc": "2026-12-27T07:39:42.955311Z",
+          "extra": {
+            "note": "CPU-side CustomPainter.paint time under flutter test; GPU raster time is not measured here."
+          }
+        },
+        "cases": {
+          "render.shapes.10k.ordered": {
+            "medianMs": 10.7185,
+            "p95Ms": 16.9733,
+            "meanMs": 12.719
+          },
+          "render.shapes.10k.mixed": {
+            "medianMs": 12.342,
+            "p95Ms": 17.656,
+            "meanMs": 13.4825
+          }
+        }
+      }
+    ],
+    "after": [
+      {
+        "environment": {
+          "platform": "macos",
+          "osVersion": "Version 27.2.1 (Build 26B131)",
+          "cpuModel": "Apple Silicon / macOS",
+          "cpuCores": 8,
+          "memoryBytes": 0,
+          "dartVersion": "3.14.2",
+          "compilationMode": "flutter_test_jit",
+          "rendererBackend": "flutter_test_canvas_cpu_only",
+          "timestampUtc": "2026-12-27T07:39:26.726272Z",
+          "extra": {
+            "note": "CPU-side CustomPainter.paint time under flutter test; GPU raster time is not measured here."
+          }
+        },
+        "cases": {
+          "render.shapes.10k.ordered": {
+            "medianMs": 8.69,
+            "p95Ms": 13.889,
+            "meanMs": 10.6238
+          },
+          "render.shapes.10k.mixed": {
+            "medianMs": 11.6475,
+            "p95Ms": 17.0956,
+            "meanMs": 13.4587
+          }
+        }
+      },
+      {
+        "environment": {
+          "platform": "macos",
+          "osVersion": "Version 27.2.1 (Build 26B131)",
+          "cpuModel": "Apple Silicon / macOS",
+          "cpuCores": 8,
+          "memoryBytes": 0,
+          "dartVersion": "3.14.2",
+          "compilationMode": "flutter_test_jit",
+          "rendererBackend": "flutter_test_canvas_cpu_only",
+          "timestampUtc": "2026-12-27T07:39:37.470652Z",
+          "extra": {
+            "note": "CPU-side CustomPainter.paint time under flutter test; GPU raster time is not measured here."
+          }
+        },
+        "cases": {
+          "render.shapes.10k.ordered": {
+            "medianMs": 8.7905,
+            "p95Ms": 15.2644,
+            "meanMs": 11.0756
+          },
+          "render.shapes.10k.mixed": {
+            "medianMs": 12.2095,
+            "p95Ms": 17.7952,
+            "meanMs": 14.1884
+          }
+        }
+      },
+      {
+        "environment": {
+          "platform": "macos",
+          "osVersion": "Version 27.2.1 (Build 26B131)",
+          "cpuModel": "Apple Silicon / macOS",
+          "cpuCores": 8,
+          "memoryBytes": 0,
+          "dartVersion": "3.14.2",
+          "compilationMode": "flutter_test_jit",
+          "rendererBackend": "flutter_test_canvas_cpu_only",
+          "timestampUtc": "2026-12-27T07:39:48.474931Z",
+          "extra": {
+            "note": "CPU-side CustomPainter.paint time under flutter test; GPU raster time is not measured here."
+          }
+        },
+        "cases": {
+          "render.shapes.10k.ordered": {
+            "medianMs": 8.4795,
+            "p95Ms": 13.9379,
+            "meanMs": 10.6345
+          },
+          "render.shapes.10k.mixed": {
+            "medianMs": 14.1495,
+            "p95Ms": 18.0158,
+            "meanMs": 14.6297
+          }
+        }
+      }
+    ]
+  }
+}

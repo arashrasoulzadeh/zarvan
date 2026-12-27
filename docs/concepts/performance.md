@@ -160,3 +160,12 @@ jobs.shutdown();
   it knows nothing about gravity, so it is for top-down or flying movement).
 
 These behaviours are tested in `packages/zarvan_core/test/job_system_test.dart`.
+
+## Draw order and culling
+
+The painter checks whether collected items are already sorted by depth and
+original order. It sorts only when that check finds an inversion. Consecutive
+sprites using the same atlas region reuse its half diagonal for culling.
+The final radius still includes sprite scale, render scale and camera zoom.
+See [render order measurements](../benchmarks.md#render-order-and-sprite-culling)
+for ordered and mixed depth results.

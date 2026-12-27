@@ -323,3 +323,15 @@ the same host and compare both median and P95. The differential tests in
 `test/level_zone_spatial_test.dart` compare positions and event order with
 the original scans, including moving zones, shared positions and nonfinite
 coordinates.
+
+## Render order and culling experiment
+
+The [render order benchmark](benchmarks.md#render-order-and-sprite-culling)
+compares the current renderer with the preceding implementation. Three
+processes were measured per variant on macOS arm64, using five warmup frames
+and 30 measured frames per case. The shape experiment alternated variants;
+the broader rendering suite ran in groups. The baseline included existing local
+renderer changes. See [per-run data](data/render_order_tuning.json) for medians
+and P95 values. Measurements cover CPU paint under Flutter test and exclude
+GPU raster timing. Repeat on a target device with `FrameTimingMonitor` to
+assess frame rate effects.

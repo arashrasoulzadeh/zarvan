@@ -91,3 +91,10 @@ flutter test benchmark --reporter expanded
 - [Rendering pipeline](concepts/rendering.md)
 - [Performance concepts](concepts/performance.md)
 - [Post-processing and screen effects](concepts/post-processing.md)
+
+## Render order and sprite culling
+
+Three macOS arm64 Flutter test runs measured 10k ordered shapes at 10.174 ms
+before and 8.690 ms after the draw order change. Mixed depth shapes measured
+11.557 ms before and 12.210 ms after. These are CPU paint medians and exclude
+GPU raster work. See the [performance concepts](concepts/performance.md#draw-order-and-culling).

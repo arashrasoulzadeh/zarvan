@@ -366,6 +366,33 @@ void main() {
     });
   }
 
+  // Measure draw ordering with many individual items, including an unsorted case.
+  for (final mixedZ in [false, true]) {
+    testWidgets('10k shapes: mixed zIndex=$mixedZ', (tester) async {
+      final world = World(width: 800, height: 600, seed: 42);
+      registerCoreComponents(world);
+      registerFlutterComponents(world);
+      final positions = world.componentsOf<Position>();
+      final shapes = world.componentsOf<Shape>();
+      for (var i = 0; i < 10000; i++) {
+        final id = world.spawn();
+        positions.set(id, Position((i % 100) * 6.0 - 300, (i ~/ 100) * 4.0 - 200));
+        shapes.set(id, Shape(width: 2, height: 2, zIndex: mixedZ ? i % 3 : 0));
+      }
+      final result = await _measureScene(
+        tester,
+        id: 'render.shapes.10k.${mixedZ ? 'mixed' : 'ordered'}',
+        name: 'Individual shapes (10k, mixed zIndex=$mixedZ)',
+        entityCount: 10000,
+        world: world,
+        registry: AtlasRegistry(),
+        measuredFrames: measuredFrames,
+      );
+      collected.add(result);
+      expect(result.stats.medianMs, greaterThanOrEqualTo(0));
+    });
+  }
+
   // 6. UI overlays (50 HudBars + 50 TextLabels + FPS overlay)
   testWidgets('UI overlays: 50 HudBars + 50 TextLabels + FPS overlay', (tester) async {
     final img = await _makeTestAtlasImage(tester);

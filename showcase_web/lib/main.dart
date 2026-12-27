@@ -7,8 +7,23 @@ import 'package:zarvan_flutter/zarvan_flutter.dart' hide Text;
 import 'package:zarvan_flutter/zarvan_flutter.dart' as ztext
     show Text, TextAlignment;
 
-void main() =>
-    runGame(ShowcaseGame(Uri.base.queryParameters['demo'] ?? 'pong'));
+import 'feature_showcase.dart';
+
+void main() {
+  final params = Uri.base.queryParameters;
+  final demo = params['demo'] ?? 'pong';
+  if (demo == 'features') {
+    final loader = html.document.getElementById('runtime-loader');
+    html.window.parent?.postMessage('zarvan-ready', '*');
+    if (loader != null) {
+      loader.classes.add('done');
+      Future<void>.delayed(const Duration(milliseconds: 350), loader.remove);
+    }
+    runApp(FeatureShowcaseApp(initialScene: params['scene']));
+    return;
+  }
+  runGame(ShowcaseGame(demo));
+}
 
 class ShowcaseGame extends Game {
   ShowcaseGame(this.demo) {

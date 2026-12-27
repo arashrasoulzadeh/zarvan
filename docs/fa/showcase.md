@@ -21,11 +21,26 @@ description: "خروجی‌های واقعی بازی و شبیه‌سازی ZAR
 <button data-demo="snake" data-hint="کلیدهای جهت یا WASD · جمع‌آوری طلا · R برای شروع مجدد">Snake</button>
 <button data-demo="breakout" data-hint="A/D یا ←/→ · پاک‌سازی دیوار · ۳ جان · R برای شروع مجدد">Breakout</button>
 <button data-demo="transitions" data-hint="کلیک یا فشردن Space برای چرخش زنده میان گذارهای داخلی صحنه">Transitions</button>
+<button data-demo="features" data-hint="نمایشگاه واکنش‌گرای ۷ صحنه (دسکتاپ / تبلت / موبایل) با دیباگر زنده در هر صحنه">Features</button>
 <a data-open href="../../showcase/app/?demo=pong">باز کردن تمام‌صفحه ↗</a>
 </div>
 <div class="zv-live-stage"><div class="zv-live-box"><div class="zv-spin"><i></i>در حال بارگذاری زمان اجرای واقعی ZARVAN…</div><iframe src="../../showcase/app/?demo=pong" title="بازی زندهٔ ZARVAN" loading="lazy" allow="autoplay"></iframe></div></div>
 <div class="zv-live-hint">W/S یا ↑/↓ برای حرکت · اولین امتیاز ۱۱ · R برای شروع مجدد</div>
 </div>
+
+## نمایشگاه تعاملی قابلیت‌ها
+
+با باز کردن `?demo=features` نمایشگاه واکنش‌گرا اجرا می‌شود و بر اساس عرض صفحه بین **دسکتاپ** (`>= 960px`: سایدبار + صحنه + دیباگر ثابت)، **تبلت** (`600–959px`: تب‌های بالا + دیباگر قابل جمع‌شدن) و **موبایل** (`< 600px`: نوار بالا + دیباگر پایین) تغییر می‌کند. هر صحنه دیباگر زنده شامل تعداد entity، زمان رندر، وضعیت دوربین، کنترل‌های تعاملی و پیش‌نمایش `world.toJson()` دارد:
+
+| صحنه | پارامتر | قابلیت‌های نمایش‌داده‌شده |
+|---|---|---|
+| Physics & Raycast | `?demo=features&scene=physics` | `raycastTileMap`، `raycastEntitiesAll`، نرمال برخورد، `RigidBodyWorld2D` |
+| Rendering & Y-Sort | `?demo=features&scene=rendering` | `EngineView.ySort`، `zIndex`، پریمیتیوهای `Shape` (`roundedRect`، `diamond`، `ring`، `ribbon`) |
+| Camera & Rotation | `?demo=features&scene=camera` | `Camera.rotation`، `zoom`، `shake()`، `worldToScreen` / `screenToWorld` |
+| Lighting & Particles | `?demo=features&scene=lighting` | `Light2D` نقطه‌ای/مخروطی/رنگی، `LightFlickerSystem`، `ParticleEmitter` |
+| Post-FX & Shaders | `?demo=features&scene=postFx` | `PostProcessed` (`ColorGrade`/`Vignette`/`Scanlines`) و `ShaderPostFx` (`crt`، `bloomOnly`) |
+| Procedural Gen | `?demo=features&scene=procedural` | `MazeGenerator`، `ValueNoise2D.fbm`، `BSPGenerator`، `CellularAutomataGenerator` |
+| Input, AI & Replay | `?demo=features&scene=aiInput` | `InputBuffer`، `BTRandomSelector` دترمینیستیک، snapshot جی‌سان جهان |
 
 ## بازی‌ها
 

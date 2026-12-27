@@ -21,11 +21,26 @@ This is a live Flutter Web build using `zarvan_core` and `zarvan_flutter` — no
 <button data-demo="snake" data-hint="Arrow keys or WASD · collect the gold · R restarts">Snake</button>
 <button data-demo="breakout" data-hint="A/D or ←/→ · clear the wall · 3 lives · R restarts">Breakout</button>
 <button data-demo="transitions" data-hint="Click or press Space to cycle built-in scene transitions live">Transitions</button>
+<button data-demo="features" data-hint="Responsive 7-scene feature showcase (Desktop / Tablet / Mobile) with a live debugger in every scene">Features</button>
 <a data-open href="app/?demo=pong">Open full screen ↗</a>
 </div>
 <div class="zv-live-stage"><div class="zv-live-box"><div class="zv-spin"><i></i>Loading real ZARVAN runtime…</div><iframe src="app/?demo=pong" title="Live ZARVAN game" loading="lazy" allow="autoplay"></iframe></div></div>
 <div class="zv-live-hint">W/S or ↑/↓ to move · first to 11 · R restarts</div>
 </div>
+
+## Interactive feature showcase
+
+Launch `?demo=features` for a responsive showcase that adapts automatically across **Desktop** (`>= 960px`: sidebar + stage + docked debugger), **Tablet** (`600–959px`: top scene chips + collapsible debugger), and **Mobile** (`< 600px`: compact scene chips + bottom debugger). Every scene includes a live debugger with entity counts, tick/paint timing, camera state, interactive controls, and an inspectable `world.toJson()` snapshot:
+
+| Scene | Query param | Features demonstrated |
+|---|---|---|
+| Physics & Raycast | `?demo=features&scene=physics` | `raycastTileMap`, `raycastEntitiesAll`, hit normals, `RigidBodyWorld2D` |
+| Rendering & Y-Sort | `?demo=features&scene=rendering` | `EngineView.ySort`, `zIndex`, `Shape` primitives (`roundedRect`, `diamond`, `ring`, `ribbon`) |
+| Camera & Rotation | `?demo=features&scene=camera` | `Camera.rotation`, `zoom`, `shake()`, `worldToScreen` / `screenToWorld` |
+| Lighting & Particles | `?demo=features&scene=lighting` | `Light2D` point/cone/tint, `LightFlickerSystem`, `ParticleEmitter` |
+| Post-FX & Shaders | `?demo=features&scene=postFx` | `PostProcessed` (`ColorGrade`/`Vignette`/`Scanlines`), `ShaderPostFx` (`crt`, `bloomOnly`) |
+| Procedural Gen | `?demo=features&scene=procedural` | `MazeGenerator`, `ValueNoise2D.fbm`, `BSPGenerator`, `CellularAutomataGenerator` |
+| Input, AI & Replay | `?demo=features&scene=aiInput` | `InputBuffer`, deterministic `BTRandomSelector`, JSON world snapshot |
 
 ## Games
 

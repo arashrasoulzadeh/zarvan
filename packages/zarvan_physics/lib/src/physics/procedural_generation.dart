@@ -699,3 +699,153 @@ class MazeGenerator {
     return tiles;
   }
 }
+
+/// Deterministic seeded 2D gradient (Perlin) noise returning values in `[0, 1]`
+/// with smooth quintic fade curves and [fbm].
+class PerlinNoise2D {
+  PerlinNoise2D({required int seed}) : _perm = _buildPerm(seed);
+
+  final List<int> _perm;
+
+  static List<int> _buildPerm(int seed) {
+    final rng = Random(seed);
+    final p = List<int>.generate(256, (i) => i);
+    for (var i = p.length - 1; i > 0; i--) {
+      final j = rng.nextInt(i + 1);
+      final tmp = p[i];
+      p[i] = p[j];
+      p[j] = tmp;
+    }
+    return List<int>.generate(512, (i) => p[i & 255]);
+  }
+
+  static double _fade(double t) => t * t * t * (t * (t * 6 - 15) + 10);
+  static double _lerp(double a, double b, double t) => a + t * (b - a);
+
+  static double _grad(int hash, double x, double y) {
+    return switch (hash & 7) {
+      0 => x + y,
+      1 => -x + y,
+      2 => x - y,
+      3 => -x - y,
+      4 => x,
+      5 => -x,
+      6 => y,
+      _ => -y,
+    };
+  }
+
+  /// Samples Perlin noise at ([x], [y]), normalized to `[0, 1]`.
+  double sample(double x, double y) {
+    final xi = x.floor() & 255;
+    final yi = y.floor() & 255;
+    final xf = x - x.floor();
+    final yf = y - y.floor();
+    final u = _fade(xf);
+    final v = _fade(yf);
+
+    final aa = _perm[_perm[xi] + yi];
+    final ab = _perm[_perm[xi] + yi + 1];
+    final ba = _perm[_perm[xi + 1] + yi];
+    final bb = _perm[_perm[xi + 1] + yi + 1];
+
+    final x1 = _lerp(_grad(aa, xf, yf), _grad(ba, xf - 1, yf), u);
+    final x2 = _lerp(_grad(ab, xf, yf - 1), _grad(bb, xf - 1, yf - 1), u);
+    final raw = _lerp(x1, x2, v);
+    return (raw * 0.5 + 0.5).clamp(0.0, 1.0);
+  }
+
+  /// Multi-octave fractal Brownian motion noise in `[0, 1]`.
+  double fbm(
+    double x,
+    double y, {
+    int octaves = 4,
+    double persistence = 0.5,
+    double lacunarity = 2.0,
+  }) {
+    var total = 0.0;
+    var amplitude = 1.0;
+    var frequency = 1.0;
+    var maxValue = 0.0;
+    for (var i = 0; i < octaves; i++) {
+      total += sample(x * frequency, y * frequency) * amplitude;
+      maxValue += amplitude;
+      amplitude *= persistence;
+      frequency *= lacunarity;
+    }
+    return maxValue > 0 ? total / maxValue : 0.0;
+  }
+}
+
+/// Deterministic Bridson Poisson-disc point sampler producing evenly spaced
+/// points within `[0, width] x [0, height]` separated by at least [minDistance].
+class PoissonDiscSampler {
+  PoissonDiscSampler({required int seed}) : _rng = Random(seed);
+
+  final Random _rng;
+
+  List<(double, double)> sample({
+    required double width,
+    required double height,
+    required double minDistance,
+    int maxAttempts = 24,
+  }) {
+    if (width <= 0 || height <= 0 || minDistance <= 0) return const [];
+    final cellSize = minDistance / sqrt(2);
+    final gridW = (width / cellSize).ceil();
+    final gridH = (height / cellSize).ceil();
+    final grid = List<int>.filled(gridW * gridH, -1);
+    final points = <(double, double)>[];
+    final active = <int>[];
+    final minDistSq = minDistance * minDistance;
+
+    bool fits(double px, double py) {
+      if (px < 0 || py < 0 || px >= width || py >= height) return false;
+      final gx = (px / cellSize).floor();
+      final gy = (py / cellSize).floor();
+      for (var oy = -2; oy <= 2; oy++) {
+        for (var ox = -2; ox <= 2; ox++) {
+          final nx = gx + ox;
+          final ny = gy + oy;
+          if (nx < 0 || ny < 0 || nx >= gridW || ny >= gridH) continue;
+          final idx = grid[ny * gridW + nx];
+          if (idx == -1) continue;
+          final other = points[idx];
+          final dx = px - other.$1;
+          final dy = py - other.$2;
+          if (dx * dx + dy * dy < minDistSq) return false;
+        }
+      }
+      return true;
+    }
+
+    void addPoint(double px, double py) {
+      final idx = points.length;
+      points.add((px, py));
+      active.add(idx);
+      grid[(py / cellSize).floor() * gridW + (px / cellSize).floor()] = idx;
+    }
+
+    addPoint(_rng.nextDouble() * width, _rng.nextDouble() * height);
+    while (active.isNotEmpty) {
+      final pickIdx = _rng.nextInt(active.length);
+      final base = points[active[pickIdx]];
+      var found = false;
+      for (var i = 0; i < maxAttempts; i++) {
+        final angle = _rng.nextDouble() * pi * 2;
+        final radius = minDistance * (1.0 + _rng.nextDouble());
+        final px = base.$1 + cos(angle) * radius;
+        final py = base.$2 + sin(angle) * radius;
+        if (fits(px, py)) {
+          addPoint(px, py);
+          found = true;
+          break;
+        }
+      }
+      if (!found) {
+        active.removeAt(pickIdx);
+      }
+    }
+    return points;
+  }
+}

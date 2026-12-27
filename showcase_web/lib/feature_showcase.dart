@@ -589,10 +589,35 @@ class _FeatureShowcaseAppState extends State<FeatureShowcaseApp> {
     } else if (_procMode == 2) {
       name = 'BSPGenerator';
       tiles = BSPGenerator(seed: _seed).generate(cols, rows);
-    } else {
+    } else if (_procMode == 3) {
       name = 'CellularAutomata';
       final ca = CellularAutomataGenerator(seed: _seed).generate(cols, rows);
       tiles = {for (var i = 0; i < ca.length; i++) i: ca[i]};
+    } else if (_procMode == 4) {
+      name = 'PerlinNoise2D.fbm';
+      final perlin = PerlinNoise2D(seed: _seed);
+      tiles = {
+        for (var y = 0; y < rows; y++)
+          for (var x = 0; x < cols; x++)
+            y * cols + x: perlin.fbm(x * 0.2, y * 0.2, octaves: 4) > 0.5 ? 2 : 1,
+      };
+    } else {
+      final pts = PoissonDiscSampler(seed: _seed).sample(
+        width: 580,
+        height: 310,
+        minDistance: 46,
+      );
+      _spawnRect(400, 250, 600, 330, 0xFF1A2230);
+      for (final p in pts) {
+        final id = _world.spawn();
+        _world.setComponent(id, Position(110 + p.$1, 95 + p.$2));
+        _world.setComponent(
+          id,
+          Shape(kind: ShapeKind.circle, width: 12, height: 12, colorArgb: 0xFFFFD54F),
+        );
+      }
+      _header('PROCEDURAL GEN · PoissonDiscSampler', 'Seed=$_seed · ${pts.length} evenly spaced points');
+      return;
     }
     for (var y = 0; y < rows; y++) {
       for (var x = 0; x < cols; x++) {
@@ -1084,7 +1109,7 @@ class _FeatureShowcaseAppState extends State<FeatureShowcaseApp> {
             Wrap(
               spacing: 6,
               children: [
-                for (final (idx, label) in [(0, 'Maze'), (1, 'Noise'), (2, 'BSP'), (3, 'CA')])
+                for (final (idx, label) in [(0, 'Maze'), (1, 'Noise'), (2, 'BSP'), (3, 'CA'), (4, 'Perlin'), (5, 'Poisson')])
                   ChoiceChip(
                     label: Text(label, style: const TextStyle(fontSize: 10)),
                     selected: _procMode == idx,

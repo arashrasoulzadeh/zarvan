@@ -252,5 +252,40 @@ void main() {
         expect(m1[i * 11 + 10], 2);
       }
     });
+
+    test('PerlinNoise2D is deterministic and bounded in [0, 1]', () {
+      final a = PerlinNoise2D(seed: 12);
+      final b = PerlinNoise2D(seed: 12);
+      final c = PerlinNoise2D(seed: 77);
+      for (var i = 0; i < 10; i++) {
+        final s1 = a.sample(i * 0.43, i * 0.29);
+        expect(s1, equals(b.sample(i * 0.43, i * 0.29)));
+        expect(s1, inInclusiveRange(0.0, 1.0));
+        expect(a.fbm(i * 0.5, i * 0.3), inInclusiveRange(0.0, 1.0));
+      }
+      expect(a.sample(2.1, 3.4), isNot(equals(c.sample(2.1, 3.4))));
+    });
+
+    test('PoissonDiscSampler respects minDistance and is deterministic', () {
+      final p1 = PoissonDiscSampler(seed: 9).sample(
+        width: 100,
+        height: 100,
+        minDistance: 20,
+      );
+      final p2 = PoissonDiscSampler(seed: 9).sample(
+        width: 100,
+        height: 100,
+        minDistance: 20,
+      );
+      expect(p1, equals(p2));
+      expect(p1.length, greaterThan(5));
+      for (var i = 0; i < p1.length; i++) {
+        for (var j = i + 1; j < p1.length; j++) {
+          final dx = p1[i].$1 - p1[j].$1;
+          final dy = p1[i].$2 - p1[j].$2;
+          expect(dx * dx + dy * dy, greaterThanOrEqualTo(20 * 20 - 1e-6));
+        }
+      }
+    });
   });
 }

@@ -20,6 +20,7 @@ class DapSession {
     _subscription = input.listen(
       _receive,
       onError: (Object error) => _fail(error),
+      cancelOnError: true,
       onDone: () => _fail(StateError('Debug adapter disconnected')),
     );
   }
@@ -53,6 +54,7 @@ class DapSession {
   }
 
   void _receive(List<int> bytes) {
+    if (_closed) return;
     try {
       for (final message in _decoder.add(bytes)) {
         if (message['type'] == 'response') {

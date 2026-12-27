@@ -18,9 +18,11 @@ import argparse
 import hashlib
 import html
 import json
+import os
 import posixpath
 import re
 import shutil
+import subprocess
 import sys
 import tempfile
 from dataclasses import dataclass
@@ -50,6 +52,41 @@ _ICON_SHORTCODE = re.compile(r":(?:material|octicons|fontawesome)-[a-z0-9-]+:\s*
 _MD_LINK = re.compile(r"(!?\[[^\]]*\]\()([^)\s]+)(\))")
 _HTML_ATTR = re.compile(r'(\s(?:src|href)=")([^"]+)(")')
 _FRONTMATTER = re.compile(r"^---\r?\n(.*?)\r?\n---\r?\n?", re.S)
+_COMMIT_SHA = re.compile(r"^[0-9a-fA-F]{7,40}$")
+
+
+def _resolve_commit_sha() -> tuple[str, str] | None:
+    """Return ``(short_sha, full_sha)`` from ``GITHUB_SHA`` or ``git rev-parse HEAD``."""
+    raw = os.environ.get("GITHUB_SHA", "").strip()
+    if not raw:
+        try:
+            proc = subprocess.run(
+                ["git", "rev-parse", "HEAD"],
+                cwd=REPO_ROOT,
+                capture_output=True,
+                text=True,
+                check=False,
+                timeout=5,
+            )
+            raw = proc.stdout.strip() if proc.returncode == 0 else ""
+        except (OSError, subprocess.SubprocessError):
+            raw = ""
+    if not _COMMIT_SHA.fullmatch(raw):
+        return None
+    full = raw.lower()
+    return full[:7], full
+
+
+def _commit_badge_html(repo_url: str, commit: tuple[str, str] | None) -> str:
+    if not commit:
+        return ""
+    short, full = commit
+    href = f"{repo_url.rstrip('/')}/commit/{full}"
+    return (
+        f'<a class="zv-commit" href="{html.escape(href, quote=True)}" '
+        f'target="_blank" rel="noopener" title="Commit {html.escape(full, quote=True)}">'
+        f'<code>{html.escape(short)}</code></a>'
+    )
 
 
 @dataclass
@@ -584,6 +621,7 @@ def _render_page_html(
         <a href="{to_root}llms.txt">llms.txt</a>
         <a href="{to_root}agent-docs/manifest.json">manifest.json</a>
         <a href="{html.escape(site_cfg['repo_url'])}" target="_blank" rel="noopener">GitHub ↗</a>
+        {_commit_badge_html(site_cfg['repo_url'], _resolve_commit_sha())}
       </div>
     </div>
   </footer>
@@ -639,7 +677,7 @@ def _blog_page(site_cfg: dict, *, lang: str, title: str, description: str,
 <a class="zv-brand" href="{to_root}?lang={lang}"><span class="zv-brand__mark"><img src="{to_root}assets/logo.png" alt=""></span>ZARVAN</a>
 <nav class="zv-topnav" aria-label="Primary">{nav_html}</nav>
 <div class="zv-header__actions"><div class="zv-lang-toggle" role="group" aria-label="Language"><a data-lang="en" class="{'on' if not is_fa else ''}" href="{to_root}{en_route}">EN</a><a data-lang="fa" class="{'on' if is_fa else ''}" href="{to_root}{fa_route}">فا</a></div><button type="button" class="zv-icon-btn" id="zv-theme" aria-label="Toggle theme">◐</button></div>
-</div></header><main class="zv-blog-main">{content}</main><footer class="zv-blog-footer">ZARVAN · <a href="{to_root}{'fa/' if is_fa else ''}blog/">{'همهٔ نوشته‌ها' if is_fa else 'All posts'}</a></footer>
+</div></header><main class="zv-blog-main">{content}</main><footer class="zv-blog-footer">ZARVAN · <a href="{to_root}{'fa/' if is_fa else ''}blog/">{'همهٔ نوشته‌ها' if is_fa else 'All posts'}</a>{(' · ' + _commit_badge_html(site_cfg['repo_url'], _resolve_commit_sha())) if _resolve_commit_sha() else ''}</footer>
 <script src="{to_root}assets/site.js?v=1" defer></script></body></html>'''
 
 
@@ -822,7 +860,13 @@ def _build_into(
     if not landing_file.exists():
         errors.append(f"Missing landing page: {landing_file}")
     else:
-        shutil.copy2(landing_file, out_dir / "index.html")
+        landing_src = landing_file.read_text(encoding="utf-8")
+        commit_badge = _commit_badge_html(site_cfg["repo_url"], _resolve_commit_sha())
+        landing_src = landing_src.replace(
+            "<!-- BUILD_COMMIT -->",
+            f" · {commit_badge}" if commit_badge else "",
+        )
+        (out_dir / "index.html").write_text(landing_src, encoding="utf-8")
 
     # Render all pages + collect AI discovery & search metadata
     md = _make_markdown()

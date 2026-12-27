@@ -30,13 +30,14 @@ Explore every ZARVAN subsystem live in one responsive runtime — **26 interacti
 | **Tablet** | `600–959px` | Top search/filter/scene chips + center live stage + collapsible Debugger panel |
 | **Mobile** | `< 600px` | Compact top search/filter/scene chips + top live stage + bottom 5-tab Debugger |
 
-## Live debugger & always-visible profiler
+## Live debugger, events console & always-visible profiler
 
-Every scene shares the same vertical debugger layout:
+Every scene shares the same layout:
 
-- **Top tabs (`Controls`, `Entities`, `JSON`, `Log`)** — scene-specific customization controls (sliders, toggles, presets, spawn/explosion/reseed/roll triggers), searchable live entity list with ID/name/position/components, formatted `world.toJson()` snapshot with copy button, and tick-stamped event log.
-- **Always visible · `Perf`** — live `paintMs` sparkline graph with `cur`, `avg`, `p95`, `max`, and clear button.
-- **Always visible · `Stats` (under `Perf`)** — scene/category/package, entity count, tick count, camera state, component breakdown bars (`Pos`, `Shape`, `Col`, `Light`, `Part`, `FX`), and **Pause / Resume / Reset** buttons.
+- **Center preview + bottom `Events & Log` dock** — live `EngineView` stage directly above a tick-stamped console dock with live text **Filter**, **Ping** test event emitter, **Pause / Resume** log, **Copy all**, and **Clear**.
+- **Right panel · top tabs (`Controls`, `Entities`, `JSON`)** — scene-specific customization controls on **all 26 scenes** (sliders, toggles, presets, spawn/explosion/reseed/roll/DB/package selectors), searchable live entity list with ID/name/position/components, and formatted `world.toJson()` snapshot with copy button.
+- **Right panel · always visible `Perf`** — live `paintMs` sparkline graph with `cur`, `avg`, `p95`, `max`, and clear button.
+- **Right panel · always visible `Stats` (under `Perf`)** — scene/category/package, entity count, tick count, camera state, component breakdown bars (`Pos`, `Shape`, `Col`, `Light`, `Part`, `FX`), and **Pause / Resume / Reset** buttons.
 
 ## All 26 scenes
 

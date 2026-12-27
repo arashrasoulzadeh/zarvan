@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart' hide Action, Velocity;
+import 'package:flutter/services.dart';
 import 'package:zarvan_core/zarvan_core.dart';
 import 'package:zarvan_flutter/zarvan_flutter.dart' hide Text;
 import 'package:zarvan_flutter/zarvan_flutter.dart' as ztext
@@ -56,9 +57,15 @@ class _FeatureShowcaseAppState extends State<FeatureShowcaseApp> {
   ShowcaseCategory _activeCategory = ShowcaseCategory.all;
   String _searchQuery = '';
   String _entityFilter = '';
-  int _debuggerTab = 0; // 0=Stats, 1=Perf, 2=Controls, 3=Entities, 4=JSON, 5=Log
+  int _debuggerTab = 0; // 0=Controls, 1=Entities, 2=JSON
   bool _showDebugger = true;
   bool _paused = false;
+  bool _logPaused = false;
+  String _logFilter = '';
+  int _studioPkgIdx = 0;
+  int _parallaxLayers = 3;
+  bool _showTileBitmask = true;
+  int _dbRecords = 3;
 
   late World _world;
   late Camera _camera;
@@ -134,8 +141,9 @@ class _FeatureShowcaseAppState extends State<FeatureShowcaseApp> {
   }
 
   void _log(String msg) {
+    if (_logPaused) return;
     _eventLog.insert(0, '[t=$_tickCount] $msg');
-    if (_eventLog.length > 80) _eventLog.removeLast();
+    if (_eventLog.length > 100) _eventLog.removeLast();
   }
 
   List<ShowcaseSceneId> get _filteredScenes => [
@@ -685,12 +693,12 @@ class _FeatureShowcaseAppState extends State<FeatureShowcaseApp> {
   }
 
   void _buildParallaxScene() {
-    for (var layer = 0; layer < 3; layer++) {
+    for (var layer = 0; layer < _parallaxLayers; layer++) {
       for (var i = 0; i < 6; i++) {
-        _spawnRect(80.0 + i * 130, 360.0 - layer * 70, 90.0 - layer * 10, 60.0 + layer * 18, 0xFF1E293B + layer * 0x0A1520);
+        _spawnRect(80.0 + i * 130, 360.0 - layer * 62, 90.0 - layer * 10, 56.0 + layer * 16, 0xFF1E293B + layer * 0x0A1520);
       }
     }
-    _header('PARALLAX & VIEWPORT', 'ViewportConfig.fittingWorld(800, 480) + multi-depth bands');
+    _header('PARALLAX & VIEWPORT', 'ViewportConfig.fittingWorld(800, 480) · $_parallaxLayers depth layers');
   }
 
   void _buildTilemapScene() {
@@ -710,15 +718,17 @@ class _FeatureShowcaseAppState extends State<FeatureShowcaseApp> {
         final x = 112.0 + c * 48;
         final y = 115.0 + r * 48;
         _spawnRect(x, y, 45, 45, 0xFF455A64);
-        var mask = 0;
-        if (wall.contains((r - 1) * cols + c)) mask |= 1;
-        if (wall.contains(r * cols + c + 1)) mask |= 2;
-        if (wall.contains((r + 1) * cols + c)) mask |= 4;
-        if (wall.contains(r * cols + c - 1)) mask |= 8;
-        _spawnLabel(x, y - 7, '$mask', 10, 0xFFFFD54F, center: true);
+        if (_showTileBitmask) {
+          var mask = 0;
+          if (wall.contains((r - 1) * cols + c)) mask |= 1;
+          if (wall.contains(r * cols + c + 1)) mask |= 2;
+          if (wall.contains((r + 1) * cols + c)) mask |= 4;
+          if (wall.contains(r * cols + c - 1)) mask |= 8;
+          _spawnLabel(x, y - 7, '$mask', 10, 0xFFFFD54F, center: true, screenSpace: false);
+        }
       }
     }
-    _header('TILEMAP & AUTOTILE', '4-bit orthogonal neighbor bitmask (N=1, E=2, S=4, W=8)');
+    _header('TILEMAP & AUTOTILE', '4-bit orthogonal neighbor bitmask (show=$_showTileBitmask)');
   }
 
   void _buildLightingScene() {
@@ -832,8 +842,8 @@ class _FeatureShowcaseAppState extends State<FeatureShowcaseApp> {
 
   void _buildDatabaseSaveScene() {
     _spawnRect(400, 245, 640, 160, 0xFF1F2A3A);
-    _spawnLabel(400, 210, 'JSON Document Database · SaveGame Codec · Migrations', 15, 0xFFFFFFFF, center: true);
-    _spawnLabel(400, 248, 'Entities in world: ${_world.entities.count} · Open JSON tab to inspect snapshot', 12, 0xFF90CAF9, center: true);
+    _spawnLabel(400, 210, 'JSON Document Database · Records: $_dbRecords', 16, 0xFFFFFFFF, center: true);
+    _spawnLabel(400, 248, 'Entities: ${_world.entities.count} · Use JSON tab to inspect snapshot', 12, 0xFF90CAF9, center: true);
     _header('PERSISTENCE, DB & OPS', 'Pure-Dart Database, atomic saves, SHA-256 checksum & 23 ops groups');
   }
 
@@ -866,11 +876,17 @@ class _FeatureShowcaseAppState extends State<FeatureShowcaseApp> {
   }
 
   void _buildStudioToolsScene() {
-    _spawnRect(400, 245, 660, 165, 0xFF1F2A3A);
-    _spawnLabel(400, 200, 'zarvan_studio · zarvan_tools · zarvan_ads · zarvan_analytics', 14, 0xFFFFD54F, center: true);
-    _spawnLabel(400, 238, 'Level / Graph / Clip editors · Dart LSP & DAP debugger · Live preview', 12, 0xFFFFFFFF, center: true);
-    _spawnLabel(400, 266, 'CLI + MCP/HTTP/JSON-RPC servers · Build pipelines · AdMob/Tapsell', 12, 0xFF90CAF9, center: true);
-    _header('STUDIO & TOOLING', 'Desktop authoring, agent transports, release builds & telemetry');
+    const pkgs = [
+      ('zarvan_studio', 'Level / Graph / Clip editors · Dart LSP & DAP debugger · Live preview'),
+      ('zarvan_tools', 'CLI + MCP/HTTP/JSON-RPC servers · Build pipelines · Release ops'),
+      ('zarvan_ads', 'AdMob / Tapsell clients, consent/UMP & interstitial pacing'),
+      ('zarvan_analytics', 'Durable analytics client & game activity helpers'),
+    ];
+    final p = pkgs[_studioPkgIdx % pkgs.length];
+    _spawnRect(400, 245, 660, 155, 0xFF1F2A3A);
+    _spawnLabel(400, 212, p.$1, 20, 0xFFFFD54F, center: true);
+    _spawnLabel(400, 256, p.$2, 12, 0xFFFFFFFF, center: true);
+    _header('STUDIO & TOOLING', '${_studioPkgIdx + 1}/${pkgs.length} authoring & tooling packages');
   }
 
   void _rollDeterministicBt() {
@@ -904,7 +920,15 @@ class _FeatureShowcaseAppState extends State<FeatureShowcaseApp> {
     _world.setComponent(id, Shape(kind: ShapeKind.roundedRect, width: w, height: h, cornerRadius: 4, colorArgb: color));
   }
 
-  void _spawnLabel(double x, double y, String text, double size, int color, {bool center = false}) {
+  void _spawnLabel(
+    double x,
+    double y,
+    String text,
+    double size,
+    int color, {
+    bool center = false,
+    bool screenSpace = true,
+  }) {
     final id = _world.spawn();
     _world.setComponent(id, Position(x, y));
     _world.setComponent(
@@ -913,7 +937,7 @@ class _FeatureShowcaseAppState extends State<FeatureShowcaseApp> {
         text,
         fontSize: size,
         colorArgb: color,
-        screenSpace: true,
+        screenSpace: screenSpace,
         align: center ? ztext.TextAlignment.center : ztext.TextAlignment.left,
         zIndex: 100,
       ),
@@ -1354,6 +1378,53 @@ class _FeatureShowcaseAppState extends State<FeatureShowcaseApp> {
           Text('Packet drop: $_netDropPct%', style: const TextStyle(fontSize: 11, color: Colors.white70)),
           Slider(value: _netDropPct.toDouble(), min: 0, max: 30, onChanged: (v) => setState(() { _netDropPct = v.toInt(); _rebuildScene(); })),
         ];
+      case ShowcaseSceneId.parallax:
+        return [
+          Text('Layers: $_parallaxLayers', style: const TextStyle(fontSize: 11, color: Colors.white70)),
+          Slider(value: _parallaxLayers.toDouble(), min: 1, max: 5, divisions: 4, onChanged: (v) => setState(() { _parallaxLayers = v.toInt(); _rebuildScene(); })),
+        ];
+      case ShowcaseSceneId.tilemap:
+        return [
+          SwitchListTile(
+            dense: true,
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Show 4-bit bitmask', style: TextStyle(fontSize: 11, color: Colors.white)),
+            value: _showTileBitmask,
+            onChanged: (v) => setState(() { _showTileBitmask = v; _rebuildScene(); }),
+          ),
+        ];
+      case ShowcaseSceneId.databaseSave:
+        return [
+          Text('Records: $_dbRecords', style: const TextStyle(fontSize: 11, color: Colors.white70)),
+          Wrap(
+            spacing: 6,
+            children: [
+              ElevatedButton(
+                onPressed: () => setState(() { _dbRecords++; _rebuildScene(); _log('Inserted DB record #$_dbRecords'); }),
+                child: const Text('Insert', style: TextStyle(fontSize: 11)),
+              ),
+              OutlinedButton(
+                onPressed: () => setState(() { _dbRecords = 0; _rebuildScene(); _log('Cleared DB records'); }),
+                child: const Text('Clear', style: TextStyle(fontSize: 11)),
+              ),
+            ],
+          ),
+        ];
+      case ShowcaseSceneId.studioTools:
+        return [
+          Wrap(
+            spacing: 4,
+            runSpacing: 4,
+            children: [
+              for (final (idx, label) in [(0, 'Studio'), (1, 'Tools'), (2, 'Ads'), (3, 'Analytics')])
+                ChoiceChip(
+                  label: Text(label, style: const TextStyle(fontSize: 10)),
+                  selected: _studioPkgIdx == idx,
+                  onSelected: (_) => setState(() { _studioPkgIdx = idx; _rebuildScene(); }),
+                ),
+            ],
+          ),
+        ];
       case ShowcaseSceneId.gameplayGenres:
         return [
           ElevatedButton(
@@ -1361,8 +1432,6 @@ class _FeatureShowcaseAppState extends State<FeatureShowcaseApp> {
             child: const Text('Next Genre Module', style: TextStyle(fontSize: 11)),
           ),
         ];
-      default:
-        return [Text(_activeScene.subtitle, style: const TextStyle(fontSize: 11, color: Colors.white70))];
     }
   }
 
@@ -1404,6 +1473,33 @@ class _FeatureShowcaseAppState extends State<FeatureShowcaseApp> {
             onLog: (m) => setState(() => _log(m)),
           );
 
+          final logDock = ShowcaseEventLogDock(
+            entries: _eventLog,
+            filter: _logFilter,
+            paused: _logPaused,
+            onFilterChanged: (v) => setState(() => _logFilter = v),
+            onTogglePause: () => setState(() => _logPaused = !_logPaused),
+            onClear: () => setState(_eventLog.clear),
+            onCopyAll: () {
+              Clipboard.setData(ClipboardData(text: _eventLog.join('\n')));
+              setState(() => _log('Copied ${_eventLog.length} log entries'));
+            },
+            onEmitTestEvent: () => setState(() {
+              _eventCount++;
+              _log('EventBus ping #$_eventCount on "${_activeScene.title}"');
+            }),
+          );
+
+          final centerStage = Column(
+            children: [
+              Expanded(child: _buildStage()),
+              if (tier != ShowcaseTier.mobile) ...[
+                const Divider(height: 1, color: Color(0xFF263248)),
+                logDock,
+              ],
+            ],
+          );
+
           return Scaffold(
             backgroundColor: const Color(0xFF0B0F16),
             appBar: AppBar(
@@ -1427,7 +1523,7 @@ class _FeatureShowcaseAppState extends State<FeatureShowcaseApp> {
                 children: [
                   SizedBox(width: 245, child: _buildSceneList(vertical: true)),
                   const VerticalDivider(width: 1, color: Color(0xFF263248)),
-                  Expanded(child: _buildStage()),
+                  Expanded(child: centerStage),
                   const VerticalDivider(width: 1, color: Color(0xFF263248)),
                   SizedBox(width: 295, child: debugger),
                 ],
@@ -1438,7 +1534,7 @@ class _FeatureShowcaseAppState extends State<FeatureShowcaseApp> {
                   Expanded(
                     child: Row(
                       children: [
-                        Expanded(child: _buildStage()),
+                        Expanded(child: centerStage),
                         if (_showDebugger) ...[
                           const VerticalDivider(width: 1, color: Color(0xFF263248)),
                           SizedBox(width: 260, child: debugger),

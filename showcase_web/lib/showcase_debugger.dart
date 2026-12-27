@@ -49,7 +49,7 @@ class ShowcasePerfBuffer {
 /// Live Debugger & Performance Profiler shared across all 26 showcase scenes.
 ///
 /// Layout (from top to bottom):
-/// 1. Tabbed inspector/settings (`Controls`, `Entities`, `JSON`, `Log`)
+/// 1. Tabbed inspector/settings (`Controls`, `Entities`, `JSON`)
 /// 2. Always-visible `Perf` sparkline panel
 /// 3. Always-visible `Stats` panel directly beneath `Perf`
 class ShowcaseDebuggerPanel extends StatelessWidget {
@@ -85,7 +85,7 @@ class ShowcaseDebuggerPanel extends StatelessWidget {
   final int tickCount;
   final double lastPaintMs;
   final ShowcasePerfBuffer perf;
-  final int activeTab; // 0=Controls, 1=Entities, 2=JSON, 3=Log
+  final int activeTab; // 0=Controls, 1=Entities, 2=JSON
   final String entityFilter;
   final List<String> eventLog;
   final List<Widget> controls;
@@ -98,7 +98,7 @@ class ShowcaseDebuggerPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tabIndex = activeTab.clamp(0, 3);
+    final tabIndex = activeTab.clamp(0, 2);
     return Container(
       color: const Color(0xFF141A24),
       child: Column(
@@ -132,7 +132,7 @@ class ShowcaseDebuggerPanel extends StatelessWidget {
               ],
             ),
           ),
-          // 1. TOP: tabbed settings & inspector (Controls / Entities / JSON / Log)
+          // 1. TOP: tabbed settings & inspector (Controls / Entities / JSON)
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 8),
             child: Wrap(
@@ -143,12 +143,11 @@ class ShowcaseDebuggerPanel extends StatelessWidget {
                   (0, 'Controls'),
                   (1, 'Entities'),
                   (2, 'JSON'),
-                  (3, 'Log'),
                 ])
                   ChoiceChip(
                     visualDensity: VisualDensity.compact,
                     materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    padding: const EdgeInsets.symmetric(horizontal: 5),
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
                     label: Text(label, style: const TextStyle(fontSize: 10)),
                     selected: tabIndex == idx,
                     onSelected: (_) => onTabChanged(idx),
@@ -164,8 +163,7 @@ class ShowcaseDebuggerPanel extends StatelessWidget {
               child: switch (tabIndex) {
                 0 => ListView(children: controls),
                 1 => _buildEntitiesTab(),
-                2 => _buildJsonTab(),
-                _ => _buildLogTab(),
+                _ => _buildJsonTab(),
               },
             ),
           ),
@@ -419,36 +417,6 @@ class ShowcaseDebuggerPanel extends StatelessWidget {
     );
   }
 
-  Widget _buildLogTab() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        OutlinedButton.icon(
-          onPressed: onClearLog,
-          icon: const Icon(Icons.delete_outline, size: 13),
-          label: Text('Clear Log (${eventLog.length})', style: const TextStyle(fontSize: 10)),
-        ),
-        const SizedBox(height: 6),
-        Expanded(
-          child: ListView.builder(
-            itemCount: eventLog.length,
-            itemBuilder: (_, i) => Padding(
-              padding: const EdgeInsets.only(bottom: 3),
-              child: Text(
-                eventLog[i],
-                style: const TextStyle(
-                  fontSize: 10,
-                  fontFamily: 'monospace',
-                  color: Colors.white70,
-                ),
-              ),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
   Widget _metric(String label, String value) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 1.5),
@@ -510,4 +478,142 @@ class _SparklinePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _SparklinePainter oldDelegate) => true;
+}
+
+/// Docked Events & Log console rendered directly underneath the live preview
+/// stage in the center column, with filtering, copy, pause/resume, and clear.
+class ShowcaseEventLogDock extends StatelessWidget {
+  const ShowcaseEventLogDock({
+    super.key,
+    required this.entries,
+    required this.filter,
+    required this.paused,
+    required this.onFilterChanged,
+    required this.onTogglePause,
+    required this.onClear,
+    required this.onCopyAll,
+    required this.onEmitTestEvent,
+  });
+
+  final List<String> entries;
+  final String filter;
+  final bool paused;
+  final ValueChanged<String> onFilterChanged;
+  final VoidCallback onTogglePause;
+  final VoidCallback onClear;
+  final VoidCallback onCopyAll;
+  final VoidCallback onEmitTestEvent;
+
+  @override
+  Widget build(BuildContext context) {
+    final q = filter.trim().toLowerCase();
+    final visible = q.isEmpty
+        ? entries
+        : [for (final e in entries) if (e.toLowerCase().contains(q)) e];
+
+    return Container(
+      height: 150,
+      color: const Color(0xFF0E131B),
+      child: Column(
+        children: [
+          Container(
+            height: 34,
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            color: const Color(0xFF141A24),
+            child: Row(
+              children: [
+                const Icon(Icons.terminal, size: 14, color: Color(0xFFC8A66A)),
+                const SizedBox(width: 6),
+                Text(
+                  'EVENTS & LOG (${visible.length}/${entries.length})',
+                  style: const TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.white,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                SizedBox(
+                  width: 150,
+                  height: 24,
+                  child: TextField(
+                    style: const TextStyle(fontSize: 10, color: Colors.white),
+                    decoration: InputDecoration(
+                      isDense: true,
+                      hintText: 'Filter log…',
+                      hintStyle: const TextStyle(fontSize: 10, color: Colors.white38),
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      filled: true,
+                      fillColor: const Color(0xFF0B0F16),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(4),
+                        borderSide: BorderSide.none,
+                      ),
+                    ),
+                    onChanged: onFilterChanged,
+                  ),
+                ),
+                const Spacer(),
+                TextButton.icon(
+                  onPressed: onEmitTestEvent,
+                  icon: const Icon(Icons.bolt, size: 13),
+                  label: const Text('Ping', style: TextStyle(fontSize: 10)),
+                  style: TextButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                  ),
+                ),
+                IconButton(
+                  tooltip: paused ? 'Resume log' : 'Pause log',
+                  iconSize: 15,
+                  visualDensity: VisualDensity.compact,
+                  icon: Icon(paused ? Icons.play_arrow : Icons.pause),
+                  onPressed: onTogglePause,
+                ),
+                IconButton(
+                  tooltip: 'Copy all log entries',
+                  iconSize: 14,
+                  visualDensity: VisualDensity.compact,
+                  icon: const Icon(Icons.copy),
+                  onPressed: onCopyAll,
+                ),
+                IconButton(
+                  tooltip: 'Clear log',
+                  iconSize: 15,
+                  visualDensity: VisualDensity.compact,
+                  icon: const Icon(Icons.delete_outline),
+                  onPressed: onClear,
+                ),
+              ],
+            ),
+          ),
+          const Divider(height: 1, color: Color(0xFF263248)),
+          Expanded(
+            child: visible.isEmpty
+                ? const Center(
+                    child: Text(
+                      'No matching events',
+                      style: TextStyle(fontSize: 10, color: Colors.white38),
+                    ),
+                  )
+                : ListView.builder(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    itemCount: visible.length,
+                    itemBuilder: (_, i) => Padding(
+                      padding: const EdgeInsets.only(bottom: 2),
+                      child: SelectableText(
+                        visible[i],
+                        style: const TextStyle(
+                          fontSize: 10,
+                          fontFamily: 'monospace',
+                          color: Color(0xFFB0BEC5),
+                        ),
+                      ),
+                    ),
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
 }

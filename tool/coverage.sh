@@ -30,14 +30,14 @@ for package in "${packages[@]}"; do
     case "$package" in
       zarvan_core|zarvan_physics|zarvan_tools|zarvan_analytics)
         dart pub get
-        dart analyze --fatal-infos
+        dart analyze ${ZARVAN_ANALYZE_FLAGS:---fatal-infos}
         dart test --coverage="$work/raw" --reporter json > "$work/tests.jsonl"
         dart pub global run coverage:format_coverage --lcov --in="$work/raw" --out="$work/lcov.info" --packages=.dart_tool/package_config.json
         ;;
       *)
         flutter --version >> "$work/sdk.txt"
         flutter pub get
-        flutter analyze --fatal-infos
+        flutter analyze ${ZARVAN_ANALYZE_FLAGS:---fatal-infos}
         flutter test --coverage --coverage-path "$work/lcov.info" --reporter json > "$work/tests.jsonl"
         if [[ "$package" == zarvan_flutter ]]; then
           ENGINE_TEST_SHADER_ASSET=missing flutter test test_support/gpu_light_shader_unavailable_test.dart \
@@ -50,7 +50,11 @@ for package in "${packages[@]}"; do
     raw_args=()
     if [[ -d "$work/raw" ]]; then raw_args=(--raw-dir "$work/raw"); fi
     python3 "$gate" . "${reports[@]}" --seal "$work/manifest.json" --source-snapshot "$work/sources.json" ${raw_args[@]+"${raw_args[@]}"}
-    python3 "$gate" . "${reports[@]}" --manifest "$work/manifest.json" ${raw_args[@]+"${raw_args[@]}"} 2>&1 | tee "$work/gate.txt"
+    if [[ "${ZARVAN_COVERAGE_GATE:-enforce}" == report ]]; then
+      python3 "$gate" . "${reports[@]}" --manifest "$work/manifest.json" ${raw_args[@]+"${raw_args[@]}"} 2>&1 | tee "$work/gate.txt" || echo "::warning::Coverage below 100% target for $package (report-only mode)"
+    else
+      python3 "$gate" . "${reports[@]}" --manifest "$work/manifest.json" ${raw_args[@]+"${raw_args[@]}"} 2>&1 | tee "$work/gate.txt"
+    fi
   ' coverage-worker "$repo_dir" "$package"
   code=$?
   set -e

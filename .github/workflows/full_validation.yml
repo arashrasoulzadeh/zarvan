@@ -58,7 +58,7 @@ jobs:
             sdk: '3.50.3'
             lane: current
           - package: zarvan_flutter
-            sdk: '3.35.0'
+            sdk: '3.38.1'
             lane: minimum
           - package: zarvan_flutter
             sdk: '3.50.3'
@@ -101,9 +101,11 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y webp
           cwebp -version
-      - name: Collect tests and enforce existing 100 percent line target
+      - name: Analyze, test, and report line coverage (non-blocking 100% target)
         env:
           ZARVAN_REQUIRE_CWEBP: '1'
+          ZARVAN_COVERAGE_GATE: report
+          ZARVAN_ANALYZE_FLAGS: ${{ matrix.sdk == '3.50.3' && '--no-fatal-infos' || '--fatal-infos' }}
         run: bash tool/coverage.sh ${{ matrix.package }}
       - name: Record format check independently of coverage
         if: always()

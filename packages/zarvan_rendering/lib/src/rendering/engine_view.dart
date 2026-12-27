@@ -3040,48 +3040,10 @@ class _EnginePainter extends CustomPainter {
     List<_LightRenderInfo> lights,
   ) {
     final sprites = world.componentsOf<Sprite>();
-    if (sprites.length == 0) return order;
+    final spriteCount = sprites.length;
+    if (spriteCount == 0) return order;
     final collectDiagnostics = frameStats?.collectSpriteDiagnostics == true;
     final stats = frameStats;
-
-    final indicesByZ = spriteIndicesByZ ?? <int, List<int>>{};
-    final positionsByZ = spritePositionsByZ ?? <int, List<Position>>{};
-    if (spriteIndicesByZ != null) {
-      for (final list in indicesByZ.values) {
-        list.clear();
-      }
-      for (final list in positionsByZ.values) {
-        list.clear();
-      }
-    }
-    String? lastCheckAtlasId;
-    var lastCheckAtlasOk = false;
-    int? lastZ;
-    List<int>? lastZIndices;
-    List<Position>? lastZPositions;
-    for (var i = 0; i < sprites.length; i++) {
-      final entity = sprites.entityAt(i);
-      final sprite = sprites.denseAt(i);
-      // Skip normal-mapped sprites (handled separately)
-      if (sprite.normalAtlasId != null) continue;
-      final pos = positions.get(entity);
-      if (pos == null) continue;
-      final atlasId = sprite.atlasId;
-      if (!identical(atlasId, lastCheckAtlasId)) {
-        lastCheckAtlasId = atlasId;
-        lastCheckAtlasOk = atlasRegistry.has(atlasId);
-      }
-      if (!lastCheckAtlasOk) continue;
-      if (collectDiagnostics) stats!.spriteCandidates++;
-      final z = sprite.zIndex;
-      if (z != lastZ) {
-        lastZ = z;
-        lastZIndices = indicesByZ[z] ??= [];
-        lastZPositions = positionsByZ[z] ??= [];
-      }
-      lastZIndices!.add(i);
-      lastZPositions!.add(pos);
-    }
 
     final cameraX = camera.x;
     final cameraY = camera.y;
@@ -3093,232 +3055,267 @@ class _EnginePainter extends CustomPainter {
     final useInterp = interpAlpha < 1.0 && prevPositions.isNotEmpty;
     final halfW = size.width * 0.5;
     final halfH = size.height * 0.5;
+    final viewW = size.width;
+    final viewH = size.height;
     final shakeDx = cameraShake.dx * cameraZoom;
     final shakeDy = cameraShake.dy * cameraZoom;
     final hasShake = shakeDx != 0 || shakeDy != 0;
-    final canSkipRenderScale =
-        !autoSpriteLod && spriteRenderScale == 1.0;
+    final canSkipRenderScale = !autoSpriteLod && spriteRenderScale == 1.0;
+    final buffer = cullBufferPx;
+    final doYSort = ySort;
 
-    for (final zEntry in indicesByZ.entries) {
-      final zIndices = zEntry.value;
-      if (zIndices.isEmpty) continue;
-      final z = zEntry.key;
-      final zPositions = positionsByZ[z]!;
-      final batchesByImage = <ui.Image, _SpriteBatch>{};
-      final tintedByImage = <ui.Image, _SpriteBatch>{};
-      final mirroredByImage = <ui.Image, _MirrorBatch>{};
-      final fallbackIndices = <int>[];
-      String? lastAtlasId;
-      SpriteAtlas? lastAtlas;
-      String? lastRegion;
-      Rect? lastSrcRect;
-      var lastSourceRadius = 0.0;
-      ui.Image? lastBatchImage;
-      bool? lastBatchTinted;
-      _SpriteBatch? lastBatch;
-      final zNoShake = shakeFreeFromZ != null && z >= shakeFreeFromZ;
+    // Single-pass z-bucketed batching: eliminates the second full pass over
+    // sprites and intermediate indicesByZ/positionsByZ list copies.
+    final groupsByZ = <int, _ZSpriteBatchGroup>{};
+    int? lastZ;
+    _ZSpriteBatchGroup? lastGroup;
+    var lastZNoShake = false;
+    String? lastAtlasId;
+    var lastAtlasOk = false;
+    SpriteAtlas? lastAtlas;
+    String? lastRegion;
+    Rect? lastSrcRect;
+    var lastSourceRadius = 0.0;
 
-      for (var k = 0; k < zIndices.length; k++) {
-        final i = zIndices[k];
-        final entity = sprites.entityAt(i);
-        final sprite = sprites.denseAt(i);
-        final pos = zPositions[k];
-        if (sprite.atlasId != lastAtlasId) {
-          lastAtlasId = sprite.atlasId;
-          lastAtlas = atlasRegistry.resolve(sprite.atlasId);
-          lastRegion = null;
-        }
-        if (sprite.region != lastRegion) {
-          lastRegion = sprite.region;
-          lastSrcRect = lastAtlas!.regionFor(sprite.region);
-          lastSourceRadius = sqrt(
-            lastSrcRect.width * lastSrcRect.width +
-                lastSrcRect.height * lastSrcRect.height,
-          ) / 2;
-        }
-        final atlas = lastAtlas!;
-        final srcRect = lastSrcRect!;
-        final double worldX;
-        final double worldY;
-        if (useInterp) {
-          final previousPosition = prevPositions[entity];
-          if (previousPosition == null) {
-            worldX = pos.x;
-            worldY = pos.y;
-          } else {
-            worldX =
-                previousPosition.x + (pos.x - previousPosition.x) * interpAlpha;
-            worldY =
-                previousPosition.y + (pos.y - previousPosition.y) * interpAlpha;
-          }
+    for (var i = 0; i < spriteCount; i++) {
+      final sprite = sprites.denseAt(i);
+      // Skip normal-mapped sprites (handled separately)
+      if (sprite.normalAtlasId != null) continue;
+      final entity = sprites.entityAt(i);
+      final pos = positions.get(entity);
+      if (pos == null) continue;
+
+      final atlasId = sprite.atlasId;
+      if (!identical(atlasId, lastAtlasId)) {
+        lastAtlasId = atlasId;
+        lastAtlasOk = atlasRegistry.has(atlasId);
+        if (lastAtlasOk) {
+          lastAtlas = atlasRegistry.resolve(atlasId);
         } else {
+          lastAtlas = null;
+        }
+        lastRegion = null;
+      }
+      if (!lastAtlasOk) continue;
+      if (collectDiagnostics) stats!.spriteCandidates++;
+
+      final region = sprite.region;
+      if (!identical(region, lastRegion) && region != lastRegion) {
+        lastRegion = region;
+        final rect = lastAtlas!.regionFor(region);
+        lastSrcRect = rect;
+        lastSourceRadius = sqrt(
+              rect.width * rect.width + rect.height * rect.height,
+            ) *
+            0.5;
+      }
+      final atlas = lastAtlas!;
+      final srcRect = lastSrcRect!;
+
+      final double worldX;
+      final double worldY;
+      if (useInterp) {
+        final previousPosition = prevPositions[entity];
+        if (previousPosition == null) {
           worldX = pos.x;
           worldY = pos.y;
-        }
-        final anchorX = worldX + sprite.offsetX * sprite.scaleX;
-        final anchorY = worldY + sprite.offsetY * sprite.scaleY;
-        final isScreenSpace = sprite.screenSpace;
-        final zoom = isScreenSpace ? 1.0 : cameraZoom;
-        final double screenX;
-        final double screenY;
-        if (isScreenSpace) {
-          screenX = anchorX;
-          screenY = anchorY;
         } else {
-          screenX = (anchorX - cameraX) * cameraZoom +
-              halfW +
-              (zNoShake || !hasShake ? 0 : shakeDx);
-          screenY = (anchorY - cameraY) * cameraZoom +
-              halfH +
-              (zNoShake || !hasShake ? 0 : shakeDy);
+          worldX =
+              previousPosition.x + (pos.x - previousPosition.x) * interpAlpha;
+          worldY =
+              previousPosition.y + (pos.y - previousPosition.y) * interpAlpha;
         }
-        final renderScale = canSkipRenderScale
-            ? 1.0
-            : _effectiveSpriteRenderScale(
-                sprite,
-                srcRect,
-                zoom,
-                size,
-              );
-        final cullRadius =
-            lastSourceRadius *
-            max(sprite.scaleX.abs(), sprite.scaleY.abs()) *
-            renderScale *
-            zoom;
-        final cullReach = cullRadius + cullBufferPx;
-        if (!(screenX + cullReach > 0 &&
-            screenY + cullReach > 0 &&
-            screenX - cullReach < size.width &&
-            screenY - cullReach < size.height)) {
-          if (collectDiagnostics) stats!.spritesCulled++;
-          continue;
-        }
-        if (collectDiagnostics) {
-          stats!.spritesVisible++;
-          if (size.width > 0 && size.height > 0) {
-            stats.estimatedSpriteCoverageRatio +=
-                srcRect.width *
-                sprite.scaleX.abs() *
-                renderScale *
-                zoom *
-                srcRect.height *
-                sprite.scaleY.abs() *
-                renderScale *
-                zoom /
-                (size.width * size.height);
-          }
-        }
-
-        if (ySort || sprite.clipTop > 0 || sprite.clipBottom < 1) {
-          fallbackIndices.add(i);
-          continue;
-        }
-        // Mirrored and non-uniformly scaled sprites cannot use `drawRawAtlas`,
-        // so batch them through one `drawVertices` call per image instead of
-        // per-sprite `save/translate/rotate/scale/drawImageRect/restore`.
-        final needsQuadBatch =
-            sprite.scaleX != sprite.scaleY || sprite.scaleX <= 0;
-        final tint = sprite.tintArgb;
-        if (needsQuadBatch) {
-          if (sprite.scaleX == 0 || sprite.scaleY == 0) continue;
-          mirroredByImage
-              .putIfAbsent(
-                atlas.image,
-                () => mirrorBatchPool?.acquire() ?? _MirrorBatch(),
-              )
-              .add(
-                srcRect,
-                rotation: sprite.rotation,
-                scale: sprite.scaleX.abs() * renderScale * zoom,
-                scaleY: sprite.scaleY.abs() * renderScale * zoom,
-                flipX: sprite.scaleX < 0,
-                flipY: sprite.scaleY < 0,
-                translateX: screenX,
-                translateY: screenY,
-                colorArgb: tint,
-              );
-          continue;
-        }
-        final isTinted = tint != null;
-        final _SpriteBatch batch;
-        if (atlas.image == lastBatchImage && isTinted == lastBatchTinted) {
-          batch = lastBatch!;
-        } else {
-          batch = (isTinted ? tintedByImage : batchesByImage).putIfAbsent(
-            atlas.image,
-            () => spriteBatchPool?.acquire() ?? _SpriteBatch(),
-          );
-          lastBatchImage = atlas.image;
-          lastBatchTinted = isTinted;
-          lastBatch = batch;
-        }
-        batch.add(
-          srcRect,
-          rotation: sprite.rotation,
-          scale: sprite.scaleX * renderScale * zoom,
-          translateX: screenX,
-          translateY: screenY,
-          colorArgb: tint,
-        );
+      } else {
+        worldX = pos.x;
+        worldY = pos.y;
       }
 
+      final z = sprite.zIndex;
+      if (z != lastZ) {
+        lastZ = z;
+        lastGroup = groupsByZ[z] ??= _ZSpriteBatchGroup();
+        lastZNoShake = shakeFreeFromZ != null && z >= shakeFreeFromZ;
+      }
+      final group = lastGroup!;
+
+      final anchorX = worldX + sprite.offsetX * sprite.scaleX;
+      final anchorY = worldY + sprite.offsetY * sprite.scaleY;
+      final isScreenSpace = sprite.screenSpace;
+      final zoom = isScreenSpace ? 1.0 : cameraZoom;
+      final double screenX;
+      final double screenY;
+      if (isScreenSpace) {
+        screenX = anchorX;
+        screenY = anchorY;
+      } else {
+        screenX = (anchorX - cameraX) * cameraZoom +
+            halfW +
+            (lastZNoShake || !hasShake ? 0 : shakeDx);
+        screenY = (anchorY - cameraY) * cameraZoom +
+            halfH +
+            (lastZNoShake || !hasShake ? 0 : shakeDy);
+      }
+      final renderScale = canSkipRenderScale
+          ? 1.0
+          : _effectiveSpriteRenderScale(sprite, srcRect, zoom, size);
+      final absScaleX = sprite.scaleX < 0 ? -sprite.scaleX : sprite.scaleX;
+      final absScaleY = sprite.scaleY < 0 ? -sprite.scaleY : sprite.scaleY;
+      final cullRadius =
+          lastSourceRadius *
+          (absScaleX > absScaleY ? absScaleX : absScaleY) *
+          renderScale *
+          zoom;
+      final cullReach = cullRadius + buffer;
+      if (!(screenX + cullReach > 0 &&
+          screenY + cullReach > 0 &&
+          screenX - cullReach < viewW &&
+          screenY - cullReach < viewH)) {
+        if (collectDiagnostics) stats!.spritesCulled++;
+        continue;
+      }
+      if (collectDiagnostics) {
+        stats!.spritesVisible++;
+        if (viewW > 0 && viewH > 0) {
+          stats.estimatedSpriteCoverageRatio +=
+              srcRect.width *
+              absScaleX *
+              renderScale *
+              zoom *
+              srcRect.height *
+              absScaleY *
+              renderScale *
+              zoom /
+              (viewW * viewH);
+        }
+      }
+
+      if (doYSort || sprite.clipTop > 0 || sprite.clipBottom < 1) {
+        (group.fallbackIndices ??= []).add(i);
+        continue;
+      }
+      // Mirrored and non-uniformly scaled sprites cannot use `drawRawAtlas`,
+      // so batch them through one `drawVertices` call per image instead of
+      // per-sprite `save/translate/rotate/scale/drawImageRect/restore`.
+      final needsQuadBatch =
+          sprite.scaleX != sprite.scaleY || sprite.scaleX <= 0;
+      final tint = sprite.tintArgb;
+      if (needsQuadBatch) {
+        if (sprite.scaleX == 0 || sprite.scaleY == 0) continue;
+        (group.mirroredByImage ??= {})
+            .putIfAbsent(
+              atlas.image,
+              () => mirrorBatchPool?.acquire() ?? _MirrorBatch(),
+            )
+            .add(
+              srcRect,
+              rotation: sprite.rotation,
+              scale: absScaleX * renderScale * zoom,
+              scaleY: absScaleY * renderScale * zoom,
+              flipX: sprite.scaleX < 0,
+              flipY: sprite.scaleY < 0,
+              translateX: screenX,
+              translateY: screenY,
+              colorArgb: tint,
+            );
+        continue;
+      }
+      final isTinted = tint != null;
+      final _SpriteBatch batch;
+      if (identical(atlas.image, group.lastBatchImage) &&
+          isTinted == group.lastBatchTinted) {
+        batch = group.lastBatch!;
+      } else {
+        final target = isTinted
+            ? (group.tintedByImage ??= {})
+            : (group.batchesByImage ??= {});
+        batch = target.putIfAbsent(
+          atlas.image,
+          () => spriteBatchPool?.acquire() ?? _SpriteBatch(),
+        );
+        group.lastBatchImage = atlas.image;
+        group.lastBatchTinted = isTinted;
+        group.lastBatch = batch;
+      }
+      batch.add(
+        srcRect,
+        rotation: sprite.rotation,
+        scale: sprite.scaleX * renderScale * zoom,
+        translateX: screenX,
+        translateY: screenY,
+        colorArgb: tint,
+      );
+    }
+
+    for (final zEntry in groupsByZ.entries) {
+      final z = zEntry.key;
+      final group = zEntry.value;
+      final batchesByImage = group.batchesByImage;
+      final tintedByImage = group.tintedByImage;
+      final mirroredByImage = group.mirroredByImage;
+      final fallbackIndices = group.fallbackIndices;
       if (collectDiagnostics) {
         stats!.spriteDrawCalls +=
-            batchesByImage.length +
-            tintedByImage.length +
-            mirroredByImage.length +
-            fallbackIndices.length;
+            (batchesByImage?.length ?? 0) +
+            (tintedByImage?.length ?? 0) +
+            (mirroredByImage?.length ?? 0) +
+            (fallbackIndices?.length ?? 0);
       }
-      if (batchesByImage.isNotEmpty ||
-          tintedByImage.isNotEmpty ||
-          mirroredByImage.isNotEmpty) {
+      if (batchesByImage != null ||
+          tintedByImage != null ||
+          mirroredByImage != null) {
         items.add(
           _DrawItem(z, order++, (canvas) {
             final paint = Paint();
-            for (final entry in batchesByImage.entries) {
-              canvas.drawRawAtlas(
-                entry.key,
-                entry.value.transforms,
-                entry.value.rects,
-                null,
-                null,
-                null,
-                paint,
-              );
+            if (batchesByImage != null) {
+              for (final entry in batchesByImage.entries) {
+                canvas.drawRawAtlas(
+                  entry.key,
+                  entry.value.transforms,
+                  entry.value.rects,
+                  null,
+                  null,
+                  null,
+                  paint,
+                );
+              }
             }
-            // Per-sprite colours modulate the texture exactly like the
-            // single-sprite `ColorFilter.mode(tint, modulate)` path, so a
-            // hit-flashed sprite no longer costs its own draw call.
-            for (final entry in tintedByImage.entries) {
-              canvas.drawRawAtlas(
-                entry.key,
-                entry.value.transforms,
-                entry.value.rects,
-                entry.value.colors,
-                BlendMode.modulate,
-                null,
-                paint,
-              );
+            if (tintedByImage != null) {
+              for (final entry in tintedByImage.entries) {
+                canvas.drawRawAtlas(
+                  entry.key,
+                  entry.value.transforms,
+                  entry.value.rects,
+                  entry.value.colors,
+                  BlendMode.modulate,
+                  null,
+                  paint,
+                );
+              }
             }
-            for (final entry in mirroredByImage.entries) {
-              entry.value.draw(canvas, entry.key);
+            if (mirroredByImage != null) {
+              for (final entry in mirroredByImage.entries) {
+                entry.value.draw(canvas, entry.key);
+              }
             }
           }),
         );
       }
-      for (final i in fallbackIndices) {
-        final entity = sprites.entityAt(i);
-        final sortY = positions.get(entity)?.y ?? 0.0;
-        items.add(
-          _DrawItem(
-            z,
-            order++,
-            (canvas) =>
-                _paintSpriteIndividually(canvas, size, positions, sprites, i),
-            sortY: sortY,
-            entityId: entity,
-          ),
-        );
+      if (fallbackIndices != null) {
+        for (var j = 0; j < fallbackIndices.length; j++) {
+          final i = fallbackIndices[j];
+          final entity = sprites.entityAt(i);
+          final sortY = positions.get(entity)?.y ?? 0.0;
+          items.add(
+            _DrawItem(
+              z,
+              order++,
+              (canvas) =>
+                  _paintSpriteIndividually(canvas, size, positions, sprites, i),
+              sortY: sortY,
+              entityId: entity,
+            ),
+          );
+        }
       }
     }
     return order;
@@ -5808,6 +5805,16 @@ class _SpriteBatch {
 /// Frame-scoped pool of [_SpriteBatch] buffers owned by `_EngineViewState`.
 /// Eliminates per-frame `Float32List`/`Int32List` reallocation and repeated
 /// doubling copies on sprite- and particle-heavy scenes.
+class _ZSpriteBatchGroup {
+  Map<ui.Image, _SpriteBatch>? batchesByImage;
+  Map<ui.Image, _SpriteBatch>? tintedByImage;
+  Map<ui.Image, _MirrorBatch>? mirroredByImage;
+  List<int>? fallbackIndices;
+  ui.Image? lastBatchImage;
+  bool? lastBatchTinted;
+  _SpriteBatch? lastBatch;
+}
+
 class _SpriteBatchPool {
   final List<_SpriteBatch> _pool = [];
   int _used = 0;
@@ -6147,9 +6154,9 @@ class _ShapeBatch {
     // Sub-7px circles are visually identical at 6 segments; sub-11px at 8.
     // Indexed fan: 7/9/13 verts vs 36 unindexed (-64% to -81%).
     final int segs;
-    if (r <= 3.5) {
+    if (r <= 4.5) {
       segs = 6;
-    } else if (r <= 5.5) {
+    } else if (r <= 6.5) {
       segs = 8;
     } else {
       segs = _circleSegments;
@@ -6311,9 +6318,9 @@ class _ShapeBatch {
   void addRing(double cx, double cy, double rOuter, double rInner, int color) {
     // Indexed ring: 12/16/24 verts vs 72 unindexed (-67% to -83%).
     final int segs;
-    if (rOuter <= 3.5) {
+    if (rOuter <= 4.5) {
       segs = 6;
-    } else if (rOuter <= 5.5) {
+    } else if (rOuter <= 6.5) {
       segs = 8;
     } else {
       segs = _circleSegments;

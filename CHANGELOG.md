@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+- Streamline `_collectSpriteItems` to a single pass (`_ZSpriteBatchGroup`),
+  tighten 6-segment circle/ring LOD (`r <= 4.5`), and reuse `_expiredScratch`
+  in `ParticleSystem._age` (verified on Samsung SM S731B, 141-case Profile AOT
+  suite — **`47 / 83` `144 FPS Lock`**):
+  - `mobile.ultra.sprites.75k`: `30 → 144 FPS Lock` (UI `11.96 → 5.89 ms`, `-50.8%`).
+  - `algo.render.frustum_cull.50k_98pct`: `60 → 144 FPS Lock` (UI `7.57 → 3.98 ms`, `-47.4%`).
+  - `mobile.ultra.sprites.150k_mixed_z`: UI `29.58 → 16.30 ms` (`-44.9%`).
+  - `unity2d.sprites_250k_static`: `0 → 30 FPS` (UI `34.86 → 20.64 ms`, `-40.8%`).
+  - `mobile.ultra.sprites.150k`: `30 → 60 FPS` (UI `23.54 → 13.98 ms`, `-40.6%`).
+  - `unity2d.sprites_250k_moving`: `0 → 30 FPS` (UI `36.60 → 23.43 ms`, `-36.0%`).
+  - `mobile.stress.lighting_64_halfres`: **`144 FPS Lock`** (UI `3.98 ms`, GPU `2.20 ms`, `0/60` jank).
+  - `algo.render.frame_pacing_soak.180f`: **`144 FPS Lock`** (UI `4.09 ms`, GPU `0.65 ms`, `0/240` jank).
+  - `mobile.ultra.shapes_150k_mixed`: GPU `108.26 → 88.41 ms` (`-18.3%`), UI `38.67 → 35.57 ms` (`-8.0%`).
+
 - Add binary snapshot/delta codecs, particle/GPU-light pooling, shape LOD, and
   extended 141-case SM S731B benchmarks (`42 / 83` `144 FPS Lock`, `9 / 83`
   `120 FPS Lock`):

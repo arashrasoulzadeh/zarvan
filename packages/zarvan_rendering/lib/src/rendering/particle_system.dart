@@ -26,6 +26,7 @@ class ParticleSystem implements System {
   final List<double> _windX = [];
   final List<double> _windY = [];
   final List<Position?> _forcePosList = [];
+  final List<EntityId> _expiredScratch = [];
 
   ParticleSystem({Random? random}) : random = random ?? Random(0);
 
@@ -257,7 +258,7 @@ class ParticleSystem implements System {
     if (particles.length == 0) return;
     final positions = world.componentsOf<Position>();
     final velocities = world.componentsOf<Velocity>();
-    List<EntityId>? expired;
+    final expired = _expiredScratch..clear();
     for (var i = 0; i < particles.length; i++) {
       final entity = particles.entityAt(i);
       final particle = particles.denseAt(i);
@@ -275,10 +276,11 @@ class ParticleSystem implements System {
           }
         }
       }
-      if (particle.isExpired) (expired ??= <EntityId>[]).add(entity);
+      if (particle.isExpired) expired.add(entity);
     }
-    if (expired == null) return;
-    for (final id in expired) {
+    if (expired.isEmpty) return;
+    for (var i = 0; i < expired.length; i++) {
+      final id = expired[i];
       final particle = particles.get(id);
       final sub = particle?.subEmitterOnDeath;
       final deathPos = sub == null ? null : positions.get(id);

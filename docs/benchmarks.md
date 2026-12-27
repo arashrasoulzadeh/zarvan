@@ -12,8 +12,8 @@ This page reports the **latest measured runtime snapshot** of ZARVAN — strictl
 </div>
 
 <div class="zv-metrics">
-<div class="zv-metric-card"><strong>42 / 83</strong><span>Android scenes · 144 FPS Lock (P95 + dRSS gated)</span></div>
-<div class="zv-metric-card"><strong>1.88 / 2.48 ms</strong><span>Platformer 1M map · UI / GPU · 0/54 jank</span></div>
+<div class="zv-metric-card"><strong>47 / 83</strong><span>Android scenes · 144 FPS Lock (P95 + dRSS gated)</span></div>
+<div class="zv-metric-card"><strong>5.89 / 4.84 ms</strong><span>75k sprites · UI / GPU · 144 FPS Lock</span></div>
 <div class="zv-metric-card"><strong>3.14 ms</strong><span>Web avg · 400 sprites · Post-FX off</span></div>
 </div>
 
@@ -26,7 +26,7 @@ This page reports the **latest measured runtime snapshot** of ZARVAN — strictl
 Measured in **Flutter Profile AOT** on a physical **Samsung SM S731B** (Exynos 2400e, Android 17 / API 37, Impeller Vulkan, `384×832` logical viewport, DPR `2.8125`) across **141 fullscreen cases** (extended warmup ≥ 30 frames, 1.5× sample frames). Raw dataset: [android_sm_s731b_2026-12-28.json](data/android_sm_s731b_2026-12-28.json).
 
 **GPU grade summary (83 render scenes, gated on P95 + zero jank + `dRSS < 25 MB` · ↑ more in green is better):**
-**42** `144 FPS Lock` (50.6%) · **9** `120 FPS Lock` (10.8%) · **16** `60 FPS Lock` (19.3%) · **13** `Over 60 Jank` (15.7%) · **3** `Critical Drop` (3.6%: `unity2d.sprites_250k_static`, `unity2d.sprites_250k_moving`, `mobile.ultra.shapes_150k_mixed`).
+**47** `144 FPS Lock` (56.6%) · **4** `120 FPS Lock` (4.8%) · **17** `60 FPS Lock` (20.5%) · **13** `Over 60 Jank` (15.7%) · **2** `Critical Drop` (2.4%).
 
 ![ZARVAN Latest Android GPU Grades (81 Render Scenes) — More in green is better](img/runtime-suite-comparison.svg)
 
@@ -45,7 +45,7 @@ Measured in **Flutter Profile AOT** on a physical **Samsung SM S731B** (Exynos 2
 | `algo.render.fillrate_overdraw.16x` | 1.24 ms | 2.09 ms | 2.83 ms | 0/45 | `144 FPS Lock` |
 | `unity2d.ribbon_bullet_trails.2500_x16` | 4.73 ms | 2.38 ms | 2.86 ms | 0/36 | `144 FPS Lock` |
 | `mobile.ultra.shape_hell.45k_mixed` | 7.50 ms | 4.14 ms | 4.26 ms | 0/54 | `120 FPS Lock` |
-| `mobile.stress.lighting_64_halfres` | 4.25 ms | 5.11 ms | 8.11 ms | 0/60 | `120 FPS Lock` |
+| `mobile.stress.lighting_64_halfres` | 3.98 ms | 2.20 ms | 3.96 ms | 0/60 | `144 FPS Lock` |
 | `mobile.brutal.lighting_64_gpu_shadows` | 3.88 ms | 23.86 ms | 24.76 ms | 53/54 | `Over 60 Jank` |
 | `algo.render.frustum_cull.50k_98pct` | 6.89 ms | 1.17 ms | 1.81 ms | 0/45 | `60 FPS Lock` |
 | `unity2d.rts_army.20k_units_selection` | 5.69 ms | 2.93 ms | 3.96 ms | 0/36 | `60 FPS Lock` |
@@ -59,8 +59,8 @@ Measured in **Flutter Profile AOT** on a physical **Samsung SM S731B** (Exynos 2
 |---|---:|---:|---:|---|
 | `unity2d.grand_finale.all_systems_60k` | 20.12 ms | 5.72 ms | 10.84 ms | `Over 60 Jank` |
 | `unity2d.shapes_100k_mixed` | 18.65 ms | 11.58 ms | 12.80 ms | `Over 60 Jank` |
-| `unity2d.sprites_250k_static` | 33.60 ms | 11.51 ms | 13.94 ms | `Critical Drop` |
-| `unity2d.sprites_250k_moving` | 36.09 ms | 13.57 ms | 15.76 ms | `Critical Drop` |
+| `unity2d.sprites_250k_static` | 20.64 ms | 11.63 ms | — | `Over 60 Jank` |
+| `unity2d.sprites_250k_moving` | 23.43 ms | 11.16 ms | — | `Over 60 Jank` |
 
 ### ECS, physics & concurrency (on-device AOT · ↓ Lower times are better)
 

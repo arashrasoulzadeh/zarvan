@@ -12,8 +12,8 @@ description: "آخرین نتایج اندازه‌گیری‌شدهٔ زروا�
 </div>
 
 <div class="zv-metrics">
-<div class="zv-metric-card"><strong>۴۲ / ۸۳</strong><span>صحنهٔ اندروید · قفل ۱۴۴ FPS (بر اساس P95 و dRSS)</span></div>
-<div class="zv-metric-card"><strong>1.88 / 2.48 ms</strong><span>پلتفرمر با نقشهٔ ۱ میلیونی · UI / GPU · ۰/۵۴ جَنک</span></div>
+<div class="zv-metric-card"><strong>۴۷ / ۸۳</strong><span>صحنهٔ اندروید · قفل ۱۴۴ FPS (بر اساس P95 و dRSS)</span></div>
+<div class="zv-metric-card"><strong>5.89 / 4.84 ms</strong><span>۷۵ هزار اسپرایت · UI / GPU · قفل ۱۴۴ FPS</span></div>
 <div class="zv-metric-card"><strong>3.14 ms</strong><span>میانگین وب · ۴۰۰ اسپرایت · بدون پس‌پردازش</span></div>
 </div>
 
@@ -26,7 +26,7 @@ description: "آخرین نتایج اندازه‌گیری‌شدهٔ زروا�
 اجرای **Flutter Profile AOT** روی گوشی فیزیکی **Samsung SM S731B** (تراشهٔ Exynos 2400e، اندروید ۱۷ / API 37، رندرر Impeller Vulkan، نمای منطقی `384×832` با DPR برابر `2.8125`) شامل **۱۴۱ سناریوی تمام‌صفحه** (گرم‌کردن ≥ ۳۰ فریم و نمونه‌برداری ۱٫۵ برابر). دادهٔ خام: [android_sm_s731b_2026-12-28.json](../data/android_sm_s731b_2026-12-28.json).
 
 **جمع‌بندی گرید GPU (۸۳ صحنهٔ رندر، با گیت سخت‌گیرانهٔ P95، جَنک صفر و `dRSS < 25 MB` · ↑ سهم بیشتر در رده‌های سبز بهتر است):**
-**۴۲** `144 FPS Lock` (۵۰٫۶٪) · **۹** `120 FPS Lock` (۱۰٫۸٪) · **۱۶** `60 FPS Lock` (۱۹٫۳٪) · **۱۳** `Over 60 Jank` (۱۵٫۷٪) · **۳** `Critical Drop` (۳٫۶٪: `unity2d.sprites_250k_static`، `unity2d.sprites_250k_moving`، `mobile.ultra.shapes_150k_mixed`).
+**۴۷** `144 FPS Lock` (۵۶٫۶٪) · **۴** `120 FPS Lock` (۴٫۸٪) · **۱۷** `60 FPS Lock` (۲۰٫۵٪) · **۱۳** `Over 60 Jank` (۱۵٫۷٪) · **۲** `Critical Drop` (۲٫۴٪).
 
 ![نمرات GPU آخرین اجرای اندروید زروان (۸۱ صحنه) — سهم بیشتر در سبز بهتر است](../img/runtime-suite-comparison.svg)
 
@@ -45,7 +45,7 @@ description: "آخرین نتایج اندازه‌گیری‌شدهٔ زروا�
 | `algo.render.fillrate_overdraw.16x` | 1.24 ms | 2.09 ms | 2.83 ms | 0/45 | `144 FPS Lock` |
 | `unity2d.ribbon_bullet_trails.2500_x16` | 4.73 ms | 2.38 ms | 2.86 ms | 0/36 | `144 FPS Lock` |
 | `mobile.ultra.shape_hell.45k_mixed` | 7.50 ms | 4.14 ms | 4.26 ms | 0/54 | `120 FPS Lock` |
-| `mobile.stress.lighting_64_halfres` | 4.25 ms | 5.11 ms | 8.11 ms | 0/60 | `120 FPS Lock` |
+| `mobile.stress.lighting_64_halfres` | 3.98 ms | 2.20 ms | 3.96 ms | 0/60 | `144 FPS Lock` |
 | `mobile.brutal.lighting_64_gpu_shadows` | 3.88 ms | 23.86 ms | 24.76 ms | 53/54 | `Over 60 Jank` |
 | `algo.render.frustum_cull.50k_98pct` | 6.89 ms | 1.17 ms | 1.81 ms | 0/45 | `60 FPS Lock` |
 | `unity2d.rts_army.20k_units_selection` | 5.69 ms | 2.93 ms | 3.96 ms | 0/36 | `60 FPS Lock` |
@@ -59,8 +59,8 @@ description: "آخرین نتایج اندازه‌گیری‌شدهٔ زروا�
 |---|---:|---:|---:|---|
 | `unity2d.grand_finale.all_systems_60k` | 20.12 ms | 5.72 ms | 10.84 ms | `Over 60 Jank` |
 | `unity2d.shapes_100k_mixed` | 18.65 ms | 11.58 ms | 12.80 ms | `Over 60 Jank` |
-| `unity2d.sprites_250k_static` | 33.60 ms | 11.51 ms | 13.94 ms | `Critical Drop` |
-| `unity2d.sprites_250k_moving` | 36.09 ms | 13.57 ms | 15.76 ms | `Critical Drop` |
+| `unity2d.sprites_250k_static` | 20.64 ms | 11.63 ms | — | `Over 60 Jank` |
+| `unity2d.sprites_250k_moving` | 23.43 ms | 11.16 ms | — | `Over 60 Jank` |
 
 ### ECS، فیزیک و هم‌زمانی (AOT روی گوشی · ↓ زمان کمتر بهتر است)
 

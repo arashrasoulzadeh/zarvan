@@ -77,12 +77,11 @@ Latest **141-case fullscreen benchmark** measured on a physical **Samsung SM S73
 
 ### Latest GPU & UI Highlights (83 Render Scenes · P95 + dRSS Gated · ↑ Higher FPS tiers are better)
 
-**42** `144 FPS Lock` (50.6%) · **9** `120 FPS Lock` (10.8%) · **16** `60 FPS Lock` (19.3%) · **13** `Over 60 Jank` (15.7%) · **3** `Critical Drop` (3.6%: `unity2d.sprites_250k_static`, `unity2d.sprites_250k_moving`, `mobile.ultra.shapes_150k_mixed`).
+**47** `144 FPS Lock` (56.6%) · **4** `120 FPS Lock` (4.8%) · **17** `60 FPS Lock` (20.5%) · **13** `Over 60 Jank` (15.7%) · **2** `Critical Drop` (2.4%).
 
-- **144 FPS Lock (≤ 6.9 ms, 0 jank):** `sprites.batched (n=10k)` **1.63 / 0.74 ms** (UI/GPU) · `sprite_animation.10k` **4.00 / 1.32 ms** · `parallax.5_layers` **0.97 / 1.94 ms** · `nineslice_storm.1k_panels` **3.45 / 2.12 ms** · `lighting_night_city.128_lights` **3.20 / 1.14 ms** · `rts_army.20k_units_selection` **5.78 / 3.39 ms** · `ribbon_bullet_trails.2500_x16` **4.87 / 2.22 ms**.
-- **120 FPS Lock (≤ 8.3 ms, 0 jank):** `lighting_64_halfres (0.5x)` **4.25 / 5.11 ms** (**0/60 jank**) · `shape_hell.45k_mixed` **7.50 / 4.14 ms** · `tilemap_cache_zoom.512x512` **2.49 / 1.02 ms** · `frame_pacing_soak.180f` (**0/240 jank**) **4.76 / 1.09 ms**.
-- **60 FPS Lock (≤ 16.7 ms, 0 jank):** `platformer.huge_level_1024` **1.88 / 2.48 ms** (**0/54 jank**) · `frustum_cull.50k_98pct` **7.57 / 1.31 ms**.
-- **Extreme Ceilings:** `sprites_250k_static` UI **34.86 ms** / GPU **9.28 ms** (**0/36 jank GPU**) · `sprites_250k_moving` UI **36.60 ms** / GPU **7.08 ms** (**0/36 jank GPU**) · `grand_finale.all_systems_60k` UI **20.25 ms** / GPU **4.77 ms** · `shapes_100k_mixed` UI **18.98 ms** / GPU **11.83 ms** · `shapes_150k_mixed` UI **38.67 ms** / GPU **108.26 ms**.
+- **144 FPS Lock (≤ 6.9 ms, 0 jank):** `sprites.75k` **5.89 / 4.84 ms** (UI/GPU) · `frustum_cull.50k_98pct` **3.98 / 1.18 ms** · `sprites.batched (n=10k)` **1.70 / 0.91 ms** · `lighting_64_halfres (0.5x)` **3.98 / 2.20 ms** (**0/60 jank**) · `frame_pacing_soak.180f` **4.09 / 0.65 ms** (**0/240 jank**).
+- **60 FPS Lock (≤ 16.7 ms, 0 jank):** `sprites.150k` **13.98 / 8.26 ms** · `particles_galaxy.5k_emitters` **10.87 / 5.44 ms** · `shape_hell.45k_mixed` **7.55 / 5.37 ms**.
+- **Extreme Ceilings:** `sprites_250k_static` UI **20.64 ms** / GPU **11.63 ms** · `sprites_250k_moving` UI **23.43 ms** / GPU **11.16 ms** · `shapes_100k_mixed` UI **18.55 ms** / GPU **12.16 ms** · `shapes_150k_mixed` UI **35.57 ms** / GPU **88.41 ms**.
 
 ![ZARVAN Latest Android GPU Grades (83 Render Scenes) — More in green is better](docs/img/runtime-suite-comparison.svg)
 

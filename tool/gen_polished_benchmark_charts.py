@@ -69,11 +69,11 @@ def build_gpu_grades_svg() -> None:
     width, height = 820, 390
     total = 83
     tiers = [
-        ("144 FPS Lock", "P95 ≤ 6.9 ms · 0 jank", 42, "#22c55e", "#15803d"),
-        ("120 FPS Lock", "P95 ≤ 8.3 ms · 0 jank", 9, "#38bdf8", "#0284c7"),
-        ("60 FPS Lock", "P95 ≤ 16.7 ms · 0 jank", 16, "#eab308", "#a16207"),
+        ("144 FPS Lock", "P95 ≤ 6.9 ms · 0 jank", 47, "#22c55e", "#15803d"),
+        ("120 FPS Lock", "P95 ≤ 8.3 ms · 0 jank", 4, "#38bdf8", "#0284c7"),
+        ("60 FPS Lock", "P95 ≤ 16.7 ms · 0 jank", 17, "#eab308", "#a16207"),
         ("Over 60 Jank", "P95 > 16.7 ms or jank", 13, "#f97316", "#c2410c"),
-        ("Critical Drop", "Severe frame drop", 3, "#ef4444", "#b91c1c"),
+        ("Critical Drop", "Severe frame drop", 2, "#ef4444", "#b91c1c"),
     ]
     lines = svg_open(
         width,

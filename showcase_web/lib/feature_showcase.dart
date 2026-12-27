@@ -8,6 +8,7 @@ import 'package:zarvan_flutter/zarvan_flutter.dart' as ztext
     show Text, TextAlignment;
 import 'package:zarvan_physics/zarvan_physics.dart';
 
+import 'showcase_audio.dart';
 import 'showcase_catalog.dart';
 import 'showcase_debugger.dart';
 
@@ -309,7 +310,7 @@ class _FeatureShowcaseAppState extends State<FeatureShowcaseApp> {
     final barW = (_varScore.clamp(0, 300) / 300.0) * 500.0;
     _spawnRect(400, 250, 520, 44, 0xFF1F2A3A);
     _spawnRect(150 + barW / 2, 250, barW, 32, 0xFF66BB6A);
-    _spawnLabel(400, 200, 'game.score = $_varScore', 22, 0xFFFFFFFF, center: true);
+    _spawnLabel(400, 200, 'game.score = $_varScore', 22, 0xFFFFFFFF, center: true, screenSpace: false);
     _header('VARIABLES & RULES', 'VariableStore (game / scene / entity scopes) with typed writes');
   }
 
@@ -319,7 +320,7 @@ class _FeatureShowcaseAppState extends State<FeatureShowcaseApp> {
     _world.setComponent(root, Name('RootNode'));
     _world.setComponent(root, EntityTags(['root', 'hierarchy']));
     _world.setComponent(root, Shape(kind: ShapeKind.roundedRect, width: 120, height: 48, cornerRadius: 8, colorArgb: 0xFF5C6BC0));
-    _spawnLabel(400, 152, 'RootNode', 12, 0xFFFFFFFF, center: true);
+    _spawnLabel(400, 152, 'RootNode', 12, 0xFFFFFFFF, center: true, screenSpace: false);
 
     for (var i = 0; i < 3; i++) {
       final child = _world.spawn();
@@ -329,7 +330,7 @@ class _FeatureShowcaseAppState extends State<FeatureShowcaseApp> {
       _world.setComponent(child, Name('Child_$i'));
       _world.setComponent(child, EntityTags(['child', 'group_${i % 2}']));
       _world.setComponent(child, Shape(kind: ShapeKind.roundedRect, width: 110, height: 44, cornerRadius: 8, colorArgb: 0xFF26A69A));
-      _spawnLabel(cx, 292, 'Child_$i', 12, 0xFFFFFFFF, center: true);
+      _spawnLabel(cx, 292, 'Child_$i', 12, 0xFFFFFFFF, center: true, screenSpace: false);
     }
     _header('HIERARCHY, TAGS & EVENTS', 'Parent/child relationships, Name, EntityTags, EventBus=$_eventCount');
   }
@@ -777,8 +778,8 @@ class _FeatureShowcaseAppState extends State<FeatureShowcaseApp> {
 
   void _buildInputBufferScene() {
     _spawnRect(400, 240, 560, 140, 0xFF1F2A3A);
-    _spawnLabel(400, 210, 'InputBuffer: ${_inputBuffer.remainingSeconds('jump').toStringAsFixed(2)}s', 22, 0xFFFFFFFF, center: true);
-    _spawnLabel(400, 252, 'Window: ${_bufferWindow.toStringAsFixed(2)}s · Last consume: $_lastConsumed', 13, 0xFF81C784, center: true);
+    _spawnLabel(400, 210, 'InputBuffer: ${_inputBuffer.remainingSeconds('jump').toStringAsFixed(2)}s', 22, 0xFFFFFFFF, center: true, screenSpace: false);
+    _spawnLabel(400, 252, 'Window: ${_bufferWindow.toStringAsFixed(2)}s · Last consume: $_lastConsumed', 13, 0xFF81C784, center: true, screenSpace: false);
     _header('INPUT & INPUTBUFFER', 'Action buffering, InputContexts & GamepadController mapping');
   }
 
@@ -792,15 +793,15 @@ class _FeatureShowcaseAppState extends State<FeatureShowcaseApp> {
       config: const SpatialAudioConfig(maxDistance: 400, enableDoppler: true),
     );
     _spawnRect(400, 250, 560, 120, 0xFF1F2A3A);
-    _spawnLabel(400, 222, 'vol=${params.volume.toStringAsFixed(2)}  pan=${params.balance.toStringAsFixed(2)}  pitch=${params.dopplerShift.toStringAsFixed(2)}', 16, 0xFFFFFFFF, center: true);
-    _spawnLabel(400, 260, 'AudioBus: effects / ui / voice · ReverbZoneManager data math', 12, 0xFFC8A66A, center: true);
-    _header('AUDIO & REVERB ZONES', 'Spatial attenuation, stereo balance & Doppler playbackRate');
+    _spawnLabel(400, 222, 'vol=${params.volume.toStringAsFixed(2)}  pan=${params.balance.toStringAsFixed(2)}  pitch=${params.dopplerShift.toStringAsFixed(2)}', 16, 0xFFFFFFFF, center: true, screenSpace: false);
+    _spawnLabel(400, 260, 'Click "Play Test Tone" in Controls (WebAudio + spatial params)', 12, 0xFFC8A66A, center: true, screenSpace: false);
+    _header('AUDIO & REVERB ZONES', 'Spatial attenuation, stereo balance, Doppler pitch & live tone');
   }
 
   void _buildAiBtFsmScene() {
     _spawnRect(400, 245, 620, 140, 0xFF1F2A3A);
-    _spawnLabel(400, 220, 'BT Order: $_lastBtOrder', 15, 0xFFFFFFFF, center: true);
-    _spawnLabel(400, 258, 'Seed=$_seed · Deterministic BTRandomSelector', 12, 0xFF4FC3F7, center: true);
+    _spawnLabel(400, 220, 'BT Order: $_lastBtOrder', 15, 0xFFFFFFFF, center: true, screenSpace: false);
+    _spawnLabel(400, 258, 'Seed=$_seed · Deterministic BTRandomSelector', 12, 0xFF4FC3F7, center: true, screenSpace: false);
     _header('BEHAVIOR TREES & FSM', 'Deterministic BT shuffle, StateMachine & Steering primitives');
   }
 
@@ -835,26 +836,26 @@ class _FeatureShowcaseAppState extends State<FeatureShowcaseApp> {
         ? 'سلام! به نمایشگاه زروان خوش آمدید.'
         : 'Hello! Welcome to the ZARVAN Showcase.';
     _spawnRect(400, 240, 620, 140, 0xFF1F2A3A);
-    _spawnLabel(400, 210, 'Node: $_dialogueNode  ·  Locale: ${_rtlPreview ? "fa (RTL)" : "en (LTR)"}', 13, 0xFFC8A66A, center: true);
-    _spawnLabel(400, 248, text, 17, 0xFFFFFFFF, center: true);
+    _spawnLabel(400, 210, 'Node: $_dialogueNode  ·  Locale: ${_rtlPreview ? "fa (RTL)" : "en (LTR)"}', 13, 0xFFC8A66A, center: true, screenSpace: false);
+    _spawnLabel(400, 248, text, 17, 0xFFFFFFFF, center: true, screenSpace: false);
     _header('DIALOGUE, I18N & RTL', 'JSON dialogue graph + 33+ locale configs including RTL');
   }
 
   void _buildDatabaseSaveScene() {
     _spawnRect(400, 245, 640, 160, 0xFF1F2A3A);
-    _spawnLabel(400, 210, 'JSON Document Database · Records: $_dbRecords', 16, 0xFFFFFFFF, center: true);
-    _spawnLabel(400, 248, 'Entities: ${_world.entities.count} · Use JSON tab to inspect snapshot', 12, 0xFF90CAF9, center: true);
+    _spawnLabel(400, 210, 'JSON Document Database · Records: $_dbRecords', 16, 0xFFFFFFFF, center: true, screenSpace: false);
+    _spawnLabel(400, 248, 'Entities: ${_world.entities.count} · Use JSON tab to inspect snapshot', 12, 0xFF90CAF9, center: true, screenSpace: false);
     _header('PERSISTENCE, DB & OPS', 'Pure-Dart Database, atomic saves, SHA-256 checksum & 23 ops groups');
   }
 
   void _buildNetworkingScene() {
     _spawnRect(160, 250, 110, 56, 0xFF5C6BC0);
-    _spawnLabel(160, 242, 'CLIENT A', 11, 0xFFFFFFFF, center: true);
+    _spawnLabel(160, 242, 'CLIENT A', 11, 0xFFFFFFFF, center: true, screenSpace: false);
     _spawnRect(400, 250, 120, 64, 0xFF26A69A);
-    _spawnLabel(400, 242, 'HOST', 12, 0xFFFFFFFF, center: true);
+    _spawnLabel(400, 242, 'HOST', 12, 0xFFFFFFFF, center: true, screenSpace: false);
     _spawnRect(640, 250, 110, 56, 0xFF5C6BC0);
-    _spawnLabel(640, 242, 'CLIENT B', 11, 0xFFFFFFFF, center: true);
-    _spawnLabel(400, 320, 'RTT: ${_netLatencyMs * 2}ms · Drop: $_netDropPct% · Rollback ticks=32', 12, 0xFFFFD54F, center: true);
+    _spawnLabel(640, 242, 'CLIENT B', 11, 0xFFFFFFFF, center: true, screenSpace: false);
+    _spawnLabel(400, 320, 'RTT: ${_netLatencyMs * 2}ms · Drop: $_netDropPct% · Rollback ticks=32', 12, 0xFFFFD54F, center: true, screenSpace: false);
     _header('NETWORKING & ROLLBACK', 'LoopbackLink, UDP, WebSocket, InterestFilter, PositionHistory');
   }
 
@@ -870,8 +871,8 @@ class _FeatureShowcaseAppState extends State<FeatureShowcaseApp> {
     ];
     final g = genres[_genreIndex % genres.length];
     _spawnRect(400, 245, 640, 150, 0xFF1F2A3A);
-    _spawnLabel(400, 214, g.$1, 22, 0xFFFFD54F, center: true);
-    _spawnLabel(400, 258, g.$2, 12, 0xFFFFFFFF, center: true);
+    _spawnLabel(400, 214, g.$1, 22, 0xFFFFD54F, center: true, screenSpace: false);
+    _spawnLabel(400, 258, g.$2, 12, 0xFFFFFFFF, center: true, screenSpace: false);
     _header('GAMEPLAY GENRES (zarvan_gameplay)', '${_genreIndex + 1}/${genres.length} built-in feature modules');
   }
 
@@ -884,8 +885,8 @@ class _FeatureShowcaseAppState extends State<FeatureShowcaseApp> {
     ];
     final p = pkgs[_studioPkgIdx % pkgs.length];
     _spawnRect(400, 245, 660, 155, 0xFF1F2A3A);
-    _spawnLabel(400, 212, p.$1, 20, 0xFFFFD54F, center: true);
-    _spawnLabel(400, 256, p.$2, 12, 0xFFFFFFFF, center: true);
+    _spawnLabel(400, 212, p.$1, 20, 0xFFFFD54F, center: true, screenSpace: false);
+    _spawnLabel(400, 256, p.$2, 12, 0xFFFFFFFF, center: true, screenSpace: false);
     _header('STUDIO & TOOLING', '${_studioPkgIdx + 1}/${pkgs.length} authoring & tooling packages');
   }
 
@@ -1328,6 +1329,27 @@ class _FeatureShowcaseAppState extends State<FeatureShowcaseApp> {
           Slider(value: _audioDistance, min: 0, max: 400, onChanged: (v) => setState(() { _audioDistance = v; _rebuildScene(); })),
           Text('Doppler velocity: ${_audioDopplerVel.toInt()}', style: const TextStyle(fontSize: 11, color: Colors.white70)),
           Slider(value: _audioDopplerVel, min: -150, max: 150, onChanged: (v) => setState(() { _audioDopplerVel = v; _rebuildScene(); })),
+          const SizedBox(height: 6),
+          ElevatedButton.icon(
+            onPressed: () {
+              final params = calculateSpatialAudioParams(
+                sourceX: _audioDistance,
+                sourceY: 0,
+                listenerX: 0,
+                listenerY: 0,
+                sourceVelocityX: _audioDopplerVel,
+                config: const SpatialAudioConfig(maxDistance: 400, enableDoppler: true),
+              );
+              final status = playShowcaseTestTone(
+                volume: params.volume,
+                pan: params.balance,
+                pitch: params.dopplerShift,
+              );
+              setState(() => _log(status));
+            },
+            icon: const Icon(Icons.play_arrow, size: 14),
+            label: const Text('Play Test Tone', style: TextStyle(fontSize: 11)),
+          ),
         ];
       case ShowcaseSceneId.aiBtFsm:
         return [

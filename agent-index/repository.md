@@ -2,7 +2,7 @@
 
 # Repository, tooling, CI and supporting assets
 
-[Inventory home](README.md) · 156 paths · Exact paths relative to repository root.
+[Inventory home](README.md) · 157 paths · Exact paths relative to repository root.
 
 Use the public entrypoints, implementation, docs and corresponding tests together. Presence here is not a claim that a file is public API or that its tests pass.
 
@@ -121,7 +121,7 @@ Use the public entrypoints, implementation, docs and corresponding tests togethe
 - `.github/workflows/zarvan_studio.yml`
 - `.github/workflows/zarvan_tools.yml`
 
-## Website, blog and showcase (44)
+## Website, blog and showcase (45)
 
 ### `blog`
 
@@ -181,6 +181,7 @@ Use the public entrypoints, implementation, docs and corresponding tests togethe
 
 - `showcase_web/lib/feature_showcase.dart`
 - `showcase_web/lib/main.dart`
+- `showcase_web/lib/showcase_audio.dart`
 - `showcase_web/lib/showcase_catalog.dart`
 - `showcase_web/lib/showcase_debugger.dart`
 

@@ -589,28 +589,30 @@ class ShowcaseEventLogDock extends StatelessWidget {
           ),
           const Divider(height: 1, color: Color(0xFF263248)),
           Expanded(
-            child: visible.isEmpty
-                ? const Center(
-                    child: Text(
-                      'No matching events',
-                      style: TextStyle(fontSize: 10, color: Colors.white38),
-                    ),
-                  )
-                : ListView.builder(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                    itemCount: visible.length,
-                    itemBuilder: (_, i) => Padding(
-                      padding: const EdgeInsets.only(bottom: 2),
-                      child: SelectableText(
-                        visible[i],
-                        style: const TextStyle(
-                          fontSize: 10,
-                          fontFamily: 'monospace',
-                          color: Color(0xFFB0BEC5),
+            child: ClipRect(
+              child: visible.isEmpty
+                  ? const Center(
+                      child: Text(
+                        'No matching events',
+                        style: TextStyle(fontSize: 10, color: Colors.white38),
+                      ),
+                    )
+                  : ListView.builder(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      itemCount: visible.length,
+                      itemBuilder: (_, i) => Padding(
+                        padding: const EdgeInsets.only(bottom: 2),
+                        child: SelectableText(
+                          visible[i],
+                          style: const TextStyle(
+                            fontSize: 10,
+                            fontFamily: 'monospace',
+                            color: Color(0xFFB0BEC5),
+                          ),
                         ),
                       ),
                     ),
-                  ),
+            ),
           ),
         ],
       ),

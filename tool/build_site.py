@@ -531,7 +531,7 @@ def _render_page_html(
         "foot_copy": "© مشارکت‌کنندگان ZARVAN · مجوز MIT · Dart خالص + Flutter" if is_fa else "© ZARVAN contributors · MIT License · Pure Dart + Flutter",
         "foot_home": "صفحه اصلی" if is_fa else "Home",
         "foot_agents": "مرکز عامل‌ها" if is_fa else "Agent hub",
-        "foot_pkgs": "۱۹ بسته" if is_fa else "19 Packages",
+        "foot_pkgs": "۹ بسته" if is_fa else "9 Packages",
         "foot_showcase": "نمایشگاه زنده" if is_fa else "Showcase",
     }
 

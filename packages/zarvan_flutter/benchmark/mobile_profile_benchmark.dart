@@ -69,6 +69,7 @@ class _MobileBenchmarkAppState extends State<_MobileBenchmarkApp> {
     double ambientBrightness = 1.0,
     bool singlePassLighting = false,
     bool showFpsOverlay = false,
+    ShaderPostFx? postFx,
     int warmupFrames = 20,
     int measuredFrames = 90,
     void Function(int frame)? onFrame,
@@ -97,7 +98,7 @@ class _MobileBenchmarkAppState extends State<_MobileBenchmarkApp> {
     final initWatch = Stopwatch()..start();
     setState(() {
       _status = 'Rendering: $name';
-      _activeScene = EngineView(
+      final view = EngineView(
         key: ValueKey(id),
         world: world,
         atlasRegistry: registry,
@@ -118,6 +119,9 @@ class _MobileBenchmarkAppState extends State<_MobileBenchmarkApp> {
           }
         },
       );
+      _activeScene = postFx == null
+          ? view
+          : ShaderPostProcessed(fx: postFx, child: view);
     });
     initWatch.stop();
 
@@ -757,6 +761,39 @@ class _MobileBenchmarkAppState extends State<_MobileBenchmarkApp> {
           world: w,
           registry: registry,
           showFpsOverlay: true,
+        ),
+      );
+    }
+
+    // Post-FX scenes (400 moving sprites under ShaderPostProcessed)
+    await ShaderPostProcessed.warmUp();
+    for (final cfg in const [
+      (id: 'bloom', label: 'Post-FX Bloom', fx: ShaderPostFx.bloomOnly(intensity: 0.5)),
+      (id: 'crt', label: 'Post-FX CRT', fx: ShaderPostFx.crt()),
+    ]) {
+      final w = World(width: 800, height: 1200, seed: seed);
+      registerCoreComponents(w);
+      registerFlutterComponents(w);
+      for (var i = 0; i < 400; i++) {
+        final e = w.spawn();
+        w.setComponent(
+          e,
+          Position(
+            -180.0 + (i % 20) * 18.0,
+            -320.0 + (i ~/ 20) * 32.0,
+          ),
+        );
+        w.setComponent(e, Velocity((i % 2 == 0 ? 1 : -1) * 40.0, 20.0));
+        w.setComponent(e, Sprite('bench', 'a', scaleX: 1.5, scaleY: 1.5));
+      }
+      results.add(
+        await _runRenderScene(
+          id: 'mobile.render.postfx.${cfg.id}',
+          name: '${cfg.label} (400 sprites)',
+          entityCount: 400,
+          world: w,
+          registry: registry,
+          postFx: cfg.fx,
         ),
       );
     }

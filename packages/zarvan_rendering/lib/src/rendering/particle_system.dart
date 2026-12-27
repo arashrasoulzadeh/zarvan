@@ -151,20 +151,34 @@ class ParticleSystem implements System {
     final positions = world.componentsOf<Position>();
     final velocities = world.componentsOf<Velocity>();
 
+    final forceCount = forces.length;
+    final windX = List<double>.filled(forceCount, 0.0);
+    final windY = List<double>.filled(forceCount, 0.0);
+    final forcePosList = List<Position?>.filled(forceCount, null);
+    for (var j = 0; j < forceCount; j++) {
+      final force = forces.denseAt(j);
+      forcePosList[j] = positions.get(forces.entityAt(j));
+      if (force.isWind && forcePosList[j] != null) {
+        final accel = force.strength * dt;
+        windX[j] = cos(force.windDirection) * accel;
+        windY[j] = sin(force.windDirection) * accel;
+      }
+    }
+
     for (var i = 0; i < particles.length; i++) {
       final entity = particles.entityAt(i);
       final pos = positions.get(entity);
       final vel = velocities.get(entity);
       if (pos == null || vel == null) continue;
 
-      for (var j = 0; j < forces.length; j++) {
-        final force = forces.denseAt(j);
-        final forcePos = positions.get(forces.entityAt(j));
+      for (var j = 0; j < forceCount; j++) {
+        final forcePos = forcePosList[j];
         if (forcePos == null) continue;
+        final force = forces.denseAt(j);
 
         if (force.isWind) {
-          vel.x += cos(force.windDirection) * force.strength * dt;
-          vel.y += sin(force.windDirection) * force.strength * dt;
+          vel.x += windX[j];
+          vel.y += windY[j];
         } else {
           final dx = forcePos.x - pos.x;
           final dy = forcePos.y - pos.y;

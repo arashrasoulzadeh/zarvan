@@ -84,12 +84,12 @@ Raw data: [138-case JSON](docs/data/zarvan_runtime_2026-12-19.json), [CSV](docs/
 
 ### On-device Android profile (27 Dec 2026 · Samsung SM S731B · Impeller Vulkan)
 
-A fresh Flutter Profile AOT capture on a physical **Samsung SM S731B** (Exynos 2400e, Android 17 / API 37, Impeller Vulkan) measured **23 cases** (13 CPU + 10 real `FrameTiming` GPU raster scenes). Compared against the checked-in P0 baseline on the same device:
+A fresh Flutter Profile AOT capture on a physical **Samsung SM S731B** (Exynos 2400e, Android 17 / API 37, Impeller Vulkan) measured **25 cases** (13 CPU + 12 real `FrameTiming` GPU raster scenes, including Post-FX Bloom and CRT). Compared against the checked-in P0 baseline on the same device:
 
-- **CPU (13 shared cases):** **201.002 ms → 27.412 ms** (**86.4% lower · 7.33× faster**)
-- **GPU raster (10 shared scenes):** **21.080 ms → 20.535 ms** (**2.6% lower**), **0/90 jank frames (>16.67 ms)** across all 10 scenes, and **10/10 scenes pass 144 FPS at P95** (including `shadows_48rays` at P95 **5.843 ms**).
+- **CPU (13 shared cases):** **201.002 ms → 27.517 ms** (**86.3% lower · 7.30× faster**)
+- **GPU raster (10 shared scenes):** **21.080 ms → 18.288 ms** (**13.2% lower · 1.15× faster**), **0/90 jank frames (>16.67 ms)** across all 12 scenes, and **12/12 scenes pass 144 FPS at P95** (including `shadows_48rays` at P95 **6.858 ms**, `postfx.bloom` at **0.773 / 1.053 ms**, and `postfx.crt` at **0.838 / 1.093 ms**).
 
-Highlights (P0 → 27 Dec 2026): `Collision mixed-radius (n=2000)` **44.456 → 1.427 ms (31.15×)**, `PathfindingJob inline (128×128)` **29.020 → 1.354 ms (21.43×)**, `Entity spawn+destroy (core, n=10k)` **30.239 → 2.794 ms (10.82×)**, `WorldSnapshot.restoreInto (n=5k)` **27.459 → 3.055 ms (8.99×)**, `PathfindingJob par4 (batch=32)` **7.888 → 1.980 ms (3.98×)**, and `WorldSnapshot.capture (n=5k)` **18.629 → 9.115 ms (2.04×)**.
+Highlights (P0 → 27 Dec 2026): `WorldSnapshot.capture (n=5k)` **18.629 → 8.208 ms (P95 14.284 ms · 2.27×)**, `sprites batched (n=1000)` GPU **1.242 → 0.626 ms (1.98×)**, `sprites batched (n=10000)` GPU **1.268 → 0.899 ms (1.41×)**, `Collision mixed-radius (n=2000)` **44.456 → 1.427 ms**, and `PathfindingJob inline (128×128)` **29.020 → 1.354 ms**.
 
 Raw data: [Android SM S731B 2026-12-27 JSON](docs/data/android_sm_s731b_2026-12-27.json) · [P0 Android baseline JSON](docs/data/p0_baseline_android_sm_s731b.json).
 

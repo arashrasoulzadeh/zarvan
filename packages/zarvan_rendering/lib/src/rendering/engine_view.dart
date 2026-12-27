@@ -422,6 +422,8 @@ class _EngineViewState extends State<EngineView>
   final Map<String, ui.Image> _combinedTextureCache = {};
   final _SpriteBatchPool _spriteBatchPool = _SpriteBatchPool();
   final _MirrorBatchPool _mirrorBatchPool = _MirrorBatchPool();
+  final Map<int, List<int>> _spriteIndicesByZ = {};
+  final Map<int, List<Position>> _spritePositionsByZ = {};
 
   /// Viewport manager for aspect-ratio and safe-area handling.
   ViewportManager? _viewportManager;
@@ -818,6 +820,8 @@ class _EngineViewState extends State<EngineView>
       combinedTextureCache: _combinedTextureCache,
       spriteBatchPool: _spriteBatchPool,
       mirrorBatchPool: _mirrorBatchPool,
+      spriteIndicesByZ: _spriteIndicesByZ,
+      spritePositionsByZ: _spritePositionsByZ,
       effectShaders: _effectShaders,
       textPainters: _textPainters,
       textDirection: widget.textDirection,
@@ -1232,6 +1236,8 @@ class _EnginePainter extends CustomPainter {
   final Map<String, ui.Image> combinedTextureCache;
   final _SpriteBatchPool? spriteBatchPool;
   final _MirrorBatchPool? mirrorBatchPool;
+  final Map<int, List<int>>? spriteIndicesByZ;
+  final Map<int, List<Position>>? spritePositionsByZ;
   final _EffectShaderCache effectShaders;
   final TextPainterCache textPainters;
   final _RenderFrameState? frameState;
@@ -1275,6 +1281,8 @@ class _EnginePainter extends CustomPainter {
     required this.combinedTextureCache,
     this.spriteBatchPool,
     this.mirrorBatchPool,
+    this.spriteIndicesByZ,
+    this.spritePositionsByZ,
     required this.effectShaders,
     required this.textPainters,
     Listenable? repaint,
@@ -2396,8 +2404,18 @@ class _EnginePainter extends CustomPainter {
     }
 
     final path = Path();
-    final centerScreen = camera.worldToScreen(worldPos.x, worldPos.y, size);
-    path.moveTo(centerScreen.dx, centerScreen.dy);
+    final camX = camera.x;
+    final camY = camera.y;
+    final camZoom = camera.zoom;
+    final halfW = size.width / 2;
+    final halfH = size.height / 2;
+    final shakeOffset = camera.shakeOffset;
+    final camOffsetX = shakeOffset.dx * camZoom + halfW;
+    final camOffsetY = shakeOffset.dy * camZoom + halfH;
+    path.moveTo(
+      (worldPos.x - camX) * camZoom + camOffsetX,
+      (worldPos.y - camY) * camZoom + camOffsetY,
+    );
 
     for (var i = 0; i <= rayCount; i++) {
       final angle = startAngle + sweep * i / rayCount;
@@ -2412,8 +2430,10 @@ class _EnginePainter extends CustomPainter {
       }
       final worldPointX = worldPos.x + cos(angle) * dist;
       final worldPointY = worldPos.y + sin(angle) * dist;
-      final screenPoint = camera.worldToScreen(worldPointX, worldPointY, size);
-      path.lineTo(screenPoint.dx, screenPoint.dy);
+      path.lineTo(
+        (worldPointX - camX) * camZoom + camOffsetX,
+        (worldPointY - camY) * camZoom + camOffsetY,
+      );
     }
     path.close();
     return path;
@@ -2795,16 +2815,27 @@ class _EnginePainter extends CustomPainter {
     final collectDiagnostics = frameStats?.collectSpriteDiagnostics == true;
     final stats = frameStats;
 
-    final indicesByZ = <int, List<int>>{};
+    final indicesByZ = spriteIndicesByZ ?? <int, List<int>>{};
+    final positionsByZ = spritePositionsByZ ?? <int, List<Position>>{};
+    if (spriteIndicesByZ != null) {
+      for (final list in indicesByZ.values) {
+        list.clear();
+      }
+      for (final list in positionsByZ.values) {
+        list.clear();
+      }
+    }
     for (var i = 0; i < sprites.length; i++) {
       final entity = sprites.entityAt(i);
       final sprite = sprites.denseAt(i);
-      final pos = positions.get(entity);
       // Skip normal-mapped sprites (handled separately)
       if (sprite.normalAtlasId != null) continue;
+      final pos = positions.get(entity);
       if (pos == null || !atlasRegistry.has(sprite.atlasId)) continue;
       if (collectDiagnostics) stats!.spriteCandidates++;
-      (indicesByZ[sprite.zIndex] ??= []).add(i);
+      final z = sprite.zIndex;
+      (indicesByZ[z] ??= []).add(i);
+      (positionsByZ[z] ??= []).add(pos);
     }
 
     final cameraX = camera.x;
@@ -2814,7 +2845,10 @@ class _EnginePainter extends CustomPainter {
     final shakeFreeFromZ = camera.shakeFreeFromZ;
 
     for (final zEntry in indicesByZ.entries) {
+      final zIndices = zEntry.value;
+      if (zIndices.isEmpty) continue;
       final z = zEntry.key;
+      final zPositions = positionsByZ[z]!;
       final batchesByImage = <ui.Image, _SpriteBatch>{};
       final tintedByImage = <ui.Image, _SpriteBatch>{};
       final mirroredByImage = <ui.Image, _MirrorBatch>{};
@@ -2828,10 +2862,11 @@ class _EnginePainter extends CustomPainter {
       bool? lastBatchTinted;
       _SpriteBatch? lastBatch;
 
-      for (final i in zEntry.value) {
+      for (var k = 0; k < zIndices.length; k++) {
+        final i = zIndices[k];
         final entity = sprites.entityAt(i);
         final sprite = sprites.denseAt(i);
-        final pos = positions.get(entity)!;
+        final pos = zPositions[k];
         if (sprite.atlasId != lastAtlasId) {
           lastAtlasId = sprite.atlasId;
           lastAtlas = atlasRegistry.resolve(sprite.atlasId);
@@ -3589,7 +3624,7 @@ class _EnginePainter extends CustomPainter {
         final worldPos = _interpolated(entity, pos);
         final screenPos = camera.worldToScreen(worldPos.dx, worldPos.dy, size);
         final alpha = particle.alpha.clamp(0.0, 1.0);
-        final base = Color(particle.colorArgb);
+        final argb = particle.colorArgb;
         final radius = 4 * particle.scale * camera.zoom;
         if (!spriteOnScreen(
           screenPos,
@@ -3602,6 +3637,7 @@ class _EnginePainter extends CustomPainter {
           continue;
         }
 
+        final scaledA = (((argb >>> 24) & 0xFF) * alpha).round().clamp(0, 255);
         final b = batch ??= (spriteBatchPool?.acquire() ?? _SpriteBatch());
         b.add(
           dotRect,
@@ -3609,7 +3645,7 @@ class _EnginePainter extends CustomPainter {
           scale: radius * invHalfDot,
           translateX: screenPos.dx,
           translateY: screenPos.dy,
-          colorArgb: base.withValues(alpha: alpha * base.a).toARGB32(),
+          colorArgb: (scaledA << 24) | (argb & 0x00FFFFFF),
         );
       }
 
@@ -3892,15 +3928,20 @@ class _EnginePainter extends CustomPainter {
             // Plus the original 1-tile safety margin, same reasoning as
             // before this cache existed: a tile straddling the buffered
             // rect's own edge should still get drawn.
-            minCol = (((buffered.left - origin.x) / map.tileWidth).floor() - 1)
-                .clamp(0, map.cols - 1);
-            maxCol = (((buffered.right - origin.x) / map.tileWidth).ceil() + 1)
-                .clamp(0, map.cols - 1);
-            minRow = (((buffered.top - origin.y) / map.tileHeight).floor() - 1)
-                .clamp(0, map.rows - 1);
-            maxRow =
-                (((buffered.bottom - origin.y) / map.tileHeight).ceil() + 1)
-                    .clamp(0, map.rows - 1);
+            final rawMinCol = ((buffered.left - origin.x) / map.tileWidth).floor() - 1;
+            final rawMaxCol = ((buffered.right - origin.x) / map.tileWidth).ceil() + 1;
+            final rawMinRow = ((buffered.top - origin.y) / map.tileHeight).floor() - 1;
+            final rawMaxRow = ((buffered.bottom - origin.y) / map.tileHeight).ceil() + 1;
+            if (rawMaxCol < 0 ||
+                rawMinCol >= map.cols ||
+                rawMaxRow < 0 ||
+                rawMinRow >= map.rows) {
+              return;
+            }
+            minCol = rawMinCol.clamp(0, map.cols - 1);
+            maxCol = rawMaxCol.clamp(0, map.cols - 1);
+            minRow = rawMinRow.clamp(0, map.rows - 1);
+            maxRow = rawMaxRow.clamp(0, map.rows - 1);
             tileCullCache[mapEntity] = _TileCullCache(
               buffered,
               camera.zoom,
@@ -3921,10 +3962,15 @@ class _EnginePainter extends CustomPainter {
               ? atlasRegistry.resolve(map.atlasId!)
               : null;
 
-          final rasterScale =
-              camera.zoom *
-              (ui.PlatformDispatcher.instance.implicitView?.devicePixelRatio ??
-                  1.0);
+          final rasterScale = cacheConfig == null
+              ? 0.0
+              : camera.zoom *
+                    (ui
+                            .PlatformDispatcher
+                            .instance
+                            .implicitView
+                            ?.devicePixelRatio ??
+                        1.0);
           final cacheable =
               cacheConfig != null &&
               map.tileAnimations.isEmpty &&
@@ -4402,6 +4448,8 @@ class _EnginePainter extends CustomPainter {
     ComponentStore<Position> positions,
   ) {
     final bars = world.componentsOf<HudBar>();
+    if (bars.length == 0) return order;
+    Map<int, List<({double x, double y, double w, double h, double fraction, int bg, int fg})>>? byZ;
     for (var i = 0; i < bars.length; i++) {
       final entity = bars.entityAt(i);
       final bar = bars.denseAt(i);
@@ -4427,25 +4475,33 @@ class _EnginePainter extends CustomPainter {
           continue;
         }
       }
-
+      ((byZ ??= {})[bar.zIndex] ??= []).add((
+        x: screenPos.dx,
+        y: screenPos.dy,
+        w: barW,
+        h: barH,
+        fraction: bar.fraction,
+        bg: bar.backgroundColorArgb,
+        fg: bar.fillColorArgb,
+      ));
+    }
+    if (byZ == null) return order;
+    for (final entry in byZ.entries) {
+      final batch = entry.value;
       items.add(
-        _DrawItem(bar.zIndex, order++, (canvas) {
-          final paint = Paint()..color = Color(bar.backgroundColorArgb);
-          canvas.drawRect(
-            Rect.fromLTWH(screenPos.dx, screenPos.dy, barW, barH),
-            paint,
-          );
-          if (bar.fraction > 0) {
-            paint.color = Color(bar.fillColorArgb);
-            canvas.drawRect(
-              Rect.fromLTWH(
-                screenPos.dx,
-                screenPos.dy,
-                barW * bar.fraction,
-                barH,
-              ),
-              paint,
-            );
+        _DrawItem(entry.key, order++, (canvas) {
+          final paint = Paint();
+          for (var i = 0; i < batch.length; i++) {
+            final b = batch[i];
+            paint.color = Color(b.bg);
+            canvas.drawRect(Rect.fromLTWH(b.x, b.y, b.w, b.h), paint);
+            if (b.fraction > 0) {
+              paint.color = Color(b.fg);
+              canvas.drawRect(
+                Rect.fromLTWH(b.x, b.y, b.w * b.fraction, b.h),
+                paint,
+              );
+            }
           }
         }),
       );

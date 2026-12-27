@@ -490,15 +490,25 @@ List<Operation> worldOperations() => [
           throw OpError(ErrorCode.validationFailed, error.toString());
         }
       }
-      final json = world.toJson();
-      final only = (a['entities'] as List?)?.cast<int>().toSet();
+      final only = (a['entities'] as List?)?.cast<int>();
       if (only != null) {
-        json['entities'] = [
-          for (final e in json['entities'] as List)
-            if (only.contains((e as Map)['id'])) e,
-        ];
+        final active = world.components.activeRegistrations();
+        final selected = world.entities.selectAlive(only);
+        final json = <String, Object?>{
+          'tick': world.tick,
+          'width': world.width,
+          'height': world.height,
+          'entities': [
+            for (final id in selected)
+              {
+                'id': id,
+                'components': world.components.serializeEntityWith(id, active),
+              },
+          ],
+        };
+        return OpOutcome.data(json);
       }
-      return OpOutcome.data(json);
+      return OpOutcome.data(world.toJson());
     },
   ),
   Operation(

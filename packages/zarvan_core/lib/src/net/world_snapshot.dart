@@ -84,22 +84,29 @@ class WorldSnapshot {
   static Map<String, dynamic> _copy(Map<String, dynamic> m) {
     final out = <String, dynamic>{};
     for (final entry in m.entries) {
-      out[entry.key] = _copyValue(entry.value);
+      final v = entry.value;
+      out[entry.key] = (v is Map || v is List) ? _copyValue(v) : v;
     }
     return out;
   }
 
   static Object? _copyValue(Object? v) {
-    if (v == null || v is num || v is String || v is bool) return v;
     if (v is Map) {
       final out = <String, dynamic>{};
       for (final entry in v.entries) {
-        out['${entry.key}'] = _copyValue(entry.value);
+        final cv = entry.value;
+        out['${entry.key}'] = (cv is Map || cv is List) ? _copyValue(cv) : cv;
       }
       return out;
     }
     if (v is List) {
-      return [for (var i = 0; i < v.length; i++) _copyValue(v[i])];
+      final len = v.length;
+      final out = List<dynamic>.filled(len, null);
+      for (var i = 0; i < len; i++) {
+        final cv = v[i];
+        out[i] = (cv is Map || cv is List) ? _copyValue(cv) : cv;
+      }
+      return out;
     }
     return v;
   }

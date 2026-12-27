@@ -19,22 +19,14 @@ ZARVAN keeps performance notes close to the feature they measure. This page sepa
 
 ## Android device profile · 27 Dec 2026
 
-A fresh Flutter Profile AOT run on a physical **Samsung SM S731B** (Exynos 2400e, Android 17 / API 37, Impeller Vulkan) compared all **23 shared cases** against the checked-in [P0 Android baseline](data/p0_baseline_android_sm_s731b.json). All 10 rendering scenes recorded **0/90 jank frames (>16.67 ms)** and passed the **144 FPS** budget (`6.94 ms`) at P95.
+A fresh Flutter Profile AOT run on a physical **Samsung SM S731B** (Exynos 2400e, Android 17 / API 37, Impeller Vulkan) measured **25 cases** (23 shared against the checked-in [P0 Android baseline](data/p0_baseline_android_sm_s731b.json), plus 2 new Post-FX scenes with 400 moving sprites). All **12/12** rendering scenes recorded **0/90 jank frames (>16.67 ms)** and passed the **144 FPS** budget (`6.94 ms`) at P95.
 
-- **CPU aggregate (13 shared cases):** **201.002 ms → 27.412 ms** (**−86.4% · 7.33× faster**)
-- **GPU raster aggregate (10 shared scenes):** **21.080 ms → 20.535 ms** (**−2.6%**)
-
-| Case | P0 median | 27 Dec median | 27 Dec P95 | Speedup |
-|---|---:|---:|---:|---:|
-| `Collision mixed-radius (n=2000)` | 44.456 ms | 1.427 ms | 1.950 ms | 31.15× |
-| `PathfindingJob inline (128×128)` | 29.020 ms | 1.354 ms | 3.522 ms | 21.43× |
-| `Entity spawn+destroy (core, n=10k)` | 30.239 ms | 2.794 ms | 8.699 ms | 10.82× |
-| `WorldSnapshot.restoreInto (n=5k)` | 27.459 ms | 3.055 ms | 4.861 ms | 8.99× |
-| `PathfindingJob seq (batch=32)` | 18.727 ms | 2.213 ms | 2.221 ms | 8.46× |
-| `PathfindingJob par4 (batch=32)` | 7.888 ms | 1.980 ms | 3.881 ms | 3.98× |
-| `WorldSnapshot.capture (n=5k)` | 18.629 ms | 9.115 ms | 16.159 ms | 2.04× |
-| `Lighting shadows (48 rays)` GPU | 4.456 ms | 4.079 ms | 5.843 ms | 1.09× |
-| `UI overlays (50 HudBar + 50 Text)` GPU | 2.880 ms | 2.604 ms | 3.695 ms | 1.11× |
+- **CPU aggregate (13 shared cases):** **201.002 ms → 27.517 ms** (**−86.3% · 7.30× faster**)
+- **GPU raster aggregate (10 shared scenes):** **21.080 ms → 18.288 ms** (**−13.2% · 1.15× faster**)
+- **New Post-FX scenes (400 moving sprites):** `postfx.bloom` GPU **0.773 / 1.053 ms** (median/P95) · `postfx.crt` GPU **0.838 / 1.093 ms** (median/P95).
+- **`WorldSnapshot.capture (n=5k)`:** **18.629 → 8.208 ms** (P95 **14.284 ms · 2.27× faster**).
+- **`sprites batched (n=1000 / n=10000)` GPU:** **0.626 ms** (P95 **0.846 ms**) / **0.899 ms** (P95 **1.103 ms**).
+- **`Lighting shadows (48 rays)` GPU:** **4.456 → 3.942 ms** (P95 **6.858 ms**).
 
 See the [raw dataset](data/android_sm_s731b_2026-12-27.json). Single-run device GPU medians vary with thermal state and clock scaling.
 

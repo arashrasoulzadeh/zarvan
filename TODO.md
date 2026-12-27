@@ -48,12 +48,12 @@ Standalone priority tiers separated from the existing backlog sections below.
   rectangles (OBB), convex/concave polygons, segments/chains, compound shapes,
   and entity-vs-entity AABB collision.
 - [ ] Expand [`rigid_body_2d.dart`](packages/zarvan_physics/lib/src/physics/rigid_body_2d.dart)
-  beyond standalone circular bodies with horizontal bounds only: ECS world
-  integration (so `WorldSnapshot`/`RollbackSession` cover it), non-circular
-  shapes, floor/ceiling and `TileMap` collision, explicit kinematic bodies,
-  collision layers/masks, per-body friction/material properties, persistent
-  contact manifolds with warm-starting, sleeping/islands, and continuous
-  collision detection (CCD).
+  beyond circular bodies: ECS world integration (so
+  `WorldSnapshot`/`RollbackSession` cover it), non-circular shapes, `TileMap`
+  collision, per-body friction/material properties, persistent contact manifolds
+  with warm-starting, sleeping/islands, and continuous collision detection (CCD).
+  (Optional `topBound`/`bottomBound`, `isKinematic`, and
+  `collisionLayer`/`collisionMask` are shipped.)
 - [ ] Extend spatial queries in
   [`raycast.dart`](packages/zarvan_physics/lib/src/physics/raycast.dart) and
   [`world_spatial.dart`](packages/zarvan_physics/lib/src/physics/world_spatial.dart):

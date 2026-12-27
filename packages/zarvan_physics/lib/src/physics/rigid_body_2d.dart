@@ -20,10 +20,15 @@ class RigidBody2D {
     this.linearDrag = 0.85,
     this.angularDrag = 1.4,
     this.isStatic = false,
+    this.isKinematic = false,
+    this.collisionLayer = 1,
+    this.collisionMask = -1,
     this.tag = '',
-  }) : invMass = (isStatic || mass <= 0) ? 0.0 : 1.0 / mass,
-       inertia = (isStatic || mass <= 0) ? 0.0 : 0.5 * mass * radius * radius,
-       invInertia = (isStatic || mass <= 0 || radius <= 0)
+  }) : invMass = (isStatic || isKinematic || mass <= 0) ? 0.0 : 1.0 / mass,
+       inertia = (isStatic || isKinematic || mass <= 0)
+           ? 0.0
+           : 0.5 * mass * radius * radius,
+       invInertia = (isStatic || isKinematic || mass <= 0 || radius <= 0)
            ? 0.0
            : 2.0 / (mass * radius * radius);
 
@@ -71,6 +76,16 @@ class RigidBody2D {
 
   /// Static bodies never move or receive impulses.
   bool isStatic;
+
+  /// Kinematic bodies move at their assigned velocity without receiving
+  /// forces or collision impulses.
+  bool isKinematic;
+
+  /// Bitmask layer this body belongs to (default `1`).
+  int collisionLayer;
+
+  /// Bitmask of layers this body collides with (default `-1`, all layers).
+  int collisionMask;
 
   /// Optional caller-defined tag.
   String tag;
@@ -123,6 +138,14 @@ class RigidBody2D {
       return;
     }
 
+    if (isKinematic) {
+      x += vx * dt;
+      y += vy * dt;
+      angle += angularVel * dt;
+      clearAccumulators();
+      return;
+    }
+
     vx += (_forceX * invMass) * dt;
     vy += (_forceY * invMass) * dt;
     angularVel += (_torque * invInertia) * dt;
@@ -153,6 +176,8 @@ class RigidBodyWorld2D {
   RigidBodyWorld2D({
     required this.leftBound,
     required this.rightBound,
+    this.topBound,
+    this.bottomBound,
     this.wallRestitution = 0.55,
     this.friction = 0.25,
     List<PhysicsForce>? forces,
@@ -163,6 +188,12 @@ class RigidBodyWorld2D {
 
   /// Right horizontal wall coordinate.
   double rightBound;
+
+  /// Optional ceiling coordinate (`null` = unbounded).
+  double? topBound;
+
+  /// Optional floor coordinate (`null` = unbounded).
+  double? bottomBound;
 
   /// Bounce coefficient for horizontal wall rebounds.
   double wallRestitution;
@@ -227,7 +258,7 @@ class RigidBodyWorld2D {
       final b = bodies[i];
       if (b.isStatic) continue;
 
-      if (forceCount > 0) {
+      if (forceCount > 0 && !b.isKinematic) {
         _accum.reset();
         for (var f = 0; f < forceCount; f++) {
           forces[f].apply(
@@ -260,13 +291,31 @@ class RigidBodyWorld2D {
           b.angularVel -= b.vy * 0.015;
         }
       }
+      if (topBound != null) {
+        final minY = topBound! + b.radius;
+        if (b.y < minY) {
+          b.y = minY;
+          if (b.vy < 0) b.vy = -b.vy * wallRestitution;
+        }
+      }
+      if (bottomBound != null) {
+        final maxY = bottomBound! - b.radius;
+        if (b.y > maxY) {
+          b.y = maxY;
+          if (b.vy > 0) b.vy = -b.vy * wallRestitution;
+        }
+      }
     }
 
     final count = bodies.length;
     void resolvePair(int i, int j, int iter) {
       final a = bodies[i];
       final b = bodies[j];
-      if (a.isStatic && b.isStatic) return;
+      if ((a.isStatic || a.isKinematic) && (b.isStatic || b.isKinematic)) return;
+      if ((a.collisionLayer & b.collisionMask) == 0 ||
+          (b.collisionLayer & a.collisionMask) == 0) {
+        return;
+      }
 
       final dx = b.x - a.x;
       final dy = b.y - a.y;

@@ -96,5 +96,52 @@ void main() {
       expect(left.vx, lessThan(0));
       expect(right.vx, greaterThan(0));
     });
+
+    test('supports top/bottom bounds, kinematic bodies, and collision layer masks', () {
+      final world = RigidBodyWorld2D(
+        leftBound: 0,
+        rightBound: 200,
+        topBound: 0,
+        bottomBound: 100,
+        wallRestitution: 0.8,
+        forces: [GravityForce(gx: 0, gy: 500)],
+      );
+      final dynamicBody = RigidBody2D(
+        x: 50,
+        y: 95,
+        vy: 100,
+        radius: 10,
+        collisionLayer: 1,
+        collisionMask: 2,
+      );
+      final ignoredBody = RigidBody2D(
+        x: 55,
+        y: 95,
+        radius: 10,
+        collisionLayer: 4,
+        collisionMask: 4,
+      );
+      final kinematicBody = RigidBody2D(
+        x: 100,
+        y: 50,
+        vx: 60,
+        radius: 10,
+        isKinematic: true,
+      );
+      var collided = false;
+      world.onCollision = (_, _, _) => collided = true;
+      world
+        ..add(dynamicBody)
+        ..add(ignoredBody)
+        ..add(kinematicBody);
+
+      world.step(1 / 60);
+
+      expect(dynamicBody.y, lessThanOrEqualTo(90));
+      expect(dynamicBody.vy, lessThan(0));
+      expect(collided, isFalse);
+      expect(kinematicBody.x, closeTo(101, 1e-6));
+      expect(kinematicBody.y, closeTo(50, 1e-6));
+    });
   });
 }

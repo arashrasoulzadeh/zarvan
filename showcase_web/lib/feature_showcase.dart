@@ -470,6 +470,9 @@ class _FeatureShowcaseAppState extends State<FeatureShowcaseApp> {
     final rb = RigidBodyWorld2D(
       leftBound: 60,
       rightBound: 740,
+      topBound: 80,
+      bottomBound: 420,
+      wallRestitution: 0.86,
       forces: [
         GravityForce(gx: 0, gy: 240),
         if (_vortexEnabled)
@@ -506,10 +509,6 @@ class _FeatureShowcaseAppState extends State<FeatureShowcaseApp> {
     rb.step(dt, time: _simTime);
     for (var i = 0; i < rb.bodies.length && i < _rbEntities.length; i++) {
       final b = rb.bodies[i];
-      if (b.y > 410) {
-        b.y = 410;
-        b.vy = -b.vy.abs() * 0.86;
-      }
       _world.setComponent(_rbEntities[i], Position(b.x, b.y));
     }
   }

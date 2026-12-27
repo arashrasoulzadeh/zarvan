@@ -48,12 +48,12 @@ Standalone priority tiers separated from the existing backlog sections below.
   rectangles (OBB), convex/concave polygons, segments/chains, compound shapes,
   and entity-vs-entity AABB collision.
 - [ ] Expand [`rigid_body_2d.dart`](packages/zarvan_physics/lib/src/physics/rigid_body_2d.dart)
-  beyond circular bodies: ECS world integration (so
-  `WorldSnapshot`/`RollbackSession` cover it), non-circular shapes, `TileMap`
-  collision, per-body friction/material properties, persistent contact manifolds
-  with warm-starting, sleeping/islands, and continuous collision detection (CCD).
-  (Optional `topBound`/`bottomBound`, `isKinematic`, and
-  `collisionLayer`/`collisionMask` are shipped.)
+  beyond circular bodies: automatic `WorldSnapshot`/`RollbackSession` wiring,
+  non-circular shapes, `TileMap` collision, per-body friction/material
+  properties, persistent contact manifolds with warm-starting,
+  sleeping/islands, and continuous collision detection (CCD).
+  (`topBound`/`bottomBound`, `isKinematic`, `collisionLayer`/`collisionMask`,
+  and `toJson`/`restoreFromJson` are shipped.)
 - [ ] Extend spatial queries in
   [`raycast.dart`](packages/zarvan_physics/lib/src/physics/raycast.dart) and
   [`world_spatial.dart`](packages/zarvan_physics/lib/src/physics/world_spatial.dart):
@@ -62,8 +62,8 @@ Standalone priority tiers separated from the existing backlog sections below.
   `raycastAabb`, `queryCircle`, `queryAabb`, `queryPolygon`, and `circleCast`
   are shipped).
 - [ ] Extend `EngineView` / `Camera` beyond the shipped opt-in
-  `EngineView.ySort` (sprite depth sorting) and `Camera.rotation`
-  (`worldToScreen`/`screenToWorld`): Y-sort support for non-sprite draw items
+  `EngineView.ySort` (sprites & `Shape` buckets) and `Camera.rotation`
+  (`worldToScreen`/`screenToWorld`): Y-sort support for remaining draw items
   and rotated culling/viewport bounds clamping in
   [`engine_view.dart`](packages/zarvan_rendering/lib/src/rendering/engine_view.dart),
   [`camera.dart`](packages/zarvan_rendering/lib/src/rendering/camera.dart), and
@@ -106,15 +106,15 @@ Standalone priority tiers separated from the existing backlog sections below.
 - [ ] Expand 2D vector/geometry primitives in
   [`shape.dart`](packages/zarvan_rendering/lib/src/rendering/shape.dart) and
   [`shape_painter.dart`](packages/zarvan_rendering/lib/src/rendering/shape_painter.dart):
-  arbitrary filled/stroked polygons, textured/UV polygons, cubic Bézier / general
-  path curves, and standalone textured lines beyond the current 5 `ShapeKind`
-  primitives (`circle`, `roundedRect`, `ring`, `diamond`, quadratic `ribbon`).
+  textured/UV polygons, cubic Bézier / general path curves, and standalone
+  textured lines (`ShapeKind.polygon` filled/stroked/dashed is shipped).
 - [ ] Expand [`joint.dart`](packages/zarvan_physics/lib/src/physics/joint.dart)
   beyond `spring`, `rope`, and `rod`: hinge/revolute, prismatic/slider, weld,
-  wheel, gear, and pulley joints with angular limits and motors; add
-  tearing/breaking, world/collider collision, and an ECS wrapper system for
-  [`verlet_rope.dart`](packages/zarvan_physics/lib/src/physics/verlet_rope.dart),
-  plus optional ECS force-field components for general `Position`/`Velocity`
+  wheel, gear, and pulley joints with angular limits and motors; add an ECS
+  wrapper system for
+  [`verlet_rope.dart`](packages/zarvan_physics/lib/src/physics/verlet_rope.dart)
+  (`resolveFloor`, `resolveCircleObstacle`, and `splitAt` are shipped), plus
+  optional ECS force-field components for general `Position`/`Velocity`
   entities.
 - [ ] Expand [`tile_map.dart`](packages/zarvan_core/lib/src/world/tile_map.dart)
   and [`autotile.dart`](packages/zarvan_core/lib/src/world/autotile.dart)
@@ -122,16 +122,16 @@ Standalone priority tiers separated from the existing backlog sections below.
   and [`engine_view.dart`](packages/zarvan_rendering/lib/src/rendering/engine_view.dart):
   isometric/hexagonal/half-offset coordinate layouts and rendering, 8-bit /
   47-tile blob and Wang/corner/edge autotiling (beyond the current 4-bit
-  orthogonal mask), alternative tiles with flip/rotate flags, per-tile
-  light-occlusion overrides separate from `solidTileIds`, scene-collection
-  tiles, and per-tile animation FPS.
+  orthogonal mask), alternative tiles with flip/rotate flags, scene-collection
+  tiles, and per-tile animation FPS (`occludesLightTileIds` and `blocksLightAt`
+  are shipped).
 - [ ] Add polygon navigation meshes (beyond grid A* in
   [`pathfinding.dart`](packages/zarvan_physics/lib/src/physics/pathfinding.dart),
   [`grid_navigation.dart`](packages/zarvan_core/lib/src/turn/grid_navigation.dart),
   and [`flow_field.dart`](packages/zarvan_core/lib/src/turn/flow_field.dart)),
   velocity-obstacle multi-agent avoidance (RVO/ORCA), off-mesh navigation links,
-  and dynamic navigation obstacles (`VisionCone` / `isInVisionCone` is shipped
-  in [`line_of_sight.dart`](packages/zarvan_physics/lib/src/physics/line_of_sight.dart)).
+  and dynamic navigation obstacles (`VisionCone`/`isInVisionCone` and
+  `separation` steering are shipped).
 - [ ] Wire `CollisionBroadphaseJob` / `PackedBroadphaseJob` / `PathfindingJob`
   ([`collision_job.dart`](packages/zarvan_physics/lib/src/physics/collision_job.dart))
   as opt-in execution paths in `CollisionSystem` where beneficial.
@@ -145,10 +145,11 @@ Standalone priority tiers separated from the existing backlog sections below.
   [`animation.dart`](packages/zarvan_rendering/lib/src/rendering/animation.dart),
   [`animation_system.dart`](packages/zarvan_rendering/lib/src/rendering/animation_system.dart),
   and [`animation_transition.dart`](packages/zarvan_rendering/lib/src/rendering/animation_transition.dart).
-- [ ] Add interactive/beat-synced music support (BPM clock, beat callbacks,
-  stem/layer mixing, quantized transitions) in
+- [ ] Wire stem/layer mixing and quantized music transitions in
   [`audio_manager.dart`](packages/zarvan_flutter/lib/src/audio/audio_manager.dart)
-  and [`game_audio.dart`](packages/zarvan_flutter/lib/src/audio/game_audio.dart).
+  and [`game_audio.dart`](packages/zarvan_flutter/lib/src/audio/game_audio.dart)
+  (deterministic `BeatClock` is shipped in
+  [`beat_clock.dart`](packages/zarvan_core/lib/src/content/beat_clock.dart)).
 - [ ] Bundle a compact binary wire transport option (and browser WebSocket
   `NetEndpoint` helper) alongside the existing JSON transports in
   `packages/zarvan_core/lib/src/net/` (`udp_transport.dart`, `state_sync.dart`,

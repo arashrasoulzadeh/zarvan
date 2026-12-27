@@ -36,7 +36,7 @@ enum ShowcaseCategory {
   final String label;
 }
 
-/// Complete catalog of 26 interactive scenes covering every ZARVAN subsystem.
+/// Complete catalog of 30 interactive scenes covering every ZARVAN subsystem.
 enum ShowcaseSceneId {
   ecs(
     'ECS & World Step',

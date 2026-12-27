@@ -135,6 +135,23 @@ class ShowcaseAgentBridge {
         return jsonEncode({'ok': true, 'scene': cb.getState()['scene']});
       }).toJS,
     );
+    obj.setProperty(
+      'getShareUrl'.toJS,
+      (() {
+        final s = cb.getState();
+        final uri = Uri(
+          queryParameters: {
+            'demo': 'features',
+            'scene': '${s['scene'] ?? 'ecs'}',
+            'category': '${s['category'] ?? 'all'}',
+            if (s['paused'] == true) 'paused': '1',
+            if (s['debuggerTab'] != null && s['debuggerTab'] != 0)
+              'tab': '${s['debuggerTab']}',
+          },
+        );
+        return '?${uri.query}';
+      }).toJS,
+    );
 
     web.window.setProperty('zarvanShowcase'.toJS, obj);
     publishDomState(cb.getState());
@@ -205,6 +222,7 @@ class ShowcaseAgentBridge {
       'setControl(key, value)',
       'step(ticks?)',
       'resetScene()',
+      'getShareUrl()',
     ],
     'controls': [
       'ySort',
@@ -233,6 +251,10 @@ class ShowcaseAgentBridge {
       'netDropPct',
       'parallaxLayers',
       'showTileBitmask',
+      'genreIndex',
+      'studioPkgIdx',
+      'varScore',
+      'dialogueNode',
       'logPaused',
       'logFilter',
       'entityFilter',

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart' hide Action, Velocity;
 import 'package:flutter/services.dart';
 import 'package:zarvan_core/zarvan_core.dart';
 import 'package:zarvan_flutter/zarvan_flutter.dart' hide Text;
+import 'package:zarvan_physics/zarvan_physics.dart';
 
 import 'showcase_catalog.dart';
 
@@ -46,7 +47,7 @@ class ShowcasePerfBuffer {
   }
 }
 
-/// Live Debugger & Performance Profiler shared across all 26 showcase scenes.
+/// Live Debugger & Performance Profiler shared across all 30 showcase scenes.
 ///
 /// Layout (from top to bottom):
 /// 1. Tabbed inspector/settings (`Controls`, `Entities`, `JSON`)
@@ -330,8 +331,12 @@ class ShowcaseDebuggerPanel extends StatelessWidget {
 
   Widget _buildEntitiesTab() {
     final positions = world.componentsOf<Position>();
+    final velocities = world.componentsOf<Velocity>();
     final shapes = world.componentsOf<Shape>();
     final colliders = world.componentsOf<Collider>();
+    final lights = world.componentsOf<Light2D>();
+    final joints = world.componentsOf<Joint>();
+    final emitters = world.componentsOf<ParticleEmitter>();
     final names = world.componentsOf<Name>();
     final tags = world.componentsOf<EntityTags>();
     final rows = <String>[];
@@ -342,8 +347,12 @@ class ShowcaseDebuggerPanel extends StatelessWidget {
       final p = positions.denseAt(i);
       final comps = <String>[
         'Pos(${p.x.toInt()},${p.y.toInt()})',
+        if (velocities.get(e) != null) 'Vel',
         if (shapes.get(e) != null) 'Shape',
         if (colliders.get(e) != null) 'Col',
+        if (lights.get(e) != null) 'Light',
+        if (joints.get(e) != null) 'Joint',
+        if (emitters.get(e) != null) 'Emitter',
         if (tags.get(e) != null) 'Tags',
       ];
       final n = names.get(e)?.value;
@@ -351,7 +360,7 @@ class ShowcaseDebuggerPanel extends StatelessWidget {
       if (filter.isEmpty || label.toLowerCase().contains(filter)) {
         rows.add(label);
       }
-      if (rows.length >= 100) break;
+      if (rows.length >= 120) break;
     }
 
     return Column(
@@ -365,7 +374,15 @@ class ShowcaseDebuggerPanel extends StatelessWidget {
           ),
           onChanged: onEntityFilterChanged,
         ),
-        const SizedBox(height: 6),
+        const SizedBox(height: 4),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: Text(
+            'Showing ${rows.length} / ${positions.length} positioned entities',
+            style: const TextStyle(fontSize: 9, color: Colors.white38),
+          ),
+        ),
+        const SizedBox(height: 4),
         Expanded(
           child: ListView.builder(
             itemCount: rows.length,
@@ -388,7 +405,9 @@ class ShowcaseDebuggerPanel extends StatelessWidget {
 
   Widget _buildJsonTab() {
     final jsonText = const JsonEncoder.withIndent('  ').convert(world.toJson());
-    final preview = jsonText.split('\n').take(48).join('\n');
+    final allLines = jsonText.split('\n');
+    const maxLines = 80;
+    final preview = allLines.take(maxLines).join('\n');
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -400,6 +419,14 @@ class ShowcaseDebuggerPanel extends StatelessWidget {
           icon: const Icon(Icons.copy, size: 13),
           label: Text('Copy JSON (${jsonText.length} B)', style: const TextStyle(fontSize: 10)),
         ),
+        if (allLines.length > maxLines)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text(
+              'Previewing first $maxLines of ${allLines.length} lines',
+              style: const TextStyle(fontSize: 9, color: Colors.white38),
+            ),
+          ),
         const SizedBox(height: 6),
         Expanded(
           child: SingleChildScrollView(

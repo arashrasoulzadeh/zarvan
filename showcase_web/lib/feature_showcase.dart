@@ -39,9 +39,9 @@ const List<String> _allShaderEffectKinds = [
   ShaderEffect.seal,
 ];
 
-/// Responsive multi-scene feature showcase covering all ZARVAN subsystems,
-/// with search, category filters with counts, and a 6-tab Live Debugger &
-/// performance sparkline profiler.
+/// Responsive multi-scene feature showcase covering all 30 ZARVAN subsystems,
+/// with search, category filters with counts, and a 3-tab Live Debugger
+/// (Controls / Entities / JSON) plus always-visible Perf sparkline and Stats.
 class FeatureShowcaseApp extends StatefulWidget {
   const FeatureShowcaseApp({
     super.key,
@@ -134,10 +134,25 @@ class _FeatureShowcaseAppState extends State<FeatureShowcaseApp> {
   EntityId? _ropeLineEntity;
   EntityId? _rayBeamEntity;
   EntityId? _rayHitMarkerEntity;
+  EntityId? _raySummaryEntity;
+  EntityId? _collisionTextEntity;
+  EntityId? _bufDotEntity;
+  EntityId? _bufBarEntity;
+  EntityId? _bufTextEntity;
+  EntityId? _bufLastEntity;
+  EntityId? _netPktA;
+  EntityId? _netPktB;
+  EntityId? _kfDotEntity;
+  EntityId? _kfLabelEntity;
+  EntityId? _stemDrumBar;
+  EntityId? _stemBassBar;
   TileMap? _rayTileMap;
   final List<EntityId> _rbEntities = [];
   final List<EntityId> _ropeEntities = [];
+  final List<(EntityId entity, double baseX, double speed)> _parallaxItems = [];
+  final List<(EntityId bob, EntityId rod, double ax, double ay)> _jointRods = [];
   final Set<int> _blockedCells = {12, 13, 21, 29, 30};
+  int _fsmStateIdx = 0;
 
   @override
   void initState() {
@@ -270,6 +285,10 @@ class _FeatureShowcaseAppState extends State<FeatureShowcaseApp> {
       'netDropPct': _netDropPct,
       'parallaxLayers': _parallaxLayers,
       'showTileBitmask': _showTileBitmask,
+      'genreIndex': _genreIndex,
+      'studioPkgIdx': _studioPkgIdx,
+      'varScore': _varScore,
+      'dialogueNode': _dialogueNode,
       'logPaused': _logPaused,
       'logFilter': _logFilter,
       'entityFilter': _entityFilter,
@@ -336,6 +355,18 @@ class _FeatureShowcaseAppState extends State<FeatureShowcaseApp> {
           _parallaxLayers = asInt(value).clamp(1, 5);
         case 'showTileBitmask':
           _showTileBitmask = asBool(value);
+        case 'genreIndex':
+          _genreIndex = asInt(value).clamp(0, 6);
+          _rebuildScene();
+        case 'studioPkgIdx':
+          _studioPkgIdx = asInt(value).clamp(0, 3);
+          _rebuildScene();
+        case 'varScore':
+          _varScore = asInt(value).clamp(0, 300);
+          _rebuildScene();
+        case 'dialogueNode':
+          _dialogueNode = '$value';
+          _rebuildScene();
         case 'logPaused':
           _logPaused = asBool(value);
         case 'logFilter':
@@ -396,9 +427,23 @@ class _FeatureShowcaseAppState extends State<FeatureShowcaseApp> {
     _ropeLineEntity = null;
     _rayBeamEntity = null;
     _rayHitMarkerEntity = null;
+    _raySummaryEntity = null;
+    _collisionTextEntity = null;
+    _bufDotEntity = null;
+    _bufBarEntity = null;
+    _bufTextEntity = null;
+    _bufLastEntity = null;
+    _netPktA = null;
+    _netPktB = null;
+    _kfDotEntity = null;
+    _kfLabelEntity = null;
+    _stemDrumBar = null;
+    _stemBassBar = null;
     _rayTileMap = null;
     _rbEntities.clear();
     _ropeEntities.clear();
+    _parallaxItems.clear();
+    _jointRods.clear();
     _tickCount = 0;
     _simTime = 0;
     _collisionCount = 0;
@@ -476,6 +521,11 @@ class _FeatureShowcaseAppState extends State<FeatureShowcaseApp> {
     _perf.record(_lastPaintMs);
 
     switch (_activeScene) {
+      case ShowcaseSceneId.collisions:
+        if (_collisionTextEntity != null) {
+          _world.getComponent<ztext.Text>(_collisionTextEntity!)?.text =
+              'Collisions: $_collisionCount';
+        }
       case ShowcaseSceneId.raycast:
         _stepRaycastScene();
       case ShowcaseSceneId.rigidBodies:
@@ -487,6 +537,67 @@ class _FeatureShowcaseAppState extends State<FeatureShowcaseApp> {
       case ShowcaseSceneId.lighting:
         _dayNight?.hour = _dayHour;
         _dayNight?.weather = _weather;
+      case ShowcaseSceneId.parallax:
+        for (final (id, baseX, speed) in _parallaxItems) {
+          final wrapped = ((baseX - _simTime * speed) % 920.0 + 920.0) % 920.0 - 60.0;
+          _world.getComponent<Position>(id)?.x = wrapped;
+        }
+      case ShowcaseSceneId.inputBuffer:
+        _stepInputBufferScene();
+      case ShowcaseSceneId.networking:
+        final speed = 1.6 / (0.35 + _netLatencyMs / 90.0);
+        final phase = (_simTime * speed) % 1.0;
+        final ax = 215.0 + phase * 130.0;
+        final bx = 585.0 - phase * 130.0;
+        final dropped = ((_simTime * 3).floor() * 37 % 100) < _netDropPct;
+        if (_netPktA != null) {
+          _world.getComponent<Position>(_netPktA!)?.x = ax;
+          _world.getComponent<Shape>(_netPktA!)?.colorArgb =
+              dropped ? 0xFFEF5350 : 0xFFFFD54F;
+        }
+        if (_netPktB != null) {
+          _world.getComponent<Position>(_netPktB!)?.x = bx;
+          _world.getComponent<Shape>(_netPktB!)?.colorArgb =
+              dropped ? 0xFFEF5350 : 0xFF81C784;
+        }
+      case ShowcaseSceneId.extendedJoints:
+        for (final (bob, rod, ax, ay) in _jointRods) {
+          final p = _world.getComponent<Position>(bob);
+          if (p != null) {
+            _world.getComponent<Shape>(rod)?.points = [ax, ay, p.x, p.y];
+          }
+        }
+      case ShowcaseSceneId.keyframeStemBinary:
+        final t = (_simTime * 0.55) % 1.0;
+        final track = FloatKeyframeTrack(
+          const [
+            FloatKeyframe(0.0, 0.0, curve: EaseCurve.easeInOutCubic),
+            FloatKeyframe(1.0, 100.0),
+          ],
+          loop: true,
+        );
+        final v = track.sample(t);
+        if (_kfDotEntity != null) {
+          _world.setComponent(
+            _kfDotEntity!,
+            Position(145 + t * 210, 290 - (v / 100.0) * 100),
+          );
+        }
+        if (_kfLabelEntity != null) {
+          _world.getComponent<ztext.Text>(_kfLabelEntity!)?.text =
+              'EaseInOutCubic(${t.toStringAsFixed(2)}) = ${v.toStringAsFixed(1)}';
+        }
+        final beatPulse = 0.5 + 0.5 * math.sin(_simTime * 4.0 * math.pi * 0.5);
+        final drumH = 18.0 + beatPulse * 34.0;
+        final bassH = 22.0 + (1.0 - beatPulse) * 26.0;
+        if (_stemDrumBar != null) {
+          _world.getComponent<Position>(_stemDrumBar!)?.y = 232 - drumH * 0.5;
+          _world.getComponent<Shape>(_stemDrumBar!)?.height = drumH;
+        }
+        if (_stemBassBar != null) {
+          _world.getComponent<Position>(_stemBassBar!)?.y = 232 - bassH * 0.5;
+          _world.getComponent<Shape>(_stemBassBar!)?.height = bassH;
+        }
       default:
         break;
     }
@@ -534,10 +645,23 @@ class _FeatureShowcaseAppState extends State<FeatureShowcaseApp> {
     ]);
     store.write(const VariableAddress('score'), _varScore);
     final barW = (_varScore.clamp(0, 300) / 300.0) * 500.0;
+    final rank = _varScore >= 200
+        ? 'GOLD'
+        : (_varScore >= 100 ? 'SILVER' : 'BRONZE');
+    final rankColor = _varScore >= 200
+        ? 0xFFFFD54F
+        : (_varScore >= 100 ? 0xFF90CAF9 : 0xFFFF8A65);
     _spawnRect(400, 250, 520, 44, 0xFF1F2A3A);
-    _spawnRect(150 + barW / 2, 250, barW, 32, 0xFF66BB6A);
-    _spawnLabel(400, 200, 'game.score = $_varScore', 22, 0xFFFFFFFF, center: true, screenSpace: false);
-    _header('VARIABLES & RULES', 'VariableStore (game / scene / entity scopes) with typed writes');
+    if (barW > 1) {
+      _spawnRect(150 + barW / 2, 250, barW, 32, rankColor);
+    }
+    // Threshold marker lines at 100 (SILVER) and 200 (GOLD)
+    _spawnShape(317, 250, Shape(kind: ShapeKind.roundedRect, width: 3, height: 52, colorArgb: 0xAAFFFFFF, zIndex: 3));
+    _spawnShape(483, 250, Shape(kind: ShapeKind.roundedRect, width: 3, height: 52, colorArgb: 0xAAFFD54F, zIndex: 3));
+    _spawnLabel(400, 195, 'game.score = $_varScore  ·  Rank: $rank', 20, rankColor, center: true, screenSpace: false);
+    _spawnLabel(317, 294, 'SILVER (100)', 10, 0xFF90CAF9, center: true, screenSpace: false);
+    _spawnLabel(483, 294, 'GOLD (200)', 10, 0xFFFFD54F, center: true, screenSpace: false);
+    _header('VARIABLES & RULES', 'VariableStore (game / scene / entity scopes) with live rule thresholds');
   }
 
   void _buildHierarchyScene() {
@@ -545,29 +669,52 @@ class _FeatureShowcaseAppState extends State<FeatureShowcaseApp> {
     _world.setComponent(root, Position(400, 160));
     _world.setComponent(root, Name('RootNode'));
     _world.setComponent(root, EntityTags(['root', 'hierarchy']));
-    _world.setComponent(root, Shape(kind: ShapeKind.roundedRect, width: 120, height: 48, cornerRadius: 8, colorArgb: 0xFF5C6BC0));
+    _world.setComponent(root, Shape(kind: ShapeKind.roundedRect, width: 128, height: 48, cornerRadius: 8, colorArgb: 0xFF5C6BC0, zIndex: 2));
     _spawnLabel(400, 152, 'RootNode', 12, 0xFFFFFFFF, center: true, screenSpace: false);
 
     for (var i = 0; i < 3; i++) {
       final child = _world.spawn();
       final cx = 220.0 + i * 180;
+      _spawnShape(
+        0,
+        0,
+        Shape(
+          kind: ShapeKind.ribbon,
+          strokeWidth: 2,
+          colorArgb: 0xAA78909C,
+          points: [400, 184, cx, 278],
+          zIndex: 1,
+        ),
+      );
       _world.setComponent(child, Position(cx, 300));
       _world.setComponent(child, Parent(root));
       _world.setComponent(child, Name('Child_$i'));
       _world.setComponent(child, EntityTags(['child', 'group_${i % 2}']));
-      _world.setComponent(child, Shape(kind: ShapeKind.roundedRect, width: 110, height: 44, cornerRadius: 8, colorArgb: 0xFF26A69A));
+      _world.setComponent(child, Shape(kind: ShapeKind.roundedRect, width: 112, height: 44, cornerRadius: 8, colorArgb: 0xFF26A69A, zIndex: 2));
       _spawnLabel(cx, 292, 'Child_$i', 12, 0xFFFFFFFF, center: true, screenSpace: false);
+      _spawnLabel(cx, 336, 'tag: group_${i % 2}', 9, 0xFF90CAF9, center: true, screenSpace: false);
     }
-    _header('HIERARCHY, TAGS & EVENTS', 'Parent/child relationships, Name, EntityTags, EventBus=$_eventCount');
+    _header('HIERARCHY, TAGS & EVENTS', 'Parent/child tree, Name, EntityTags, EventBus=$_eventCount');
   }
 
   void _buildReplayScene() {
     final rng = DeterministicRandom(_seed);
+    var checksum = 0;
     for (var i = 0; i < 12; i++) {
       final h = 40.0 + rng.nextDouble() * 190;
+      checksum = (checksum * 31 + h.round()) & 0xFFFF;
       _spawnRect(140.0 + i * 48, 360 - h / 2, 34, h, 0xFF42A5F5);
     }
-    _header('DETERMINISTIC REPLAY', 'Seed=$_seed · Same seed always reproduces identical bar sequence');
+    _spawnLabel(
+      400,
+      392,
+      'Deterministic Checksum: 0x${checksum.toRadixString(16).toUpperCase().padLeft(4, '0')}',
+      12,
+      0xFFFFD54F,
+      center: true,
+      screenSpace: false,
+    );
+    _header('DETERMINISTIC REPLAY', 'Seed=$_seed · Same seed always reproduces identical bars & hash');
   }
 
   void _buildCollisionsScene() {
@@ -580,6 +727,19 @@ class _FeatureShowcaseAppState extends State<FeatureShowcaseApp> {
       _world.setComponent(id, Collider(18, pushable: true));
       _world.setComponent(id, Shape(kind: ShapeKind.circle, width: 36, height: 36, colorArgb: i.isEven ? 0xFF81C784 : 0xFFFF8A65));
     }
+    _collisionTextEntity = _world.spawn();
+    _world.setComponent(_collisionTextEntity!, Position(770, 26));
+    _world.setComponent(
+      _collisionTextEntity!,
+      ztext.Text(
+        'Collisions: $_collisionCount',
+        fontSize: 12,
+        colorArgb: 0xFFFFD54F,
+        screenSpace: true,
+        align: ztext.TextAlignment.right,
+        zIndex: 100,
+      ),
+    );
     _header('COLLISION & SPATIAL HASH', 'Elastic circle-circle collisions via CollisionSystem + SpatialHash');
   }
 
@@ -641,6 +801,19 @@ class _FeatureShowcaseAppState extends State<FeatureShowcaseApp> {
       ),
     );
     _rayHitMarkerEntity = marker;
+    _raySummaryEntity = _world.spawn();
+    _world.setComponent(_raySummaryEntity!, Position(400, 420));
+    _world.setComponent(
+      _raySummaryEntity!,
+      ztext.Text(
+        _lastRaycastSummary,
+        fontSize: 12,
+        colorArgb: 0xFFFFD54F,
+        screenSpace: true,
+        align: ztext.TextAlignment.center,
+        zIndex: 100,
+      ),
+    );
     _header('RAYCAST & HIT NORMALS', 'raycastTileMap + raycastEntitiesAll + raycastAabb + queryCircle');
   }
 
@@ -690,6 +863,9 @@ class _FeatureShowcaseAppState extends State<FeatureShowcaseApp> {
         ? 'none'
         : '(${endHit.normalX.toStringAsFixed(1)}, ${endHit.normalY.toStringAsFixed(1)})';
     _lastRaycastSummary = 'hits=${hits.length}, circ=${overlaps.length}, box=${aabbOverlaps.length}, N=$n';
+    if (_raySummaryEntity != null) {
+      _world.getComponent<ztext.Text>(_raySummaryEntity!)?.text = _lastRaycastSummary;
+    }
   }
 
   void _buildRigidBodiesScene() {
@@ -931,17 +1107,40 @@ class _FeatureShowcaseAppState extends State<FeatureShowcaseApp> {
         _spawnRect(gx, gy, 56, 46, ((gx + gy).toInt() ~/ 70).isEven ? 0xFF28354A : 0xFF394D6A);
       }
     }
+    // Crosshair axes & compass markers so rotation/zoom are immediately legible
+    _spawnShape(0, 0, Shape(kind: ShapeKind.ribbon, strokeWidth: 2, colorArgb: 0x66FFFFFF, points: const [120, 240, 680, 240]));
+    _spawnShape(0, 0, Shape(kind: ShapeKind.ribbon, strokeWidth: 2, colorArgb: 0x66FFFFFF, points: const [400, 90, 400, 390]));
     _spawnRect(400, 240, 24, 24, 0xFFFFD54F);
+    _spawnLabel(400, 82, 'N', 12, 0xFFFFD54F, center: true, screenSpace: false);
+    _spawnLabel(400, 398, 'S', 12, 0xFF90CAF9, center: true, screenSpace: false);
+    _spawnLabel(698, 240, 'E', 12, 0xFF81C784, center: true, screenSpace: false);
+    _spawnLabel(102, 240, 'W', 12, 0xFFEF5350, center: true, screenSpace: false);
     _header('CAMERA, RIG & ROTATION', 'Use Controls tab for rotation, zoom & shake()');
   }
 
   void _buildParallaxScene() {
+    const layerColors = [0xFF1A2436, 0xFF23324A, 0xFF2D4363, 0xFF39567D, 0xFF476B99];
     for (var layer = 0; layer < _parallaxLayers; layer++) {
-      for (var i = 0; i < 6; i++) {
-        _spawnRect(80.0 + i * 130, 360.0 - layer * 62, 90.0 - layer * 10, 56.0 + layer * 16, 0xFF1E293B + layer * 0x0A1520);
+      final speed = 18.0 + layer * 26.0;
+      for (var i = 0; i < 7; i++) {
+        final baseX = i * 135.0;
+        final id = _world.spawn();
+        _world.setComponent(id, Position(baseX, 375.0 - layer * 56));
+        _world.setComponent(
+          id,
+          Shape(
+            kind: ShapeKind.roundedRect,
+            width: 96.0 - layer * 8,
+            height: 60.0 + layer * 10,
+            cornerRadius: 6,
+            colorArgb: layerColors[layer % layerColors.length],
+            zIndex: layer,
+          ),
+        );
+        _parallaxItems.add((id, baseX, speed));
       }
     }
-    _header('PARALLAX & VIEWPORT', 'ViewportConfig.fittingWorld(800, 480) · $_parallaxLayers depth layers');
+    _header('PARALLAX & VIEWPORT', 'Live multi-layer scrolling · $_parallaxLayers depth layers');
   }
 
   void _buildTilemapScene() {
@@ -1005,8 +1204,11 @@ class _FeatureShowcaseAppState extends State<FeatureShowcaseApp> {
   void _buildPostFxScene() {
     final palette = [0xFFEF5350, 0xFFFFCA28, 0xFF66BB6A, 0xFF42A5F5, 0xFFAB47BC];
     for (var i = 0; i < 5; i++) {
-      _spawnRect(140.0 + i * 130, 250, 96, 180, palette[i]);
+      _spawnRect(140.0 + i * 130, 245, 100, 170, palette[i]);
     }
+    _spawnShape(400, 245, Shape(kind: ShapeKind.circle, width: 84, height: 84, colorArgb: 0xFFFFFFFF, zIndex: 2));
+    _spawnShape(400, 245, Shape(kind: ShapeKind.ring, width: 112, height: 112, strokeWidth: 4, colorArgb: 0xFFFFEE58, zIndex: 2));
+    _spawnLabel(400, 365, 'Preset: ${["Off", "Grade + CRT Scan", "Shader CRT", "Bloom"][_postFxPreset.clamp(0, 3)]} · Colorblind: $_colorblindMode', 12, 0xFFE0E0E0, center: true, screenSpace: false);
     _header('POST-FX & COLORBLIND', 'PostProcessed + ShaderPostFx + colorblindFiltered($_colorblindMode)');
   }
 
@@ -1022,17 +1224,41 @@ class _FeatureShowcaseAppState extends State<FeatureShowcaseApp> {
     final rem = _inputBuffer.remainingSeconds('jump');
     final frac = (_bufferWindow > 0 ? (rem / _bufferWindow) : 0.0).clamp(0.0, 1.0);
     _spawnRect(400, 240, 560, 160, 0xFF1F2A3A);
-    _spawnShape(200, 215, Shape(kind: ShapeKind.circle, width: 38, height: 38, colorArgb: frac > 0 ? 0xFF4CAF50 : 0xFF37474F));
+    _bufDotEntity = _spawnShape(200, 215, Shape(kind: ShapeKind.circle, width: 38, height: 38, colorArgb: frac > 0 ? 0xFF4CAF50 : 0xFF37474F, zIndex: 2));
     _spawnLabel(200, 215, 'JMP', 10, 0xFFFFFFFF, center: true, screenSpace: false);
     // Live decay progress bar
     _spawnRect(440, 215, 320, 18, 0xFF263238);
-    if (frac > 0.01) {
-      final w = 320.0 * frac;
-      _spawnRect(280 + w * 0.5, 215, w, 18, 0xFF66BB6A);
+    final w = math.max(0.0, 320.0 * frac);
+    _bufBarEntity = _spawnShape(280 + w * 0.5, 215, Shape(kind: ShapeKind.roundedRect, width: w, height: 18, cornerRadius: 4, colorArgb: 0xFF66BB6A, zIndex: 2));
+    _bufTextEntity = _world.spawn();
+    _world.setComponent(_bufTextEntity!, Position(440, 246));
+    _world.setComponent(_bufTextEntity!, ztext.Text('Buffer remaining: ${rem.toStringAsFixed(2)}s / ${_bufferWindow.toStringAsFixed(2)}s', fontSize: 12, colorArgb: 0xFFFFFFFF, screenSpace: false, align: ztext.TextAlignment.center, zIndex: 100));
+    _bufLastEntity = _world.spawn();
+    _world.setComponent(_bufLastEntity!, Position(400, 282));
+    _world.setComponent(_bufLastEntity!, ztext.Text('Last consume: $_lastConsumed', fontSize: 12, colorArgb: 0xFF81C784, screenSpace: false, align: ztext.TextAlignment.center, zIndex: 100));
+    _header('INPUT & INPUTBUFFER', 'Live decaying action buffer, InputContexts & GamepadController');
+  }
+
+  void _stepInputBufferScene() {
+    final rem = _inputBuffer.remainingSeconds('jump');
+    final frac = (_bufferWindow > 0 ? (rem / _bufferWindow) : 0.0).clamp(0.0, 1.0);
+    if (_bufDotEntity != null) {
+      _world.getComponent<Shape>(_bufDotEntity!)?.colorArgb =
+          frac > 0 ? 0xFF4CAF50 : 0xFF37474F;
     }
-    _spawnLabel(440, 246, 'Buffer remaining: ${rem.toStringAsFixed(2)}s / ${_bufferWindow.toStringAsFixed(2)}s', 12, 0xFFFFFFFF, center: true, screenSpace: false);
-    _spawnLabel(400, 282, 'Last consume: $_lastConsumed', 12, 0xFF81C784, center: true, screenSpace: false);
-    _header('INPUT & INPUTBUFFER', 'Action buffering, InputContexts & GamepadController mapping');
+    if (_bufBarEntity != null) {
+      final w = math.max(0.0, 320.0 * frac);
+      _world.getComponent<Position>(_bufBarEntity!)?.x = 280 + w * 0.5;
+      _world.getComponent<Shape>(_bufBarEntity!)?.width = w;
+    }
+    if (_bufTextEntity != null) {
+      _world.getComponent<ztext.Text>(_bufTextEntity!)?.text =
+          'Buffer remaining: ${rem.toStringAsFixed(2)}s / ${_bufferWindow.toStringAsFixed(2)}s';
+    }
+    if (_bufLastEntity != null) {
+      _world.getComponent<ztext.Text>(_bufLastEntity!)?.text =
+          'Last consume: $_lastConsumed';
+    }
   }
 
   void _buildAudioSpatialScene() {
@@ -1078,28 +1304,38 @@ class _FeatureShowcaseAppState extends State<FeatureShowcaseApp> {
   void _buildAiBtFsmScene() {
     // Root selector node
     const rootX = 400.0;
-    const rootY = 175.0;
-    const childY = 275.0;
+    const rootY = 165.0;
+    const childY = 260.0;
     const labels = ['Patrol', 'Chase', 'Guard', 'Flee'];
+    const fsmStates = ['IDLE', 'PATROL', 'ALERT', 'CHASE'];
+    final firstChoice = _lastBtOrder.split(' -> ').first;
     for (var i = 0; i < 4; i++) {
       final cx = 190.0 + i * 140.0;
+      final active = firstChoice == labels[i];
       _spawnShape(
         0,
         0,
         Shape(
           kind: ShapeKind.ribbon,
-          strokeWidth: 2,
-          colorArgb: 0xAA4FC3F7,
+          strokeWidth: active ? 3 : 2,
+          colorArgb: active ? 0xFFFFD54F : 0xAA4FC3F7,
           points: [rootX, rootY, cx, childY],
         ),
       );
-      _spawnRect(cx, childY, 96, 40, 0xFF1F2A3A);
-      _spawnLabel(cx, childY, labels[i], 11, 0xFFE0E0E0, center: true, screenSpace: false);
+      _spawnRect(cx, childY, 96, 40, active ? 0xFF2E7D32 : 0xFF1F2A3A);
+      _spawnLabel(cx, childY, labels[i], 11, 0xFFFFFFFF, center: true, screenSpace: false);
     }
-    _spawnRect(rootX, rootY, 170, 42, 0xFF00695C);
+    _spawnRect(rootX, rootY, 176, 42, 0xFF00695C);
     _spawnLabel(rootX, rootY, 'BTRandomSelector', 11, 0xFFFFFFFF, center: true, screenSpace: false);
-    _spawnLabel(400, 336, 'Order: $_lastBtOrder   (seed=$_seed)', 12, 0xFF4FC3F7, center: true, screenSpace: false);
-    _header('BEHAVIOR TREES & FSM', 'Deterministic BT shuffle, StateMachine & Steering primitives');
+    _spawnLabel(400, 314, 'BT Order: $_lastBtOrder   (seed=$_seed)', 12, 0xFF4FC3F7, center: true, screenSpace: false);
+    // FSM state strip
+    for (var i = 0; i < fsmStates.length; i++) {
+      final fx = 220.0 + i * 120.0;
+      final cur = i == _fsmStateIdx;
+      _spawnRect(fx, 368, 96, 30, cur ? 0xFF5C6BC0 : 0xFF161D29);
+      _spawnLabel(fx, 368, fsmStates[i], 10, cur ? 0xFFFFFFFF : 0xFF90A4AE, center: true, screenSpace: false);
+    }
+    _header('BEHAVIOR TREES & FSM', 'Deterministic BT shuffle, StateMachine (${fsmStates[_fsmStateIdx]}) & Steering');
   }
 
   void _buildPathfindingScene() {
@@ -1117,25 +1353,41 @@ class _FeatureShowcaseAppState extends State<FeatureShowcaseApp> {
     for (var r = 0; r < rows; r++) {
       for (var c = 0; c < cols; c++) {
         final idx = r * cols + c;
-        final color = _blockedCells.contains(idx)
-            ? 0xFF37474F
-            : pathSet.contains(idx)
-                ? 0xFF66BB6A
-                : 0xFF1F2A3A;
-        _spawnRect(180.0 + c * 62, 110.0 + r * 54, 56, 48, color);
+        final x = 180.0 + c * 62;
+        final y = 110.0 + r * 54;
+        final isStart = r == 0 && c == 0;
+        final isGoal = r == rows - 1 && c == cols - 1;
+        final color = isStart
+            ? 0xFF2196F3
+            : isGoal
+                ? 0xFFFFB74D
+                : _blockedCells.contains(idx)
+                    ? 0xFF37474F
+                    : pathSet.contains(idx)
+                        ? 0xFF66BB6A
+                        : 0xFF1F2A3A;
+        _spawnRect(x, y, 56, 48, color);
+        if (isStart) _spawnLabel(x, y, 'S', 14, 0xFFFFFFFF, center: true, screenSpace: false);
+        if (isGoal) _spawnLabel(x, y, 'G', 14, 0xFF10151D, center: true, screenSpace: false);
       }
     }
     _header('PATHFINDING & FLOW FIELDS', 'GridNavigator A* path (${path.length} steps) across $cols×$rows grid');
   }
 
   void _buildDialogueI18nScene() {
-    final text = _rtlPreview
-        ? 'سلام! به نمایشگاه زروان خوش آمدید.'
-        : 'Hello! Welcome to the ZARVAN Showcase.';
-    _spawnRect(400, 240, 620, 140, 0xFF1F2A3A);
-    _spawnLabel(400, 210, 'Node: $_dialogueNode  ·  Locale: ${_rtlPreview ? "fa (RTL)" : "en (LTR)"}', 13, 0xFFC8A66A, center: true, screenSpace: false);
-    _spawnLabel(400, 248, text, 17, 0xFFFFFFFF, center: true, screenSpace: false);
-    _header('DIALOGUE, I18N & RTL', 'JSON dialogue graph + 33+ locale configs including RTL');
+    final copy = switch ((_dialogueNode, _rtlPreview)) {
+      ('quest', true) => 'ماموریت: سه بلور باستانی را در دروازهٔ شمال پیدا کن.',
+      ('quest', false) => 'Quest: Find three ancient crystals beyond the North Gate.',
+      ('lore', true) => 'زروان یک موتور دوبعدی شبیه‌سازی‌محور با هستهٔ خالص Dart است.',
+      ('lore', false) => 'ZARVAN is a simulation-first 2D engine with a pure-Dart core.',
+      (_, true) => 'سلام! به نمایشگاه زروان خوش آمدید.',
+      _ => 'Hello! Welcome to the ZARVAN Showcase.',
+    };
+    _spawnRect(400, 240, 640, 148, 0xFF1F2A3A);
+    _spawnLabel(400, 204, 'Node: $_dialogueNode  ·  Locale: ${_rtlPreview ? "fa (RTL)" : "en (LTR)"}', 13, 0xFFC8A66A, center: true, screenSpace: false);
+    _spawnLabel(400, 248, copy, 16, 0xFFFFFFFF, center: true, screenSpace: false);
+    _spawnLabel(400, 286, 'Choices: [Welcome]  [Quest]  [Lore]', 11, 0xFF90CAF9, center: true, screenSpace: false);
+    _header('DIALOGUE, I18N & RTL', 'Branching JSON dialogue graph + 33+ locale configs including RTL');
   }
 
   void _buildDatabaseSaveScene() {
@@ -1164,8 +1416,8 @@ class _FeatureShowcaseAppState extends State<FeatureShowcaseApp> {
         points: const [160, 250, 400, 250, 640, 250],
       ),
     );
-    _spawnShape(280, 250, Shape(kind: ShapeKind.circle, width: 10, height: 10, colorArgb: 0xFFFFD54F));
-    _spawnShape(520, 250, Shape(kind: ShapeKind.circle, width: 10, height: 10, colorArgb: 0xFF81C784));
+    _netPktA = _spawnShape(280, 250, Shape(kind: ShapeKind.circle, width: 12, height: 12, colorArgb: 0xFFFFD54F, zIndex: 2));
+    _netPktB = _spawnShape(520, 250, Shape(kind: ShapeKind.circle, width: 12, height: 12, colorArgb: 0xFF81C784, zIndex: 2));
     _spawnRect(160, 250, 110, 56, 0xFF5C6BC0);
     _spawnLabel(160, 250, 'CLIENT A', 11, 0xFFFFFFFF, center: true, screenSpace: false);
     _spawnRect(400, 250, 120, 64, 0xFF26A69A);
@@ -1233,14 +1485,28 @@ class _FeatureShowcaseAppState extends State<FeatureShowcaseApp> {
       _spawnLabel(cx, cy, p.blocked ? 'BLOCKED' : 'Poly ${p.id}', 11, 0xFFE0E0E0, center: true, screenSpace: false);
     }
     final path = mesh.findPath(fromX: 120, fromY: 250, toX: 680, toY: 250);
+    if (path.length >= 2) {
+      _spawnShape(
+        0,
+        0,
+        Shape(
+          kind: ShapeKind.ribbon,
+          strokeWidth: 3,
+          colorArgb: 0xAA4CAF50,
+          points: [for (final (px, py) in path) ...[px, py]],
+          zIndex: 2,
+        ),
+      );
+    }
     for (final (px, py) in path) {
-      _spawnShape(px, py, Shape(kind: ShapeKind.circle, width: 12, height: 12, colorArgb: 0xFF4CAF50));
+      _spawnShape(px, py, Shape(kind: ShapeKind.circle, width: 12, height: 12, colorArgb: 0xFF4CAF50, zIndex: 3));
     }
     final a = const RvoAgent(x: 340, y: 250, vx: 60, vy: 0, radius: 12);
     final b = const RvoAgent(x: 420, y: 250, vx: -60, vy: 0, radius: 12);
     final (rvx, rvy) = computeRvoVelocity(agent: a, neighbors: [b], preferredVx: 60, preferredVy: 0);
-    _spawnShape(a.x, a.y, Shape(kind: ShapeKind.circle, width: 22, height: 22, colorArgb: 0xFF2196F3));
-    _spawnShape(b.x, b.y, Shape(kind: ShapeKind.circle, width: 22, height: 22, colorArgb: 0xFFFF7043));
+    _spawnShape(a.x, a.y, Shape(kind: ShapeKind.circle, width: 22, height: 22, colorArgb: 0xFF2196F3, zIndex: 3));
+    _spawnShape(0, 0, Shape(kind: ShapeKind.ribbon, strokeWidth: 2.5, colorArgb: 0xFF4FC3F7, points: [a.x, a.y, a.x + rvx * 0.9, a.y + rvy * 0.9], zIndex: 3));
+    _spawnShape(b.x, b.y, Shape(kind: ShapeKind.circle, width: 22, height: 22, colorArgb: 0xFFFF7043, zIndex: 3));
     _header(
       'NAVMESH2D & RVO (P2)',
       'Path nodes: ${path.length} · center=${blockCenter ? "blocked" : "open"} · RVO v=(${rvx.toStringAsFixed(1)}, ${rvy.toStringAsFixed(1)})',
@@ -1271,7 +1537,7 @@ class _FeatureShowcaseAppState extends State<FeatureShowcaseApp> {
       // Fixed anchor square
       _spawnRect(x, ay, 14, 14, 0xFF90A4AE);
       // Connecting guide rod / track
-      _spawnShape(
+      final rod = _spawnShape(
         0,
         0,
         Shape(
@@ -1298,6 +1564,9 @@ class _FeatureShowcaseAppState extends State<FeatureShowcaseApp> {
         ),
       );
       _world.componentsOf<Shape>().set(e, Shape(kind: ShapeKind.circle, width: 22, height: 22, colorArgb: 0xFFFFB74D));
+      if (kinds[i] != JointKind.prismatic) {
+        _jointRods.add((e, rod, x, ay));
+      }
       _spawnLabel(x, 355, kinds[i].name.toUpperCase(), 10, 0xFFE0E0E0, center: true, screenSpace: false);
     }
     _header('EXTENDED JOINTS & FORCE FIELDS (P2)', 'hinge · prismatic · weld · wheel · gear · pulley · force=${_vortexStrength.round()}');
@@ -1384,6 +1653,9 @@ class _FeatureShowcaseAppState extends State<FeatureShowcaseApp> {
         trailLength: 6,
       ),
     );
+    _spawnLabel(210, 340, 'texturedPolygon', 10, 0xFFFFD54F, center: true, screenSpace: false);
+    _spawnLabel(400, 128, 'cubicBezier + handles', 10, 0xFF00E5FF, center: true, screenSpace: false);
+    _spawnLabel(540, 340, 'colorRamp + trails', 10, 0xFFFF8A65, center: true, screenSpace: false);
     _header('BEZIER CURVES & PARTICLE TRAILS (P2)', 'stroke=${_shapeStroke.round()}px · rate=${_particleRate.round()}/s · live colorRamp + ring-buffer trails');
   }
 
@@ -1424,13 +1696,15 @@ class _FeatureShowcaseAppState extends State<FeatureShowcaseApp> {
     }
     _spawnShape(0, 0, Shape(kind: ShapeKind.ribbon, strokeWidth: 3, colorArgb: 0xFF00E5FF, zIndex: 2, points: curvePts));
     final markerT = 0.35;
-    _spawnShape(145 + markerT * 210, 290 - (val / 100.0) * 100, Shape(kind: ShapeKind.circle, width: 12, height: 12, colorArgb: 0xFFFFD54F, zIndex: 3));
-    _spawnLabel(250, 326, 'EaseInOutCubic(0.35) = ${val.toStringAsFixed(1)}', 10, 0xFFFFD54F, center: true, screenSpace: false);
+    _kfDotEntity = _spawnShape(145 + markerT * 210, 290 - (val / 100.0) * 100, Shape(kind: ShapeKind.circle, width: 12, height: 12, colorArgb: 0xFFFFD54F, zIndex: 3));
+    _kfLabelEntity = _world.spawn();
+    _world.setComponent(_kfLabelEntity!, Position(250, 326));
+    _world.setComponent(_kfLabelEntity!, ztext.Text('EaseInOutCubic(0.35) = ${val.toStringAsFixed(1)}', fontSize: 10, colorArgb: 0xFFFFD54F, screenSpace: false, align: ztext.TextAlignment.center, zIndex: 100));
 
     // StemMixer bars (explicit zIndex: 2 so bars render above background panel)
     _spawnRect(560, 210, 250, 90, 0xFF1F2A3A);
-    _spawnShape(510, 232 - mixer['drums']!.volume * 24, Shape(kind: ShapeKind.roundedRect, width: 34, height: mixer['drums']!.volume * 48, colorArgb: 0xFF81C784, zIndex: 2));
-    _spawnShape(610, 232 - mixer['bass']!.volume * 24, Shape(kind: ShapeKind.roundedRect, width: 34, height: mixer['bass']!.volume * 48, colorArgb: 0xFF64B5F6, zIndex: 2));
+    _stemDrumBar = _spawnShape(510, 232 - mixer['drums']!.volume * 24, Shape(kind: ShapeKind.roundedRect, width: 34, height: mixer['drums']!.volume * 48, colorArgb: 0xFF81C784, zIndex: 2));
+    _stemBassBar = _spawnShape(610, 232 - mixer['bass']!.volume * 24, Shape(kind: ShapeKind.roundedRect, width: 34, height: mixer['bass']!.volume * 48, colorArgb: 0xFF64B5F6, zIndex: 2));
     _spawnLabel(510, 246, 'DRUMS', 9, 0xFF81C784, center: true, screenSpace: false);
     _spawnLabel(610, 246, 'BASS', 9, 0xFF64B5F6, center: true, screenSpace: false);
     _spawnLabel(560, 178, 'StemMixer @ beat ${clock.beatIndex}', 10, 0xFFE0E0E0, center: true, screenSpace: false);
@@ -1699,6 +1973,18 @@ class _FeatureShowcaseAppState extends State<FeatureShowcaseApp> {
         return [
           Text('game.score: $_varScore', style: const TextStyle(fontSize: 11, color: Colors.white70)),
           Slider(value: _varScore.toDouble(), min: 0, max: 300, onChanged: (v) => setState(() { _varScore = v.toInt(); _rebuildScene(); })),
+          Wrap(
+            spacing: 4,
+            children: [
+              for (final preset in [40, 120, 220, 300])
+                ChoiceChip(
+                  visualDensity: VisualDensity.compact,
+                  label: Text('$preset', style: const TextStyle(fontSize: 10)),
+                  selected: _varScore == preset,
+                  onSelected: (_) => setState(() { _varScore = preset; _rebuildScene(); _log('Set game.score = $preset'); }),
+                ),
+            ],
+          ),
         ];
       case ShowcaseSceneId.hierarchy:
         return [
@@ -1827,6 +2113,11 @@ class _FeatureShowcaseAppState extends State<FeatureShowcaseApp> {
           ),
           Text('Rate: ${_particleRate.toInt()}/s', style: const TextStyle(fontSize: 11, color: Colors.white70)),
           Slider(value: _particleRate, min: 5, max: 90, onChanged: (v) => setState(() { _particleRate = v; _rebuildScene(); })),
+          ElevatedButton.icon(
+            onPressed: () => setState(() { _rebuildScene(); _log('Triggered particle burst'); }),
+            icon: const Icon(Icons.auto_awesome, size: 14),
+            label: const Text('Trigger Burst', style: TextStyle(fontSize: 11)),
+          ),
         ];
       case ShowcaseSceneId.postFx:
         return [
@@ -1917,12 +2208,39 @@ class _FeatureShowcaseAppState extends State<FeatureShowcaseApp> {
             icon: const Icon(Icons.play_arrow, size: 14),
             label: const Text('Play Test Tone', style: TextStyle(fontSize: 11)),
           ),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 4,
+            children: [
+              for (final (label, pan) in [('Pan L', -0.9), ('Center', 0.0), ('Pan R', 0.9)])
+                OutlinedButton(
+                  onPressed: () {
+                    final status = playShowcaseTestTone(volume: 0.75, pan: pan, pitch: 1.0);
+                    setState(() => _log('$label -> $status'));
+                  },
+                  child: Text(label, style: const TextStyle(fontSize: 10)),
+                ),
+            ],
+          ),
         ];
       case ShowcaseSceneId.aiBtFsm:
         return [
-          ElevatedButton(
-            onPressed: () { _seed++; _rollDeterministicBt(); },
-            child: Text('Roll BT (seed $_seed)', style: const TextStyle(fontSize: 11)),
+          Wrap(
+            spacing: 6,
+            children: [
+              ElevatedButton(
+                onPressed: () { _seed++; _rollDeterministicBt(); },
+                child: Text('Roll BT (seed $_seed)', style: const TextStyle(fontSize: 11)),
+              ),
+              OutlinedButton(
+                onPressed: () => setState(() {
+                  _fsmStateIdx = (_fsmStateIdx + 1) % 4;
+                  _rebuildScene();
+                  _log('FSM -> ${const ['IDLE', 'PATROL', 'ALERT', 'CHASE'][_fsmStateIdx]}');
+                }),
+                child: const Text('Step FSM', style: TextStyle(fontSize: 11)),
+              ),
+            ],
           ),
         ];
       case ShowcaseSceneId.pathfinding:
@@ -1957,7 +2275,19 @@ class _FeatureShowcaseAppState extends State<FeatureShowcaseApp> {
             contentPadding: EdgeInsets.zero,
             title: const Text('Persian (RTL)', style: TextStyle(fontSize: 11, color: Colors.white)),
             value: _rtlPreview,
-            onChanged: (v) => setState(() { _rtlPreview = v; _dialogueNode = v ? 'welcome_fa' : 'start'; _rebuildScene(); }),
+            onChanged: (v) => setState(() { _rtlPreview = v; _rebuildScene(); }),
+          ),
+          Wrap(
+            spacing: 4,
+            children: [
+              for (final (node, label) in [('start', 'Welcome'), ('quest', 'Quest'), ('lore', 'Lore')])
+                ChoiceChip(
+                  visualDensity: VisualDensity.compact,
+                  label: Text(label, style: const TextStyle(fontSize: 10)),
+                  selected: _dialogueNode == node,
+                  onSelected: (_) => setState(() { _dialogueNode = node; _rebuildScene(); _log('Dialogue -> $node'); }),
+                ),
+            ],
           ),
         ];
       case ShowcaseSceneId.networking:
@@ -2016,9 +2346,26 @@ class _FeatureShowcaseAppState extends State<FeatureShowcaseApp> {
         ];
       case ShowcaseSceneId.gameplayGenres:
         return [
-          ElevatedButton(
-            onPressed: () => setState(() { _genreIndex = (_genreIndex + 1) % 7; _rebuildScene(); }),
-            child: const Text('Next Genre Module', style: TextStyle(fontSize: 11)),
+          Wrap(
+            spacing: 4,
+            runSpacing: 4,
+            children: [
+              for (final (idx, label) in const [
+                (0, 'Platformer'),
+                (1, 'Strategy'),
+                (2, 'Idle'),
+                (3, 'Quiz'),
+                (4, 'Match-3'),
+                (5, 'Factory'),
+                (6, 'Achievements'),
+              ])
+                ChoiceChip(
+                  visualDensity: VisualDensity.compact,
+                  label: Text(label, style: const TextStyle(fontSize: 9.5)),
+                  selected: _genreIndex == idx,
+                  onSelected: (_) => setState(() { _genreIndex = idx; _rebuildScene(); _log('Genre -> $label'); }),
+                ),
+            ],
           ),
         ];
       case ShowcaseSceneId.navMeshRvo:

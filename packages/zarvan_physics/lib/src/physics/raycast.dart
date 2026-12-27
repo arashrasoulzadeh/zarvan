@@ -564,6 +564,62 @@ List<EntityId> queryPolygon(
   return matches;
 }
 
+/// Sweeps a circle of [radius] from ([fromX], [fromY]) to ([toX], [toY])
+/// against all `Collider` entities (Minkowski sum circle-vs-circle test),
+/// returning the nearest contact with its surface normal, or `null` if missed.
+RaycastHit? circleCast(
+  World world, {
+  required double fromX,
+  required double fromY,
+  required double toX,
+  required double toY,
+  required double radius,
+  EntityId? exclude,
+}) {
+  final positions = world.componentsOf<Position>();
+  final colliders = world.componentsOf<Collider>();
+  final dx = toX - fromX;
+  final dy = toY - fromY;
+  final lenSq = dx * dx + dy * dy;
+  if (lenSq < 1e-9) return null;
+  final invLenSq = 1.0 / lenSq;
+  final totalLen = sqrt(lenSq);
+
+  EntityId? bestEntity;
+  var bestT = double.infinity;
+  for (var i = 0; i < colliders.length; i++) {
+    final entity = colliders.entityAt(i);
+    if (entity == exclude) continue;
+    final pos = positions.get(entity);
+    if (pos == null) continue;
+    final combinedR = colliders.denseAt(i).radius + radius;
+    final t = _raySphereT(fromX, fromY, dx, dy, lenSq, invLenSq, pos, combinedR);
+    if (t != null && t < bestT) {
+      bestT = t;
+      bestEntity = entity;
+    }
+  }
+  final hitEntity = bestEntity;
+  if (hitEntity == null) return null;
+  final center = positions.get(hitEntity)!;
+  final hitCenterX = fromX + dx * bestT;
+  final hitCenterY = fromY + dy * bestT;
+  final nx = hitCenterX - center.x;
+  final ny = hitCenterY - center.y;
+  final nLen = sqrt(nx * nx + ny * ny);
+  final unx = nLen > 1e-9 ? nx / nLen : 0.0;
+  final uny = nLen > 1e-9 ? ny / nLen : 0.0;
+  final rTarget = colliders.get(hitEntity)!.radius;
+  return RaycastHit(
+    x: center.x + unx * rTarget,
+    y: center.y + uny * rTarget,
+    distance: totalLen * bestT,
+    entity: hitEntity,
+    normalX: unx,
+    normalY: uny,
+  );
+}
+
 /// The segment-parameter `t` (0..1 along `from` -> `from + (dx,dy)`)
 /// where the ray first enters [center]'s circle of [radius], or `null`
 /// if it never does (including entirely behind `from` or past the

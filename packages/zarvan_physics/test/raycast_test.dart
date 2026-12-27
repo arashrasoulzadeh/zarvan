@@ -442,6 +442,20 @@ void main() {
         ys: Float64List.fromList([-10, -10, 10, 10]),
       );
       expect(polyHits, [close]);
+
+      final sweep = circleCast(
+        world,
+        fromX: -20,
+        fromY: 0,
+        toX: 40,
+        toY: 0,
+        radius: 5,
+      );
+      expect(sweep, isNotNull);
+      expect(sweep!.entity, close);
+      expect(sweep.distance, closeTo(20, 1e-6));
+      expect(sweep.normalX, closeTo(-1, 1e-6));
+      expect(sweep.normalY, closeTo(0, 1e-6));
     });
   });
 }

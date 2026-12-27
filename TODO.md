@@ -57,10 +57,10 @@ Standalone priority tiers separated from the existing backlog sections below.
 - [ ] Extend spatial queries in
   [`raycast.dart`](packages/zarvan_physics/lib/src/physics/raycast.dart) and
   [`world_spatial.dart`](packages/zarvan_physics/lib/src/physics/world_spatial.dart):
-  shape casts (circle/box/capsule sweep) and raycasts against `PlatformBody`
-  and `RigidBody2D` (hit normals on `raycastTileMap`/`raycastEntities`,
-  `raycastEntitiesAll`, `raycastAabb`, `queryCircle`, `queryAabb`, and
-  `queryPolygon` are shipped).
+  box/capsule sweeps and raycasts against `PlatformBody` and `RigidBody2D`
+  (hit normals on `raycastTileMap`/`raycastEntities`, `raycastEntitiesAll`,
+  `raycastAabb`, `queryCircle`, `queryAabb`, `queryPolygon`, and `circleCast`
+  are shipped).
 - [ ] Extend `EngineView` / `Camera` beyond the shipped opt-in
   `EngineView.ySort` (sprite depth sorting) and `Camera.rotation`
   (`worldToScreen`/`screenToWorld`): Y-sort support for non-sprite draw items

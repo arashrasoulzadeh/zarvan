@@ -4638,7 +4638,7 @@ class _EnginePainter extends CustomPainter {
   ) {
     final shapes = world.componentsOf<Shape>();
     if (shapes.length == 0) return order;
-    Map<int, List<({Shape shape, Offset center, double zoom})>>? byZ;
+    Map<int, List<({Shape shape, Offset center, double zoom, double sortY})>>? byZ;
     for (var i = 0; i < shapes.length; i++) {
       final entity = shapes.entityAt(i);
       final shape = shapes.denseAt(i);
@@ -4668,11 +4668,15 @@ class _EnginePainter extends CustomPainter {
         shape: shape,
         center: center,
         zoom: zoom,
+        sortY: worldPos.dy,
       ));
     }
     if (byZ == null) return order;
     for (final entry in byZ.entries) {
       final batch = entry.value;
+      if (ySort && batch.length > 1) {
+        batch.sort((a, b) => a.sortY.compareTo(b.sortY));
+      }
       items.add(
         _DrawItem(entry.key, order++, (canvas) {
           final paint = Paint();

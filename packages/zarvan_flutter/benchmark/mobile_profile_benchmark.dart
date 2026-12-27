@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
+import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart' hide Velocity;
@@ -100,6 +101,7 @@ class _MobileBenchmarkAppState extends State<_MobileBenchmarkApp> {
     }
 
     WidgetsBinding.instance.addTimingsCallback(onTimings);
+    final rssBefore = ProcessInfo.currentRss;
     final initWatch = Stopwatch()..start();
     setState(() {
       _status = 'Rendering: $name';
@@ -161,6 +163,43 @@ class _MobileBenchmarkAppState extends State<_MobileBenchmarkApp> {
     final jank60 = rasterUs.where((u) => u > FrameBudget.fps60Ms * 1000).length;
     final jank120 = rasterUs.where((u) => u > FrameBudget.fps120Ms * 1000).length;
     final jank144 = rasterUs.where((u) => u > (1000.0 / 144.0) * 1000).length;
+    final maxPaint = paintMsList.isEmpty ? 0.0 : paintMsList.reduce(math.max);
+    final maxLight = lightMsList.isEmpty ? 0.0 : lightMsList.reduce(math.max);
+    final rssAfter = ProcessInfo.currentRss;
+    final rssDeltaMb = (rssAfter - rssBefore) / (1024.0 * 1024.0);
+    final uiMed = buildStats?.medianMs ?? 0.0;
+    final uiP95 = buildStats?.p95Ms ?? 0.0;
+    final uiP99 = buildStats?.p99Ms ?? 0.0;
+    final gpuMed = rasterStats.medianMs;
+    final gpuP95 = rasterStats.p95Ms;
+    final gpuP99 = rasterStats.p99Ms;
+    final worstP95 = math.max(uiP95, gpuP95);
+    final worstMed = math.max(uiMed, gpuMed);
+    double stdDev(List<double> us) {
+      if (us.length < 2) return 0;
+      final mean = us.reduce((a, b) => a + b) / us.length;
+      var sum = 0.0;
+      for (final x in us) {
+        final d = x - mean;
+        sum += d * d;
+      }
+      return math.sqrt(sum / us.length) / 1000.0;
+    }
+    final uiStdMs = stdDev(buildUs);
+    final gpuStdMs = stdDev(rasterUs);
+    final (grade, gradeCode) = worstP95 <= (1000.0 / 144.0) && jank144 == 0
+        ? ('144FPS_LOCK', 144)
+        : (worstP95 <= FrameBudget.fps120Ms && jank120 == 0
+              ? ('120FPS_LOCK', 120)
+              : (worstP95 <= FrameBudget.fps60Ms && jank60 == 0
+                    ? ('60FPS_LOCK', 60)
+                    : (worstMed <= 33.33
+                          ? ('OVER_60_JANK', 30)
+                          : ('CRITICAL_DROP', 0))));
+    // ignore: avoid_print
+    print(
+      'ZARVAN_SCENE:$id|UI=${uiMed.toStringAsFixed(2)}|GPU=${gpuMed.toStringAsFixed(2)}|P95=${gpuP95.toStringAsFixed(2)}|j60=$jank60/${rasterStats.count}|grade=$grade|dRSS=${rssDeltaMb.toStringAsFixed(1)}MB',
+    );
 
     return BenchmarkCaseResult(
       id: id,
@@ -173,21 +212,29 @@ class _MobileBenchmarkAppState extends State<_MobileBenchmarkApp> {
       initMs: initWatch.elapsedMicroseconds / 1000.0,
       stats: rasterStats,
       unit: 'ms/raster(gpu)',
-      rssBytesAfter: ProcessInfo.currentRss,
+      rssBytesAfter: rssAfter,
       evaluateFrameBudget: true,
       extraMetrics: {
-        'uiBuildMedianMs': buildStats?.medianMs ?? 0,
-        'uiBuildP95Ms': buildStats?.p95Ms ?? 0,
+        'uiBuildMedianMs': uiMed,
+        'uiBuildP95Ms': uiP95,
+        'uiBuildP99Ms': uiP99,
         'uiBuildMaxMs': buildStats?.maxMs ?? 0,
-        'gpuRasterMedianMs': rasterStats.medianMs,
-        'gpuRasterP95Ms': rasterStats.p95Ms,
+        'gpuRasterMedianMs': gpuMed,
+        'gpuRasterP95Ms': gpuP95,
+        'gpuRasterP99Ms': gpuP99,
         'gpuRasterMaxMs': rasterStats.maxMs,
         'cpuPaintAvgMs': avgPaint,
+        'cpuPaintMaxMs': maxPaint,
         'cpuLightingAvgMs': avgLight,
+        'cpuLightingMaxMs': maxLight,
         'jankFramesOver60fps': jank60,
         'jankFramesOver120fps': jank120,
         'jankFramesOver144fps': jank144,
         'totalMeasuredFrames': rasterStats.count,
+        'uiBuildStdDevMs': uiStdMs,
+        'gpuRasterStdDevMs': gpuStdMs,
+        'rssDeltaMb': rssDeltaMb,
+        'gradeCode': gradeCode,
       },
     );
   }
@@ -2835,6 +2882,951 @@ class _MobileBenchmarkAppState extends State<_MobileBenchmarkApp> {
               }
             }
           },
+        ),
+      );
+    }
+
+    // --- 12 AGGRESSIVE BLIND-SPOT & PROFESSIONAL STRESS BENCHMARKS (90 total) ---
+
+    // Pre-build 8 distinct atlas images for multi-atlas texture-bind thrash testing.
+    final extraAtlases = <String>[];
+    for (var k = 0; k < 8; k++) {
+      final aid = 'thrash_$k';
+      final rec = ui.PictureRecorder();
+      final c = Canvas(rec);
+      final col = Color.fromARGB(
+        255,
+        (60 + k * 27) % 255,
+        (110 + k * 43) % 255,
+        (200 - k * 21).clamp(40, 255),
+      );
+      c.drawRect(const Rect.fromLTWH(0, 0, 16, 16), Paint()..color = col);
+      final aImg = await rec.endRecording().toImage(16, 16);
+      registry.register(aid, SpriteAtlas(aImg, const {'t': Rect.fromLTWH(0, 0, 16, 16)}));
+      extraAtlases.add(aid);
+    }
+
+    // A1. Per-frame GC / allocator churn: spawn 1,000 + destroy 1,000 entities every rendered frame!
+    {
+      final w = World(width: viewW, height: viewH, seed: seed);
+      registerCoreComponents(w);
+      registerFlutterComponents(w);
+      w.addSystem(MovementSystem());
+      for (var i = 0; i < 5000; i++) {
+        final e = w.spawn();
+        final (sx, sy) = fullGrid(i, 5000);
+        w.setComponent(e, Position(sx, sy));
+        w.setComponent(e, Velocity((i % 2 == 0 ? 1 : -1) * 35.0, (i % 3 - 1) * 25.0));
+        w.setComponent(e, Sprite('a', 'tile1', scaleX: 0.6, scaleY: 0.6));
+      }
+      final transient = <EntityId>[];
+      results.add(
+        await _runRenderScene(
+          id: 'mobile.stress.gc_churn.spawn_despawn_live_5k',
+          name: 'STRESS GC Churn (spawn+destroy 1k/frame + 5k live)',
+          entityCount: 6000,
+          world: w,
+          registry: registry,
+          warmupFrames: 10,
+          measuredFrames: 45,
+          onFrame: (f) {
+            for (final id in transient) {
+              w.destroy(id);
+            }
+            transient.clear();
+            for (var i = 0; i < 1000; i++) {
+              final id = w.spawn();
+              final (sx, sy) = fullGrid((i + f * 13) % 1000, 1000);
+              w.setComponent(id, Position(sx, sy));
+              w.setComponent(id, Velocity(25.0, -20.0));
+              w.setComponent(id, Sprite('a', 'tile0', scaleX: 0.5, scaleY: 0.5));
+              transient.add(id);
+            }
+          },
+        ),
+      );
+    }
+
+    // A2. Multi-atlas texture-bind thrash (10k sprites across 8 separate ui.Images & 8 z-layers)
+    {
+      final w = World(width: viewW, height: viewH, seed: seed);
+      registerCoreComponents(w);
+      registerFlutterComponents(w);
+      for (var i = 0; i < 10000; i++) {
+        final e = w.spawn();
+        final (sx, sy) = fullGrid(i, 10000);
+        w.setComponent(e, Position(sx, sy));
+        w.setComponent(e, Sprite(extraAtlases[i % 8], 't', scaleX: 0.6, scaleY: 0.6, zIndex: i % 8));
+      }
+      results.add(
+        await _runRenderScene(
+          id: 'mobile.stress.multi_atlas_thrash.8_atlases',
+          name: 'STRESS Multi-Atlas Thrash (10k sprites, 8 images x 8z)',
+          entityCount: 10000,
+          world: w,
+          registry: registry,
+          warmupFrames: 10,
+          measuredFrames: 40,
+        ),
+      );
+    }
+
+    // A3. Alpha Overdraw Torture (10x full-screen translucent layers + 5k semi-transparent bullets)
+    {
+      final w = World(width: viewW, height: viewH, seed: seed);
+      registerCoreComponents(w);
+      registerFlutterComponents(w);
+      for (var i = 0; i < 10; i++) {
+        final e = w.spawn();
+        w.setComponent(e, Position(halfW, halfH));
+        w.setComponent(
+          e,
+          Sprite(
+            extraAtlases[i % 8],
+            't',
+            scaleX: (viewW / 16.0) + 1.0,
+            scaleY: (viewH / 16.0) + 1.0,
+            tintArgb: 0x38FFFFFF,
+            zIndex: i,
+          ),
+        );
+      }
+      for (var i = 0; i < 5000; i++) {
+        final e = w.spawn();
+        final (sx, sy) = fullGrid(i, 5000);
+        w.setComponent(e, Position(sx, sy));
+        w.setComponent(e, Sprite('a', 'tile1', scaleX: 1.5, scaleY: 1.5, tintArgb: 0x59FFFFFF, zIndex: 10));
+      }
+      results.add(
+        await _runRenderScene(
+          id: 'mobile.stress.alpha_overdraw.10x_fullscreen',
+          name: 'STRESS Alpha Overdraw (10x fullscreen + 5k translucent)',
+          entityCount: 5010,
+          world: w,
+          registry: registry,
+          warmupFrames: 8,
+          measuredFrames: 30,
+        ),
+      );
+    }
+
+    // A4. Rotation Chaos (20,000 rotating + mixed scale + tinted sprites updated EVERY frame)
+    {
+      final w = World(width: viewW, height: viewH, seed: seed);
+      registerCoreComponents(w);
+      registerFlutterComponents(w);
+      final sprites = <Sprite>[];
+      for (var i = 0; i < 20000; i++) {
+        final e = w.spawn();
+        final (sx, sy) = fullGrid(i, 20000);
+        w.setComponent(e, Position(sx, sy));
+        final sp = Sprite(
+          'a',
+          'tile1',
+          scaleX: i.isEven ? 0.65 : -0.65,
+          scaleY: i % 3 == 0 ? 0.9 : 0.45,
+          rotation: i * 0.1,
+          tintArgb: i % 4 == 0 ? 0xFFFF9944 : null,
+        );
+        sprites.add(sp);
+        w.setComponent(e, sp);
+      }
+      results.add(
+        await _runRenderScene(
+          id: 'mobile.stress.rotation_chaos.20k_sprites',
+          name: 'STRESS Rotation Chaos (20k rotating/mixed sprites)',
+          entityCount: 20000,
+          world: w,
+          registry: registry,
+          warmupFrames: 6,
+          measuredFrames: 25,
+          onFrame: (f) {
+            final d = f * 0.08;
+            for (var i = 0; i < sprites.length; i++) {
+              sprites[i].rotation = d + (i & 63) * 0.1;
+            }
+          },
+        ),
+      );
+    }
+
+    // A5. ClipShape soft cutout/reveal storm (16 reveal + 16 cutout w/ softness=6 over 5k moving sprites)
+    {
+      final w = World(width: viewW, height: viewH, seed: seed);
+      registerCoreComponents(w);
+      registerFlutterComponents(w);
+      w.addSystem(MovementSystem());
+      for (var i = 0; i < 5000; i++) {
+        final e = w.spawn();
+        final (sx, sy) = fullGrid(i, 5000);
+        w.setComponent(e, Position(sx, sy));
+        w.setComponent(e, Velocity((i % 2 == 0 ? 1 : -1) * 30.0, (i % 3 - 1) * 20.0));
+        w.setComponent(e, Sprite('a', 'tile1', scaleX: 0.8, scaleY: 0.8));
+      }
+      for (var i = 0; i < 32; i++) {
+        final c = w.spawn();
+        final (cx, cy) = fullGrid(i, 32, pad: 24);
+        w.setComponent(c, Position(cx, cy));
+        w.setComponent(
+          c,
+          ClipShape(
+            isCircle: i.isEven,
+            radius: i < 16 ? 70 : 28,
+            width: i < 16 ? 120 : 52,
+            height: i < 16 ? 120 : 52,
+            mode: i < 16 ? ClipShapeMode.reveal : ClipShapeMode.cutout,
+            softness: 6.0,
+          ),
+        );
+      }
+      results.add(
+        await _runRenderScene(
+          id: 'mobile.stress.clip_cutout_storm.32_soft',
+          name: 'STRESS ClipShape Storm (16 reveal + 16 soft cutout)',
+          entityCount: 5032,
+          world: w,
+          registry: registry,
+          warmupFrames: 6,
+          measuredFrames: 25,
+        ),
+      );
+    }
+
+    // A6. Full Shader Post-FX + 32 flickering lights + DayNight + ScreenTint + zoom/shake
+    {
+      final w = World(width: viewW, height: viewH, seed: seed);
+      registerCoreComponents(w);
+      registerFlutterComponents(w);
+      w.addSystem(LightFlickerSystem());
+      final cycle = DayNightCycle(hour: 21.0, dayLengthSeconds: 18, weather: Weather.rain, weatherIntensity: 0.85);
+      for (var i = 0; i < 15000; i++) {
+        final e = w.spawn();
+        final (sx, sy) = fullGrid(i, 15000);
+        w.setComponent(e, Position(sx, sy));
+        w.setComponent(e, Sprite('a', 'tile1', scaleX: 0.6, scaleY: 0.6));
+      }
+      for (var i = 0; i < 32; i++) {
+        final l = w.spawn();
+        final (lx, ly) = fullGrid(i, 32, pad: 16);
+        w.setComponent(l, Position(lx, ly));
+        w.setComponent(l, Light2D(radius: 170, flickerSpeed: 4.0 + (i % 5), flickerAmount: 0.3));
+      }
+      final tintE = w.spawn();
+      w.setComponent(tintE, ScreenTint(0x28001833));
+      final cam = Camera(x: halfW, y: halfH);
+      results.add(
+        await _runRenderScene(
+          id: 'mobile.stress.shader_fx_multi.postfx_chain',
+          name: 'STRESS PostFX Chain (15k+32flicker+DayNight+zoom)',
+          entityCount: 15033,
+          world: w,
+          registry: registry,
+          camera: cam,
+          ambientBrightness: 0.5,
+          dayNightCycle: cycle,
+          postFx: const ShaderPostFx(
+            bloom: 0.55,
+            chromaticAberration: 2.0,
+            scanlines: 0.4,
+            curvature: 0.5,
+            phosphorMask: 0.2,
+            vignette: 0.5,
+            grain: 0.05,
+          ),
+          warmupFrames: 6,
+          measuredFrames: 25,
+          onFrame: (f) {
+            cam.x = halfW + math.sin(f * 0.25) * 18.0;
+            cam.y = halfH + math.cos(f * 0.31) * 18.0;
+            cam.zoom = 0.9 + math.sin(f * 0.12) * 0.2;
+          },
+        ),
+      );
+    }
+
+    // A7. Dynamic Text Mutation (500 labels changing string EVERY frame — TextPainterCache torture!)
+    {
+      final w = World(width: viewW, height: viewH, seed: seed);
+      registerCoreComponents(w);
+      registerFlutterComponents(w);
+      final labels = <zr.Text>[];
+      for (var i = 0; i < 500; i++) {
+        final e = w.spawn();
+        final (tx, ty) = fullGrid(i, 500, pad: 12);
+        w.setComponent(e, Position(tx, ty));
+        final t = zr.Text('D$i', fontSize: 9);
+        labels.add(t);
+        w.setComponent(e, t);
+      }
+      results.add(
+        await _runRenderScene(
+          id: 'mobile.stress.text_mutation.dynamic_500',
+          name: 'STRESS Dynamic Text (500 mutating labels/frame)',
+          entityCount: 500,
+          world: w,
+          registry: registry,
+          warmupFrames: 6,
+          measuredFrames: 25,
+          onFrame: (f) {
+            for (var i = 0; i < labels.length; i++) {
+              labels[i].text = '${f * 7 + i}';
+            }
+          },
+        ),
+      );
+    }
+
+    // A8. StaticTileMapCache under rapid pan + zoom (512x512 map + 5k moving sprites)
+    {
+      final w = World(width: 8192, height: 8192, seed: seed);
+      registerCoreComponents(w);
+      registerFlutterComponents(w);
+      w.addSystem(MovementSystem());
+      final tiles = List<int>.generate(512 * 512, (i) => ((i * 7 + i ~/ 512) % 3 == 0) ? 1 : 0);
+      final mapE = w.spawn();
+      w.setComponent(mapE, Position(-4096 + halfW, -4096 + halfH));
+      w.setComponent(
+        mapE,
+        TileMap(cols: 512, rows: 512, tileWidth: 16, tileHeight: 16, tiles: tiles, solidTileIds: const {1}, atlasId: 'a', regionByTileId: const {1: 'tile1'}),
+      );
+      w.setComponent(mapE, StaticTileMapCache(chunkSizeCells: 8));
+      for (var i = 0; i < 5000; i++) {
+        final e = w.spawn();
+        final (sx, sy) = fullGrid(i, 5000);
+        w.setComponent(e, Position(sx, sy));
+        w.setComponent(e, Velocity((i % 2 == 0 ? 1 : -1) * 40.0, 20.0));
+        w.setComponent(e, Sprite('a', 'tile1', scaleX: 0.65, scaleY: 0.65));
+      }
+      final cam = Camera(x: halfW, y: halfH);
+      results.add(
+        await _runRenderScene(
+          id: 'mobile.stress.tilemap_cache_zoom.512x512',
+          name: 'STRESS StaticTileMapCache (512x512 pan+zoom+5k)',
+          entityCount: 5001,
+          world: w,
+          registry: registry,
+          camera: cam,
+          warmupFrames: 8,
+          measuredFrames: 30,
+          onFrame: (f) {
+            cam.x = halfW + math.sin(f * 0.1) * 450.0;
+            cam.y = halfH + math.cos(f * 0.08) * 450.0;
+            cam.zoom = 0.45 + 0.85 * (0.5 + 0.5 * math.sin(f * 0.12));
+          },
+        ),
+      );
+    }
+
+    // A9. Physics worst-case: 10k bodies packed densely into one brawl zone (CPU)
+    {
+      final w = World(width: 2000, height: 2000, seed: seed);
+      registerCoreComponents(w);
+      final move = MovementSystem();
+      final col = CollisionSystem();
+      final rng = WorldRandom(seed);
+      for (var i = 0; i < 10000; i++) {
+        final e = w.spawn();
+        w.setComponent(e, Position(1000.0 + (i % 100) * 6.0, 1000.0 + (i ~/ 100) * 6.0));
+        w.setComponent(e, Velocity((rng.nextDouble() - 0.5) * 60, (rng.nextDouble() - 0.5) * 60));
+        w.setComponent(e, Collider(3.2));
+      }
+      results.add(
+        runBenchmarkCase(
+          id: 'mobile.stress.physics_worst_case.10k_dense',
+          suite: 'physics',
+          name: 'STRESS Physics Worst-Case (10k tight cluster)',
+          entityCount: 10000,
+          seed: seed,
+          warmupIterations: 2,
+          measuredIterations: 6,
+          unit: 'ms/tick',
+          body: () {
+            move.update(w, 1 / 60);
+            col.update(w, 1 / 60);
+          },
+          teardown: () => w.dispose(),
+        ),
+      );
+    }
+
+    // A10. PackedBroadphaseJob on 50,000 bodies
+    {
+      const n = 50000;
+      final ids = Int32List(n);
+      final positions = Float64List(n * 2);
+      final rng = WorldRandom(seed);
+      for (var i = 0; i < n; i++) {
+        ids[i] = i;
+        positions[i * 2] = rng.nextDouble() * 4096.0;
+        positions[i * 2 + 1] = rng.nextDouble() * 4096.0;
+      }
+      final job = PackedBroadphaseJob();
+      results.add(
+        runBenchmarkCase(
+          id: 'mobile.stress.physics_isolate_broadphase.50k',
+          suite: 'physics',
+          name: 'STRESS PackedBroadphaseJob (50k packed bodies)',
+          entityCount: n,
+          seed: seed,
+          warmupIterations: 1,
+          measuredIterations: 5,
+          unit: 'ms/pass',
+          body: () {
+            final inp = PackedBroadphaseInput.pack(
+              cellSize: 32,
+              worldWidth: 4096,
+              ids: ids,
+              positions: positions,
+            );
+            job.run(inp);
+          },
+        ),
+      );
+    }
+
+    // A11. ECS sparse query3 + EventBus dispatch (200k entities)
+    {
+      final w = World(width: 10000, height: 10000, seed: seed);
+      registerCoreComponents(w);
+      for (var i = 0; i < 200000; i++) {
+        final e = w.spawn();
+        w.setComponent(e, Position(i * 0.05, (i % 500) * 1.0));
+        if (i % 5 == 0) w.setComponent(e, Velocity(1.0, 0.5));
+        if (i % 20 == 0) w.setComponent(e, Collider(4));
+      }
+      final bus = EventBus();
+      var received = 0;
+      bus.on<int>((_) => received++);
+      results.add(
+        runBenchmarkCase(
+          id: 'mobile.stress.ecs_query_churn.200k_sparse',
+          suite: 'ecs',
+          name: 'STRESS ECS query3 (200k sparse) + 10k EventBus',
+          entityCount: 200000,
+          seed: seed,
+          warmupIterations: 2,
+          measuredIterations: 10,
+          unit: 'ms/pass',
+          body: () {
+            var acc = 0.0;
+            for (final (id, p, v, c) in w.query3<Position, Velocity, Collider>()) {
+              acc += p.x + v.y + c.radius;
+              bus.emit(id);
+            }
+            bus.flush();
+            if (acc == -1.0 || received < 0) throw StateError('unreachable');
+          },
+          teardown: () => w.dispose(),
+        ),
+      );
+    }
+
+    // A12. TITAN Apocalypse v2 (the absolute final boss — 100% fullscreen)
+    {
+      final w = World(width: viewW, height: viewH, seed: seed);
+      registerCoreComponents(w);
+      registerFlutterComponents(w);
+      w.addSystem(MovementSystem());
+      w.addSystem(CollisionSystem());
+      w.addSystem(ParticleSystem());
+      w.addSystem(LightFlickerSystem());
+      w.addSystem(HitFlashSystem());
+      final cycle = DayNightCycle(hour: 21.5, dayLengthSeconds: 20, weather: Weather.rain, weatherIntensity: 0.75);
+      for (var i = 0; i < 3; i++) {
+        final e = w.spawn();
+        w.setComponent(e, Position(halfW, halfH));
+        w.setComponent(e, ParallaxLayer('a', 'tile0', scrollFactorX: 0.1 + i * 0.15, tileX: true, tileY: true, zIndex: -20 + i));
+      }
+      final rng = WorldRandom(seed);
+      final rotSprites = <Sprite>[];
+      final flashes = <HitFlash>[];
+      for (var i = 0; i < 30000; i++) {
+        final e = w.spawn();
+        final (sx, sy) = fullGrid(i, 30000);
+        w.setComponent(e, Position(sx, sy));
+        w.setComponent(e, Velocity((rng.nextDouble() - 0.5) * 35, (rng.nextDouble() - 0.5) * 35));
+        final m = i % 6;
+        final sp = Sprite(
+          extraAtlases[i % 4],
+          't',
+          scaleX: m < 2 ? 0.5 : (m < 4 ? -0.5 : 0.7),
+          scaleY: m < 4 ? 0.5 : 0.35,
+          zIndex: i % 24,
+          tintArgb: m == 5 ? 0xFFFF8844 : null,
+        );
+        if (i < 6000) rotSprites.add(sp);
+        w.setComponent(e, sp);
+        if (i < 2000) {
+          final hf = HitFlash(remaining: (i % 4 == 0) ? 0.15 : 0.0);
+          flashes.add(hf);
+          w.setComponent(e, hf);
+        }
+      }
+      for (var i = 0; i < 5000; i++) {
+        final e = w.spawn();
+        final (bx, by) = fullGrid(i, 5000);
+        w.setComponent(e, Position(bx, by));
+        w.setComponent(e, Velocity((rng.nextDouble() - 0.5) * 90, (rng.nextDouble() - 0.5) * 90));
+        w.setComponent(e, Collider(2.0));
+      }
+      const kinds = [ShapeKind.circle, ShapeKind.roundedRect, ShapeKind.diamond, ShapeKind.ring];
+      for (var i = 0; i < 8000; i++) {
+        final e = w.spawn();
+        final (shx, shy) = fullGrid(i, 8000);
+        w.setComponent(e, Position(shx, shy));
+        w.setComponent(e, Shape(kind: kinds[i % 4], width: 5, height: 5, rotation: (i % 6) * 0.5, colorArgb: 0xFF66EEFF));
+      }
+      for (var i = 0; i < 400; i++) {
+        final e = w.spawn();
+        final (px, py) = fullGrid(i, 400);
+        w.setComponent(e, Position(px, py));
+        w.setComponent(e, ParticleEmitter(rate: 12, lifetimeMin: 0.3, lifetimeMax: 0.6));
+      }
+      for (var i = 0; i < 24; i++) {
+        final l = w.spawn();
+        final (lx, ly) = fullGrid(i, 24, pad: 18);
+        w.setComponent(l, Position(lx, ly));
+        w.setComponent(l, Light2D(radius: 170, castsShadows: true, useGpuShadows: true, flickerSpeed: 4.0, flickerAmount: 0.25));
+      }
+      final bars = <HudBar>[];
+      for (var i = 0; i < 500; i++) {
+        final e = w.spawn();
+        final (bx, by) = fullGrid(i, 500, pad: 6);
+        w.setComponent(e, Position(bx, by));
+        final b = HudBar(width: 14, height: 3, value: 0.5, maxValue: 1.0);
+        bars.add(b);
+        w.setComponent(e, b);
+      }
+      final dynTexts = <zr.Text>[];
+      for (var i = 0; i < 200; i++) {
+        final e = w.spawn();
+        final (tx, ty) = fullGrid(i, 200, pad: 10);
+        w.setComponent(e, Position(tx, ty));
+        final t = zr.Text('A$i', fontSize: 8);
+        dynTexts.add(t);
+        w.setComponent(e, t);
+      }
+      for (var i = 0; i < 30; i++) {
+        final e = w.spawn();
+        w.setComponent(e, Position((i % 6) * (viewW / 6), (i ~/ 6) * (viewH / 5)));
+        w.setComponent(e, NineSliceSprite('a', 'tile0', width: 28, height: 18, insetLeft: 3, insetTop: 3, insetRight: 3, insetBottom: 3, zIndex: 25));
+      }
+      final tintE = w.spawn();
+      w.setComponent(tintE, ScreenTint(0x20001833));
+      final cam = Camera(x: halfW, y: halfH);
+      results.add(
+        await _runRenderScene(
+          id: 'mobile.titan.apocalypse_v2.90k',
+          name: 'TITAN Apocalypse v2 (30k+4atlas+5kcol+8ksh+24G+FX)',
+          entityCount: 44158,
+          world: w,
+          registry: registry,
+          camera: cam,
+          ambientBrightness: 0.5,
+          dayNightCycle: cycle,
+          showFpsOverlay: true,
+          postFx: const ShaderPostFx(
+            bloom: 0.5,
+            chromaticAberration: 1.5,
+            scanlines: 0.3,
+            curvature: 0.4,
+            vignette: 0.45,
+            grain: 0.04,
+          ),
+          warmupFrames: 4,
+          measuredFrames: 12,
+          onFrame: (f) {
+            cam.x = halfW + math.sin(f * 0.14) * 28.0;
+            cam.y = halfH + math.cos(f * 0.19) * 28.0;
+            final v = (f % 100) / 100.0;
+            for (var i = 0; i < rotSprites.length; i++) {
+              rotSprites[i].rotation = f * 0.08 + (i & 31) * 0.2;
+            }
+            for (var i = 0; i < bars.length; i++) {
+              bars[i].value = ((i * 0.03) + v) % 1.0;
+            }
+            for (var i = 0; i < dynTexts.length; i++) {
+              dynTexts[i].text = '${f * 3 + i}';
+            }
+            if (f % 4 == 0) {
+              for (var i = f % 4; i < flashes.length; i += 4) {
+                flashes[i].remaining = 0.12;
+              }
+            }
+          },
+        ),
+      );
+    }
+
+    // --- 10 BRUTAL UN-TESTED SLOW-PATH & CEILING BENCHMARKS (100 total) ---
+
+    // B1. 10,000 animated HudBars updating every frame fullscreen
+    {
+      final w = World(width: viewW, height: viewH, seed: seed);
+      registerCoreComponents(w);
+      registerFlutterComponents(w);
+      final bars = <HudBar>[];
+      for (var i = 0; i < 10000; i++) {
+        final e = w.spawn();
+        final (bx, by) = fullGrid(i, 10000);
+        w.setComponent(e, Position(bx, by));
+        final b = HudBar(width: 6, height: 2, value: (i % 10) / 10.0, maxValue: 1.0);
+        bars.add(b);
+        w.setComponent(e, b);
+      }
+      results.add(
+        await _runRenderScene(
+          id: 'mobile.brutal.hudbar_hell.10k_anim',
+          name: 'BRUTAL HudBar Hell (10k animated bars)',
+          entityCount: 10000,
+          world: w,
+          registry: registry,
+          warmupFrames: 6,
+          measuredFrames: 20,
+          onFrame: (f) {
+            final v = (f % 100) / 100.0;
+            for (var i = 0; i < bars.length; i++) {
+              bars[i].value = ((i * 0.01) + v) % 1.0;
+            }
+          },
+        ),
+      );
+    }
+
+    // B2. 1,000 NineSliceSprite panels fullscreen
+    {
+      final w = World(width: viewW, height: viewH, seed: seed);
+      registerCoreComponents(w);
+      registerFlutterComponents(w);
+      const cols = 20;
+      const rows = 50;
+      final cw = viewW / cols;
+      final ch = viewH / rows;
+      for (var i = 0; i < 1000; i++) {
+        final e = w.spawn();
+        w.setComponent(e, Position((i % cols) * cw, (i ~/ cols) * ch));
+        w.setComponent(
+          e,
+          NineSliceSprite(
+            'a',
+            i.isEven ? 'tile1' : 'tile0',
+            width: cw - 1,
+            height: ch - 1,
+            insetLeft: 3,
+            insetTop: 3,
+            insetRight: 3,
+            insetBottom: 3,
+          ),
+        );
+      }
+      results.add(
+        await _runRenderScene(
+          id: 'mobile.brutal.nineslice_storm.1k_panels',
+          name: 'BRUTAL NineSlice Storm (1k fullscreen UI panels)',
+          entityCount: 1000,
+          world: w,
+          registry: registry,
+          warmupFrames: 6,
+          measuredFrames: 20,
+        ),
+      );
+    }
+
+    // B3. 5,000 dashed Shapes (unbatched computeMetrics().extractPath slow path!)
+    {
+      final w = World(width: viewW, height: viewH, seed: seed);
+      registerCoreComponents(w);
+      registerFlutterComponents(w);
+      const kinds = [ShapeKind.circle, ShapeKind.roundedRect, ShapeKind.diamond];
+      for (var i = 0; i < 5000; i++) {
+        final e = w.spawn();
+        final (sx, sy) = fullGrid(i, 5000);
+        w.setComponent(e, Position(sx, sy));
+        w.setComponent(
+          e,
+          Shape(
+            kind: kinds[i % 3],
+            width: 10,
+            height: 10,
+            strokeWidth: 1.5,
+            dashLength: 3,
+            gapLength: 2,
+            colorArgb: 0xFFFFAA33,
+          ),
+        );
+      }
+      results.add(
+        await _runRenderScene(
+          id: 'mobile.brutal.shape_dashed_5k',
+          name: 'BRUTAL Dashed Shapes (5k computeMetrics paths)',
+          entityCount: 5000,
+          world: w,
+          registry: registry,
+          warmupFrames: 4,
+          measuredFrames: 15,
+        ),
+      );
+    }
+
+    // B4. 1,000 ShapeKind.ribbon trails (32 pts each, quadratic Bezier!)
+    {
+      final w = World(width: viewW, height: viewH, seed: seed);
+      registerCoreComponents(w);
+      registerFlutterComponents(w);
+      final pts = <double>[
+        for (var k = 0; k < 16; k++) ...[k * 2.5 - 18.0, math.sin(k * 0.7) * 6.0],
+      ];
+      for (var i = 0; i < 1000; i++) {
+        final e = w.spawn();
+        final (sx, sy) = fullGrid(i, 1000);
+        w.setComponent(e, Position(sx, sy));
+        w.setComponent(
+          e,
+          Shape(
+            kind: ShapeKind.ribbon,
+            width: 40,
+            height: 16,
+            strokeWidth: 2.0,
+            points: pts,
+            colorArgb: 0xFF44FFEE,
+          ),
+        );
+      }
+      results.add(
+        await _runRenderScene(
+          id: 'mobile.brutal.ribbon_trails.1k_x16',
+          name: 'BRUTAL Ribbon Trails (1k x 16-pt Bezier paths)',
+          entityCount: 1000,
+          world: w,
+          registry: registry,
+          warmupFrames: 6,
+          measuredFrames: 20,
+        ),
+      );
+    }
+
+    // B5. 64 unshadowed lights with singlePassLighting: true fullscreen
+    {
+      final w = World(width: viewW, height: viewH, seed: seed);
+      registerCoreComponents(w);
+      registerFlutterComponents(w);
+      for (var i = 0; i < 5000; i++) {
+        final e = w.spawn();
+        final (sx, sy) = fullGrid(i, 5000);
+        w.setComponent(e, Position(sx, sy));
+        w.setComponent(e, Sprite('a', 'tile1', scaleX: 0.8, scaleY: 0.8));
+      }
+      for (var i = 0; i < 64; i++) {
+        final l = w.spawn();
+        final (lx, ly) = fullGrid(i, 64, pad: 12);
+        w.setComponent(l, Position(lx, ly));
+        w.setComponent(l, Light2D(radius: 130));
+      }
+      results.add(
+        await _runRenderScene(
+          id: 'mobile.brutal.lighting_64_single_pass',
+          name: 'BRUTAL 64 Lights (singlePassLighting + 5k sprites)',
+          entityCount: 5064,
+          world: w,
+          registry: registry,
+          ambientBrightness: 0.25,
+          singlePassLighting: true,
+          warmupFrames: 6,
+          measuredFrames: 20,
+        ),
+      );
+    }
+
+    // B6. 64 GPU shadow-casting lights + walled 64x64 map + 5k sprites
+    {
+      final w = World(width: viewW, height: viewH, seed: seed);
+      registerCoreComponents(w);
+      registerFlutterComponents(w);
+      final tiles = List<int>.filled(64 * 64, 0);
+      for (var r = 4; r < 60; r += 5) {
+        for (var c = 4; c < 60; c += 5) {
+          tiles[r * 64 + c] = 1;
+        }
+      }
+      final mapE = w.spawn();
+      w.setComponent(mapE, Position(-512 + halfW, -512 + halfH));
+      w.setComponent(
+        mapE,
+        TileMap(cols: 64, rows: 64, tileWidth: 16, tileHeight: 16, tiles: tiles, solidTileIds: const {1}, atlasId: 'a', regionByTileId: const {1: 'tile1'}),
+      );
+      for (var i = 0; i < 5000; i++) {
+        final e = w.spawn();
+        final (sx, sy) = fullGrid(i, 5000);
+        w.setComponent(e, Position(sx, sy));
+        w.setComponent(e, Sprite('a', 'tile1', scaleX: 0.75, scaleY: 0.75));
+      }
+      for (var i = 0; i < 64; i++) {
+        final l = w.spawn();
+        final (lx, ly) = fullGrid(i, 64, pad: 12);
+        w.setComponent(l, Position(lx, ly));
+        w.setComponent(l, Light2D(radius: 140, castsShadows: true, useGpuShadows: true));
+      }
+      results.add(
+        await _runRenderScene(
+          id: 'mobile.brutal.lighting_64_gpu_shadows',
+          name: 'BRUTAL 64 GPU Shadow Lights + 5k sprites',
+          entityCount: 5064,
+          world: w,
+          registry: registry,
+          ambientBrightness: 0.25,
+          warmupFrames: 5,
+          measuredFrames: 15,
+        ),
+      );
+    }
+
+    // B7. 3,000 ParticleEmitters + wind + 10k sprites
+    {
+      final w = World(width: viewW, height: viewH, seed: seed);
+      registerCoreComponents(w);
+      registerFlutterComponents(w);
+      w.addSystem(ParticleSystem());
+      w.addSystem(MovementSystem());
+      final wind = w.spawn();
+      w.setComponent(wind, Position(halfW, halfH));
+      w.setComponent(wind, ParticleForces(isWind: true, windDirection: 0.6, strength: 180));
+      for (var i = 0; i < 3000; i++) {
+        final e = w.spawn();
+        final (px, py) = fullGrid(i, 3000);
+        w.setComponent(e, Position(px, py));
+        w.setComponent(e, ParticleEmitter(rate: 20, lifetimeMin: 0.3, lifetimeMax: 0.7));
+      }
+      for (var i = 0; i < 10000; i++) {
+        final e = w.spawn();
+        final (sx, sy) = fullGrid(i, 10000);
+        w.setComponent(e, Position(sx, sy));
+        w.setComponent(e, Sprite('a', 'tile1', scaleX: 0.55, scaleY: 0.55));
+      }
+      results.add(
+        await _runRenderScene(
+          id: 'mobile.brutal.particle_hell_3k_em',
+          name: 'BRUTAL Particle Hell (3k emitters + wind + 10k)',
+          entityCount: 13000,
+          world: w,
+          registry: registry,
+          warmupFrames: 5,
+          measuredFrames: 15,
+        ),
+      );
+    }
+
+    // B8. Animated TileMap 256x256 (bypasses StaticTileMapCache) + rapid pan/zoom
+    {
+      final w = World(width: 4096, height: 4096, seed: seed);
+      registerCoreComponents(w);
+      registerFlutterComponents(w);
+      w.addSystem(TileAnimationSystem());
+      final tiles = List<int>.generate(256 * 256, (i) => (i % 2 == 0) ? 1 : 0);
+      final mapE = w.spawn();
+      w.setComponent(mapE, Position(-2048 + halfW, -2048 + halfH));
+      w.setComponent(
+        mapE,
+        TileMap(
+          cols: 256,
+          rows: 256,
+          tileWidth: 16,
+          tileHeight: 16,
+          tiles: tiles,
+          solidTileIds: const {1},
+          atlasId: 'a',
+          regionByTileId: const {0: 'tile0', 1: 'tile1'},
+          tileAnimations: const {1: [1, 0, 1]},
+        ),
+      );
+      final cam = Camera(x: halfW, y: halfH);
+      results.add(
+        await _runRenderScene(
+          id: 'mobile.brutal.tilemap_animated_256',
+          name: 'BRUTAL Animated TileMap 256x256 (pan+zoom)',
+          entityCount: 256 * 256,
+          world: w,
+          registry: registry,
+          camera: cam,
+          warmupFrames: 6,
+          measuredFrames: 25,
+          onFrame: (f) {
+            cam.x = halfW + math.sin(f * 0.12) * 260.0;
+            cam.y = halfH + math.cos(f * 0.09) * 260.0;
+            cam.zoom = 0.6 + 0.55 * (0.5 + 0.5 * math.sin(f * 0.15));
+          },
+        ),
+      );
+    }
+
+    // B9. WorldSnapshot capture + 100% dirty restoreInto (10k entities)
+    {
+      const n = 10000;
+      final w = World(width: 8000, height: 8000, seed: seed);
+      registerCoreComponents(w);
+      for (var i = 0; i < n; i++) {
+        final e = w.spawn();
+        w.setComponent(e, Position(i * 0.5, (i % 200) * 2.0));
+        w.setComponent(e, Velocity(1.0, -0.5));
+        w.setComponent(e, Collider(4));
+      }
+      final snap = WorldSnapshot.capture(w);
+      results.add(
+        runBenchmarkCase(
+          id: 'mobile.brutal.snapshot_restore_100pct.10k',
+          suite: 'ecs',
+          name: 'BRUTAL WorldSnapshot.restoreInto (100% dirty, 10k)',
+          entityCount: n,
+          seed: seed,
+          warmupIterations: 1,
+          measuredIterations: 5,
+          unit: 'ms/restore',
+          body: () {
+            final pos = w.componentsOf<Position>();
+            for (var i = 0; i < pos.length; i++) {
+              pos.denseAt(i).x += 1.0;
+            }
+            snap.restoreInto(w);
+          },
+          teardown: () => w.dispose(),
+        ),
+      );
+    }
+
+    // B10. WorldDeltaExporter + jsonEncode (25k entities, 50% dirty)
+    {
+      const n = 25000;
+      final w = World(width: 12000, height: 12000, seed: seed);
+      registerCoreComponents(w);
+      final ids = <EntityId>[];
+      for (var i = 0; i < n; i++) {
+        final e = w.spawn();
+        w.setComponent(e, Position(i * 0.3, (i % 250) * 2.0));
+        w.setComponent(e, Velocity(1.0, 0.5));
+        ids.add(e);
+      }
+      final exporter = WorldDeltaExporter()..export(w);
+      final dirty = ids.sublist(0, n ~/ 2);
+      var tick = 0;
+      results.add(
+        runBenchmarkCase(
+          id: 'mobile.brutal.world_delta_heavy.25k_50pct',
+          suite: 'ecs',
+          name: 'BRUTAL WorldDeltaExporter + jsonEncode (25k, 50% dirty)',
+          entityCount: n,
+          seed: seed,
+          warmupIterations: 1,
+          measuredIterations: 4,
+          unit: 'ms/export',
+          body: () {
+            tick++;
+            final pos = w.componentsOf<Position>();
+            for (final id in dirty) {
+              pos.get(id)!.x = tick * 1.5;
+            }
+            w.setTick(tick);
+            jsonEncode(exporter.export(w, dirtyEntities: dirty));
+          },
+          teardown: () => w.dispose(),
         ),
       );
     }

@@ -1438,15 +1438,19 @@ class _EnginePainter extends CustomPainter {
     canvas.restore(); // undo the reveal clip (a no-op if none applied)
 
     if (cutouts.isNotEmpty) {
+      // Group cutouts sharing the same blur softness into one Path so Impeller
+      // runs one MaskFilter.blur pass per softness level instead of one per shape.
+      final bySoftness = <double, Path>{};
       for (final info in cutouts) {
-        final paint = Paint()..blendMode = BlendMode.dstOut;
-        if (info.shape.softness > 0) {
-          paint.maskFilter = ui.MaskFilter.blur(
-            ui.BlurStyle.normal,
-            info.shape.softness * camera.zoom,
-          );
-        }
-        canvas.drawPath(_clipShapePath(info), paint);
+        final s = info.shape.softness > 0 ? info.shape.softness * camera.zoom : 0.0;
+        (bySoftness[s] ??= Path()).addPath(_clipShapePath(info), Offset.zero);
+      }
+      final paint = Paint()..blendMode = BlendMode.dstOut;
+      for (final entry in bySoftness.entries) {
+        paint.maskFilter = entry.key > 0
+            ? ui.MaskFilter.blur(ui.BlurStyle.normal, entry.key)
+            : null;
+        canvas.drawPath(entry.value, paint);
       }
       canvas.restore(); // composite the holed layer back
     }
@@ -4513,19 +4517,18 @@ class _EnginePainter extends CustomPainter {
       final batch = entry.value;
       items.add(
         _DrawItem(entry.key, order++, (canvas) {
-          final paint = Paint();
+          final vBatch = _ShapeBatch.shared..reset();
           for (var i = 0; i < batch.length; i++) {
             final b = batch[i];
-            paint.color = Color(b.bg);
-            canvas.drawRect(Rect.fromLTWH(b.x, b.y, b.w, b.h), paint);
+            final hh = b.h * 0.5;
+            final cy = b.y + hh;
+            vBatch.addQuad(b.x + b.w * 0.5, cy, b.w * 0.5, hh, 0, b.bg);
             if (b.fraction > 0) {
-              paint.color = Color(b.fg);
-              canvas.drawRect(
-                Rect.fromLTWH(b.x, b.y, b.w * b.fraction, b.h),
-                paint,
-              );
+              final fw = b.w * b.fraction;
+              vBatch.addQuad(b.x + fw * 0.5, cy, fw * 0.5, hh, 0, b.fg);
             }
           }
+          vBatch.flush(canvas, Paint());
         }),
       );
     }
@@ -4580,12 +4583,13 @@ class _EnginePainter extends CustomPainter {
       items.add(
         _DrawItem(entry.key, order++, (canvas) {
           final paint = Paint();
-          _ShapeBatch? vBatch;
+          final vBatch = _ShapeBatch.shared;
+          vBatch.reset();
           for (var i = 0; i < batch.length; i++) {
             final item = batch[i];
             final shape = item.shape;
             final added = _tryBatchShape(
-              vBatch ??= _ShapeBatch(),
+              vBatch,
               shape,
               item.center,
               item.zoom,
@@ -4603,7 +4607,7 @@ class _EnginePainter extends CustomPainter {
               );
             }
           }
-          if (vBatch != null && vBatch.hasVertices) {
+          if (vBatch.hasVertices) {
             vBatch.flush(canvas, paint);
           }
         }),
@@ -4797,59 +4801,73 @@ class _EnginePainter extends CustomPainter {
     ComponentStore<Position> positions,
   ) {
     final sprites = world.componentsOf<NineSliceSprite>();
+    if (sprites.length == 0) return order;
+    Map<int, List<({NineSliceSprite nine, double x, double y})>>? byZ;
     for (var i = 0; i < sprites.length; i++) {
       final entity = sprites.entityAt(i);
       final nine = sprites.denseAt(i);
       final pos = positions.get(entity);
       if (pos == null || !atlasRegistry.has(nine.atlasId)) continue;
-
+      ((byZ ??= {})[nine.zIndex] ??= []).add((nine: nine, x: pos.x, y: pos.y));
+    }
+    if (byZ == null) return order;
+    for (final entry in byZ.entries) {
+      final list = entry.value;
       items.add(
-        _DrawItem(nine.zIndex, order++, (canvas) {
-          final atlas = atlasRegistry.resolve(nine.atlasId);
-          final src = atlas.regionFor(nine.region);
-
-          final srcXs = [
-            src.left,
-            src.left + nine.insetLeft,
-            src.right - nine.insetRight,
-            src.right,
-          ];
-          final srcYs = [
-            src.top,
-            src.top + nine.insetTop,
-            src.bottom - nine.insetBottom,
-            src.bottom,
-          ];
-          final dstXs = [
-            pos.x,
-            pos.x + nine.insetLeft,
-            pos.x + nine.width - nine.insetRight,
-            pos.x + nine.width,
-          ];
-          final dstYs = [
-            pos.y,
-            pos.y + nine.insetTop,
-            pos.y + nine.height - nine.insetBottom,
-            pos.y + nine.height,
-          ];
-
-          final paint = Paint();
-          for (var col = 0; col < 3; col++) {
-            for (var row = 0; row < 3; row++) {
-              final srcRect = Rect.fromLTRB(
-                srcXs[col],
-                srcYs[row],
-                srcXs[col + 1],
-                srcYs[row + 1],
+        _DrawItem(entry.key, order++, (canvas) {
+          // Batch all 9 sub-rects sharing an atlas image into one drawVertices call.
+          Map<ui.Image, _MirrorBatch>? batches;
+          ui.Image? currentImg;
+          _MirrorBatch? currentBatch;
+          for (var i = 0; i < list.length; i++) {
+            final rec = list[i];
+            final nine = rec.nine;
+            final atlas = atlasRegistry.resolve(nine.atlasId);
+            final img = atlas.image;
+            final src = atlas.regionFor(nine.region);
+            final _MirrorBatch batch;
+            if (identical(img, currentImg)) {
+              batch = currentBatch!;
+            } else {
+              batch = (batches ??= {})[img] ??=
+                  (mirrorBatchPool?.acquire() ?? _MirrorBatch());
+              currentImg = img;
+              currentBatch = batch;
+            }
+            final il = nine.insetLeft, it = nine.insetTop;
+            final ir = nine.insetRight, ib = nine.insetBottom;
+            final sx0 = src.left, sx1 = sx0 + il, sx2 = src.right - ir, sx3 = src.right;
+            final sy0 = src.top, sy1 = sy0 + it, sy2 = src.bottom - ib, sy3 = src.bottom;
+            final dx0 = rec.x, dx1 = dx0 + il, dx2 = dx0 + nine.width - ir, dx3 = dx0 + nine.width;
+            final dy0 = rec.y, dy1 = dy0 + it, dy2 = dy0 + nine.height - ib, dy3 = dy0 + nine.height;
+            void quad(double sl, double st, double sr, double sb, double dl, double dt, double dr, double db) {
+              final dw = dr - dl, dh = db - dt;
+              final sw = sr - sl, sh = sb - st;
+              if (dw <= 0 || dh <= 0 || sw <= 0 || sh <= 0) return;
+              batch.add(
+                Rect.fromLTRB(sl, st, sr, sb),
+                rotation: 0,
+                scale: dw / sw,
+                scaleY: dh / sh,
+                flipX: false,
+                flipY: false,
+                translateX: dl + dw * 0.5,
+                translateY: dt + dh * 0.5,
               );
-              final dstRect = Rect.fromLTRB(
-                dstXs[col],
-                dstYs[row],
-                dstXs[col + 1],
-                dstYs[row + 1],
-              );
-              if (dstRect.width <= 0 || dstRect.height <= 0) continue;
-              canvas.drawImageRect(atlas.image, srcRect, dstRect, paint);
+            }
+            quad(sx0, sy0, sx1, sy1, dx0, dy0, dx1, dy1);
+            quad(sx1, sy0, sx2, sy1, dx1, dy0, dx2, dy1);
+            quad(sx2, sy0, sx3, sy1, dx2, dy0, dx3, dy1);
+            quad(sx0, sy1, sx1, sy2, dx0, dy1, dx1, dy2);
+            quad(sx1, sy1, sx2, sy2, dx1, dy1, dx2, dy2);
+            quad(sx2, sy1, sx3, sy2, dx2, dy1, dx3, dy2);
+            quad(sx0, sy2, sx1, sy3, dx0, dy2, dx1, dy3);
+            quad(sx1, sy2, sx2, sy3, dx1, dy2, dx2, dy3);
+            quad(sx2, sy2, sx3, sy3, dx2, dy2, dx3, dy3);
+          }
+          if (batches != null) {
+            for (final b in batches.entries) {
+              b.value.draw(canvas, b.key);
             }
           }
         }),
@@ -5209,6 +5227,7 @@ class _SpriteBatchPool {
 /// call (preserving exact painter's-algorithm order) instead of issuing
 /// thousands of individual `drawCircle`/`drawPath`/`drawRRect` calls.
 class _ShapeBatch {
+  static final _ShapeBatch shared = _ShapeBatch();
   static const int _circleSegments = 12;
   static const List<double> _cos = [
     1.0,
@@ -5244,6 +5263,8 @@ class _ShapeBatch {
   int _vertCount = 0;
 
   bool get hasVertices => _vertCount > 0;
+
+  void reset() => _vertCount = 0;
 
   void _ensure(int extraVerts) {
     final neededVerts = _vertCount + extraVerts;
@@ -5301,6 +5322,78 @@ class _ShapeBatch {
     _tri(x0, y0, x2, y2, x3, y3, color);
   }
 
+  void addOutlinedQuad(
+    double cx,
+    double cy,
+    double hw,
+    double hh,
+    double stroke,
+    double rot,
+    int color,
+  ) {
+    final ihw = hw - stroke;
+    final ihh = hh - stroke;
+    if (ihw <= 0 || ihh <= 0) {
+      addQuad(cx, cy, hw, hh, rot, color);
+      return;
+    }
+    _ensure(24);
+    final c = rot == 0 ? 1.0 : cos(rot);
+    final s = rot == 0 ? 0.0 : sin(rot);
+    final ox0 = cx - hw * c + hh * s, oy0 = cy - hw * s - hh * c;
+    final ox1 = cx + hw * c + hh * s, oy1 = cy + hw * s - hh * c;
+    final ox2 = cx + hw * c - hh * s, oy2 = cy + hw * s + hh * c;
+    final ox3 = cx - hw * c - hh * s, oy3 = cy - hw * s + hh * c;
+    final ix0 = cx - ihw * c + ihh * s, iy0 = cy - ihw * s - ihh * c;
+    final ix1 = cx + ihw * c + ihh * s, iy1 = cy + ihw * s - ihh * c;
+    final ix2 = cx + ihw * c - ihh * s, iy2 = cy + ihw * s + ihh * c;
+    final ix3 = cx - ihw * c - ihh * s, iy3 = cy - ihw * s + ihh * c;
+    _tri(ox0, oy0, ox1, oy1, ix1, iy1, color);
+    _tri(ox0, oy0, ix1, iy1, ix0, iy0, color);
+    _tri(ox1, oy1, ox2, oy2, ix2, iy2, color);
+    _tri(ox1, oy1, ix2, iy2, ix1, iy1, color);
+    _tri(ox2, oy2, ox3, oy3, ix3, iy3, color);
+    _tri(ox2, oy2, ix3, iy3, ix2, iy2, color);
+    _tri(ox3, oy3, ox0, oy0, ix0, iy0, color);
+    _tri(ox3, oy3, ix0, iy0, ix3, iy3, color);
+  }
+
+  void addOutlinedDiamond(
+    double cx,
+    double cy,
+    double hw,
+    double hh,
+    double stroke,
+    double rot,
+    int color,
+  ) {
+    final ihw = hw - stroke;
+    final ihh = hh - stroke;
+    if (ihw <= 0 || ihh <= 0) {
+      addDiamond(cx, cy, hw, hh, rot, color);
+      return;
+    }
+    _ensure(24);
+    final c = rot == 0 ? 1.0 : cos(rot);
+    final s = rot == 0 ? 0.0 : sin(rot);
+    final ox0 = cx + hh * s, oy0 = cy - hh * c;
+    final ox1 = cx + hw * c, oy1 = cy + hw * s;
+    final ox2 = cx - hh * s, oy2 = cy + hh * c;
+    final ox3 = cx - hw * c, oy3 = cy - hw * s;
+    final ix0 = cx + ihh * s, iy0 = cy - ihh * c;
+    final ix1 = cx + ihw * c, iy1 = cy + ihw * s;
+    final ix2 = cx - ihh * s, iy2 = cy + ihh * c;
+    final ix3 = cx - ihw * c, iy3 = cy - ihw * s;
+    _tri(ox0, oy0, ox1, oy1, ix1, iy1, color);
+    _tri(ox0, oy0, ix1, iy1, ix0, iy0, color);
+    _tri(ox1, oy1, ox2, oy2, ix2, iy2, color);
+    _tri(ox1, oy1, ix2, iy2, ix1, iy1, color);
+    _tri(ox2, oy2, ox3, oy3, ix3, iy3, color);
+    _tri(ox2, oy2, ix3, iy3, ix2, iy2, color);
+    _tri(ox3, oy3, ox0, oy0, ix0, iy0, color);
+    _tri(ox3, oy3, ix0, iy0, ix3, iy3, color);
+  }
+
   void addDiamond(
     double cx,
     double cy,
@@ -5333,6 +5426,67 @@ class _ShapeBatch {
         cy + _sin[j] * r,
         color,
       );
+    }
+  }
+
+  void addDashedSegment(
+    double x0,
+    double y0,
+    double x1,
+    double y1,
+    double stroke,
+    double dash,
+    double gap,
+    int color,
+  ) {
+    final dx = x1 - x0;
+    final dy = y1 - y0;
+    final len = sqrt(dx * dx + dy * dy);
+    if (len <= 0.001 || dash <= 0) return;
+    final inv = 1.0 / len;
+    final ux = dx * inv, uy = dy * inv;
+    final nx = -uy * stroke * 0.5, ny = ux * stroke * 0.5;
+    final step = dash + gap;
+    var d = 0.0;
+    while (d < len) {
+      final end = (d + dash < len) ? d + dash : len;
+      final ax = x0 + ux * d, ay = y0 + uy * d;
+      final bx = x0 + ux * end, by = y0 + uy * end;
+      _ensure(6);
+      _tri(ax + nx, ay + ny, bx + nx, by + ny, bx - nx, by - ny, color);
+      _tri(ax + nx, ay + ny, bx - nx, by - ny, ax - nx, ay - ny, color);
+      d += step;
+    }
+  }
+
+  void addDashedCircle(
+    double cx,
+    double cy,
+    double r,
+    double stroke,
+    double dash,
+    double gap,
+    int color,
+  ) {
+    final circ = 2.0 * pi * r;
+    if (r <= 0 || circ <= 0 || dash <= 0) return;
+    final step = dash + gap;
+    var d = 0.0;
+    while (d < circ) {
+      final end = (d + dash < circ) ? d + dash : circ;
+      final a0 = d / r;
+      final a1 = end / r;
+      final x0 = cx + cos(a0) * r, y0 = cy + sin(a0) * r;
+      final x1 = cx + cos(a1) * r, y1 = cy + sin(a1) * r;
+      final dx = x1 - x0, dy = y1 - y0;
+      final l = sqrt(dx * dx + dy * dy);
+      if (l > 0.001) {
+        final nx = -dy / l * stroke * 0.5, ny = dx / l * stroke * 0.5;
+        _ensure(6);
+        _tri(x0 + nx, y0 + ny, x1 + nx, y1 + ny, x1 - nx, y1 - ny, color);
+        _tri(x0 + nx, y0 + ny, x1 - nx, y1 - ny, x0 - nx, y0 - ny, color);
+      }
+      d += step;
     }
   }
 
@@ -5374,7 +5528,6 @@ bool _tryBatchShape(
 ) {
   final alpha = shape.alpha.clamp(0.0, 1.0);
   if (alpha <= 0) return true;
-  if (shape.isDashed) return false;
   final w = shape.width * scale;
   final h = shape.height * scale;
   // Keep large shapes on exact anti-aliased Canvas primitives.
@@ -5387,9 +5540,61 @@ bool _tryBatchShape(
             (base & 0x00FFFFFF));
   final stroke = shape.strokeWidth * scale;
 
+  if (shape.isDashed) {
+    final dash = shape.dashLength * scale;
+    final gap = shape.gapLength * scale;
+    final lineW = stroke > 0 ? stroke : 1.0;
+    final hw = w * 0.5 - lineW * 0.5;
+    final hh = h * 0.5 - lineW * 0.5;
+    if (hw <= 0 || hh <= 0) return true;
+    switch (shape.kind) {
+      case ShapeKind.circle:
+      case ShapeKind.ring:
+        batch.addDashedCircle(center.dx, center.dy, hw, lineW, dash, gap, color);
+        return true;
+      case ShapeKind.roundedRect:
+        final c = shape.rotation == 0 ? 1.0 : cos(shape.rotation);
+        final s = shape.rotation == 0 ? 0.0 : sin(shape.rotation);
+        final x0 = center.dx - hw * c + hh * s, y0 = center.dy - hw * s - hh * c;
+        final x1 = center.dx + hw * c + hh * s, y1 = center.dy + hw * s - hh * c;
+        final x2 = center.dx + hw * c - hh * s, y2 = center.dy + hw * s + hh * c;
+        final x3 = center.dx - hw * c - hh * s, y3 = center.dy - hw * s + hh * c;
+        batch.addDashedSegment(x0, y0, x1, y1, lineW, dash, gap, color);
+        batch.addDashedSegment(x1, y1, x2, y2, lineW, dash, gap, color);
+        batch.addDashedSegment(x2, y2, x3, y3, lineW, dash, gap, color);
+        batch.addDashedSegment(x3, y3, x0, y0, lineW, dash, gap, color);
+        return true;
+      case ShapeKind.diamond:
+        final c = shape.rotation == 0 ? 1.0 : cos(shape.rotation);
+        final s = shape.rotation == 0 ? 0.0 : sin(shape.rotation);
+        final x0 = center.dx + hh * s, y0 = center.dy - hh * c;
+        final x1 = center.dx + hw * c, y1 = center.dy + hw * s;
+        final x2 = center.dx - hh * s, y2 = center.dy + hh * c;
+        final x3 = center.dx - hw * c, y3 = center.dy - hw * s;
+        batch.addDashedSegment(x0, y0, x1, y1, lineW, dash, gap, color);
+        batch.addDashedSegment(x1, y1, x2, y2, lineW, dash, gap, color);
+        batch.addDashedSegment(x2, y2, x3, y3, lineW, dash, gap, color);
+        batch.addDashedSegment(x3, y3, x0, y0, lineW, dash, gap, color);
+        return true;
+      case ShapeKind.ribbon:
+        return false;
+    }
+  }
+
   switch (shape.kind) {
     case ShapeKind.diamond:
-      if (stroke > 0) return false;
+      if (stroke > 0) {
+        batch.addOutlinedDiamond(
+          center.dx,
+          center.dy,
+          w * 0.5,
+          h * 0.5,
+          stroke,
+          shape.rotation,
+          color,
+        );
+        return true;
+      }
       batch.addDiamond(
         center.dx,
         center.dy,
@@ -5400,8 +5605,19 @@ bool _tryBatchShape(
       );
       return true;
     case ShapeKind.roundedRect:
-      if (stroke > 0) return false;
       if (shape.cornerRadius * scale > 0.5 && (w > 16 || h > 16)) return false;
+      if (stroke > 0) {
+        batch.addOutlinedQuad(
+          center.dx,
+          center.dy,
+          w * 0.5,
+          h * 0.5,
+          stroke,
+          shape.rotation,
+          color,
+        );
+        return true;
+      }
       batch.addQuad(
         center.dx,
         center.dy,
@@ -5412,8 +5628,17 @@ bool _tryBatchShape(
       );
       return true;
     case ShapeKind.circle:
-      if (stroke > 0) return false;
-      batch.addCircle(center.dx, center.dy, w * 0.5, color);
+      final rOuter = w * 0.5;
+      if (stroke > 0) {
+        final rInner = rOuter - stroke;
+        if (rInner <= 0) {
+          batch.addCircle(center.dx, center.dy, rOuter, color);
+        } else {
+          batch.addRing(center.dx, center.dy, rOuter, rInner, color);
+        }
+        return true;
+      }
+      batch.addCircle(center.dx, center.dy, rOuter, color);
       return true;
     case ShapeKind.ring:
       final lineW = stroke > 1.0 ? stroke : 1.0;

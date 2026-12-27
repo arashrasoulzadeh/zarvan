@@ -63,6 +63,11 @@ class Camera {
   double y;
   double zoom;
 
+  /// Rotation around the viewport center in radians (clockwise). Defaults to
+  /// `0.0` (axis-aligned); when non-zero, [worldToScreen] and [screenToWorld]
+  /// rotate world offsets around the camera center.
+  double rotation;
+
   /// Multiplies every shake, as the player's accessibility setting: `1` (default) is the shake as
   /// authored, `0.5` half as strong, `0` none at all (motion-sensitive players). Bind it to
   /// `PlayerOptions.screenShakeIntensity`; the engine does not read the options itself.
@@ -79,8 +84,13 @@ class Camera {
   /// Recomputed each [update] call; zero when no shake is active.
   Offset get shakeOffset => Offset(_shakeOffsetX, _shakeOffsetY);
 
-  Camera({this.x = 0, this.y = 0, this.zoom = 1, Random? random})
-    : _random = random ?? Random();
+  Camera({
+    this.x = 0,
+    this.y = 0,
+    this.zoom = 1,
+    this.rotation = 0,
+    Random? random,
+  }) : _random = random ?? Random();
 
   /// Starts a screen shake effect.
   ///
@@ -251,13 +261,19 @@ class Camera {
     int zIndex = 0,
   }) {
     final still = shakeFreeFromZ != null && zIndex >= shakeFreeFromZ!;
+    var dx = (worldX - x) * zoom;
+    var dy = (worldY - y) * zoom;
+    if (rotation != 0.0) {
+      final c = cos(rotation);
+      final s = sin(rotation);
+      final rx = dx * c - dy * s;
+      final ry = dx * s + dy * c;
+      dx = rx;
+      dy = ry;
+    }
     return Offset(
-      (worldX - x) * zoom +
-          viewportSize.width / 2 +
-          (still ? 0 : _shakeOffsetX * zoom),
-      (worldY - y) * zoom +
-          viewportSize.height / 2 +
-          (still ? 0 : _shakeOffsetY * zoom),
+      dx + viewportSize.width / 2 + (still ? 0 : _shakeOffsetX * zoom),
+      dy + viewportSize.height / 2 + (still ? 0 : _shakeOffsetY * zoom),
     );
   }
 
@@ -265,13 +281,19 @@ class Camera {
   /// [screen] landed, e.g. for hit-testing `Button` entities against a
   /// pointer event. `EngineView` calls this so a `Scene`'s tap handler
   /// never has to know about screen coordinates or the camera at all.
-  /// Accounts for the current shake offset too, so a tap during a
-  /// shake still resolves to the right world position rather than one
-  /// skewed by the jitter.
+  /// Accounts for the current shake offset and [rotation] too, so a tap
+  /// during a shake or rotated view still resolves to the right world position.
   Offset screenToWorld(Offset screen, Size viewportSize) {
-    return Offset(
-      (screen.dx - _shakeOffsetX * zoom - viewportSize.width / 2) / zoom + x,
-      (screen.dy - _shakeOffsetY * zoom - viewportSize.height / 2) / zoom + y,
-    );
+    var dx = screen.dx - _shakeOffsetX * zoom - viewportSize.width / 2;
+    var dy = screen.dy - _shakeOffsetY * zoom - viewportSize.height / 2;
+    if (rotation != 0.0) {
+      final c = cos(-rotation);
+      final s = sin(-rotation);
+      final rx = dx * c - dy * s;
+      final ry = dx * s + dy * c;
+      dx = rx;
+      dy = ry;
+    }
+    return Offset(dx / zoom + x, dy / zoom + y);
   }
 }

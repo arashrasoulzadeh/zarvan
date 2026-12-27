@@ -593,3 +593,109 @@ class ProceduralLevelGenerator {
     );
   }
 }
+
+/// Deterministic seeded 2D value noise generator with smoothstep interpolation
+/// and fractal Brownian motion ([fbm]). Returns values in `[0, 1]`.
+class ValueNoise2D {
+  final int seed;
+
+  const ValueNoise2D({required this.seed});
+
+  double _hash(int x, int y) {
+    var h = (x * 374761393 + y * 668265263 + seed * 1442695041) & 0x7fffffff;
+    h = ((h ^ (h >> 13)) * 1274126177) & 0x7fffffff;
+    h = h ^ (h >> 16);
+    return (h & 0x00ffffff) / 0x00ffffff;
+  }
+
+  double _smooth(double t) => t * t * (3.0 - 2.0 * t);
+
+  /// Samples single-octave value noise at ([x], [y]), returning `[0, 1]`.
+  double sample(double x, double y) {
+    final x0 = x.floor();
+    final y0 = y.floor();
+    final fx = _smooth(x - x0);
+    final fy = _smooth(y - y0);
+
+    final v00 = _hash(x0, y0);
+    final v10 = _hash(x0 + 1, y0);
+    final v01 = _hash(x0, y0 + 1);
+    final v11 = _hash(x0 + 1, y0 + 1);
+
+    final nx0 = v00 + (v10 - v00) * fx;
+    final nx1 = v01 + (v11 - v01) * fx;
+    return nx0 + (nx1 - nx0) * fy;
+  }
+
+  /// Samples multi-octave fractal Brownian motion noise in `[0, 1]`.
+  double fbm(
+    double x,
+    double y, {
+    int octaves = 4,
+    double persistence = 0.5,
+    double lacunarity = 2.0,
+  }) {
+    var total = 0.0;
+    var amplitude = 1.0;
+    var frequency = 1.0;
+    var maxValue = 0.0;
+    for (var i = 0; i < octaves; i++) {
+      total += sample(x * frequency, y * frequency) * amplitude;
+      maxValue += amplitude;
+      amplitude *= persistence;
+      frequency *= lacunarity;
+    }
+    return maxValue > 0 ? total / maxValue : 0.0;
+  }
+}
+
+/// Deterministic recursive-backtracker maze generator.
+/// Produces a grid map (`index = y * width + x`) where `1` = corridor/floor
+/// and `2` = wall.
+class MazeGenerator {
+  final Random _rng;
+
+  MazeGenerator({required int seed}) : _rng = Random(seed);
+
+  /// Generates a maze of size [width] x [height]. Works best with odd
+  /// dimensions `>= 5` so outer borders remain walls.
+  Map<int, int> generate(int width, int height) {
+    final tiles = <int, int>{};
+    for (var y = 0; y < height; y++) {
+      for (var x = 0; x < width; x++) {
+        tiles[y * width + x] = 2;
+      }
+    }
+    if (width < 3 || height < 3) return tiles;
+
+    int idx(int x, int y) => y * width + x;
+    final stack = <(int, int)>[(1, 1)];
+    tiles[idx(1, 1)] = 1;
+    const dirs = <(int, int)>[(0, -2), (2, 0), (0, 2), (-2, 0)];
+
+    while (stack.isNotEmpty) {
+      final (cx, cy) = stack.last;
+      final candidates = <(int, int, int, int)>[];
+      for (final (dx, dy) in dirs) {
+        final nx = cx + dx;
+        final ny = cy + dy;
+        if (nx > 0 &&
+            nx < width - 1 &&
+            ny > 0 &&
+            ny < height - 1 &&
+            tiles[idx(nx, ny)] == 2) {
+          candidates.add((nx, ny, cx + dx ~/ 2, cy + dy ~/ 2));
+        }
+      }
+      if (candidates.isEmpty) {
+        stack.removeLast();
+        continue;
+      }
+      final pick = candidates[_rng.nextInt(candidates.length)];
+      tiles[idx(pick.$3, pick.$4)] = 1;
+      tiles[idx(pick.$1, pick.$2)] = 1;
+      stack.add((pick.$1, pick.$2));
+    }
+    return tiles;
+  }
+}

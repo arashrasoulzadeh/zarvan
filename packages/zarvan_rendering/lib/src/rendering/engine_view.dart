@@ -291,6 +291,11 @@ class EngineView extends StatefulWidget {
   /// in white with black stroke for readability at any zoom.
   final bool showAutoTileBitmask;
 
+  /// When `true`, renderables sharing the same `zIndex` are sorted by their
+  /// world Y coordinate (smaller Y drawn behind larger Y) for top-down and
+  /// isometric depth ordering. Defaults to `false` (batched fixed order).
+  final bool ySort;
+
   /// Configuration for aspect-ratio and safe-area handling.
   /// When null (default), the game renders full-screen with no letterboxing.
   final ViewportConfig? viewportConfig;
@@ -326,6 +331,7 @@ class EngineView extends StatefulWidget {
     this.singlePassLighting = false,
     this.autoGpuShadows = true,
     this.showAutoTileBitmask = false,
+    this.ySort = false,
     this.colorblindMode = 'none',
     this.onPostTick,
     this.shouldContinueTicking,
@@ -820,6 +826,7 @@ class _EngineViewState extends State<EngineView>
       singlePassLighting: widget.singlePassLighting,
       autoGpuShadows: widget.autoGpuShadows,
       showAutoTileBitmask: widget.showAutoTileBitmask,
+      ySort: widget.ySort,
       combinedTextureCache: _combinedTextureCache,
       spriteBatchPool: _spriteBatchPool,
       mirrorBatchPool: _mirrorBatchPool,
@@ -1234,6 +1241,7 @@ class _EnginePainter extends CustomPainter {
   /// `TileMap.withAutotile`. Text is drawn in white with black stroke
   /// for readability at any zoom.
   final bool showAutoTileBitmask;
+  final bool ySort;
 
   /// Cache of combined normal mapping textures (diffuse left half, normal right half).
   /// Key is "${diffuseAtlasId}:${normalAtlasId}".
@@ -1283,6 +1291,7 @@ class _EnginePainter extends CustomPainter {
     this.singlePassLighting = false,
     this.autoGpuShadows = true,
     this.showAutoTileBitmask = false,
+    this.ySort = false,
     required this.combinedTextureCache,
     this.spriteBatchPool,
     this.mirrorBatchPool,
@@ -1403,7 +1412,12 @@ class _EnginePainter extends CustomPainter {
       final previous = items[i - 1];
       final current = items[i];
       if (previous.zIndex > current.zIndex ||
-          (previous.zIndex == current.zIndex && previous.order > current.order)) {
+          (previous.zIndex == current.zIndex &&
+              ((ySort && previous.sortY > current.sortY) ||
+                  (!ySort && previous.order > current.order) ||
+                  (ySort &&
+                      previous.sortY == current.sortY &&
+                      previous.order > current.order)))) {
         needsSort = true;
         break;
       }
@@ -1411,7 +1425,12 @@ class _EnginePainter extends CustomPainter {
     if (needsSort) {
       items.sort((a, b) {
         final byZ = a.zIndex.compareTo(b.zIndex);
-        return byZ != 0 ? byZ : a.order.compareTo(b.order);
+        if (byZ != 0) return byZ;
+        if (ySort) {
+          final byY = a.sortY.compareTo(b.sortY);
+          if (byY != 0) return byY;
+        }
+        return a.order.compareTo(b.order);
       });
     }
 
@@ -2966,7 +2985,7 @@ class _EnginePainter extends CustomPainter {
           }
         }
 
-        if (sprite.clipTop > 0 || sprite.clipBottom < 1) {
+        if (ySort || sprite.clipTop > 0 || sprite.clipBottom < 1) {
           fallbackIndices.add(i);
           continue;
         }
@@ -3064,12 +3083,14 @@ class _EnginePainter extends CustomPainter {
         );
       }
       for (final i in fallbackIndices) {
+        final sortY = positions.get(sprites.entityAt(i))?.y ?? 0.0;
         items.add(
           _DrawItem(
             z,
             order++,
             (canvas) =>
                 _paintSpriteIndividually(canvas, size, positions, sprites, i),
+            sortY: sortY,
           ),
         );
       }
@@ -3231,6 +3252,7 @@ class _EnginePainter extends CustomPainter {
               order++,
               (canvas) =>
                   _paintSpriteIndividually(canvas, size, positions, sprites, i),
+              sortY: worldPos.dy,
             ),
           );
           continue;
@@ -3262,6 +3284,7 @@ class _EnginePainter extends CustomPainter {
               worldPos,
               affectingLights,
             ),
+            sortY: worldPos.dy,
           ),
         );
       }
@@ -4956,8 +4979,9 @@ class _EnginePainter extends CustomPainter {
 class _DrawItem {
   final int zIndex;
   final int order;
+  final double sortY;
   final void Function(Canvas canvas) paint;
-  _DrawItem(this.zIndex, this.order, this.paint);
+  _DrawItem(this.zIndex, this.order, this.paint, {this.sortY = 0.0});
 }
 
 /// One light's precomputed render data for `_EnginePainter._drawLighting`

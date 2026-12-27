@@ -316,5 +316,51 @@ void main() {
         isNull,
       );
     });
+
+    test('reports hit normals on tilemap and entities and supports raycastEntitiesAll', () {
+      final map = TileMap(
+        cols: 5,
+        rows: 1,
+        tileWidth: 10,
+        tileHeight: 10,
+        tiles: [0, 0, 1, 0, 0],
+        solidTileIds: {1},
+      );
+      final tileHit = raycastTileMap(map, Position(0, 0), 5, 5, 45, 5);
+      expect(tileHit, isNotNull);
+      expect(tileHit!.normalX, closeTo(-1.0, 1e-6));
+      expect(tileHit.normalY, closeTo(0.0, 1e-6));
+
+      final world = buildWorld();
+      final near = world.spawn();
+      world.componentsOf<Position>().set(near, Position(50, 0));
+      world.componentsOf<Collider>().set(near, Collider(10));
+      final far = world.spawn();
+      world.componentsOf<Position>().set(far, Position(120, 0));
+      world.componentsOf<Collider>().set(far, Collider(10));
+
+      final first = raycastEntities(
+        world,
+        fromX: 0,
+        fromY: 0,
+        toX: 200,
+        toY: 0,
+      );
+      expect(first, isNotNull);
+      expect(first!.normalX, closeTo(-1.0, 1e-6));
+      expect(first.normalY, closeTo(0.0, 1e-6));
+
+      final all = raycastEntitiesAll(
+        world,
+        fromX: 0,
+        fromY: 0,
+        toX: 200,
+        toY: 0,
+      );
+      expect(all.length, 2);
+      expect(all[0].entity, near);
+      expect(all[1].entity, far);
+      expect(all[0].distance, lessThan(all[1].distance));
+    });
   });
 }

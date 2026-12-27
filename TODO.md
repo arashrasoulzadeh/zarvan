@@ -57,16 +57,16 @@ Standalone priority tiers separated from the existing backlog sections below.
 - [ ] Extend spatial queries in
   [`raycast.dart`](packages/zarvan_physics/lib/src/physics/raycast.dart) and
   [`world_spatial.dart`](packages/zarvan_physics/lib/src/physics/world_spatial.dart):
-  hit normals, multi-hit / raycast-all, shape casts (circle/box/capsule sweep),
-  raycasts against `PlatformBody` and `RigidBody2D`, and AABB/polygon overlap
-  queries.
-- [ ] Add optional Y-sort depth ordering for top-down and isometric scenes in
-  [`engine_view.dart`](packages/zarvan_rendering/lib/src/rendering/engine_view.dart)
-  alongside integer `zIndex` sorting (`sprite.dart`), and add camera rotation
-  support to
-  [`camera.dart`](packages/zarvan_rendering/lib/src/rendering/camera.dart) and
-  [`camera_rig.dart`](packages/zarvan_rendering/lib/src/rendering/camera_rig.dart)
-  (currently `x`, `y`, and `zoom` only), including viewport and culling transforms.
+  shape casts (circle/box/capsule sweep), raycasts against `PlatformBody` and
+  `RigidBody2D`, and AABB/polygon overlap queries (hit normals on
+  `raycastTileMap`/`raycastEntities` and `raycastEntitiesAll` are shipped).
+- [ ] Extend `EngineView` / `Camera` beyond the shipped opt-in
+  `EngineView.ySort` (sprite depth sorting) and `Camera.rotation`
+  (`worldToScreen`/`screenToWorld`): Y-sort support for non-sprite draw items
+  and rotated culling/viewport bounds clamping in
+  [`engine_view.dart`](packages/zarvan_rendering/lib/src/rendering/engine_view.dart),
+  [`camera.dart`](packages/zarvan_rendering/lib/src/rendering/camera.dart), and
+  [`camera_rig.dart`](packages/zarvan_rendering/lib/src/rendering/camera_rig.dart).
 - [ ] Add render-to-texture / sub-viewport targets, grouped compositing layers
   (opacity/shader applied once over a subtree of entities), and per-entity or
   polygon/alpha-texture masking beyond the global scene `ClipShape` in
@@ -78,8 +78,9 @@ Standalone priority tiers separated from the existing backlog sections below.
   pitch shift, low-pass filter, limiter, delay, reverb playback), and extend
   [`input.dart`](packages/zarvan_flutter/lib/src/input/input.dart) and
   [`input_facade.dart`](packages/zarvan_flutter/lib/src/input/input_facade.dart)
-  to unify mouse button/wheel bindings with keyboard and gamepad actions plus a
-  general-purpose action input buffer.
+  to unify mouse button/wheel bindings with keyboard and gamepad actions
+  (standalone `InputBuffer` is now shipped in
+  [`input_buffer.dart`](packages/zarvan_flutter/lib/src/input/input_buffer.dart)).
 
 ### P2 — Lighting, rendering, tilemaps, navigation, and joints
 
@@ -143,10 +144,11 @@ Standalone priority tiers separated from the existing backlog sections below.
   [`animation.dart`](packages/zarvan_rendering/lib/src/rendering/animation.dart),
   [`animation_system.dart`](packages/zarvan_rendering/lib/src/rendering/animation_system.dart),
   and [`animation_transition.dart`](packages/zarvan_rendering/lib/src/rendering/animation_transition.dart).
-- [ ] Add continuous/noise and sampling generators to
+- [ ] Add additional sampling generators to
   [`procedural_generation.dart`](packages/zarvan_physics/lib/src/physics/procedural_generation.dart)
-  (beyond BSP, Cellular Automata, and WFC): Perlin/Simplex/OpenSimplex noise,
-  Poisson-disc sampling, Voronoi, drunkard's walk, and maze generation.
+  (beyond BSP, Cellular Automata, WFC, `ValueNoise2D`, and `MazeGenerator`):
+  Perlin/Simplex/OpenSimplex noise, Poisson-disc sampling, Voronoi, and
+  drunkard's walk.
 - [ ] Add interactive/beat-synced music support (BPM clock, beat callbacks,
   stem/layer mixing, quantized transitions) in
   [`audio_manager.dart`](packages/zarvan_flutter/lib/src/audio/audio_manager.dart)

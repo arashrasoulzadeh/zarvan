@@ -221,4 +221,36 @@ void main() {
       );
     });
   });
+
+  group('ValueNoise2D and MazeGenerator', () {
+    test('ValueNoise2D sample and fbm are deterministic and bounded in [0, 1]', () {
+      const a = ValueNoise2D(seed: 42);
+      const b = ValueNoise2D(seed: 42);
+      const c = ValueNoise2D(seed: 99);
+      for (var i = 0; i < 10; i++) {
+        final s1 = a.sample(i * 0.37, i * 0.71);
+        final s2 = b.sample(i * 0.37, i * 0.71);
+        expect(s1, equals(s2));
+        expect(s1, inInclusiveRange(0.0, 1.0));
+        final f1 = a.fbm(i * 0.5, i * 0.25, octaves: 4);
+        expect(f1, inInclusiveRange(0.0, 1.0));
+      }
+      expect(a.sample(1.3, 2.7), isNot(equals(c.sample(1.3, 2.7))));
+    });
+
+    test('MazeGenerator is deterministic and keeps solid borders', () {
+      final m1 = MazeGenerator(seed: 7).generate(11, 11);
+      final m2 = MazeGenerator(seed: 7).generate(11, 11);
+      expect(m1, equals(m2));
+      expect(m1.length, 11 * 11);
+      expect(m1.values.contains(1), isTrue);
+      expect(m1.values.contains(2), isTrue);
+      for (var i = 0; i < 11; i++) {
+        expect(m1[i], 2);
+        expect(m1[10 * 11 + i], 2);
+        expect(m1[i * 11], 2);
+        expect(m1[i * 11 + 10], 2);
+      }
+    });
+  });
 }

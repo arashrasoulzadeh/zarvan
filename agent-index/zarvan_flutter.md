@@ -2,7 +2,7 @@
 
 # zarvan_flutter
 
-[Inventory home](README.md) · 230 paths · Exact paths relative to repository root.
+[Inventory home](README.md) · 232 paths · Exact paths relative to repository root.
 
 Use the public entrypoints, implementation, docs and corresponding tests together. Presence here is not a claim that a file is public API or that its tests pass.
 
@@ -12,7 +12,7 @@ Use the public entrypoints, implementation, docs and corresponding tests togethe
 
 - `packages/zarvan_flutter/lib/zarvan_flutter.dart`
 
-## Library implementation (82)
+## Library implementation (83)
 
 ### `packages/zarvan_flutter/lib/src`
 
@@ -35,6 +35,7 @@ Use the public entrypoints, implementation, docs and corresponding tests togethe
 - `packages/zarvan_flutter/lib/src/input/gamepad_vibration_haptics.dart`
 - `packages/zarvan_flutter/lib/src/input/input.dart`
 - `packages/zarvan_flutter/lib/src/input/input_bindings_storage.dart`
+- `packages/zarvan_flutter/lib/src/input/input_buffer.dart`
 - `packages/zarvan_flutter/lib/src/input/input_contexts.dart`
 - `packages/zarvan_flutter/lib/src/input/input_facade.dart`
 - `packages/zarvan_flutter/lib/src/input/on_screen_controls.dart`
@@ -114,7 +115,7 @@ Use the public entrypoints, implementation, docs and corresponding tests togethe
 - `packages/zarvan_flutter/lib/src/ui/world_text.dart`
 - `packages/zarvan_flutter/lib/src/ui/world_text_fitter.dart`
 
-## Tests and test support (132)
+## Tests and test support (133)
 
 ### `packages/zarvan_flutter/test`
 
@@ -177,6 +178,7 @@ Use the public entrypoints, implementation, docs and corresponding tests togethe
 - `packages/zarvan_flutter/test/hud_bar_test.dart`
 - `packages/zarvan_flutter/test/input_bindings_helpers_test.dart`
 - `packages/zarvan_flutter/test/input_bindings_storage_test.dart`
+- `packages/zarvan_flutter/test/input_buffer_test.dart`
 - `packages/zarvan_flutter/test/input_contexts_test.dart`
 - `packages/zarvan_flutter/test/input_driver_test.dart`
 - `packages/zarvan_flutter/test/input_facade_test.dart`

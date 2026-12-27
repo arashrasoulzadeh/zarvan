@@ -132,6 +132,32 @@ void main() {
         expect(backToWorld.dy, closeTo(worldPoint.dy, 1e-9));
       },
     );
+
+    test(
+      'rotation transforms worldToScreen and screenToWorld as exact inverses',
+      () {
+        final camera = Camera(
+          x: 50,
+          y: 25,
+          zoom: 2.0,
+          rotation: pi / 2,
+        );
+        const viewport = Size(800, 600);
+        const worldPoint = Offset(60, 25); // +10 along X -> +20 along Y on screen
+
+        final screen = camera.worldToScreen(
+          worldPoint.dx,
+          worldPoint.dy,
+          viewport,
+        );
+        expect(screen.dx, closeTo(400, 1e-6));
+        expect(screen.dy, closeTo(320, 1e-6));
+
+        final backToWorld = camera.screenToWorld(screen, viewport);
+        expect(backToWorld.dx, closeTo(worldPoint.dx, 1e-6));
+        expect(backToWorld.dy, closeTo(worldPoint.dy, 1e-6));
+      },
+    );
   });
 }
 

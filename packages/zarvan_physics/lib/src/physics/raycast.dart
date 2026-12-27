@@ -13,11 +13,19 @@ class RaycastHit {
   final double distance;
   final EntityId? entity;
 
+  /// Unit surface normal X component at the hit point (0 when unavailable).
+  final double normalX;
+
+  /// Unit surface normal Y component at the hit point (0 when unavailable).
+  final double normalY;
+
   RaycastHit({
     required this.x,
     required this.y,
     required this.distance,
     this.entity,
+    this.normalX = 0,
+    this.normalY = 0,
   });
 }
 
@@ -81,6 +89,8 @@ RaycastHit? raycastTileMap(
 
   final totalDistance = sqrt(dx * dx + dy * dy);
   var t = 0.0;
+  var hitNormalX = 0.0;
+  var hitNormalY = 0.0;
   while (true) {
     final tileId = map.tileAt(col, row);
     final blocks =
@@ -91,6 +101,8 @@ RaycastHit? raycastTileMap(
         x: fromX + dx * t,
         y: fromY + dy * t,
         distance: totalDistance * t,
+        normalX: hitNormalX,
+        normalY: hitNormalY,
       );
     }
     if (col == endCol && row == endRow) return null;
@@ -116,16 +128,23 @@ RaycastHit? raycastTileMap(
       row += stepY;
       tMaxX += tDeltaX;
       tMaxY += tDeltaY;
+      final inv = (stepX != 0 && stepY != 0) ? 0.7071067811865476 : 1.0;
+      hitNormalX = -stepX * inv;
+      hitNormalY = -stepY * inv;
     } else if (tMaxX < tMaxY) {
       t = tMaxX;
       if (t > 1) return null;
       col += stepX;
       tMaxX += tDeltaX;
+      hitNormalX = -stepX.toDouble();
+      hitNormalY = 0.0;
     } else {
       t = tMaxY;
       if (t > 1) return null;
       row += stepY;
       tMaxY += tDeltaY;
+      hitNormalX = 0.0;
+      hitNormalY = -stepY.toDouble();
     }
   }
 }
@@ -282,13 +301,70 @@ RaycastHit? raycastEntities(
     }
   }
 
-  if (bestEntity == null) return null;
+  final hitEntity = bestEntity;
+  if (hitEntity == null) return null;
+  final hitX = fromX + dx * bestT;
+  final hitY = fromY + dy * bestT;
+  final center = positions.get(hitEntity)!;
+  final nx = hitX - center.x;
+  final ny = hitY - center.y;
+  final nLen = sqrt(nx * nx + ny * ny);
   return RaycastHit(
-    x: fromX + dx * bestT,
-    y: fromY + dy * bestT,
+    x: hitX,
+    y: hitY,
     distance: sqrt(lenSq) * bestT,
-    entity: bestEntity,
+    entity: hitEntity,
+    normalX: nLen > 1e-9 ? nx / nLen : 0.0,
+    normalY: nLen > 1e-9 ? ny / nLen : 0.0,
   );
+}
+
+/// Finds all `Collider` entities intersected by a ray from ([fromX], [fromY])
+/// to ([toX], [toY]), sorted nearest-first with unit surface normals.
+List<RaycastHit> raycastEntitiesAll(
+  World world, {
+  required double fromX,
+  required double fromY,
+  required double toX,
+  required double toY,
+  EntityId? exclude,
+}) {
+  final positions = world.componentsOf<Position>();
+  final colliders = world.componentsOf<Collider>();
+  final dx = toX - fromX;
+  final dy = toY - fromY;
+  final lenSq = dx * dx + dy * dy;
+  if (lenSq < 1e-9) return const [];
+  final invLenSq = 1.0 / lenSq;
+  final totalLen = sqrt(lenSq);
+
+  final hits = <RaycastHit>[];
+  for (var i = 0; i < colliders.length; i++) {
+    final entity = colliders.entityAt(i);
+    if (entity == exclude) continue;
+    final pos = positions.get(entity);
+    if (pos == null) continue;
+    final radius = colliders.denseAt(i).radius;
+    final t = _raySphereT(fromX, fromY, dx, dy, lenSq, invLenSq, pos, radius);
+    if (t == null) continue;
+    final hitX = fromX + dx * t;
+    final hitY = fromY + dy * t;
+    final nx = hitX - pos.x;
+    final ny = hitY - pos.y;
+    final nLen = sqrt(nx * nx + ny * ny);
+    hits.add(
+      RaycastHit(
+        x: hitX,
+        y: hitY,
+        distance: totalLen * t,
+        entity: entity,
+        normalX: nLen > 1e-9 ? nx / nLen : 0.0,
+        normalY: nLen > 1e-9 ? ny / nLen : 0.0,
+      ),
+    );
+  }
+  hits.sort((a, b) => a.distance.compareTo(b.distance));
+  return hits;
 }
 
 /// The segment-parameter `t` (0..1 along `from` -> `from + (dx,dy)`)

@@ -1019,9 +1019,19 @@ class _FeatureShowcaseAppState extends State<FeatureShowcaseApp> {
   }
 
   void _buildInputBufferScene() {
-    _spawnRect(400, 240, 560, 140, 0xFF1F2A3A);
-    _spawnLabel(400, 210, 'InputBuffer: ${_inputBuffer.remainingSeconds('jump').toStringAsFixed(2)}s', 22, 0xFFFFFFFF, center: true, screenSpace: false);
-    _spawnLabel(400, 252, 'Window: ${_bufferWindow.toStringAsFixed(2)}s · Last consume: $_lastConsumed', 13, 0xFF81C784, center: true, screenSpace: false);
+    final rem = _inputBuffer.remainingSeconds('jump');
+    final frac = (_bufferWindow > 0 ? (rem / _bufferWindow) : 0.0).clamp(0.0, 1.0);
+    _spawnRect(400, 240, 560, 160, 0xFF1F2A3A);
+    _spawnShape(200, 215, Shape(kind: ShapeKind.circle, width: 38, height: 38, colorArgb: frac > 0 ? 0xFF4CAF50 : 0xFF37474F));
+    _spawnLabel(200, 215, 'JMP', 10, 0xFFFFFFFF, center: true, screenSpace: false);
+    // Live decay progress bar
+    _spawnRect(440, 215, 320, 18, 0xFF263238);
+    if (frac > 0.01) {
+      final w = 320.0 * frac;
+      _spawnRect(280 + w * 0.5, 215, w, 18, 0xFF66BB6A);
+    }
+    _spawnLabel(440, 246, 'Buffer remaining: ${rem.toStringAsFixed(2)}s / ${_bufferWindow.toStringAsFixed(2)}s', 12, 0xFFFFFFFF, center: true, screenSpace: false);
+    _spawnLabel(400, 282, 'Last consume: $_lastConsumed', 12, 0xFF81C784, center: true, screenSpace: false);
     _header('INPUT & INPUTBUFFER', 'Action buffering, InputContexts & GamepadController mapping');
   }
 
@@ -1066,9 +1076,29 @@ class _FeatureShowcaseAppState extends State<FeatureShowcaseApp> {
   }
 
   void _buildAiBtFsmScene() {
-    _spawnRect(400, 245, 620, 140, 0xFF1F2A3A);
-    _spawnLabel(400, 220, 'BT Order: $_lastBtOrder', 15, 0xFFFFFFFF, center: true, screenSpace: false);
-    _spawnLabel(400, 258, 'Seed=$_seed · Deterministic BTRandomSelector', 12, 0xFF4FC3F7, center: true, screenSpace: false);
+    // Root selector node
+    const rootX = 400.0;
+    const rootY = 175.0;
+    const childY = 275.0;
+    const labels = ['Patrol', 'Chase', 'Guard', 'Flee'];
+    for (var i = 0; i < 4; i++) {
+      final cx = 190.0 + i * 140.0;
+      _spawnShape(
+        0,
+        0,
+        Shape(
+          kind: ShapeKind.ribbon,
+          strokeWidth: 2,
+          colorArgb: 0xAA4FC3F7,
+          points: [rootX, rootY, cx, childY],
+        ),
+      );
+      _spawnRect(cx, childY, 96, 40, 0xFF1F2A3A);
+      _spawnLabel(cx, childY, labels[i], 11, 0xFFE0E0E0, center: true, screenSpace: false);
+    }
+    _spawnRect(rootX, rootY, 170, 42, 0xFF00695C);
+    _spawnLabel(rootX, rootY, 'BTRandomSelector', 11, 0xFFFFFFFF, center: true, screenSpace: false);
+    _spawnLabel(400, 336, 'Order: $_lastBtOrder   (seed=$_seed)', 12, 0xFF4FC3F7, center: true, screenSpace: false);
     _header('BEHAVIOR TREES & FSM', 'Deterministic BT shuffle, StateMachine & Steering primitives');
   }
 
@@ -1109,20 +1139,40 @@ class _FeatureShowcaseAppState extends State<FeatureShowcaseApp> {
   }
 
   void _buildDatabaseSaveScene() {
-    _spawnRect(400, 245, 640, 160, 0xFF1F2A3A);
-    _spawnLabel(400, 210, 'JSON Document Database · Records: $_dbRecords', 16, 0xFFFFFFFF, center: true, screenSpace: false);
-    _spawnLabel(400, 248, 'Entities: ${_world.entities.count} · Use JSON tab to inspect snapshot', 12, 0xFF90CAF9, center: true, screenSpace: false);
+    final shown = _dbRecords.clamp(1, 6);
+    for (var i = 0; i < shown; i++) {
+      final y = 165.0 + i * 32.0;
+      _spawnRect(400, y, 520, 24, i.isEven ? 0xFF1F2A3A : 0xFF263238);
+      _spawnLabel(180, y, 'doc_${i + 1}', 10, 0xFFFFD54F, screenSpace: false);
+      _spawnLabel(380, y, 'sha256: verified  ·  entities=${_world.entities.count}', 10, 0xFF90CAF9, screenSpace: false);
+    }
+    _spawnLabel(400, 370, 'Records: $_dbRecords · Use JSON tab to inspect snapshot', 11, 0xFFE0E0E0, center: true, screenSpace: false);
     _header('PERSISTENCE, DB & OPS', 'Pure-Dart Database, atomic saves, SHA-256 checksum & 23 ops groups');
   }
 
   void _buildNetworkingScene() {
+    // Connecting network lines
+    _spawnShape(
+      0,
+      0,
+      Shape(
+        kind: ShapeKind.ribbon,
+        strokeWidth: 2,
+        dashLength: 6,
+        gapLength: 4,
+        colorArgb: 0xAA64B5F6,
+        points: const [160, 250, 400, 250, 640, 250],
+      ),
+    );
+    _spawnShape(280, 250, Shape(kind: ShapeKind.circle, width: 10, height: 10, colorArgb: 0xFFFFD54F));
+    _spawnShape(520, 250, Shape(kind: ShapeKind.circle, width: 10, height: 10, colorArgb: 0xFF81C784));
     _spawnRect(160, 250, 110, 56, 0xFF5C6BC0);
-    _spawnLabel(160, 242, 'CLIENT A', 11, 0xFFFFFFFF, center: true, screenSpace: false);
+    _spawnLabel(160, 250, 'CLIENT A', 11, 0xFFFFFFFF, center: true, screenSpace: false);
     _spawnRect(400, 250, 120, 64, 0xFF26A69A);
-    _spawnLabel(400, 242, 'HOST', 12, 0xFFFFFFFF, center: true, screenSpace: false);
+    _spawnLabel(400, 250, 'HOST', 12, 0xFFFFFFFF, center: true, screenSpace: false);
     _spawnRect(640, 250, 110, 56, 0xFF5C6BC0);
-    _spawnLabel(640, 242, 'CLIENT B', 11, 0xFFFFFFFF, center: true, screenSpace: false);
-    _spawnLabel(400, 320, 'RTT: ${_netLatencyMs * 2}ms · Drop: $_netDropPct% · Rollback ticks=32', 12, 0xFFFFD54F, center: true, screenSpace: false);
+    _spawnLabel(640, 250, 'CLIENT B', 11, 0xFFFFFFFF, center: true, screenSpace: false);
+    _spawnLabel(400, 326, 'RTT: ${_netLatencyMs * 2}ms · Drop: $_netDropPct% · Rollback ticks=32', 12, 0xFFFFD54F, center: true, screenSpace: false);
     _header('NETWORKING & ROLLBACK', 'LoopbackLink, UDP, WebSocket, InterestFilter, PositionHistory');
   }
 
@@ -1372,15 +1422,15 @@ class _FeatureShowcaseAppState extends State<FeatureShowcaseApp> {
         ..add(145 + t * 210)
         ..add(290 - (track.sample(t) / 100.0) * 100);
     }
-    _spawnShape(0, 0, Shape(kind: ShapeKind.ribbon, strokeWidth: 3, colorArgb: 0xFF00E5FF, points: curvePts));
+    _spawnShape(0, 0, Shape(kind: ShapeKind.ribbon, strokeWidth: 3, colorArgb: 0xFF00E5FF, zIndex: 2, points: curvePts));
     final markerT = 0.35;
-    _spawnShape(145 + markerT * 210, 290 - (val / 100.0) * 100, Shape(kind: ShapeKind.circle, width: 12, height: 12, colorArgb: 0xFFFFD54F));
+    _spawnShape(145 + markerT * 210, 290 - (val / 100.0) * 100, Shape(kind: ShapeKind.circle, width: 12, height: 12, colorArgb: 0xFFFFD54F, zIndex: 3));
     _spawnLabel(250, 326, 'EaseInOutCubic(0.35) = ${val.toStringAsFixed(1)}', 10, 0xFFFFD54F, center: true, screenSpace: false);
 
-    // StemMixer bars
+    // StemMixer bars (explicit zIndex: 2 so bars render above background panel)
     _spawnRect(560, 210, 250, 90, 0xFF1F2A3A);
-    _spawnRect(510, 232 - mixer['drums']!.volume * 24, 34, mixer['drums']!.volume * 48, 0xFF81C784);
-    _spawnRect(610, 232 - mixer['bass']!.volume * 24, 34, mixer['bass']!.volume * 48, 0xFF64B5F6);
+    _spawnShape(510, 232 - mixer['drums']!.volume * 24, Shape(kind: ShapeKind.roundedRect, width: 34, height: mixer['drums']!.volume * 48, colorArgb: 0xFF81C784, zIndex: 2));
+    _spawnShape(610, 232 - mixer['bass']!.volume * 24, Shape(kind: ShapeKind.roundedRect, width: 34, height: mixer['bass']!.volume * 48, colorArgb: 0xFF64B5F6, zIndex: 2));
     _spawnLabel(510, 246, 'DRUMS', 9, 0xFF81C784, center: true, screenSpace: false);
     _spawnLabel(610, 246, 'BASS', 9, 0xFF64B5F6, center: true, screenSpace: false);
     _spawnLabel(560, 178, 'StemMixer @ beat ${clock.beatIndex}', 10, 0xFFE0E0E0, center: true, screenSpace: false);

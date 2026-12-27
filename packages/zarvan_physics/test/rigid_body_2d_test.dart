@@ -142,6 +142,16 @@ void main() {
       expect(collided, isFalse);
       expect(kinematicBody.x, closeTo(101, 1e-6));
       expect(kinematicBody.y, closeTo(50, 1e-6));
+
+      final snap = world.toJson();
+      final restored = RigidBodyWorld2D(leftBound: 0, rightBound: 10);
+      restored.restoreFromJson(snap);
+      expect(restored.rightBound, 200);
+      expect(restored.topBound, 0);
+      expect(restored.bottomBound, 100);
+      expect(restored.bodies.length, 3);
+      expect(restored.bodies[2].isKinematic, isTrue);
+      expect(restored.bodies[0].collisionMask, 2);
     });
   });
 }

@@ -162,6 +162,46 @@ class RigidBody2D {
 
     clearAccumulators();
   }
+
+  /// Serializes this body's state for snapshots, saves, and rollback.
+  Map<String, dynamic> toJson() => {
+    'x': x,
+    'y': y,
+    'vx': vx,
+    'vy': vy,
+    'angle': angle,
+    'angularVel': angularVel,
+    'radius': radius,
+    'mass': mass,
+    'restitution': restitution,
+    'linearDrag': linearDrag,
+    'angularDrag': angularDrag,
+    'isStatic': isStatic,
+    'isKinematic': isKinematic,
+    'collisionLayer': collisionLayer,
+    'collisionMask': collisionMask,
+    'tag': tag,
+  };
+
+  /// Restores a [RigidBody2D] from JSON produced by [toJson].
+  factory RigidBody2D.fromJson(Map<String, dynamic> json) => RigidBody2D(
+    x: (json['x'] as num).toDouble(),
+    y: (json['y'] as num).toDouble(),
+    vx: (json['vx'] as num?)?.toDouble() ?? 0,
+    vy: (json['vy'] as num?)?.toDouble() ?? 0,
+    angle: (json['angle'] as num?)?.toDouble() ?? 0,
+    angularVel: (json['angularVel'] as num?)?.toDouble() ?? 0,
+    radius: (json['radius'] as num?)?.toDouble() ?? 15.0,
+    mass: (json['mass'] as num?)?.toDouble() ?? 1.0,
+    restitution: (json['restitution'] as num?)?.toDouble() ?? 0.65,
+    linearDrag: (json['linearDrag'] as num?)?.toDouble() ?? 0.85,
+    angularDrag: (json['angularDrag'] as num?)?.toDouble() ?? 1.4,
+    isStatic: json['isStatic'] as bool? ?? false,
+    isKinematic: json['isKinematic'] as bool? ?? false,
+    collisionLayer: (json['collisionLayer'] as num?)?.toInt() ?? 1,
+    collisionMask: (json['collisionMask'] as num?)?.toInt() ?? -1,
+    tag: json['tag'] as String? ?? '',
+  );
 }
 
 /// Callback invoked once per colliding pair on the first solver iteration.
@@ -223,6 +263,33 @@ class RigidBodyWorld2D {
 
   /// Removes all bodies from the world.
   void clear() => bodies.clear();
+
+  /// Serializes world bounds, material defaults, and all bodies for save/rollback.
+  Map<String, dynamic> toJson() => {
+    'leftBound': leftBound,
+    'rightBound': rightBound,
+    if (topBound != null) 'topBound': topBound,
+    if (bottomBound != null) 'bottomBound': bottomBound,
+    'wallRestitution': wallRestitution,
+    'friction': friction,
+    'bodies': [for (final b in bodies) b.toJson()],
+  };
+
+  /// Restores bodies and bounds from JSON produced by [toJson].
+  /// Force fields remain owned by the caller.
+  void restoreFromJson(Map<String, dynamic> json) {
+    leftBound = (json['leftBound'] as num).toDouble();
+    rightBound = (json['rightBound'] as num).toDouble();
+    topBound = (json['topBound'] as num?)?.toDouble();
+    bottomBound = (json['bottomBound'] as num?)?.toDouble();
+    wallRestitution = (json['wallRestitution'] as num?)?.toDouble() ?? 0.55;
+    friction = (json['friction'] as num?)?.toDouble() ?? 0.25;
+    bodies.clear();
+    final raw = (json['bodies'] as List?) ?? const [];
+    for (final entry in raw) {
+      bodies.add(RigidBody2D.fromJson(entry as Map<String, dynamic>));
+    }
+  }
 
   /// Applies a radial impulse shockwave to all dynamic bodies inside [radius].
   void applyRadialExplosion({

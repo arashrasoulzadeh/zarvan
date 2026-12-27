@@ -2,7 +2,7 @@
 
 # English documentation and resources
 
-[Inventory home](README.md) · 159 paths · Exact paths relative to repository root.
+[Inventory home](README.md) · 160 paths · Exact paths relative to repository root.
 
 Use the public entrypoints, implementation, docs and corresponding tests together. Presence here is not a claim that a file is public API or that its tests pass.
 
@@ -167,7 +167,7 @@ Use the public entrypoints, implementation, docs and corresponding tests togethe
 - `docs/tutorials/09-flutter-quiz-app.md`
 - `docs/tutorials/README.md`
 
-## Documentation assets and data (39)
+## Documentation assets and data (40)
 
 ### `docs`
 
@@ -219,3 +219,4 @@ Use the public entrypoints, implementation, docs and corresponding tests togethe
 - `docs/img/runtime-workload-snapshot.svg`
 - `docs/img/strategy-skirmish.png`
 - `docs/img/studio-level-editor.png`
+- `docs/img/two-day-perf-gains.svg`

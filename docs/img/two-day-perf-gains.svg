@@ -1,0 +1,103 @@
+<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="title desc" viewBox="0 0 860 470" width="860" height="470">
+  <title id="title">ZARVAN Two-Day Performance Sprint (Samsung SM S731B)</title>
+  <desc id="desc">Measured speedups across UI, GPU, CPU, and RAM over two days of optimization on Samsung SM S731B.</desc>
+  <rect x="0.75" y="0.75" width="858.5" height="468.5" rx="16" fill="#0b1220" stroke="#1e293b" stroke-width="1.5"/>
+  <style>
+    .title{font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;fill:#f8fafc;font-size:20px;font-weight:700}
+    .subtitle{font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;fill:#94a3b8;font-size:12px}
+    .panel{font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;fill:#f8fafc;font-size:13.5px;font-weight:700}
+    .label{font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;fill:#cbd5e1;font-size:12px;font-weight:500}
+    .mono{font-family:"JetBrains Mono","SF Mono",ui-monospace,monospace;fill:#f8fafc;font-size:11.5px;font-weight:700}
+    .muted{font-family:"JetBrains Mono","SF Mono",ui-monospace,monospace;fill:#94a3b8;font-size:10.5px}
+    .kpi{font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;fill:#f8fafc;font-size:24px;font-weight:800}
+    .kpisub{font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;fill:#94a3b8;font-size:11px}
+    .badge{font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;font-size:11px;font-weight:700;fill:#22c55e}
+    .footer{font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;fill:#64748b;font-size:10.5px}
+  </style>
+
+  <text x="28" y="38" class="title">ZARVAN 2-Day Performance Sprint · SM S731B (Profile AOT)</text>
+  <text x="28" y="57" class="subtitle">Before vs after across 130 shared cases (268e2010 → 3212b356) plus headline 2-day wins</text>
+  <rect x="688" y="22" width="144" height="26" rx="13" fill="#052e16" stroke="#16a34a" stroke-width="1"/>
+  <text x="760" y="39" text-anchor="middle" class="badge">↑ Higher speedup is better</text>
+
+  <!-- KPI Row -->
+  <rect x="28" y="76" width="191" height="74" rx="12" fill="#111c30" stroke="#1e293b"/>
+  <text x="44" y="108" class="kpi" fill="#22c55e">47 / 83</text>
+  <text x="44" y="127" class="kpisub">144 FPS Lock (was 36 / 81)</text>
+  <text x="44" y="141" class="muted">0 jank · P95 &amp; dRSS gated</text>
+
+  <rect x="233" y="76" width="191" height="74" rx="12" fill="#111c30" stroke="#1e293b"/>
+  <text x="249" y="108" class="kpi" fill="#38bdf8">−40.6%</text>
+  <text x="249" y="127" class="kpisub">UI total median (vs ae9cef8c)</text>
+  <text x="249" y="141" class="muted">441.2 → 262.1 ms</text>
+
+  <rect x="438" y="76" width="191" height="74" rx="12" fill="#111c30" stroke="#1e293b"/>
+  <text x="454" y="108" class="kpi" fill="#a78bfa">−45.5%</text>
+  <text x="454" y="127" class="kpisub">CPU total median (vs ae9cef8c)</text>
+  <text x="454" y="141" class="muted">1148.8 → 626.3 ms</text>
+
+  <rect x="643" y="76" width="189" height="74" rx="12" fill="#111c30" stroke="#1e293b"/>
+  <text x="659" y="108" class="kpi" fill="#f59e0b">−46.5%</text>
+  <text x="659" y="127" class="kpisub">+dRSS alloc spikes (130 cases)</text>
+  <text x="659" y="141" class="muted">Peak RSS: 902 → 746 MB</text>
+
+  <!-- Bar chart of headline speedups -->
+  <text x="28" y="182" class="panel">Biggest verified single-scene speedups (× faster · lower frame time)</text>
+
+  <!-- Helper grid -->
+  <line x1="278" y1="196" x2="278" y2="416" stroke="#233044" stroke-width="1"/>
+  <line x1="382" y1="196" x2="382" y2="416" stroke="#1a2436" stroke-width="1" stroke-dasharray="3,4"/>
+  <line x1="486" y1="196" x2="486" y2="416" stroke="#1a2436" stroke-width="1" stroke-dasharray="3,4"/>
+  <line x1="590" y1="196" x2="590" y2="416" stroke="#1a2436" stroke-width="1" stroke-dasharray="3,4"/>
+  <line x1="694" y1="196" x2="694" y2="416" stroke="#1a2436" stroke-width="1" stroke-dasharray="3,4"/>
+  <line x1="798" y1="196" x2="798" y2="416" stroke="#1a2436" stroke-width="1" stroke-dasharray="3,4"/>
+  <text x="278" y="432" text-anchor="middle" class="muted">0×</text>
+  <text x="382" y="432" text-anchor="middle" class="muted">2×</text>
+  <text x="486" y="432" text-anchor="middle" class="muted">4×</text>
+  <text x="590" y="432" text-anchor="middle" class="muted">6×</text>
+  <text x="694" y="432" text-anchor="middle" class="muted">8×</text>
+  <text x="798" y="432" text-anchor="middle" class="muted">10×</text>
+
+  <!-- Scale: 52 px per 1x -->
+  <text x="266" y="216" text-anchor="end" class="label">64 GPU lights (0.5× res)</text>
+  <rect x="278" y="203" width="520" height="17" rx="5" fill="#162032"/>
+  <rect x="278" y="203" width="520" height="17" rx="5" fill="#22c55e"/>
+  <text x="806" y="216" class="mono">10.8×</text>
+
+  <text x="266" y="244" text-anchor="end" class="label">shape_hell 45k (GPU)</text>
+  <rect x="278" y="231" width="520" height="17" rx="5" fill="#162032"/>
+  <rect x="278" y="231" width="496" height="17" rx="5" fill="#22c55e"/>
+  <text x="782" y="244" class="mono">9.5×</text>
+
+  <text x="266" y="272" text-anchor="end" class="label">shape_hell 45k (UI)</text>
+  <rect x="278" y="259" width="520" height="17" rx="5" fill="#162032"/>
+  <rect x="278" y="259" width="441" height="17" rx="5" fill="#38bdf8"/>
+  <text x="727" y="272" class="mono">8.5×</text>
+
+  <text x="266" y="300" text-anchor="end" class="label">frame_pacing_soak (GPU)</text>
+  <rect x="278" y="287" width="520" height="17" rx="5" fill="#162032"/>
+  <rect x="278" y="287" width="425" height="17" rx="5" fill="#22c55e"/>
+  <text x="711" y="300" class="mono">8.2×</text>
+
+  <text x="266" y="328" text-anchor="end" class="label">platformer 1M map (UI)</text>
+  <rect x="278" y="315" width="520" height="17" rx="5" fill="#162032"/>
+  <rect x="278" y="315" width="407" height="17" rx="5" fill="#38bdf8"/>
+  <text x="693" y="328" class="mono">7.8×</text>
+
+  <text x="266" y="356" text-anchor="end" class="label">rigid_body_2d 500 (CPU)</text>
+  <rect x="278" y="343" width="520" height="17" rx="5" fill="#162032"/>
+  <rect x="278" y="343" width="382" height="17" rx="5" fill="#a78bfa"/>
+  <text x="668" y="356" class="mono">7.3×</text>
+
+  <text x="266" y="384" text-anchor="end" class="label">Binary save/delta 20k vs JSON</text>
+  <rect x="278" y="371" width="520" height="17" rx="5" fill="#162032"/>
+  <rect x="278" y="371" width="296" height="17" rx="5" fill="#f59e0b"/>
+  <text x="582" y="384" class="mono">5.7×</text>
+
+  <text x="266" y="412" text-anchor="end" class="label">tilemap_cache_zoom 512² (UI)</text>
+  <rect x="278" y="399" width="520" height="17" rx="5" fill="#162032"/>
+  <rect x="278" y="399" width="292" height="17" rx="5" fill="#38bdf8"/>
+  <text x="578" y="412" class="mono">5.6×</text>
+
+  <text x="28" y="454" class="footer">Source: Samsung SM S731B (Exynos 2400e, Android 17 / API 37, Impeller Vulkan) · docs/data/android_sm_s731b_2026-12-28.json</text>
+</svg>

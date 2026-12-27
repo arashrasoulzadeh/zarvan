@@ -4,6 +4,16 @@
 
 - Skip sorting already ordered draw items and reuse sprite source radii for consecutive atlas regions. Add rendering benchmarks and regression tests.
 
+- Visit selected live IDs directly for sparse snapshots while preserving insertion order.
+- Report recycled IDs as removals and replacements in delta exports, and start a full baseline when switching worlds.
+
+- Add opt-in adaptive entity synchronization, filtered agent snapshots,
+  VM allocation profiling and engine ticker activity diagnostics.
+
+- Skip the live-entity membership scan for stable delta exports and reuse
+  mirrored sprite buffers across frames. Add observation and rendering
+  benchmarks with an opt-in performance regression gate.
+
 - Spatially filter large sparse conveyor and teleporter workloads while
   preserving dense visitation order and scan fallbacks.
 

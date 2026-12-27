@@ -85,6 +85,39 @@ world.componentsOf<Velocity>().set(id, Velocity(50, 0));
 
 `DevConsole` یک کنسول فرمان بدون وابستگی به Flutter است: `run(line)` دستور را تجزیه (با پشتیبانی از گیومه)، اجرا و ثبت می‌کند؛ `previous()`/`next()` تاریخچه را پیمایش می‌کنند؛ `complete(typed)` نام دستورها، پیش‌ساخته‌ها و مؤلفه‌ها را پیشنهاد می‌دهد؛ دستورهای ناشناخته پیام «آیا منظورتان ... بود» دریافت می‌کنند. دستورهای داخلی: `help`، `timescale`، `pause`، `resume`، `step`، `hitstop`، `entities`، `inspect`، `systems`، `spawn`، `kill`، `teleport`، `set`. بازی‌ها با `addCommand(ConsoleCommand(...))` کدهای تقلب یا ابزارهای دلخواه اضافه می‌کنند. در Flutter، ویجت `DevConsoleOverlay(console: console)` را نمایش دهید (برای نمونه پشت یک کلید فقط-دیباگ).
 
+## مشاهدهٔ افزایشی
+
+`WorldDeltaExporter` با `dirtyEntities` معتبر و `compareValues: false`
+فقط موجودیت‌های مشخص‌شده را صادر می‌کند. در صورت ثابت بودن عضویت، پیمایش
+همهٔ موجودیت‌ها انجام نمی‌شود. مقدار `world.entities.revision` با ایجاد،
+حذف و استفادهٔ مجدد از شناسه تغییر می‌کند و ذخیره نمی‌شود. پیش از آغاز
+خط پایهٔ جدید `reset()` را فراخوانی کنید و همهٔ موجودیت‌های تغییریافته
+را مشخص کنید. [بنچمارک](../benchmarks.md#performance-tuning) را ببینید.
+
+اگر شناسه‌ای بین دو خروجی حذف و دوباره استفاده شود، در هر دو بخش
+`removed` و `entities` می‌آید. ابتدا موجودیت قبلی را در گیرنده حذف کنید،
+سپس آن را بسازید و مؤلفه‌های جدید را اعمال کنید. تغییر جهان خط پایهٔ کامل می‌فرستد.
+
+## مشاهدهٔ تطبیقی و فیلترشده
+
+`AdaptiveWorldExporter` با رسیدن سهم شناسه‌های تغییریافته به
+`fullThreshold` یا پایان فاصلهٔ تعیین‌شده، خط پایهٔ کامل موجودیت‌ها را
+می‌فرستد. پاسخ دارای `full: true` باید خط پایهٔ گیرنده را جایگزین کند.
+همهٔ شناسه‌های تغییریافته را در `dirtyEntities` بدهید. تغییر جهان یا شیوهٔ
+ردیابی، خط پایهٔ تازه‌ای می‌سازد.
+
+```dart
+final exporter = AdaptiveWorldExporter(fullThreshold: 0.75, fullInterval: 60);
+final update = exporter.export(world, dirtyEntities: changedIds);
+final view = WorldObservation.snapshot(world,
+  components: {'position'}, region: ObservationRegion(0, 0, 400, 300));
+```
+
+خروجی `WorldObservation` مستقل و با `partial` مشخص است و برای همگام‌سازی
+به کار نمی‌رود. عملیات `world.snapshot` نیز `components` و `region` را
+می‌پذیرد. کنترل دسترسی و مه جنگ بر عهدهٔ برنامه است.
+برای انتخاب تعداد کمی شناسه، فقط شناسه‌های زندهٔ درخواستی با حفظ ترتیب درج بررسی می‌شوند.
+
 ## مکانیک‌های مرحله { #level-mechanics }
 
 `ConveyorZone` اجسام درون مستطیل خود را با یک سرعت مشخص می‌کشاند؛ `Teleporter` اجسام را با یک زمان انتظار (cooldown) برای هر جسم به یک نقطه یا موجودیت منتقل می‌کند و رخداد `Teleported` را منتشر می‌سازد. `ConveyorZoneSystem` را پیش از حرکت و `TeleporterSystem` را در هر جا ثبت کنید. `DestructibleTiles(map, {tileId: DestructibleTile(hits:, becomes:)})` کاشی‌ها را از طریق `hit(col,row)` یا `blast(x,y,radius)` می‌شکند. هر دو مؤلفه دارای شما (schema) هستند، بنابراین استودیو می‌تواند آن‌ها را قرار دهد.

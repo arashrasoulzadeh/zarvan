@@ -12,11 +12,17 @@ import 'world.dart';
 /// it can be fed directly into [World.applyPatch] for updated entities while
 /// `removed` lists entity IDs that were destroyed since the last export.
 ///
-/// Zero overhead is added to [World] when this exporter is not used.
+/// Reused IDs appear in both `removed` and `entities`. Remove the old entity
+/// before applying the new entity with that ID.
+///
+/// Serialization is performed only when this exporter is called. A runtime
+/// entity membership revision lets stable worlds skip the live-entity scan.
 class WorldDeltaExporter {
   final Map<EntityId, Map<String, dynamic>> _lastSerialized = {};
-  final Set<EntityId> _knownAlive = {};
+  final Map<EntityId, int> _knownAlive = {};
   int? _lastTick;
+  EntityManager? _lastEntities;
+  int? _lastEntityRevision;
 
   /// The [World.tick] of the most recent [export], or `null` before the first
   /// export (or after [reset]).
@@ -33,6 +39,8 @@ class WorldDeltaExporter {
     _lastSerialized.clear();
     _knownAlive.clear();
     _lastTick = null;
+    _lastEntities = null;
+    _lastEntityRevision = null;
   }
 
   /// Exports a delta JSON payload for [world].
@@ -56,8 +64,9 @@ class WorldDeltaExporter {
     Iterable<EntityId>? dirtyEntities,
     bool compareValues = true,
   }) {
-    final isFull = _lastTick == null;
-    final baseTick = _lastTick;
+    final isFull =
+        _lastTick == null || !identical(_lastEntities, world.entities);
+    final baseTick = isFull ? null : _lastTick;
     final alive = world.entities.all;
     final changedEntities = <Map<String, dynamic>>[];
     final removed = <EntityId>[];
@@ -66,7 +75,7 @@ class WorldDeltaExporter {
       _knownAlive.clear();
       _lastSerialized.clear();
       for (final id in alive) {
-        _knownAlive.add(id);
+        _knownAlive[id] = world.entities.generationOf(id);
         final serialized = world.components.serializeEntity(id);
         if (compareValues) {
           _lastSerialized[id] = serialized;
@@ -74,6 +83,8 @@ class WorldDeltaExporter {
         changedEntities.add({'id': id, 'components': serialized});
       }
       _lastTick = world.tick;
+      _lastEntities = world.entities;
+      _lastEntityRevision = world.entities.revision;
       return {
         'tick': world.tick,
         'baseTick': baseTick,
@@ -86,10 +97,13 @@ class WorldDeltaExporter {
     }
 
     // Detect removed entities in deterministic order.
-    if (_knownAlive.isNotEmpty) {
-      for (final prevId in _knownAlive) {
-        if (!world.entities.isAlive(prevId)) {
-          removed.add(prevId);
+    final membershipChanged =
+        !identical(_lastEntities, world.entities) ||
+        _lastEntityRevision != world.entities.revision;
+    if (membershipChanged && _knownAlive.isNotEmpty) {
+      for (final entry in _knownAlive.entries) {
+        if (!world.entities.isCurrent(entry.key, entry.value)) {
+          removed.add(entry.key);
         }
       }
       if (removed.isNotEmpty) {
@@ -110,16 +124,17 @@ class WorldDeltaExporter {
           toVisit.add(id);
         }
       }
-      if (alive.length > _knownAlive.length) {
+      if (membershipChanged && alive.length > _knownAlive.length) {
         for (final id in alive) {
-          if (!_knownAlive.contains(id)) {
+          if (!_knownAlive.containsKey(id)) {
             toVisit.add(id);
           }
         }
       }
       final ordered = toVisit.toList()..sort();
       for (final id in ordered) {
-        final isNew = _knownAlive.add(id);
+        final isNew = !_knownAlive.containsKey(id);
+        if (isNew) _knownAlive[id] = world.entities.generationOf(id);
         final serialized = world.components.serializeEntity(id);
         if (!isNew && compareValues) {
           final prev = _lastSerialized[id];
@@ -135,7 +150,8 @@ class WorldDeltaExporter {
     } else {
       // Automatic diff path: check all alive entities against cached JSON.
       for (final id in alive) {
-        final isNew = _knownAlive.add(id);
+        final isNew = !_knownAlive.containsKey(id);
+        if (isNew) _knownAlive[id] = world.entities.generationOf(id);
         final serialized = world.components.serializeEntity(id);
         final prev = _lastSerialized[id];
         if (!isNew && prev != null && _jsonEquals(prev, serialized)) {
@@ -147,6 +163,8 @@ class WorldDeltaExporter {
     }
 
     _lastTick = world.tick;
+    _lastEntities = world.entities;
+    _lastEntityRevision = world.entities.revision;
     return {
       'tick': world.tick,
       'baseTick': baseTick,

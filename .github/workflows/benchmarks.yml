@@ -13,6 +13,10 @@ on:
       - 'packages/zarvan_gameplay/lib/**'
       - 'packages/zarvan_gameplay/benchmark/**'
       - 'tool/run_benchmarks.py'
+      - 'tool/check_performance_tuning.py'
+      - 'docs/data/performance_tuning.json'
+      - 'docs/data/level_zones_aot.json'
+      - 'docs/data/observation_profiles.json'
       - '.github/workflows/benchmarks.yml'
   workflow_dispatch:
     inputs:
@@ -28,6 +32,11 @@ on:
         description: 'Compile pure-Dart suites with dart compile exe (AOT)'
         required: false
         default: true
+        type: boolean
+      enforce_tuning:
+        description: 'Fail on tuning regressions (use a comparable host)'
+        required: false
+        default: false
         type: boolean
 
 jobs:
@@ -55,6 +64,16 @@ jobs:
         run: |
           (cd packages/zarvan_core && dart test test/determinism_regression_test.dart)
           (cd packages/zarvan_physics && dart test test/physics_determinism_regression_test.dart)
+      - name: Compare zone and agent export performance
+        shell: bash
+        run: |
+          FLAGS="--runs=1"
+          if [ "${{ github.event.inputs.enforce_tuning }}" = "true" ]; then
+            FLAGS="--runs=3 --fail-on-regression"
+          fi
+          python3 tool/check_performance_tuning.py $FLAGS | tee tuning-summary.txt
+      - name: Test performance comparison logic
+        run: python3 -m unittest discover -s tool -p 'test_check_performance_tuning.py'
       - name: Run benchmark suite
         run: |
           MODE="${{ github.event.inputs.mode || 'smoke' }}"
@@ -70,6 +89,9 @@ jobs:
       - name: Publish summary to workflow step
         if: always()
         run: |
+          if [ -f tuning-summary.txt ]; then
+            cat tuning-summary.txt >> "$GITHUB_STEP_SUMMARY"
+          fi
           for f in build/benchmarks/combined_*.md; do
             if [ -f "$f" ]; then
               cat "$f" >> "$GITHUB_STEP_SUMMARY"

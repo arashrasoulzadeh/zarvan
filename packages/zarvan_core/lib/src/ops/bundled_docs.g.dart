@@ -556,6 +556,25 @@ For untrusted external agents, expose a validated protocol with filtered observa
 For a complete turn-based agent that sees only JSON, see
 [Tutorial 3](../tutorials/03-agent-driven-game.md); for a hand-written
 opponent, the [custom TurnAI recipe](../examples/custom-turn-ai.md).
+
+## Filtered observations
+
+The `world.snapshot` operation accepts optional `components` and `region`
+selectors. For example, call it in a persistent server session with
+
+```json
+{"worldId":"WORLD_ID","components":["position"],"region":{"x":0,"y":0,"width":400,"height":300}}
+```
+
+The result is marked `partial` and contains entity data only. Region bounds
+are inclusive and use world coordinates. Use a game-controlled authorization
+and visibility policy before exposing observations to untrusted agents.
+The Dart equivalent is `WorldObservation.snapshot`.
+
+For trusted entity synchronization, `AdaptiveWorldExporter` can send deltas
+and periodic full entity baselines. The receiver must replace its entity
+baseline when `full` is true. Keep a separate exporter per receiver and supply
+all changed IDs when using trusted dirty tracking. See the [ECS guide](ecs.md).
 ''',
 
   'reference/components.md': '''# Component reference
@@ -3154,6 +3173,52 @@ destroyed far end leaves the joint inert.
 ## Developer console
 
 `DevConsole` is a Flutter-free command console: `run(line)` parses (quotes supported), executes and logs; `previous()`/`next()` walk history; `complete(typed)` suggests command, prefab and component names; unknown commands get a "did you mean". Built-ins: `help`, `timescale`, `pause`, `resume`, `step`, `hitstop`, `entities`, `inspect`, `systems`, `spawn`, `kill`, `teleport`, `set`. Games add cheats with `addCommand(ConsoleCommand(...))`. In Flutter, show `DevConsoleOverlay(console: console)` (for example behind a debug-only toggle).
+
+## Incremental observation
+
+`WorldDeltaExporter` can export trusted `dirtyEntities` with
+`compareValues: false`. When entity membership is stable, the exporter skips
+the live-entity scan. `world.entities.revision` changes on creation,
+destruction and ID reuse and is not serialized. Call `reset()` before
+starting a new baseline. Mark every changed entity dirty when using this mode.
+See the [benchmark](../benchmarks.md#performance-tuning).
+
+If an ID is destroyed and reused between exports, it appears in both
+`removed` and `entities`. Remove the old receiver entity and recreate it
+before applying the replacement components. `World.applyPatch` alone does
+not handle entity removal or creation. Switching worlds emits a full baseline.
+
+## Adaptive and filtered observations
+
+`AdaptiveWorldExporter` chooses an entity baseline when the trusted dirty
+fraction reaches `fullThreshold` or the export interval expires. A result with
+`full: true` replaces the receiver\'s entity baseline. The envelope follows
+`WorldDeltaExporter` and excludes world variables. Include every changed ID in
+`dirtyEntities`. Switching worlds or tracking modes starts a new baseline.
+
+```dart
+final exporter = AdaptiveWorldExporter(fullThreshold: 0.75, fullInterval: 60);
+final update = exporter.export(world, dirtyEntities: changedIds);
+```
+
+For independent read-only observations, select component names and an inclusive
+world-space rectangle. The returned JSON is detached from live component data
+and marked `partial`. It is unsuitable as a synchronization baseline.
+For a small `entities` selection, snapshots visit the requested live IDs
+directly and preserve the insertion order of `world.entities.all`.
+
+```dart
+final view = WorldObservation.snapshot(
+  world,
+  components: {\'position\'},
+  region: ObservationRegion(0, 0, 400, 300),
+);
+```
+
+The `world.snapshot` operation accepts the same `components` and `region`
+selectors. A region object contains `x`, `y`, `width` and `height`.
+The caller controls authorization and visibility policy. A rectangular
+selection alone does not enforce fog-of-war or access permissions.
 
 ## Level mechanics
 
@@ -6272,7 +6337,7 @@ REST: `POST /v1/world/query` · MCP tool: `world.query` · JSON-RPC method: `wor
 
 The world as plain JSON (tick, entities and their components).
 
-`entities` limits the output to those entity ids.
+`entities` limits the output to those entity ids. Optional `components` and `region` select an entity-only projection marked partial. Region bounds are inclusive world coordinates.
 
 *read*, idempotent.
 
@@ -6280,6 +6345,8 @@ The world as plain JSON (tick, entities and their components).
 |---|---|---|
 | `worldId` | string; required | ID returned by world.build in the same server process. |
 | `entities` | array | Optional entity IDs to include in the snapshot. |
+| `components` | array | Optional registered component names to include. |
+| `region` | object | Optional world rectangle with x, y, width and height. |
 
 ```bash
 zarvan world snapshot <worldId>

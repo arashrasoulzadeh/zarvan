@@ -3,6 +3,86 @@ import 'package:zarvan_core/zarvan_core.dart';
 
 void main() {
   group('WorldDeltaExporter', () {
+    for (final trusted in [false, true]) {
+      test('reports reused IDs before replacement (trusted: $trusted)', () {
+        final world = World(width: 100, height: 100);
+        registerCoreComponents(world);
+        final id = world.spawnWith([Position(1, 2), Velocity(3, 4)]);
+        final exporter = WorldDeltaExporter();
+        exporter.export(world, compareValues: !trusted);
+        world.destroy(id);
+        final replacement = world.spawnWith([Position(8, 9)]);
+        expect(replacement, id);
+        final delta = exporter.export(
+          world,
+          dirtyEntities: trusted ? const [] : null,
+          compareValues: !trusted,
+        );
+        expect(delta['removed'], [id]);
+        final entity = (delta['entities'] as List).single as Map;
+        expect(entity['id'], id);
+        expect(entity['components'], {
+          'position': {'x': 8.0, 'y': 9.0},
+        });
+        expect(
+          exporter.export(
+            world,
+            dirtyEntities: trusted ? const [] : null,
+            compareValues: !trusted,
+          )['entities'],
+          isEmpty,
+        );
+        world.dispose();
+      });
+    }
+
+    test('switching worlds starts a full baseline', () {
+      final first = World(width: 10, height: 10);
+      final second = World(width: 10, height: 10);
+      final exporter = WorldDeltaExporter()..export(first);
+      final result = exporter.export(second);
+      expect(result['full'], isTrue);
+      expect(result['baseTick'], isNull);
+      first.dispose();
+      second.dispose();
+    });
+
+    test(
+      'detects membership changes even when the live count is unchanged',
+      () {
+        final world = World(width: 800, height: 600, seed: 42);
+        registerCoreComponents(world);
+        final old = world.spawnWith([Position(1, 2)]);
+        final exporter = WorldDeltaExporter()
+          ..export(world, compareValues: false);
+        final revision = world.entities.revision;
+
+      world.entities.destroy(-1);
+        expect(world.entities.revision, revision);
+        final added = world.spawnWith([Position(3, 4)]);
+        world.destroy(old);
+        expect(world.entities.revision, greaterThan(revision));
+
+        final delta = exporter.export(
+          world,
+          dirtyEntities: const [],
+          compareValues: false,
+        );
+        expect(delta['removed'], [old]);
+        expect((delta['entities'] as List).map((e) => e['id']), [added]);
+        expect(
+          exporter.export(
+            world,
+            dirtyEntities: const [],
+            compareValues: false,
+          )['entities'],
+          isEmpty,
+        );
+        exporter.reset();
+        expect(exporter.export(world)['full'], isTrue);
+      },
+    );
+
     test('first export returns full baseline and subsequent unchanged tick is empty', () {
       final world = World(width: 800, height: 600, seed: 42);
       registerCoreComponents(world);

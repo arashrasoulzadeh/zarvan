@@ -2,7 +2,8 @@ import 'dart:io';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
-import 'package:flutter/material.dart' hide Velocity;
+
+import 'package:flutter/widgets.dart' hide Velocity;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:zarvan_core/benchmark.dart';
 import 'package:zarvan_core/zarvan_core.dart';
@@ -61,8 +62,9 @@ Future<BenchmarkCaseResult> _measureScene(
   final stats = FrameStats();
   final initWatch = Stopwatch()..start();
   await tester.pumpWidget(
-    MaterialApp(
-      home: EngineView(
+    Directionality(
+      textDirection: TextDirection.ltr,
+      child: EngineView(
         world: world,
         atlasRegistry: registry,
         camera: camera ?? Camera(),
@@ -186,6 +188,37 @@ void main() {
         measuredFrames: measuredFrames,
       );
       collected.add(res);
+      expect(res.stats.medianMs, greaterThanOrEqualTo(0));
+    });
+  }
+
+  for (final n in isSmoke ? const [1000] : const [1000, 10000]) {
+    testWidgets('mirrored sprites: $n', (tester) async {
+      final img = await _makeTestAtlasImage(tester);
+      final registry = AtlasRegistry()
+        ..register('a', SpriteAtlas(img, {'t': const Rect.fromLTWH(0, 0, 16, 16)}));
+      final w = World(width: 800, height: 600, seed: 42);
+      registerCoreComponents(w);
+      registerFlutterComponents(w);
+      final positions = w.componentsOf<Position>();
+      final sprites = w.componentsOf<Sprite>();
+      final cols = math.sqrt(n).ceil();
+      for (var i = 0; i < n; i++) {
+        final id = w.spawn();
+        positions.set(id, Position((i % cols) * 6.0 - 200, (i ~/ cols) * 6.0 - 150));
+        sprites.set(id, Sprite('a', 't', scaleX: -1));
+      }
+      final res = await _measureScene(
+        tester,
+        id: 'render.sprites.mirrored.n$n',
+        name: 'Visible mirrored sprites (n=$n)',
+        entityCount: n,
+        world: w,
+        registry: registry,
+        measuredFrames: measuredFrames,
+      );
+      collected.add(res);
+      img.dispose();
       expect(res.stats.medianMs, greaterThanOrEqualTo(0));
     });
   }

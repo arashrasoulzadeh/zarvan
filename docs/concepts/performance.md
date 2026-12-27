@@ -101,6 +101,21 @@ large counts pile into one row and look quadratic), so read its growth as the sy
   `--dart-define`), which logs `FrameTimingMonitor` percentiles every 3 s, including `fps=`, the frames actually rendered per second. A
   game capped at 30 that reports 120 is still waking the display every frame.
 
+## Idle activity diagnostics
+
+Set `FrameStats.collectActivityDiagnostics = true` on the stats object passed
+to `EngineView.frameStats` to count engine ticker callbacks, processed ticks,
+scheduled sleeps, timer wakeups and explicit wakes. `toJson()` includes the
+counters while enabled. Call `resetActivity()` between measurement windows.
+These counts cover engine scheduling and cannot measure OS wakeups or battery
+energy. Use a device power profiler for those measurements.
+
+For physics allocation investigations, run the opt-in VM service profiler
+from `packages/zarvan_physics` with
+`dart --enable-vm-service=0 benchmark/zone_allocation_profile.dart`.
+It reports JIT allocation classes, resident memory and observed GC events.
+Service reads can contribute to the counts. Profile release AOT separately.
+
 ## Keep the step cost predictable
 
 - **Fixed timestep.** Set `GameConfig.fixedTimestepSeconds` (for example `1 / 60`, or `1 / 20` for

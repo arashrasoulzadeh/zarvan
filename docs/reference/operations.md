@@ -2591,7 +2591,7 @@ REST: `POST /v1/world/query` · MCP tool: `world.query` · JSON-RPC method: `wor
 
 The world as plain JSON (tick, entities and their components).
 
-`entities` limits the output to those entity ids.
+`entities` limits the output to those entity ids. Optional `components` and `region` select an entity-only projection marked partial. Region bounds are inclusive world coordinates.
 
 *read*, idempotent.
 
@@ -2599,6 +2599,8 @@ The world as plain JSON (tick, entities and their components).
 |---|---|---|
 | `worldId` | string; required | ID returned by world.build in the same server process. |
 | `entities` | array | Optional entity IDs to include in the snapshot. |
+| `components` | array | Optional registered component names to include. |
+| `region` | object | Optional world rectangle with x, y, width and height. |
 
 ```bash
 zarvan world snapshot <worldId>

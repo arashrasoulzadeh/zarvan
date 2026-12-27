@@ -324,6 +324,105 @@ the same host and compare both median and P95. The differential tests in
 the original scans, including moving zones, shared positions and nonfinite
 coordinates.
 
+## Performance tuning
+
+The [raw measurements](data/performance_tuning.json) contain three alternating
+before/after processes on macOS arm64 with Dart 3.14.2. The tables report the
+median of the process metrics. The agent benchmark measures JSON encoding and
+export only, with 30 observations at intervals of 1, 10 or 60 ticks. It tests
+5% and 100% dirty entities at 2,000 and 10,000 entities. The RSS values are
+whole-process resident memory after each case and cannot identify retained
+objects or per-operation allocations.
+
+Stable entity membership lets `WorldDeltaExporter` skip its live-entity scan.
+At 10,000 entities, 5% dirty and one observation every 10 ticks, median export
+time changed from 762 to 588 µs. With all entities dirty, the median changed
+from 12,366 to 12,363 µs. Dirty sets must include every changed entity.
+
+Mirrored sprite buffers are reused across frames. At 10,000 sprites, CPU paint
+median changed from 1.974 to 1.429 ms in Flutter test. Each process used five
+warm-up and 30 measured frames. P95 changed from 5.565 to 1.980 ms, with
+substantial run-to-run variation. This harness does not measure GPU raster
+time. Android and iOS device profiling remains outstanding.
+
+A candidate-buffer and bucket-reuse experiment for level zones showed no
+consistent improvement and was reverted. Its results are retained under
+`zoneExperiment` in the raw data. The existing spatial implementation remains
+unchanged.
+
+## Reproduce and check regressions
+
+```bash
+(cd packages/zarvan_core && dart compile exe benchmark/agent_export_benchmark.dart -o /tmp/zarvan-agent-export && /tmp/zarvan-agent-export)
+(cd packages/zarvan_flutter && flutter test --no-pub benchmark/rendering_stress_benchmark_test.dart --plain-name 'mirrored sprites')
+python3 tool/check_performance_tuning.py --runs 3
+python3 -m unittest discover -s tool -p 'test_check_performance_tuning.py'
+```
+
+The comparison tool checks zone, agent and rendering CPU process medians and tail metrics
+against the recorded host baselines. It uses absolute noise floors and a
+30% relative threshold by default. CI reports results on shared runners.
+Use `--fail-on-regression` on a comparable, controlled host to enforce the
+thresholds. A missing case is reported as a regression. Device GPU profiling
+remains a separate measurement.
+
+## Sparse ID snapshots
+
+The [raw results](data/filtered_snapshots.json) are medians of three macOS
+arm64 Dart 3.14.2 AOT processes. Each process alternates 20 batches of 20
+snapshots after three warm-up batches. The reference scans live IDs and
+serializes the position component. The new path uses the public snapshot API.
+Both outputs are checked for equality. JSON encoding is excluded.
+
+| Live entities | Selected IDs | Scan median | Direct median |
+|---:|---:|---:|---:|
+| 10,000 | 1 | 104.75 µs | 2.7 µs |
+| 10,000 | 10 | 105.35 µs | 6.3 µs |
+| 10,000 | 100 | 124.85 µs | 52.35 µs |
+| 100,000 | 1 | 1,018.05 µs | 2.5 µs |
+| 100,000 | 10 | 930.25 µs | 7.4 µs |
+| 100,000 | 100 | 1,025 µs | 52.15 µs |
+
+The entity manager stores an insertion ordinal per ID slot to preserve
+existing ordering after recycling. Region-only queries still scan live IDs.
+These microbenchmarks do not measure spawn overhead or whole-game speed.
+The three-run agent regression sweep also reported P99 warnings for adaptive
+and region-only projection cases. Those paths do not use sparse ID selection.
+Repeat on a controlled host before attributing the tail changes to this update.
+
+```bash
+(cd packages/zarvan_core && dart compile exe benchmark/filtered_snapshot_benchmark.dart -o /tmp/zarvan-filtered && /tmp/zarvan-filtered)
+```
+
+## Observation and allocation diagnostics
+
+The [diagnostic data](data/observation_profiles.json) records three AOT
+agent runs and one JIT VM-service physics profile. Agent cases use 30
+observations at intervals of 1, 10 and 60 ticks. The projection selects the
+first 5% of the initial world-space positions. Export modes have different
+payloads and synchronization semantics.
+
+The physics profiler reports cumulative allocated bytes by class, process RSS
+and GC notifications delivered during the profile read. Service activity can
+contribute to these numbers. Each case forces a GC before measurement and
+runs 50 updates. These measurements do not establish AOT allocation costs or
+device battery consumption.
+
+```bash
+(cd packages/zarvan_physics && dart --enable-vm-service=0 benchmark/zone_allocation_profile.dart)
+(cd packages/zarvan_core && dart run benchmark/agent_export_benchmark.dart)
+python3 tool/check_performance_tuning.py --runs 3
+```
+
+The regression tool also compares adaptive and projected agent cases against
+the recorded host results. Enforce it only on comparable hardware.
+
+The three-run local regression sweep reported one warning for clustered
+conveyor P95 (0.922 → 1.610 ms) and one for the 10k-entity projection P95
+(702 → 1,420 µs). Rendering CPU reported no warnings. These are comparisons
+with the recorded baselines and warrant a repeat on a controlled host before
+enforcement. The default sweep is advisory.
+
 ## Render order and culling experiment
 
 The [render order benchmark](benchmarks.md#render-order-and-sprite-culling)

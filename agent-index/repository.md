@@ -2,11 +2,11 @@
 
 # Repository, tooling, CI and supporting assets
 
-[Inventory home](README.md) · 145 paths · Exact paths relative to repository root.
+[Inventory home](README.md) · 151 paths · Exact paths relative to repository root.
 
 Use the public entrypoints, implementation, docs and corresponding tests together. Presence here is not a claim that a file is public API or that its tests pass.
 
-## CLI and tooling (33)
+## CLI and tooling (35)
 
 ### `tool`
 
@@ -17,6 +17,7 @@ Use the public entrypoints, implementation, docs and corresponding tests togethe
 - `tool/build_api_docs.py`
 - `tool/build_site.py`
 - `tool/check_coverage.py`
+- `tool/check_performance_tuning.py`
 - `tool/coverage.sh`
 - `tool/gen_bunnymark_comparison_chart.py`
 - `tool/gen_postfx_charts.py`
@@ -32,6 +33,7 @@ Use the public entrypoints, implementation, docs and corresponding tests togethe
 - `tool/test_build_api_docs.py`
 - `tool/test_build_site.py`
 - `tool/test_check_coverage.py`
+- `tool/test_check_performance_tuning.py`
 - `tool/test_generators.py`
 - `tool/test_git_hooks.py`
 - `tool/test_site_scripts.cjs`
@@ -119,7 +121,7 @@ Use the public entrypoints, implementation, docs and corresponding tests togethe
 - `.github/workflows/zarvan_studio.yml`
 - `.github/workflows/zarvan_tools.yml`
 
-## Website, blog and showcase (35)
+## Website, blog and showcase (39)
 
 ### `blog`
 
@@ -130,7 +132,9 @@ Use the public entrypoints, implementation, docs and corresponding tests togethe
 - `blog/en/agent-build-assistance.md`
 - `blog/en/benchmark-results-with-context.md`
 - `blog/en/build-operations.md`
+- `blog/en/efficient-observation-and-sprites.md`
 - `blog/en/extensible-build-pipelines.md`
+- `blog/en/filtered-agent-observations.md`
 - `blog/en/platform-game-builds.md`
 - `blog/en/reusable-gameplay-building-blocks.md`
 - `blog/en/scoped-variable-store.md`
@@ -147,7 +151,9 @@ Use the public entrypoints, implementation, docs and corresponding tests togethe
 - `blog/fa/agent-build-assistance.md`
 - `blog/fa/benchmark-results-with-context.md`
 - `blog/fa/build-operations.md`
+- `blog/fa/efficient-observation-and-sprites.md`
 - `blog/fa/extensible-build-pipelines.md`
+- `blog/fa/filtered-agent-observations.md`
 - `blog/fa/platform-game-builds.md`
 - `blog/fa/reusable-gameplay-building-blocks.md`
 - `blog/fa/scoped-variable-store.md`

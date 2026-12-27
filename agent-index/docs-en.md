@@ -2,7 +2,7 @@
 
 # English documentation and resources
 
-[Inventory home](README.md) · 153 paths · Exact paths relative to repository root.
+[Inventory home](README.md) · 156 paths · Exact paths relative to repository root.
 
 Use the public entrypoints, implementation, docs and corresponding tests together. Presence here is not a claim that a file is public API or that its tests pass.
 
@@ -166,7 +166,7 @@ Use the public entrypoints, implementation, docs and corresponding tests togethe
 - `docs/tutorials/09-flutter-quiz-app.md`
 - `docs/tutorials/README.md`
 
-## Documentation assets and data (34)
+## Documentation assets and data (37)
 
 ### `docs`
 
@@ -180,7 +180,9 @@ Use the public entrypoints, implementation, docs and corresponding tests togethe
 
 ### `docs/data`
 
+- `docs/data/filtered_snapshots.json`
 - `docs/data/level_zones_aot.json`
+- `docs/data/observation_profiles.json`
 - `docs/data/p0_baseline_android_sm_s731b.json`
 - `docs/data/p0_baseline_aot.csv`
 - `docs/data/p0_baseline_aot.json`
@@ -191,6 +193,7 @@ Use the public entrypoints, implementation, docs and corresponding tests togethe
 - `docs/data/p2_baseline_android_sm_s731b.json`
 - `docs/data/p2_baseline_aot.csv`
 - `docs/data/p2_baseline_aot.json`
+- `docs/data/performance_tuning.json`
 - `docs/data/postfx-benchmark.json`
 - `docs/data/render_order_tuning.json`
 - `docs/data/sprite-lod-android-sm-s731b-2026-12-19.json`

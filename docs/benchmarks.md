@@ -17,6 +17,73 @@ ZARVAN keeps performance notes close to the feature they measure. This page sepa
 <div class="zv-metric-card"><strong>3.49× faster</strong><span>Desktop AOT CPU · P0 → fresh run · 106 shared cases</span></div>
 </div>
 
+## Observation and allocation diagnostics
+
+Sparse ID-filtered snapshots now visit selected entities directly. In a local
+macOS arm64 AOT test with 100,000 live entities, selecting 10 took 7.4 µs
+versus 930.25 µs for the previous scan. These timings exclude JSON encoding.
+See the [raw runs](data/filtered_snapshots.json) and
+[methodology](performance-baseline.md#sparse-id-snapshots).
+
+The [raw diagnostic results](data/observation_profiles.json) contain three
+native AOT agent runs and one intrusive JIT VM-service physics profile. With
+10,000 entities and 5% dirty, an observation every 10 ticks measured 586 µs
+for a trusted delta and 608 µs for adaptive export. The projection measured
+557 µs for a 5% spatial region. These modes return different payloads.
+
+At 100% dirty, the adaptive policy sends a full entity baseline. The policy
+uses a configurable dirty fraction, so it does not guarantee the fastest
+encoding for every world. The VM profile includes service overhead and
+observed GC events during the profile read. Device battery and GPU timing
+remain unmeasured.
+
+## Performance tuning
+
+A separate macOS arm64 run compared stable-membership delta exports and
+mirrored sprite buffer pooling with the previous implementation. The table
+shows the median of three alternating process measurements. Agent export
+times include JSON encoding and use an observation every 10 ticks. Rendering
+measures CPU paint under Flutter test, with five warm-up and 30 measured
+frames per process.
+
+| Workload | Median before | Median after | P95 before | P95 after |
+|---|---:|---:|---:|---:|
+| Agent export · 10k entities · 5% dirty | 762 µs | 588 µs | 907 µs | 743 µs |
+| Agent export · 10k entities · 100% dirty | 12,366 µs | 12,363 µs | 14,090 µs | 13,953 µs |
+| Mirrored sprites · 10k · CPU paint | 1.974 ms | 1.429 ms | 5.565 ms | 1.980 ms |
+
+The 5%-dirty median improved by **22.8%** and mirrored CPU paint by **27.6%**.
+The rendering tails vary substantially across runs. GPU raster timing requires
+a device profile. A zone allocation experiment showed no consistent gain and
+was reverted. See the [raw measurements](data/performance_tuning.json) and
+[methodology and regression checks](performance-baseline.md#performance-tuning).
+
+## Level zone spatial filtering
+
+A native Dart AOT microbenchmark on macOS arm64 compared the previous ordered
+scan with spatial filtering. Each process used five warm-up updates and 15
+measured updates. The table reports the median of each metric across five
+alternating before/after runs, in milliseconds per system update. World
+creation and event flushing were outside the timed region.
+
+| Workload | Median before | Median after | P95 before | P95 after |
+|---|---:|---:|---:|---:|
+| Conveyor · 1,000 bodies / 10 sparse zones | 0.028 | 0.028 | 0.042 | 0.029 |
+| Teleporter · 1,000 bodies / 10 sparse zones | 0.082 | 0.087 | 0.091 | 0.129 |
+| Conveyor · 20,000 bodies / 200 sparse zones | 9.320 | 2.621 | 9.505 | 10.322 |
+| Teleporter · 20,000 bodies / 200 sparse zones | 30.694 | 2.882 | 31.074 | 12.282 |
+| Conveyor · 4,000 bodies / 80 clustered zones | 0.854 | 0.855 | 0.911 | 0.922 |
+| Teleporter · 4,000 bodies / 80 clustered zones | 2.589 | 2.546 | 2.702 | 2.701 |
+
+Large sparse median updates improved by approximately **3.6×** for conveyors
+and **10.6×** for teleporters. Large conveyor and small teleporter P95 increased.
+Short samples are sensitive to host load and allocation spikes. These results
+do not establish device frame times.
+
+See the [raw run metrics](data/level_zones_aot.json),
+[benchmark source](../packages/zarvan_physics/benchmark/level_zones_benchmark.dart),
+and [reproduction steps](performance-baseline.md#level-zones-spatial-filtering).
+
 ## Variable store microbenchmarks
 
 The [benchmark](../packages/zarvan_core/benchmark/variable_store_benchmark.dart)

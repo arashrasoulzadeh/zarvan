@@ -424,7 +424,10 @@ List<Operation> worldOperations() => [
   Operation(
     name: 'world.snapshot',
     summary: 'The world as plain JSON (tick, entities and their components).',
-    description: '`entities` limits the output to those entity ids.',
+    description:
+        '`entities` limits the output to those entity ids. Optional `components` '
+        'and `region` select an entity-only projection marked partial. '
+        'Region bounds are inclusive world coordinates.',
     kind: OperationKind.read,
     scope: OperationScope.pure,
     idempotent: true,
@@ -436,9 +439,58 @@ List<Operation> worldOperations() => [
         items: Param('', ParamType.integer),
         description: 'Optional entity IDs to include in the snapshot.',
       ),
+      const Param(
+        'components',
+        ParamType.array,
+        items: Param.string(),
+        description: 'Optional registered component names to include.',
+      ),
+      const Param(
+        'region',
+        ParamType.object,
+        description: 'Optional world rectangle with x, y, width and height.',
+      ),
     ],
     handler: (ctx, a) {
-      final json = _world(ctx, a).toJson();
+      final world = _world(ctx, a);
+      if (a.containsKey('components') || a.containsKey('region')) {
+        try {
+          final raw = a['region'] as Map?;
+          ObservationRegion? region;
+          if (raw != null) {
+            const keys = {'x', 'y', 'width', 'height'};
+            if (raw.keys.any((key) => !keys.contains(key))) {
+              throw ArgumentError(
+                'region accepts only x, y, width and height.',
+              );
+            }
+            double coordinate(String key) {
+              final value = raw[key];
+              if (value is! num)
+                throw ArgumentError('region.$key must be a number.');
+              return value.toDouble();
+            }
+
+            region = ObservationRegion(
+              coordinate('x'),
+              coordinate('y'),
+              coordinate('width'),
+              coordinate('height'),
+            );
+          }
+          return OpOutcome.data(
+            WorldObservation.snapshot(
+              world,
+              entities: (a['entities'] as List?)?.cast<int>(),
+              components: (a['components'] as List?)?.cast<String>().toSet(),
+              region: region,
+            ),
+          );
+        } on ArgumentError catch (error) {
+          throw OpError(ErrorCode.validationFailed, error.toString());
+        }
+      }
+      final json = world.toJson();
       final only = (a['entities'] as List?)?.cast<int>().toSet();
       if (only != null) {
         json['entities'] = [

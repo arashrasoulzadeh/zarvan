@@ -1,0 +1,158 @@
+{
+  "version": 1,
+  "platform": "macos_arm64",
+  "dart": "3.14.2",
+  "mode": "aot",
+  "runs": [
+    [
+      {
+        "entities": 10000,
+        "selected": 1,
+        "scanMedianUs": 120.45,
+        "indexedMedianUs": 3.05,
+        "scanP95Us": 146.1,
+        "indexedP95Us": 3.85
+      },
+      {
+        "entities": 10000,
+        "selected": 10,
+        "scanMedianUs": 105.35,
+        "indexedMedianUs": 6.3,
+        "scanP95Us": 125.5,
+        "indexedP95Us": 7.65
+      },
+      {
+        "entities": 10000,
+        "selected": 100,
+        "scanMedianUs": 123.05,
+        "indexedMedianUs": 50.0,
+        "scanP95Us": 135.85,
+        "indexedP95Us": 67.4
+      },
+      {
+        "entities": 100000,
+        "selected": 1,
+        "scanMedianUs": 1007.1,
+        "indexedMedianUs": 2.25,
+        "scanP95Us": 1123.3,
+        "indexedP95Us": 5.85
+      },
+      {
+        "entities": 100000,
+        "selected": 10,
+        "scanMedianUs": 930.25,
+        "indexedMedianUs": 7.4,
+        "scanP95Us": 958.45,
+        "indexedP95Us": 9.8
+      },
+      {
+        "entities": 100000,
+        "selected": 100,
+        "scanMedianUs": 1025.0,
+        "indexedMedianUs": 52.15,
+        "scanP95Us": 1375.15,
+        "indexedP95Us": 65.55
+      }
+    ],
+    [
+      {
+        "entities": 10000,
+        "selected": 1,
+        "scanMedianUs": 104.75,
+        "indexedMedianUs": 2.7,
+        "scanP95Us": 118.95,
+        "indexedP95Us": 9.25
+      },
+      {
+        "entities": 10000,
+        "selected": 10,
+        "scanMedianUs": 103.7,
+        "indexedMedianUs": 6.2,
+        "scanP95Us": 131.85,
+        "indexedP95Us": 7.6
+      },
+      {
+        "entities": 10000,
+        "selected": 100,
+        "scanMedianUs": 124.85,
+        "indexedMedianUs": 52.35,
+        "scanP95Us": 154.65,
+        "indexedP95Us": 76.05
+      },
+      {
+        "entities": 100000,
+        "selected": 1,
+        "scanMedianUs": 1018.05,
+        "indexedMedianUs": 2.5,
+        "scanP95Us": 1261.4,
+        "indexedP95Us": 4.85
+      },
+      {
+        "entities": 100000,
+        "selected": 10,
+        "scanMedianUs": 995.0,
+        "indexedMedianUs": 8.3,
+        "scanP95Us": 1217.2,
+        "indexedP95Us": 18.3
+      },
+      {
+        "entities": 100000,
+        "selected": 100,
+        "scanMedianUs": 1047.5,
+        "indexedMedianUs": 54.75,
+        "scanP95Us": 1677.1,
+        "indexedP95Us": 289.7
+      }
+    ],
+    [
+      {
+        "entities": 10000,
+        "selected": 1,
+        "scanMedianUs": 103.3,
+        "indexedMedianUs": 2.55,
+        "scanP95Us": 134.5,
+        "indexedP95Us": 3.6
+      },
+      {
+        "entities": 10000,
+        "selected": 10,
+        "scanMedianUs": 106.4,
+        "indexedMedianUs": 6.4,
+        "scanP95Us": 130.7,
+        "indexedP95Us": 8.8
+      },
+      {
+        "entities": 10000,
+        "selected": 100,
+        "scanMedianUs": 125.7,
+        "indexedMedianUs": 54.5,
+        "scanP95Us": 226.4,
+        "indexedP95Us": 86.1
+      },
+      {
+        "entities": 100000,
+        "selected": 1,
+        "scanMedianUs": 1051.7,
+        "indexedMedianUs": 2.6,
+        "scanP95Us": 1281.5,
+        "indexedP95Us": 3.55
+      },
+      {
+        "entities": 100000,
+        "selected": 10,
+        "scanMedianUs": 925.1,
+        "indexedMedianUs": 6.4,
+        "scanP95Us": 947.45,
+        "indexedP95Us": 8.65
+      },
+      {
+        "entities": 100000,
+        "selected": 100,
+        "scanMedianUs": 1014.9,
+        "indexedMedianUs": 51.35,
+        "scanP95Us": 1054.1,
+        "indexedP95Us": 64.9
+      }
+    ]
+  ]
+}

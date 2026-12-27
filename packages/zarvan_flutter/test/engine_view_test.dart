@@ -81,6 +81,7 @@ void main() {
     registerCoreComponents(world);
     registerFlutterComponents(world);
     final frameRequests = ValueNotifier(0);
+    final activity = FrameStats()..collectActivityDiagnostics = true;
     var keepTicking = false;
 
     await tester.pumpWidget(
@@ -92,6 +93,7 @@ void main() {
           maxFps: 60,
           shouldContinueTicking: () => keepTicking,
           frameRequests: frameRequests,
+          frameStats: activity,
         ),
       ),
     );
@@ -99,14 +101,36 @@ void main() {
     await tester.pump(const Duration(milliseconds: 17));
     await tester.pump();
     final idleTick = world.tick;
+    final idleCallbacks = activity.tickerCallbacks;
+    await tester.pump(const Duration(seconds: 1));
+    expect(activity.tickerCallbacks, idleCallbacks);
 
     keepTicking = true;
     frameRequests.value++;
     await tester.pump(const Duration(milliseconds: 17));
     await tester.pump(const Duration(milliseconds: 17));
     expect(world.tick, greaterThan(idleTick));
+    expect(activity.explicitWakes, greaterThan(0));
     await tester.pumpWidget(const SizedBox.shrink());
     frameRequests.dispose();
+  });
+
+  testWidgets('activity diagnostics report capped timer sleeps', (tester) async {
+    final world = World(width: 100, height: 100);
+    registerCoreComponents(world);
+    registerFlutterComponents(world);
+    final stats = FrameStats()..collectActivityDiagnostics = true;
+    await tester.pumpWidget(MaterialApp(
+      home: EngineView(world: world, atlasRegistry: AtlasRegistry(),
+        camera: Camera(), maxFps: 20, frameStats: stats),
+    ));
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 20));
+    }
+    expect(stats.scheduledSleeps, greaterThan(0));
+    expect(stats.timerWakeups, greaterThan(0));
+    await tester.pumpWidget(const SizedBox.shrink());
+    world.dispose();
   });
 
   testWidgets(
@@ -369,6 +393,7 @@ void main() {
       registerCoreComponents(world);
       registerFlutterComponents(world);
       var steps = 0;
+      final activity = FrameStats()..collectActivityDiagnostics = true;
       world.addSystem(_CountingSystem(() => steps++));
 
       Future<void> show({required bool paused}) => tester.pumpWidget(
@@ -378,6 +403,7 @@ void main() {
             atlasRegistry: AtlasRegistry(),
             camera: Camera(),
             paused: paused,
+            frameStats: activity,
           ),
         ),
       );
@@ -386,6 +412,8 @@ void main() {
       await tester.pump(const Duration(milliseconds: 16));
       await tester.pump(const Duration(milliseconds: 16));
       expect(steps, 0);
+      expect(activity.tickerCallbacks, 0);
+      expect((activity.toJson()['activity'] as Map)['processedTicks'], 0);
       expect(
         tester.binding.hasScheduledFrame,
         isFalse,
@@ -400,6 +428,10 @@ void main() {
         await tester.pump(const Duration(milliseconds: 16));
       }
       expect(steps, greaterThan(3));
+      expect(activity.tickerCallbacks, greaterThan(0));
+      expect(activity.processedTicks, greaterThan(0));
+      activity.resetActivity();
+      expect(activity.tickerCallbacks, 0);
       expect(steps, lessThan(12), reason: 'no burst of catch-up steps');
       expect(tester.binding.hasScheduledFrame, isTrue);
     },

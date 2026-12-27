@@ -2589,7 +2589,7 @@ REST: `POST /v1/world/query` · ابزار MCP: `world.query` · متد JSON-RPC
 
 جهان در قالب JSON ساده (تیک، موجودیت‌ها و مؤلفه‌هایشان).
 
-`entities` خروجی را به همان شناسه‌های موجودیت محدود می‌کند.
+`entities` خروجی را به همان شناسه‌های موجودیت محدود می‌کند. `components` و `region` نمایهٔ جزئی موجودیت‌ها را با نام مؤلفه‌ها و محدودهٔ بستهٔ مختصات جهان انتخاب می‌کنند.
 
 *خواندنی (read)*, تکرارپذیر بدون اثر جانبی (idempotent).
 
@@ -2597,6 +2597,8 @@ REST: `POST /v1/world/query` · ابزار MCP: `world.query` · متد JSON-RPC
 |---|---|---|
 | `worldId` | string؛ الزامی | شناسه‌ای که world.build در همین فرایند سرور برگردانده است. |
 | `entities` | array | شناسه‌های اختیاری موجودیت برای گنجاندن در اسنپ‌شات. |
+| `components` | array | نام مؤلفه‌های ثبت‌شده برای خروجی جزئی. |
+| `region` | object | مستطیل اختیاری جهان با x، y، width و height. |
 
 ```bash
 zarvan world snapshot <worldId>

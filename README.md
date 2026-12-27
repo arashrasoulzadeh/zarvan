@@ -82,6 +82,43 @@ Across **106 shared ECS, physics, and concurrency CPU cases**, the sum of each c
 
 Raw data: [138-case JSON](docs/data/zarvan_runtime_2026-12-19.json), [CSV](docs/data/zarvan_runtime_2026-12-19.csv), and [P0 baseline JSON](docs/data/p0_baseline_aot.json). The fresh JSON records per-suite timestamps, SDKs, compilation modes, sample counts, and p95/p99 values.
 
+### Observation and allocation diagnostics
+
+The new opt-in observation benchmark covers full, delta, adaptive and spatial
+projections. At 10k entities with 5% dirty, the median trusted delta took
+**586 µs** and adaptive export took **608 µs**. Results have different
+synchronization semantics. The physics VM profiler and engine activity
+counters help investigate allocations and idle scheduling.
+
+See the [benchmark results](docs/benchmarks.md#observation-and-allocation-diagnostics)
+and [raw diagnostic data](docs/data/observation_profiles.json).
+
+### Performance tuning · 27 Dec 2026
+
+On macOS arm64, a 10,000-entity agent export with 5% dirty entities fell
+from **762 to 588 µs** at the median. Mirrored sprite CPU paint at 10,000
+sprites fell from **1.974 to 1.429 ms**. These measure separate host CPU workloads
+with GPU and whole-frame timing excluded. The spatial allocation experiment was
+reverted after showing no consistent improvement.
+
+See the [benchmark results](docs/benchmarks.md#performance-tuning),
+[raw measurements](docs/data/performance_tuning.json), and
+[methodology](docs/performance-baseline.md#performance-tuning).
+
+### Level zone benchmarks · 27 Dec 2026
+
+A separate native Dart AOT microbenchmark on macOS arm64 measured spatial
+filtering against the previous ordered scan. With 20,000 bodies and 200 sparse
+zones, conveyor updates fell from **9.320 to 2.621 ms (3.6× faster)** and
+teleporter updates from **30.694 to 2.882 ms (10.6× faster)** at the median.
+Large conveyor P95 rose from 9.505 to 10.322 ms. Small and clustered workloads
+showed little median change. These measurements cover system updates on the
+host CPU, with event flushing and world creation excluded.
+
+See the [benchmark page](docs/benchmarks.md#level-zone-spatial-filtering),
+[raw measurements](docs/data/level_zones_aot.json), and
+[methodology and reproduction steps](docs/performance-baseline.md#level-zones-spatial-filtering).
+
 ### Bunnymark engine comparison
 
 <!-- BUNNYMARK_RESULTS_START -->

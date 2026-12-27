@@ -413,6 +413,7 @@ class _EngineViewState extends State<EngineView>
   /// Key is "${diffuseAtlasId}:${normalAtlasId}".
   final Map<String, ui.Image> _combinedTextureCache = {};
   final _SpriteBatchPool _spriteBatchPool = _SpriteBatchPool();
+  final _MirrorBatchPool _mirrorBatchPool = _MirrorBatchPool();
 
   /// Viewport manager for aspect-ratio and safe-area handling.
   ViewportManager? _viewportManager;
@@ -471,6 +472,7 @@ class _EngineViewState extends State<EngineView>
   }
 
   void _onTick(Duration ticker) {
+    if (_frameStats.collectActivityDiagnostics) _frameStats.tickerCallbacks++;
     // The frame's own timestamp, not the ticker's elapsed: a ticker that slept
     // between capped frames restarts at zero, the timestamp keeps counting.
     final elapsed = SchedulerBinding.instance.currentFrameTimeStamp;
@@ -508,6 +510,7 @@ class _EngineViewState extends State<EngineView>
     if (dt <= 0 || dt > 0.25) return;
     _lastDt = dt;
     if (widget.paused) return;
+    if (_frameStats.collectActivityDiagnostics) _frameStats.processedTicks++;
 
     final stepStopwatch = Stopwatch()..start();
     final fixedDt = widget.fixedTimestepSeconds;
@@ -647,6 +650,7 @@ class _EngineViewState extends State<EngineView>
 
   void _wakeTicker() {
     if (!mounted || widget.paused || _ticker.isActive) return;
+    if (_frameStats.collectActivityDiagnostics) _frameStats.explicitWakes++;
     _wakeTimer?.cancel();
     _wakeTimer = null;
     _lastTick = Duration.zero;
@@ -674,7 +678,9 @@ class _EngineViewState extends State<EngineView>
     if (delay < _minSleep) return;
     _ticker.stop();
     _wakeTimer?.cancel();
+    if (_frameStats.collectActivityDiagnostics) _frameStats.scheduledSleeps++;
     _wakeTimer = Timer(delay, () {
+      if (_frameStats.collectActivityDiagnostics) _frameStats.timerWakeups++;
       _wakeTimer = null;
       _wakeFrame = true;
       if (mounted && !_ticker.isActive) _ticker.start();
@@ -770,6 +776,7 @@ class _EngineViewState extends State<EngineView>
       showAutoTileBitmask: widget.showAutoTileBitmask,
       combinedTextureCache: _combinedTextureCache,
       spriteBatchPool: _spriteBatchPool,
+      mirrorBatchPool: _mirrorBatchPool,
       effectShaders: _effectShaders,
       textPainters: _textPainters,
       textDirection: widget.textDirection,
@@ -1171,6 +1178,7 @@ class _EnginePainter extends CustomPainter {
   /// Key is "${diffuseAtlasId}:${normalAtlasId}".
   final Map<String, ui.Image> combinedTextureCache;
   final _SpriteBatchPool? spriteBatchPool;
+  final _MirrorBatchPool? mirrorBatchPool;
   final _EffectShaderCache effectShaders;
   final TextPainterCache textPainters;
 
@@ -1200,6 +1208,7 @@ class _EnginePainter extends CustomPainter {
     this.showAutoTileBitmask = false,
     required this.combinedTextureCache,
     this.spriteBatchPool,
+    this.mirrorBatchPool,
     required this.effectShaders,
     required this.textPainters,
   }) : super(repaint: null);
@@ -1223,6 +1232,7 @@ class _EnginePainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final paintStopwatch = Stopwatch()..start();
     spriteBatchPool?.reset();
+    mirrorBatchPool?.reset();
     final stats = frameStats;
     if (stats?.collectSpriteDiagnostics == true) {
       stats!
@@ -2840,7 +2850,10 @@ class _EnginePainter extends CustomPainter {
         final tint = sprite.tintArgb;
         if (mirrored) {
           mirroredByImage
-              .putIfAbsent(atlas.image, () => _MirrorBatch())
+              .putIfAbsent(
+                atlas.image,
+                () => mirrorBatchPool?.acquire() ?? _MirrorBatch(),
+              )
               .add(
                 srcRect,
                 rotation: sprite.rotation,
@@ -4968,12 +4981,22 @@ class _SpriteBatchPool {
   }
 }
 
+// Mirrors follow the same frame lifetime as ordinary sprite batches.
+class _MirrorBatchPool {
+  final List<_MirrorBatch> _pool = [];
+  int _used = 0;
+
+  void reset() => _used = 0;
+
+  _MirrorBatch acquire() {
+    if (_used == _pool.length) _pool.add(_MirrorBatch());
+    final batch = _pool[_used++]..reset();
+    return batch;
+  }
+}
+
 /// Horizontally mirrored sprites sharing a source image, drawn with one
-/// `Canvas.drawVertices` call: each sprite is a quad whose texture
-/// coordinates run right-to-left. Same geometry and sampling as the
-/// per-sprite path (`canvas.scale(-s, s)` + `drawImageRect`), without a
-/// `save`/`restore` and draw call per sprite or a second, flipped copy of the
-/// texture in GPU memory.
+/// `Canvas.drawVertices` call per batch of quads with reversed texture coordinates.
 class _MirrorBatch {
   /// Sprites per `drawVertices` call: indices are 16-bit.
   static const _maxPerCall = 16000;
@@ -4984,6 +5007,8 @@ class _MirrorBatch {
   Int32List? _colors;
 
   static Uint16List _indices = Uint16List(0);
+
+  void reset() => _count = 0;
 
   void add(
     Rect src, {

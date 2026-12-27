@@ -458,6 +458,34 @@ optimized: they're also just more code paths a fuzzing-adjacent stress
 test walks that unit tests might not think to.
 
 
+## Agent observations
+
+`WorldObservation.snapshot` selects component names and an inclusive
+`ObservationRegion` for detached, entity-only views. The `world.snapshot`
+operation exposes the same selectors. Apply game-specific visibility and
+authorization before returning data to untrusted clients.
+
+`AdaptiveWorldExporter` sends full entity baselines at a configurable dirty
+fraction or export interval. Receivers must replace their baseline on
+`full: true`. Supply every changed ID when using dirty tracking.
+See the [ECS guide](../../docs/concepts/ecs.md).
+
+## Incremental world export
+
+`WorldDeltaExporter` supports a full initial baseline followed by changes.
+For a trusted dirty set, call
+`exporter.export(world, dirtyEntities: changedIds, compareValues: false)`.
+Include every changed entity in `changedIds`. The exporter detects entity
+membership changes and skips the membership scan when
+`world.entities.revision` is unchanged. Call `reset()` to start a new baseline.
+The revision is runtime-only and is not serialized.
+Reused IDs appear in both `removed` and `entities`. Remove and recreate the
+receiver entity before applying its replacement components. Switching worlds
+starts a full baseline.
+
+See the [export benchmark](benchmark/agent_export_benchmark.dart) and
+[performance results](../../docs/benchmarks.md#performance-tuning).
+
 ## Core modules
 
 Schemas, structured document storage, and asset formats are separate public

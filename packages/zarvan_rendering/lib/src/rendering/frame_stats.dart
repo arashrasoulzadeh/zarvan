@@ -18,6 +18,23 @@ import 'package:zarvan_core/zarvan_core.dart' show RingBuffer;
 /// has, since a frame's own paint pass hasn't run yet at the point its
 /// widget tree is built.
 class FrameStats {
+  /// Collects engine ticker activity when enabled. Counts do not measure OS
+  /// wakeups or device power consumption.
+  bool collectActivityDiagnostics = false;
+  int tickerCallbacks = 0;
+  int processedTicks = 0;
+  int scheduledSleeps = 0;
+  int timerWakeups = 0;
+  int explicitWakes = 0;
+
+  /// Clears only the activity counters.
+  void resetActivity() {
+    tickerCallbacks = 0;
+    processedTicks = 0;
+    scheduledSleeps = 0;
+    timerWakeups = 0;
+    explicitWakes = 0;
+  }
   /// Milliseconds the most recent `world.step()` call(s) took —
   /// fixed-timestep mode can run more than one step in a single
   /// rendered frame; this is their combined total.
@@ -143,6 +160,14 @@ class FrameStats {
     'entities': entities,
     'sprites': sprites,
     'particles': particles,
+    if (collectActivityDiagnostics)
+      'activity': {
+        'tickerCallbacks': tickerCallbacks,
+        'processedTicks': processedTicks,
+        'scheduledSleeps': scheduledSleeps,
+        'timerWakeups': timerWakeups,
+        'explicitWakes': explicitWakes,
+      },
     if (collectSpriteDiagnostics) ...{
       'spriteCandidates': spriteCandidates,
       'spritesVisible': spritesVisible,

@@ -4,22 +4,22 @@
 
 Start with [AGENTS.md](../AGENTS.md), the [task map](../FOR_AGENTS.MD) and the [engine systems map](../ENGINE_SYSTEMS.md). Load only the relevant shard below.
 
-**Coverage: 2,311 tracked repository paths across 12 shards.**
+**Coverage: 2,325 tracked repository paths across 12 shards.**
 Every tracked source, test, integration suite, benchmark, document, public entrypoint, manifest, tool, workflow, shader, asset and generated/bundled file has exactly one listing. The generated inventory itself is included. This measures path coverage, not executable-line coverage, behavioral completeness, documentation accuracy or test success.
 
 Each shard groups exact repository-relative paths by role and directory. Read source, package exports and tests to learn actual contracts. Ignored/untracked local files and build outputs are not part of this inventory.
 
 | Shard | Paths |
 |---|---:|
-| [English documentation and resources](docs-en.md) | 153 |
+| [English documentation and resources](docs-en.md) | 156 |
 | [Persian documentation and resources](docs-fa.md) | 117 |
-| [Repository, tooling, CI and supporting assets](repository.md) | 145 |
+| [Repository, tooling, CI and supporting assets](repository.md) | 151 |
 | [zarvan_ads](zarvan_ads.md) | 22 |
 | [zarvan_analytics](zarvan_analytics.md) | 9 |
-| [zarvan_core](zarvan_core.md) | 547 |
+| [zarvan_core](zarvan_core.md) | 551 |
 | [zarvan_flutter](zarvan_flutter.md) | 230 |
 | [zarvan_gameplay](zarvan_gameplay.md) | 284 |
-| [zarvan_physics](zarvan_physics.md) | 66 |
+| [zarvan_physics](zarvan_physics.md) | 67 |
 | [zarvan_rendering](zarvan_rendering.md) | 109 |
 | [zarvan_studio](zarvan_studio.md) | 473 |
 | [zarvan_tools](zarvan_tools.md) | 156 |

@@ -2,7 +2,7 @@
 
 # zarvan_physics
 
-[Inventory home](README.md) · 66 paths · Exact paths relative to repository root.
+[Inventory home](README.md) · 67 paths · Exact paths relative to repository root.
 
 Use the public entrypoints, implementation, docs and corresponding tests together. Presence here is not a claim that a file is public API or that its tests pass.
 
@@ -92,12 +92,13 @@ Use the public entrypoints, implementation, docs and corresponding tests togethe
 
 - `packages/zarvan_physics/test/testing/game_tester_test.dart`
 
-## Benchmarks (2)
+## Benchmarks (3)
 
 ### `packages/zarvan_physics/benchmark`
 
 - `packages/zarvan_physics/benchmark/level_zones_benchmark.dart`
 - `packages/zarvan_physics/benchmark/physics_suite_benchmark.dart`
+- `packages/zarvan_physics/benchmark/zone_allocation_profile.dart`
 
 ## Package metadata and documentation (5)
 

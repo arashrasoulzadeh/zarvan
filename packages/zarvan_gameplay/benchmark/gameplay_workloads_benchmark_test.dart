@@ -458,6 +458,7 @@ void main() {
     test('agent-controlled simulation delta export ($agents agents)', () {
       late World w;
       late WorldDeltaExporter exporter;
+      late List<EntityId> dirtyIds;
       var stepIndex = 0;
       var lastJsonBytes = 0;
       final res = runBenchmarkCase(
@@ -491,6 +492,8 @@ void main() {
           }
           exporter = WorldDeltaExporter();
           exporter.export(w); // baseline snapshot
+          // Movement updates every agent, so every ID must be exported.
+          dirtyIds = w.entities.all.toList();
         },
         body: () {
           w.step(1 / 60);
@@ -499,7 +502,7 @@ void main() {
             lastJsonBytes = jsonEncode(
               exporter.export(
                 w,
-                dirtyEntities: [for (var i = 1; i <= agents; i += 20) i],
+                dirtyEntities: dirtyIds,
                 compareValues: false,
               ),
             ).length;

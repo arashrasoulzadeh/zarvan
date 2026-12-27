@@ -24,6 +24,29 @@ const moving = {
 
 void main() {
   worldPatchModeTests();
+  test('world.snapshot projects components and regions', () async {
+    final s = await Scratch.create();
+    final built = await s.map('world.build', {'json': moving});
+    final id = built['worldId'] as String;
+    final projected = await s.map('world.snapshot', {
+      'worldId': id,
+      'components': ['position'],
+      'region': {'x': 0, 'y': 0, 'width': 1, 'height': 1},
+    });
+    expect(projected['partial'], isTrue);
+    final entities = projected['entities'] as List;
+    expect(entities, hasLength(1));
+    expect((entities.first as Map)['components'], {'position': {'x': 0.0, 'y': 0.0}});
+    expect(await s.failure('world.snapshot', {
+      'worldId': id, 'components': ['unknown'],
+    }), ErrorCode.validationFailed);
+    expect(await s.failure('world.snapshot', {
+      'worldId': id, 'region': {'x': 0, 'y': 0, 'width': -1, 'height': 1},
+    }), ErrorCode.validationFailed);
+    expect(await s.failure('world.snapshot', {
+      'worldId': id, 'region': {'x': 0, 'y': 0, 'width': 1, 'height': 1, 'extra': 2},
+    }), ErrorCode.validationFailed);
+  });
   test(
     'variable operations inspect, preview and write sandbox values',
     () async {

@@ -129,6 +129,52 @@ destroyed far end leaves the joint inert.
 
 `DevConsole` is a Flutter-free command console: `run(line)` parses (quotes supported), executes and logs; `previous()`/`next()` walk history; `complete(typed)` suggests command, prefab and component names; unknown commands get a "did you mean". Built-ins: `help`, `timescale`, `pause`, `resume`, `step`, `hitstop`, `entities`, `inspect`, `systems`, `spawn`, `kill`, `teleport`, `set`. Games add cheats with `addCommand(ConsoleCommand(...))`. In Flutter, show `DevConsoleOverlay(console: console)` (for example behind a debug-only toggle).
 
+## Incremental observation
+
+`WorldDeltaExporter` can export trusted `dirtyEntities` with
+`compareValues: false`. When entity membership is stable, the exporter skips
+the live-entity scan. `world.entities.revision` changes on creation,
+destruction and ID reuse and is not serialized. Call `reset()` before
+starting a new baseline. Mark every changed entity dirty when using this mode.
+See the [benchmark](../benchmarks.md#performance-tuning).
+
+If an ID is destroyed and reused between exports, it appears in both
+`removed` and `entities`. Remove the old receiver entity and recreate it
+before applying the replacement components. `World.applyPatch` alone does
+not handle entity removal or creation. Switching worlds emits a full baseline.
+
+## Adaptive and filtered observations
+
+`AdaptiveWorldExporter` chooses an entity baseline when the trusted dirty
+fraction reaches `fullThreshold` or the export interval expires. A result with
+`full: true` replaces the receiver's entity baseline. The envelope follows
+`WorldDeltaExporter` and excludes world variables. Include every changed ID in
+`dirtyEntities`. Switching worlds or tracking modes starts a new baseline.
+
+```dart
+final exporter = AdaptiveWorldExporter(fullThreshold: 0.75, fullInterval: 60);
+final update = exporter.export(world, dirtyEntities: changedIds);
+```
+
+For independent read-only observations, select component names and an inclusive
+world-space rectangle. The returned JSON is detached from live component data
+and marked `partial`. It is unsuitable as a synchronization baseline.
+For a small `entities` selection, snapshots visit the requested live IDs
+directly and preserve the insertion order of `world.entities.all`.
+
+```dart
+final view = WorldObservation.snapshot(
+  world,
+  components: {'position'},
+  region: ObservationRegion(0, 0, 400, 300),
+);
+```
+
+The `world.snapshot` operation accepts the same `components` and `region`
+selectors. A region object contains `x`, `y`, `width` and `height`.
+The caller controls authorization and visibility policy. A rectangular
+selection alone does not enforce fog-of-war or access permissions.
+
 ## Level mechanics
 
 `ConveyorZone` drags bodies inside its rectangle at a velocity; `Teleporter` moves bodies to a point or entity with a per-body cooldown and emits `Teleported`. Register `ConveyorZoneSystem` before movement and `TeleporterSystem` anywhere. `DestructibleTiles(map, {tileId: DestructibleTile(hits:, becomes:)})` breaks tiles via `hit(col,row)` or `blast(x,y,radius)`. Both components have schemas, so the studio can place them.

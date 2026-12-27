@@ -38,8 +38,16 @@ class WorldSnapshot {
   /// already identical are left alone, so a rollback of a mostly-unchanged
   /// world touches only what moved.
   void restoreInto(World world) {
-    for (final id in world.entities.all.toList()) {
-      if (!entities.containsKey(id)) world.destroy(id);
+    if (world.entities.count > 0) {
+      List<EntityId>? toRemove;
+      for (final id in world.entities.all) {
+        if (!entities.containsKey(id)) (toRemove ??= []).add(id);
+      }
+      if (toRemove != null) {
+        for (var i = 0; i < toRemove.length; i++) {
+          world.destroy(toRemove[i]);
+        }
+      }
     }
     final active = world.components.activeRegistrations();
     for (final entry in entities.entries) {
@@ -56,11 +64,11 @@ class WorldSnapshot {
             reg.store.remove(id);
           }
         }
-        world.components.applyToEntity(id, _copy(target));
+        world.components.applyToEntity(id, target);
         continue;
       }
       world.entities.ensureAlive(id);
-      world.components.applyToEntity(id, _copy(target));
+      world.components.applyToEntity(id, target);
     }
     world.setTick(tick);
     final random = randomState;
@@ -251,6 +259,42 @@ extension WorldSave on World {
         '${version == null ? 'no version' : '"$version"'}.',
       );
     }
-    WorldSnapshot.fromJson(data).restoreInto(this);
+    // Load directly without constructing an intermediate deep-copied WorldSnapshot.
+    final entitiesRaw = data['entities'] as Map;
+    if (entities.count > 0) {
+      List<EntityId>? toRemove;
+      final keep = <EntityId>{
+        for (final key in entitiesRaw.keys) int.parse(key as String),
+      };
+      for (final id in entities.all) {
+        if (!keep.contains(id)) (toRemove ??= []).add(id);
+      }
+      if (toRemove != null) {
+        for (var i = 0; i < toRemove.length; i++) {
+          destroy(toRemove[i]);
+        }
+      }
+    }
+    final active = components.activeRegistrations();
+    for (final entry in entitiesRaw.entries) {
+      final id = int.parse(entry.key as String);
+      final target = (entry.value as Map).cast<String, dynamic>();
+      if (entities.isAlive(id)) {
+        final current = components.serializeEntityWith(id, active);
+        for (var i = 0; i < active.length; i++) {
+          final reg = active[i];
+          if (!target.containsKey(reg.name) && current.containsKey(reg.name)) {
+            reg.store.remove(id);
+          }
+        }
+        components.applyToEntity(id, target);
+      } else {
+        entities.ensureAlive(id);
+        components.applyToEntity(id, target);
+      }
+    }
+    setTick((data['tick'] as num).toInt());
+    final rng = (data['random'] as num?)?.toInt();
+    if (rng != null) random.state = rng;
   }
 }

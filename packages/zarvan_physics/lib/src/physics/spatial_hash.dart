@@ -174,30 +174,21 @@ class SpatialHash {
     return null;
   }
 
-  List<EntityId>? _bucketAtCellHashed(int cx, int cy, int cxHash) {
-    final gen = _generation;
-    final mask = _tableMask;
-    final table = _table;
-    var slot = (cxHash ^ (cy * 19349663)) & mask;
-    var base = slot * 4;
-    while (table[base + 3] == gen) {
-      if (table[base] == cx && table[base + 1] == cy) {
-        return _buckets[table[base + 2]];
-      }
-      slot = (slot + 1) & mask;
-      base = slot * 4;
-    }
-    return null;
-  }
-
   /// Runs [onPair] for every entity pair that might collide (same or
   /// neighboring cell). Caller does the actual distance check.
   void forEachNearbyPair(void Function(EntityId a, EntityId b) onPair) {
     final cellCount = _activeCount;
+    final gen = _generation;
+    final mask = _tableMask;
+    final table = _table;
+    final activeCx = _activeCx;
+    final activeCy = _activeCy;
+    final buckets = _buckets;
+
     for (var c = 0; c < cellCount; c++) {
-      final cx = _activeCx[c];
-      final cy = _activeCy[c];
-      final bucket = _buckets[c];
+      final cx = activeCx[c];
+      final cy = activeCy[c];
+      final bucket = buckets[c];
       final len = bucket.length;
 
       // Same-cell pairs (no hash lookup needed).
@@ -210,31 +201,52 @@ class SpatialHash {
 
       // Forward-half neighbor cells: (0, +1), (+1, -1), (+1, 0), (+1, +1).
       final cxHash = cx * 73856093;
-      final cx1Hash = (cx + 1) * 73856093;
-      _visitNeighbor(
-        bucket,
-        len,
-        _bucketAtCellHashed(cx, cy + 1, cxHash),
-        onPair,
-      );
-      _visitNeighbor(
-        bucket,
-        len,
-        _bucketAtCellHashed(cx + 1, cy - 1, cx1Hash),
-        onPair,
-      );
-      _visitNeighbor(
-        bucket,
-        len,
-        _bucketAtCellHashed(cx + 1, cy, cx1Hash),
-        onPair,
-      );
-      _visitNeighbor(
-        bucket,
-        len,
-        _bucketAtCellHashed(cx + 1, cy + 1, cx1Hash),
-        onPair,
-      );
+      final cx1 = cx + 1;
+      final cx1Hash = cx1 * 73856093;
+
+      var slot = (cxHash ^ ((cy + 1) * 19349663)) & mask;
+      var base = slot * 4;
+      while (table[base + 3] == gen) {
+        if (table[base] == cx && table[base + 1] == cy + 1) {
+          _visitNeighbor(bucket, len, buckets[table[base + 2]], onPair);
+          break;
+        }
+        slot = (slot + 1) & mask;
+        base = slot * 4;
+      }
+
+      slot = (cx1Hash ^ ((cy - 1) * 19349663)) & mask;
+      base = slot * 4;
+      while (table[base + 3] == gen) {
+        if (table[base] == cx1 && table[base + 1] == cy - 1) {
+          _visitNeighbor(bucket, len, buckets[table[base + 2]], onPair);
+          break;
+        }
+        slot = (slot + 1) & mask;
+        base = slot * 4;
+      }
+
+      slot = (cx1Hash ^ (cy * 19349663)) & mask;
+      base = slot * 4;
+      while (table[base + 3] == gen) {
+        if (table[base] == cx1 && table[base + 1] == cy) {
+          _visitNeighbor(bucket, len, buckets[table[base + 2]], onPair);
+          break;
+        }
+        slot = (slot + 1) & mask;
+        base = slot * 4;
+      }
+
+      slot = (cx1Hash ^ ((cy + 1) * 19349663)) & mask;
+      base = slot * 4;
+      while (table[base + 3] == gen) {
+        if (table[base] == cx1 && table[base + 1] == cy + 1) {
+          _visitNeighbor(bucket, len, buckets[table[base + 2]], onPair);
+          break;
+        }
+        slot = (slot + 1) & mask;
+        base = slot * 4;
+      }
     }
   }
 

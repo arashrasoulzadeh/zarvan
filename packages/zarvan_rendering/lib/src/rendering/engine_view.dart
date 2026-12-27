@@ -1639,7 +1639,7 @@ class _EnginePainter extends CustomPainter {
       final light = lights.denseAt(i);
       final rawPos = positions.get(entity);
       if (rawPos == null) continue;
-      if (light.radius <= 0) continue;
+      if (light.radius <= 0 || light.intensity <= 0.004) continue;
 
       // Same interpolation `Sprite`/`Particle` rendering already gets
       // -- without this, a light attached to a moving entity would

@@ -74,12 +74,12 @@ Latest **130-case fullscreen benchmark** measured on a physical **Samsung SM S73
 
 ### Latest GPU & UI Highlights (81 Render Scenes · P95 + dRSS Gated)
 
-**36** `144 FPS Lock` · **3** `120 FPS Lock` · **24** `60 FPS Lock` · **17** `Over 60 Jank` · **1** `Critical Drop` (`unity2d.shapes_100k_mixed`).
+**36** `144 FPS Lock` · **7** `120 FPS Lock` · **18** `60 FPS Lock` · **19** `Over 60 Jank` · **1** `Critical Drop` (`unity2d.shapes_100k_mixed`).
 
-- **144 FPS Lock:** `sprites.batched (n=10k)` **1.50 / 0.72 ms** (UI/GPU) · `sprite_animation.10k` **3.31 / 1.30 ms** · `ribbon_bullet_trails.2500_x16` **5.09 / 3.37 ms** · `hudbar_hell.10k_anim` **3.92 / 1.79 ms** · `nineslice_storm.1k_panels` **2.43 / 1.64 ms** · `frustum_cull.50k_98pct` **5.17 / 1.22 ms** · `fixed_step_interp.20k` **3.67 / 1.45 ms**.
-- **120 FPS Lock:** `lighting_night_city.128_lights` **2.96 / 1.55 ms** · `rts_army.20k_units_selection` **5.64 / 4.07 ms**.
-- **60 FPS Lock:** `bunnymark.ramp_10k_to_30k` **4.85 / 1.40 ms** · `vampire_survivors.25k_swarm` **6.23 / 2.08 ms** · `shape_dashed_5k` **4.64 / 4.57 ms** · `frame_pacing_soak.180f` (15k + 16L + Bloom, **0/180 jank**) **4.35 / 5.28 ms**.
-- **Extreme Ceilings:** `grand_finale.all_systems_60k` (61,886 entities) UI **23.12 ms** / GPU **5.58 ms** (**0/24 jank on GPU**) · `sprites_250k_static` UI **26.25 ms** / GPU **10.95 ms** (**0/24 jank on GPU**) · `sprites_250k_moving` UI **27.81 ms** / GPU **10.26 ms** (**0/24 jank on GPU**) · `shapes_100k_mixed` UI **39.38 ms** / GPU **22.73 ms**.
+- **144 FPS Lock:** `sprites.batched (n=10k)` **1.50 / 0.72 ms** (UI/GPU) · `sprite_animation.10k` **3.05 / 1.24 ms** · `lighting_night_city.128_lights` **3.02 / 1.32 ms** · `ribbon_trails.1k_x16` **4.85 / 5.33 ms** · `nineslice_storm.1k_panels` **2.35 / 1.60 ms** · `fixed_step_interp.20k` **3.34 / 1.42 ms** · `tilemap_animated_256` **1.97 / 1.41 ms**.
+- **120 FPS Lock:** `vampire_survivors.25k_swarm` **5.30 / 2.38 ms** · `rts_army.20k_units_selection` **5.65 / 4.41 ms** · `hudbar_hell.10k_anim` **4.02 / 2.03 ms** · `frustum_cull.50k_98pct` **5.26 / 1.07 ms** · `frame_pacing_soak.180f` (15k + 16L + Bloom, **0/180 jank**) **4.70 / 2.97 ms**.
+- **60 FPS Lock:** `bunnymark.ramp_10k_to_30k` **4.57 / 1.46 ms** · `shape_dashed_5k` **4.13 / 4.01 ms** · `ribbon_bullet_trails.2500_x16` **5.04 / 3.29 ms** · `world_load.5k` **14.604 ms** · `snapshot_restore_100pct.10k` **15.725 ms**.
+- **Extreme Ceilings:** `grand_finale.all_systems_60k` (61,886 entities) UI **20.43 ms** / GPU **4.90 ms** (**0/24 jank on GPU**) · `sprites_250k_static` UI **26.04 ms** / GPU **13.83 ms** · `sprites_250k_moving` UI **28.37 ms** / GPU **6.87 ms** · `shapes_100k_mixed` UI **38.50 ms** / GPU **22.23 ms**.
 
 ![ZARVAN Latest Android GPU Grades (81 Render Scenes)](docs/img/runtime-suite-comparison.svg)
 

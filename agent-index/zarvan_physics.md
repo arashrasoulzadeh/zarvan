@@ -2,7 +2,7 @@
 
 # zarvan_physics
 
-[Inventory home](README.md) · 67 paths · Exact paths relative to repository root.
+[Inventory home](README.md) · 69 paths · Exact paths relative to repository root.
 
 Use the public entrypoints, implementation, docs and corresponding tests together. Presence here is not a claim that a file is public API or that its tests pass.
 
@@ -12,7 +12,7 @@ Use the public entrypoints, implementation, docs and corresponding tests togethe
 
 - `packages/zarvan_physics/lib/zarvan_physics.dart`
 
-## Library implementation (21)
+## Library implementation (22)
 
 ### `packages/zarvan_physics/lib/src`
 
@@ -26,6 +26,7 @@ Use the public entrypoints, implementation, docs and corresponding tests togethe
 ### `packages/zarvan_physics/lib/src/physics`
 
 - `packages/zarvan_physics/lib/src/physics/collision_job.dart`
+- `packages/zarvan_physics/lib/src/physics/collision_shapes_2d.dart`
 - `packages/zarvan_physics/lib/src/physics/collision_system.dart`
 - `packages/zarvan_physics/lib/src/physics/geometry_2d.dart`
 - `packages/zarvan_physics/lib/src/physics/joint.dart`
@@ -47,11 +48,12 @@ Use the public entrypoints, implementation, docs and corresponding tests togethe
 
 - `packages/zarvan_physics/lib/src/ui/trigger_helpers.dart`
 
-## Tests and test support (37)
+## Tests and test support (38)
 
 ### `packages/zarvan_physics/test`
 
 - `packages/zarvan_physics/test/collision_groups_test.dart`
+- `packages/zarvan_physics/test/collision_shapes_2d_test.dart`
 - `packages/zarvan_physics/test/collision_system_test.dart`
 - `packages/zarvan_physics/test/coverage_contracts_test.dart`
 - `packages/zarvan_physics/test/debug_collision_test.dart`

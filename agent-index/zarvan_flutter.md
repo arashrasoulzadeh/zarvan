@@ -2,7 +2,7 @@
 
 # zarvan_flutter
 
-[Inventory home](README.md) · 232 paths · Exact paths relative to repository root.
+[Inventory home](README.md) · 235 paths · Exact paths relative to repository root.
 
 Use the public entrypoints, implementation, docs and corresponding tests together. Presence here is not a claim that a file is public API or that its tests pass.
 
@@ -12,7 +12,7 @@ Use the public entrypoints, implementation, docs and corresponding tests togethe
 
 - `packages/zarvan_flutter/lib/zarvan_flutter.dart`
 
-## Library implementation (83)
+## Library implementation (84)
 
 ### `packages/zarvan_flutter/lib/src`
 
@@ -21,6 +21,7 @@ Use the public entrypoints, implementation, docs and corresponding tests togethe
 ### `packages/zarvan_flutter/lib/src/audio`
 
 - `packages/zarvan_flutter/lib/src/audio/animation_sfx_system.dart`
+- `packages/zarvan_flutter/lib/src/audio/audio_bus_graph.dart`
 - `packages/zarvan_flutter/lib/src/audio/audio_manager.dart`
 - `packages/zarvan_flutter/lib/src/audio/dialogue_sfx_system.dart`
 - `packages/zarvan_flutter/lib/src/audio/game_audio.dart`
@@ -115,7 +116,7 @@ Use the public entrypoints, implementation, docs and corresponding tests togethe
 - `packages/zarvan_flutter/lib/src/ui/world_text.dart`
 - `packages/zarvan_flutter/lib/src/ui/world_text_fitter.dart`
 
-## Tests and test support (133)
+## Tests and test support (135)
 
 ### `packages/zarvan_flutter/test`
 
@@ -129,6 +130,7 @@ Use the public entrypoints, implementation, docs and corresponding tests togethe
 - `packages/zarvan_flutter/test/animation_transition_test.dart`
 - `packages/zarvan_flutter/test/asset_hot_reload_test.dart`
 - `packages/zarvan_flutter/test/asset_worker_browser_test.dart`
+- `packages/zarvan_flutter/test/audio_bus_graph_test.dart`
 - `packages/zarvan_flutter/test/audio_manager_test.dart`
 - `packages/zarvan_flutter/test/audio_playback_test.dart`
 - `packages/zarvan_flutter/test/auto_gpu_shadows_test.dart`
@@ -193,6 +195,7 @@ Use the public entrypoints, implementation, docs and corresponding tests togethe
 - `packages/zarvan_flutter/test/loading_pipeline_test.dart`
 - `packages/zarvan_flutter/test/localization_rtl_test.dart`
 - `packages/zarvan_flutter/test/modal_dialog_test.dart`
+- `packages/zarvan_flutter/test/mouse_input_test.dart`
 - `packages/zarvan_flutter/test/nine_slice_sprite_test.dart`
 - `packages/zarvan_flutter/test/no_flutter_import_helpers_test.dart`
 - `packages/zarvan_flutter/test/on_screen_controls_test.dart`

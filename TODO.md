@@ -20,68 +20,33 @@ Standalone priority tiers separated from the existing backlog sections below.
 
 ### P0 — Bugs, stubs, and determinism fixes
 
-- [ ] Finish remaining gamepad platform work:
-  [`gamepad_vibration_haptics.dart`](packages/zarvan_flutter/lib/src/input/gamepad_vibration_haptics.dart)
-  `_setVibration` is still a `Future.delayed(10ms)` stub;
-  [`gamepad_manager.dart`](packages/zarvan_flutter/lib/src/input/gamepad_manager.dart)
-  `saveGamepadBindings`/`loadGamepadBindings` are empty stubs; and no platform
-  gamepad plugin dependency is bundled in
-  `packages/zarvan_flutter/pubspec.yaml`.
-- [ ] Implement real dynamic-platform expansion for the `movingPlatforms`
-  parameter in
-  [`platformer_pathfinding.dart`](packages/zarvan_gameplay/lib/src/platformer/physics/platformer_pathfinding.dart)
-  `PlatformerPathfinder.findPath` (now explicitly documented as reserved).
-- [ ] Wire live DSP playback for `lowPassFrequency`, `reverbSend`,
-  [`reverb_zone.dart`](packages/zarvan_flutter/lib/src/audio/reverb_zone.dart)
-  (`ReverbZoneManager`), and `AttenuationModel.custom` once an audio backend
-  with DSP support is available (`pitch`/Doppler playback rate is now applied
-  in [`audio_manager.dart`](packages/zarvan_flutter/lib/src/audio/audio_manager.dart),
-  and the data-only contracts are documented).
+- [ ] Optionally bundle a platform-specific native gamepad plugin in
+  `packages/zarvan_flutter/pubspec.yaml` (`GamepadVibrationBackend` pluggable
+  interface and `GamepadBindingsStorage` persistence incl. `axisDeadzones` are
+  now shipped in
+  [`gamepad_vibration_haptics.dart`](packages/zarvan_flutter/lib/src/input/gamepad_vibration_haptics.dart),
+  [`gamepad_bindings_storage.dart`](packages/zarvan_flutter/lib/src/input/gamepad_bindings_storage.dart),
+  and
+  [`gamepad_manager.dart`](packages/zarvan_flutter/lib/src/input/gamepad_manager.dart)).
+- [ ] Replace the `audioplayers` playback backend with a native DSP-capable
+  audio backend to drive live hardware filter/reverb output (the pure-Dart
+  `AudioBusGraph`, `AudioEffect` processors, `AudioDspBackend` hook,
+  `ReverbZoneManager` forwarding, and `SpatialAudioConfig.customAttenuation`
+  callback are now shipped in
+  [`audio_bus_graph.dart`](packages/zarvan_flutter/lib/src/audio/audio_bus_graph.dart)
+  and
+  [`audio_manager.dart`](packages/zarvan_flutter/lib/src/audio/audio_manager.dart)).
 
 ### P1 — High-impact 2D core capabilities
 
-- [ ] Add additional collision shapes beyond circle-circle in
-  [`collider.dart`](packages/zarvan_core/lib/src/world/collider.dart) and
-  [`collision_system.dart`](packages/zarvan_physics/lib/src/physics/collision_system.dart)
-  (and beyond AABB/top-surface ramp helpers in
-  `packages/zarvan_gameplay/lib/src/platformer/physics/`): capsules, rotated
-  rectangles (OBB), convex/concave polygons, segments/chains, compound shapes,
-  and entity-vs-entity AABB collision.
-- [ ] Expand [`rigid_body_2d.dart`](packages/zarvan_physics/lib/src/physics/rigid_body_2d.dart)
-  beyond circular bodies: automatic `WorldSnapshot`/`RollbackSession` wiring,
-  non-circular shapes, `TileMap` collision, per-body friction/material
-  properties, persistent contact manifolds with warm-starting,
-  sleeping/islands, and continuous collision detection (CCD).
-  (`topBound`/`bottomBound`, `isKinematic`, `collisionLayer`/`collisionMask`,
-  and `toJson`/`restoreFromJson` are shipped.)
-- [ ] Extend spatial queries in
-  [`raycast.dart`](packages/zarvan_physics/lib/src/physics/raycast.dart) and
-  [`world_spatial.dart`](packages/zarvan_physics/lib/src/physics/world_spatial.dart):
-  box/capsule sweeps and raycasts against `PlatformBody` and `RigidBody2D`
-  (hit normals on `raycastTileMap`/`raycastEntities`, `raycastEntitiesAll`,
-  `raycastAabb`, `queryCircle`, `queryAabb`, `queryPolygon`, and `circleCast`
-  are shipped).
-- [ ] Extend `EngineView` / `Camera` beyond the shipped opt-in
-  `EngineView.ySort` (sprites & `Shape` buckets) and `Camera.rotation`
-  (`worldToScreen`/`screenToWorld`): Y-sort support for remaining draw items
-  and rotated culling/viewport bounds clamping in
-  [`engine_view.dart`](packages/zarvan_rendering/lib/src/rendering/engine_view.dart),
-  [`camera.dart`](packages/zarvan_rendering/lib/src/rendering/camera.dart), and
-  [`camera_rig.dart`](packages/zarvan_rendering/lib/src/rendering/camera_rig.dart).
-- [ ] Add render-to-texture / sub-viewport targets, grouped compositing layers
-  (opacity/shader applied once over a subtree of entities), and per-entity or
-  polygon/alpha-texture masking beyond the global scene `ClipShape` in
-  [`clip_shape.dart`](packages/zarvan_rendering/lib/src/rendering/clip_shape.dart)
-  and [`engine_view.dart`](packages/zarvan_rendering/lib/src/rendering/engine_view.dart).
-- [ ] Replace the hardcoded 3-bus audio enum (`effects`, `ui`, `voice` in
-  [`audio_manager.dart`](packages/zarvan_flutter/lib/src/audio/audio_manager.dart))
-  with configurable nested audio buses and real DSP effects (EQ, compressor,
-  pitch shift, low-pass filter, limiter, delay, reverb playback), and extend
-  [`input.dart`](packages/zarvan_flutter/lib/src/input/input.dart) and
-  [`input_facade.dart`](packages/zarvan_flutter/lib/src/input/input_facade.dart)
-  to unify mouse button/wheel bindings with keyboard and gamepad actions
-  (standalone `InputBuffer` is now shipped in
-  [`input_buffer.dart`](packages/zarvan_flutter/lib/src/input/input_buffer.dart)).
+- [ ] Complete `EngineView` live rendering wiring for non-sprite/non-`Shape`
+  `ySort` items, `ClipShape` polygon/per-entity/alpha-texture draw paths, and
+  automatic `WorldSnapshot`/`RollbackSession` registration for
+  `RigidBodyWorld2D` (`ColliderShape` AABB/OBB/capsule/polygon/segment/compound,
+  `testColliderPair`, `RigidBody2D` friction/sleeping/CCD/manifolds/`TileMap`,
+  `boxCast`/`capsuleCast`/`raycastRigidBodies`, `Camera.visibleWorldBounds` +
+  rotated clamping, `SubViewport`, `CanvasGroup`, `AudioBusGraph`, and unified
+  mouse button/wheel bindings are all shipped).
 
 ### P2 — Lighting, rendering, tilemaps, navigation, and joints
 

@@ -1,4 +1,5 @@
 import 'input.dart';
+import 'gamepad_bindings_storage.dart';
 import 'gamepad_controller.dart';
 import 'gamepad_vibration_haptics.dart';
 
@@ -172,22 +173,38 @@ class GamepadRemapManager {
     };
   }
 
-  /// Saves all gamepad bindings to persistent storage.
-  Future<void> saveGamepadBindings(int playerIndex) async {
+  /// Saves all gamepad button, axis, axis-name, and deadzone bindings for
+  /// [playerIndex] to `shared_preferences` via [GamepadBindingsStorage].
+  Future<void> saveGamepadBindings(
+    int playerIndex, {
+    String? storageKey,
+  }) async {
     final controller = gamepadManager.getController(playerIndex);
     if (controller == null) return;
-
-    // Save button bindings
-    // Save axis bindings
-    // This would use shared_preferences similar to InputBindingsStorage
+    if (storageKey != null) {
+      await GamepadBindingsStorage.save(controller, key: storageKey);
+    } else {
+      await GamepadBindingsStorage.saveForPlayer(
+        controller,
+        playerIndex: playerIndex,
+      );
+    }
   }
 
-  /// Loads gamepad bindings from persistent storage.
-  Future<void> loadGamepadBindings(int playerIndex) async {
+  /// Loads gamepad bindings for [playerIndex] from `shared_preferences` via
+  /// [GamepadBindingsStorage]. Returns `false` if nothing was saved.
+  Future<bool> loadGamepadBindings(
+    int playerIndex, {
+    String? storageKey,
+  }) async {
     final controller = gamepadManager.getController(playerIndex);
-    if (controller == null) return;
-
-    // Load button bindings
-    // Load axis bindings
+    if (controller == null) return false;
+    if (storageKey != null) {
+      return GamepadBindingsStorage.load(controller, key: storageKey);
+    }
+    return GamepadBindingsStorage.loadForPlayer(
+      controller,
+      playerIndex: playerIndex,
+    );
   }
 }

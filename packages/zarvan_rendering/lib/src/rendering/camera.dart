@@ -212,12 +212,30 @@ class Camera {
     _clampToWorld(viewportSize, worldWidth, worldHeight);
   }
 
+  /// World-space axis-aligned bounding box covering the entire viewport,
+  /// accounting for [zoom] and [rotation]. Use this for frustum culling.
+  Rect visibleWorldBounds(Size viewportSize) {
+    final baseHalfW = viewportSize.width / (2 * zoom);
+    final baseHalfH = viewportSize.height / (2 * zoom);
+    final (halfW, halfH) = _rotatedHalfExtents(baseHalfW, baseHalfH);
+    return Rect.fromLTRB(x - halfW, y - halfH, x + halfW, y + halfH);
+  }
+
+  (double, double) _rotatedHalfExtents(double halfW, double halfH) {
+    if (rotation == 0.0) return (halfW, halfH);
+    final c = cos(rotation).abs();
+    final s = sin(rotation).abs();
+    return (halfW * c + halfH * s, halfW * s + halfH * c);
+  }
+
   /// Clamps the camera so the viewport stays inside [bounds] (a level
   /// rectangle in world units); a level smaller than the viewport is centred.
-  /// The same rule [follow] applies to the world, for any rectangle.
+  /// Accounts for [rotation] so rotated corners stay inside [bounds].
   void clampTo(Rect bounds, Size viewportSize) {
-    final halfW = viewportSize.width / (2 * zoom);
-    final halfH = viewportSize.height / (2 * zoom);
+    final (halfW, halfH) = _rotatedHalfExtents(
+      viewportSize.width / (2 * zoom),
+      viewportSize.height / (2 * zoom),
+    );
     x = bounds.width > halfW * 2
         ? x.clamp(bounds.left + halfW, bounds.right - halfW)
         : bounds.center.dx;
@@ -234,8 +252,10 @@ class Camera {
     if (viewportSize == null || worldWidth == null || worldHeight == null) {
       return;
     }
-    final halfW = viewportSize.width / (2 * zoom);
-    final halfH = viewportSize.height / (2 * zoom);
+    final (halfW, halfH) = _rotatedHalfExtents(
+      viewportSize.width / (2 * zoom),
+      viewportSize.height / (2 * zoom),
+    );
     if (worldWidth > halfW * 2) {
       x = x.clamp(halfW, worldWidth - halfW);
     } else {

@@ -46,12 +46,16 @@ class PlatformerPathPoint extends PathPoint {
   /// For ladder climbing: whether this point is on a ladder.
   final bool onLadder;
 
+  /// When this step rides a moving platform, identifies that platform entity.
+  final EntityId? movingPlatformId;
+
   PlatformerPathPoint({
     required double x,
     required double y,
     required this.moveType,
     this.jumpPeakY,
     this.onLadder = false,
+    this.movingPlatformId,
     bool jumpRequired = false,
     bool climbRequired = false,
   }) : super(x, y, jumpRequired: jumpRequired, climbRequired: climbRequired);
@@ -62,6 +66,9 @@ class PlatformerPathPoint extends PathPoint {
   /// Whether this point requires dropping through a one-way platform.
   bool get dropThroughOneWay => moveType == PlatformerMoveType.dropThrough;
 
+  /// Whether this point rides a moving platform.
+  bool get usesMovingPlatform => movingPlatformId != null;
+
   @override
   PlatformerPathPoint copyWith({
     double? x,
@@ -71,6 +78,7 @@ class PlatformerPathPoint extends PathPoint {
     PlatformerMoveType? moveType,
     double? jumpPeakY,
     bool? onLadder,
+    EntityId? movingPlatformId,
   }) {
     return PlatformerPathPoint(
       x: x ?? this.x,
@@ -78,6 +86,7 @@ class PlatformerPathPoint extends PathPoint {
       moveType: moveType ?? this.moveType,
       jumpPeakY: jumpPeakY ?? this.jumpPeakY,
       onLadder: onLadder ?? this.onLadder,
+      movingPlatformId: movingPlatformId ?? this.movingPlatformId,
       jumpRequired: jumpRequired ?? this.jumpRequired,
       climbRequired: climbRequired ?? this.climbRequired,
     );
@@ -216,8 +225,9 @@ class PlatformerPathfinder {
   /// Returns a list of [PlatformerPathPoint] from the step after the start
   /// through the goal (inclusive), or empty if no path exists.
   ///
-  /// Note: [movingPlatforms] is currently reserved for future dynamic-platform
-  /// planning and is not yet used during path expansion.
+  /// When [movingPlatforms] is supplied, each platform's swept bounding region
+  /// produces dynamic rideable transit edges connecting non-solid cells along
+  /// its travel corridor (tagged with [PlatformerPathPoint.movingPlatformId]).
   List<PlatformerPathPoint> findPath({
     required TileMap map,
     required Position origin,
@@ -238,6 +248,24 @@ class PlatformerPathfinder {
       return map.solidTileIds.contains(map.tileAt(col, row));
     }
 
+    // Index swept moving-platform corridors so A* can stand on and ride them.
+    final platformCells = <int, List<(MovingPlatformInfo info, int minCol, int maxCol, int minRow, int maxRow)>>{};
+    if (movingPlatforms.isNotEmpty) {
+      for (final mp in movingPlatforms) {
+        final minCol = colOf(mp.minX).clamp(0, map.cols - 1);
+        final maxCol = colOf(mp.maxX).clamp(0, map.cols - 1);
+        final minRow = rowOf(mp.minY).clamp(0, map.rows - 1);
+        final maxRow = rowOf(mp.maxY).clamp(0, map.rows - 1);
+        for (var r = minRow; r <= maxRow; r++) {
+          for (var c = minCol; c <= maxCol; c++) {
+            if (isSolid(c, r)) continue;
+            final entry = (mp, minCol, maxCol, minRow, maxRow);
+            platformCells.putIfAbsent(key(c, r), () => []).add(entry);
+          }
+        }
+      }
+    }
+
     bool isOneWay(int col, int row) {
       if (col < 0 || col >= map.cols || row < 0 || row >= map.rows)
         return false;
@@ -250,8 +278,7 @@ class PlatformerPathfinder {
       return ladderTileIds.contains(map.tileAt(col, row));
     }
 
-    bool hasGroundAt(int col, int row) {
-      // Check if standing on solid tile below
+    bool hasStaticGroundAt(int col, int row) {
       if (row + 1 < map.rows) {
         final tileBelow = map.tileAt(col, row + 1);
         if (map.solidTileIds.contains(tileBelow) ||
@@ -259,11 +286,21 @@ class PlatformerPathfinder {
           return true;
         }
       }
-      // Check if standing ON a one-way platform (current tile is one-way)
       if (oneWayTileIds.contains(map.tileAt(col, row))) {
         return true;
       }
       return false;
+    }
+
+    bool hasGroundAt(int col, int row) {
+      if (hasStaticGroundAt(col, row)) return true;
+      return platformCells.containsKey(key(col, row));
+    }
+
+    EntityId? movingPlatformAt(int col, int row) {
+      if (hasStaticGroundAt(col, row)) return null;
+      final list = platformCells[key(col, row)];
+      return (list != null && list.isNotEmpty) ? list.first.$1.entityId : null;
     }
 
     bool isOnOneWay(int col, int row) {
@@ -338,6 +375,7 @@ class PlatformerPathfinder {
                 x: origin.x + (col - 1 + 0.5) * map.tileWidth,
                 y: origin.y + (row + 0.5) * map.tileHeight,
                 moveType: PlatformerMoveType.walk,
+                movingPlatformId: movingPlatformAt(col - 1, row),
                 jumpRequired: false,
                 climbRequired: false,
               ),
@@ -360,6 +398,7 @@ class PlatformerPathfinder {
                 x: origin.x + (col + 1 + 0.5) * map.tileWidth,
                 y: origin.y + (row + 0.5) * map.tileHeight,
                 moveType: PlatformerMoveType.walk,
+                movingPlatformId: movingPlatformAt(col + 1, row),
                 jumpRequired: false,
                 climbRequired: false,
               ),
@@ -438,6 +477,7 @@ class PlatformerPathfinder {
                     x: origin.x + (nCol + 0.5) * map.tileWidth,
                     y: origin.y + (nRow + 0.5) * map.tileHeight,
                     moveType: PlatformerMoveType.jump,
+                    movingPlatformId: movingPlatformAt(nCol, nRow),
                     jumpRequired: true,
                     climbRequired: false,
                     jumpPeakY: _estimateJumpPeakY(row, nRow),
@@ -566,6 +606,37 @@ class PlatformerPathfinder {
           }
           // If we hit a solid tile before finding ground, can't fall through it
           if (isSolid(nCol, nRow)) break;
+        }
+      }
+
+      // Moving platform transit edges: allow riding from any corridor cell
+      // to adjacent/endpoint corridor cells served by the same platform.
+      final riding = platformCells[key(col, row)];
+      if (riding != null) {
+        for (final (mp, minCol, maxCol, minRow, maxRow) in riding) {
+          final speedScale = mp.speed > 0 ? (map.tileWidth / mp.speed).clamp(0.5, 4.0) : 2.0;
+          final targets = <(int, int)>[
+            if (col - 1 >= minCol) (col - 1, row),
+            if (col + 1 <= maxCol) (col + 1, row),
+            if (row - 1 >= minRow) (col, row - 1),
+            if (row + 1 <= maxRow) (col, row + 1),
+          ];
+          for (final (nc, nr) in targets) {
+            if (isSolid(nc, nr)) continue;
+            neighbors.add(
+              _Neighbor(
+                nc,
+                nr,
+                1.0 + speedScale * 0.25,
+                PlatformerPathPoint(
+                  x: origin.x + (nc + 0.5) * map.tileWidth,
+                  y: origin.y + (nr + 0.5) * map.tileHeight,
+                  moveType: PlatformerMoveType.walk,
+                  movingPlatformId: mp.entityId,
+                ),
+              ),
+            );
+          }
         }
       }
 

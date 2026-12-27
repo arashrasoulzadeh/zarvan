@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:zarvan_core/zarvan_core.dart';
+import 'collision_shapes_2d.dart';
 import 'spatial_hash.dart';
 
 /// Cell size to fall back on when there's nothing to size from yet (no
@@ -122,20 +123,23 @@ class CollisionSystem implements System {
     final denseEntity = _denseEntity;
     _smallEntities.clear();
     _largeEntities.clear();
+    var hasNonCircle = false;
 
     for (var i = 0; i < count; i++) {
       final entity = colliders.entityAt(i);
       final pos = positions.get(entity);
       if (pos == null) continue;
       final col = colliders.denseAt(i);
+      final radius = col.boundingRadius;
+      if (col.shape != ColliderShape.circle) hasNonCircle = true;
       denseX[i] = pos.x;
       denseY[i] = pos.y;
-      denseR[i] = col.radius;
+      denseR[i] = radius;
       denseGroup[i] = col.collisionGroup;
       denseMask[i] = col.collisionMask;
       densePushable[i] = col.pushable ? 1 : 0;
       denseEntity[i] = entity;
-      if (cellSize == null && col.radius > maxSmallRadius) {
+      if (cellSize == null && radius > maxSmallRadius) {
         _largeEntities.add(i);
       } else {
         // Store dense index `i` so broadphase pair resolution reads flat typed
@@ -179,6 +183,23 @@ class CollisionSystem implements System {
       final minDist = denseR[ia] + denseR[ib];
       final distSq = dx * dx + dy * dy;
       if (distSq >= minDist * minDist || distSq < 0.0001) return;
+
+      if (hasNonCircle) {
+        final colA = colliders.denseAt(ia);
+        final colB = colliders.denseAt(ib);
+        if (colA.shape != ColliderShape.circle ||
+            colB.shape != ColliderShape.circle) {
+          final contact = testColliderPair(
+            colA,
+            denseX[ia],
+            denseY[ia],
+            colB,
+            denseX[ib],
+            denseY[ib],
+          );
+          if (contact == null) return;
+        }
+      }
 
       final ea = denseEntity[ia];
       final eb = denseEntity[ib];
@@ -246,7 +267,7 @@ class CollisionSystem implements System {
     var sumRadius = 0.0;
     final n = colliders.length;
     for (var i = 0; i < n; i++) {
-      final radius = colliders.denseAt(i).radius;
+      final radius = colliders.denseAt(i).boundingRadius;
       sumRadius += radius;
       if (radius > maxRadius) maxRadius = radius;
     }

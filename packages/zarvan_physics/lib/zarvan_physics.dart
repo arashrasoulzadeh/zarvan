@@ -5,6 +5,7 @@
 /// those data contracts.
 library;
 
+export 'src/physics/collision_shapes_2d.dart';
 export 'src/physics/collision_system.dart';
 export 'src/physics/collision_job.dart';
 export 'src/physics/geometry_2d.dart';

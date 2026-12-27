@@ -36,6 +36,18 @@ class ClipShape {
   /// convention as `Light2D.shadowEdgeSoftness`.
   double softness;
 
+  /// Optional closed polygon vertices `(x, y)` in local coordinates around
+  /// `Position`. When non-null and length `>= 3`, masks using this polygon
+  /// instead of circle/rectangle bounds.
+  List<(double, double)>? polygon;
+
+  /// Optional entity ID scope for per-entity masking. When `null`, applies
+  /// to the full scene layer.
+  int? targetEntityId;
+
+  /// Optional asset ID for alpha-texture masking.
+  String? maskTextureAssetId;
+
   ClipShape({
     this.isCircle = true,
     this.radius = 100,
@@ -43,6 +55,9 @@ class ClipShape {
     this.height = 200,
     this.mode = ClipShapeMode.reveal,
     this.softness = 0,
+    this.polygon,
+    this.targetEntityId,
+    this.maskTextureAssetId,
   });
 
   Map<String, dynamic> toJson() => {
@@ -52,17 +67,38 @@ class ClipShape {
     'height': height,
     'mode': mode.name,
     'softness': softness,
+    if (polygon != null)
+      'polygon': [
+        for (final (x, y) in polygon!) [x, y],
+      ],
+    if (targetEntityId != null) 'targetEntityId': targetEntityId,
+    if (maskTextureAssetId != null) 'maskTextureAssetId': maskTextureAssetId,
   };
 
-  factory ClipShape.fromJson(Map<String, dynamic> json) => ClipShape(
-    isCircle: json['isCircle'] as bool? ?? true,
-    radius: (json['radius'] as num?)?.toDouble() ?? 100,
-    width: (json['width'] as num?)?.toDouble() ?? 200,
-    height: (json['height'] as num?)?.toDouble() ?? 200,
-    mode: ClipShapeMode.values.firstWhere(
-      (m) => m.name == json['mode'],
-      orElse: () => ClipShapeMode.reveal,
-    ),
-    softness: (json['softness'] as num?)?.toDouble() ?? 0,
-  );
+  factory ClipShape.fromJson(Map<String, dynamic> json) {
+    final rawPoly = json['polygon'] as List?;
+    final poly = rawPoly == null
+        ? null
+        : [
+            for (final p in rawPoly)
+              (
+                ((p as List)[0] as num).toDouble(),
+                (p[1] as num).toDouble(),
+              ),
+          ];
+    return ClipShape(
+      isCircle: json['isCircle'] as bool? ?? true,
+      radius: (json['radius'] as num?)?.toDouble() ?? 100,
+      width: (json['width'] as num?)?.toDouble() ?? 200,
+      height: (json['height'] as num?)?.toDouble() ?? 200,
+      mode: ClipShapeMode.values.firstWhere(
+        (m) => m.name == json['mode'],
+        orElse: () => ClipShapeMode.reveal,
+      ),
+      softness: (json['softness'] as num?)?.toDouble() ?? 0,
+      polygon: poly,
+      targetEntityId: json['targetEntityId'] as int?,
+      maskTextureAssetId: json['maskTextureAssetId'] as String?,
+    );
+  }
 }

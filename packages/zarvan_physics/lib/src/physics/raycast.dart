@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:zarvan_core/zarvan_core.dart';
 
 import 'geometry_2d.dart';
+import 'rigid_body_2d.dart';
 import 'spatial_hash.dart';
 /// Where a ray first hit something — a `TileMap` cell (`raycastTileMap`)
 /// or an entity (`raycastEntities`). [entity] is set only for the
@@ -618,6 +619,249 @@ RaycastHit? circleCast(
     normalX: unx,
     normalY: uny,
   );
+}
+
+/// Sweeps an axis-aligned box of half-extents ([halfWidth], [halfHeight])
+/// from ([fromX], [fromY]) to ([toX], [toY]) against all `Collider` entities,
+/// returning the nearest hit with unit surface normal, or `null` if missed.
+RaycastHit? boxCast(
+  World world, {
+  required double fromX,
+  required double fromY,
+  required double toX,
+  required double toY,
+  required double halfWidth,
+  required double halfHeight,
+  EntityId? exclude,
+}) {
+  final positions = world.componentsOf<Position>();
+  final colliders = world.componentsOf<Collider>();
+  RaycastHit? best;
+  for (var i = 0; i < colliders.length; i++) {
+    final entity = colliders.entityAt(i);
+    if (entity == exclude) continue;
+    final pos = positions.get(entity);
+    if (pos == null) continue;
+    final col = colliders.denseAt(i);
+    final padX = col.shape == ColliderShape.aabb
+        ? col.halfWidth + halfWidth
+        : col.boundingRadius + halfWidth;
+    final padY = col.shape == ColliderShape.aabb
+        ? col.halfHeight + halfHeight
+        : col.boundingRadius + halfHeight;
+    final hit = raycastAabb(
+      fromX: fromX,
+      fromY: fromY,
+      toX: toX,
+      toY: toY,
+      minX: pos.x - padX,
+      minY: pos.y - padY,
+      maxX: pos.x + padX,
+      maxY: pos.y + padY,
+    );
+    if (hit != null && (best == null || hit.distance < best.distance)) {
+      best = RaycastHit(
+        x: hit.x,
+        y: hit.y,
+        distance: hit.distance,
+        entity: entity,
+        normalX: hit.normalX,
+        normalY: hit.normalY,
+      );
+    }
+  }
+  return best;
+}
+
+/// Sweeps a vertical capsule of [radius] and segment half-length [halfHeight]
+/// from ([fromX], [fromY]) to ([toX], [toY]) against all `Collider` entities,
+/// returning the nearest hit with unit surface normal, or `null` if missed.
+RaycastHit? capsuleCast(
+  World world, {
+  required double fromX,
+  required double fromY,
+  required double toX,
+  required double toY,
+  required double radius,
+  required double halfHeight,
+  EntityId? exclude,
+}) {
+  final positions = world.componentsOf<Position>();
+  final colliders = world.componentsOf<Collider>();
+  final dx = toX - fromX;
+  final dy = toY - fromY;
+  final lenSq = dx * dx + dy * dy;
+  if (lenSq < 1e-9) return null;
+  final invLenSq = 1.0 / lenSq;
+  final totalLen = sqrt(lenSq);
+
+  RaycastHit? best;
+  for (var i = 0; i < colliders.length; i++) {
+    final entity = colliders.entityAt(i);
+    if (entity == exclude) continue;
+    final pos = positions.get(entity);
+    if (pos == null) continue;
+    final rTarget = colliders.denseAt(i).boundingRadius;
+    final combinedR = rTarget + radius;
+
+    // Test top hemisphere, bottom hemisphere, and middle vertical slab.
+    final candidates = <RaycastHit>[];
+    for (final oy in [-halfHeight, halfHeight]) {
+      final t = _raySphereT(
+        fromX,
+        fromY + oy,
+        dx,
+        dy,
+        lenSq,
+        invLenSq,
+        pos,
+        combinedR,
+      );
+      if (t != null) {
+        final hx = fromX + dx * t;
+        final hy = (fromY + oy) + dy * t;
+        final nx = hx - pos.x;
+        final ny = hy - pos.y;
+        final nLen = sqrt(nx * nx + ny * ny);
+        final unx = nLen > 1e-9 ? nx / nLen : 0.0;
+        final uny = nLen > 1e-9 ? ny / nLen : 0.0;
+        candidates.add(
+          RaycastHit(
+            x: pos.x + unx * rTarget,
+            y: pos.y + uny * rTarget,
+            distance: totalLen * t,
+            entity: entity,
+            normalX: unx,
+            normalY: uny,
+          ),
+        );
+      }
+    }
+    final slab = raycastAabb(
+      fromX: fromX,
+      fromY: fromY,
+      toX: toX,
+      toY: toY,
+      minX: pos.x - combinedR,
+      minY: pos.y - (halfHeight + rTarget),
+      maxX: pos.x + combinedR,
+      maxY: pos.y + (halfHeight + rTarget),
+    );
+    if (slab != null) {
+      candidates.add(
+        RaycastHit(
+          x: slab.x,
+          y: slab.y,
+          distance: slab.distance,
+          entity: entity,
+          normalX: slab.normalX,
+          normalY: slab.normalY,
+        ),
+      );
+    }
+
+    for (final c in candidates) {
+      if (best == null || c.distance < best.distance) {
+        best = c;
+      }
+    }
+  }
+  return best;
+}
+
+/// Hit result produced by [raycastRigidBodies].
+class RigidBodyRaycastHit {
+  const RigidBodyRaycastHit({
+    required this.body,
+    required this.x,
+    required this.y,
+    required this.distance,
+    required this.normalX,
+    required this.normalY,
+  });
+
+  final RigidBody2D body;
+  final double x;
+  final double y;
+  final double distance;
+  final double normalX;
+  final double normalY;
+}
+
+/// Raycasts from ([fromX], [fromY]) to ([toX], [toY]) against all bodies in
+/// [rigidWorld], returning the nearest hit with its unit surface normal.
+RigidBodyRaycastHit? raycastRigidBodies(
+  RigidBodyWorld2D rigidWorld, {
+  required double fromX,
+  required double fromY,
+  required double toX,
+  required double toY,
+  RigidBody2D? exclude,
+}) {
+  final dx = toX - fromX;
+  final dy = toY - fromY;
+  final lenSq = dx * dx + dy * dy;
+  if (lenSq < 1e-9) return null;
+  final invLenSq = 1.0 / lenSq;
+  final totalLen = sqrt(lenSq);
+
+  RigidBodyRaycastHit? best;
+  for (final body in rigidWorld.bodies) {
+    if (identical(body, exclude)) continue;
+    final shape = body.shape;
+    if (shape != null && shape.shape == ColliderShape.aabb) {
+      final hit = raycastAabb(
+        fromX: fromX,
+        fromY: fromY,
+        toX: toX,
+        toY: toY,
+        minX: body.x - shape.halfWidth,
+        minY: body.y - shape.halfHeight,
+        maxX: body.x + shape.halfWidth,
+        maxY: body.y + shape.halfHeight,
+      );
+      if (hit != null && (best == null || hit.distance < best.distance)) {
+        best = RigidBodyRaycastHit(
+          body: body,
+          x: hit.x,
+          y: hit.y,
+          distance: hit.distance,
+          normalX: hit.normalX,
+          normalY: hit.normalY,
+        );
+      }
+      continue;
+    }
+
+    final r = body.effectiveRadius;
+    final t = _raySphereT(
+      fromX,
+      fromY,
+      dx,
+      dy,
+      lenSq,
+      invLenSq,
+      Position(body.x, body.y),
+      r,
+    );
+    if (t == null) continue;
+    final dist = totalLen * t;
+    if (best != null && dist >= best.distance) continue;
+    final hx = fromX + dx * t;
+    final hy = fromY + dy * t;
+    final nx = hx - body.x;
+    final ny = hy - body.y;
+    final nLen = sqrt(nx * nx + ny * ny);
+    best = RigidBodyRaycastHit(
+      body: body,
+      x: hx,
+      y: hy,
+      distance: dist,
+      normalX: nLen > 1e-9 ? nx / nLen : 0.0,
+      normalY: nLen > 1e-9 ? ny / nLen : 0.0,
+    );
+  }
+  return best;
 }
 
 /// The segment-parameter `t` (0..1 along `from` -> `from + (dx,dy)`)

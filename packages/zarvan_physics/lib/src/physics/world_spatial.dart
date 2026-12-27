@@ -25,6 +25,46 @@ extension WorldSpatial on World {
     maxColliderRadius: maxColliderRadius,
   );
 
+  /// Sweeps an AABB of half-extents ([halfWidth], [halfHeight]) along a segment.
+  RaycastHit? boxCastEntities(
+    double fromX,
+    double fromY,
+    double toX,
+    double toY, {
+    required double halfWidth,
+    required double halfHeight,
+    EntityId? exclude,
+  }) => boxCast(
+    this,
+    fromX: fromX,
+    fromY: fromY,
+    toX: toX,
+    toY: toY,
+    halfWidth: halfWidth,
+    halfHeight: halfHeight,
+    exclude: exclude,
+  );
+
+  /// Sweeps a vertical capsule of [radius] and [halfHeight] along a segment.
+  RaycastHit? capsuleCastEntities(
+    double fromX,
+    double fromY,
+    double toX,
+    double toY, {
+    required double radius,
+    required double halfHeight,
+    EntityId? exclude,
+  }) => capsuleCast(
+    this,
+    fromX: fromX,
+    fromY: fromY,
+    toX: toX,
+    toY: toY,
+    radius: radius,
+    halfHeight: halfHeight,
+    exclude: exclude,
+  );
+
   /// Entities with a [Position] within [radius] of ([x], [y]), nearest first.
   ///
   /// When [spatialHash] is provided (populated with entity positions), scans

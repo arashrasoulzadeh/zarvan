@@ -27,6 +27,10 @@ class GamepadBindingsStorage {
         for (final entry in controller.axisNames.entries)
           entry.key.toString(): entry.value,
       },
+      'axisDeadzones': {
+        for (final entry in controller.axisDeadzones.entries)
+          entry.key.toString(): entry.value,
+      },
     };
     await prefs.setString(key, jsonEncode(json));
   }
@@ -80,6 +84,17 @@ class GamepadBindingsStorage {
         }
       });
       controller.axisNames.addAll(axisNames);
+    }
+
+    if (json['axisDeadzones'] != null) {
+      controller.axisDeadzones.clear();
+      final deadzones = <int, double>{};
+      (json['axisDeadzones'] as Map<String, dynamic>).forEach((key, value) {
+        if (value != null) {
+          deadzones[int.parse(key)] = (value as num).toDouble();
+        }
+      });
+      controller.axisDeadzones.addAll(deadzones);
     }
 
     return true;

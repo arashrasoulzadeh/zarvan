@@ -456,6 +456,59 @@ void main() {
       expect(sweep.distance, closeTo(20, 1e-6));
       expect(sweep.normalX, closeTo(-1, 1e-6));
       expect(sweep.normalY, closeTo(0, 1e-6));
+
+      final boxHit = boxCast(
+        world,
+        fromX: -20,
+        fromY: 0,
+        toX: 40,
+        toY: 0,
+        halfWidth: 5,
+        halfHeight: 5,
+      );
+      expect(boxHit, isNotNull);
+      expect(boxHit!.entity, close);
+      expect(boxHit.normalX, closeTo(-1, 1e-6));
+
+      final capHit = capsuleCast(
+        world,
+        fromX: -20,
+        fromY: 0,
+        toX: 40,
+        toY: 0,
+        radius: 3,
+        halfHeight: 6,
+      );
+      expect(capHit, isNotNull);
+      expect(capHit!.entity, close);
+
+      final rbWorld = RigidBodyWorld2D(leftBound: -200, rightBound: 200);
+      final circleBody = RigidBody2D(x: 50, y: 0, radius: 10);
+      final boxBody = RigidBody2D(x: 100, y: 0, shape: Collider.aabb(10, 10));
+      rbWorld.add(circleBody);
+      rbWorld.add(boxBody);
+      final rbHit = raycastRigidBodies(
+        rbWorld,
+        fromX: 0,
+        fromY: 0,
+        toX: 150,
+        toY: 0,
+      );
+      expect(rbHit, isNotNull);
+      expect(rbHit!.body, same(circleBody));
+      expect(rbHit.normalX, closeTo(-1, 1e-6));
+
+      final rbBoxHit = raycastRigidBodies(
+        rbWorld,
+        fromX: 0,
+        fromY: 0,
+        toX: 150,
+        toY: 0,
+        exclude: circleBody,
+      );
+      expect(rbBoxHit, isNotNull);
+      expect(rbBoxHit!.body, same(boxBody));
+      expect(rbBoxHit.x, closeTo(90, 1e-6));
     });
   });
 }

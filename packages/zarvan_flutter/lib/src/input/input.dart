@@ -4,6 +4,9 @@ import 'package:zarvan_rendering/zarvan_rendering.dart'
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart' show KeyEventResult;
 
+/// Discrete mouse scroll wheel directions bindable to logical input actions.
+enum MouseWheelDirection { up, down, left, right }
+
 /// Logical input state ("left"/"jump" are pressed), not raw Flutter key
 /// codes — zarvan_core systems read this, so it must stay Flutter-free
 /// and stay plain data (agent-editable, e.g. to script input for a replay
@@ -46,6 +49,13 @@ class InputController implements RenderingInputSource {
   final InputState state;
   final Map<LogicalKeyboardKey, String> bindings;
 
+  /// Maps Flutter pointer button bitmasks (e.g. `kPrimaryMouseButton`) to
+  /// logical action names.
+  final Map<int, String> mouseButtonBindings;
+
+  /// Maps discrete mouse wheel directions to logical action names.
+  final Map<MouseWheelDirection, String> wheelBindings;
+
   /// Friendly names the remap menus and debug overlay show instead of raw
   /// action ids. Display only: the id in [bindings] is still what systems
   /// read, so changing a label never affects gameplay or saved bindings.
@@ -54,10 +64,81 @@ class InputController implements RenderingInputSource {
   InputController({
     InputState? state,
     Map<LogicalKeyboardKey, String>? bindings,
+    Map<int, String>? mouseButtonBindings,
+    Map<MouseWheelDirection, String>? wheelBindings,
     ActionAliases? aliases,
   }) : state = state ?? InputState(),
        bindings = bindings ?? defaultBindings(),
+       mouseButtonBindings = mouseButtonBindings ?? {},
+       wheelBindings = wheelBindings ?? {},
        aliases = aliases ?? ActionAliases();
+
+  /// Binds a pointer button bitmask (e.g. `kPrimaryMouseButton`) to [action].
+  void bindMouseButton(int buttonBit, String action) =>
+      mouseButtonBindings[buttonBit] = action;
+
+  /// Removes a pointer button binding and releases its action if held.
+  void unbindMouseButton(int buttonBit) {
+    final action = mouseButtonBindings.remove(buttonBit);
+    if (action != null) state.pressedActions.remove(action);
+  }
+
+  /// Binds a mouse wheel [direction] to [action].
+  void bindWheel(MouseWheelDirection direction, String action) =>
+      wheelBindings[direction] = action;
+
+  /// Removes a mouse wheel binding and releases its action if active.
+  void unbindWheel(MouseWheelDirection direction) {
+    final action = wheelBindings.remove(direction);
+    if (action != null) state.pressedActions.remove(action);
+  }
+
+  /// Processes a pointer-down event's [buttons] bitmask against
+  /// [mouseButtonBindings].
+  void handlePointerDown(int buttons) {
+    for (final entry in mouseButtonBindings.entries) {
+      if ((buttons & entry.key) != 0) {
+        state.pressedActions.add(entry.value);
+      }
+    }
+  }
+
+  /// Processes a pointer-up event's [buttons] bitmask against
+  /// [mouseButtonBindings].
+  void handlePointerUp(int buttons) {
+    for (final entry in mouseButtonBindings.entries) {
+      if ((buttons & entry.key) != 0) {
+        state.pressedActions.remove(entry.value);
+      }
+    }
+  }
+
+  /// Processes a pointer scroll delta, updating `scrollX` / `scrollY` axes
+  /// and firing any bound [wheelBindings] actions.
+  void handlePointerScroll({double dx = 0.0, double dy = 0.0}) {
+    if (dx != 0.0) {
+      state.axisValues['scrollX'] = dx;
+      final dir = dx > 0 ? MouseWheelDirection.right : MouseWheelDirection.left;
+      final action = wheelBindings[dir];
+      if (action != null) state.pressedActions.add(action);
+    }
+    if (dy != 0.0) {
+      state.axisValues['scrollY'] = dy;
+      final dir = dy < 0 ? MouseWheelDirection.up : MouseWheelDirection.down;
+      final action = wheelBindings[dir];
+      if (action != null) state.pressedActions.add(action);
+    }
+  }
+
+  /// Clears transient wheel axis values and wheel-bound pressed actions at the
+  /// end of a frame.
+  void clearWheelPulse() {
+    state.axisValues.remove('scrollX');
+    state.axisValues.remove('scrollY');
+    for (final action in wheelBindings.values) {
+      state.pressedActions.remove(action);
+    }
+  }
 
   /// Arrow keys and space; with [wasd], W/A/S/D too (extra keys for the same
   /// actions, so nothing that read `left` or `jump` changes).

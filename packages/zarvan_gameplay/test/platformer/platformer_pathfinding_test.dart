@@ -260,5 +260,57 @@ void main() {
       final hasDrop = path.any((p) => p.dropThroughOneWay);
       expect(hasDrop, isTrue, reason: 'should drop through one-way platform');
     });
+
+    test('bridges wide gap using movingPlatforms corridor', () {
+      final world = _buildWorld();
+      final platformId = world.spawn();
+      // Two ledges separated by a 10-tile gap (too wide to jump)
+      final grid = List.generate(10, (r) => List.filled(20, 0));
+      for (int c = 0; c < 20; c++) {
+        if (c < 4 || c >= 14) grid[9][c] = 1;
+      }
+      final map = _createMap(world, grid: grid);
+
+      final withoutPlatform = world.findPlatformerPath(
+        map: map,
+        origin: Position(0, 0),
+        fromX: 60,
+        fromY: 340,
+        toX: 620,
+        toY: 340,
+        ladderTileIds: const {},
+        oneWayTileIds: const {},
+        config: PlatformerPathfinderConfig(maxJumpHorizontalTiles: 2),
+      );
+      expect(withoutPlatform, isEmpty);
+
+      final withPlatform = world.findPlatformerPath(
+        map: map,
+        origin: Position(0, 0),
+        fromX: 60,
+        fromY: 340,
+        toX: 620,
+        toY: 340,
+        ladderTileIds: const {},
+        oneWayTileIds: const {},
+        movingPlatforms: [
+          MovingPlatformInfo(
+            entityId: platformId,
+            minX: 160, // col 4
+            maxX: 559, // col 13
+            minY: 320, // row 8 (standing above floor level)
+            maxY: 359,
+            speed: 120,
+          ),
+        ],
+        config: PlatformerPathfinderConfig(maxJumpHorizontalTiles: 2),
+      );
+      expect(withPlatform, isNotEmpty);
+      expect(
+        withPlatform.any((p) => p.movingPlatformId == platformId),
+        isTrue,
+        reason: 'path should ride the moving platform across the gap',
+      );
+    });
   });
 }

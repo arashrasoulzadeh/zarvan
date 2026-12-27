@@ -9,6 +9,7 @@ import 'package:flutter/widgets.dart'
 
 import 'package:zarvan_core/zarvan_core.dart';
 
+import 'audio_bus_graph.dart';
 import 'game_audio.dart'
     show
         AudioLifecycleOutput,
@@ -16,6 +17,7 @@ import 'game_audio.dart'
         AudioPreloadOutput,
         AudioWarmupOutput,
         AudioStateOutput;
+import 'reverb_zone.dart';
 
 /// Independent sound-effect groups with their own mix level.
 enum AudioBus {
@@ -109,6 +111,9 @@ class SpatialAudioConfig {
   final bool enableDoppler;
   final double dopplerFactor; // 1.0 = realistic, 0.5 = half, etc.
   final double speedOfSound; // world units per second
+  /// Optional attenuation callback used when [attenuation] is
+  /// [AttenuationModel.custom]. Returns a multiplier in `[0.0, 1.0]`.
+  final double Function(double distance, double maxDistance)? customAttenuation;
 
   const SpatialAudioConfig({
     this.maxDistance = 800.0,
@@ -121,6 +126,7 @@ class SpatialAudioConfig {
     this.enableDoppler = false,
     this.dopplerFactor = 1.0,
     this.speedOfSound = 34300.0, // world units per second (343 m/s * 100)
+    this.customAttenuation,
   });
 }
 
@@ -198,7 +204,8 @@ SpatialAudioParams calculateSpatialAudioParams({
               .clamp(0.0, 1.0);
       break;
     case AttenuationModel.custom:
-      falloff = 1.0; // Handled externally
+      final fn = config.customAttenuation;
+      falloff = fn != null ? fn(distance, config.maxDistance).clamp(0.0, 1.0) : 1.0;
       break;
   }
 
@@ -434,6 +441,17 @@ class AudioManager
     AudioBus.voice: 1,
   };
 
+  /// Configurable hierarchical mixer graph with attachable DSP effects.
+  final AudioBusGraph busGraph = AudioBusGraph();
+
+  /// Optional scene reverb zone manager queried during
+  /// [playAdvancedPositionalSound].
+  ReverbZoneManager? reverbZones;
+
+  /// Optional DSP backend hook receiving per-sound filter, reverb send, and
+  /// reverb zone parameters when sounds are triggered.
+  AudioDspBackend? dspBackend;
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     final focused = state == AppLifecycleState.resumed;
@@ -493,11 +511,22 @@ class AudioManager
   Future<void> setBusVolume(AudioBus bus, double volume) async {
     final level = volume.clamp(0.0, 1.0);
     busVolumes[bus] = level;
+    busGraph.setVolume(bus.name, level);
     await Future.wait([
       for (final entry in _activeSoundsByPlayer.entries)
         if (entry.value.bus == bus)
-          entry.key.setVolume((entry.value.volume * level).clamp(0.0, 1.0)),
+          entry.key.setVolume(
+            (entry.value.volume * _resolvedBusGain(bus)).clamp(0.0, 1.0),
+          ),
     ]);
+  }
+
+  double _resolvedBusGain(AudioBus bus) {
+    final legacy = busVolumes[bus] ?? 1.0;
+    final graphGain = busGraph.effectiveGain(bus.name);
+    // Keep legacy busVolumes authoritative when master/ancestors are unity;
+    // otherwise respect ancestor mute/solo/gain from busGraph.
+    return (busGraph[bus.name]?.volume == legacy) ? graphGain : legacy;
   }
 
   @override
@@ -677,13 +706,24 @@ class AudioManager
       tileMap: tileMap,
       tileMapOrigin: tileMapOrigin,
     );
+    final zoneParams = reverbZones?.getParametersAt(sourceX, sourceY);
+    final effectiveReverbSend = zoneParams != null && zoneParams.wetLevel > 0
+        ? math.max(params.reverbSend, zoneParams.wetLevel)
+        : params.reverbSend;
+    dspBackend?.applySoundDsp(
+      assetPath: assetPath,
+      busName: bus.name,
+      lowPassFrequency: params.lowPassFrequency,
+      reverbSend: effectiveReverbSend,
+      reverbZone: zoneParams,
+    );
     await _play(
       assetPath,
       volume: params.volume,
       balance: params.balance,
       pitch: params.dopplerShift,
       lowPassFrequency: params.lowPassFrequency,
-      reverbSend: params.reverbSend,
+      reverbSend: effectiveReverbSend,
       bus: bus,
       priority: priority,
     );

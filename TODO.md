@@ -130,8 +130,8 @@ Standalone priority tiers separated from the existing backlog sections below.
   [`grid_navigation.dart`](packages/zarvan_core/lib/src/turn/grid_navigation.dart),
   and [`flow_field.dart`](packages/zarvan_core/lib/src/turn/flow_field.dart)),
   velocity-obstacle multi-agent avoidance (RVO/ORCA), off-mesh navigation links,
-  dynamic navigation obstacles, and a built-in vision cone / FOV perception
-  component.
+  and dynamic navigation obstacles (`VisionCone` / `isInVisionCone` is shipped
+  in [`line_of_sight.dart`](packages/zarvan_physics/lib/src/physics/line_of_sight.dart)).
 - [ ] Wire `CollisionBroadphaseJob` / `PackedBroadphaseJob` / `PathfindingJob`
   ([`collision_job.dart`](packages/zarvan_physics/lib/src/physics/collision_job.dart))
   as opt-in execution paths in `CollisionSystem` where beneficial.

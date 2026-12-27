@@ -416,6 +416,23 @@ void main() {
         queryAabb(world, minX: -50, minY: -50, maxX: -20, maxY: -20),
         isEmpty,
       );
+
+      final cone = VisionCone(range: 100, fovRadians: 1.5707963267948966, facingRadians: 0);
+      expect(
+        isInVisionCone(world, cone: cone, originX: 0, originY: 0, targetX: 60, targetY: 10),
+        isTrue,
+      );
+      expect(
+        isInVisionCone(world, cone: cone, originX: 0, originY: 0, targetX: -40, targetY: 0),
+        isFalse,
+      );
+      expect(
+        isInVisionCone(world, cone: cone, originX: 0, originY: 0, targetX: 150, targetY: 0),
+        isFalse,
+      );
+      final roundTrip = VisionCone.fromJson(cone.toJson());
+      expect(roundTrip.range, cone.range);
+      expect(roundTrip.fovRadians, closeTo(cone.fovRadians, 1e-9));
     });
   });
 }

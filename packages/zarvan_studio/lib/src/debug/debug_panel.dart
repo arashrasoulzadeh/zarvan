@@ -67,6 +67,10 @@ class _DebugPanelState extends State<DebugPanel> {
       _adapter = adapter;
       final initialized = Completer<void>();
       _events = adapter.session.events.listen((event) {
+        if (event['event'] == 'terminated' && identical(_adapter, adapter)) {
+          unawaited(_stop());
+          return;
+        }
         if (event['event'] == 'initialized' && !initialized.isCompleted) {
           initialized.complete();
         }

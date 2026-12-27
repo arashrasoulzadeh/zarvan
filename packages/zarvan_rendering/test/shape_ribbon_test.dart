@@ -23,4 +23,25 @@ void main() {
     expect(picture, isNotNull);
     picture.dispose();
   });
+
+  test('ShapeKind.polygon round-trips and paints filled, stroked, and dashed', () {
+    final shape = Shape(
+      kind: ShapeKind.polygon,
+      points: [0, -20, 18, 12, -18, 12],
+      colorArgb: 0xFFFFCA28,
+    );
+    final decoded = Shape.fromJson(shape.toJson());
+    expect(decoded.kind, ShapeKind.polygon);
+    expect(decoded.points, [0.0, -20.0, 18.0, 12.0, -18.0, 12.0]);
+
+    final recorder = PictureRecorder();
+    final canvas = Canvas(recorder);
+    paintShape(canvas, decoded, const Offset(40, 40), 1.0);
+    decoded.strokeWidth = 3;
+    paintShape(canvas, decoded, const Offset(80, 40), 1.0);
+    decoded.dashLength = 4;
+    decoded.gapLength = 2;
+    paintShape(canvas, decoded, const Offset(120, 40), 1.0);
+    recorder.endRecording().dispose();
+  });
 }

@@ -127,6 +127,21 @@ void paintShape(
         return;
       case ShapeKind.ribbon:
         return;
+      case ShapeKind.polygon:
+        final pts = shape.points;
+        if (pts == null || pts.length < 6) {
+          if (rotated) canvas.restore();
+          return;
+        }
+        final poly = Path()
+          ..moveTo(center.dx + pts[0] * scale, center.dy + pts[1] * scale);
+        for (var i = 2; i + 1 < pts.length; i += 2) {
+          poly.lineTo(center.dx + pts[i] * scale, center.dy + pts[i + 1] * scale);
+        }
+        poly.close();
+        canvas.drawPath(poly, p);
+        if (rotated) canvas.restore();
+        return;
     }
   }
 
@@ -154,6 +169,18 @@ void paintShape(
         ..close();
     case ShapeKind.ribbon:
       return;
+    case ShapeKind.polygon:
+      final pts = shape.points;
+      if (pts == null || pts.length < 6) {
+        if (rotated) canvas.restore();
+        return;
+      }
+      path = Path()
+        ..moveTo(center.dx + pts[0] * scale, center.dy + pts[1] * scale);
+      for (var i = 2; i + 1 < pts.length; i += 2) {
+        path.lineTo(center.dx + pts[i] * scale, center.dy + pts[i + 1] * scale);
+      }
+      path.close();
   }
 
   final dash = shape.dashLength * scale;

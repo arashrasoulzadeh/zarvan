@@ -5873,6 +5873,7 @@ bool _tryBatchShape(
         batch.addDashedSegment(x3, y3, x0, y0, lineW, dash, gap, color);
         return true;
       case ShapeKind.ribbon:
+      case ShapeKind.polygon:
         return false;
     }
   }
@@ -5946,6 +5947,8 @@ bool _tryBatchShape(
         batch.addRing(center.dx, center.dy, rOuter, rInner, color);
       }
       return true;
+    case ShapeKind.polygon:
+      return false;
     case ShapeKind.ribbon:
       final pts = shape.points;
       if (pts == null || pts.length < 4) return true;

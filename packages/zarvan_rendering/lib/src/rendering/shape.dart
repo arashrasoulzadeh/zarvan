@@ -17,6 +17,11 @@ enum ShapeKind {
   /// [Shape.strokeWidth] and round caps/joins through [Shape.points]
   /// (`[dx0, dy0, dx1, dy1, ...]` relative to the entity's `Position`).
   ribbon,
+
+  /// A closed arbitrary polygon through [Shape.points]
+  /// (`[dx0, dy0, dx1, dy1, ...]` relative to the entity's `Position`),
+  /// filled when [Shape.strokeWidth] is `0` or stroked when `> 0`.
+  polygon,
 }
 
 /// A flat, code-drawn geometric primitive (circle, rounded rectangle, ring)

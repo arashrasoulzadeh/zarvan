@@ -679,7 +679,24 @@ class _FeatureShowcaseAppState extends State<FeatureShowcaseApp> {
       ribbon,
       Shape(kind: ShapeKind.ribbon, strokeWidth: _shapeStroke, colorArgb: 0xFFFF8A65, points: const [0, 0, 120, -35, 260, 20, 420, -25, 560, 0]),
     );
-    _header('SPRITES, SHAPES & Y-SORT', 'ySort=$_ySort · stroke=${_shapeStroke.toInt()}px');
+    final hex = _world.spawn();
+    _world.setComponent(hex, Position(670, 240));
+    _world.setComponent(
+      hex,
+      Shape(
+        kind: ShapeKind.polygon,
+        colorArgb: 0xFF66BB6A,
+        points: const [
+          0, -38,
+          34, -19,
+          34, 19,
+          0, 38,
+          -34, 19,
+          -34, -19,
+        ],
+      ),
+    );
+    _header('SPRITES, SHAPES & Y-SORT', 'ySort=$_ySort · stroke=${_shapeStroke.toInt()}px · polygon hex');
   }
 
   void _buildCameraScene() {

@@ -52,43 +52,40 @@ The generated Flutter app extends `Game`, supplies a starting `Scene`, then call
 - **Agent-accessible tools:** the operation registry exposes consistent schemas and errors across MCP, HTTP, JSON-RPC, and CLI transports.
 - **Modular engine:** use the pure-Dart core alone, add Flutter rendering, or choose focused packages for a genre or service.
 
-## ZARVAN Runtime Benchmarks (19 Dec 2026)
+## ZARVAN Runtime Benchmarks (27 Dec 2026)
 
-A fresh full run measured **138 cases across six suites** on an Apple M1 Pro (macOS 27.2.1, Dart 3.14.2, Flutter 3.50.2). The pure-Dart ECS, physics, memory, and concurrency suites use native AOT; rendering and gameplay use Flutter's headless test harness in JIT mode. The rendering suite measures Dart CPU paint work, not GPU raster time.
+Latest **130-case fullscreen benchmark** measured on a physical **Samsung SM S731B** (Exynos 2400e, Android 17 / API 37, Flutter Profile AOT, Impeller Vulkan, `384×832` logical viewport) — raw data: [Android SM S731B 2026-12-27 JSON](docs/data/android_sm_s731b_2026-12-27.json). All charts and tables report the **latest run only** (no historical P0/before-after series); the [full benchmark report](https://meetarash.ir/zarvan/benchmarks/) includes methodology and cross-engine comparisons.
 
-| Suite | Cases in fresh run | Representative workload | Median | P95 |
-|---|---:|---|---:|---:|
-| ECS · AOT | 56 | Dense `Position` query · 1M entities | 3.927 ms/pass | 4.062 ms |
-| Physics · AOT | 29 | Dense movement + collision · 10k entities | 2.857 ms/tick | 3.915 ms |
-| Memory · AOT | 7 | Entity allocation footprint · 100k entities | See raw dataset | Single-sample probe |
-| Concurrency · AOT | 25 | Pathfinding batch · 32 jobs, sequential | 2.474 ms/batch | 2.612 ms |
-| Rendering · Flutter test JIT CPU | 10 | Batched sprites · 10k | 1.552 ms/paint | 1.917 ms |
-| Gameplay · Flutter test JIT | 11 | Top-down action · 5k entities | 1.354 ms/tick | 1.682 ms |
+| Category | Workload | Median | P95 |
+|---|---|---:|---:|
+| ECS · AOT | `MovementSystem` · 1,000,000 entities | 4.848 ms/tick | 5.320 ms |
+| ECS · AOT | Contiguous iteration · 500,000 entities | 1.072 ms/pass | 1.131 ms |
+| ECS · AOT | `FixedStepper` integrate · 100,000 entities | 0.399 ms/tick | 0.911 ms |
+| ECS · AOT | Structural add/remove churn · 20,000 entities | 0.840 ms/pass | 3.697 ms |
+| ECS · AOT | Typed `EventBus` dispatch · 100,000 events | 5.559 ms/100k | 6.267 ms |
+| Physics · AOT | `RigidBodyWorld2D` · 2,000 bodies | 1.047 ms/tick | 1.095 ms |
+| Physics · AOT | `RigidBodyWorld2D` stack · 500 bodies (4 iters) | 0.404 ms/tick | 0.430 ms |
+| Physics · AOT | Dense collision · 5,000 entities | 1.542 ms/tick | 8.055 ms |
+| Physics · AOT | Mixed-radius collision · 2,000 entities | 1.556 ms/tick | 1.560 ms |
+| Physics · AOT | CCD swept raycasts · 2,000 bullets vs 10k | 1.841 ms | 1.890 ms |
+| Physics · AOT | Verlet chains · 50×48 (2,400 nodes) | 2.121 ms/tick | 2.242 ms |
+| Pathfinding · AOT | A* spiral maze · 128×128 | 0.072 ms/path | 0.077 ms |
+| Concurrency · AOT | `JobSystem` pathfinding batch · 64 (4 workers) | 2.074 ms/batch | 2.606 ms |
 
-Across **106 shared ECS, physics, and concurrency CPU cases**, the sum of each case's median fell from **609.804 ms** in the P0 baseline to **178.543 ms** in this fresh run: **70.7% lower (3.42×)**. This sum is a benchmark aggregate, not the time for one game frame. The P0-to-fresh chart and detailed workload graphs are below; the [full benchmark report](https://meetarash.ir/zarvan/benchmarks/) includes methodology and limitations.
+### Latest GPU & UI Highlights (81 Render Scenes · P95 + dRSS Gated)
 
-| Suite | Shared cases | P0 sum of medians | Fresh sum of medians | Reduction |
-|---|---:|---:|---:|---:|
-| ECS | 54 | 396.647 ms | 106.466 ms | 73.2% |
-| Physics | 27 | 117.931 ms | 32.092 ms | 72.8% |
-| Concurrency | 25 | 95.225 ms | 39.986 ms | 58.0% |
-| **Total** | **106** | **609.804 ms** | **178.543 ms** | **70.7%** |
+**36** `144 FPS Lock` · **3** `120 FPS Lock` · **24** `60 FPS Lock` · **17** `Over 60 Jank` · **1** `Critical Drop` (`unity2d.shapes_100k_mixed`).
 
-![ZARVAN P0 baseline compared with the fresh runtime capture](docs/img/runtime-suite-comparison.svg)
+- **144 FPS Lock:** `sprites.batched (n=10k)` **1.50 / 0.72 ms** (UI/GPU) · `sprite_animation.10k` **3.31 / 1.30 ms** · `ribbon_bullet_trails.2500_x16` **5.09 / 3.37 ms** · `hudbar_hell.10k_anim` **3.92 / 1.79 ms** · `nineslice_storm.1k_panels` **2.43 / 1.64 ms** · `frustum_cull.50k_98pct` **5.17 / 1.22 ms** · `fixed_step_interp.20k` **3.67 / 1.45 ms**.
+- **120 FPS Lock:** `lighting_night_city.128_lights` **2.96 / 1.55 ms** · `rts_army.20k_units_selection` **5.64 / 4.07 ms**.
+- **60 FPS Lock:** `bunnymark.ramp_10k_to_30k` **4.85 / 1.40 ms** · `vampire_survivors.25k_swarm` **6.23 / 2.08 ms** · `shape_dashed_5k` **4.64 / 4.57 ms** · `frame_pacing_soak.180f` (15k + 16L + Bloom, **0/180 jank**) **4.35 / 5.28 ms**.
+- **Extreme Ceilings:** `grand_finale.all_systems_60k` (61,886 entities) UI **23.12 ms** / GPU **5.58 ms** (**0/24 jank on GPU**) · `sprites_250k_static` UI **26.25 ms** / GPU **10.95 ms** (**0/24 jank on GPU**) · `sprites_250k_moving` UI **27.81 ms** / GPU **10.26 ms** (**0/24 jank on GPU**) · `shapes_100k_mixed` UI **39.38 ms** / GPU **22.73 ms**.
 
-![Fresh gameplay and rendering benchmark medians and p95](docs/img/runtime-workload-snapshot.svg)
+![ZARVAN Latest Android GPU Grades (81 Render Scenes)](docs/img/runtime-suite-comparison.svg)
 
-![ECS query and collision scaling across workload sizes](docs/img/runtime-scaling.svg)
+![Latest GPU Raster Time — Median and P95](docs/img/runtime-workload-snapshot.svg)
 
-Raw data: [138-case JSON](docs/data/zarvan_runtime_2026-12-19.json), [CSV](docs/data/zarvan_runtime_2026-12-19.csv), and [P0 baseline JSON](docs/data/p0_baseline_aot.json). The fresh JSON records per-suite timestamps, SDKs, compilation modes, sample counts, and p95/p99 values.
-
-### On-device Android profile (27 Dec 2026 · Samsung SM S731B · Impeller Vulkan)
-
-Latest Flutter Profile AOT capture on a physical **Samsung SM S731B** (Exynos 2400e, Android 17 / API 37, Impeller Vulkan, `384×832` logical viewport) covering **100 strictly graded fullscreen cases** — raw data: [Android SM S731B 2026-12-27 JSON](docs/data/android_sm_s731b_2026-12-27.json).
-
-- **CPU & Physics:** `ecs.fixed_step (n=100k)` **0.426 ms** · `ultra.ecs_cpu.1M_step` **6.260 ms** · `collision.dense (n=5k)` **1.198 ms** · `collision.mixed_radius (n=2k)` **1.177 ms** · `pathfinding.find_path (128×128)` **0.366 ms** · `rigid_body_2d (500)` **1.769 ms** · `verlet_rope (100)` **3.661 ms** · `snapshot_restore_100pct (10k)` **34.776 ms** · `world_delta_heavy (25k, 50% dirty)` **55.849 ms**.
-- **Rendering (0/N jank at 60 FPS, P95-gated):** `sprites.batched (n=1k)` GPU **0.70 ms** (P95 **1.18 ms**) · `sprites.batched (n=10k)` GPU **0.91 ms** (P95 **1.11 ms**) · `sprites.nonuniform (n=2k)` GPU **1.67 ms** · `parallax.5_layers` GPU **2.16 ms** · `nineslice.200_panels` GPU **2.04 ms** · `nineslice_storm.1k_panels` UI **2.83 ms** / GPU **1.66 ms** (**144 FPS lock**) · `hudbar_hell.10k_anim` UI **7.83 ms** / GPU **3.50 ms** · `shape_dashed_5k` UI **7.10 ms** / GPU **6.54 ms** · `ribbon_trails.1k_x16` UI **6.58 ms** / GPU **5.62 ms** · `postfx.bloom` / `crt` GPU **0.91 / 0.93 ms** · `tilemap_animated_256` UI **1.37 ms** / GPU **0.96 ms** (**144 FPS lock**).
-- **Lighting & Combined Titan:** `lighting_64_single_pass` UI **3.48 ms** / GPU **1.93 ms** (**144 FPS lock**) · `lighting_64_gpu_shadows` UI **5.64 ms** / GPU **13.84 ms** · `titan.mixed_sprites_25k_fx` UI **12.17 ms** / GPU **1.92 ms** · `titan.apocalypse_v2.90k` (44,158 entities) UI **25.84 ms** / GPU **8.71 ms** (**0/12 jank on GPU**).
+![Latest On-Device CPU and Physics Scaling](docs/img/runtime-scaling.svg)
 
 ### Observation and allocation diagnostics
 

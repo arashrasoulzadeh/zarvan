@@ -2829,17 +2829,33 @@ class _EnginePainter extends CustomPainter {
         list.clear();
       }
     }
+    String? lastCheckAtlasId;
+    var lastCheckAtlasOk = false;
+    int? lastZ;
+    List<int>? lastZIndices;
+    List<Position>? lastZPositions;
     for (var i = 0; i < sprites.length; i++) {
       final entity = sprites.entityAt(i);
       final sprite = sprites.denseAt(i);
       // Skip normal-mapped sprites (handled separately)
       if (sprite.normalAtlasId != null) continue;
       final pos = positions.get(entity);
-      if (pos == null || !atlasRegistry.has(sprite.atlasId)) continue;
+      if (pos == null) continue;
+      final atlasId = sprite.atlasId;
+      if (!identical(atlasId, lastCheckAtlasId)) {
+        lastCheckAtlasId = atlasId;
+        lastCheckAtlasOk = atlasRegistry.has(atlasId);
+      }
+      if (!lastCheckAtlasOk) continue;
       if (collectDiagnostics) stats!.spriteCandidates++;
       final z = sprite.zIndex;
-      (indicesByZ[z] ??= []).add(i);
-      (positionsByZ[z] ??= []).add(pos);
+      if (z != lastZ) {
+        lastZ = z;
+        lastZIndices = indicesByZ[z] ??= [];
+        lastZPositions = positionsByZ[z] ??= [];
+      }
+      lastZIndices!.add(i);
+      lastZPositions!.add(pos);
     }
 
     final cameraX = camera.x;
@@ -5414,9 +5430,11 @@ class _ShapeBatch {
   }
 
   void addCircle(double cx, double cy, double r, int color) {
-    _ensure(_circleSegments * 3);
-    for (var i = 0; i < _circleSegments; i++) {
-      final j = (i + 1) == _circleSegments ? 0 : i + 1;
+    // Sub-7px circles are visually identical at 6 segments and use half the triangles.
+    final step = r <= 3.5 ? 2 : 1;
+    _ensure((_circleSegments ~/ step) * 3);
+    for (var i = 0; i < _circleSegments; i += step) {
+      final j = (i + step) >= _circleSegments ? 0 : i + step;
       _tri(
         cx,
         cy,
@@ -5490,10 +5508,48 @@ class _ShapeBatch {
     }
   }
 
+  void addRibbon(
+    List<double> pts,
+    double cx,
+    double cy,
+    double scale,
+    double stroke,
+    double rot,
+    int color,
+  ) {
+    final vertCount = pts.length ~/ 2;
+    if (vertCount < 2) return;
+    final c = rot == 0 ? 1.0 : cos(rot);
+    final s = rot == 0 ? 0.0 : sin(rot);
+    final halfW = stroke * 0.5;
+    double px(int i) => cx + (pts[i * 2] * c - pts[i * 2 + 1] * s) * scale;
+    double py(int i) => cy + (pts[i * 2] * s + pts[i * 2 + 1] * c) * scale;
+    var x0 = px(0);
+    var y0 = py(0);
+    for (var i = 1; i < vertCount; i++) {
+      final x1 = px(i);
+      final y1 = py(i);
+      final dx = x1 - x0;
+      final dy = y1 - y0;
+      final len = sqrt(dx * dx + dy * dy);
+      if (len > 0.001) {
+        final inv = halfW / len;
+        final nx = -dy * inv;
+        final ny = dx * inv;
+        _ensure(6);
+        _tri(x0 + nx, y0 + ny, x1 + nx, y1 + ny, x1 - nx, y1 - ny, color);
+        _tri(x0 + nx, y0 + ny, x1 - nx, y1 - ny, x0 - nx, y0 - ny, color);
+      }
+      x0 = x1;
+      y0 = y1;
+    }
+  }
+
   void addRing(double cx, double cy, double rOuter, double rInner, int color) {
-    _ensure(_circleSegments * 6);
-    for (var i = 0; i < _circleSegments; i++) {
-      final j = (i + 1) == _circleSegments ? 0 : i + 1;
+    final step = rOuter <= 3.5 ? 2 : 1;
+    _ensure((_circleSegments ~/ step) * 6);
+    for (var i = 0; i < _circleSegments; i += step) {
+      final j = (i + step) >= _circleSegments ? 0 : i + step;
       final ox0 = cx + _cos[i] * rOuter, oy0 = cy + _sin[i] * rOuter;
       final ox1 = cx + _cos[j] * rOuter, oy1 = cy + _sin[j] * rOuter;
       final ix0 = cx + _cos[i] * rInner, iy0 = cy + _sin[i] * rInner;
@@ -5509,13 +5565,20 @@ class _ShapeBatch {
       ..shader = null
       ..style = PaintingStyle.fill
       ..color = const Color(0xFFFFFFFF);
-    final verts = ui.Vertices.raw(
-      ui.VertexMode.triangles,
-      Float32List.sublistView(_pos, 0, _vertCount * 2),
-      colors: Int32List.sublistView(_col, 0, _vertCount),
-    );
-    canvas.drawVertices(verts, BlendMode.srcOver, paint);
-    verts.dispose();
+    // Chunk drawVertices to avoid giant single Vulkan vertex-buffer spikes.
+    const maxVertsPerCall = 48000;
+    for (var from = 0; from < _vertCount; from += maxVertsPerCall) {
+      final n = (_vertCount - from) < maxVertsPerCall
+          ? (_vertCount - from)
+          : maxVertsPerCall;
+      final verts = ui.Vertices.raw(
+        ui.VertexMode.triangles,
+        Float32List.sublistView(_pos, from * 2, (from + n) * 2),
+        colors: Int32List.sublistView(_col, from, from + n),
+      );
+      canvas.drawVertices(verts, BlendMode.srcOver, paint);
+      verts.dispose();
+    }
     _vertCount = 0;
   }
 }
@@ -5651,7 +5714,19 @@ bool _tryBatchShape(
       }
       return true;
     case ShapeKind.ribbon:
-      return false;
+      final pts = shape.points;
+      if (pts == null || pts.length < 4) return true;
+      final lineW = stroke > 1.0 ? stroke : 1.0;
+      batch.addRibbon(
+        pts,
+        center.dx,
+        center.dy,
+        scale,
+        lineW,
+        shape.rotation,
+        color,
+      );
+      return true;
   }
 }
 

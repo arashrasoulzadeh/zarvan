@@ -187,7 +187,7 @@ class _MobileBenchmarkAppState extends State<_MobileBenchmarkApp> {
     }
     final uiStdMs = stdDev(buildUs);
     final gpuStdMs = stdDev(rasterUs);
-    final (grade, gradeCode) = worstP95 <= (1000.0 / 144.0) && jank144 == 0
+    final (grade, gradeCode) = worstP95 <= (1000.0 / 144.0) && jank144 == 0 && rssDeltaMb < 25.0
         ? ('144FPS_LOCK', 144)
         : (worstP95 <= FrameBudget.fps120Ms && jank120 == 0
               ? ('120FPS_LOCK', 120)
@@ -248,7 +248,7 @@ class _MobileBenchmarkAppState extends State<_MobileBenchmarkApp> {
     await Future<void>.delayed(const Duration(milliseconds: 50));
 
     // ECS spawn + destroy (core vs minimal)
-    for (final n in const [1000, 10000]) {
+    for (final n in const [10000]) {
       results.add(
         runBenchmarkCase(
           id: 'mobile.ecs.spawn_destroy.core.n$n',
@@ -355,36 +355,19 @@ class _MobileBenchmarkAppState extends State<_MobileBenchmarkApp> {
       );
     }
 
-    // WorldSnapshot capture & restore (n=5000)
+    // WorldSnapshot restore (n=5000, 10% dirty)
     {
       const n = 5000;
-      late World w;
-      late WorldSnapshot snap;
-      results.add(
-        runBenchmarkCase(
-          id: 'mobile.ecs.snapshot.capture.n$n',
-          suite: 'ecs',
-          name: 'WorldSnapshot.capture (n=$n)',
-          entityCount: n,
-          seed: seed,
-          warmupIterations: 1,
-          measuredIterations: 5,
-          opsPerSample: n,
-          unit: 'ms/snapshot',
-          setup: () {
-            w = World(width: 4000, height: 4000, seed: seed);
-            registerCoreComponents(w);
-            final pos = w.componentsOf<Position>();
-            final vel = w.componentsOf<Velocity>();
-            for (var i = 0; i < n; i++) {
-              final e = w.spawn();
-              pos.set(e, Position(i.toDouble(), i.toDouble()));
-              vel.set(e, Velocity(1, -1));
-            }
-          },
-          body: () => snap = WorldSnapshot.capture(w),
-        ),
-      );
+      final w = World(width: 4000, height: 4000, seed: seed);
+      registerCoreComponents(w);
+      final posStore = w.componentsOf<Position>();
+      final velStore = w.componentsOf<Velocity>();
+      for (var i = 0; i < n; i++) {
+        final e = w.spawn();
+        posStore.set(e, Position(i.toDouble(), i.toDouble()));
+        velStore.set(e, Velocity(1, -1));
+      }
+      final snap = WorldSnapshot.capture(w);
       results.add(
         runBenchmarkCase(
           id: 'mobile.ecs.snapshot.restore.n$n',
@@ -438,7 +421,7 @@ class _MobileBenchmarkAppState extends State<_MobileBenchmarkApp> {
       return w;
     }
 
-    for (final n in const [1000, 5000]) {
+    for (final n in const [5000]) {
       late World w;
       results.add(
         runBenchmarkCase(
@@ -650,7 +633,7 @@ class _MobileBenchmarkAppState extends State<_MobileBenchmarkApp> {
       );
 
     // 1k and 10k visible batched sprites
-    for (final n in const [1000, 10000]) {
+    for (final n in const [10000]) {
       final w = World(width: 800, height: 1200, seed: seed);
       registerCoreComponents(w);
       registerFlutterComponents(w);
@@ -745,38 +728,6 @@ class _MobileBenchmarkAppState extends State<_MobileBenchmarkApp> {
       );
     }
 
-    // Particles (50 emitters)
-    {
-      final w = World(width: 800, height: 1200, seed: seed);
-      registerCoreComponents(w);
-      registerFlutterComponents(w);
-      w.addSystem(MovementSystem());
-      w.addSystem(ParticleSystem());
-      for (var i = 0; i < 50; i++) {
-        final e = w.spawn();
-        final (px, py) = fullGrid(i, 50, pad: 16); w.setComponent(e, Position(px, py));
-        w.setComponent(
-          e,
-          ParticleEmitter(
-            rate: 20,
-            lifetimeMin: 0.4,
-            lifetimeMax: 0.6,
-            speedMin: 20,
-            speedMax: 60,
-          ),
-        );
-      }
-      results.add(
-        await _runRenderScene(
-          id: 'mobile.render.particles.50_emitters',
-          name: 'Particles (50 emitters)',
-          entityCount: 50,
-          world: w,
-          registry: registry,
-        ),
-      );
-    }
-
     // Dynamic lighting: 8 lights (legacy multi-pass, singlePassLighting, CPU shadows)
     for (final cfg in const [
       (id: 'unshadowed_legacy', label: '8 lights legacy multi-pass', singlePass: false, shadows: false),
@@ -822,32 +773,6 @@ class _MobileBenchmarkAppState extends State<_MobileBenchmarkApp> {
           registry: registry,
           ambientBrightness: 0.3,
           singlePassLighting: cfg.singlePass,
-        ),
-      );
-    }
-
-    // UI overlays (50 HudBars + 50 Text + FPS overlay)
-    {
-      final w = World(width: 800, height: 1200, seed: seed);
-      registerCoreComponents(w);
-      registerFlutterComponents(w);
-      for (var i = 0; i < 50; i++) {
-        final e = w.spawn();
-        final (ux, uy) = fullGrid(i, 50, pad: 24); w.setComponent(e, Position(ux, uy));
-        w.setComponent(
-          e,
-          HudBar(width: 48, height: 6, value: (i % 10) / 10.0, maxValue: 1.0),
-        );
-        w.setComponent(e, zr.Text('Unit #$i', fontSize: 11));
-      }
-      results.add(
-        await _runRenderScene(
-          id: 'mobile.render.ui_overlays.50hud_50text',
-          name: 'UI overlays (50 HudBars + 50 Text + FPS)',
-          entityCount: 50,
-          world: w,
-          registry: registry,
-          showFpsOverlay: true,
         ),
       );
     }
@@ -1306,33 +1231,6 @@ class _MobileBenchmarkAppState extends State<_MobileBenchmarkApp> {
       );
     }
 
-    // 15. PushableSystem (50 pushables x 2,000 colliders)
-    {
-      final w = World(width: 4000, height: 4000, seed: seed);
-      registerCoreComponents(w);
-      final pushSys = PushableSystem();
-      for (var i = 0; i < 2000; i++) {
-        final e = w.spawn();
-        w.setComponent(e, Position((i % 50) * 18.0, (i ~/ 50) * 18.0));
-        w.setComponent(e, Velocity(0, 0));
-        w.setComponent(e, Collider(8, pushable: i < 50));
-      }
-      results.add(
-        runBenchmarkCase(
-          id: 'mobile.physics.pushable.50x2000',
-          suite: 'physics',
-          name: 'PushableSystem (50 pushables x 2000 colliders)',
-          entityCount: 2000,
-          seed: seed,
-          warmupIterations: 3,
-          measuredIterations: 15,
-          unit: 'ms/tick',
-          body: () => pushSys.update(w, 1 / 60),
-          teardown: () => w.dispose(),
-        ),
-      );
-    }
-
     // 16. raycastTileMap (200 rays, 128x128 grid)
     {
       const g = 128;
@@ -1439,48 +1337,6 @@ class _MobileBenchmarkAppState extends State<_MobileBenchmarkApp> {
       );
     }
 
-    // 19. Text only (100 world-space Text labels)
-    {
-      final w = World(width: 800, height: 1200, seed: seed);
-      registerCoreComponents(w);
-      registerFlutterComponents(w);
-      for (var i = 0; i < 100; i++) {
-        final e = w.spawn();
-        final (tx, ty) = fullGrid(i, 100, pad: 24); w.setComponent(e, Position(tx, ty));
-        w.setComponent(e, zr.Text('Label #$i', fontSize: 11));
-      }
-      results.add(
-        await _runRenderScene(
-          id: 'mobile.render.text.only.n100',
-          name: 'Text only (100 world-space labels)',
-          entityCount: 100,
-          world: w,
-          registry: registry,
-        ),
-      );
-    }
-
-    // 20. HudBars only (200 world-space HudBars)
-    {
-      final w = World(width: 800, height: 1200, seed: seed);
-      registerCoreComponents(w);
-      registerFlutterComponents(w);
-      for (var i = 0; i < 200; i++) {
-        final e = w.spawn();
-        final (hx, hy) = fullGrid(i, 200, pad: 18); w.setComponent(e, Position(hx, hy));
-        w.setComponent(e, HudBar(width: 28, height: 5, value: (i % 10) / 10.0, maxValue: 1.0));
-      }
-      results.add(
-        await _runRenderScene(
-          id: 'mobile.render.hudbars.only.n200',
-          name: 'HudBars only (200 world-space bars)',
-          entityCount: 200,
-          world: w,
-          registry: registry,
-        ),
-      );
-    }
-
     // --- 10 EXTREME Stress Benchmarks (heavy objects + FX + physics) ---
 
     // E1. Bullet-hell (live 5k sprites + 2k shapes + Movement + Collision)
@@ -1511,8 +1367,8 @@ class _MobileBenchmarkAppState extends State<_MobileBenchmarkApp> {
           entityCount: 7000,
           world: w,
           registry: registry,
-          warmupFrames: 15,
-          measuredFrames: 60,
+          warmupFrames: 24,
+          measuredFrames: 75,
         ),
       );
     }
@@ -1571,8 +1427,8 @@ class _MobileBenchmarkAppState extends State<_MobileBenchmarkApp> {
           world: w,
           registry: registry,
           ambientBrightness: 0.28,
-          warmupFrames: 15,
-          measuredFrames: 60,
+          warmupFrames: 24,
+          measuredFrames: 75,
         ),
       );
     }
@@ -1622,8 +1478,8 @@ class _MobileBenchmarkAppState extends State<_MobileBenchmarkApp> {
             vignette: 0.45,
             grain: 0.04,
           ),
-          warmupFrames: 15,
-          measuredFrames: 60,
+          warmupFrames: 24,
+          measuredFrames: 75,
         ),
       );
     }
@@ -1656,8 +1512,8 @@ class _MobileBenchmarkAppState extends State<_MobileBenchmarkApp> {
           world: w,
           registry: registry,
           postFx: const ShaderPostFx.bloomOnly(intensity: 0.55),
-          warmupFrames: 20,
-          measuredFrames: 60,
+          warmupFrames: 24,
+          measuredFrames: 75,
         ),
       );
     }
@@ -1683,8 +1539,8 @@ class _MobileBenchmarkAppState extends State<_MobileBenchmarkApp> {
           entityCount: 6000,
           world: w,
           registry: registry,
-          warmupFrames: 15,
-          measuredFrames: 60,
+          warmupFrames: 24,
+          measuredFrames: 75,
         ),
       );
     }
@@ -1718,8 +1574,8 @@ class _MobileBenchmarkAppState extends State<_MobileBenchmarkApp> {
           entityCount: 5000,
           world: w,
           registry: registry,
-          warmupFrames: 15,
-          measuredFrames: 60,
+          warmupFrames: 24,
+          measuredFrames: 75,
         ),
       );
     }
@@ -1841,8 +1697,8 @@ class _MobileBenchmarkAppState extends State<_MobileBenchmarkApp> {
           world: w,
           registry: registry,
           showFpsOverlay: true,
-          warmupFrames: 15,
-          measuredFrames: 60,
+          warmupFrames: 24,
+          measuredFrames: 75,
           onFrame: (f) {
             final v = (f % 100) / 100.0;
             for (var i = 0; i < bars.length; i++) {
@@ -1894,8 +1750,8 @@ class _MobileBenchmarkAppState extends State<_MobileBenchmarkApp> {
           camera: cam,
           ambientBrightness: 0.4,
           postFx: const ShaderPostFx.crt(),
-          warmupFrames: 15,
-          measuredFrames: 60,
+          warmupFrames: 24,
+          measuredFrames: 75,
           onFrame: (f) {
             cam.x = halfW + math.sin(f * 0.05) * 120.0;
             cam.y = halfH + math.cos(f * 0.04) * 120.0;
@@ -1927,8 +1783,8 @@ class _MobileBenchmarkAppState extends State<_MobileBenchmarkApp> {
           entityCount: 75000,
           world: w,
           registry: registry,
-          warmupFrames: 6,
-          measuredFrames: 25,
+          warmupFrames: 10,
+          measuredFrames: 45,
         ),
       );
     }
@@ -1953,8 +1809,8 @@ class _MobileBenchmarkAppState extends State<_MobileBenchmarkApp> {
           entityCount: 150000,
           world: w,
           registry: registry,
-          warmupFrames: 6,
-          measuredFrames: 20,
+          warmupFrames: 10,
+          measuredFrames: 36,
         ),
       );
     }
@@ -1976,8 +1832,8 @@ class _MobileBenchmarkAppState extends State<_MobileBenchmarkApp> {
           entityCount: 150000,
           world: w,
           registry: registry,
-          warmupFrames: 6,
-          measuredFrames: 20,
+          warmupFrames: 10,
+          measuredFrames: 36,
         ),
       );
     }
@@ -2004,8 +1860,8 @@ class _MobileBenchmarkAppState extends State<_MobileBenchmarkApp> {
           entityCount: 45000,
           world: w,
           registry: registry,
-          warmupFrames: 4,
-          measuredFrames: 15,
+          warmupFrames: 10,
+          measuredFrames: 36,
         ),
       );
     }
@@ -2039,8 +1895,8 @@ class _MobileBenchmarkAppState extends State<_MobileBenchmarkApp> {
           entityCount: 45000,
           world: w,
           registry: registry,
-          warmupFrames: 4,
-          measuredFrames: 15,
+          warmupFrames: 10,
+          measuredFrames: 36,
         ),
       );
     }
@@ -2081,8 +1937,8 @@ class _MobileBenchmarkAppState extends State<_MobileBenchmarkApp> {
             vignette: 0.45,
             grain: 0.04,
           ),
-          warmupFrames: 6,
-          measuredFrames: 20,
+          warmupFrames: 10,
+          measuredFrames: 36,
         ),
       );
     }
@@ -2122,8 +1978,8 @@ class _MobileBenchmarkAppState extends State<_MobileBenchmarkApp> {
           world: w,
           registry: registry,
           ambientBrightness: 0.25,
-          warmupFrames: 5,
-          measuredFrames: 15,
+          warmupFrames: 10,
+          measuredFrames: 36,
         ),
       );
     }
@@ -2172,8 +2028,8 @@ class _MobileBenchmarkAppState extends State<_MobileBenchmarkApp> {
             vignette: 0.45,
             grain: 0.04,
           ),
-          warmupFrames: 6,
-          measuredFrames: 20,
+          warmupFrames: 10,
+          measuredFrames: 36,
         ),
       );
     }
@@ -2216,8 +2072,8 @@ class _MobileBenchmarkAppState extends State<_MobileBenchmarkApp> {
           camera: cam,
           ambientBrightness: 0.35,
           postFx: const ShaderPostFx.crt(),
-          warmupFrames: 6,
-          measuredFrames: 20,
+          warmupFrames: 10,
+          measuredFrames: 36,
           onFrame: (f) {
             cam.x = halfW + math.sin(f * 0.06) * 180.0;
             cam.y = halfH + math.cos(f * 0.05) * 180.0;
@@ -2258,8 +2114,8 @@ class _MobileBenchmarkAppState extends State<_MobileBenchmarkApp> {
           world: w,
           registry: registry,
           showFpsOverlay: true,
-          warmupFrames: 6,
-          measuredFrames: 20,
+          warmupFrames: 10,
+          measuredFrames: 36,
           onFrame: (f) {
             final v = (f % 100) / 100.0;
             for (var i = 0; i < bars.length; i++) {
@@ -2409,8 +2265,8 @@ class _MobileBenchmarkAppState extends State<_MobileBenchmarkApp> {
             vignette: 0.4,
             grain: 0.03,
           ),
-          warmupFrames: 5,
-          measuredFrames: 15,
+          warmupFrames: 10,
+          measuredFrames: 36,
           onFrame: (f) {
             final v = (f % 100) / 100.0;
             for (var i = 0; i < bars.length; i++) {
@@ -2507,8 +2363,8 @@ class _MobileBenchmarkAppState extends State<_MobileBenchmarkApp> {
           registry: registry,
           ambientBrightness: 0.35,
           postFx: const ShaderPostFx.bloomOnly(intensity: 0.55),
-          warmupFrames: 6,
-          measuredFrames: 20,
+          warmupFrames: 10,
+          measuredFrames: 36,
         ),
       );
     }
@@ -2579,51 +2435,12 @@ class _MobileBenchmarkAppState extends State<_MobileBenchmarkApp> {
           world: w,
           registry: registry,
           camera: cam,
-          warmupFrames: 10,
-          measuredFrames: 45,
+          warmupFrames: 16,
+          measuredFrames: 75,
           onFrame: (f) {
             cam.x = halfW + math.sin(f * 0.08) * 200.0;
             cam.y = halfH + math.cos(f * 0.06) * 140.0;
           },
-        ),
-      );
-    }
-
-    // F2. NineSliceSprite (200 fullscreen screen-space UI panels)
-    {
-      final w = World(width: 2000, height: 2000, seed: seed);
-      registerCoreComponents(w);
-      registerFlutterComponents(w);
-      const cols = 10;
-      const rows = 20;
-      final cw = viewW / cols;
-      final ch = viewH / rows;
-      for (var i = 0; i < 200; i++) {
-        final e = w.spawn();
-        w.setComponent(e, Position((i % cols) * cw, (i ~/ cols) * ch));
-        w.setComponent(
-          e,
-          NineSliceSprite(
-            'a',
-            i.isEven ? 'tile1' : 'tile0',
-            width: cw - 2,
-            height: ch - 2,
-            insetLeft: 4,
-            insetTop: 4,
-            insetRight: 4,
-            insetBottom: 4,
-          ),
-        );
-      }
-      results.add(
-        await _runRenderScene(
-          id: 'mobile.render.nineslice.200_panels',
-          name: 'NineSliceSprite (200 fullscreen UI panels)',
-          entityCount: 200,
-          world: w,
-          registry: registry,
-          warmupFrames: 10,
-          measuredFrames: 45,
         ),
       );
     }
@@ -2666,8 +2483,8 @@ class _MobileBenchmarkAppState extends State<_MobileBenchmarkApp> {
           registry: registry,
           ambientBrightness: 0.6,
           dayNightCycle: cycle,
-          warmupFrames: 10,
-          measuredFrames: 45,
+          warmupFrames: 16,
+          measuredFrames: 75,
           onFrame: (f) {
             if (f % 6 == 0) {
               for (var i = f % 5; i < flashes.length; i += 5) {
@@ -2867,8 +2684,8 @@ class _MobileBenchmarkAppState extends State<_MobileBenchmarkApp> {
             vignette: 0.4,
             grain: 0.03,
           ),
-          warmupFrames: 5,
-          measuredFrames: 15,
+          warmupFrames: 10,
+          measuredFrames: 36,
           onFrame: (f) {
             cam.x = halfW + math.sin(f * 0.07) * 40.0;
             cam.y = halfH + math.cos(f * 0.05) * 40.0;
@@ -2927,8 +2744,8 @@ class _MobileBenchmarkAppState extends State<_MobileBenchmarkApp> {
           entityCount: 6000,
           world: w,
           registry: registry,
-          warmupFrames: 10,
-          measuredFrames: 45,
+          warmupFrames: 16,
+          measuredFrames: 75,
           onFrame: (f) {
             for (final id in transient) {
               w.destroy(id);
@@ -2965,8 +2782,8 @@ class _MobileBenchmarkAppState extends State<_MobileBenchmarkApp> {
           entityCount: 10000,
           world: w,
           registry: registry,
-          warmupFrames: 10,
-          measuredFrames: 40,
+          warmupFrames: 16,
+          measuredFrames: 75,
         ),
       );
     }
@@ -3004,8 +2821,8 @@ class _MobileBenchmarkAppState extends State<_MobileBenchmarkApp> {
           entityCount: 5010,
           world: w,
           registry: registry,
-          warmupFrames: 8,
-          measuredFrames: 30,
+          warmupFrames: 16,
+          measuredFrames: 45,
         ),
       );
     }
@@ -3038,8 +2855,8 @@ class _MobileBenchmarkAppState extends State<_MobileBenchmarkApp> {
           entityCount: 20000,
           world: w,
           registry: registry,
-          warmupFrames: 6,
-          measuredFrames: 25,
+          warmupFrames: 10,
+          measuredFrames: 45,
           onFrame: (f) {
             final d = f * 0.08;
             for (var i = 0; i < sprites.length; i++) {
@@ -3086,8 +2903,8 @@ class _MobileBenchmarkAppState extends State<_MobileBenchmarkApp> {
           entityCount: 5032,
           world: w,
           registry: registry,
-          warmupFrames: 6,
-          measuredFrames: 25,
+          warmupFrames: 10,
+          measuredFrames: 45,
         ),
       );
     }
@@ -3133,8 +2950,8 @@ class _MobileBenchmarkAppState extends State<_MobileBenchmarkApp> {
             vignette: 0.5,
             grain: 0.05,
           ),
-          warmupFrames: 6,
-          measuredFrames: 25,
+          warmupFrames: 10,
+          measuredFrames: 45,
           onFrame: (f) {
             cam.x = halfW + math.sin(f * 0.25) * 18.0;
             cam.y = halfH + math.cos(f * 0.31) * 18.0;
@@ -3165,8 +2982,8 @@ class _MobileBenchmarkAppState extends State<_MobileBenchmarkApp> {
           entityCount: 500,
           world: w,
           registry: registry,
-          warmupFrames: 6,
-          measuredFrames: 25,
+          warmupFrames: 10,
+          measuredFrames: 45,
           onFrame: (f) {
             for (var i = 0; i < labels.length; i++) {
               labels[i].text = '${f * 7 + i}';
@@ -3206,8 +3023,8 @@ class _MobileBenchmarkAppState extends State<_MobileBenchmarkApp> {
           world: w,
           registry: registry,
           camera: cam,
-          warmupFrames: 8,
-          measuredFrames: 30,
+          warmupFrames: 16,
+          measuredFrames: 45,
           onFrame: (f) {
             cam.x = halfW + math.sin(f * 0.1) * 450.0;
             cam.y = halfH + math.cos(f * 0.08) * 450.0;
@@ -3433,8 +3250,8 @@ class _MobileBenchmarkAppState extends State<_MobileBenchmarkApp> {
             vignette: 0.45,
             grain: 0.04,
           ),
-          warmupFrames: 4,
-          measuredFrames: 12,
+          warmupFrames: 10,
+          measuredFrames: 24,
           onFrame: (f) {
             cam.x = halfW + math.sin(f * 0.14) * 28.0;
             cam.y = halfH + math.cos(f * 0.19) * 28.0;
@@ -3481,8 +3298,8 @@ class _MobileBenchmarkAppState extends State<_MobileBenchmarkApp> {
           entityCount: 10000,
           world: w,
           registry: registry,
-          warmupFrames: 6,
-          measuredFrames: 20,
+          warmupFrames: 10,
+          measuredFrames: 36,
           onFrame: (f) {
             final v = (f % 100) / 100.0;
             for (var i = 0; i < bars.length; i++) {
@@ -3526,8 +3343,8 @@ class _MobileBenchmarkAppState extends State<_MobileBenchmarkApp> {
           entityCount: 1000,
           world: w,
           registry: registry,
-          warmupFrames: 6,
-          measuredFrames: 20,
+          warmupFrames: 10,
+          measuredFrames: 36,
         ),
       );
     }
@@ -3562,8 +3379,8 @@ class _MobileBenchmarkAppState extends State<_MobileBenchmarkApp> {
           entityCount: 5000,
           world: w,
           registry: registry,
-          warmupFrames: 4,
-          measuredFrames: 15,
+          warmupFrames: 10,
+          measuredFrames: 36,
         ),
       );
     }
@@ -3599,8 +3416,8 @@ class _MobileBenchmarkAppState extends State<_MobileBenchmarkApp> {
           entityCount: 1000,
           world: w,
           registry: registry,
-          warmupFrames: 6,
-          measuredFrames: 20,
+          warmupFrames: 10,
+          measuredFrames: 36,
         ),
       );
     }
@@ -3631,8 +3448,8 @@ class _MobileBenchmarkAppState extends State<_MobileBenchmarkApp> {
           registry: registry,
           ambientBrightness: 0.25,
           singlePassLighting: true,
-          warmupFrames: 6,
-          measuredFrames: 20,
+          warmupFrames: 10,
+          measuredFrames: 36,
         ),
       );
     }
@@ -3674,8 +3491,8 @@ class _MobileBenchmarkAppState extends State<_MobileBenchmarkApp> {
           world: w,
           registry: registry,
           ambientBrightness: 0.25,
-          warmupFrames: 5,
-          measuredFrames: 15,
+          warmupFrames: 10,
+          measuredFrames: 36,
         ),
       );
     }
@@ -3709,8 +3526,8 @@ class _MobileBenchmarkAppState extends State<_MobileBenchmarkApp> {
           entityCount: 13000,
           world: w,
           registry: registry,
-          warmupFrames: 5,
-          measuredFrames: 15,
+          warmupFrames: 10,
+          measuredFrames: 36,
         ),
       );
     }
@@ -3747,8 +3564,8 @@ class _MobileBenchmarkAppState extends State<_MobileBenchmarkApp> {
           world: w,
           registry: registry,
           camera: cam,
-          warmupFrames: 6,
-          measuredFrames: 25,
+          warmupFrames: 10,
+          measuredFrames: 45,
           onFrame: (f) {
             cam.x = halfW + math.sin(f * 0.12) * 260.0;
             cam.y = halfH + math.cos(f * 0.09) * 260.0;
@@ -3825,6 +3642,1463 @@ class _MobileBenchmarkAppState extends State<_MobileBenchmarkApp> {
             }
             w.setTick(tick);
             jsonEncode(exporter.export(w, dirtyEntities: dirty));
+          },
+          teardown: () => w.dispose(),
+        ),
+      );
+    }
+
+    // --- 20 UNITY-2D-COMPETITIVE PRO BENCHMARKS (110 total!) ---
+
+    // U2D-1. Vampire Survivors Swarm (25k moving enemies + HitFlash + XP gems + HudBars + collision)
+    {
+      final w = World(width: viewW, height: viewH, seed: seed);
+      registerCoreComponents(w);
+      registerFlutterComponents(w);
+      w.addSystem(MovementSystem());
+      w.addSystem(CollisionSystem());
+      w.addSystem(HitFlashSystem());
+      final rng = WorldRandom(seed);
+      final flashes = <HitFlash>[];
+      for (var i = 0; i < 20000; i++) {
+        final e = w.spawn();
+        final (sx, sy) = fullGrid(i, 20000);
+        w.setComponent(e, Position(sx, sy));
+        w.setComponent(e, Velocity((rng.nextDouble() - 0.5) * 45, (rng.nextDouble() - 0.5) * 45));
+        w.setComponent(e, Sprite(extraAtlases[i % 4], 't', scaleX: 0.5, scaleY: 0.5));
+        if (i < 2000) {
+          final hf = HitFlash(remaining: (i % 6 == 0) ? 0.14 : 0.0);
+          flashes.add(hf);
+          w.setComponent(e, hf);
+        }
+        if (i < 3000) {
+          w.setComponent(e, Collider(2.0));
+        }
+      }
+      for (var i = 0; i < 5000; i++) {
+        final e = w.spawn();
+        final (gx, gy) = fullGrid(i, 5000);
+        w.setComponent(e, Position(gx, gy));
+        w.setComponent(e, Shape(kind: ShapeKind.diamond, width: 4, height: 4, colorArgb: 0xFF44FFAA));
+      }
+      final cam = Camera(x: halfW, y: halfH);
+      results.add(
+        await _runRenderScene(
+          id: 'unity2d.vampire_survivors.25k_swarm',
+          name: 'UNITY2D Vampire Survivors (20k+3kcol+2kflash+5kXP)',
+          entityCount: 25000,
+          world: w,
+          registry: registry,
+          camera: cam,
+          warmupFrames: 10,
+          measuredFrames: 36,
+          onFrame: (f) {
+            cam.x = halfW + math.sin(f * 0.08) * 20.0;
+            cam.y = halfH + math.cos(f * 0.07) * 20.0;
+            if (f % 5 == 0) {
+              for (var i = f % 4; i < flashes.length; i += 4) {
+                flashes[i].remaining = 0.12;
+              }
+            }
+          },
+        ),
+      );
+    }
+
+    // U2D-2. Bullet Hell 60k spiraling bullets + PostFX Bloom
+    {
+      final w = World(width: viewW, height: viewH, seed: seed);
+      registerCoreComponents(w);
+      registerFlutterComponents(w);
+      w.addSystem(MovementSystem());
+      final vels = <Velocity>[];
+      for (var i = 0; i < 60000; i++) {
+        final e = w.spawn();
+        final (bx, by) = fullGrid(i, 60000);
+        w.setComponent(e, Position(bx, by));
+        final a = (i % 360) * 0.0174533;
+        final v = Velocity(math.cos(a) * 60.0, math.sin(a) * 60.0);
+        if (i < 10000) vels.add(v);
+        w.setComponent(e, v);
+        w.setComponent(e, Sprite('a', 'tile1', scaleX: 0.35, scaleY: 0.35, tintArgb: i.isEven ? 0xFFFF4488 : 0xFF44DDFF));
+      }
+      results.add(
+        await _runRenderScene(
+          id: 'unity2d.bullet_hell.60k_ring_spiral',
+          name: 'UNITY2D Bullet Hell (60k spiral bullets + Bloom)',
+          entityCount: 60000,
+          world: w,
+          registry: registry,
+          postFx: const ShaderPostFx.bloomOnly(intensity: 0.45),
+          warmupFrames: 10,
+          measuredFrames: 36,
+          onFrame: (f) {
+            final d = f * 0.06;
+            for (var i = 0; i < vels.length; i++) {
+              final a = d + (i & 63) * 0.1;
+              vels[i].x = math.cos(a) * 65.0;
+              vels[i].y = math.sin(a) * 65.0;
+            }
+          },
+        ),
+      );
+    }
+
+    // U2D-3. Platformer Huge Level (1024x1024 StaticTileMapCache + 5 Parallax + 1k enemies + 16L + DayNight)
+    {
+      final w = World(width: 16384, height: 16384, seed: seed);
+      registerCoreComponents(w);
+      registerFlutterComponents(w);
+      w.addSystem(MovementSystem());
+      w.addSystem(LightFlickerSystem());
+      final cycle = DayNightCycle(hour: 18.5, dayLengthSeconds: 30, weather: Weather.fog, weatherIntensity: 0.4);
+      for (var i = 0; i < 5; i++) {
+        final e = w.spawn();
+        w.setComponent(e, Position(halfW, halfH));
+        w.setComponent(e, ParallaxLayer('a', i.isEven ? 'tile0' : 'tile1', scrollFactorX: 0.1 + i * 0.15, tileX: true, tileY: true, zIndex: -20 + i));
+      }
+      final tiles = List<int>.generate(1024 * 1024, (i) => (i % 7 == 0) ? 1 : 0);
+      final mapE = w.spawn();
+      w.setComponent(mapE, Position(-8192 + halfW, -8192 + halfH));
+      w.setComponent(mapE, TileMap(cols: 1024, rows: 1024, tileWidth: 16, tileHeight: 16, tiles: tiles, solidTileIds: const {1}, atlasId: 'a', regionByTileId: const {1: 'tile1'}));
+      w.setComponent(mapE, StaticTileMapCache(chunkSizeCells: 8));
+      for (var i = 0; i < 1000; i++) {
+        final e = w.spawn();
+        final (sx, sy) = fullGrid(i, 1000);
+        w.setComponent(e, Position(sx, sy));
+        w.setComponent(e, Velocity((i % 2 == 0 ? 1 : -1) * 40.0, 20.0));
+        w.setComponent(e, Sprite('a', 'tile1', scaleX: 0.9, scaleY: 0.9));
+      }
+      for (var i = 0; i < 16; i++) {
+        final l = w.spawn();
+        final (lx, ly) = fullGrid(i, 16, pad: 24);
+        w.setComponent(l, Position(lx, ly));
+        w.setComponent(l, Light2D(radius: 170, flickerSpeed: 2.5, flickerAmount: 0.2));
+      }
+      final cam = Camera(x: halfW, y: halfH);
+      results.add(
+        await _runRenderScene(
+          id: 'unity2d.platformer.huge_level_1024',
+          name: 'UNITY2D Platformer (1M map+5 parallax+1k+16L)',
+          entityCount: 1022,
+          world: w,
+          registry: registry,
+          camera: cam,
+          ambientBrightness: 0.65,
+          dayNightCycle: cycle,
+          warmupFrames: 10,
+          measuredFrames: 36,
+          onFrame: (f) {
+            cam.x = halfW + math.sin(f * 0.09) * 320.0;
+            cam.y = halfH + math.cos(f * 0.07) * 200.0;
+            cam.zoom = 0.75 + 0.35 * math.sin(f * 0.1);
+          },
+        ),
+      );
+    }
+
+    // U2D-4. RTS Army (20k units across 4 atlases + 2k HudBars + 1k selection rings + collision)
+    {
+      final w = World(width: viewW, height: viewH, seed: seed);
+      registerCoreComponents(w);
+      registerFlutterComponents(w);
+      w.addSystem(MovementSystem());
+      w.addSystem(CollisionSystem());
+      final rng = WorldRandom(seed);
+      for (var i = 0; i < 20000; i++) {
+        final e = w.spawn();
+        final (sx, sy) = fullGrid(i, 20000);
+        w.setComponent(e, Position(sx, sy));
+        w.setComponent(e, Velocity((rng.nextDouble() - 0.5) * 30, (rng.nextDouble() - 0.5) * 30));
+        w.setComponent(e, Sprite(extraAtlases[i % 4], 't', scaleX: 0.45, scaleY: 0.45));
+        if (i < 2000) {
+          w.setComponent(e, Collider(2.0));
+          w.setComponent(e, HudBar(width: 8, height: 2, value: 0.7, maxValue: 1.0));
+        }
+        if (i < 1000) {
+          w.setComponent(e, Shape(kind: ShapeKind.ring, width: 10, height: 10, strokeWidth: 1.2, colorArgb: 0xFF44FF44));
+        }
+      }
+      results.add(
+        await _runRenderScene(
+          id: 'unity2d.rts_army.20k_units_selection',
+          name: 'UNITY2D RTS Army (20k+4 team+2k bars+1k rings)',
+          entityCount: 20000,
+          world: w,
+          registry: registry,
+          warmupFrames: 10,
+          measuredFrames: 36,
+        ),
+      );
+    }
+
+    // U2D-5. Sprite Animation System (10k entities running AnimationSystem)
+    {
+      final w = World(width: viewW, height: viewH, seed: seed);
+      registerCoreComponents(w);
+      registerFlutterComponents(w);
+      w.addSystem(AnimationSystem());
+      final clip = AnimationClip('run', const ['tile0', 'tile1'], frameDurationSeconds: 0.08);
+      for (var i = 0; i < 10000; i++) {
+        final e = w.spawn();
+        final (sx, sy) = fullGrid(i, 10000);
+        w.setComponent(e, Position(sx, sy));
+        w.setComponent(e, Sprite('a', 'tile0', scaleX: 0.55, scaleY: 0.55));
+        w.setComponent(e, AnimationState(clip, elapsed: (i % 8) * 0.02));
+      }
+      results.add(
+        await _runRenderScene(
+          id: 'unity2d.sprite_animation.10k_animated',
+          name: 'UNITY2D Sprite Animation (10k AnimationSystem)',
+          entityCount: 10000,
+          world: w,
+          registry: registry,
+          warmupFrames: 10,
+          measuredFrames: 36,
+        ),
+      );
+    }
+
+    // U2D-6. Tower Defense CPU (64 A* 128x128 + 200 raycasts + 100 findNear)
+    {
+      const g = 128;
+      final tiles = List<int>.filled(g * g, 0);
+      final rng = WorldRandom(seed);
+      for (var r = 1; r < g - 1; r++) {
+        for (var c = 1; c < g - 1; c++) {
+          if (r % 3 == 0 && c % 3 == 0 && rng.nextDouble() < 0.65) tiles[r * g + c] = 1;
+        }
+      }
+      final map = TileMap(cols: g, rows: g, tileWidth: 16, tileHeight: 16, tiles: tiles, solidTileIds: const {1});
+      final w = World(width: 4000, height: 4000, seed: seed);
+      registerCoreComponents(w);
+      final hash = SpatialHash(cellSize: 32, worldWidth: 4000, expectedCapacity: 10000);
+      for (var i = 0; i < 10000; i++) {
+        final e = w.spawn();
+        final x = (i % 100) * 32.0;
+        final y = (i ~/ 100) * 32.0;
+        w.setComponent(e, Position(x, y));
+        w.setComponent(e, Collider(6));
+        hash.insert(e, x, y);
+      }
+      final origin = Position(0, 0);
+      results.add(
+        runBenchmarkCase(
+          id: 'unity2d.tower_defense.64_astar_200_rays',
+          suite: 'physics',
+          name: 'UNITY2D TowerDefense (64 A* + 200 rays + 100 near)',
+          entityCount: 10000,
+          seed: seed,
+          warmupIterations: 1,
+          measuredIterations: 4,
+          unit: 'ms/wave',
+          body: () {
+            for (var p = 0; p < 64; p++) {
+              findPath(map, origin, 8, 8 + (p % 16) * 6, (g - 2) * 16.0, (g - 2 - (p % 12) * 6) * 16.0);
+            }
+            for (var r = 0; r < 200; r++) {
+              raycastEntities(w, fromX: r * 18.0, fromY: 0, toX: r * 18.0 + 400, toY: 900, spatialHash: hash, maxColliderRadius: 6);
+            }
+            for (var q = 0; q < 100; q++) {
+              w.findNear(q * 35.0, q * 35.0, 140, spatialHash: hash);
+            }
+          },
+          teardown: () => w.dispose(),
+        ),
+      );
+    }
+
+    // U2D-7. RigidBodyWorld2D Box2D-style stress (2,000 colliding rigid bodies)
+    {
+      final rw = RigidBodyWorld2D(
+        leftBound: -halfW,
+        rightBound: halfW,
+        forces: [GravityForce(gy: 300), FluidDragForce()],
+      );
+      final rng = WorldRandom(seed);
+      for (var i = 0; i < 2000; i++) {
+        rw.add(
+          RigidBody2D(
+            x: (rng.nextDouble() - 0.5) * viewW,
+            y: (rng.nextDouble() - 0.5) * viewH,
+            vx: (rng.nextDouble() - 0.5) * 90,
+            vy: (rng.nextDouble() - 0.5) * 90,
+            radius: 4.0 + (i % 4),
+          ),
+        );
+      }
+      var t = 0.0;
+      results.add(
+        runBenchmarkCase(
+          id: 'unity2d.physics_box2d_stress.2k_rigid',
+          suite: 'physics',
+          name: 'UNITY2D RigidBody2D (2k colliding rigid bodies)',
+          entityCount: 2000,
+          seed: seed,
+          warmupIterations: 2,
+          measuredIterations: 6,
+          unit: 'ms/tick',
+          body: () {
+            t += 1 / 60;
+            rw.step(1 / 60, time: t);
+          },
+        ),
+      );
+    }
+
+    // U2D-8. Cloth/Rope Sim (250 VerletRopes x 32 nodes = 8,000 nodes w/ forces)
+    {
+      final ropes = [
+        for (var i = 0; i < 250; i++)
+          VerletRope(
+            nodeCount: 32,
+            segmentLength: 10.0,
+            forces: [GravityForce(gy: 240), FluidDragForce(), WindForce()],
+          ),
+      ];
+      var t = 0.0;
+      results.add(
+        runBenchmarkCase(
+          id: 'unity2d.cloth_rope_sim.250_ropes',
+          suite: 'physics',
+          name: 'UNITY2D Cloth/Rope (250 x 32 = 8k nodes)',
+          entityCount: 8000,
+          seed: seed,
+          warmupIterations: 2,
+          measuredIterations: 8,
+          unit: 'ms/tick',
+          body: () {
+            t += 1 / 60;
+            for (var i = 0; i < ropes.length; i++) {
+              final ax = (i % 15) * (viewW / 14);
+              final ay = (i ~/ 15) * (viewH / 16);
+              ropes[i].step(1 / 60, anchorX: ax, anchorY: ay, headX: ax + math.sin(t * 2 + i) * 55, headY: ay + 110, time: t);
+            }
+          },
+        ),
+      );
+    }
+
+    // U2D-9. Lighting Night City (128 dynamic flickering lights single-pass + 15k sprites + Bloom)
+    {
+      final w = World(width: viewW, height: viewH, seed: seed);
+      registerCoreComponents(w);
+      registerFlutterComponents(w);
+      w.addSystem(LightFlickerSystem());
+      final cycle = DayNightCycle(hour: 22.0, dayLengthSeconds: 20, weather: Weather.rain, weatherIntensity: 0.7);
+      for (var i = 0; i < 15000; i++) {
+        final e = w.spawn();
+        final (sx, sy) = fullGrid(i, 15000);
+        w.setComponent(e, Position(sx, sy));
+        w.setComponent(e, Sprite('a', 'tile1', scaleX: 0.55, scaleY: 0.55));
+      }
+      for (var i = 0; i < 128; i++) {
+        final l = w.spawn();
+        final (lx, ly) = fullGrid(i, 128, pad: 8);
+        w.setComponent(l, Position(lx, ly));
+        w.setComponent(l, Light2D(radius: 100, flickerSpeed: 3.0 + (i % 4), flickerAmount: 0.25));
+      }
+      results.add(
+        await _runRenderScene(
+          id: 'unity2d.lighting_night_city.128_lights',
+          name: 'UNITY2D Night City (128 flickering L + 15k + Bloom)',
+          entityCount: 15128,
+          world: w,
+          registry: registry,
+          ambientBrightness: 0.45,
+          dayNightCycle: cycle,
+          singlePassLighting: true,
+          postFx: const ShaderPostFx.bloomOnly(intensity: 0.45),
+          warmupFrames: 10,
+          measuredFrames: 36,
+        ),
+      );
+    }
+
+    // U2D-10. Particles Galaxy (5,000 emitters + wind + 10k sprites)
+    {
+      final w = World(width: viewW, height: viewH, seed: seed);
+      registerCoreComponents(w);
+      registerFlutterComponents(w);
+      w.addSystem(ParticleSystem());
+      w.addSystem(MovementSystem());
+      final wind = w.spawn();
+      w.setComponent(wind, Position(halfW, halfH));
+      w.setComponent(wind, ParticleForces(isWind: true, windDirection: 0.9, strength: 200));
+      for (var i = 0; i < 5000; i++) {
+        final e = w.spawn();
+        final (px, py) = fullGrid(i, 5000);
+        w.setComponent(e, Position(px, py));
+        w.setComponent(e, ParticleEmitter(rate: 18, lifetimeMin: 0.3, lifetimeMax: 0.6));
+      }
+      for (var i = 0; i < 10000; i++) {
+        final e = w.spawn();
+        final (sx, sy) = fullGrid(i, 10000);
+        w.setComponent(e, Position(sx, sy));
+        w.setComponent(e, Sprite('a', 'tile1', scaleX: 0.5, scaleY: 0.5));
+      }
+      results.add(
+        await _runRenderScene(
+          id: 'unity2d.particles_galaxy.5k_emitters',
+          name: 'UNITY2D Particle Galaxy (5k emitters + 10k)',
+          entityCount: 15000,
+          world: w,
+          registry: registry,
+          warmupFrames: 10,
+          measuredFrames: 24,
+        ),
+      );
+    }
+
+    // U2D-11. Overdraw TBDR Wall (20x fullscreen translucent layers + 10k translucent sprites)
+    {
+      final w = World(width: viewW, height: viewH, seed: seed);
+      registerCoreComponents(w);
+      registerFlutterComponents(w);
+      for (var i = 0; i < 20; i++) {
+        final e = w.spawn();
+        w.setComponent(e, Position(halfW, halfH));
+        w.setComponent(
+          e,
+          Sprite(extraAtlases[i % 8], 't', scaleX: (viewW / 16.0) + 1.0, scaleY: (viewH / 16.0) + 1.0, tintArgb: 0x24FFFFFF, zIndex: i),
+        );
+      }
+      for (var i = 0; i < 10000; i++) {
+        final e = w.spawn();
+        final (sx, sy) = fullGrid(i, 10000);
+        w.setComponent(e, Position(sx, sy));
+        w.setComponent(e, Sprite('a', 'tile1', scaleX: 1.4, scaleY: 1.4, tintArgb: 0x44FFFFFF, zIndex: 20));
+      }
+      results.add(
+        await _runRenderScene(
+          id: 'unity2d.overdraw_particles.20x_fullscreen',
+          name: 'UNITY2D Overdraw Wall (20x fullscreen + 10k alpha)',
+          entityCount: 10020,
+          world: w,
+          registry: registry,
+          warmupFrames: 10,
+          measuredFrames: 36,
+        ),
+      );
+    }
+
+    // U2D-12. Shader Heavy (30k mixed sprites + full 7-effect PostFX + zoom/shake)
+    {
+      final w = World(width: viewW, height: viewH, seed: seed);
+      registerCoreComponents(w);
+      registerFlutterComponents(w);
+      for (var i = 0; i < 30000; i++) {
+        final e = w.spawn();
+        final (sx, sy) = fullGrid(i, 30000);
+        w.setComponent(e, Position(sx, sy));
+        w.setComponent(e, Sprite(extraAtlases[i % 4], 't', scaleX: i.isEven ? 0.5 : -0.5, scaleY: 0.45, zIndex: i % 8));
+      }
+      final cam = Camera(x: halfW, y: halfH);
+      results.add(
+        await _runRenderScene(
+          id: 'unity2d.shader_heavy.all_fx_30k',
+          name: 'UNITY2D Shader Heavy (30k + 4 atlas + PostFX All)',
+          entityCount: 30000,
+          world: w,
+          registry: registry,
+          camera: cam,
+          postFx: const ShaderPostFx(
+            bloom: 0.55,
+            chromaticAberration: 2.0,
+            scanlines: 0.4,
+            curvature: 0.5,
+            phosphorMask: 0.2,
+            vignette: 0.5,
+            grain: 0.05,
+          ),
+          warmupFrames: 10,
+          measuredFrames: 36,
+          onFrame: (f) {
+            cam.x = halfW + math.sin(f * 0.2) * 14.0;
+            cam.y = halfH + math.cos(f * 0.25) * 14.0;
+            cam.zoom = 0.92 + math.sin(f * 0.14) * 0.16;
+          },
+        ),
+      );
+    }
+
+    // U2D-13. RPG Inventory UI (2,000 NineSlice + 1,000 HudBars + 1,000 dynamic mutating Text)
+    {
+      final w = World(width: viewW, height: viewH, seed: seed);
+      registerCoreComponents(w);
+      registerFlutterComponents(w);
+      const cols = 40;
+      const rows = 50;
+      final cw = viewW / cols;
+      final ch = viewH / rows;
+      for (var i = 0; i < 2000; i++) {
+        final e = w.spawn();
+        w.setComponent(e, Position((i % cols) * cw, (i ~/ cols) * ch));
+        w.setComponent(e, NineSliceSprite('a', i.isEven ? 'tile1' : 'tile0', width: cw - 1, height: ch - 1, insetLeft: 2, insetTop: 2, insetRight: 2, insetBottom: 2));
+      }
+      final bars = <HudBar>[];
+      for (var i = 0; i < 1000; i++) {
+        final e = w.spawn();
+        final (bx, by) = fullGrid(i, 1000, pad: 4);
+        w.setComponent(e, Position(bx, by));
+        final b = HudBar(width: 10, height: 2, value: 0.5, maxValue: 1.0);
+        bars.add(b);
+        w.setComponent(e, b);
+      }
+      final labels = <zr.Text>[];
+      for (var i = 0; i < 1000; i++) {
+        final e = w.spawn();
+        final (tx, ty) = fullGrid(i, 1000, pad: 6);
+        w.setComponent(e, Position(tx, ty));
+        final t = zr.Text('I$i', fontSize: 7);
+        labels.add(t);
+        w.setComponent(e, t);
+      }
+      results.add(
+        await _runRenderScene(
+          id: 'unity2d.ui_rpg_inventory.2k_9s_1k_txt',
+          name: 'UNITY2D RPG UI (2k NineSlice + 1k bar + 1k dynText)',
+          entityCount: 4000,
+          world: w,
+          registry: registry,
+          warmupFrames: 10,
+          measuredFrames: 36,
+          onFrame: (f) {
+            final v = (f % 100) / 100.0;
+            for (var i = 0; i < bars.length; i++) {
+              bars[i].value = ((i * 0.02) + v) % 1.0;
+            }
+            for (var i = 0; i < labels.length; i++) {
+              labels[i].text = '${f * 5 + i}';
+            }
+          },
+        ),
+      );
+    }
+
+    // U2D-14. Ribbon Bullet Trails (2,500 x 16-pt Bezier ribbons)
+    {
+      final w = World(width: viewW, height: viewH, seed: seed);
+      registerCoreComponents(w);
+      registerFlutterComponents(w);
+      final pts = <double>[
+        for (var k = 0; k < 16; k++) ...[k * 2.0 - 15.0, math.sin(k * 0.8) * 5.0],
+      ];
+      for (var i = 0; i < 2500; i++) {
+        final e = w.spawn();
+        final (sx, sy) = fullGrid(i, 2500);
+        w.setComponent(e, Position(sx, sy));
+        w.setComponent(e, Shape(kind: ShapeKind.ribbon, width: 32, height: 12, strokeWidth: 1.5, points: pts, colorArgb: 0xFF44FFEE));
+      }
+      results.add(
+        await _runRenderScene(
+          id: 'unity2d.ribbon_bullet_trails.2500_x16',
+          name: 'UNITY2D Ribbon Trails (2.5k x 16-pt Bezier)',
+          entityCount: 2500,
+          world: w,
+          registry: registry,
+          warmupFrames: 10,
+          measuredFrames: 36,
+        ),
+      );
+    }
+
+    // U2D-15. ECS Live Destroy Churn (50k live + spawn/destroy 5k EVERY frame!)
+    {
+      final w = World(width: viewW, height: viewH, seed: seed);
+      registerCoreComponents(w);
+      registerFlutterComponents(w);
+      w.addSystem(MovementSystem());
+      for (var i = 0; i < 50000; i++) {
+        final e = w.spawn();
+        final (sx, sy) = fullGrid(i, 50000);
+        w.setComponent(e, Position(sx, sy));
+        w.setComponent(e, Velocity((i % 2 == 0 ? 1 : -1) * 20.0, (i % 3 - 1) * 15.0));
+        w.setComponent(e, Sprite('a', 'tile1', scaleX: 0.35, scaleY: 0.35));
+      }
+      final transient = <EntityId>[];
+      results.add(
+        await _runRenderScene(
+          id: 'unity2d.ecs_destroy_churn.50k_5k_per_frame',
+          name: 'UNITY2D ECS Churn (50k live + 5k spawn/del per frame)',
+          entityCount: 55000,
+          world: w,
+          registry: registry,
+          warmupFrames: 10,
+          measuredFrames: 36,
+          onFrame: (f) {
+            for (final id in transient) {
+              w.destroy(id);
+            }
+            transient.clear();
+            for (var i = 0; i < 5000; i++) {
+              final id = w.spawn();
+              final (sx, sy) = fullGrid((i + f * 37) % 5000, 5000);
+              w.setComponent(id, Position(sx, sy));
+              w.setComponent(id, Velocity(25.0, -20.0));
+              w.setComponent(id, Sprite('a', 'tile0', scaleX: 0.35, scaleY: 0.35));
+              transient.add(id);
+            }
+          },
+        ),
+      );
+    }
+
+    // U2D-16. Quarter-Million Static Sprites (250,000!)
+    {
+      final w = World(width: viewW, height: viewH, seed: seed);
+      registerCoreComponents(w);
+      registerFlutterComponents(w);
+      for (var i = 0; i < 250000; i++) {
+        final e = w.spawn();
+        final (sx, sy) = fullGrid(i, 250000);
+        w.setComponent(e, Position(sx, sy));
+        w.setComponent(e, Sprite('a', 'tile1', scaleX: 0.25, scaleY: 0.25));
+      }
+      results.add(
+        await _runRenderScene(
+          id: 'unity2d.sprites_250k_static',
+          name: 'UNITY2D 250,000 static sprites (fullscreen)',
+          entityCount: 250000,
+          world: w,
+          registry: registry,
+          warmupFrames: 10,
+          measuredFrames: 24,
+        ),
+      );
+    }
+
+    // U2D-17. Quarter-Million Moving Sprites (250,000!)
+    {
+      final w = World(width: viewW, height: viewH, seed: seed);
+      registerCoreComponents(w);
+      registerFlutterComponents(w);
+      w.addSystem(MovementSystem());
+      for (var i = 0; i < 250000; i++) {
+        final e = w.spawn();
+        final (sx, sy) = fullGrid(i, 250000);
+        w.setComponent(e, Position(sx, sy));
+        w.setComponent(e, Velocity((i % 2 == 0 ? 1 : -1) * 15.0, (i % 3 - 1) * 12.0));
+        w.setComponent(e, Sprite('a', 'tile1', scaleX: 0.25, scaleY: 0.25));
+      }
+      results.add(
+        await _runRenderScene(
+          id: 'unity2d.sprites_250k_moving',
+          name: 'UNITY2D 250,000 moving sprites (fullscreen)',
+          entityCount: 250000,
+          world: w,
+          registry: registry,
+          warmupFrames: 10,
+          measuredFrames: 24,
+        ),
+      );
+    }
+
+    // U2D-18. 100,000 mixed filled + stroked + dashed Shapes fullscreen
+    {
+      final w = World(width: viewW, height: viewH, seed: seed);
+      registerCoreComponents(w);
+      registerFlutterComponents(w);
+      const kinds = [ShapeKind.circle, ShapeKind.roundedRect, ShapeKind.diamond, ShapeKind.ring];
+      for (var i = 0; i < 100000; i++) {
+        final e = w.spawn();
+        final (sx, sy) = fullGrid(i, 100000);
+        w.setComponent(e, Position(sx, sy));
+        w.setComponent(
+          e,
+          Shape(
+            kind: kinds[i % 4],
+            width: 4,
+            height: 4,
+            strokeWidth: i % 3 == 0 ? 1.0 : 0,
+            dashLength: i % 10 == 0 ? 2 : 0,
+            gapLength: i % 10 == 0 ? 1 : 0,
+            colorArgb: i.isEven ? 0xFF44AAFF : 0xFFFF7744,
+          ),
+        );
+      }
+      results.add(
+        await _runRenderScene(
+          id: 'unity2d.shapes_100k_mixed',
+          name: 'UNITY2D 100,000 mixed/stroked/dashed shapes',
+          entityCount: 100000,
+          world: w,
+          registry: registry,
+          warmupFrames: 10,
+          measuredFrames: 24,
+        ),
+      );
+    }
+
+    // U2D-19. Net Sync Burst (50k entities, 25% dirty WorldDeltaExporter + jsonEncode)
+    {
+      const n = 50000;
+      final w = World(width: 20000, height: 20000, seed: seed);
+      registerCoreComponents(w);
+      final ids = <EntityId>[];
+      for (var i = 0; i < n; i++) {
+        final e = w.spawn();
+        w.setComponent(e, Position(i * 0.2, (i % 400) * 2.0));
+        w.setComponent(e, Velocity(1.0, 0.5));
+        ids.add(e);
+      }
+      final exporter = WorldDeltaExporter()..export(w);
+      final dirty = ids.sublist(0, n ~/ 4);
+      var tick = 0;
+      results.add(
+        runBenchmarkCase(
+          id: 'unity2d.net_sync_burst.50k_delta_25pct',
+          suite: 'ecs',
+          name: 'UNITY2D Net Sync (50k, 25% dirty delta JSON)',
+          entityCount: n,
+          seed: seed,
+          warmupIterations: 1,
+          measuredIterations: 3,
+          unit: 'ms/export',
+          body: () {
+            tick++;
+            final pos = w.componentsOf<Position>();
+            for (final id in dirty) {
+              pos.get(id)!.x = tick * 1.5;
+            }
+            w.setTick(tick);
+            jsonEncode(exporter.export(w, dirtyEntities: dirty));
+          },
+          teardown: () => w.dispose(),
+        ),
+      );
+    }
+
+    // U2D-20. Unity-2D Grand Finale (ALL systems simultaneously, 60k+ entities fullscreen!)
+    {
+      final w = World(width: viewW, height: viewH, seed: seed);
+      registerCoreComponents(w);
+      registerFlutterComponents(w);
+      w.addSystem(MovementSystem());
+      w.addSystem(CollisionSystem());
+      w.addSystem(ParticleSystem());
+      w.addSystem(LightFlickerSystem());
+      w.addSystem(HitFlashSystem());
+      final cycle = DayNightCycle(hour: 21.0, dayLengthSeconds: 20, weather: Weather.rain, weatherIntensity: 0.75);
+      for (var i = 0; i < 3; i++) {
+        final e = w.spawn();
+        w.setComponent(e, Position(halfW, halfH));
+        w.setComponent(e, ParallaxLayer('a', 'tile0', scrollFactorX: 0.1 + i * 0.15, tileX: true, tileY: true, zIndex: -20 + i));
+      }
+      final rng = WorldRandom(seed);
+      final rotSprites = <Sprite>[];
+      final flashes = <HitFlash>[];
+      for (var i = 0; i < 40000; i++) {
+        final e = w.spawn();
+        final (sx, sy) = fullGrid(i, 40000);
+        w.setComponent(e, Position(sx, sy));
+        w.setComponent(e, Velocity((rng.nextDouble() - 0.5) * 35, (rng.nextDouble() - 0.5) * 35));
+        final m = i % 6;
+        final sp = Sprite(extraAtlases[i % 4], 't', scaleX: m < 2 ? 0.45 : (m < 4 ? -0.45 : 0.65), scaleY: m < 4 ? 0.45 : 0.3, zIndex: i % 24, tintArgb: m == 5 ? 0xFFFF8844 : null);
+        if (i < 8000) rotSprites.add(sp);
+        w.setComponent(e, sp);
+        if (i < 2500) {
+          final hf = HitFlash(remaining: (i % 4 == 0) ? 0.15 : 0.0);
+          flashes.add(hf);
+          w.setComponent(e, hf);
+        }
+      }
+      for (var i = 0; i < 10000; i++) {
+        final e = w.spawn();
+        final (bx, by) = fullGrid(i, 10000);
+        w.setComponent(e, Position(bx, by));
+        w.setComponent(e, Velocity((rng.nextDouble() - 0.5) * 90, (rng.nextDouble() - 0.5) * 90));
+        w.setComponent(e, Collider(2.0));
+      }
+      const kinds = [ShapeKind.circle, ShapeKind.roundedRect, ShapeKind.diamond, ShapeKind.ring];
+      for (var i = 0; i < 10000; i++) {
+        final e = w.spawn();
+        final (shx, shy) = fullGrid(i, 10000);
+        w.setComponent(e, Position(shx, shy));
+        w.setComponent(e, Shape(kind: kinds[i % 4], width: 4, height: 4, rotation: (i % 6) * 0.5, colorArgb: 0xFF66EEFF));
+      }
+      for (var i = 0; i < 500; i++) {
+        final e = w.spawn();
+        final (px, py) = fullGrid(i, 500);
+        w.setComponent(e, Position(px, py));
+        w.setComponent(e, ParticleEmitter(rate: 12, lifetimeMin: 0.3, lifetimeMax: 0.6));
+      }
+      for (var i = 0; i < 32; i++) {
+        final l = w.spawn();
+        final (lx, ly) = fullGrid(i, 32, pad: 14);
+        w.setComponent(l, Position(lx, ly));
+        w.setComponent(l, Light2D(radius: 160, castsShadows: true, useGpuShadows: true, flickerSpeed: 4.0, flickerAmount: 0.25));
+      }
+      final bars = <HudBar>[];
+      for (var i = 0; i < 1000; i++) {
+        final e = w.spawn();
+        final (bx, by) = fullGrid(i, 1000, pad: 4);
+        w.setComponent(e, Position(bx, by));
+        final b = HudBar(width: 12, height: 2, value: 0.5, maxValue: 1.0);
+        bars.add(b);
+        w.setComponent(e, b);
+      }
+      final dynTexts = <zr.Text>[];
+      for (var i = 0; i < 300; i++) {
+        final e = w.spawn();
+        final (tx, ty) = fullGrid(i, 300, pad: 8);
+        w.setComponent(e, Position(tx, ty));
+        final t = zr.Text('G$i', fontSize: 7);
+        dynTexts.add(t);
+        w.setComponent(e, t);
+      }
+      for (var i = 0; i < 50; i++) {
+        final e = w.spawn();
+        w.setComponent(e, Position((i % 10) * (viewW / 10), (i ~/ 10) * (viewH / 5)));
+        w.setComponent(e, NineSliceSprite('a', 'tile0', width: 26, height: 16, insetLeft: 3, insetTop: 3, insetRight: 3, insetBottom: 3, zIndex: 25));
+      }
+      final tintE = w.spawn();
+      w.setComponent(tintE, ScreenTint(0x20001833));
+      final cam = Camera(x: halfW, y: halfH);
+      results.add(
+        await _runRenderScene(
+          id: 'unity2d.grand_finale.all_systems_60k',
+          name: 'UNITY2D GRAND FINALE (40k+10kcol+10ksh+32G+FX)',
+          entityCount: 61886,
+          world: w,
+          registry: registry,
+          camera: cam,
+          ambientBrightness: 0.5,
+          dayNightCycle: cycle,
+          showFpsOverlay: true,
+          postFx: const ShaderPostFx(
+            bloom: 0.5,
+            chromaticAberration: 1.5,
+            scanlines: 0.3,
+            curvature: 0.4,
+            vignette: 0.45,
+            grain: 0.04,
+          ),
+          warmupFrames: 10,
+          measuredFrames: 24,
+          onFrame: (f) {
+            cam.x = halfW + math.sin(f * 0.16) * 26.0;
+            cam.y = halfH + math.cos(f * 0.21) * 26.0;
+            final v = (f % 100) / 100.0;
+            for (var i = 0; i < rotSprites.length; i++) {
+              rotSprites[i].rotation = f * 0.08 + (i & 31) * 0.2;
+            }
+            for (var i = 0; i < bars.length; i++) {
+              bars[i].value = ((i * 0.03) + v) % 1.0;
+            }
+            for (var i = 0; i < dynTexts.length; i++) {
+              dynTexts[i].text = '${f * 3 + i}';
+            }
+            if (f % 4 == 0) {
+              for (var i = f % 4; i < flashes.length; i += 4) {
+                flashes[i].remaining = 0.12;
+              }
+            }
+          },
+        ),
+      );
+    }
+
+    // --- 20 INDUSTRY-STANDARD 2D ENGINE BENCHMARK ALGORITHMS (130 total!) ---
+
+    // ALGO-1. Classic Bunnymark (gravity + bounce + live spawning 10k -> 30k)
+    {
+      final w = World(width: viewW, height: viewH, seed: seed);
+      registerCoreComponents(w);
+      registerFlutterComponents(w);
+      w.addSystem(MovementSystem());
+      final rng = WorldRandom(seed);
+      final vels = <Velocity>[];
+      void spawnBatch(int count) {
+        for (var i = 0; i < count; i++) {
+          final e = w.spawn();
+          w.setComponent(e, Position(rng.nextDouble() * viewW, rng.nextDouble() * (viewH * 0.4)));
+          final v = Velocity((rng.nextDouble() - 0.5) * 200, (rng.nextDouble() - 0.5) * 120);
+          vels.add(v);
+          w.setComponent(e, v);
+          w.setComponent(e, Sprite('a', i.isEven ? 'tile0' : 'tile1', scaleX: 0.45, scaleY: 0.45));
+        }
+      }
+      spawnBatch(10000);
+      results.add(
+        await _runRenderScene(
+          id: 'algo.bunnymark.ramp_10k_to_30k',
+          name: 'ALGO Bunnymark (gravity + bounce, 10k->30k ramp)',
+          entityCount: 30000,
+          world: w,
+          registry: registry,
+          warmupFrames: 10,
+          measuredFrames: 45,
+          onFrame: (f) {
+            if (vels.length < 30000) spawnBatch(450);
+            for (var i = 0; i < vels.length; i++) {
+              vels[i].y += 12.0; // gravity
+            }
+          },
+        ),
+      );
+    }
+
+    // ALGO-2. ECS DOD Archetype Iteration (500k contiguous Position+Velocity)
+    {
+      const n = 500000;
+      final w = World(width: 20000, height: 20000, seed: seed);
+      registerCoreComponents(w);
+      final pos = w.componentsOf<Position>();
+      final vel = w.componentsOf<Velocity>();
+      for (var i = 0; i < n; i++) {
+        final e = w.spawn();
+        pos.set(e, Position(i * 0.04, (i % 1000) * 1.0));
+        vel.set(e, Velocity(1.0, -0.5));
+      }
+      results.add(
+        runBenchmarkCase(
+          id: 'algo.ecs.archetype_iter.500k',
+          suite: 'ecs',
+          name: 'ALGO ECS Contiguous Iteration (500k Pos+Vel)',
+          entityCount: n,
+          seed: seed,
+          warmupIterations: 3,
+          measuredIterations: 15,
+          unit: 'ms/pass',
+          body: () {
+            var acc = 0.0;
+            for (var i = 0; i < pos.length; i++) {
+              final p = pos.denseAt(i);
+              acc += p.x + p.y;
+            }
+            if (acc == -1.0) throw StateError('unreachable');
+          },
+          teardown: () => w.dispose(),
+        ),
+      );
+    }
+
+    // ALGO-3. ECS Structural Churn (20k component add/remove per pass)
+    {
+      const n = 20000;
+      final w = World(width: 10000, height: 10000, seed: seed);
+      registerCoreComponents(w);
+      final ids = [for (var i = 0; i < n; i++) w.spawn()];
+      final pos = w.componentsOf<Position>();
+      final vel = w.componentsOf<Velocity>();
+      for (final id in ids) {
+        pos.set(id, Position(1.0, 2.0));
+      }
+      results.add(
+        runBenchmarkCase(
+          id: 'algo.ecs.structural_churn.20k',
+          suite: 'ecs',
+          name: 'ALGO ECS Structural Churn (20k add+remove comp)',
+          entityCount: n,
+          seed: seed,
+          warmupIterations: 2,
+          measuredIterations: 10,
+          unit: 'ms/pass',
+          body: () {
+            for (final id in ids) {
+              vel.set(id, Velocity(1.0, 1.0));
+            }
+            for (final id in ids) {
+              vel.remove(id);
+            }
+          },
+          teardown: () => w.dispose(),
+        ),
+      );
+    }
+
+    // ALGO-4. EventBus Typed Dispatch (100k events)
+    {
+      final bus = EventBus();
+      var total = 0;
+      bus.on<int>((e) => total += e);
+      results.add(
+        runBenchmarkCase(
+          id: 'algo.ecs.event_dispatch.100k_typed',
+          suite: 'ecs',
+          name: 'ALGO EventBus Typed Dispatch (100k emit+flush)',
+          entityCount: 100000,
+          seed: seed,
+          warmupIterations: 3,
+          measuredIterations: 15,
+          unit: 'ms/100k',
+          body: () {
+            for (var i = 0; i < 100000; i++) {
+              bus.emit(i);
+            }
+            bus.flush();
+            if (total == -1) throw StateError('unreachable');
+          },
+        ),
+      );
+    }
+
+    // ALGO-5. SpatialHash Pure Broadphase Scaling (100k bodies)
+    {
+      const n = 100000;
+      final hash = SpatialHash(cellSize: 32, worldWidth: 8192, expectedCapacity: n);
+      final rng = WorldRandom(seed);
+      final xs = Float64List.fromList([for (var i = 0; i < n; i++) rng.nextDouble() * 8192]);
+      final ys = Float64List.fromList([for (var i = 0; i < n; i++) rng.nextDouble() * 8192]);
+      results.add(
+        runBenchmarkCase(
+          id: 'algo.physics.broadphase_hash.100k',
+          suite: 'physics',
+          name: 'ALGO SpatialHash Broadphase (100k bodies)',
+          entityCount: n,
+          seed: seed,
+          warmupIterations: 2,
+          measuredIterations: 8,
+          unit: 'ms/pass',
+          body: () {
+            hash.clear();
+            for (var i = 0; i < n; i++) {
+              hash.insert(i, xs[i], ys[i]);
+            }
+            var pairs = 0;
+            hash.forEachNearbyPair((_, __) => pairs++);
+            if (pairs == -1) throw StateError('unreachable');
+          },
+        ),
+      );
+    }
+
+    // ALGO-6. Narrowphase Circle Stack (5k tight colliding circles)
+    {
+      final w = World(width: 1200, height: 1200, seed: seed);
+      registerCoreComponents(w);
+      final move = MovementSystem();
+      final col = CollisionSystem();
+      final rng = WorldRandom(seed);
+      for (var i = 0; i < 5000; i++) {
+        final e = w.spawn();
+        w.setComponent(e, Position(300.0 + (i % 70) * 7.5, 300.0 + (i ~/ 70) * 7.5));
+        w.setComponent(e, Velocity((rng.nextDouble() - 0.5) * 30, 20.0));
+        w.setComponent(e, Collider(4.0));
+      }
+      results.add(
+        runBenchmarkCase(
+          id: 'algo.physics.narrowphase_stack.5k',
+          suite: 'physics',
+          name: 'ALGO Narrowphase Dense Stack (5k circles)',
+          entityCount: 5000,
+          seed: seed,
+          warmupIterations: 3,
+          measuredIterations: 15,
+          unit: 'ms/tick',
+          body: () {
+            move.update(w, 1 / 60);
+            col.update(w, 1 / 60);
+          },
+          teardown: () => w.dispose(),
+        ),
+      );
+    }
+
+    // ALGO-7. CCD High-Speed Sweep Raycasts (2,000 bullets vs 10k targets)
+    {
+      final w = World(width: 4000, height: 4000, seed: seed);
+      registerCoreComponents(w);
+      final hash = SpatialHash(cellSize: 32, worldWidth: 4000, expectedCapacity: 10000);
+      for (var i = 0; i < 10000; i++) {
+        final e = w.spawn();
+        final x = (i % 100) * 36.0;
+        final y = (i ~/ 100) * 36.0;
+        w.setComponent(e, Position(x, y));
+        w.setComponent(e, Collider(6));
+        hash.insert(e, x, y);
+      }
+      results.add(
+        runBenchmarkCase(
+          id: 'algo.physics.ccd_sweep.2k_bullets',
+          suite: 'physics',
+          name: 'ALGO CCD Swept Raycasts (2k bullets vs 10k)',
+          entityCount: 12000,
+          seed: seed,
+          warmupIterations: 2,
+          measuredIterations: 10,
+          unit: 'ms/2k_sweeps',
+          body: () {
+            for (var r = 0; r < 2000; r++) {
+              final x = (r * 19.0) % 3600.0;
+              final y = (r * 31.0) % 3600.0;
+              raycastEntities(w, fromX: x, fromY: y, toX: x + 180.0, toY: y + 120.0, spatialHash: hash, maxColliderRadius: 6);
+            }
+          },
+          teardown: () => w.dispose(),
+        ),
+      );
+    }
+
+    // ALGO-8. RigidBodyWorld2D Settled Stack (500 bodies, 4 solver iterations)
+    {
+      final rw = RigidBodyWorld2D(leftBound: 0, rightBound: viewW, forces: [GravityForce(gy: 400), FluidDragForce()]);
+      for (var i = 0; i < 500; i++) {
+        rw.add(RigidBody2D(x: 10.0 + (i % 25) * 14.0, y: 10.0 + (i ~/ 25) * 14.0, radius: 6.0));
+      }
+      results.add(
+        runBenchmarkCase(
+          id: 'algo.physics.rigid_stack.500_4iter',
+          suite: 'physics',
+          name: 'ALGO RigidBody Stack (500 bodies, 4 solver iters)',
+          entityCount: 500,
+          seed: seed,
+          warmupIterations: 3,
+          measuredIterations: 15,
+          unit: 'ms/tick',
+          body: () => rw.step(1 / 60, velocityIterations: 4),
+        ),
+      );
+    }
+
+    // ALGO-9. Verlet Cloth/Chain Network (50 coupled long ropes x 48 nodes)
+    {
+      final ropes = [
+        for (var i = 0; i < 50; i++)
+          VerletRope(nodeCount: 48, segmentLength: 8.0, forces: [GravityForce(gy: 300), FluidDragForce(), WindForce()]),
+      ];
+      var t = 0.0;
+      results.add(
+        runBenchmarkCase(
+          id: 'algo.physics.verlet_long.50x48',
+          suite: 'physics',
+          name: 'ALGO Verlet Long Chains (50 x 48 = 2.4k nodes)',
+          entityCount: 2400,
+          seed: seed,
+          warmupIterations: 3,
+          measuredIterations: 12,
+          unit: 'ms/tick',
+          body: () {
+            t += 1 / 60;
+            for (var i = 0; i < ropes.length; i++) {
+              final ax = (i % 10) * (viewW / 9);
+              ropes[i].step(1 / 60, anchorX: ax, anchorY: 20, headX: ax + math.sin(t + i) * 80, headY: 380, time: t);
+            }
+          },
+        ),
+      );
+    }
+
+    // ALGO-10. A* Worst-Case Spiral Maze (128x128)
+    {
+      const g = 128;
+      final tiles = List<int>.filled(g * g, 0);
+      for (var r = 2; r < g - 2; r += 4) {
+        final gap = (r % 8 == 2) ? g - 3 : 2;
+        for (var c = 1; c < g - 1; c++) {
+          if (c != gap) tiles[r * g + c] = 1;
+        }
+      }
+      final map = TileMap(cols: g, rows: g, tileWidth: 16, tileHeight: 16, tiles: tiles, solidTileIds: const {1});
+      final origin = Position(0, 0);
+      results.add(
+        runBenchmarkCase(
+          id: 'algo.pathfinding.maze_astar.128x128_worst',
+          suite: 'physics',
+          name: 'ALGO A* Worst-Case Backtrack Maze (128x128)',
+          entityCount: g * g,
+          seed: seed,
+          warmupIterations: 1,
+          measuredIterations: 6,
+          unit: 'ms/path',
+          body: () => findPath(map, origin, 24, 24, (g - 2) * 16.0, (g - 2) * 16.0),
+        ),
+      );
+    }
+
+    // ALGO-11. Concurrent Pathfinding Batch=64 (4 workers)
+    {
+      const g = 32;
+      final inputs = [
+        for (var i = 0; i < 64; i++)
+          () {
+            final grid = [for (var r = 0; r < g; r++) List<int>.filled(g, 0)];
+            final rng = WorldRandom(seed + i);
+            for (var r = 1; r < g - 1; r++) {
+              for (var c = 1; c < g - 1; c++) {
+                if (r % 2 == 1 && c % 2 == 1 && rng.nextDouble() < 0.65) grid[r][c] = 1;
+              }
+            }
+            return PathfindingInput(startX: 8, startY: 8, goalX: (g - 1) * 16.0 + 8, goalY: (g - 1) * 16.0 + 8, grid: grid, tileWidth: 16, tileHeight: 16);
+          }(),
+      ];
+      final job = PathfindingJob();
+      final pool = JobSystem(workerCount: 4);
+      await pool.start();
+      results.add(
+        await runAsyncBenchmarkCase(
+          id: 'algo.pathfinding.batch64_par4',
+          suite: 'concurrency',
+          name: 'ALGO JobSystem Pathfinding (batch=64, 4 workers)',
+          entityCount: 64,
+          seed: seed,
+          warmupIterations: 1,
+          measuredIterations: 5,
+          opsPerSample: 64,
+          unit: 'ms/batch',
+          body: () async => pool.dispatchBatch(job, inputs),
+          teardown: () async => pool.shutdown(),
+        ),
+      );
+    }
+
+    // ALGO-12. Draw-Call Batch-Breaking Torture (4k sprites across 8 atlases x 16 z-layers)
+    {
+      final w = World(width: viewW, height: viewH, seed: seed);
+      registerCoreComponents(w);
+      registerFlutterComponents(w);
+      for (var i = 0; i < 4000; i++) {
+        final e = w.spawn();
+        final (sx, sy) = fullGrid(i, 4000);
+        w.setComponent(e, Position(sx, sy));
+        w.setComponent(e, Sprite(extraAtlases[i % 8], 't', scaleX: 0.7, scaleY: 0.7, zIndex: i % 16));
+      }
+      results.add(
+        await _runRenderScene(
+          id: 'algo.render.batch_break.4k_8atlas_16z',
+          name: 'ALGO Batch-Break Torture (4k, 8 atlas x 16z)',
+          entityCount: 4000,
+          world: w,
+          registry: registry,
+          warmupFrames: 12,
+          measuredFrames: 45,
+        ),
+      );
+    }
+
+    // ALGO-13. Pure TBDR Fill-Rate Overdraw (16x full-screen alpha layers)
+    {
+      final w = World(width: viewW, height: viewH, seed: seed);
+      registerCoreComponents(w);
+      registerFlutterComponents(w);
+      for (var i = 0; i < 16; i++) {
+        final e = w.spawn();
+        w.setComponent(e, Position(halfW, halfH));
+        w.setComponent(e, Sprite(extraAtlases[i % 8], 't', scaleX: (viewW / 16.0) + 1.0, scaleY: (viewH / 16.0) + 1.0, tintArgb: 0x20FFFFFF, zIndex: i));
+      }
+      results.add(
+        await _runRenderScene(
+          id: 'algo.render.fillrate_overdraw.16x',
+          name: 'ALGO Pure Fill-Rate Overdraw (16x fullscreen)',
+          entityCount: 16,
+          world: w,
+          registry: registry,
+          warmupFrames: 12,
+          measuredFrames: 45,
+        ),
+      );
+    }
+
+    // ALGO-14. Pure Vertex Throughput (40k diamonds = 80k triangles via _ShapeBatch)
+    {
+      final w = World(width: viewW, height: viewH, seed: seed);
+      registerCoreComponents(w);
+      registerFlutterComponents(w);
+      for (var i = 0; i < 40000; i++) {
+        final e = w.spawn();
+        final (sx, sy) = fullGrid(i, 40000);
+        w.setComponent(e, Position(sx, sy));
+        w.setComponent(e, Shape(kind: ShapeKind.diamond, width: 4, height: 4, colorArgb: i.isEven ? 0xFF44AAFF : 0xFFFFAA44));
+      }
+      results.add(
+        await _runRenderScene(
+          id: 'algo.render.vertex_throughput.80k_tris',
+          name: 'ALGO Vertex Throughput (40k diamonds = 80k tris)',
+          entityCount: 40000,
+          world: w,
+          registry: registry,
+          warmupFrames: 10,
+          measuredFrames: 36,
+        ),
+      );
+    }
+
+    // ALGO-15. Z-Index Sort Stress (40k sprites across 1,000 random z-layers)
+    {
+      final w = World(width: viewW, height: viewH, seed: seed);
+      registerCoreComponents(w);
+      registerFlutterComponents(w);
+      final rng = WorldRandom(seed);
+      for (var i = 0; i < 40000; i++) {
+        final e = w.spawn();
+        final (sx, sy) = fullGrid(i, 40000);
+        w.setComponent(e, Position(sx, sy));
+        w.setComponent(e, Sprite('a', 'tile1', scaleX: 0.4, scaleY: 0.4, zIndex: rng.nextInt(1000)));
+      }
+      results.add(
+        await _runRenderScene(
+          id: 'algo.render.z_sort_stress.40k_1000z',
+          name: 'ALGO Z-Sort Stress (40k sprites, 1000 random z)',
+          entityCount: 40000,
+          world: w,
+          registry: registry,
+          warmupFrames: 8,
+          measuredFrames: 30,
+        ),
+      );
+    }
+
+    // ALGO-16. Frustum Culling Efficiency (50k sprites, 98% off-screen!)
+    {
+      final w = World(width: 40000, height: 40000, seed: seed);
+      registerCoreComponents(w);
+      registerFlutterComponents(w);
+      for (var i = 0; i < 50000; i++) {
+        final e = w.spawn();
+        final onScreen = (i % 50) == 0;
+        final (sx, sy) = onScreen ? fullGrid(i ~/ 50, 1000) : (15000.0 + (i % 500) * 20.0, 15000.0 + (i ~/ 500) * 20.0);
+        w.setComponent(e, Position(sx, sy));
+        w.setComponent(e, Sprite('a', 'tile1', scaleX: 0.7, scaleY: 0.7));
+      }
+      final cam = Camera(x: halfW, y: halfH);
+      results.add(
+        await _runRenderScene(
+          id: 'algo.render.frustum_cull.50k_98pct',
+          name: 'ALGO Frustum Cull (50k sprites, 98% culled)',
+          entityCount: 50000,
+          world: w,
+          registry: registry,
+          camera: cam,
+          warmupFrames: 12,
+          measuredFrames: 45,
+          onFrame: (f) {
+            cam.x = halfW + math.sin(f * 0.1) * 50.0;
+            cam.y = halfH + math.cos(f * 0.1) * 40.0;
+          },
+        ),
+      );
+    }
+
+    // ALGO-17. Fixed-Timestep Accumulator + Interpolation Jitter (20k moving sprites)
+    {
+      final w = World(width: viewW, height: viewH, seed: seed);
+      registerCoreComponents(w);
+      registerFlutterComponents(w);
+      w.addSystem(MovementSystem());
+      for (var i = 0; i < 20000; i++) {
+        final e = w.spawn();
+        final (sx, sy) = fullGrid(i, 20000);
+        w.setComponent(e, Position(sx, sy));
+        w.setComponent(e, Velocity((i % 2 == 0 ? 1 : -1) * 45.0, (i % 3 - 1) * 35.0));
+        w.setComponent(e, Sprite('a', 'tile1', scaleX: 0.45, scaleY: 0.45));
+      }
+      results.add(
+        await _runRenderScene(
+          id: 'algo.render.fixed_step_interp.20k',
+          name: 'ALGO Fixed-Step Interp Pacing (20k sprites)',
+          entityCount: 20000,
+          world: w,
+          registry: registry,
+          warmupFrames: 12,
+          measuredFrames: 60,
+        ),
+      );
+    }
+
+    // ALGO-18. GC Soak Churn (spawn/destroy 10k entities per pass)
+    {
+      const n = 10000;
+      results.add(
+        runBenchmarkCase(
+          id: 'algo.memory.gc_soak_churn.10k',
+          suite: 'ecs',
+          name: 'ALGO GC Soak Churn (10k spawn+comp+json+destroy)',
+          entityCount: n,
+          seed: seed,
+          warmupIterations: 2,
+          measuredIterations: 8,
+          unit: 'ms/batch',
+          body: () {
+            final w = World(width: 4000, height: 4000, seed: seed);
+            registerCoreComponents(w);
+            final ids = List<EntityId>.filled(n, 0);
+            for (var i = 0; i < n; i++) {
+              final id = w.spawn();
+              ids[i] = id;
+              w.setComponent(id, Position(i * 0.5, 1.0));
+              w.setComponent(id, Velocity(1.0, -1.0));
+            }
+            for (var i = 0; i < n; i++) {
+              w.destroy(ids[i]);
+            }
+            w.dispose();
+          },
+        ),
+      );
+    }
+
+    // ALGO-19. Sustained Thermal & Frame-Pacing Soak Test (180 frames, 15k sprites + 16 lights + Bloom!)
+    {
+      final w = World(width: viewW, height: viewH, seed: seed);
+      registerCoreComponents(w);
+      registerFlutterComponents(w);
+      w.addSystem(MovementSystem());
+      w.addSystem(LightFlickerSystem());
+      for (var i = 0; i < 15000; i++) {
+        final e = w.spawn();
+        final (sx, sy) = fullGrid(i, 15000);
+        w.setComponent(e, Position(sx, sy));
+        w.setComponent(e, Velocity((i % 2 == 0 ? 1 : -1) * 30.0, (i % 3 - 1) * 20.0));
+        w.setComponent(e, Sprite('a', 'tile1', scaleX: 0.5, scaleY: 0.5));
+      }
+      for (var i = 0; i < 16; i++) {
+        final l = w.spawn();
+        final (lx, ly) = fullGrid(i, 16, pad: 24);
+        w.setComponent(l, Position(lx, ly));
+        w.setComponent(l, Light2D(radius: 150, flickerSpeed: 3.0, flickerAmount: 0.2));
+      }
+      results.add(
+        await _runRenderScene(
+          id: 'algo.render.frame_pacing_soak.180f',
+          name: 'ALGO Pacing Soak (180 frames, 15k+16L+Bloom)',
+          entityCount: 15016,
+          world: w,
+          registry: registry,
+          ambientBrightness: 0.4,
+          singlePassLighting: true,
+          postFx: const ShaderPostFx.bloomOnly(intensity: 0.4),
+          warmupFrames: 30,
+          measuredFrames: 180,
+        ),
+      );
+    }
+
+    // ALGO-20. Multiplayer Snapshot + Delta + JSON Round-Trip (10k entities)
+    {
+      const n = 10000;
+      final w = World(width: 8000, height: 8000, seed: seed);
+      registerCoreComponents(w);
+      final ids = <EntityId>[];
+      for (var i = 0; i < n; i++) {
+        final e = w.spawn();
+        w.setComponent(e, Position(i * 0.5, (i % 200) * 2.0));
+        w.setComponent(e, Velocity(1.0, -0.5));
+        ids.add(e);
+      }
+      final exporter = WorldDeltaExporter()..export(w);
+      final dirty = ids.sublist(0, 1000);
+      var tick = 0;
+      results.add(
+        runBenchmarkCase(
+          id: 'algo.net.snapshot_delta_roundtrip.10k',
+          suite: 'ecs',
+          name: 'ALGO Net Round-Trip (10k snap+10% delta JSON)',
+          entityCount: n,
+          seed: seed,
+          warmupIterations: 2,
+          measuredIterations: 6,
+          unit: 'ms/cycle',
+          body: () {
+            tick++;
+            final pos = w.componentsOf<Position>();
+            for (final id in dirty) {
+              pos.get(id)!.x = tick * 1.25;
+            }
+            w.setTick(tick);
+            final raw = jsonEncode(exporter.export(w, dirtyEntities: dirty));
+            jsonDecode(raw);
+            WorldSnapshot.capture(w);
           },
           teardown: () => w.dispose(),
         ),

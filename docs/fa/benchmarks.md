@@ -14,16 +14,17 @@ description: "اندازه‌گیری‌های اجرای زروان و مقای
 <div class="zv-metrics">
 <div class="zv-metric-card"><strong>3.14 ms</strong><span>میانگین وب · ۴۰۰ اسپرایت · بدون پس‌پردازش</span></div>
 <div class="zv-metric-card"><strong>4.55 ms</strong><span>میانگین اندروید · ۴۰۰ اسپرایت · FrameTiming واقعی</span></div>
-<div class="zv-metric-card"><strong>۳.۴۲× سریع‌تر</strong><span>CPU دسکتاپ AOT · خط پایهٔ P0 تا اجرای تازه · ۱۰۶ مورد مشترک</span></div>
+<div class="zv-metric-card"><strong>۳۶ / ۸۱</strong><span>صحنه اندروید · قفل ۱۴۴ FPS (گیت P95 + dRSS)</span></div>
 </div>
 
 ## پروفایل دستگاه اندروید · ۲۷ دسامبر ۲۰۲۶ { #android-profile-2026-12-27 }
 
-آخرین اجرای Flutter Profile AOT روی گوشی واقعی **Samsung SM S731B** (تراشه Exynos 2400e، اندروید ۱۷ / API 37، Impeller Vulkan، نمایشگر منطقی `384×832`) با **۱۰۰ تست تمام‌صفحه سخت‌گیرانه** — دادهٔ خام: [android_sm_s731b_2026-12-27.json](../data/android_sm_s731b_2026-12-27.json).
+آخرین اجرای Flutter Profile AOT روی گوشی واقعی **Samsung SM S731B** (تراشه Exynos 2400e، اندروید ۱۷ / API 37، Impeller Vulkan، نمایشگر منطقی `384×832`) با **۱۳۰ تست تمام‌صفحه سخت‌گیرانه** — دادهٔ خام: [android_sm_s731b_2026-12-27.json](../data/android_sm_s731b_2026-12-27.json). این صفحه فقط **آخرین نتیجه اندازه‌گیری‌شده** را نمایش می‌دهد (بدون تاریخچه P0 یا قبل/بعد).
 
-- **CPU و فیزیک:** `ecs.fixed_step (n=100k)` برابر **0.426 ms** · `ultra.ecs_cpu.1M_step` برابر **6.260 ms** · `collision.dense (n=5k)` برابر **1.198 ms** · `collision.mixed_radius (n=2k)` برابر **1.177 ms** · `pathfinding.find_path (128×128)` برابر **0.366 ms** · `rigid_body_2d (500)` برابر **1.769 ms** · `verlet_rope (100)` برابر **3.661 ms** · `snapshot_restore_100pct (10k)` برابر **34.776 ms** · `world_delta_heavy (25k, 50% dirty)` برابر **55.849 ms**.
-- **رندرینگ (بدون جَنک ۶۰ FPS، P95-gated):** `sprites.batched (n=1k)` روی GPU برابر **0.70 ms** (P95 **1.18 ms**) · `sprites.batched (n=10k)` برابر **0.91 ms** (P95 **1.11 ms**) · `sprites.nonuniform (n=2k)` برابر **1.67 ms** · `parallax.5_layers` برابر **2.16 ms** · `nineslice.200_panels` برابر **2.04 ms** · `nineslice_storm.1k_panels` با UI برابر **2.83 ms** / GPU **1.66 ms** (**قفل ۱۴۴ FPS**) · `hudbar_hell.10k_anim` با UI برابر **7.83 ms** / GPU **3.50 ms** · `shape_dashed_5k` با UI برابر **7.10 ms** / GPU **6.54 ms** · `ribbon_trails.1k_x16` با UI برابر **6.58 ms** / GPU **5.62 ms** · `postfx.bloom` / `crt` برابر **0.91 / 0.93 ms** · `tilemap_animated_256` با UI برابر **1.37 ms** / GPU **0.96 ms** (**قفل ۱۴۴ FPS**).
-- **نورپردازی و تایتان‌های ترکیبی:** `lighting_64_single_pass` با UI برابر **3.48 ms** / GPU **1.93 ms** (**قفل ۱۴۴ FPS**) · `lighting_64_gpu_shadows` با UI برابر **5.64 ms** / GPU **13.84 ms** · `titan.mixed_sprites_25k_fx` با UI برابر **12.17 ms** / GPU **1.92 ms** · `titan.apocalypse_v2.90k` (۴۴,۱۵۸ موجودیت) با UI برابر **25.84 ms** / GPU **8.71 ms** (**۰/۱۲ جَنک GPU**).
+- **نمرات GPU (۸۱ صحنه رندر، گیت P95 + dRSS):** **۳۶** `144 FPS Lock` · **۳** `120 FPS Lock` · **۲۴** `60 FPS Lock` · **۱۷** `Over 60 Jank` · **۱** `Critical Drop` (`unity2d.shapes_100k_mixed`).
+- **CPU و فیزیک:** `MovementSystem (1M)` برابر **4.848 ms** · `ECS iter (500k)` برابر **1.072 ms** · `FixedStep (100k)` برابر **0.399 ms** · `Structural churn (20k)` برابر **0.840 ms** · `EventBus (100k)` برابر **5.559 ms** · `RigidBody2D (2k)` برابر **1.047 ms** · `RigidBody stack (500, 4-iter)` برابر **0.404 ms** · `Collision dense (5k)` برابر **1.542 ms** · `Collision mixed-radius (2k)` برابر **1.556 ms** · `CCD sweep (2k vs 10k)` برابر **1.841 ms** · `Verlet (50×48)` برابر **2.121 ms** · `A* spiral maze (128×128)` برابر **0.072 ms** · `JobSystem batch64 (4 workers)` برابر **2.074 ms**.
+- **رندرینگ:** `sprites.batched (n=10k)` برابر **1.50 / 0.72 ms** · `sprite_animation.10k` برابر **3.31 / 1.30 ms** · `lighting_night_city.128_lights` برابر **2.96 / 1.55 ms** · `ribbon_bullet_trails.2500_x16` برابر **5.09 / 3.37 ms** · `hudbar_hell.10k_anim` برابر **3.92 / 1.79 ms** · `nineslice_storm.1k_panels` برابر **2.43 / 1.64 ms** · `frustum_cull.50k_98pct` برابر **5.17 / 1.22 ms** · `fixed_step_interp.20k` برابر **3.67 / 1.45 ms** · `bunnymark.ramp_10k_to_30k` برابر **4.85 / 1.40 ms** · `vampire_survivors.25k_swarm` برابر **6.23 / 2.08 ms** · `frame_pacing_soak.180f` برابر **4.35 / 5.28 ms** (**۰/۱۸۰ جَنک**).
+- **سقف‌های اکستریم:** `grand_finale.all_systems_60k` با UI برابر **23.12 ms** / GPU **5.58 ms** (**۰/۲۴ جَنک GPU**) · `sprites_250k_static` با UI برابر **26.25 ms** / GPU **10.95 ms** · `sprites_250k_moving` با UI برابر **27.81 ms** / GPU **10.26 ms** · `shapes_100k_mixed` با UI برابر **39.38 ms** / GPU **22.73 ms**.
 
 میانه‌های GPU در اجرای تکی روی دستگاه به دما و فرکانس وابسته‌اند.
 
@@ -162,22 +163,13 @@ RSS فرایند پیش از اتصال ۱۰٬۰۰۰ موجودیت ۳۸۰٬۹۴
 | رندرینگ · Flutter test JIT CPU | ۱۰ | `TileMap 128×128` (`StaticTileMapCache`) | 0.058 ms/paint | 0.171 ms |
 | گیم‌پلی · Flutter test JIT | ۱۳ | بازی نمای بالا · ۵ هزار موجودیت | 0.909 ms/tick | 1.104 ms |
 
-در **۱۰۶ مورد CPU مشترک از ECS، فیزیک و هم‌زمانی**، مجموع میانهٔ موارد از **609.804 ms** در ثبت P0 به **174.642 ms** در اجرای تازه رسید: **۷۱.۴٪ کمتر (۳.۴۹ برابر)**. این مجموع، تجمیع چند آزمون مستقل است و زمان یک فریم بازی نیست. آزمون‌های حافظه جدا گزارش شده‌اند و در این مجموع ۱۰۶تایی نیستند.
+![نمرات GPU آخرین اجرای اندروید زروان (۸۱ صحنه)](../img/runtime-suite-comparison.svg)
 
-| مجموعه | موارد مشترک | مجموع میانه‌های P0 | مجموع میانه‌های تازه | کاهش |
-|---|---:|---:|---:|---:|
-| ECS | ۵۴ | 396.647 ms | 103.490 ms | ۷۳.۹٪ |
-| فیزیک | ۲۷ | 117.931 ms | 23.885 ms | ۷۹.۷٪ |
-| هم‌زمانی | ۲۵ | 95.225 ms | 47.267 ms | ۵۰.۴٪ |
-| **مجموع** | **۱۰۶** | **609.804 ms** | **174.642 ms** | **۷۱.۴٪** |
+![میانه و P95 زمان GPU در آخرین اجرا](../img/runtime-workload-snapshot.svg)
 
-![مقایسهٔ خط پایهٔ P0 با اجرای تازهٔ کارایی زروان](../img/runtime-suite-comparison.svg)
+![مقیاس‌پذیری CPU و فیزیک در آخرین اجرای دستگاه](../img/runtime-scaling.svg)
 
-![میانه و P95 تازهٔ بارکاری‌های گیم‌پلی و رندرینگ](../img/runtime-workload-snapshot.svg)
-
-![مقیاس‌پذیری پرس‌وجوی ECS و برخورد با افزایش بار](../img/runtime-scaling.svg)
-
-مجموعه‌دادهٔ تازهٔ [JSON با ۱۴۴ مورد](../data/zarvan_runtime_2026-12-22.json) و [CSV](../data/zarvan_runtime_2026-12-22.csv) زمان هر مجموعه، SDK، حالت کامپایل، شمار نمونه‌ها و مقادیر P95/P99 را نگه می‌دارند. [ثبت قبلی 2026-12-19](../data/zarvan_runtime_2026-12-19.json)، [خط پایهٔ P0](../data/p0_baseline_aot.json)، [دادهٔ قدیمی Android P2-A](../data/p2_baseline_android_sm_s731b.json) و [گزارش کامل P0/P1/P2](performance-baseline.md) نیز در دسترس هستند.
+آخرین دادهٔ خام: [android_sm_s731b_2026-12-27.json](../data/android_sm_s731b_2026-12-27.json) (۱۳۰ تست تمام‌صفحه).
 
 ## هزینهٔ افکت‌های پس‌پردازش (میلی‌ثانیه در هر فریم)
 
@@ -218,20 +210,12 @@ python3 tool/gen_runtime_benchmark_charts.py --input-dir=build/benchmarks/YYYY-M
 را در `docs/img/` می‌سازد. هنگام به‌روزرسانی نمودارها، تاریخ و مشخصات اجرای
 بنچمارک را در مستندات نیز به‌روز کنید.
 
-## خط پایه موتور P0/P1 و نتایج واقعی روی گوشی اندروید
+## بازتولید روی گوشی
 
-نتایج بنچمارک شامل ECS (تا ۱ میلیون موجودیت)، فیزیک، حافظه، همزمانی Isolate، سناریوهای واقعی گیم‌پلی و اندازه‌گیری واقعی `FrameTiming` (UI و GPU Impeller Vulkan) در حالت **Profile AOT** روی گوشی **Samsung SM-S731B** (Exynos 2400e، اندروید ۱۷، نمایشگر 1080×2340):
-
-- **بهبود کل P0 ← P2 در پردازنده (CPU)**:
-  - **دسکتاپ (Apple M1 Pro AOT)**: **۶۸.۰٪ کاهش زمان کل (۳.۱۲× سریع‌تر)** در ۱۰۶ بنچمارک مشترک CPU.
-  - **موبایل (Samsung SM-S731B اندروید ۱۷ Profile AOT)**: **۸۲.۶٪ کاهش زمان کل (۵.۷۶× سریع‌تر)** در مجموع ۱۳ بنچمارک CPU و **۰ از ۹۰ فریم افتاده** در تمام ۱۰ صحنه GPU.
-- **برخورد شعاع مختلط (`1x r=200 + 2,000x r=4`)**: از **42.43 ms ← 0.95 ms** روی دسکتاپ (**۴۴.۶× سریع‌تر**) و از **44.46 ms ← 1.38 ms** روی گوشی (**۳۲.۲× سریع‌تر**).
-- **برخورد متراکم ۵٬۰۰۰ موجودیت روی اندروید**: از **2.92 ms ← 1.97 ms (-32.5%)**.
-- **رندر ۱۰٬۰۰۰ اسپرایت دسته‌ای روی اندروید**: میانه GPU برابر **1.09 ms**، میانگین `paint` برابر **3.46 ms** (با استخر بافر `_SpriteBatchPool`) و **۰ از ۹۰ فریم افتاده** در 60 FPS.
-- **نورپردازی ۸ چراغ با سایه ۴۸ پرتویی روی اندروید**: کاهش میانه UI از **2.32 ms ← 1.32 ms (-43%)** و میانه GPU برابر **4.14 ms** بدون افت فریم.
-- **اجرای کامل بنچمارک‌ها**: `python3 tool/run_benchmarks.py --mode=full --aot` و برای گوشی واقعی فایل `packages/zarvan_flutter/benchmark/mobile_profile_benchmark.dart` در حالت `--profile`.
-
-گزارش کامل مقایسه قبل/بعد و نقشه راه P2: [خط پایه کارایی P0/P1](performance-baseline.md)
+```bash
+cd packages/zarvan_flutter
+flutter run --profile -d <device-id> -t benchmark/mobile_profile_benchmark.dart
+```
 
 مرجع کامل انگلیسی و فایل دادهٔ خام JSON: [Performance and benchmarks](../benchmarks.md) · [Performance concepts](../concepts/performance.md)
 

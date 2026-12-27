@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'spatial_hash.dart';
 import 'verlet_rope.dart';
 
 /// Deterministic 2D circular rigid body with linear/angular velocity, mass,
@@ -176,6 +177,9 @@ class RigidBodyWorld2D {
   final List<PhysicsForce> forces;
 
   final ForceAccumulator _accum = ForceAccumulator();
+  SpatialHash? _broadphase;
+  double _broadphaseCellSize = 0;
+  double _broadphaseWidth = 0;
 
   /// Optional collision listener fired once per contacting pair per step.
   CollisionCallback2D? onCollision;
@@ -259,79 +263,112 @@ class RigidBodyWorld2D {
     }
 
     final count = bodies.length;
-    for (var iter = 0; iter < velocityIterations; iter++) {
+    void resolvePair(int i, int j, int iter) {
+      final a = bodies[i];
+      final b = bodies[j];
+      if (a.isStatic && b.isStatic) return;
+
+      final dx = b.x - a.x;
+      final dy = b.y - a.y;
+      final minDist = a.radius + b.radius;
+      final distSq = dx * dx + dy * dy;
+      if (distSq >= minDist * minDist) return;
+
+      final dist = distSq > 1e-9 ? math.sqrt(distSq) : 0.001;
+      final nx = dx / dist;
+      final ny = dy / dist;
+      final invMassSum = a.invMass + b.invMass;
+      if (invMassSum <= 0) return;
+
+      final penetration = minDist - dist;
+      const slop = 0.25;
+      const percent = 0.72;
+      if (penetration > slop) {
+        final corr = ((penetration - slop) / invMassSum) * percent;
+        if (!a.isStatic) {
+          a.x -= nx * corr * a.invMass;
+          a.y -= ny * corr * a.invMass;
+        }
+        if (!b.isStatic) {
+          b.x += nx * corr * b.invMass;
+          b.y += ny * corr * b.invMass;
+        }
+      }
+
+      final rvx = b.vx - a.vx;
+      final rvy = b.vy - a.vy;
+      final velAlongNormal = rvx * nx + rvy * ny;
+      if (velAlongNormal > 0) return;
+
+      final e = math.min(a.restitution, b.restitution);
+      final jNormal = -(1.0 + e) * velAlongNormal / invMassSum;
+
+      final ix = nx * jNormal;
+      final iy = ny * jNormal;
+      if (!a.isStatic) {
+        a.vx -= ix * a.invMass;
+        a.vy -= iy * a.invMass;
+      }
+      if (!b.isStatic) {
+        b.vx += ix * b.invMass;
+        b.vy += iy * b.invMass;
+      }
+
+      final tx = -ny;
+      final ty = nx;
+      final vt = rvx * tx + rvy * ty;
+      final jt = (-vt / invMassSum).clamp(
+        -jNormal * friction,
+        jNormal * friction,
+      );
+      if (!a.isStatic) {
+        a.vx -= tx * jt * a.invMass;
+        a.vy -= ty * jt * a.invMass;
+        a.angularVel -= jt * a.radius * a.invInertia * 0.6;
+      }
+      if (!b.isStatic) {
+        b.vx += tx * jt * b.invMass;
+        b.vy += ty * jt * b.invMass;
+        b.angularVel += jt * b.radius * b.invInertia * 0.6;
+      }
+
+      if (iter == 0 && onCollision != null) {
+        onCollision!(a, b, -velAlongNormal);
+      }
+    }
+
+    if (count > 64) {
+      var maxR = 1.0;
       for (var i = 0; i < count; i++) {
-        final a = bodies[i];
-        for (var j = i + 1; j < count; j++) {
-          final b = bodies[j];
-          if (a.isStatic && b.isStatic) continue;
-
-          final dx = b.x - a.x;
-          final dy = b.y - a.y;
-          final minDist = a.radius + b.radius;
-          final distSq = dx * dx + dy * dy;
-          if (distSq >= minDist * minDist) continue;
-
-          final dist = distSq > 1e-9 ? math.sqrt(distSq) : 0.001;
-          final nx = dx / dist;
-          final ny = dy / dist;
-          final invMassSum = a.invMass + b.invMass;
-          if (invMassSum <= 0) continue;
-
-          final penetration = minDist - dist;
-          const slop = 0.25;
-          const percent = 0.72;
-          if (penetration > slop) {
-            final corr = ((penetration - slop) / invMassSum) * percent;
-            if (!a.isStatic) {
-              a.x -= nx * corr * a.invMass;
-              a.y -= ny * corr * a.invMass;
-            }
-            if (!b.isStatic) {
-              b.x += nx * corr * b.invMass;
-              b.y += ny * corr * b.invMass;
-            }
-          }
-
-          final rvx = b.vx - a.vx;
-          final rvy = b.vy - a.vy;
-          final velAlongNormal = rvx * nx + rvy * ny;
-          if (velAlongNormal > 0) continue;
-
-          final e = math.min(a.restitution, b.restitution);
-          final jNormal = -(1.0 + e) * velAlongNormal / invMassSum;
-
-          final ix = nx * jNormal;
-          final iy = ny * jNormal;
-          if (!a.isStatic) {
-            a.vx -= ix * a.invMass;
-            a.vy -= iy * a.invMass;
-          }
-          if (!b.isStatic) {
-            b.vx += ix * b.invMass;
-            b.vy += iy * b.invMass;
-          }
-
-          final tx = -ny;
-          final ty = nx;
-          final vt = rvx * tx + rvy * ty;
-          final jt = (-vt / invMassSum).clamp(
-            -jNormal * friction,
-            jNormal * friction,
-          );
-          if (!a.isStatic) {
-            a.vx -= tx * jt * a.invMass;
-            a.vy -= ty * jt * a.invMass;
-            a.angularVel -= jt * a.radius * a.invInertia * 0.6;
-          }
-          if (!b.isStatic) {
-            b.vx += tx * jt * b.invMass;
-            b.vy += ty * jt * b.invMass;
-            b.angularVel += jt * b.radius * b.invInertia * 0.6;
-          }
-
-          if (iter == 0 && onCollision != null) {
-            onCollision!(a, b, -velAlongNormal);
+        if (bodies[i].radius > maxR) maxR = bodies[i].radius;
+      }
+      final cellSize = maxR * 2.5;
+      final worldW = math.max(1.0, rightBound - leftBound);
+      var hash = _broadphase;
+      if (hash == null ||
+          _broadphaseCellSize != cellSize ||
+          _broadphaseWidth != worldW) {
+        hash = _broadphase = SpatialHash(
+          cellSize: cellSize,
+          worldWidth: worldW,
+          expectedCapacity: count,
+        );
+        _broadphaseCellSize = cellSize;
+        _broadphaseWidth = worldW;
+      }
+      for (var iter = 0; iter < velocityIterations; iter++) {
+        hash.clear();
+        for (var i = 0; i < count; i++) {
+          final b = bodies[i];
+          hash.insert(i, b.x - leftBound, b.y);
+        }
+        hash.forEachNearbyPair((i, j) => resolvePair(i, j, iter));
+      }
+    } else {
+      for (var iter = 0; iter < velocityIterations; iter++) {
+        for (var i = 0; i < count; i++) {
+          for (var j = i + 1; j < count; j++) {
+            resolvePair(i, j, iter);
           }
         }
       }

@@ -1,41 +1,31 @@
-<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="title desc" viewBox="0 0 1040 420" width="1040" height="420">
-<title id="title">ZARVAN CPU benchmarks: P0 baseline vs fresh run</title><desc id="desc">Sum of median times by suite across 106 shared cases. Lower is better. P0 was captured December 14, 2026; the fresh run was captured December 19, 2026 on the same Apple M1 Pro.</desc>
-<rect width="1040" height="420" rx="18" fill="#10151d"/>
-<style>text{font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}.axis{fill:#a6adba;font-size:13px}.label{fill:#f2eee5;font-size:15px}.small{fill:#a6adba;font-size:12px}.title{fill:#f2eee5;font-size:22px;font-weight:700}.value{fill:#f2eee5;font-size:13px;font-weight:600}</style>
-<text x="40" y="42" class="title">P0 baseline vs fresh runtime capture</text>
-<text x="40" y="66" class="small">Sum of case medians · same Apple M1 Pro · 106 shared CPU cases · lower is better</text>
-<rect x="690" y="84" width="13" height="13" rx="3" fill="#81a8e3"/><text x="710" y="95" class="small">P0 · 14 Dec</text>
-<rect x="825" y="84" width="13" height="13" rx="3" fill="#d8b46d"/><text x="845" y="95" class="small">Fresh · 19 Dec</text>
-<line x1="285.0" y1="112" x2="285.0" y2="330" stroke="#303844" stroke-width="1"/>
-<text x="285.0" y="352" text-anchor="middle" class="axis">0</text>
-<line x1="391.2" y1="112" x2="391.2" y2="330" stroke="#303844" stroke-width="1"/>
-<text x="391.2" y="352" text-anchor="middle" class="axis">100</text>
-<line x1="497.3" y1="112" x2="497.3" y2="330" stroke="#303844" stroke-width="1"/>
-<text x="497.3" y="352" text-anchor="middle" class="axis">200</text>
-<line x1="603.5" y1="112" x2="603.5" y2="330" stroke="#303844" stroke-width="1"/>
-<text x="603.5" y="352" text-anchor="middle" class="axis">300</text>
-<line x1="709.6" y1="112" x2="709.6" y2="330" stroke="#303844" stroke-width="1"/>
-<text x="709.6" y="352" text-anchor="middle" class="axis">400</text>
-<line x1="815.8" y1="112" x2="815.8" y2="330" stroke="#303844" stroke-width="1"/>
-<text x="815.8" y="352" text-anchor="middle" class="axis">500</text>
-<line x1="921.9" y1="112" x2="921.9" y2="330" stroke="#303844" stroke-width="1"/>
-<text x="921.9" y="352" text-anchor="middle" class="axis">600</text>
-<text x="40" y="142" class="label">ECS &amp; world</text><text x="40" y="161" class="small">54 matched cases · 3.83×</text>
-<rect x="285" y="123" width="421.1" height="17" rx="5" fill="#81a8e3"/>
-<text x="714.1" y="136" class="value">396.6 ms</text>
-<rect x="285" y="148" width="109.9" height="17" rx="5" fill="#d8b46d"/>
-<text x="402.9" y="161" class="value">103.5 ms</text>
-<text x="40" y="212" class="label">Physics</text><text x="40" y="231" class="small">27 matched cases · 4.94×</text>
-<rect x="285" y="193" width="125.2" height="17" rx="5" fill="#81a8e3"/>
-<text x="418.2" y="206" class="value">117.9 ms</text>
-<rect x="285" y="218" width="25.4" height="17" rx="5" fill="#d8b46d"/>
-<text x="318.4" y="231" class="value">23.9 ms</text>
-<text x="40" y="282" class="label">Concurrency</text><text x="40" y="301" class="small">25 matched cases · 2.01×</text>
-<rect x="285" y="263" width="101.1" height="17" rx="5" fill="#81a8e3"/>
-<text x="394.1" y="276" class="value">95.2 ms</text>
-<rect x="285" y="288" width="50.2" height="17" rx="5" fill="#d8b46d"/>
-<text x="343.2" y="301" class="value">47.3 ms</text>
-<text x="40" y="374" class="label">All three suites · 106 cases</text>
-<text x="680" y="374" class="value">609.8 → 174.6 ms · 71.4% lower · 3.49×</text>
-<text x="40" y="401" class="small">The sum is an aggregate over separate tests, not one game frame or a cross-engine score.</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="314" viewBox="0 0 920 314" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">
+<defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#0b1020"/><stop offset="100%" stop-color="#111827"/></linearGradient></defs>
+<rect width="920" height="314" rx="16" fill="url(#bg)"/>
+<text x="22" y="38" fill="#f8fafc" font-size="20" font-weight="700">ZARVAN Latest Android GPU Grades (81 Render Scenes)</text>
+<text x="22" y="62" fill="#94a3b8" font-size="12.5">Samsung SM S731B · Exynos 2400e · Impeller Vulkan · 384×832 fullscreen · P95 + dRSS gated (27 Dec 2026)</text>
+<line x1="340.0" y1="82" x2="340.0" y2="268" stroke="#1f2937" stroke-width="1"/>
+<text x="340.0" y="290" fill="#64748b" font-size="11" text-anchor="middle">0.0 scenes</text>
+<line x1="452.5" y1="82" x2="452.5" y2="268" stroke="#1f2937" stroke-width="1"/>
+<text x="452.5" y="290" fill="#64748b" font-size="11" text-anchor="middle">10.0 scenes</text>
+<line x1="565.0" y1="82" x2="565.0" y2="268" stroke="#1f2937" stroke-width="1"/>
+<text x="565.0" y="290" fill="#64748b" font-size="11" text-anchor="middle">20.0 scenes</text>
+<line x1="677.5" y1="82" x2="677.5" y2="268" stroke="#1f2937" stroke-width="1"/>
+<text x="677.5" y="290" fill="#64748b" font-size="11" text-anchor="middle">30.0 scenes</text>
+<line x1="790.0" y1="82" x2="790.0" y2="268" stroke="#1f2937" stroke-width="1"/>
+<text x="790.0" y="290" fill="#64748b" font-size="11" text-anchor="middle">40.0 scenes</text>
+<text x="22" y="110" fill="#e2e8f0" font-size="12.5">144 FPS Lock (P95 ≤ 6.94 ms)</text>
+<rect x="340" y="98" width="405.0" height="16" rx="5" fill="#22c55e"/>
+<text x="804" y="110" fill="#cbd5e1" font-size="12" font-weight="600">36 scenes</text>
+<text x="22" y="144" fill="#e2e8f0" font-size="12.5">120 FPS Lock (P95 ≤ 8.33 ms)</text>
+<rect x="340" y="132" width="33.8" height="16" rx="5" fill="#22c55e"/>
+<text x="804" y="144" fill="#cbd5e1" font-size="12" font-weight="600">3 scenes</text>
+<text x="22" y="178" fill="#e2e8f0" font-size="12.5">60 FPS Lock (P95 ≤ 16.67 ms)</text>
+<rect x="340" y="166" width="270.0" height="16" rx="5" fill="#22c55e"/>
+<text x="804" y="178" fill="#cbd5e1" font-size="12" font-weight="600">24 scenes</text>
+<text x="22" y="212" fill="#e2e8f0" font-size="12.5">Over 60 Jank</text>
+<rect x="340" y="200" width="191.2" height="16" rx="5" fill="#22c55e"/>
+<text x="804" y="212" fill="#cbd5e1" font-size="12" font-weight="600">17 scenes</text>
+<text x="22" y="246" fill="#e2e8f0" font-size="12.5">Critical Drop (&gt; 33.3 ms med)</text>
+<rect x="340" y="234" width="11.2" height="16" rx="5" fill="#22c55e"/>
+<text x="804" y="246" fill="#cbd5e1" font-size="12" font-weight="600">1 scenes</text>
 </svg>

@@ -14,16 +14,17 @@ ZARVAN keeps performance notes close to the feature they measure. This page sepa
 <div class="zv-metrics">
 <div class="zv-metric-card"><strong>3.14 ms</strong><span>Web avg · 400 seeded sprites · Post-FX off</span></div>
 <div class="zv-metric-card"><strong>4.55 ms</strong><span>Android avg · 400 sprites · real device FrameTiming</span></div>
-<div class="zv-metric-card"><strong>3.49× faster</strong><span>Desktop AOT CPU · P0 → fresh run · 106 shared cases</span></div>
+<div class="zv-metric-card"><strong>36 / 81</strong><span>Android scenes · 144 FPS Lock (P95 + dRSS gated)</span></div>
 </div>
 
 ## Android device profile · 27 Dec 2026
 
-Latest Flutter Profile AOT run on a physical **Samsung SM S731B** (Exynos 2400e, Android 17 / API 37, Impeller Vulkan, `384×832` logical viewport) covering **100 strictly graded fullscreen cases** — raw data: [android_sm_s731b_2026-12-27.json](data/android_sm_s731b_2026-12-27.json).
+Latest Flutter Profile AOT run on a physical **Samsung SM S731B** (Exynos 2400e, Android 17 / API 37, Impeller Vulkan, `384×832` logical viewport) covering **130 strictly graded fullscreen cases** — raw data: [android_sm_s731b_2026-12-27.json](data/android_sm_s731b_2026-12-27.json). This page reports the **latest measured run only** (no historical P0/before-after series); cross-engine comparisons remain in the dedicated section below.
 
-- **CPU & Physics:** `ecs.fixed_step (n=100k)` **0.426 ms** · `ultra.ecs_cpu.1M_step` **6.260 ms** · `collision.dense (n=5k)` **1.198 ms** · `collision.mixed_radius (n=2k)` **1.177 ms** · `pathfinding.find_path (128×128)` **0.366 ms** · `rigid_body_2d (500)` **1.769 ms** · `verlet_rope (100)` **3.661 ms** · `snapshot_restore_100pct (10k)` **34.776 ms** · `world_delta_heavy (25k, 50% dirty)` **55.849 ms**.
-- **Rendering (0/N jank at 60 FPS, P95-gated):** `sprites.batched (n=1k)` GPU **0.70 ms** (P95 **1.18 ms**) · `sprites.batched (n=10k)` GPU **0.91 ms** (P95 **1.11 ms**) · `sprites.nonuniform (n=2k)` GPU **1.67 ms** · `parallax.5_layers` GPU **2.16 ms** · `nineslice.200_panels` GPU **2.04 ms** · `nineslice_storm.1k_panels` UI **2.83 ms** / GPU **1.66 ms** (**144 FPS lock**) · `hudbar_hell.10k_anim` UI **7.83 ms** / GPU **3.50 ms** · `shape_dashed_5k` UI **7.10 ms** / GPU **6.54 ms** · `ribbon_trails.1k_x16` UI **6.58 ms** / GPU **5.62 ms** · `postfx.bloom` / `crt` GPU **0.91 / 0.93 ms** · `tilemap_animated_256` UI **1.37 ms** / GPU **0.96 ms** (**144 FPS lock**).
-- **Lighting & Combined Titan:** `lighting_64_single_pass` UI **3.48 ms** / GPU **1.93 ms** (**144 FPS lock**) · `lighting_64_gpu_shadows` UI **5.64 ms** / GPU **13.84 ms** · `titan.mixed_sprites_25k_fx` UI **12.17 ms** / GPU **1.92 ms** · `titan.apocalypse_v2.90k` (44,158 entities) UI **25.84 ms** / GPU **8.71 ms** (**0/12 jank on GPU**).
+- **GPU grades (81 render scenes, P95 + dRSS gated):** **36** `144 FPS Lock` · **3** `120 FPS Lock` · **24** `60 FPS Lock` · **17** `Over 60 Jank` · **1** `Critical Drop` (`unity2d.shapes_100k_mixed`).
+- **CPU & Physics:** `MovementSystem (1M)` **4.848 ms** · `ECS iter (500k)` **1.072 ms** · `FixedStep (100k)` **0.399 ms** · `Structural churn (20k)` **0.840 ms** · `EventBus (100k)` **5.559 ms** · `RigidBody2D (2k)` **1.047 ms** · `RigidBody stack (500, 4-iter)` **0.404 ms** · `Collision dense (5k)` **1.542 ms** · `Collision mixed-radius (2k)` **1.556 ms** · `CCD sweep (2k vs 10k)` **1.841 ms** · `Verlet (50×48)` **2.121 ms** · `A* spiral maze (128×128)` **0.072 ms** · `JobSystem batch64 (4 workers)` **2.074 ms**.
+- **Rendering:** `sprites.batched (n=10k)` **1.50 / 0.72 ms** · `sprite_animation.10k` **3.31 / 1.30 ms** · `lighting_night_city.128_lights` **2.96 / 1.55 ms** · `ribbon_bullet_trails.2500_x16` **5.09 / 3.37 ms** · `hudbar_hell.10k_anim` **3.92 / 1.79 ms** · `nineslice_storm.1k_panels` **2.43 / 1.64 ms** · `frustum_cull.50k_98pct` **5.17 / 1.22 ms** · `fixed_step_interp.20k` **3.67 / 1.45 ms** · `bunnymark.ramp_10k_to_30k` **4.85 / 1.40 ms** · `vampire_survivors.25k_swarm` **6.23 / 2.08 ms** · `frame_pacing_soak.180f` **4.35 / 5.28 ms** (**0/180 jank**).
+- **Extreme ceilings:** `grand_finale.all_systems_60k` UI **23.12 ms** / GPU **5.58 ms** (**0/24 jank on GPU**) · `sprites_250k_static` UI **26.25 ms** / GPU **10.95 ms** · `sprites_250k_moving` UI **27.81 ms** / GPU **10.26 ms** · `shapes_100k_mixed` UI **39.38 ms** / GPU **22.73 ms**.
 
 Single-run device GPU medians vary with thermal state and clock scaling.
 
@@ -175,22 +176,13 @@ The full run measured **144 cases across six suites** on an Apple M1 Pro (macOS 
 | Rendering · Flutter test JIT CPU | 10 | `TileMap 128×128` (`StaticTileMapCache`) | 0.058 ms/paint | 0.171 ms |
 | Gameplay · Flutter test JIT | 13 | Top-down action · 5k entities | 0.909 ms/tick | 1.104 ms |
 
-Across **106 shared ECS, physics, and concurrency CPU cases**, the sum of case medians decreased from **609.804 ms** in the P0 capture to **174.642 ms** in the fresh run: **71.4% lower (3.49×)**. This sum aggregates separate tests; it is not one game's frame time. Memory probes are reported separately and are excluded from the 106-case aggregate.
+![ZARVAN Latest Android GPU Grades (81 Render Scenes)](img/runtime-suite-comparison.svg)
 
-| Suite | Shared cases | P0 sum of medians | Fresh sum of medians | Reduction |
-|---|---:|---:|---:|---:|
-| ECS | 54 | 396.647 ms | 103.490 ms | 73.9% |
-| Physics | 27 | 117.931 ms | 23.885 ms | 79.7% |
-| Concurrency | 25 | 95.225 ms | 47.267 ms | 50.4% |
-| **Total** | **106** | **609.804 ms** | **174.642 ms** | **71.4%** |
+![Latest GPU Raster Time — Median and P95](img/runtime-workload-snapshot.svg)
 
-![P0 baseline compared with the fresh ZARVAN runtime capture](img/runtime-suite-comparison.svg)
+![Latest On-Device CPU and Physics Scaling](img/runtime-scaling.svg)
 
-![Fresh gameplay and rendering benchmark medians and p95](img/runtime-workload-snapshot.svg)
-
-![ECS query and collision scaling across workload sizes](img/runtime-scaling.svg)
-
-The fresh [144-case JSON dataset](data/zarvan_runtime_2026-12-22.json) and [CSV](data/zarvan_runtime_2026-12-22.csv) record per-suite timestamps, SDKs, compilation modes, sample counts, and p95/p99 values. The previous [2026-12-19 capture](data/zarvan_runtime_2026-12-19.json), [P0 baseline](data/p0_baseline_aot.json), [Android P2-A dataset](data/p2_baseline_android_sm_s731b.json), and [full P0/P1/P2 report](performance-baseline.md) remain available for other comparisons.
+Latest raw dataset: [android_sm_s731b_2026-12-27.json](data/android_sm_s731b_2026-12-27.json) (130 fullscreen cases).
 
 ## Post-processing cost
 
@@ -308,27 +300,13 @@ thermal analysis. Record the Mac model, OS, SDK, commit, scenario and
 measurement method with every result. CI timings alone cannot establish
 reduced Mac heating or sustained 60 FPS.
 
-## P0/P1 Engine & Android Device Baseline
+## Reproduce all suites
 
-The benchmark suite covers ECS (up to 1,000,000 entities), physics, memory layout,
-isolate concurrency, real-world gameplay workloads, and on-device Android Profile
-AOT + Impeller Vulkan `FrameTiming` measurements on a physical **Samsung SM-S731B**
-(Exynos 2400e, Android 17, 1080×2340 @ 450 dpi):
-
-- **Total P0 → P2 CPU improvement**:
-  - **Desktop (Apple M1 Pro AOT)**: **-68.0% (3.12× faster)** across all 106 shared CPU benchmarks.
-  - **Mobile (Samsung SM-S731B Android 17 Profile AOT)**: **-82.6% (5.76× faster)** across all 13 CPU benchmarks, with **0 / 90 dropped frames** across all 10 GPU scenes.
-- **Mixed-radius collision (`1x r=200 + 2,000x r=4`)**: **42.43 ms → 0.95 ms** (M1 Pro, **44.6× faster**) and **44.46 ms → 1.38 ms** (Android, **32.2× faster**).
-- **Dense 5,000-entity collision on Android**: **2.92 ms → 1.97 ms (-32.5%)**.
-- **10,000 visible batched sprites on Android**: **1.09 ms** GPU raster median, **3.46 ms** avg paint (pooled `_SpriteBatchPool`), **0 / 90 dropped frames** at 60 FPS.
-- **8-light 48-ray CPU shadows on Android**: UI median **2.32 ms → 1.32 ms (-43%)**, GPU median **4.14 ms**, **0 / 90 dropped frames**.
-- **Reproduce all suites**: `python3 tool/run_benchmarks.py --mode=full --aot` (desktop) or `packages/zarvan_flutter/benchmark/mobile_profile_benchmark.dart` (on-device `--profile`).
-
-See the full Before/After report, datasets, and P2 roadmap in [P0/P1 Performance Baseline & Optimization Roadmap](performance-baseline.md).
+- Desktop AOT: `python3 tool/run_benchmarks.py --mode=full --aot`
+- On-device Android Profile: `flutter run --profile -d <device-id> -t benchmark/mobile_profile_benchmark.dart` (inside `packages/zarvan_flutter`)
 
 ## More measurements
 
-- [P0 Performance Baseline & Optimization Roadmap](performance-baseline.md)
 - [Rendering pipeline](concepts/rendering.md)
 - [Performance concepts](concepts/performance.md)
 - [Post-processing and screen effects](concepts/post-processing.md)

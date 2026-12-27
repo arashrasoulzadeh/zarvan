@@ -2,11 +2,11 @@
 
 # Repository, tooling, CI and supporting assets
 
-[Inventory home](README.md) · 160 paths · Exact paths relative to repository root.
+[Inventory home](README.md) · 161 paths · Exact paths relative to repository root.
 
 Use the public entrypoints, implementation, docs and corresponding tests together. Presence here is not a claim that a file is public API or that its tests pass.
 
-## CLI and tooling (35)
+## CLI and tooling (36)
 
 ### `tool`
 
@@ -20,6 +20,7 @@ Use the public entrypoints, implementation, docs and corresponding tests togethe
 - `tool/check_performance_tuning.py`
 - `tool/coverage.sh`
 - `tool/gen_bunnymark_comparison_chart.py`
+- `tool/gen_polished_benchmark_charts.py`
 - `tool/gen_postfx_charts.py`
 - `tool/gen_runtime_benchmark_charts.py`
 - `tool/install_hooks.sh`

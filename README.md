@@ -56,7 +56,9 @@ The generated Flutter app extends `Game`, supplies a starting `Scene`, then call
 
 Latest **130-case fullscreen benchmark** measured on a physical **Samsung SM S731B** (Exynos 2400e, Android 17 / API 37, Flutter Profile AOT, Impeller Vulkan, `384×832` logical viewport) — raw data: [Android SM S731B 2026-12-27 JSON](docs/data/android_sm_s731b_2026-12-27.json). All charts and tables report the **latest run only**; the [full benchmark report](https://meetarash.ir/zarvan/benchmarks/) includes methodology and cross-engine comparisons.
 
-| Category | Workload | Median | P95 |
+> **How to read comparisons:** For **timings (`ms`, `µs`, `P95`)**, **↓ lower is better**. For **FPS lock counts and completion scores**, **↑ higher is better**.
+
+| Category | Workload | Median ↓ | P95 ↓ |
 |---|---|---:|---:|
 | ECS · AOT | `MovementSystem` · 1,000,000 entities | 5.266 ms/tick | 5.773 ms |
 | ECS · AOT | Contiguous iteration · 500,000 entities | 1.132 ms/pass | 1.168 ms |
@@ -72,32 +74,34 @@ Latest **130-case fullscreen benchmark** measured on a physical **Samsung SM S73
 | Pathfinding · AOT | A* spiral maze · 128×128 | 0.077 ms/path | 0.081 ms |
 | Concurrency · AOT | `JobSystem` pathfinding batch · 64 (4 workers) | 3.590 ms/batch | 4.182 ms |
 
-### Latest GPU & UI Highlights (81 Render Scenes · P95 + dRSS Gated)
+### Latest GPU & UI Highlights (81 Render Scenes · P95 + dRSS Gated · ↑ Higher FPS tiers are better)
 
-**35** `144 FPS Lock` · **8** `120 FPS Lock` · **23** `60 FPS Lock` · **14** `Over 60 Jank` · **1** `Critical Drop` (`unity2d.shapes_100k_mixed`).
+**35** `144 FPS Lock` (43.2%) · **8** `120 FPS Lock` (9.9%) · **23** `60 FPS Lock` (28.4%) · **14** `Over 60 Jank` (17.3%) · **1** `Critical Drop` (1.2%, `unity2d.shapes_100k_mixed`).
 
-- **144 FPS Lock:** `sprites.batched (n=10k)` **1.56 / 0.81 ms** (UI/GPU) · `sprite_animation.10k` **3.59 / 1.30 ms** · `parallax.5_layers` **0.34 / 0.64 ms** · `tilemap_cache_zoom.512x512` **2.68 / 0.94 ms** · `nineslice_storm.1k_panels` **2.56 / 1.74 ms** · `lighting_night_city.128_lights` **2.99 / 1.96 ms** · `frame_pacing_soak.180f` (**0/180 jank**) **3.91 / 1.15 ms**.
-- **120 FPS Lock:** `hudbar_hell.10k_anim` **4.71 / 1.54 ms** · `frustum_cull.50k_98pct` **5.48 / 1.38 ms** · `rts_army.20k_units_selection` **5.58 / 4.21 ms** · `ribbon_bullet_trails.2500_x16` **5.01 / 3.34 ms**.
-- **60 FPS Lock:** `platformer.huge_level_1024` **1.41 / 4.89 ms** (**0/36 jank**) · `shape_dashed_5k` **4.58 / 4.61 ms** · `vampire_survivors.25k_swarm` **6.31 / 2.87 ms** · `z_sort_stress.40k_1000z` **10.61 / 6.52 ms**.
+- **144 FPS Lock (≤ 6.9 ms, 0 jank):** `sprites.batched (n=10k)` **1.56 / 0.81 ms** (UI/GPU) · `sprite_animation.10k` **3.59 / 1.30 ms** · `parallax.5_layers` **0.34 / 0.64 ms** · `tilemap_cache_zoom.512x512` **2.68 / 0.94 ms** · `nineslice_storm.1k_panels` **2.56 / 1.74 ms** · `lighting_night_city.128_lights` **2.99 / 1.96 ms** · `frame_pacing_soak.180f` (**0/180 jank**) **3.91 / 1.15 ms**.
+- **120 FPS Lock (≤ 8.3 ms, 0 jank):** `hudbar_hell.10k_anim` **4.71 / 1.54 ms** · `frustum_cull.50k_98pct` **5.48 / 1.38 ms** · `rts_army.20k_units_selection` **5.58 / 4.21 ms** · `ribbon_bullet_trails.2500_x16` **5.01 / 3.34 ms**.
+- **60 FPS Lock (≤ 16.7 ms, 0 jank):** `platformer.huge_level_1024` **1.41 / 4.89 ms** (**0/36 jank**) · `shape_dashed_5k` **4.58 / 4.61 ms** · `vampire_survivors.25k_swarm` **6.31 / 2.87 ms** · `z_sort_stress.40k_1000z` **10.61 / 6.52 ms**.
 - **Extreme Ceilings:** `sprites_250k_static` UI **26.19 ms** / GPU **10.66 ms** (**0/24 jank GPU**) · `sprites_250k_moving` UI **27.60 ms** / GPU **10.32 ms** (**0/24 jank GPU**) · `grand_finale.all_systems_60k` UI **20.88 ms** / GPU **4.91 ms** · `shapes_100k_mixed` UI **37.99 ms** / GPU **22.41 ms**.
 
-![ZARVAN Latest Android GPU Grades (81 Render Scenes)](docs/img/runtime-suite-comparison.svg)
+![ZARVAN Latest Android GPU Grades (81 Render Scenes) — More in green is better](docs/img/runtime-suite-comparison.svg)
 
-![Latest GPU Raster Time — Median and P95](docs/img/runtime-workload-snapshot.svg)
+![Latest GPU Raster Time — Median and P95 (Lower is better)](docs/img/runtime-workload-snapshot.svg)
 
-![Latest On-Device CPU and Physics Scaling](docs/img/runtime-scaling.svg)
+![Fastest 12 On-Device CPU and Physics Benchmarks — Median and P95 (Lower is better)](docs/img/runtime-scaling.svg)
 
-### Bunnymark engine comparison
+### Bunnymark engine comparison (↓ Lower is better)
+
+Both **Godot 4.5.1 (Mobile/Vulkan)** and **ZARVAN (Flutter Profile AOT/Impeller)** ran on the same **Samsung SM S731B** (30 warm-up frames, 5-second capture).
 
 <!-- BUNNYMARK_RESULTS_START -->
-| Sprite count | Godot CPU render · median / P95 (ms) · SM S731B · 2026-12-19 | ZARVAN CPU paint · median / P95 (ms) · SM S731B · 2026-12-19 | Godot GPU render · median / P95 (ms) · SM S731B · 2026-12-19 | ZARVAN GPU raster · median / P95 (ms) · SM S731B · 2026-12-19 |
-|---:|---|---|---|---|
+| Sprite count | Godot CPU render ↓ · median / P95 (ms) · SM S731B · 2026-12-19 | ZARVAN CPU paint ↓ · median / P95 (ms) · SM S731B · 2026-12-19 | Godot GPU render ↓ · median / P95 (ms) · SM S731B · 2026-12-19 | ZARVAN GPU raster ↓ · median / P95 (ms) · SM S731B · 2026-12-19 |
+|---:|---:|---:|---:|---:|
 | 5,000 | 1.049 / 1.211 | 0.909 / 2.386 | 3.748 / 4.631 | 0.908 / 2.174 |
 | 10,000 | 1.371 / 1.546 | 2.870 / 5.559 | 5.112 / 5.860 | 1.437 / 8.967 |
 | 20,000 | 2.485 / 2.824 | 3.530 / 5.048 | 7.164 / 8.485 | 9.947 / 13.574 |
 <!-- BUNNYMARK_RESULTS_END -->
 
-![Bunnymark engine comparison graph](docs/img/bunnymark-engine-comparison.svg)
+![Bunnymark comparison: Godot 4.5.1 vs ZARVAN on Samsung SM S731B (Lower is better)](docs/img/bunnymark-engine-comparison.svg)
 
 A small simulation looks like this:
 

@@ -17,18 +17,22 @@ description: "آخرین نتایج اندازه‌گیری‌شدهٔ زروا�
 <div class="zv-metric-card"><strong>3.14 ms</strong><span>میانگین وب · ۴۰۰ اسپرایت · بدون پس‌پردازش</span></div>
 </div>
 
+!!! tip "راهنمای خواندن نمودارها و جدول‌ها"
+    - **زمان‌ها (`ms`، `µs`، `P95`):** **↓ کمتر بهتر است** — زمان کمتر یعنی حاشیهٔ امن بیشتر درون بودجهٔ `16.7 ms` (۶۰ FPS)، `8.3 ms` (۱۲۰ FPS) و `6.9 ms` (۱۴۴ FPS).
+    - **تعداد صحنه‌های قفل‌شده در FPS بالا و امتیازهای تکمیل (`F / 100`، `٪`):** **↑ بیشتر بهتر است**.
+
 ## ۱. پروفایل واقعی اندروید · ۲۷ دسامبر ۲۰۲۶ { #android-profile-2026-12-27 }
 
 اجرای **Flutter Profile AOT** روی گوشی فیزیکی **Samsung SM S731B** (تراشهٔ Exynos 2400e، اندروید ۱۷ / API 37، رندرر Impeller Vulkan، نمای منطقی `384×832` با DPR برابر `2.8125`) شامل **۱۳۰ سناریوی تمام‌صفحه**. دادهٔ خام: [android_sm_s731b_2026-12-27.json](../data/android_sm_s731b_2026-12-27.json).
 
-**جمع‌بندی گرید GPU (۸۱ صحنهٔ رندر، با گیت سخت‌گیرانهٔ P95، جَنک صفر و `dRSS < 25 MB`):**
-**۳۵** `144 FPS Lock` · **۸** `120 FPS Lock` · **۲۳** `60 FPS Lock` · **۱۴** `Over 60 Jank` · **۱** `Critical Drop` (`unity2d.shapes_100k_mixed`).
+**جمع‌بندی گرید GPU (۸۱ صحنهٔ رندر، با گیت سخت‌گیرانهٔ P95، جَنک صفر و `dRSS < 25 MB` · ↑ سهم بیشتر در رده‌های سبز بهتر است):**
+**۳۵** `144 FPS Lock` (۴۳٫۲٪) · **۸** `120 FPS Lock` (۹٫۹٪) · **۲۳** `60 FPS Lock` (۲۸٫۴٪) · **۱۴** `Over 60 Jank` (۱۷٫۳٪) · **۱** `Critical Drop` (۱٫۲٪، `unity2d.shapes_100k_mixed`).
 
-![نمرات GPU آخرین اجرای اندروید زروان (۸۱ صحنه)](../img/runtime-suite-comparison.svg)
+![نمرات GPU آخرین اجرای اندروید زروان (۸۱ صحنه) — سهم بیشتر در سبز بهتر است](../img/runtime-suite-comparison.svg)
 
-### رندرینگ، تایل‌مپ و پارالاکس
+### رندرینگ، تایل‌مپ و پارالاکس (↓ زمان کمتر بهتر است)
 
-| سناریو | میانهٔ UI | میانهٔ GPU | P95 GPU | جَنک (60 FPS) | گرید |
+| سناریو | میانهٔ UI ↓ | میانهٔ GPU ↓ | P95 GPU ↓ | جَنک (60 FPS) ↓ | گرید ↑ |
 |---|---:|---:|---:|---:|---|
 | `mobile.render.sprites.batched.n10000` | 1.56 ms | 0.81 ms | 1.51 ms | 0/90 | `144 FPS Lock` |
 | `mobile.render.parallax.5_layers` | 0.34 ms | 0.64 ms | 0.82 ms | 0/75 | `144 FPS Lock` |
@@ -45,20 +49,20 @@ description: "آخرین نتایج اندازه‌گیری‌شدهٔ زروا�
 | `unity2d.rts_army.20k_units_selection` | 5.58 ms | 4.21 ms | 5.11 ms | 0/36 | `120 FPS Lock` |
 | `unity2d.platformer.huge_level_1024` | 1.41 ms | 4.89 ms | 13.35 ms | 0/36 | `60 FPS Lock` |
 
-![میانه و P95 زمان GPU در آخرین اجرا](../img/runtime-workload-snapshot.svg)
+![میانه و P95 زمان GPU در آخرین اجرا (کمتر بهتر است)](../img/runtime-workload-snapshot.svg)
 
-### سقف‌های سنگین (Stress Ceilings)
+### سقف‌های سنگین (Stress Ceilings · ↓ زمان کمتر بهتر است)
 
-| سناریو | میانهٔ UI | میانهٔ GPU | P95 GPU | گرید |
+| سناریو | میانهٔ UI ↓ | میانهٔ GPU ↓ | P95 GPU ↓ | گرید ↑ |
 |---|---:|---:|---:|---|
 | `unity2d.grand_finale.all_systems_60k` | 20.88 ms | 4.91 ms | 7.09 ms | `Over 60 Jank` |
 | `unity2d.sprites_250k_static` | 26.19 ms | 10.66 ms | 13.06 ms | `Over 60 Jank` |
 | `unity2d.sprites_250k_moving` | 27.60 ms | 10.32 ms | 14.34 ms | `Over 60 Jank` |
 | `unity2d.shapes_100k_mixed` | 37.99 ms | 22.41 ms | 26.79 ms | `Critical Drop` |
 
-### ECS، فیزیک و هم‌زمانی (AOT روی گوشی)
+### ECS، فیزیک و هم‌زمانی (AOT روی گوشی · ↓ زمان کمتر بهتر است)
 
-| بخش | سناریو | میانه | P95 |
+| بخش | سناریو | میانه ↓ | P95 ↓ |
 |---|---|---:|---:|
 | ECS | `MovementSystem` · ۱٬۰۰۰٬۰۰۰ موجودیت | 5.266 ms/tick | 5.773 ms |
 | ECS | پیمایش پیوسته · ۵۰۰٬۰۰۰ موجودیت | 1.132 ms/pass | 1.168 ms |
@@ -74,21 +78,21 @@ description: "آخرین نتایج اندازه‌گیری‌شدهٔ زروا�
 | مسیریابی | مارپیچ A* · ۱۲۸×۱۲۸ | 0.077 ms/path | 0.081 ms |
 | هم‌زمانی | دستهٔ ۶۴ مسیریابی روی `JobSystem` (۴ کارگر) | 3.590 ms/batch | 4.182 ms |
 
-![مقیاس‌پذیری CPU و فیزیک در آخرین اجرای دستگاه](../img/runtime-scaling.svg)
+![سریع‌ترین ۱۲ بنچمارک CPU و فیزیک روی دستگاه — میانه و P95 (کمتر بهتر است)](../img/runtime-scaling.svg)
 
 دمای گوشی و تغییر فرکانس پردازنده می‌تواند روی میانهٔ اجرای تکی GPU اثر بگذارد.
 
 ## ۲. مقایسهٔ بین‌موتوری
 
-### بنچمارک رسمی Bunnymark دوبعدی (روی یک گوشی یکسان)
+### بنچمارک رسمی Bunnymark دوبعدی (روی یک گوشی یکسان · ↓ کمتر بهتر است)
 
 نسخهٔ رسمی Sprite2D در **Godot 4.5.1 Mobile** و پیاده‌سازی **زروان (Flutter Profile AOT / Impeller)** هر دو روی یک گوشی **Samsung SM S731B** با Vulkan، ۳۰ فریم گرم‌کردن و ۵ ثانیه اندازه‌گیری اجرا شدند. دادهٔ خام: [zarvan_godot_bunnymark.json](../data/zarvan_godot_bunnymark.json).
 
-![میانهٔ زمان CPU و GPU بنچمارک Bunnymark در Godot و زروان روی یک گوشی، با میله‌های P95](../img/bunnymark-engine-comparison.svg)
+![میانهٔ زمان CPU و GPU بنچمارک Bunnymark در Godot و زروان روی یک گوشی، با میله‌های P95 (کمتر بهتر است)](../img/bunnymark-engine-comparison.svg)
 
 <!-- BUNNYMARK_RESULTS_START -->
-| تعداد اسپرایت | Godot CPU render · میانه / P95 (ms) | زروان CPU paint · میانه / P95 (ms) | Godot GPU render · میانه / P95 (ms) | زروان GPU raster · میانه / P95 (ms) |
-|---:|---|---|---|---|
+| تعداد اسپرایت | Godot CPU render ↓ · میانه / P95 (ms) | زروان CPU paint ↓ · میانه / P95 (ms) | Godot GPU render ↓ · میانه / P95 (ms) | زروان GPU raster ↓ · میانه / P95 (ms) |
+|---:|---:|---:|---:|---:|
 | 5,000 | 1.049 / 1.211 | 0.909 / 2.386 | 3.748 / 4.631 | 0.908 / 2.174 |
 | 10,000 | 1.371 / 1.546 | 2.870 / 5.559 | 5.112 / 5.860 | 1.437 / 8.967 |
 | 20,000 | 2.485 / 2.824 | 3.530 / 5.048 | 7.164 / 8.485 | 9.947 / 13.574 |
@@ -96,21 +100,21 @@ description: "آخرین نتایج اندازه‌گیری‌شدهٔ زروا�
 
 ستون‌های CPU و GPU را جداگانه بخوانید: زمان‌سنج‌های Godot و Flutter دقیقاً هم‌دامنه نیستند و اسپرایت زروان یک سیلوئت هم‌ابعاد `26×37` است. منبع سناریو: [اسکریپت رسمی Bunnymark (`ff8e67a`)](https://github.com/godotengine/godot-benchmarks/blob/ff8e67af1eac6054f011ee7137163b64bd0bf7fb/benchmarks/rendering/bunnymark.gd).
 
-### امتیاز ساخت بازی با عامل‌های هوش مصنوعی (CEGame-Bench)
+### امتیاز ساخت بازی با عامل‌های هوش مصنوعی (CEGame-Bench · ↑ بیشتر بهتر است)
 
 [CEGame-Bench (arXiv، ۱۹ اکتبر ۲۰۲۶)](https://arxiv.org/abs/2610.26098) کیفیت بازی‌های ساخته‌شده توسط عامل‌ها را می‌سنجد، **نه نرخ فریم یا سرعت موتور را**. زروان در آن پژوهش حضور نداشته و این جدول صرفاً برای دید کلی از اکوسیستم آورده شده است.
 
-| موتور | میانگین امتیاز F از ۱۰۰ | یکپارچه‌سازی D1 | گیم‌پلی D2–D5 |
+| موتور | میانگین امتیاز F از ۱۰۰ ↑ | یکپارچه‌سازی D1 ↑ | گیم‌پلی D2–D5 ↑ |
 |---|---:|---:|---:|
 | Godot | 27.6 | 88.7٪ | 23.4٪ |
 | Unity | 55.2 | 97.0٪ | 56.9٪ |
 | Unreal Engine | 33.7 | 94.6٪ | 30.4٪ |
 
-## ۳. هزینهٔ پس‌پردازش (Post-FX)
+## ۳. هزینهٔ پس‌پردازش (Post-FX · ↓ کمتر بهتر است)
 
-اندازه‌گیری‌شده با ۴۰۰ اسپرایت تولیدی از طریق `FrameTiming` (میلی‌ثانیه در هر فریم — کمتر بهتر است). دادهٔ خام: [`docs/data/postfx-benchmark.json`](https://github.com/arashrasoulzadeh/zarvan/blob/main/docs/data/postfx-benchmark.json).
+اندازه‌گیری‌شده با ۴۰۰ اسپرایت تولیدی از طریق `FrameTiming` (`ms/frame` — **↓ کمتر بهتر است**). دادهٔ خام: [`docs/data/postfx-benchmark.json`](https://github.com/arashrasoulzadeh/zarvan/blob/main/docs/data/postfx-benchmark.json).
 
-| حالت | وب (سقف ۱.۶ MP) | اندروید |
+| حالت | وب (سقف ۱.۶ MP) ↓ | اندروید ↓ |
 |---|---:|---:|
 | خاموش (Off) | 3.14 ms | 4.55 ms |
 | Bloom | 13.83 ms | 25.38 ms |
@@ -119,11 +123,13 @@ description: "آخرین نتایج اندازه‌گیری‌شدهٔ زروا�
 
 ![حالت‌های پس‌پردازش زروان](../img/postfx-presets.jpg)
 
-![نمودار زمان فریم بر اساس حالت](../img/postfx-frame-time.svg)
+![نمودار زمان فریم وب بر اساس حالت — قبل و بعد از سقف ۱.۶ MP (کمتر بهتر است)](../img/postfx-frame-time.svg)
 
-![هزینهٔ اسنپ‌شات بر حسب مگاپیکسل](../img/postfx-cost-vs-pixels.svg)
+![نمودار زمان فریم اندروید با بودجهٔ ۱۲۰ و ۶۰ FPS (کمتر بهتر است)](../img/postfx-phone-frame-time.svg)
 
-## ۴. میکروبنچمارک‌های زیرسیستم‌ها (آخرین اجرا)
+![هزینهٔ اسنپ‌شات بر حسب مگاپیکسل (کمتر بهتر است)](../img/postfx-cost-vs-pixels.svg)
+
+## ۴. میکروبنچمارک‌های زیرسیستم‌ها (آخرین اجرا · ↓ کمتر بهتر است)
 
 ### مشاهده و خروجی ایجنت { #observation-diagnostics }
 

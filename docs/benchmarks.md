@@ -17,18 +17,22 @@ This page reports the **latest measured runtime snapshot** of ZARVAN — strictl
 <div class="zv-metric-card"><strong>3.14 ms</strong><span>Web avg · 400 sprites · Post-FX off</span></div>
 </div>
 
+!!! tip "How to read these charts & tables"
+    - **Timings (`ms`, `µs`, `P95`):** **↓ Lower is better** — less time per operation leaves more headroom inside the `16.7 ms` (60 FPS), `8.3 ms` (120 FPS), and `6.9 ms` (144 FPS) frame budgets.
+    - **FPS lock counts & completion scores (`F / 100`, `%`):** **↑ Higher is better**.
+
 ## 1. Android device profile · 27 Dec 2026 { #android-profile-2026-12-27 }
 
 Measured in **Flutter Profile AOT** on a physical **Samsung SM S731B** (Exynos 2400e, Android 17 / API 37, Impeller Vulkan, `384×832` logical viewport, DPR `2.8125`) across **130 fullscreen cases**. Raw dataset: [android_sm_s731b_2026-12-27.json](data/android_sm_s731b_2026-12-27.json).
 
-**GPU grade summary (81 render scenes, gated on P95 + zero jank + `dRSS < 25 MB`):**
-**35** `144 FPS Lock` · **8** `120 FPS Lock` · **23** `60 FPS Lock` · **14** `Over 60 Jank` · **1** `Critical Drop` (`unity2d.shapes_100k_mixed`).
+**GPU grade summary (81 render scenes, gated on P95 + zero jank + `dRSS < 25 MB` · ↑ more in green is better):**
+**35** `144 FPS Lock` (43.2%) · **8** `120 FPS Lock` (9.9%) · **23** `60 FPS Lock` (28.4%) · **14** `Over 60 Jank` (17.3%) · **1** `Critical Drop` (1.2%, `unity2d.shapes_100k_mixed`).
 
-![ZARVAN Latest Android GPU Grades (81 Render Scenes)](img/runtime-suite-comparison.svg)
+![ZARVAN Latest Android GPU Grades (81 Render Scenes) — More in green is better](img/runtime-suite-comparison.svg)
 
-### Rendering & tilemap workloads
+### Rendering & tilemap workloads (↓ Lower times are better)
 
-| Scene | UI Median | GPU Median | GPU P95 | Jank (60 FPS) | Grade |
+| Scene | UI Median ↓ | GPU Median ↓ | GPU P95 ↓ | Jank (60 FPS) ↓ | Grade ↑ |
 |---|---:|---:|---:|---:|---|
 | `mobile.render.sprites.batched.n10000` | 1.56 ms | 0.81 ms | 1.51 ms | 0/90 | `144 FPS Lock` |
 | `mobile.render.parallax.5_layers` | 0.34 ms | 0.64 ms | 0.82 ms | 0/75 | `144 FPS Lock` |
@@ -45,20 +49,20 @@ Measured in **Flutter Profile AOT** on a physical **Samsung SM S731B** (Exynos 2
 | `unity2d.rts_army.20k_units_selection` | 5.58 ms | 4.21 ms | 5.11 ms | 0/36 | `120 FPS Lock` |
 | `unity2d.platformer.huge_level_1024` | 1.41 ms | 4.89 ms | 13.35 ms | 0/36 | `60 FPS Lock` |
 
-![Latest GPU Raster Time — Median and P95](img/runtime-workload-snapshot.svg)
+![Latest GPU Raster Time — Median and P95 (Lower is better)](img/runtime-workload-snapshot.svg)
 
-### Extreme ceilings
+### Extreme ceilings (↓ Lower times are better)
 
-| Scene | UI Median | GPU Median | GPU P95 | Grade |
+| Scene | UI Median ↓ | GPU Median ↓ | GPU P95 ↓ | Grade ↑ |
 |---|---:|---:|---:|---|
 | `unity2d.grand_finale.all_systems_60k` | 20.88 ms | 4.91 ms | 7.09 ms | `Over 60 Jank` |
 | `unity2d.sprites_250k_static` | 26.19 ms | 10.66 ms | 13.06 ms | `Over 60 Jank` |
 | `unity2d.sprites_250k_moving` | 27.60 ms | 10.32 ms | 14.34 ms | `Over 60 Jank` |
 | `unity2d.shapes_100k_mixed` | 37.99 ms | 22.41 ms | 26.79 ms | `Critical Drop` |
 
-### ECS, physics & concurrency (on-device AOT)
+### ECS, physics & concurrency (on-device AOT · ↓ Lower times are better)
 
-| Category | Workload | Median | P95 |
+| Category | Workload | Median ↓ | P95 ↓ |
 |---|---|---:|---:|
 | ECS | `MovementSystem` · 1,000,000 entities | 5.266 ms/tick | 5.773 ms |
 | ECS | Contiguous iteration · 500,000 entities | 1.132 ms/pass | 1.168 ms |
@@ -74,21 +78,21 @@ Measured in **Flutter Profile AOT** on a physical **Samsung SM S731B** (Exynos 2
 | Pathfinding | A* spiral maze · 128×128 | 0.077 ms/path | 0.081 ms |
 | Concurrency | `JobSystem` pathfinding batch · 64 (4 workers) | 3.590 ms/batch | 4.182 ms |
 
-![Latest On-Device CPU and Physics Scaling](img/runtime-scaling.svg)
+![Fastest 12 On-Device CPU and Physics Benchmarks — Median and P95 (Lower is better)](img/runtime-scaling.svg)
 
 Single-run mobile GPU medians vary with thermal state and clock scaling.
 
 ## 2. Cross-engine comparison
 
-### Official 2D Bunnymark (same physical phone)
+### Official 2D Bunnymark (same physical phone · ↓ Lower is better)
 
 Godot 4.5.1 Mobile and ZARVAN (Flutter Profile AOT / Impeller) ran the official Sprite2D Bunnymark workload on the same **Samsung SM S731B** (Vulkan, portrait aspect, 30 warm-up frames, 5-second capture). Raw dataset: [zarvan_godot_bunnymark.json](data/zarvan_godot_bunnymark.json).
 
-![Same-phone Godot and ZARVAN Bunnymark CPU and GPU median timings with P95 whiskers](img/bunnymark-engine-comparison.svg)
+![Same-phone Godot and ZARVAN Bunnymark CPU and GPU median timings with P95 whiskers (Lower is better)](img/bunnymark-engine-comparison.svg)
 
 <!-- BUNNYMARK_RESULTS_START -->
-| Sprite count | Godot CPU render · median / P95 (ms) · SM S731B · 2026-12-19 | ZARVAN CPU paint · median / P95 (ms) · SM S731B · 2026-12-19 | Godot GPU render · median / P95 (ms) · SM S731B · 2026-12-19 | ZARVAN GPU raster · median / P95 (ms) · SM S731B · 2026-12-19 |
-|---:|---|---|---|---|
+| Sprite count | Godot CPU render ↓ · median / P95 (ms) · SM S731B · 2026-12-19 | ZARVAN CPU paint ↓ · median / P95 (ms) · SM S731B · 2026-12-19 | Godot GPU render ↓ · median / P95 (ms) · SM S731B · 2026-12-19 | ZARVAN GPU raster ↓ · median / P95 (ms) · SM S731B · 2026-12-19 |
+|---:|---:|---:|---:|---:|
 | 5,000 | 1.049 / 1.211 | 0.909 / 2.386 | 3.748 / 4.631 | 0.908 / 2.174 |
 | 10,000 | 1.371 / 1.546 | 2.870 / 5.559 | 5.112 / 5.860 | 1.437 / 8.967 |
 | 20,000 | 2.485 / 2.824 | 3.530 / 5.048 | 7.164 / 8.485 | 9.947 / 13.574 |
@@ -96,21 +100,21 @@ Godot 4.5.1 Mobile and ZARVAN (Flutter Profile AOT / Impeller) ran the official 
 
 Read CPU and GPU columns independently: Godot's renderer CPU/GPU timers and Flutter's paint/raster frame timings cover slightly different scopes, and the sprite graphic in ZARVAN is a same-bounds `26×37` silhouette. Source workload: [Godot Bunnymark (`ff8e67a`)](https://github.com/godotengine/godot-benchmarks/blob/ff8e67af1eac6054f011ee7137163b64bd0bf7fb/benchmarks/rendering/bunnymark.gd).
 
-### AI game-creation scores (CEGame-Bench)
+### AI game-creation scores (CEGame-Bench · ↑ Higher is better)
 
 [CEGame-Bench (arXiv, 19 Oct 2026)](https://arxiv.org/abs/2610.26098) measures how well coding agents build complete playable games — **not frame rate or runtime performance**. ZARVAN is not included in that study; the table is shown solely as industry context.
 
-| Engine | Mean completion score F / 100 | Integration D1 | Gameplay D2–D5 |
+| Engine | Mean completion score F / 100 ↑ | Integration D1 ↑ | Gameplay D2–D5 ↑ |
 |---|---:|---:|---:|
 | Godot | 27.6 | 88.7% | 23.4% |
 | Unity | 55.2 | 97.0% | 56.9% |
 | Unreal Engine | 33.7 | 94.6% | 30.4% |
 
-## 3. Post-processing cost
+## 3. Post-processing cost (↓ Lower is better)
 
-Measured with 400 seeded procedural sprites via `FrameTiming` after warm-up (ms/frame, lower is better). Raw dataset: [`docs/data/postfx-benchmark.json`](https://github.com/arashrasoulzadeh/zarvan/blob/main/docs/data/postfx-benchmark.json).
+Measured with 400 seeded procedural sprites via `FrameTiming` after warm-up (`ms/frame`, **↓ lower is better**). Raw dataset: [`docs/data/postfx-benchmark.json`](https://github.com/arashrasoulzadeh/zarvan/blob/main/docs/data/postfx-benchmark.json).
 
-| Preset | Web avg · capped 1.6 MP | Android avg |
+| Preset | Web avg ↓ · capped 1.6 MP | Android avg ↓ |
 |---|---:|---:|
 | Off | 3.14 ms | 4.55 ms |
 | Bloom | 13.83 ms | 25.38 ms |
@@ -119,11 +123,13 @@ Measured with 400 seeded procedural sprites via `FrameTiming` after warm-up (ms/
 
 ![Post-processing presets](img/postfx-presets.jpg)
 
-![Frame time by preset](img/postfx-frame-time.svg)
+![Post-FX frame time on Web — before vs after 1.6 MP cap (Lower is better)](img/postfx-frame-time.svg)
 
-![Snapshot cost by megapixels](img/postfx-cost-vs-pixels.svg)
+![Post-FX frame time on Android phone with 120/60 FPS budgets (Lower is better)](img/postfx-phone-frame-time.svg)
 
-## 4. Subsystem microbenchmarks (latest)
+![Snapshot cost by megapixels (Lower is better)](img/postfx-cost-vs-pixels.svg)
+
+## 4. Subsystem microbenchmarks (latest · ↓ Lower is better)
 
 ### Observation & export { #observation-and-allocation-diagnostics }
 

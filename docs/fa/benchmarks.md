@@ -14,16 +14,16 @@ description: "اندازه‌گیری‌های اجرای زروان و مقای
 <div class="zv-metrics">
 <div class="zv-metric-card"><strong>3.14 ms</strong><span>میانگین وب · ۴۰۰ اسپرایت · بدون پس‌پردازش</span></div>
 <div class="zv-metric-card"><strong>4.55 ms</strong><span>میانگین اندروید · ۴۰۰ اسپرایت · FrameTiming واقعی</span></div>
-<div class="zv-metric-card"><strong>۳۶ / ۸۱</strong><span>صحنه اندروید · قفل ۱۴۴ FPS (گیت P95 + dRSS)</span></div>
+<div class="zv-metric-card"><strong>۳۵ / ۸۱</strong><span>صحنه اندروید · قفل ۱۴۴ FPS (گیت P95 + dRSS)</span></div>
 </div>
 
 ## پروفایل دستگاه اندروید · ۲۷ دسامبر ۲۰۲۶ { #android-profile-2026-12-27 }
 
 آخرین اجرای Flutter Profile AOT روی گوشی واقعی **Samsung SM S731B** (تراشه Exynos 2400e، اندروید ۱۷ / API 37، Impeller Vulkan، نمایشگر منطقی `384×832`) با **۱۳۰ تست تمام‌صفحه سخت‌گیرانه** — دادهٔ خام: [android_sm_s731b_2026-12-27.json](../data/android_sm_s731b_2026-12-27.json). این صفحه فقط **آخرین نتیجه اندازه‌گیری‌شده** را نمایش می‌دهد (بدون تاریخچه P0 یا قبل/بعد).
 
-- **نمرات GPU (۸۱ صحنه رندر، گیت P95 + dRSS):** **۳۵** `144 FPS Lock` · **۶** `120 FPS Lock` · **۲۲** `60 FPS Lock` · **۱۷** `Over 60 Jank` · **۱** `Critical Drop` (`unity2d.shapes_100k_mixed`).
-- **رندرینگ (کوادهای ایندکس‌شده `_ShapeBatch`):** `frame_pacing_soak.180f` برابر **4.21 / 1.96 ms** (**۱۴۴ FPS، ۰/۱۸۰ جَنک**) · `frustum_cull.50k_98pct` برابر **5.38 / 1.01 ms** (**۱۴۴ FPS**) · `hudbar_hell.10k_anim` برابر **4.79 / 1.51 ms** (**۱۴۴ FPS**) · `nineslice_storm.1k_panels` برابر **2.25 / 1.55 ms** (**۱۴۴ FPS**) · `sprite_animation.10k` برابر **3.81 / 1.14 ms** (**۱۴۴ FPS**) · `vampire_survivors.25k_swarm` برابر **5.52 / 1.97 ms** (**۱۲۰ FPS**) · `ribbon_bullet_trails.2500_x16` برابر **5.05 / 3.26 ms** (**۱۲۰ FPS**) · `vertex_throughput.80k_tris` با GPU برابر **3.50 ms** (P95 **5.24 ms**).
-- **سقف‌های اکستریم:** `platformer.huge_level_1024` با UI برابر **7.17 ms** / GPU **8.12 ms** (**۰/۳۶ جَنک GPU**) · `sprites_250k_static` با UI برابر **26.58 ms** / GPU **9.92 ms** · `sprites_250k_moving` با UI برابر **27.99 ms** / GPU **10.59 ms** · `shapes_100k_mixed` با UI برابر **37.64 ms** / GPU **22.35 ms**.
+- **نمرات GPU (۸۱ صحنه رندر، گیت P95 + dRSS):** **۳۵** `144 FPS Lock` · **۸** `120 FPS Lock` · **۲۳** `60 FPS Lock` · **۱۴** `Over 60 Jank` · **۱** `Critical Drop` (`unity2d.shapes_100k_mixed`).
+- **رندرینگ:** `frame_pacing_soak.180f` برابر **3.91 / 1.15 ms** (**۱۴۴ FPS، ۰/۱۸۰ جَنک**) · `tilemap_cache_zoom.512x512` برابر **2.68 / 0.94 ms** (**۱۴۴ FPS**) · `parallax.5_layers` برابر **0.34 / 0.64 ms** (**۱۴۴ FPS**) · `nineslice_storm.1k_panels` برابر **2.56 / 1.74 ms** (**۱۴۴ FPS**) · `sprite_animation.10k` برابر **3.59 / 1.30 ms** (**۱۴۴ FPS**) · `lighting_night_city.128_lights` برابر **2.99 / 1.96 ms** (**۱۴۴ FPS**) · `rts_army.20k_units_selection` برابر **5.58 / 4.21 ms** (**۱۲۰ FPS**) · `ribbon_bullet_trails.2500_x16` برابر **5.01 / 3.34 ms** (**۱۲۰ FPS**).
+- **پلتفرمر و سقف‌های اکستریم:** `platformer.huge_level_1024` با UI برابر **1.41 ms** / GPU **4.89 ms** (**قفل ۶۰ FPS، ۰/۳۶ جَنک**) · `sprites_250k_static` با UI برابر **26.19 ms** / GPU **10.66 ms** · `sprites_250k_moving` با UI برابر **27.60 ms** / GPU **10.32 ms** · `shapes_100k_mixed` با UI برابر **37.99 ms** / GPU **22.41 ms**.
 
 میانه‌های GPU در اجرای تکی روی دستگاه به دما و فرکانس وابسته‌اند.
 

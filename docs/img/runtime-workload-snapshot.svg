@@ -1,64 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="920" height="552" viewBox="0 0 920 552" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">
-<defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#0b1020"/><stop offset="100%" stop-color="#111827"/></linearGradient></defs>
-<rect width="920" height="552" rx="16" fill="url(#bg)"/>
-<text x="22" y="38" fill="#f8fafc" font-size="20" font-weight="700">Latest GPU Raster Time — Median &amp; P95 (27 Dec 2026)</text>
-<text x="22" y="62" fill="#94a3b8" font-size="12.5">Cyan = GPU Median · Indigo = GPU P95 · Samsung SM S731B · Impeller Vulkan · 130-case suite</text>
-<line x1="340.0" y1="82" x2="340.0" y2="506" stroke="#1f2937" stroke-width="1"/>
-<text x="340.0" y="528" fill="#64748b" font-size="11" text-anchor="middle">0.0 ms</text>
-<line x1="452.5" y1="82" x2="452.5" y2="506" stroke="#1f2937" stroke-width="1"/>
-<text x="452.5" y="528" fill="#64748b" font-size="11" text-anchor="middle">2.2 ms</text>
-<line x1="565.0" y1="82" x2="565.0" y2="506" stroke="#1f2937" stroke-width="1"/>
-<text x="565.0" y="528" fill="#64748b" font-size="11" text-anchor="middle">4.5 ms</text>
-<line x1="677.5" y1="82" x2="677.5" y2="506" stroke="#1f2937" stroke-width="1"/>
-<text x="677.5" y="528" fill="#64748b" font-size="11" text-anchor="middle">6.8 ms</text>
-<line x1="790.0" y1="82" x2="790.0" y2="506" stroke="#1f2937" stroke-width="1"/>
-<text x="790.0" y="528" fill="#64748b" font-size="11" text-anchor="middle">9.0 ms</text>
-<text x="22" y="110" fill="#e2e8f0" font-size="12.5">10k batched sprites</text>
-<rect x="340" y="96" width="35.3" height="10" rx="4" fill="#22d3ee"/>
-<rect x="340" y="108" width="43.8" height="10" rx="4" fill="#818cf8"/>
-<text x="804" y="110" fill="#cbd5e1" font-size="12" font-weight="600">0.71 / 0.88 ms</text>
-<text x="22" y="144" fill="#e2e8f0" font-size="12.5">10k animated sprites</text>
-<rect x="340" y="130" width="56.9" height="10" rx="4" fill="#22d3ee"/>
-<rect x="340" y="142" width="97.2" height="10" rx="4" fill="#818cf8"/>
-<text x="804" y="144" fill="#cbd5e1" font-size="12" font-weight="600">1.14 / 1.94 ms</text>
-<text x="22" y="178" fill="#e2e8f0" font-size="12.5">128 flickering lights + 15k</text>
-<rect x="340" y="164" width="211.9" height="10" rx="4" fill="#22d3ee"/>
-<rect x="340" y="176" width="351.8" height="10" rx="4" fill="#818cf8"/>
-<text x="804" y="178" fill="#cbd5e1" font-size="12" font-weight="600">4.24 / 7.04 ms</text>
-<text x="22" y="212" fill="#e2e8f0" font-size="12.5">50k sprites (98% culled)</text>
-<rect x="340" y="198" width="50.7" height="10" rx="4" fill="#22d3ee"/>
-<rect x="340" y="210" width="74.2" height="10" rx="4" fill="#818cf8"/>
-<text x="804" y="212" fill="#cbd5e1" font-size="12" font-weight="600">1.01 / 1.48 ms</text>
-<text x="22" y="246" fill="#e2e8f0" font-size="12.5">1k NineSlice panels</text>
-<rect x="340" y="232" width="77.8" height="10" rx="4" fill="#22d3ee"/>
-<rect x="340" y="244" width="143.1" height="10" rx="4" fill="#818cf8"/>
-<text x="804" y="246" fill="#cbd5e1" font-size="12" font-weight="600">1.55 / 2.86 ms</text>
-<text x="22" y="280" fill="#e2e8f0" font-size="12.5">10k animated HudBars</text>
-<rect x="340" y="266" width="75.5" height="10" rx="4" fill="#22d3ee"/>
-<rect x="340" y="278" width="184.1" height="10" rx="4" fill="#818cf8"/>
-<text x="804" y="280" fill="#cbd5e1" font-size="12" font-weight="600">1.51 / 3.68 ms</text>
-<text x="22" y="314" fill="#e2e8f0" font-size="12.5">2.5k Bezier ribbons</text>
-<rect x="340" y="300" width="162.9" height="10" rx="4" fill="#22d3ee"/>
-<rect x="340" y="312" width="252.8" height="10" rx="4" fill="#818cf8"/>
-<text x="804" y="314" fill="#cbd5e1" font-size="12" font-weight="600">3.26 / 5.06 ms</text>
-<text x="22" y="348" fill="#e2e8f0" font-size="12.5">5k dashed shapes</text>
-<rect x="340" y="334" width="210.7" height="10" rx="4" fill="#22d3ee"/>
-<rect x="340" y="346" width="379.8" height="10" rx="4" fill="#818cf8"/>
-<text x="804" y="348" fill="#cbd5e1" font-size="12" font-weight="600">4.21 / 7.60 ms</text>
-<text x="22" y="382" fill="#e2e8f0" font-size="12.5">25k Vampire Survivors</text>
-<rect x="340" y="368" width="98.7" height="10" rx="4" fill="#22d3ee"/>
-<rect x="340" y="380" width="165.5" height="10" rx="4" fill="#818cf8"/>
-<text x="804" y="382" fill="#cbd5e1" font-size="12" font-weight="600">1.97 / 3.31 ms</text>
-<text x="22" y="416" fill="#e2e8f0" font-size="12.5">30k Bunnymark ramp</text>
-<rect x="340" y="402" width="76.8" height="10" rx="4" fill="#22d3ee"/>
-<rect x="340" y="414" width="243.4" height="10" rx="4" fill="#818cf8"/>
-<text x="804" y="416" fill="#cbd5e1" font-size="12" font-weight="600">1.53 / 4.87 ms</text>
-<text x="22" y="450" fill="#e2e8f0" font-size="12.5">180f Soak (15k + 16L)</text>
-<rect x="340" y="436" width="97.9" height="10" rx="4" fill="#22d3ee"/>
-<rect x="340" y="448" width="129.7" height="10" rx="4" fill="#818cf8"/>
-<text x="804" y="450" fill="#cbd5e1" font-size="12" font-weight="600">1.96 / 2.59 ms</text>
-<text x="22" y="484" fill="#e2e8f0" font-size="12.5">80k tris (40k diamonds)</text>
-<rect x="340" y="470" width="175.2" height="10" rx="4" fill="#22d3ee"/>
-<rect x="340" y="482" width="262.0" height="10" rx="4" fill="#818cf8"/>
-<text x="804" y="484" fill="#cbd5e1" font-size="12" font-weight="600">3.50 / 5.24 ms</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 476" width="780" height="476">
+  <rect width="780" height="476" rx="14" fill="#0f172a"/>
+  <text x="24" y="36" fill="#f8fafc" font-size="18" font-weight="700" font-family="ui-sans-serif,system-ui,sans-serif">Latest GPU Raster Time — Median / P95 (ms)</text>
+  <text x="24" y="56" fill="#94a3b8" font-size="12" font-family="ui-sans-serif,system-ui,sans-serif">Solid = median · Translucent = P95 · Lower is faster</text>
+  <text x="24" y="94" fill="#cbd5e1" font-size="11.5" font-family="ui-monospace,monospace">sprites.batched.n10000</text><rect x="290" y="82" width="360" height="16" rx="4" fill="#1e293b"/><rect x="290" y="82" width="40" height="16" rx="4" fill="#38bdf8" opacity="0.38"/><rect x="290" y="82" width="21" height="16" rx="4" fill="#38bdf8"/><text x="660" y="94" fill="#f8fafc" font-size="11.5" font-family="ui-monospace,monospace">0.81 / 1.51 ms</text><text x="24" y="126" fill="#cbd5e1" font-size="11.5" font-family="ui-monospace,monospace">parallax.5_layers</text><rect x="290" y="114" width="360" height="16" rx="4" fill="#1e293b"/><rect x="290" y="114" width="22" height="16" rx="4" fill="#38bdf8" opacity="0.38"/><rect x="290" y="114" width="17" height="16" rx="4" fill="#38bdf8"/><text x="660" y="126" fill="#f8fafc" font-size="11.5" font-family="ui-monospace,monospace">0.64 / 0.82 ms</text><text x="24" y="158" fill="#cbd5e1" font-size="11.5" font-family="ui-monospace,monospace">tilemap.128x128.cached</text><rect x="290" y="146" width="360" height="16" rx="4" fill="#1e293b"/><rect x="290" y="146" width="44" height="16" rx="4" fill="#38bdf8" opacity="0.38"/><rect x="290" y="146" width="21" height="16" rx="4" fill="#38bdf8"/><text x="660" y="158" fill="#f8fafc" font-size="11.5" font-family="ui-monospace,monospace">0.80 / 1.64 ms</text><text x="24" y="190" fill="#cbd5e1" font-size="11.5" font-family="ui-monospace,monospace">tilemap_cache_zoom.512x512</text><rect x="290" y="178" width="360" height="16" rx="4" fill="#1e293b"/><rect x="290" y="178" width="65" height="16" rx="4" fill="#38bdf8" opacity="0.38"/><rect x="290" y="178" width="25" height="16" rx="4" fill="#38bdf8"/><text x="660" y="190" fill="#f8fafc" font-size="11.5" font-family="ui-monospace,monospace">0.94 / 2.41 ms</text><text x="24" y="222" fill="#cbd5e1" font-size="11.5" font-family="ui-monospace,monospace">frame_pacing_soak.180f</text><rect x="290" y="210" width="360" height="16" rx="4" fill="#1e293b"/><rect x="290" y="210" width="65" height="16" rx="4" fill="#38bdf8" opacity="0.38"/><rect x="290" y="210" width="30" height="16" rx="4" fill="#38bdf8"/><text x="660" y="222" fill="#f8fafc" font-size="11.5" font-family="ui-monospace,monospace">1.15 / 2.42 ms</text><text x="24" y="254" fill="#cbd5e1" font-size="11.5" font-family="ui-monospace,monospace">sprite_animation.10k_animated</text><rect x="290" y="242" width="360" height="16" rx="4" fill="#1e293b"/><rect x="290" y="242" width="52" height="16" rx="4" fill="#38bdf8" opacity="0.38"/><rect x="290" y="242" width="35" height="16" rx="4" fill="#38bdf8"/><text x="660" y="254" fill="#f8fafc" font-size="11.5" font-family="ui-monospace,monospace">1.30 / 1.96 ms</text><text x="24" y="286" fill="#cbd5e1" font-size="11.5" font-family="ui-monospace,monospace">lighting_night_city.128_lights</text><rect x="290" y="274" width="360" height="16" rx="4" fill="#1e293b"/><rect x="290" y="274" width="105" height="16" rx="4" fill="#38bdf8" opacity="0.38"/><rect x="290" y="274" width="52" height="16" rx="4" fill="#38bdf8"/><text x="660" y="286" fill="#f8fafc" font-size="11.5" font-family="ui-monospace,monospace">1.96 / 3.90 ms</text><text x="24" y="318" fill="#cbd5e1" font-size="11.5" font-family="ui-monospace,monospace">ribbon_bullet_trails.2500_x16</text><rect x="290" y="306" width="360" height="16" rx="4" fill="#1e293b"/><rect x="290" y="306" width="101" height="16" rx="4" fill="#38bdf8" opacity="0.38"/><rect x="290" y="306" width="90" height="16" rx="4" fill="#38bdf8"/><text x="660" y="318" fill="#f8fafc" font-size="11.5" font-family="ui-monospace,monospace">3.34 / 3.77 ms</text><text x="24" y="350" fill="#cbd5e1" font-size="11.5" font-family="ui-monospace,monospace">rts_army.20k_units_selection</text><rect x="290" y="338" width="360" height="16" rx="4" fill="#1e293b"/><rect x="290" y="338" width="137" height="16" rx="4" fill="#38bdf8" opacity="0.38"/><rect x="290" y="338" width="113" height="16" rx="4" fill="#38bdf8"/><text x="660" y="350" fill="#f8fafc" font-size="11.5" font-family="ui-monospace,monospace">4.21 / 5.11 ms</text><text x="24" y="382" fill="#cbd5e1" font-size="11.5" font-family="ui-monospace,monospace">platformer.huge_level_1024</text><rect x="290" y="370" width="360" height="16" rx="4" fill="#1e293b"/><rect x="290" y="370" width="360" height="16" rx="4" fill="#38bdf8" opacity="0.38"/><rect x="290" y="370" width="131" height="16" rx="4" fill="#38bdf8"/><text x="660" y="382" fill="#f8fafc" font-size="11.5" font-family="ui-monospace,monospace">4.89 / 13.35 ms</text><text x="24" y="414" fill="#cbd5e1" font-size="11.5" font-family="ui-monospace,monospace">grand_finale.all_systems_60k</text><rect x="290" y="402" width="360" height="16" rx="4" fill="#1e293b"/><rect x="290" y="402" width="191" height="16" rx="4" fill="#38bdf8" opacity="0.38"/><rect x="290" y="402" width="132" height="16" rx="4" fill="#38bdf8"/><text x="660" y="414" fill="#f8fafc" font-size="11.5" font-family="ui-monospace,monospace">4.91 / 7.09 ms</text><text x="24" y="446" fill="#cbd5e1" font-size="11.5" font-family="ui-monospace,monospace">sprites_250k_static</text><rect x="290" y="434" width="360" height="16" rx="4" fill="#1e293b"/><rect x="290" y="434" width="352" height="16" rx="4" fill="#38bdf8" opacity="0.38"/><rect x="290" y="434" width="287" height="16" rx="4" fill="#38bdf8"/><text x="660" y="446" fill="#f8fafc" font-size="11.5" font-family="ui-monospace,monospace">10.66 / 13.06 ms</text>
 </svg>

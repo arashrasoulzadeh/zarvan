@@ -14,16 +14,16 @@ ZARVAN keeps performance notes close to the feature they measure. This page sepa
 <div class="zv-metrics">
 <div class="zv-metric-card"><strong>3.14 ms</strong><span>Web avg · 400 seeded sprites · Post-FX off</span></div>
 <div class="zv-metric-card"><strong>4.55 ms</strong><span>Android avg · 400 sprites · real device FrameTiming</span></div>
-<div class="zv-metric-card"><strong>36 / 81</strong><span>Android scenes · 144 FPS Lock (P95 + dRSS gated)</span></div>
+<div class="zv-metric-card"><strong>35 / 81</strong><span>Android scenes · 144 FPS Lock (P95 + dRSS gated)</span></div>
 </div>
 
 ## Android device profile · 27 Dec 2026
 
 Latest Flutter Profile AOT run on a physical **Samsung SM S731B** (Exynos 2400e, Android 17 / API 37, Impeller Vulkan, `384×832` logical viewport) covering **130 strictly graded fullscreen cases** — raw data: [android_sm_s731b_2026-12-27.json](data/android_sm_s731b_2026-12-27.json). This page reports the **latest measured run only** (no historical P0/before-after series); cross-engine comparisons remain in the dedicated section below.
 
-- **GPU grades (81 render scenes, P95 + dRSS gated):** **35** `144 FPS Lock` · **6** `120 FPS Lock` · **22** `60 FPS Lock` · **17** `Over 60 Jank` · **1** `Critical Drop` (`unity2d.shapes_100k_mixed`).
-- **Rendering (indexed `_ShapeBatch` quads):** `frame_pacing_soak.180f` **4.21 / 1.96 ms** (**144 FPS, 0/180 jank**) · `frustum_cull.50k_98pct` **5.38 / 1.01 ms** (**144 FPS**) · `hudbar_hell.10k_anim` **4.79 / 1.51 ms** (**144 FPS**) · `nineslice_storm.1k_panels` **2.25 / 1.55 ms** (**144 FPS**) · `sprite_animation.10k` **3.81 / 1.14 ms** (**144 FPS**) · `vampire_survivors.25k_swarm` **5.52 / 1.97 ms** (**120 FPS**) · `ribbon_bullet_trails.2500_x16` **5.05 / 3.26 ms** (**120 FPS**) · `vertex_throughput.80k_tris` GPU **3.50 ms** (P95 **5.24 ms**).
-- **Extreme ceilings:** `platformer.huge_level_1024` UI **7.17 ms** / GPU **8.12 ms** (**0/36 jank GPU**) · `sprites_250k_static` UI **26.58 ms** / GPU **9.92 ms** · `sprites_250k_moving` UI **27.99 ms** / GPU **10.59 ms** · `shapes_100k_mixed` UI **37.64 ms** / GPU **22.35 ms**.
+- **GPU grades (81 render scenes, P95 + dRSS gated):** **35** `144 FPS Lock` · **8** `120 FPS Lock` · **23** `60 FPS Lock` · **14** `Over 60 Jank` · **1** `Critical Drop` (`unity2d.shapes_100k_mixed`).
+- **Rendering:** `frame_pacing_soak.180f` **3.91 / 1.15 ms** (**144 FPS, 0/180 jank**) · `tilemap_cache_zoom.512x512` **2.68 / 0.94 ms** (**144 FPS**) · `parallax.5_layers` **0.34 / 0.64 ms** (**144 FPS**) · `nineslice_storm.1k_panels` **2.56 / 1.74 ms** (**144 FPS**) · `sprite_animation.10k` **3.59 / 1.30 ms** (**144 FPS**) · `lighting_night_city.128_lights` **2.99 / 1.96 ms** (**144 FPS**) · `rts_army.20k_units_selection` **5.58 / 4.21 ms** (**120 FPS**) · `ribbon_bullet_trails.2500_x16` **5.01 / 3.34 ms** (**120 FPS**).
+- **Platformer & extreme ceilings:** `platformer.huge_level_1024` UI **1.41 ms** / GPU **4.89 ms** (**60 FPS Lock, 0/36 jank**) · `sprites_250k_static` UI **26.19 ms** / GPU **10.66 ms** · `sprites_250k_moving` UI **27.60 ms** / GPU **10.32 ms** · `shapes_100k_mixed` UI **37.99 ms** / GPU **22.41 ms**.
 
 Single-run device GPU medians vary with thermal state and clock scaling.
 

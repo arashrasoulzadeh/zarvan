@@ -58,28 +58,28 @@ Latest **130-case fullscreen benchmark** measured on a physical **Samsung SM S73
 
 | Category | Workload | Median | P95 |
 |---|---|---:|---:|
-| ECS · AOT | `MovementSystem` · 1,000,000 entities | 4.848 ms/tick | 5.320 ms |
-| ECS · AOT | Contiguous iteration · 500,000 entities | 1.072 ms/pass | 1.131 ms |
-| ECS · AOT | `FixedStepper` integrate · 100,000 entities | 0.399 ms/tick | 0.911 ms |
-| ECS · AOT | Structural add/remove churn · 20,000 entities | 0.840 ms/pass | 3.697 ms |
-| ECS · AOT | Typed `EventBus` dispatch · 100,000 events | 5.559 ms/100k | 6.267 ms |
-| Physics · AOT | `RigidBodyWorld2D` · 2,000 bodies | 1.047 ms/tick | 1.095 ms |
-| Physics · AOT | `RigidBodyWorld2D` stack · 500 bodies (4 iters) | 0.404 ms/tick | 0.430 ms |
-| Physics · AOT | Dense collision · 5,000 entities | 1.542 ms/tick | 8.055 ms |
-| Physics · AOT | Mixed-radius collision · 2,000 entities | 1.556 ms/tick | 1.560 ms |
-| Physics · AOT | CCD swept raycasts · 2,000 bullets vs 10k | 1.841 ms | 1.890 ms |
-| Physics · AOT | Verlet chains · 50×48 (2,400 nodes) | 2.121 ms/tick | 2.242 ms |
-| Pathfinding · AOT | A* spiral maze · 128×128 | 0.072 ms/path | 0.077 ms |
-| Concurrency · AOT | `JobSystem` pathfinding batch · 64 (4 workers) | 2.074 ms/batch | 2.606 ms |
+| ECS · AOT | `MovementSystem` · 1,000,000 entities | 5.266 ms/tick | 5.773 ms |
+| ECS · AOT | Contiguous iteration · 500,000 entities | 1.132 ms/pass | 1.168 ms |
+| ECS · AOT | `FixedStepper` integrate · 100,000 entities | 0.547 ms/tick | 0.657 ms |
+| ECS · AOT | Structural add/remove churn · 20,000 entities | 0.826 ms/pass | 5.179 ms |
+| ECS · AOT | Typed `EventBus` dispatch · 100,000 events | 5.537 ms/100k | 6.573 ms |
+| Physics · AOT | `RigidBodyWorld2D` · 2,000 bodies | 1.088 ms/tick | 1.163 ms |
+| Physics · AOT | `RigidBodyWorld2D` stack · 500 bodies (4 iters) | 0.418 ms/tick | 0.967 ms |
+| Physics · AOT | Dense collision · 5,000 entities | 1.041 ms/tick | 1.662 ms |
+| Physics · AOT | Mixed-radius collision · 2,000 entities | 1.081 ms/tick | 1.099 ms |
+| Physics · AOT | CCD swept raycasts · 2,000 bullets vs 10k | 2.584 ms | 3.068 ms |
+| Physics · AOT | Verlet chains · 50×48 (2,400 nodes) | 2.128 ms/tick | 2.253 ms |
+| Pathfinding · AOT | A* spiral maze · 128×128 | 0.077 ms/path | 0.081 ms |
+| Concurrency · AOT | `JobSystem` pathfinding batch · 64 (4 workers) | 3.590 ms/batch | 4.182 ms |
 
 ### Latest GPU & UI Highlights (81 Render Scenes · P95 + dRSS Gated)
 
-**35** `144 FPS Lock` · **6** `120 FPS Lock` · **22** `60 FPS Lock` · **17** `Over 60 Jank` · **1** `Critical Drop` (`unity2d.shapes_100k_mixed`).
+**35** `144 FPS Lock` · **8** `120 FPS Lock` · **23** `60 FPS Lock` · **14** `Over 60 Jank` · **1** `Critical Drop` (`unity2d.shapes_100k_mixed`).
 
-- **144 FPS Lock:** `sprites.batched (n=10k)` **1.51 / 0.71 ms** (UI/GPU) · `sprite_animation.10k` **3.81 / 1.14 ms** · `hudbar_hell.10k_anim` **4.79 / 1.51 ms** · `nineslice_storm.1k_panels` **2.25 / 1.55 ms** · `frustum_cull.50k_98pct` **5.38 / 1.01 ms** · `fixed_step_interp.20k` **3.02 / 2.26 ms** · `frame_pacing_soak.180f` (**0/180 jank**) **4.21 / 1.96 ms**.
-- **120 FPS Lock:** `vampire_survivors.25k_swarm` **5.52 / 1.97 ms** · `lighting_night_city.128_lights` **3.69 / 4.24 ms** · `ribbon_bullet_trails.2500_x16` **5.05 / 3.26 ms**.
-- **60 FPS Lock:** `bunnymark.ramp_10k_to_30k` **4.76 / 1.53 ms** · `shape_dashed_5k` **4.29 / 4.21 ms** · `rts_army.20k_units_selection` **5.99 / 3.48 ms** · `vertex_throughput.80k_tris` GPU **3.50 ms** (P95 **5.24 ms**).
-- **Extreme Ceilings:** `platformer.huge_level_1024` UI **7.17 ms** / GPU **8.12 ms** (**0/36 jank GPU**) · `sprites_250k_static` UI **26.58 ms** / GPU **9.92 ms** (**0/24 jank GPU**) · `sprites_250k_moving` UI **27.99 ms** / GPU **10.59 ms** (**0/24 jank GPU**) · `shapes_100k_mixed` UI **37.64 ms** / GPU **22.35 ms**.
+- **144 FPS Lock:** `sprites.batched (n=10k)` **1.56 / 0.81 ms** (UI/GPU) · `sprite_animation.10k` **3.59 / 1.30 ms** · `parallax.5_layers` **0.34 / 0.64 ms** · `tilemap_cache_zoom.512x512` **2.68 / 0.94 ms** · `nineslice_storm.1k_panels` **2.56 / 1.74 ms** · `lighting_night_city.128_lights` **2.99 / 1.96 ms** · `frame_pacing_soak.180f` (**0/180 jank**) **3.91 / 1.15 ms**.
+- **120 FPS Lock:** `hudbar_hell.10k_anim` **4.71 / 1.54 ms** · `frustum_cull.50k_98pct` **5.48 / 1.38 ms** · `rts_army.20k_units_selection` **5.58 / 4.21 ms** · `ribbon_bullet_trails.2500_x16` **5.01 / 3.34 ms**.
+- **60 FPS Lock:** `platformer.huge_level_1024` **1.41 / 4.89 ms** (**0/36 jank**) · `shape_dashed_5k` **4.58 / 4.61 ms** · `vampire_survivors.25k_swarm` **6.31 / 2.87 ms** · `z_sort_stress.40k_1000z` **10.61 / 6.52 ms**.
+- **Extreme Ceilings:** `sprites_250k_static` UI **26.19 ms** / GPU **10.66 ms** (**0/24 jank GPU**) · `sprites_250k_moving` UI **27.60 ms** / GPU **10.32 ms** (**0/24 jank GPU**) · `grand_finale.all_systems_60k` UI **20.88 ms** / GPU **4.91 ms** · `shapes_100k_mixed` UI **37.99 ms** / GPU **22.41 ms**.
 
 ![ZARVAN Latest Android GPU Grades (81 Render Scenes)](docs/img/runtime-suite-comparison.svg)
 

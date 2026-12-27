@@ -349,6 +349,7 @@ class _EngineViewState extends State<EngineView>
   final TextPainterCache _textPainters = TextPainterCache();
   final _StaticTileMapChunkCache _staticTileMapChunkCache =
       _StaticTileMapChunkCache();
+  final _ParallaxTileCache _parallaxTileCache = _ParallaxTileCache();
 
   late final Ticker _ticker;
   Duration _lastTick = Duration.zero;
@@ -746,6 +747,7 @@ class _EngineViewState extends State<EngineView>
     _effectShaders.dispose();
     _textPainters.dispose();
     _staticTileMapChunkCache.dispose();
+    _parallaxTileCache.dispose();
     for (final image in _combinedTextureCache.values) {
       image.dispose();
     }
@@ -814,6 +816,7 @@ class _EngineViewState extends State<EngineView>
       cameraVelocityY: _cameraVelocityY,
       tileCullCache: _tileCullCache,
       staticTileMapChunkCache: _staticTileMapChunkCache,
+      parallaxTileCache: _parallaxTileCache,
       singlePassLighting: widget.singlePassLighting,
       autoGpuShadows: widget.autoGpuShadows,
       showAutoTileBitmask: widget.showAutoTileBitmask,
@@ -1213,6 +1216,7 @@ class _EnginePainter extends CustomPainter {
   final Map<EntityId, _TileCullCache> tileCullCache;
 
   final _StaticTileMapChunkCache? staticTileMapChunkCache;
+  final _ParallaxTileCache? parallaxTileCache;
 
   /// `true` enables the single-pass shader approach for ambient lighting
   /// (see `EngineView.singlePassLighting`). When enabled, the legacy
@@ -1275,6 +1279,7 @@ class _EnginePainter extends CustomPainter {
     this.cameraVelocityY = 0,
     required this.tileCullCache,
     this.staticTileMapChunkCache,
+    this.parallaxTileCache,
     this.singlePassLighting = false,
     this.autoGpuShadows = true,
     this.showAutoTileBitmask = false,
@@ -3801,7 +3806,8 @@ class _EnginePainter extends CustomPainter {
               ? _tileStarts(anchorY, tileHeight, size.height)
               : [anchorY];
 
-          if (xs.length == 1 && ys.length == 1) {
+          final tileCount = xs.length * ys.length;
+          if (tileCount == 1) {
             canvas.drawImageRect(
               atlas.image,
               srcRect,
@@ -3811,6 +3817,47 @@ class _EnginePainter extends CustomPainter {
               Paint(),
             );
             return;
+          }
+          // Heavy repeating parallax layers (e.g. a small tile zoomed out
+          // across the viewport) collapse thousands of quads into a single
+          // drawRect backed by a hardware-wrapped ImageShader.
+          final pCache = parallaxTileCache;
+          if (tileCount > 64 &&
+              (layer.tileX || (layer.tileY && !layer.fitHeight)) &&
+              pCache != null) {
+            final tileImage = pCache.imageFor(
+              layer.atlasId,
+              layer.region,
+              atlas.image,
+              srcRect,
+            );
+            if (tileImage != null) {
+              final scX = tileWidth / srcRect.width;
+              final scY = tileHeight / srcRect.height;
+              final matrix = Float64List.fromList([
+                scX, 0, 0, 0,
+                0, scY, 0, 0,
+                0, 0, 1, 0,
+                anchorX, anchorY, 0, 1,
+              ]);
+              final destRect = Rect.fromLTWH(
+                layer.tileX ? 0.0 : anchorX,
+                (layer.tileY && !layer.fitHeight) ? 0.0 : anchorY,
+                layer.tileX ? size.width : tileWidth,
+                (layer.tileY && !layer.fitHeight) ? size.height : tileHeight,
+              );
+              final shader = ui.ImageShader(
+                tileImage,
+                layer.tileX ? TileMode.repeated : TileMode.clamp,
+                (layer.tileY && !layer.fitHeight)
+                    ? TileMode.repeated
+                    : TileMode.clamp,
+                matrix,
+              );
+              canvas.drawRect(destRect, Paint()..shader = shader);
+              shader.dispose();
+              return;
+            }
           }
           // Batch repeated parallax tiles into one drawVertices call instead of
           // issuing hundreds/thousands of individual drawImageRect calls.
@@ -4003,15 +4050,22 @@ class _EnginePainter extends CustomPainter {
               ? atlasRegistry.resolve(map.atlasId!)
               : null;
 
+          // Keep chunk rasterization zoom-independent so smooth camera zoom
+          // reuses cached chunks instead of evicting and re-rasterizing the
+          // entire visible map every frame. Textured maps use 1:1 native scale
+          // (GPU bilinear filtering handles zoom for free); flat-color debug
+          // maps keep a bounded DPR scale for crisp edges.
           final rasterScale = cacheConfig == null
               ? 0.0
-              : camera.zoom *
-                    (ui
-                            .PlatformDispatcher
-                            .instance
-                            .implicitView
-                            ?.devicePixelRatio ??
-                        1.0);
+              : (atlas != null
+                    ? 1.0
+                    : (ui
+                                  .PlatformDispatcher
+                                  .instance
+                                  .implicitView
+                                  ?.devicePixelRatio ??
+                              1.0)
+                          .clamp(1.0, 2.0));
           final cacheable =
               cacheConfig != null &&
               map.tileAnimations.isEmpty &&
@@ -4273,6 +4327,8 @@ class _EnginePainter extends CustomPainter {
   }) {
     final recorder = ui.PictureRecorder();
     final chunkCanvas = Canvas(recorder)..scale(rasterScale);
+    final tilePaint = Paint();
+    final fallbackPaint = Paint();
     var hasPixels = false;
 
     void drawTile(
@@ -4295,9 +4351,9 @@ class _EnginePainter extends CustomPainter {
           ? atlas.regions[regionName]
           : null;
       if (region != null) {
-        chunkCanvas.drawImageRect(atlas!.image, region, destRect, Paint());
+        chunkCanvas.drawImageRect(atlas!.image, region, destRect, tilePaint);
       } else {
-        chunkCanvas.drawRect(destRect, Paint()..color = colorFallback());
+        chunkCanvas.drawRect(destRect, fallbackPaint..color = colorFallback());
       }
     }
 
@@ -4937,6 +4993,70 @@ class _TileCullCache {
     this.minRow,
     this.maxRow,
   );
+}
+
+class _ParallaxTileCache {
+  static const _maxEntries = 32;
+  final Map<String, _ParallaxTileEntry> _entries = {};
+
+  ui.Image? imageFor(
+    String atlasId,
+    String region,
+    ui.Image source,
+    Rect srcRect,
+  ) {
+    // Full-image regions can be wrapped directly with zero copy.
+    if (srcRect.left == 0 &&
+        srcRect.top == 0 &&
+        srcRect.width == source.width.toDouble() &&
+        srcRect.height == source.height.toDouble()) {
+      return source;
+    }
+    final key = '$atlasId|$region';
+    final existing = _entries[key];
+    if (existing != null &&
+        identical(existing.source, source) &&
+        existing.srcRect == srcRect) {
+      return existing.image;
+    }
+    final w = srcRect.width.round();
+    final h = srcRect.height.round();
+    if (w <= 0 || h <= 0 || w > 4096 || h > 4096) return null;
+    if (existing != null) {
+      existing.image.dispose();
+      _entries.remove(key);
+    } else if (_entries.length >= _maxEntries) {
+      final oldestKey = _entries.keys.first;
+      _entries.remove(oldestKey)?.image.dispose();
+    }
+    final recorder = ui.PictureRecorder();
+    final c = Canvas(recorder);
+    c.drawImageRect(
+      source,
+      srcRect,
+      Rect.fromLTWH(0, 0, w.toDouble(), h.toDouble()),
+      Paint(),
+    );
+    final picture = recorder.endRecording();
+    final cropped = picture.toImageSync(w, h);
+    picture.dispose();
+    _entries[key] = _ParallaxTileEntry(source, srcRect, cropped);
+    return cropped;
+  }
+
+  void dispose() {
+    for (final entry in _entries.values) {
+      entry.image.dispose();
+    }
+    _entries.clear();
+  }
+}
+
+class _ParallaxTileEntry {
+  _ParallaxTileEntry(this.source, this.srcRect, this.image);
+  final ui.Image source;
+  final Rect srcRect;
+  final ui.Image image;
 }
 
 class _StaticTileMapChunkCache {

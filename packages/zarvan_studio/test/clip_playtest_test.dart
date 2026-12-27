@@ -80,10 +80,13 @@ void main() {
           ),
         ),
       );
-      await Future<void>.delayed(const Duration(milliseconds: 200));
     });
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 16));
+    // The atlas is read and decoded asynchronously on the host.
+    for (var attempt = 0; attempt < 100; attempt++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await tester.pump(const Duration(milliseconds: 16));
+      if (find.byKey(const Key('clip-playtest')).evaluate().isNotEmpty) break;
+    }
     expect(find.byKey(const Key('clip-playtest')), findsOneWidget);
   });
 

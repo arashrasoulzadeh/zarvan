@@ -107,8 +107,10 @@ Game-specific JSON formats remain editable as text. Their runtime validation
 and relationships depend on the game’s own loaders.
 
 The Home screen keeps **New project** and **Open project** beside its heading and
-shows recent projects in a compact responsive grid. Each entry shows the folder
-name and path; a missing folder is marked so it can be removed from recents.
+shows recent projects in a responsive grid of cover cards. Add a
+`.studio/preview.png` file to a project to display its cover. Missing or unreadable
+covers use a placeholder. Each card shows the folder name and path. A missing
+folder is marked so it can be removed from recents.
 Opening a project shows a progress panel while Studio checks the selected folder
 and resolves the game project root.
 
@@ -117,7 +119,7 @@ area on macOS, Windows, and Linux; it does not start maximized or fullscreen.
 An open project uses a centered desktop window at about two-thirds of the
 available screen, without Studio's global navigation rail. The Home button in
 the project header brings the Home screen forward while keeping the project
-open. The project explorer has separate **Files** and **Packages** views so
+open. The project explorer has a **Files / Packages** menu so
 package tools do not get mixed into the file tree. Packages can contribute their
 own focused project pages; each page is built by its package and can provide
 its own navigation and settings, and can hide itself for projects where it does
@@ -200,7 +202,9 @@ selected parent directory. While the CLI runs, the dialog streams its latest
 output so long project creation does not look idle. The dialog keeps the latest
 8 KB visible and still shows the full output when creation fails. Stop can cancel
 the generator; Studio preserves files already written and reports the partial
-project folder so you can remove it before retrying with the same name. Set
+project folder so you can remove it before retrying with the same name.
+Stopping a Studio command also terminates its discoverable child processes.
+Processes that detached before stopping may need to be closed separately. Set
 **Organization / bundle ID** to the reverse-domain identifier for your game
 (for example, `com.example`); Studio passes it to `zarvan create --org` for
 mobile package identifiers.
@@ -231,11 +235,13 @@ The header breadcrumb shows the project, level folders, and current level.
 Beside it, a status badge shows whether the level is saved, has unsaved edits,
 or changed outside Studio.
 The lower dock shows Console or configured trigger events beside a live Preview
-thumbnail; choose Preview to expand the game view. Start Preview from the dock
+thumbnail; choose Preview to expand the game view. Start Preview from the workspace or dock
 header and pause it while running; the thumbnail remains unobstructed.
 The dock has its own frame below the canvas so the two workspace regions
-remain visually distinct. The compact icon toolbar above
-the canvas picks what a click or drag does; hover an icon to see its name and shortcut:
+remain visually distinct. The toolbar above the canvas picks what a click or drag does. On wide
+windows it shows tool names. Hover over a tool to see its shortcut. On compact
+windows the tools use icons with accessible names. Expand the **Palette** rail
+to show Scene and Assets beside the canvas:
 
 The Scene tree groups entities into folders such as Camera, Terrain, Platforms,
 Player, Enemies, and Objects based on their components. These folders are an editor
@@ -470,6 +476,25 @@ summaries when a message has no file location; the complete stdout and stderr tr
 `.studio/playtest.log`.
 
 ## Code editor
+
+### Dart debugger
+
+Click the bug icon in a Dart editor to open the inline debugger. Click a line
+number's breakpoint gutter to toggle a breakpoint. Breakpoints are shared
+across the project and saved in `.studio/breakpoints.json`. A filled marker
+means the adapter verified the breakpoint.
+
+Choose a Dart entry point and **Start**, or select **Attach to running VM**
+and enter its VM service URI. The configured Dart SDK supplies the adapter.
+While paused, use Continue, Pause and the step controls, select a stack frame
+to inspect its variables, or open its source in a project tab. Expand a
+variable to inspect its children. The output pane shows program and adapter
+messages. Only one debugger can own a project's breakpoints at a time.
+
+**Stop** terminates a program launched by Studio. **Disconnect** leaves an
+attached VM running. Closing the debugger also stops a launched program or
+disconnects an attached VM. Save source changes before launching if the
+program should use them from disk.
 
 Dart and JSON files open in a built-in editor with syntax colouring, find and replace, and
 Dart language-server features (completion, diagnostics, go to definition, rename with `F2`)

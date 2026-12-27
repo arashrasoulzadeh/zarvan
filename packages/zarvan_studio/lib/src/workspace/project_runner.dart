@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import '../project/process_tree.dart';
+
 /// Runs a project independently of level editing.
 class ProjectRunner {
   ProjectRunner({required this.onOutput, required this.onChanged});
@@ -26,31 +28,43 @@ class ProjectRunner {
     _starting = true;
     onChanged();
     try {
-      final process = await Process.start(executable, arguments,
-          workingDirectory: root, environment: environment);
+      final process = await Process.start(
+        executable,
+        arguments,
+        workingDirectory: root,
+        environment: environment,
+      );
       if (_disposed || generation != _generation) {
-        process.kill();
+        await terminateStudioProcess(process);
         return;
       }
       _process = process;
       _starting = false;
       void listen(Stream<List<int>> stream) {
-        stream.transform(const Utf8Decoder(allowMalformed: true))
-            .transform(const LineSplitter()).listen((line) {
-          if (!_disposed && generation == _generation) onOutput(line);
-        }, onError: (Object error) {
-          if (!_disposed && generation == _generation) onOutput('$error');
-        });
+        stream
+            .transform(const Utf8Decoder(allowMalformed: true))
+            .transform(const LineSplitter())
+            .listen(
+              (line) {
+                if (!_disposed && generation == _generation) onOutput(line);
+              },
+              onError: (Object error) {
+                if (!_disposed && generation == _generation) onOutput('$error');
+              },
+            );
       }
+
       listen(process.stdout);
       listen(process.stderr);
       onChanged();
-      unawaited(process.exitCode.then((code) {
-        if (_disposed || generation != _generation) return;
-        _process = null;
-        onOutput('Process exited with code $code');
-        onChanged();
-      }));
+      unawaited(
+        process.exitCode.then((code) {
+          if (_disposed || generation != _generation) return;
+          _process = null;
+          onOutput('Process exited with code $code');
+          onChanged();
+        }),
+      );
     } on Object {
       if (generation == _generation) {
         _starting = false;
@@ -67,16 +81,7 @@ class ProjectRunner {
     final process = _process;
     _process = null;
     if (process != null) {
-      if (Platform.isWindows) {
-        await Process.run('taskkill', ['/PID', '${process.pid}', '/T', '/F']);
-      } else {
-        process.kill(ProcessSignal.sigint);
-        try {
-          await process.exitCode.timeout(const Duration(seconds: 5));
-        } on TimeoutException {
-          process.kill(ProcessSignal.sigkill);
-        }
-      }
+      await terminateStudioProcess(process);
     }
     if (!_disposed) onChanged();
   }

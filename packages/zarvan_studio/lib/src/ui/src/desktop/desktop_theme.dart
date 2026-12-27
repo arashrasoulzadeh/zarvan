@@ -107,16 +107,16 @@ class ZarvanDesktopThemeData {
   static const dark = ZarvanDesktopThemeData(
     brightness: Brightness.dark,
     palette: ZarvanDesktopPalette(
-      canvas: Color(0xff080d1f),
-      panel: Color(0xff0e1830),
-      elevated: Color(0xff15233d),
-      border: Color(0xff2a3a55),
-      accent: Color(0xffd6a84c),
-      accentHover: Color(0xffe5bc6a),
-      info: Color(0xff5c8ed6),
-      success: Color(0xff4caf7a),
-      warning: Color(0xffe0a93e),
-      danger: Color(0xffe06b6b),
+      canvas: Color(0xff181b22),
+      panel: Color(0xff20252e),
+      elevated: Color(0xff242a35),
+      border: Color(0xff394150),
+      accent: Color(0xff9b87ff),
+      accentHover: Color(0xffb3a5ff),
+      info: Color(0xff8cb8f5),
+      success: Color(0xff34c16b),
+      warning: Color(0xfff5a623),
+      danger: Color(0xffe5484d),
     ),
   );
 
@@ -151,16 +151,45 @@ class ZarvanDesktopThemeData {
       brightness: brightness,
       surface: palette.panel,
       primary: palette.accent,
+      onPrimary: isDark ? const Color(0xff171321) : Colors.white,
+      onSurface: isDark ? const Color(0xffe8eaf0) : null,
+      onSurfaceVariant: isDark ? const Color(0xffaeb5c3) : null,
+      surfaceContainerLow: palette.panel,
+      surfaceContainer: palette.elevated,
+      surfaceContainerHigh: palette.elevated,
       secondary: palette.info,
       error: palette.danger,
     );
     return ThemeData(
       useMaterial3: true,
+      fontFamily: 'Inter',
       brightness: brightness,
       colorScheme: scheme,
       scaffoldBackgroundColor: palette.canvas,
       dividerColor: palette.border,
       extensions: [palette],
+      iconTheme: IconThemeData(size: 19, color: scheme.onSurfaceVariant),
+      dividerTheme: DividerThemeData(color: palette.border, thickness: 1),
+      iconButtonTheme: IconButtonThemeData(
+        style: IconButton.styleFrom(
+          foregroundColor: scheme.onSurfaceVariant,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+        ),
+      ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          backgroundColor: palette.accent,
+          foregroundColor: scheme.onPrimary,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+        ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          foregroundColor: scheme.onSurface,
+          side: BorderSide(color: palette.border),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+        ),
+      ),
       appBarTheme: AppBarTheme(
         backgroundColor: palette.panel,
         foregroundColor: scheme.onSurface,

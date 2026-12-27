@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- Stop Studio-owned command descendants when cancelling project creation,
+  terminal commands, package retrieval and project runs.
+
+- Add an inline Dart debugger with project-wide persistent breakpoints,
+  source navigation, stepping, variable inspection, launch and attach.
+
+- Add an inline Dart debugger with project-wide persistent breakpoints,
+  source navigation, stepping, variable inspection, launch and attach.
+
+- Refresh Studio with a graphite and violet desktop theme, bundled typography,
+  project cover cards, and a shared level workspace header with Preview and Run.
+
 - Audit all tracked Markdown documents against current code and tests; move
   overlooked proposed RTS research, post-FX, build cancellation and Studio
   debugging work into the canonical `TODO.md`. Correct stale transport,

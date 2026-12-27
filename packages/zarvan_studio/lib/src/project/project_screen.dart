@@ -16,6 +16,9 @@ import '../assets/asset_index.dart';
 import '../assets/project_asset_scans.dart';
 import '../assets/atlas_view.dart';
 import '../code/code_editor_screen.dart';
+import '../debug/breakpoints.dart';
+import '../debug/debug_panel.dart';
+import '../lsp/sdk_locator.dart';
 import '../workspace/content_workspace.dart';
 import '../graph/graph_canvas_screen.dart';
 import '../level/level_screen.dart';
@@ -88,6 +91,7 @@ Future<List<(String, int, int, String)>> _searchProjectInIsolate(
 
 class _OpenDocument {
   final String path;
+  final levelKey = GlobalKey<LevelScreenState>();
   final AtlasInfo? atlas;
   late final FocusScopeNode focusScopeNode = FocusScopeNode(
     debugLabel: 'Studio document: $path',
@@ -205,7 +209,7 @@ class _ProjectScreenState extends State<ProjectScreen> {
   final Map<String, bool> _packagePageDirtyStates = {};
   RegisteredStudioProjectPage? _activePackagePage;
   bool _treeCollapsed = false;
-  bool _showLevelProjectTree = false;
+  bool _showLevelProjectTree = true;
   double _treeWidth = 248;
   final List<_OpenDocument> _documents = [];
   final List<RegisteredStudioProjectPage> _visitedPackagePages = [];
@@ -282,8 +286,27 @@ class _ProjectScreenState extends State<ProjectScreen> {
     }
   }
 
+  late final _breakpoints = BreakpointStore(projectRoot: widget.project.root);
+  String? _debugProgram;
+  String? _debugExecutable;
+
+  void _toggleDebugger(String program) {
+    setState(() {
+      if (_debugProgram != null) {
+        _debugProgram = null;
+      } else {
+        _debugProgram = program;
+        _debugExecutable = findDartBinary(
+          projectRoot: widget.project.root,
+          flutterSdk: _toolPaths.flutterSdk,
+        );
+      }
+    });
+  }
+
   @override
   void dispose() {
+    _breakpoints.dispose();
     _searchController.dispose();
     _packagePageSearchController.dispose();
     _openFileWatcher?.dispose();
@@ -421,7 +444,7 @@ class _ProjectScreenState extends State<ProjectScreen> {
       _showPackagePages = false;
       _activePackagePage = null;
       _showEngine = false;
-      _showLevelProjectTree = false;
+      _showLevelProjectTree = true;
       _open = null;
       _projectExplorerRefreshKey++;
     });
@@ -635,6 +658,11 @@ class _ProjectScreenState extends State<ProjectScreen> {
     String? focusNodeId,
     int? focusRequest,
   }) async {
+    // Language-server and debugger locations may be absolute. Keep project
+    // tabs keyed by the same normalized paths used by the explorer.
+    path = p.isAbsolute(path)
+        ? p.normalize(p.relative(path, from: widget.project.root))
+        : p.normalize(path);
     if (!await _confirmLeavePackagePage()) return;
     if (!mounted) return;
     if (_open != path) _rememberDocumentFocus();
@@ -1500,31 +1528,8 @@ class _ProjectScreenState extends State<ProjectScreen> {
     );
   }
 
-  Widget _zarvanBrand(BuildContext context) => Row(
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      Image.asset(
-        'assets/branding/zarvan_logo.png',
-        package: 'zarvan_flutter',
-        width: 27,
-        height: 27,
-        filterQuality: FilterQuality.high,
-        errorBuilder: (_, _, _) => Icon(
-          Icons.diamond_outlined,
-          size: 23,
-          color: Theme.of(context).colorScheme.primary,
-        ),
-      ),
-      const SizedBox(width: 7),
-      Text(
-        'ZARVAN',
-        style: Theme.of(context).textTheme.labelLarge?.copyWith(
-          fontWeight: FontWeight.w800,
-          letterSpacing: .75,
-        ),
-      ),
-    ],
-  );
+  Widget _zarvanBrand(BuildContext context) =>
+      ZarvanStudioBrand(compact: MediaQuery.sizeOf(context).width < 1200);
 
   Widget _workspaceToolbar(BuildContext context) {
     if (_showEngine) {
@@ -1605,7 +1610,16 @@ class _ProjectScreenState extends State<ProjectScreen> {
             ? theme.colorScheme.error
             : hasDocumentEdits
             ? theme.colorScheme.primary
-            : theme.colorScheme.tertiary;
+            : ZarvanDesktopPalette.of(context).success;
+        if (!inExplorer && activeDocument?.isLevel == true && _showLevelProjectTree) {
+          return _levelWorkspaceHeader(
+            context,
+            activeDocument!,
+            workspaceStatus,
+            workspaceStatusIcon,
+            workspaceStatusColor,
+          );
+        }
         return Container(
           height: 58,
           padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -1902,6 +1916,121 @@ class _ProjectScreenState extends State<ProjectScreen> {
     );
   }
 
+  Widget _levelWorkspaceHeader(
+    BuildContext context,
+    _OpenDocument document,
+    String status,
+    IconData statusIcon,
+    Color statusColor,
+  ) {
+    final theme = Theme.of(context);
+    final palette = ZarvanDesktopPalette.of(context);
+    final compact = MediaQuery.sizeOf(context).width < 900;
+    return Container(
+      height: 56,
+      padding: const EdgeInsets.symmetric(horizontal: 14),
+      decoration: BoxDecoration(
+        color: palette.panel,
+        border: Border(bottom: BorderSide(color: palette.border)),
+      ),
+      child: Row(
+        children: [
+          if (widget.onFocusHome case final onFocusHome?)
+            studioUiComponents(context).iconButton(
+              tooltip: StudioStrings.t('project.homeFocus'),
+              onPressed: onFocusHome,
+              icon: Icons.home_outlined,
+            ),
+          ZarvanStudioBrand(compact: compact),
+          const SizedBox(width: 12),
+          const VerticalDivider(width: 1, indent: 13, endIndent: 13),
+          const SizedBox(width: 12),
+          Expanded(
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: context.zarvanUi.breadcrumbs([
+                ZarvanBreadcrumbItem(
+                  label: p.basename(widget.project.root),
+                  onPressed: _returnToProjectExplorer,
+                ),
+                for (final part in p.split(document.path))
+                  ZarvanBreadcrumbItem(label: part),
+              ]),
+            ),
+          ),
+          if (!compact) ...[
+            Icon(statusIcon, size: 15, color: statusColor),
+            const SizedBox(width: 5),
+            Text(status, style: theme.textTheme.labelSmall),
+            const SizedBox(width: 12),
+          ],
+          studioUiComponents(context).button(
+            variant: ZarvanActionVariant.secondary,
+            icon: Icons.desktop_windows_outlined,
+            onPressed: () => document.levelKey.currentState?.startPreview(),
+            child: Text(StudioStrings.t('level.preview')),
+          ),
+          const SizedBox(width: 8),
+          ValueListenableBuilder<PlayTestPhase>(
+            valueListenable: document.playTestPhase,
+            builder: (context, phase, _) {
+              final active = phase == PlayTestPhase.running || phase == PlayTestPhase.starting;
+              return KeyedSubtree(
+                key: Key(active ? 'stop-game' : 'run-game'),
+                child: studioUiComponents(context).button(
+                  variant: active ? ZarvanActionVariant.destructive : ZarvanActionVariant.primary,
+                  icon: active ? Icons.stop : Icons.play_arrow,
+                  onPressed: phase == PlayTestPhase.stopping
+                      ? null : () => document.levelKey.currentState?.startOrStopGame(),
+                  child: Text(active ? StudioStrings.t('level.stopGame') : StudioStrings.isRtl ? 'اجرا' : 'Run'),
+                ),
+              );
+            },
+          ),
+          PopupMenuButton<String>(
+            tooltip: StudioStrings.t('project.tools'),
+            onSelected: (value) {
+              switch (value) {
+                case 'explorer': _returnToProjectExplorer();
+                case 'search': _openSearch();
+                case 'assets': _toggleAssets();
+                case 'problems': _toggleProblems();
+                case 'git': _toggleGit();
+                case 'refreshGit': _refreshGit();
+                case 'terminal':
+                  setState(() {
+                    _terminalOpen = !_terminalOpen;
+                    if (!_terminalOpen) _terminalInitialCommand = null;
+                  });
+                case 'packages': _pubGet();
+                case 'engine': _openEngineWorkspace();
+                case 'content': _openContentWorkspace();
+                case 'build':
+                  showDialog<void>(context: context, builder: (_) => const StudioBuildPanel());
+                case 'tree': _toggleLevelProjectTree();
+              }
+            },
+            itemBuilder: (_) => [
+              PopupMenuItem(value: 'explorer', child: Text(StudioStrings.t('project.explorer'))),
+              PopupMenuItem(value: 'search', child: Text(StudioStrings.t('project.search'))),
+              PopupMenuItem(value: 'assets', child: Text(StudioStrings.t('project.assets'))),
+              PopupMenuItem(value: 'problems', child: Text(StudioStrings.t('project.problems'))),
+              PopupMenuItem(value: 'content', child: const Text('Project workspace')),
+              PopupMenuItem(value: 'engine', child: Text(StudioStrings.t('project.engineWorkspace'))),
+              PopupMenuItem(value: 'build', child: Text(StudioStrings.t('buildPanel.title'))),
+              PopupMenuItem(value: 'git', child: Text(StudioStrings.t('project.gitChanges'))),
+              PopupMenuItem(value: 'refreshGit', child: Text(StudioStrings.t('project.gitRefresh'))),
+              PopupMenuItem(value: 'packages', child: Text(StudioStrings.t('project.pubGet.short'))),
+              PopupMenuItem(value: 'terminal', child: Text(StudioStrings.t('terminal.title'))),
+              const PopupMenuDivider(),
+              PopupMenuItem(value: 'tree', child: Text(StudioStrings.t('project.collapseExplorer'))),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final all = _projectTree ??= listProjectTree(widget.project.root);
@@ -2120,7 +2249,7 @@ class _ProjectScreenState extends State<ProjectScreen> {
               children: [
                 Expanded(
                   child: Text(
-                    StudioStrings.t('project.workspace'),
+                    StudioStrings.isRtl ? 'کاوشگر پروژه' : 'Project Explorer',
                     style: Theme.of(context).textTheme.titleSmall?.copyWith(
                       fontWeight: FontWeight.w700,
                     ),
@@ -2149,35 +2278,32 @@ class _ProjectScreenState extends State<ProjectScreen> {
           ),
         ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(10, 4, 10, 8),
-          child: KeyedSubtree(
-            key: const Key('workspace-sections'),
-            child: studioUiComponents(context).segmented<String>(
-              options: [
-                ZarvanOption(
-                  value: 'files',
-                  label: StudioStrings.t('project.files'),
-                  icon: Icons.folder_outlined,
-                ),
-                ZarvanOption(
-                  value: 'packages',
-                  label: packagePages.isEmpty
-                      ? StudioStrings.t('project.packages')
-                      : StudioStrings.t('project.packagesCount', {
-                          'count': packagePages.length,
-                        }),
-                  icon: Icons.extension_outlined,
-                ),
-              ],
-              value: _showPackagePages ? 'packages' : 'files',
-              onChanged: (section) {
-                if (section == null) return;
-                if (section == 'files') {
-                  _showProjectFiles();
-                } else {
+          padding: const EdgeInsetsDirectional.fromSTEB(10, 2, 10, 4),
+          child: Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: PopupMenuButton<bool>(
+              key: const Key('workspace-sections'),
+              initialValue: _showPackagePages,
+              onSelected: (packages) {
+                if (packages) {
                   _showPackagePageList();
+                } else {
+                  _showProjectFiles();
                 }
               },
+              itemBuilder: (_) => [
+                PopupMenuItem(value: false, child: Text(StudioStrings.t('project.files'))),
+                PopupMenuItem(value: true, child: Text(StudioStrings.t('project.packages'))),
+              ],
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 16),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  Icon(_showPackagePages ? Icons.extension_outlined : Icons.folder_outlined, size: 17),
+                  const SizedBox(width: 6),
+                  Text(StudioStrings.t(_showPackagePages ? 'project.packages' : 'project.files')),
+                  const Icon(Icons.arrow_drop_down, size: 18),
+                ]),
+              ),
             ),
           ),
         ),
@@ -2705,14 +2831,19 @@ class _ProjectScreenState extends State<ProjectScreen> {
         end: 8,
       ),
       leading: entry.isDirectory
-          ? Icon(
-              _expanded.contains(entry.relativePath)
-                  ? Icons.expand_more
-                  : StudioStrings.isRtl
-                  ? Icons.chevron_left
-                  : Icons.chevron_right,
-              size: 18,
-            )
+          ? Row(mainAxisSize: MainAxisSize.min, children: [
+              Icon(
+                _expanded.contains(entry.relativePath)
+                    ? Icons.expand_more
+                    : StudioStrings.isRtl ? Icons.chevron_left : Icons.chevron_right,
+                size: 16,
+              ),
+              const SizedBox(width: 3),
+              Icon(
+                _expanded.contains(entry.relativePath) ? Icons.folder_open_outlined : Icons.folder_outlined,
+                size: 18,
+              ),
+            ])
           : Icon(_iconFor(entry.name), size: 18),
       title: Text(
         filtered ? entry.relativePath : entry.name,
@@ -2794,7 +2925,7 @@ class _ProjectScreenState extends State<ProjectScreen> {
     );
     return Column(
       children: [
-        if (_documents.length > 1) _documentTabs(),
+        _documentTabs(),
         if (activeIndex >= 0 && _documents[activeIndex].externalConflict)
           MaterialBanner(
             key: Key('external-conflict-${_documents[activeIndex].path}'),
@@ -2835,22 +2966,49 @@ class _ProjectScreenState extends State<ProjectScreen> {
             ],
           ),
         Expanded(
-          child: IndexedStack(
-            index: activeIndex < 0 ? 0 : activeIndex,
-            children: [
-              for (var index = 0; index < _documents.length; index++)
-                ExcludeFocus(
-                  key: ValueKey('document-focus-${_documents[index].path}'),
-                  excluding: index != (activeIndex < 0 ? 0 : activeIndex),
-                  child: TickerMode(
-                    enabled: index == (activeIndex < 0 ? 0 : activeIndex),
-                    child: FocusScope(
-                      node: _documents[index].focusScopeNode,
-                      child: _buildDocument(_documents[index]),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final documents = IndexedStack(
+                index: activeIndex < 0 ? 0 : activeIndex,
+                children: [
+                  for (var index = 0; index < _documents.length; index++)
+                    ExcludeFocus(
+                      key: ValueKey('document-focus-${_documents[index].path}'),
+                      excluding: index != (activeIndex < 0 ? 0 : activeIndex),
+                      child: TickerMode(
+                        enabled: index == activeIndex,
+                        child: FocusScope(
+                          node: _documents[index].focusScopeNode,
+                          child: _buildDocument(_documents[index]),
+                        ),
+                      ),
                     ),
-                  ),
-                ),
-            ],
+                ],
+              );
+              final compact = constraints.maxWidth < 1000;
+              final debugger = _debugProgram == null ? null : DebugPanel(
+                projectRoot: widget.project.root,
+                program: _debugProgram!,
+                dartExecutable: _debugExecutable,
+                breakpoints: _breakpoints,
+                onClose: () => setState(() => _debugProgram = null),
+                onOpenLocation: (path, line, character) =>
+                    _openDocument(path, jumpLine: line, jumpCharacter: character),
+              );
+              return Flex(
+                direction: compact && debugger != null
+                    ? Axis.vertical : Axis.horizontal,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(child: documents),
+                  if (debugger != null)
+                    if (compact)
+                      SizedBox(height: 240, child: debugger)
+                    else
+                      SizedBox(width: 320, child: debugger),
+                ],
+              );
+            },
           ),
         ),
       ],
@@ -3038,6 +3196,7 @@ class _ProjectScreenState extends State<ProjectScreen> {
             child: ListView(
               scrollDirection: Axis.horizontal,
               children: [
+                if (!(_documents.where((document) => document.path == _open).firstOrNull?.isLevel ?? false))
                 Padding(
                   padding: const EdgeInsetsDirectional.only(
                     start: 4,
@@ -3377,7 +3536,7 @@ class _ProjectScreenState extends State<ProjectScreen> {
         open.endsWith('.json') &&
         _looksLikeEngineLevel(fullPath)) {
       return LevelScreen(
-        key: ValueKey(fullPath),
+        key: document.levelKey,
         levelPath: fullPath,
         projectRoot: widget.project.root,
         focusEntityIndex: document.focusEntityIndex,
@@ -3393,6 +3552,7 @@ class _ProjectScreenState extends State<ProjectScreen> {
         onReturnToExplorer: _returnToProjectExplorer,
         onToggleProjectTree: _toggleLevelProjectTree,
         projectTreeShown: _showLevelProjectTree,
+        embeddedHeader: _showLevelProjectTree && _open == open,
         showBrand: !_showLevelProjectTree && _open == open && document.isLevel,
         onDirtyChanged: (dirty) => _setDocumentDirty(open, dirty),
         onExternalConflictChanged: (conflict) {
@@ -3451,6 +3611,8 @@ class _ProjectScreenState extends State<ProjectScreen> {
         ),
         filePath: fullPath,
         projectRoot: widget.project.root,
+        breakpoints: _breakpoints,
+        onToggleDebugger: () => _toggleDebugger(fullPath),
         useLanguageServer: widget.useLanguageServer,
         flutterSdk: _toolPaths.flutterSdk,
         externalConflict: document.externalConflict,
@@ -3547,19 +3709,34 @@ class _FilterBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.all(6),
-      child: Wrap(
-        spacing: 4,
-        runSpacing: 4,
-        children: [
-          for (final entry in _labelKeys.entries)
-            ChoiceChip(
-              key: Key('filter-${entry.key.name}'),
-              label: Text(StudioStrings.t(entry.value)),
-              selected: selected == entry.key,
-              onSelected: (_) => onChanged(entry.key),
+      padding: const EdgeInsetsDirectional.fromSTEB(10, 0, 10, 6),
+      child: Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: PopupMenuButton<FileKind>(
+          key: const Key('project-filter-menu'),
+          initialValue: selected,
+          onSelected: onChanged,
+          itemBuilder: (context) => [
+            for (final entry in _labelKeys.entries)
+              PopupMenuItem(
+                key: Key('filter-${entry.key.name}'),
+                value: entry.key,
+                child: Text(StudioStrings.t(entry.value)),
+              ),
+          ],
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 16),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.filter_list, size: 17),
+                const SizedBox(width: 6),
+                Text(StudioStrings.t(_labelKeys[selected]!)),
+                const Icon(Icons.arrow_drop_down, size: 18),
+              ],
             ),
-        ],
+          ),
+        ),
       ),
     );
   }

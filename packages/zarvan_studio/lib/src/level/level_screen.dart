@@ -5,6 +5,7 @@ import 'dart:math' as math;
 import 'package:zarvan_core/zarvan_core.dart';
 import 'package:zarvan_core/zarvan_core_io.dart'
     show FileLock, LockInfo, lockOwner;
+
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
@@ -103,6 +104,9 @@ class LevelScreen extends StatefulWidget {
   /// Whether this level view owns the workspace chrome and should show the brand.
   final bool showBrand;
 
+  /// The host draws the shared project header when this is true.
+  final bool embeddedHeader;
+
   /// Increments for each focus request, including repeated requests for the same entity.
   final int focusRequest;
 
@@ -132,17 +136,30 @@ class LevelScreen extends StatefulWidget {
     this.onToggleProjectTree,
     this.projectTreeShown = false,
     this.showBrand = true,
+    this.embeddedHeader = false,
     this.focusRequest = 0,
   });
 
   @override
-  State<LevelScreen> createState() => _LevelScreenState();
+  State<LevelScreen> createState() => LevelScreenState();
 }
 
-class _LevelScreenState extends State<LevelScreen> {
+/// Controls the level actions exposed in the host's shared header.
+class LevelScreenState extends State<LevelScreen> {
+  void startPreview() => _playTest();
+
+  void startOrStopGame() {
+    if (_playTestPhase == PlayTestPhase.stopping) return;
+    if (_playTestPhase == PlayTestPhase.running ||
+        _playTestPhase == PlayTestPhase.starting) {
+      setState(_gameLauncher.stop);
+    } else {
+      _runGame();
+    }
+  }
+
   static const _maxPlayTestOutputChars = 500000;
   static const _inspectorDrawerBreakpoint = 900.0;
-  static const _inlineToolbarBreakpoint = 1500.0;
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   LevelEditor? _editor;
   AssetIndex? _assets;
@@ -239,6 +256,7 @@ class _LevelScreenState extends State<LevelScreen> {
   @override
   void initState() {
     super.initState();
+    _paletteCollapsed = widget.projectTreeShown;
     _playTestOutputSubscription = _gameLauncher.output.listen((event) {
       if (event.runId < _playTestRunId) return;
       if (event.reset) {
@@ -315,6 +333,9 @@ class _LevelScreenState extends State<LevelScreen> {
   @override
   void didUpdateWidget(covariant LevelScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (widget.projectTreeShown != oldWidget.projectTreeShown) {
+      _paletteCollapsed = widget.projectTreeShown;
+    }
     if (oldWidget.projectRoot != widget.projectRoot) {
       _assetIndexRequest++;
       _assets = null;
@@ -347,9 +368,9 @@ class _LevelScreenState extends State<LevelScreen> {
 
   /// A new editor on the file as it is now, with the project help (known sprites, prefabs) attached.
   LevelEditor _readEditor() {
-    final json =
-        jsonDecode(File(widget.levelPath).readAsStringSync())
-            as Map<String, dynamic>;
+    final json = jsonDecode(
+      File(widget.levelPath).readAsStringSync(),
+    ) as Map<String, dynamic>;
     return _editorFor(LevelDocument.fromJson(json));
   }
 
@@ -724,7 +745,10 @@ class _LevelScreenState extends State<LevelScreen> {
                         onPressed: _assetIndexLoading
                             ? null
                             : () => unawaited(
-                                _loadAssetIndex(widget.projectRoot!, fresh: true),
+                                _loadAssetIndex(
+                                  widget.projectRoot!,
+                                  fresh: true,
+                                ),
                               ),
                         icon: _assetIndexLoading ? Icons.sync : Icons.refresh,
                       ),
@@ -856,9 +880,8 @@ class _LevelScreenState extends State<LevelScreen> {
                     KeyedSubtree(
                       key: const Key('inspector-close-drawer'),
                       child: context.zarvanUi.iconButton(
-                        tooltip: MaterialLocalizations.of(
-                          context,
-                        ).closeButtonTooltip,
+                        tooltip: MaterialLocalizations.of(context)
+                            .closeButtonTooltip,
                         onPressed: () =>
                             _scaffoldKey.currentState?.closeEndDrawer(),
                         icon: Icons.close,
@@ -938,9 +961,7 @@ class _LevelScreenState extends State<LevelScreen> {
     required VoidCallback onCollapse,
     bool isEndPane = false,
   }) {
-    final pointsRight = isEndPane
-        ? !StudioStrings.isRtl
-        : StudioStrings.isRtl;
+    final pointsRight = isEndPane ? !StudioStrings.isRtl : StudioStrings.isRtl;
     return Container(
       height: 40,
       padding: const EdgeInsetsDirectional.only(start: 12, end: 4),
@@ -976,11 +997,11 @@ class _LevelScreenState extends State<LevelScreen> {
     required VoidCallback onExpand,
     bool isEndPane = false,
   }) {
-    final pointsRight = isEndPane
-        ? StudioStrings.isRtl
-        : !StudioStrings.isRtl;
+    final pointsRight = isEndPane ? StudioStrings.isRtl : !StudioStrings.isRtl;
     return SizedBox(
-      key: Key(keyName.startsWith('palette') ? 'palette-pane' : 'inspector-pane'),
+      key: Key(
+        keyName.startsWith('palette') ? 'palette-pane' : 'inspector-pane',
+      ),
       width: width,
       child: Column(
         children: [
@@ -1383,8 +1404,6 @@ class _LevelScreenState extends State<LevelScreen> {
       for (final folder in levelFolders) ZarvanBreadcrumbItem(label: folder),
       ZarvanBreadcrumbItem(label: title),
     ];
-    final inlineToolbar =
-        MediaQuery.sizeOf(context).width >= _inlineToolbarBreakpoint;
     final actionBar = _LevelActionBar(
       editor: editor,
       projectRoot: widget.projectRoot,
@@ -1409,7 +1428,8 @@ class _LevelScreenState extends State<LevelScreen> {
       zoomOut: () => _zoomCanvas(1 / 1.25),
       zoomIn: () => _zoomCanvas(1.25),
       fitCanvas: _fitCanvas,
-      inline: inlineToolbar,
+      inline: false,
+      showGameInToolbar: !widget.embeddedHeader,
     );
     return StudioComponentScope(
       child: Focus(
@@ -1421,83 +1441,102 @@ class _LevelScreenState extends State<LevelScreen> {
               MediaQuery.sizeOf(context).width < _inspectorDrawerBreakpoint
               ? _inspectorDrawer(context)
               : null,
-          appBar: AppBar(
-            title: Row(
-              children: [
-                if (widget.onFocusHome case final onFocusHome?) ...[
-                  KeyedSubtree(
-                    key: const Key('level-focus-home'),
-                    child: studioUiComponents(context).iconButton(
-                      tooltip: StudioStrings.t('project.homeFocus'),
-                      onPressed: onFocusHome,
-                      icon: StudioStrings.isRtl
-                          ? Icons.arrow_forward
-                          : Icons.arrow_back,
-                    ),
+          appBar: widget.embeddedHeader
+              ? null
+              : AppBar(
+                  title: Row(
+                    children: [
+                      if (widget.onFocusHome case final onFocusHome?) ...[
+                        KeyedSubtree(
+                          key: const Key('level-focus-home'),
+                          child: studioUiComponents(context).iconButton(
+                            tooltip: StudioStrings.t('project.homeFocus'),
+                            onPressed: onFocusHome,
+                            icon: StudioStrings.isRtl
+                                ? Icons.arrow_forward
+                                : Icons.arrow_back,
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                      ],
+                      if (widget.showBrand) ...[
+                        _zarvanBrand(context),
+                        const SizedBox(width: 12),
+                        Container(
+                          width: 1,
+                          height: 20,
+                          color: Theme.of(context).dividerColor,
+                        ),
+                        const SizedBox(width: 12),
+                      ],
+                      Expanded(
+                        child: SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
+                          child: context.zarvanUi.breadcrumbs(breadcrumbs),
+                        ),
+                      ),
+                      KeyedSubtree(
+                        key: const Key('level-save-status'),
+                        child: context.zarvanUi.badge(
+                          label: StudioStrings.t(saveStatusKey),
+                          tone: saveStatusTone,
+                          icon: saveStatusIcon,
+                        ),
+                      ),
+                    ],
                   ),
-                  const SizedBox(width: 6),
-                ],
-                if (widget.showBrand) ...[
-                  _zarvanBrand(context),
-                  const SizedBox(width: 12),
-                  Container(
-                    width: 1,
-                    height: 20,
-                    color: Theme.of(context).dividerColor,
-                  ),
-                  const SizedBox(width: 12),
-                ],
-                Expanded(
-                  child: SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: context.zarvanUi.breadcrumbs(breadcrumbs),
-                  ),
-                ),
-                KeyedSubtree(
-                  key: const Key('level-save-status'),
-                  child: context.zarvanUi.badge(
-                    label: StudioStrings.t(saveStatusKey),
-                    tone: saveStatusTone,
-                    icon: saveStatusIcon,
-                  ),
-                ),
-              ],
-            ),
-            actions: [
-              if (inlineToolbar) actionBar,
-              if (widget.onToggleProjectTree case final onToggleProjectTree?)
-                KeyedSubtree(
-                  key: const Key('level-project-tree-toggle'),
-                  child: studioUiComponents(context).iconButton(
-                    tooltip: StudioStrings.t(
-                      widget.projectTreeShown
-                          ? 'level.hideProjectFiles'
-                          : 'level.showProjectFiles',
-                    ),
-                    onPressed: onToggleProjectTree,
-                    icon: Icons.folder_open_outlined,
-                    selected: widget.projectTreeShown,
-                  ),
-                ),
-              if (MediaQuery.sizeOf(context).width < _inspectorDrawerBreakpoint)
-                KeyedSubtree(
-                  key: const Key('inspector-open-drawer'),
-                  child: studioUiComponents(context).iconButton(
-                    tooltip: StudioStrings.t('level.inspector'),
-                    onPressed: () => _scaffoldKey.currentState?.openEndDrawer(),
-                    icon: Icons.tune,
-                  ),
-                ),
-            ],
-            bottom: inlineToolbar
-                ? null
-                : PreferredSize(
+                  actions: [
+                    if (MediaQuery.sizeOf(context).width >= 1200)
+                      Padding(
+                        padding: const EdgeInsetsDirectional.only(end: 8),
+                        child: context.zarvanUi.button(
+                          variant: ZarvanActionVariant.secondary,
+                          icon: Icons.desktop_windows_outlined,
+                          onPressed: _playTest,
+                          child: Text(StudioStrings.t('level.preview')),
+                        ),
+                      ),
+                    if (MediaQuery.sizeOf(context).width >= 1200 &&
+                        widget.projectRoot != null)
+                      Padding(
+                        padding: const EdgeInsetsDirectional.only(end: 8),
+                        child: actionBar.gameButton(context),
+                      ),
+                    if (widget.onToggleProjectTree
+                        case final onToggleProjectTree?)
+                      KeyedSubtree(
+                        key: const Key('level-project-tree-toggle'),
+                        child: studioUiComponents(context).iconButton(
+                          tooltip: StudioStrings.t(
+                            widget.projectTreeShown
+                                ? 'level.hideProjectFiles'
+                                : 'level.showProjectFiles',
+                          ),
+                          onPressed: onToggleProjectTree,
+                          icon: Icons.folder_open_outlined,
+                          selected: widget.projectTreeShown,
+                        ),
+                      ),
+                    if (MediaQuery.sizeOf(context).width <
+                        _inspectorDrawerBreakpoint)
+                      KeyedSubtree(
+                        key: const Key('inspector-open-drawer'),
+                        child: studioUiComponents(context).iconButton(
+                          tooltip: StudioStrings.t('level.inspector'),
+                          onPressed: () =>
+                              _scaffoldKey.currentState?.openEndDrawer(),
+                          icon: Icons.tune,
+                        ),
+                      ),
+                  ],
+                  bottom: PreferredSize(
                     preferredSize: const Size.fromHeight(48),
                     child: actionBar,
                   ),
-          ),
+                ),
           body: Column(
             children: [
+              if (widget.embeddedHeader) actionBar,
               if (_diskChanged)
                 MaterialBanner(
                   key: const Key('level-changed-on-disk'),
@@ -1769,19 +1808,23 @@ class _LevelScreenState extends State<LevelScreen> {
                                                                 ignoring:
                                                                     _panMode,
                                                                 child: Semantics(
-                                                                  label: StudioStrings.t(
-                                                                    _panMode
-                                                                        ? 'level.canvasPanSemantics'
-                                                                        : 'level.canvasEditSemantics',
-                                                                  ),
+                                                                  label:
+                                                                      StudioStrings.t(
+                                                                        _panMode
+                                                                            ? 'level.canvasPanSemantics'
+                                                                            : 'level.canvasEditSemantics',
+                                                                      ),
                                                                   child: GestureDetector(
-                                                                    key: const Key(
-                                                                      'level-canvas',
-                                                                    ),
+                                                                    key:
+                                                                        const Key(
+                                                                          'level-canvas',
+                                                                        ),
                                                                     behavior:
                                                                         HitTestBehavior
                                                                             .opaque,
-                                                                    onTapUp: (details) => _edit((e) {
+                                                                    onTapUp: (details) => _edit((
+                                                                      e,
+                                                                    ) {
                                                                       e.viewportZoom =
                                                                           _canvasZoom;
                                                                       e.tap(
@@ -1791,7 +1834,9 @@ class _LevelScreenState extends State<LevelScreen> {
                                                                             _additiveSelectionPressed,
                                                                       );
                                                                     }),
-                                                                    onPanStart: (details) => _edit((e) {
+                                                                    onPanStart: (details) => _edit((
+                                                                      e,
+                                                                    ) {
                                                                       e.viewportZoom =
                                                                           _canvasZoom;
                                                                       e.dragStart(
@@ -1801,7 +1846,9 @@ class _LevelScreenState extends State<LevelScreen> {
                                                                             _additiveSelectionPressed,
                                                                       );
                                                                     }),
-                                                                    onPanUpdate: (details) => _edit((e) {
+                                                                    onPanUpdate: (details) => _edit((
+                                                                      e,
+                                                                    ) {
                                                                       e.viewportZoom =
                                                                           _canvasZoom;
                                                                       e.dragUpdate(
@@ -1809,12 +1856,16 @@ class _LevelScreenState extends State<LevelScreen> {
                                                                             .localPosition,
                                                                       );
                                                                     }),
-                                                                    onPanEnd: (_) =>
-                                                                        _endCanvasGesture(),
-                                                                    onPanCancel: () => _edit(
-                                                                      (e) => e
-                                                                          .cancelGestureOrClearSelection(),
-                                                                    ),
+                                                                    onPanEnd: (
+                                                                      _,
+                                                                    ) => _endCanvasGesture(),
+                                                                    onPanCancel:
+                                                                        () => _edit(
+                                                                          (
+                                                                            e,
+                                                                          ) => e
+                                                                              .cancelGestureOrClearSelection(),
+                                                                        ),
                                                                     child: LevelCanvasView(
                                                                       size: _canvasSize(
                                                                         editor,
@@ -1942,31 +1993,8 @@ class _LevelScreenState extends State<LevelScreen> {
     );
   }
 
-  Widget _zarvanBrand(BuildContext context) => Row(
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      Image.asset(
-        'assets/branding/zarvan_logo.png',
-        package: 'zarvan_flutter',
-        width: 24,
-        height: 24,
-        filterQuality: FilterQuality.high,
-        errorBuilder: (_, _, _) => Icon(
-          Icons.diamond_outlined,
-          size: 21,
-          color: Theme.of(context).colorScheme.primary,
-        ),
-      ),
-      const SizedBox(width: 7),
-      Text(
-        'ZARVAN',
-        style: Theme.of(context).textTheme.labelLarge?.copyWith(
-          fontWeight: FontWeight.w800,
-          letterSpacing: .75,
-        ),
-      ),
-    ],
-  );
+  Widget _zarvanBrand(BuildContext context) =>
+      ZarvanStudioBrand(compact: MediaQuery.sizeOf(context).width < 1200);
 
   /// Runs an editor shortcut. Letter keys are ignored while a text field has
   /// focus, so typing a value in the inspector never switches tools.
@@ -2548,9 +2576,8 @@ class _EditorDock extends StatelessWidget {
               transcript.isEmpty
                   ? StudioStrings.t('level.consoleReady')
                   : transcript,
-              style: Theme.of(
-                context,
-              ).textTheme.bodySmall?.copyWith(fontFamily: 'monospace'),
+              style: Theme.of(context).textTheme.bodySmall
+                  ?.copyWith(fontFamily: 'monospace'),
             ),
           ),
         ),
@@ -2687,6 +2714,7 @@ class _Toolbar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final showLabels = MediaQuery.sizeOf(context).width >= 1100;
     return SizedBox(
       key: const Key('level-tools'),
       height: 40,
@@ -2697,24 +2725,83 @@ class _Toolbar extends StatelessWidget {
               scrollDirection: Axis.horizontal,
               child: KeyedSubtree(
                 key: const Key('tool-bar'),
-                child: context.zarvanUi.segmented<EditorTool>(
-                  options: [
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
                     for (final entry in _labels.entries)
-                      ZarvanOption(
-                        value: entry.key,
-                        label: '',
-                        icon: entry.value.$2,
-                        tooltip: _toolTooltip(
-                          entry.key,
-                          StudioStrings.t('level.tool.${entry.key.name}'),
+                      Padding(
+                        padding: const EdgeInsetsDirectional.only(end: 3),
+                        child: Tooltip(
+                          message: _toolTooltip(
+                            entry.key,
+                            StudioStrings.t('level.tool.${entry.key.name}'),
+                          ),
+                          child: Semantics(
+                            key: Key('tool-${entry.key.name}'),
+                            button: true,
+                            selected: tool == entry.key,
+                            child: Material(
+                              color: tool == entry.key
+                                  ? Theme.of(context).colorScheme.primary
+                                  : Colors.transparent,
+                              borderRadius: BorderRadius.circular(6),
+                              child: InkWell(
+                                borderRadius: BorderRadius.circular(6),
+                                onTap:
+                                    entry.key == EditorTool.stamp && !hasBrush
+                                    ? null
+                                    : () => onChanged(entry.key),
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 9,
+                                    vertical: 6,
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        entry.value.$2,
+                                        size: 17,
+                                        color:
+                                            entry.key == EditorTool.stamp &&
+                                                !hasBrush
+                                            ? Theme.of(context).disabledColor
+                                            : tool == entry.key
+                                            ? Theme.of(context)
+                                                  .colorScheme
+                                                  .onPrimary
+                                            : null,
+                                      ),
+                                      if (showLabels) ...[
+                                        const SizedBox(width: 6),
+                                        Text(
+                                          entry.key == EditorTool.paintTile &&
+                                                  !StudioStrings.isRtl
+                                              ? 'Tile Brush'
+                                              : StudioStrings.t(
+                                                  'level.tool.${entry.key.name}',
+                                                ),
+                                          style: Theme.of(context)
+                                              .textTheme
+                                              .labelMedium
+                                              ?.copyWith(
+                                                color: tool == entry.key
+                                                    ? Theme.of(context)
+                                                          .colorScheme
+                                                          .onPrimary
+                                                    : null,
+                                              ),
+                                        ),
+                                      ],
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
                         ),
-                        enabled: entry.key != EditorTool.stamp || hasBrush,
                       ),
                   ],
-                  value: tool,
-                  onChanged: (next) {
-                    if (next != null) onChanged(next);
-                  },
                 ),
               ),
             ),
@@ -2824,6 +2911,7 @@ class _LevelActionBar extends StatelessWidget {
   final VoidCallback zoomIn;
   final VoidCallback fitCanvas;
   final bool inline;
+  final bool showGameInToolbar;
 
   const _LevelActionBar({
     required this.editor,
@@ -2850,21 +2938,12 @@ class _LevelActionBar extends StatelessWidget {
     required this.zoomIn,
     required this.fitCanvas,
     required this.inline,
+    required this.showGameInToolbar,
   });
 
   @override
   Widget build(BuildContext context) {
-    final compact = MediaQuery.sizeOf(context).width < 1000;
-    final starting = gamePhase == PlayTestPhase.starting;
-    final stopping = gamePhase == PlayTestPhase.stopping;
-    final active = starting || gamePhase == PlayTestPhase.running || stopping;
-    final gameLabel = switch (gamePhase) {
-      PlayTestPhase.starting => StudioStrings.t('level.starting'),
-      PlayTestPhase.running => StudioStrings.t('level.stopGame'),
-      PlayTestPhase.stopping => StudioStrings.t('level.stopping'),
-      PlayTestPhase.failed => StudioStrings.t('level.retryGame'),
-      _ => StudioStrings.t('level.runGame'),
-    };
+    final compact = MediaQuery.sizeOf(context).width < 1200;
     Future<void> editVariables() async {
       final program = await showDialog<VariableProgram>(
         context: context,
@@ -2890,7 +2969,11 @@ class _LevelActionBar extends StatelessWidget {
         ),
       );
       if (result != null) {
-        edit((e) => e.history.execute(SetVariableBindingCommand(entity, result.binding)));
+        edit(
+          (e) => e.history.execute(
+            SetVariableBindingCommand(entity, result.binding),
+          ),
+        );
       }
     }
 
@@ -2929,57 +3012,8 @@ class _LevelActionBar extends StatelessWidget {
         const SizedBox(width: 4),
         const VerticalDivider(width: 8, indent: 8, endIndent: 8),
         if (inline || compact) const SizedBox(width: 8) else const Spacer(),
-        if (projectRoot != null) ...[
-          if (compact)
-            _actionIcon(
-              context,
-              keyName: starting
-                  ? 'cancel-game-launch'
-                  : active
-                  ? 'stop-game'
-                  : 'run-game',
-              icon: starting || stopping
-                  ? Icons.hourglass_top
-                  : active
-                  ? Icons.stop
-                  : Icons.rocket_launch_outlined,
-              tooltip: gameLabel,
-              onPressed: stopping
-                  ? null
-                  : active
-                  ? stopGame
-                  : runGame,
-            )
-          else
-            _actionButton(
-              context,
-              keyName: starting
-                  ? 'cancel-game-launch'
-                  : active
-                  ? 'stop-game'
-                  : 'run-game',
-              variant: active
-                  ? ZarvanActionVariant.destructive
-                  : ZarvanActionVariant.primary,
-              icon: starting || stopping
-                  ? null
-                  : active
-                  ? Icons.stop
-                  : Icons.rocket_launch_outlined,
-              onPressed: stopping
-                  ? null
-                  : active
-                  ? stopGame
-                  : runGame,
-              label: gameLabel,
-              leading: starting || stopping
-                  ? const SizedBox.square(
-                      dimension: 14,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : null,
-            ),
-        ],
+        if (projectRoot != null && compact && showGameInToolbar)
+          gameButton(context),
         if (inline || compact) const SizedBox(width: 8) else const Spacer(),
         _CanvasNavigationControls(
           panMode: panMode,
@@ -3098,12 +3132,16 @@ class _LevelActionBar extends StatelessWidget {
             PopupMenuItem(
               value: 'variables',
               enabled: !locked,
-              child: Text(StudioStrings.isRtl ? 'متغیرها و قواعد' : 'Variables and rules'),
+              child: Text(
+                StudioStrings.isRtl ? 'متغیرها و قواعد' : 'Variables and rules',
+              ),
             ),
             PopupMenuItem(
               value: 'bind-variables',
               enabled: !locked && editor.selected != null,
-              child: Text(StudioStrings.isRtl ? 'متغیرهای موجودیت' : 'Entity variables'),
+              child: Text(
+                StudioStrings.isRtl ? 'متغیرهای موجودیت' : 'Entity variables',
+              ),
             ),
             if (projectRoot != null)
               PopupMenuItem(
@@ -3188,10 +3226,62 @@ class _LevelActionBar extends StatelessWidget {
       ],
     );
     final toolbar = toolbarContent;
-    if (inline || compact) return SizedBox(height: 48, child: toolbar);
+    if (inline || compact) {
+      return SizedBox(
+        height: 48,
+        child: SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: toolbar,
+        ),
+      );
+    }
     return Material(
       color: Theme.of(context).colorScheme.surfaceContainerLow,
       child: SizedBox(height: 48, child: toolbar),
+    );
+  }
+
+  Widget gameButton(BuildContext context) {
+    final starting = gamePhase == PlayTestPhase.starting;
+    final stopping = gamePhase == PlayTestPhase.stopping;
+    final active = starting || gamePhase == PlayTestPhase.running || stopping;
+    final gameLabel = switch (gamePhase) {
+      PlayTestPhase.starting => StudioStrings.t('level.starting'),
+      PlayTestPhase.running => StudioStrings.t('level.stopGame'),
+      PlayTestPhase.stopping => StudioStrings.t('level.stopping'),
+      PlayTestPhase.failed => StudioStrings.t('level.retryGame'),
+      _ => StudioStrings.isRtl ? 'اجرا' : 'Run',
+    };
+    return Tooltip(
+      message: StudioStrings.t('level.runGame'),
+      child: _actionButton(
+        context,
+        keyName: starting
+            ? 'cancel-game-launch'
+            : active
+            ? 'stop-game'
+            : 'run-game',
+        variant: active
+            ? ZarvanActionVariant.destructive
+            : ZarvanActionVariant.primary,
+        icon: starting || stopping
+            ? null
+            : active
+            ? Icons.stop
+            : Icons.play_arrow,
+        onPressed: stopping
+            ? null
+            : active
+            ? stopGame
+            : runGame,
+        label: gameLabel,
+        leading: starting || stopping
+            ? const SizedBox.square(
+                dimension: 14,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              )
+            : null,
+      ),
     );
   }
 

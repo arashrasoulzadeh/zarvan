@@ -2,7 +2,7 @@
 
 # zarvan_studio
 
-[Inventory home](README.md) · 473 paths · Exact paths relative to repository root.
+[Inventory home](README.md) · 479 paths · Exact paths relative to repository root.
 
 Use the public entrypoints, implementation, docs and corresponding tests together. Presence here is not a claim that a file is public API or that its tests pass.
 
@@ -15,7 +15,7 @@ Use the public entrypoints, implementation, docs and corresponding tests togethe
 - `packages/zarvan_studio/lib/studio_ui.dart`
 - `packages/zarvan_studio/lib/zarvan_studio.dart`
 
-## Library implementation (114)
+## Library implementation (115)
 
 ### `packages/zarvan_studio/lib/src`
 
@@ -145,6 +145,7 @@ Use the public entrypoints, implementation, docs and corresponding tests togethe
 - `packages/zarvan_studio/lib/src/project/git_status.dart`
 - `packages/zarvan_studio/lib/src/project/image_view.dart`
 - `packages/zarvan_studio/lib/src/project/level_file_classifier.dart`
+- `packages/zarvan_studio/lib/src/project/process_tree.dart`
 - `packages/zarvan_studio/lib/src/project/project_explorer.dart`
 - `packages/zarvan_studio/lib/src/project/project_open_screen.dart`
 - `packages/zarvan_studio/lib/src/project/project_problems.dart`
@@ -203,7 +204,7 @@ Use the public entrypoints, implementation, docs and corresponding tests togethe
 - `packages/zarvan_studio/lib/src/workspace/local_build_dashboard.dart`
 - `packages/zarvan_studio/lib/src/workspace/project_runner.dart`
 
-## Tests and test support (97)
+## Tests and test support (98)
 
 ### `packages/zarvan_studio/test`
 
@@ -272,6 +273,7 @@ Use the public entrypoints, implementation, docs and corresponding tests togethe
 - `packages/zarvan_studio/test/play_test_test.dart`
 - `packages/zarvan_studio/test/preview_test.dart`
 - `packages/zarvan_studio/test/preview_visibility_test.dart`
+- `packages/zarvan_studio/test/process_tree_test.dart`
 - `packages/zarvan_studio/test/profiler_panel_test.dart`
 - `packages/zarvan_studio/test/project_asset_scans_test.dart`
 - `packages/zarvan_studio/test/project_filter_test.dart`
@@ -750,12 +752,19 @@ Use the public entrypoints, implementation, docs and corresponding tests togethe
 
 - `packages/zarvan_studio/windows/runner/resources/app_icon.ico`
 
-## Assets and other resources (4)
+## Assets and other resources (8)
 
 ### `packages/zarvan_studio/assets/branding`
 
 - `packages/zarvan_studio/assets/branding/asset_viewer_icon.png`
 - `packages/zarvan_studio/assets/branding/database_editor_icon.png`
+
+### `packages/zarvan_studio/assets/fonts`
+
+- `packages/zarvan_studio/assets/fonts/Inter-OFL.txt`
+- `packages/zarvan_studio/assets/fonts/Inter.ttf`
+- `packages/zarvan_studio/assets/fonts/JetBrainsMono-OFL.txt`
+- `packages/zarvan_studio/assets/fonts/JetBrainsMono.ttf`
 
 ### `packages/zarvan_studio/locales`
 

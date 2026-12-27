@@ -7,6 +7,7 @@ import 'package:zarvan_studio/studio_ui.dart';
 
 import '../prefs/strings.dart';
 import 'studio_diagnostics.dart';
+import 'process_tree.dart';
 
 /// How a studio terminal starts a process. Same injectability shape as
 /// pub-get's starter so widget tests never need a real shell.
@@ -39,6 +40,8 @@ class TerminalSession {
   Process? _process;
   int? exitCode;
   bool _running = false;
+  bool _stopRequested = false;
+  bool _disposed = false;
 
   Stream<String> get output => _outputController.stream;
   String get transcript => _output;
@@ -46,8 +49,9 @@ class TerminalSession {
 
   /// Runs [command] in the host shell in [workingDirectory].
   Future<void> run() async {
-    if (_running) return;
+    if (_running || _disposed) return;
     _running = true;
+    _stopRequested = false;
     exitCode = null;
     _append('\$ $command\n');
     try {
@@ -57,6 +61,15 @@ class TerminalSession {
         windows ? ['/d', '/c', command] : ['-c', command],
         workingDirectory: workingDirectory,
       );
+      if (_stopRequested || _disposed) {
+        final drained = Future.wait([
+          process.stdout.drain<void>(),
+          process.stderr.drain<void>(),
+        ]);
+        await terminateStudioProcess(process);
+        await drained.timeout(const Duration(seconds: 5));
+        return;
+      }
       _process = process;
       // Each stream has its own decoder so a character split across pipe
       // chunks is retained until its remaining bytes arrive.
@@ -85,9 +98,15 @@ class TerminalSession {
     }
   }
 
-  void kill() => _process?.kill();
+  void kill() {
+    _stopRequested = true;
+    final process = _process;
+    _process = null;
+    if (process != null) unawaited(terminateStudioProcess(process));
+  }
 
   void dispose() {
+    _disposed = true;
     kill();
     _outputController.close();
   }

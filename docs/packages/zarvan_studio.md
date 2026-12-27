@@ -201,3 +201,23 @@ See the [Studio user guide](../studio/user-guide.md) and
 - [Changelog](https://github.com/arashrasoulzadeh/zarvan/blob/main/packages/zarvan_studio/CHANGELOG.md)
 
 - [All packages](../packages.md)
+
+
+## Dart debugging
+
+The code editor hosts an inline Dart SDK debug adapter. Project editors
+share a persistent breakpoint store. Launch and attach use the Dart SDK
+located by Studio's SDK locator. The debugger supports stepping, stack
+frames, source navigation, read-only variable inspection and output.
+See the [Studio user guide](../studio/user-guide.md#dart-debugger) for
+session controls and process ownership.
+
+
+## Dart debugging
+
+The code editor hosts an inline Dart SDK debug adapter. Project editors
+share a persistent breakpoint store. Launch and attach use the Dart SDK
+located by Studio's SDK locator. The debugger supports stepping, stack
+frames, source navigation, read-only variable inspection and output.
+See the [Studio user guide](../studio/user-guide.md#dart-debugger) for
+session controls and process ownership.

@@ -309,7 +309,7 @@ class _CodeFlowPanelState extends State<CodeFlowPanel> {
                       child: Text(
                         function.name,
                         style: theme.textTheme.titleSmall?.copyWith(
-                          fontFamily: 'Menlo',
+                          fontFamily: 'JetBrains Mono',
                           fontWeight: FontWeight.w700,
                         ),
                         overflow: TextOverflow.ellipsis,
@@ -324,7 +324,7 @@ class _CodeFlowPanelState extends State<CodeFlowPanel> {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.labelSmall?.copyWith(
-                    fontFamily: 'Menlo',
+                    fontFamily: 'JetBrains Mono',
                   ),
                 ),
                 Text(
@@ -382,7 +382,7 @@ class _CodeFlowPanelState extends State<CodeFlowPanel> {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.labelSmall?.copyWith(
-                    fontFamily: 'Menlo',
+                    fontFamily: 'JetBrains Mono',
                     fontSize: 9,
                     color: theme.colorScheme.onSurfaceVariant,
                   ),

@@ -241,18 +241,11 @@ Standalone priority tiers separated from the existing backlog sections below.
   integrity checks and update behavior on each desktop target. Keep updates
   disabled unless configured.
 
-### Deferred IDE capability
+### Debugger desktop acceptance
 
-- [ ] Finish hardening the existing Studio Dart DAP debugger
-  ([`packages/zarvan_studio/lib/src/debug/`](packages/zarvan_studio/lib/src/debug/)):
-  `dap_codec.dart`, `dap_session.dart`, `dart_adapter.dart`, `breakpoints.dart`,
-  and modal `debug_panel.dart` are already wired into
-  [`code_editor_screen.dart`](packages/zarvan_studio/lib/src/code/code_editor_screen.dart)
-  (launch/attach, stack frames, scopes/variables, step/continue/pause).
-  Remaining gaps: docked panel instead of modal dialog, multi-file and live
-  breakpoint sync while running/paused, conditional breakpoints, watch
-  expressions, debug console/REPL, and automatic jump/highlight on stopped line.
-  See [Studio status](docs/studio/studio.md) and [design](docs/studio/design.md).
+- [ ] Verify Dart debugger launch, attach, source navigation, stepping and
+  process teardown in packaged Studio on macOS, Windows and Linux.
+  Automated SDK integration tests cover launch and attach on the test host.
 
 ## Repository validation and technical debt
 

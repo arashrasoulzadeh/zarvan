@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import '../prefs/strings.dart';
+import 'process_tree.dart';
 
 /// What `flutter pub get` printed and how it ended.
 class PubGetResult {
@@ -18,12 +19,11 @@ class PubGetResult {
 }
 
 /// Starts a process. Injected so tests need no Flutter SDK (same shape as `ProcessStarter` in play-test).
-typedef PubProcessStarter =
-    Future<Process> Function(
-      String executable,
-      List<String> arguments, {
-      required String workingDirectory,
-    });
+typedef PubProcessStarter = Future<Process> Function(
+  String executable,
+  List<String> arguments, {
+  required String workingDirectory,
+});
 
 /// Runs `flutter pub get` in [projectRoot] and collects its output; never throws. The Flutter command may need to
 /// be an absolute path when the studio was started from Finder, which does not inherit the shell's PATH.
@@ -89,7 +89,7 @@ Future<PubGetResult> runPubGet(
     await drainStreams();
     return PubGetResult(code, out.toString());
   } on TimeoutException {
-    process.kill();
+    await terminateStudioProcess(process);
     try {
       await process.exitCode.timeout(const Duration(seconds: 2));
       await drainStreams();

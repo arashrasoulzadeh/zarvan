@@ -4,6 +4,76 @@ import '../base/component_factory.dart';
 import '../base/components.dart';
 import 'desktop_theme.dart';
 
+/// The Studio wordmark used on the launcher and in project headers.
+class ZarvanStudioBrand extends StatelessWidget {
+  const ZarvanStudioBrand({super.key, this.compact = false});
+
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final accent = ZarvanDesktopPalette.of(context).accent;
+    return Semantics(
+      label: 'ZARVAN Studio',
+      child: ExcludeSemantics(
+        child: SizedBox(
+          width: compact ? 105 : 150,
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: AlignmentDirectional.centerStart,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                CustomPaint(
+                  size: Size.square(compact ? 24 : 34),
+                  painter: _StudioMarkPainter(accent),
+                ),
+                SizedBox(width: compact ? 7 : 12),
+                Text(
+                  compact ? 'ZARVAN' : 'ZARVAN Studio',
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: -.4,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _StudioMarkPainter extends CustomPainter {
+  const _StudioMarkPainter(this.color);
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final unit = size.width / 32;
+    final path = Path()
+      ..moveTo(6 * unit, 3 * unit)
+      ..lineTo(32 * unit, 3 * unit)
+      ..lineTo(27 * unit, 10 * unit)
+      ..lineTo(12 * unit, 22 * unit)
+      ..lineTo(29 * unit, 22 * unit)
+      ..lineTo(24 * unit, 29 * unit)
+      ..lineTo(0, 29 * unit)
+      ..lineTo(5 * unit, 22 * unit)
+      ..lineTo(20 * unit, 10 * unit)
+      ..lineTo(1 * unit, 10 * unit)
+      ..close();
+    canvas.drawPath(path, Paint()..color = color);
+  }
+
+  @override
+  bool shouldRepaint(_StudioMarkPainter oldDelegate) =>
+      color != oldDelegate.color;
+}
+
 /// Renders the theme-neutral ZARVAN component contract with desktop patterns.
 class ZarvanDesktopComponents implements ZarvanUiComponents {
   static const double _surfaceRadius = 8;
@@ -317,10 +387,8 @@ class ZarvanDesktopComponents implements ZarvanUiComponents {
             ],
             Text(
               label,
-              style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                color: color,
-                fontWeight: FontWeight.w600,
-              ),
+              style: Theme.of(context).textTheme.labelSmall
+                  ?.copyWith(color: color, fontWeight: FontWeight.w600),
             ),
           ],
         ),

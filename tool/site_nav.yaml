@@ -17,6 +17,7 @@ sections:
     pages:
       - { path: getting-started.md, en: Getting started, fa: شروع سریع }
       - { path: showcase.md, en: Live showcase, fa: نمایشگاه زنده }
+      - { path: feature-showcase.md, en: Feature showcase, fa: نمایشگاه کامل قابلیت‌ها }
       - { path: benchmarks.md, en: Benchmarks, fa: بنچمارک‌ها و کارایی }
       - { path: performance-baseline.md, en: Benchmark methodology, fa: روش‌شناسی بنچمارک }
       - { path: releasing.md, en: Releasing to the stores, fa: انتشار در فروشگاه‌ها }

@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart' hide Action, Velocity;
@@ -8,74 +7,38 @@ import 'package:zarvan_flutter/zarvan_flutter.dart' as ztext
     show Text, TextAlignment;
 import 'package:zarvan_physics/zarvan_physics.dart';
 
-/// Responsive layout tier selected from the active viewport width.
-enum ShowcaseTier {
-  desktop,
-  tablet,
-  mobile;
+import 'showcase_catalog.dart';
+import 'showcase_debugger.dart';
 
-  static ShowcaseTier fromWidth(double width) {
-    if (width >= 960) return ShowcaseTier.desktop;
-    if (width >= 600) return ShowcaseTier.tablet;
-    return ShowcaseTier.mobile;
-  }
+export 'showcase_catalog.dart';
+export 'showcase_debugger.dart';
 
-  String get label => switch (this) {
-    ShowcaseTier.desktop => 'Desktop',
-    ShowcaseTier.tablet => 'Tablet',
-    ShowcaseTier.mobile => 'Mobile',
-  };
-}
+const List<String> _allShaderEffectKinds = [
+  ShaderEffect.portal,
+  ShaderEffect.orb,
+  ShaderEffect.glow,
+  ShaderEffect.shine,
+  ShaderEffect.aurora,
+  ShaderEffect.ornate,
+  ShaderEffect.portrait,
+  ShaderEffect.veil,
+  ShaderEffect.ink,
+  ShaderEffect.kashi,
+  ShaderEffect.curtain,
+  ShaderEffect.dust,
+  ShaderEffect.mark,
+  ShaderEffect.disc,
+  ShaderEffect.cartouche,
+  ShaderEffect.cloud,
+  ShaderEffect.blossom,
+  ShaderEffect.lapis,
+  ShaderEffect.emblem,
+  ShaderEffect.seal,
+];
 
-/// Interactive showcase scene catalog.
-enum ShowcaseSceneId {
-  physics(
-    'Physics & Raycast',
-    'raycastTileMap, raycastEntitiesAll, hit normals, RigidBodyWorld2D',
-    Icons.radar,
-  ),
-  rendering(
-    'Rendering & Y-Sort',
-    'EngineView.ySort, zIndex, Shape primitives (ribbon/diamond/ring)',
-    Icons.layers,
-  ),
-  camera(
-    'Camera & Rotation',
-    'Camera.rotation, zoom, shake(), worldToScreen / screenToWorld',
-    Icons.videocam,
-  ),
-  lighting(
-    'Lighting & Particles',
-    'Light2D point/cone/tint, LightFlickerSystem, ParticleEmitter',
-    Icons.wb_incandescent,
-  ),
-  postFx(
-    'Post-FX & Shaders',
-    'PostProcessed (ColorGrade/Vignette/Scanlines) & ShaderPostFx',
-    Icons.auto_fix_high,
-  ),
-  procedural(
-    'Procedural Gen',
-    'ValueNoise2D/fbm, MazeGenerator, BSPGenerator, CellularAutomata',
-    Icons.grid_4x4,
-  ),
-  aiInput(
-    'Input, AI & Replay',
-    'InputBuffer, deterministic BTRandomSelector/Sequence, JSON snapshot',
-    Icons.psychology,
-  );
-
-  const ShowcaseSceneId(this.title, this.subtitle, this.icon);
-  final String title;
-  final String subtitle;
-  final IconData icon;
-}
-
-/// Responsive multi-scene feature showcase with a live debugger in every scene.
-///
-/// Adapts between Desktop (>=960px: sidebar + stage + docked debugger),
-/// Tablet (600..959px: top tabs + stage + collapsible debugger), and
-/// Mobile (<600px: compact selector + stage + bottom tabbed debugger).
+/// Responsive multi-scene feature showcase covering all ZARVAN subsystems,
+/// with search, category filters with counts, and a 6-tab Live Debugger &
+/// performance sparkline profiler.
 class FeatureShowcaseApp extends StatefulWidget {
   const FeatureShowcaseApp({super.key, this.initialScene});
 
@@ -90,43 +53,102 @@ class _FeatureShowcaseAppState extends State<FeatureShowcaseApp> {
   static const double _worldH = 480;
 
   late ShowcaseSceneId _activeScene;
+  ShowcaseCategory _activeCategory = ShowcaseCategory.all;
+  String _searchQuery = '';
+  String _entityFilter = '';
+  int _debuggerTab = 0; // 0=Stats, 1=Perf, 2=Controls, 3=Entities, 4=JSON, 5=Log
+  bool _showDebugger = true;
+  bool _paused = false;
+
   late World _world;
   late Camera _camera;
   final AtlasRegistry _atlas = AtlasRegistry();
   final FrameStats _frameStats = FrameStats();
-  final InputBuffer _inputBuffer = InputBuffer(defaultWindowSeconds: 0.35);
+  final ShowcasePerfBuffer _perf = ShowcasePerfBuffer(capacity: 90);
+  final InputBuffer _inputBuffer = InputBuffer(defaultWindowSeconds: 0.45);
+  final List<String> _eventLog = [];
 
-  bool _showDebugger = true;
-  bool _showSnapshot = false;
+  // Shared interactive customization state across scenes
   bool _ySort = true;
   double _cameraRotationDeg = 0;
-  double _ambientBrightness = 0.25;
-  int _postFxPreset = 0; // 0=off, 1=grade+vignette, 2=crt, 3=bloom
-  int _procMode = 0; // 0=maze, 1=noise, 2=bsp, 3=ca
+  double _cameraShakeMag = 14;
+  double _rayAngleDeg = 10;
+  double _dayHour = 21.0;
+  Weather _weather = Weather.clear;
+  int _postFxPreset = 0;
+  String _colorblindMode = 'none';
+  int _shaderEffectIdx = 0;
+  double _shaderSize = 220;
+  int _procMode = 0;
   int _seed = 42;
-  double _rayAngleDeg = 12;
+  int _particlePreset = 0;
+  double _particleRate = 32;
+  double _audioDistance = 120;
+  double _audioDopplerVel = 40;
+  double _ropeWind = 90;
+  double _ecsSpeed = 1.0;
+  double _shapeStroke = 6;
+  bool _vortexEnabled = true;
+  double _vortexStrength = 220;
+  double _bufferWindow = 0.45;
   String _lastBtOrder = '—';
   String _lastConsumed = '—';
   String _lastRaycastSummary = '—';
-  double _lastTickMs = 0;
+  String _dialogueNode = 'start';
+  bool _rtlPreview = false;
+  int _netLatencyMs = 45;
+  int _netDropPct = 2;
+  int _genreIndex = 0;
+  int _eventCount = 0;
+  int _varScore = 100;
+  int _collisionCount = 0;
   int _tickCount = 0;
+  double _lastPaintMs = 0;
+  double _simTime = 0;
+
+  DayNightCycle? _dayNight;
   RigidBodyWorld2D? _rbWorld;
+  VerletRope? _rope;
   TileMap? _rayTileMap;
   final List<EntityId> _rbEntities = [];
+  final List<EntityId> _ropeEntities = [];
+  final Set<int> _blockedCells = {12, 13, 21, 29, 30};
 
   @override
   void initState() {
     super.initState();
     _activeScene = _parseInitialScene(widget.initialScene);
+    _log('Initialized showcase on "${_activeScene.title}"');
     _rebuildScene();
   }
 
   ShowcaseSceneId _parseInitialScene(String? raw) {
-    if (raw == null || raw.isEmpty) return ShowcaseSceneId.physics;
+    if (raw == null || raw.isEmpty) return ShowcaseSceneId.ecs;
     for (final id in ShowcaseSceneId.values) {
       if (id.name.toLowerCase() == raw.toLowerCase()) return id;
     }
-    return ShowcaseSceneId.physics;
+    return ShowcaseSceneId.ecs;
+  }
+
+  void _log(String msg) {
+    _eventLog.insert(0, '[t=$_tickCount] $msg');
+    if (_eventLog.length > 80) _eventLog.removeLast();
+  }
+
+  List<ShowcaseSceneId> get _filteredScenes => [
+    for (final s in ShowcaseSceneId.values)
+      if (s.matches(_searchQuery, _activeCategory)) s,
+  ];
+
+  void _selectScene(ShowcaseSceneId scene) {
+    if (_activeScene == scene) return;
+    setState(() {
+      _activeScene = scene;
+      _paused = false;
+      _perf.clear();
+      _rebuildScene();
+      _log('Switched to "${scene.title}" (${scene.packageName})');
+    });
   }
 
   void _rebuildScene() {
@@ -139,47 +161,94 @@ class _FeatureShowcaseAppState extends State<FeatureShowcaseApp> {
 
     _camera = Camera(x: _worldW / 2, y: _worldH / 2, zoom: 1.0);
     _camera.rotation = _cameraRotationDeg * math.pi / 180;
+    _dayNight = null;
     _rbWorld = null;
+    _rope = null;
     _rayTileMap = null;
     _rbEntities.clear();
+    _ropeEntities.clear();
     _tickCount = 0;
+    _simTime = 0;
+    _collisionCount = 0;
 
     switch (_activeScene) {
-      case ShowcaseSceneId.physics:
-        _buildPhysicsScene();
+      case ShowcaseSceneId.ecs:
+        _buildEcsScene();
+      case ShowcaseSceneId.variables:
+        _buildVariablesScene();
+      case ShowcaseSceneId.hierarchy:
+        _buildHierarchyScene();
+      case ShowcaseSceneId.replay:
+        _buildReplayScene();
+      case ShowcaseSceneId.collisions:
+        _buildCollisionsScene();
+      case ShowcaseSceneId.raycast:
+        _buildRaycastScene();
+      case ShowcaseSceneId.rigidBodies:
+        _buildRigidBodiesScene();
+      case ShowcaseSceneId.jointsRope:
+        _buildJointsRopeScene();
+      case ShowcaseSceneId.procedural:
+        _buildProceduralScene();
       case ShowcaseSceneId.rendering:
         _buildRenderingScene();
       case ShowcaseSceneId.camera:
         _buildCameraScene();
+      case ShowcaseSceneId.parallax:
+        _buildParallaxScene();
+      case ShowcaseSceneId.tilemap:
+        _buildTilemapScene();
       case ShowcaseSceneId.lighting:
         _buildLightingScene();
+      case ShowcaseSceneId.particles:
+        _buildParticlesScene();
       case ShowcaseSceneId.postFx:
         _buildPostFxScene();
-      case ShowcaseSceneId.procedural:
-        _buildProceduralScene();
-      case ShowcaseSceneId.aiInput:
-        _buildAiInputScene();
+      case ShowcaseSceneId.shaderEffects:
+        _buildShaderEffectsScene();
+      case ShowcaseSceneId.inputBuffer:
+        _buildInputBufferScene();
+      case ShowcaseSceneId.audioSpatial:
+        _buildAudioSpatialScene();
+      case ShowcaseSceneId.aiBtFsm:
+        _buildAiBtFsmScene();
+      case ShowcaseSceneId.pathfinding:
+        _buildPathfindingScene();
+      case ShowcaseSceneId.dialogueI18n:
+        _buildDialogueI18nScene();
+      case ShowcaseSceneId.databaseSave:
+        _buildDatabaseSaveScene();
+      case ShowcaseSceneId.networking:
+        _buildNetworkingScene();
+      case ShowcaseSceneId.gameplayGenres:
+        _buildGameplayGenresScene();
+      case ShowcaseSceneId.studioTools:
+        _buildStudioToolsScene();
     }
   }
 
-  void _selectScene(ShowcaseSceneId scene) {
-    if (_activeScene == scene) return;
-    setState(() {
-      _activeScene = scene;
-      _showSnapshot = false;
-      _rebuildScene();
-    });
-  }
-
   void _onPostTick(double dt, World world) {
+    if (_paused) return;
     _tickCount++;
+    _simTime += dt;
     _inputBuffer.update(dt);
-    _lastTickMs = _frameStats.paintMs;
+    _lastPaintMs = _frameStats.paintMs;
+    _perf.record(_lastPaintMs);
 
-    if (_activeScene == ShowcaseSceneId.physics) {
-      _stepPhysicsScene(dt);
-    } else if (_activeScene == ShowcaseSceneId.camera) {
-      _camera.rotation = _cameraRotationDeg * math.pi / 180;
+    switch (_activeScene) {
+      case ShowcaseSceneId.raycast:
+        _stepRaycastScene();
+      case ShowcaseSceneId.rigidBodies:
+        _stepRigidBodiesScene(dt);
+      case ShowcaseSceneId.jointsRope:
+        _stepRopeScene(dt);
+      case ShowcaseSceneId.camera:
+        _camera.rotation = _cameraRotationDeg * math.pi / 180;
+      case ShowcaseSceneId.lighting:
+        _dayNight?.hour = _dayHour;
+        _dayNight?.weather = _weather;
+      default:
+        break;
     }
 
     if (_tickCount % 6 == 0 && mounted) {
@@ -188,15 +257,97 @@ class _FeatureShowcaseAppState extends State<FeatureShowcaseApp> {
   }
 
   // ---------------------------------------------------------------------------
-  // Scene 1: Physics & Raycast
+  // Scene builders (procedural, customizable, zero external assets)
   // ---------------------------------------------------------------------------
-  void _buildPhysicsScene() {
+  void _buildEcsScene() {
+    final rng = DeterministicRandom(_seed);
+    for (var i = 0; i < 16; i++) {
+      final id = _world.spawn();
+      _world.setComponent(id, Position(120 + rng.nextDouble() * 560, 120 + rng.nextDouble() * 240));
+      _world.setComponent(id, Velocity(rng.nextRange(-90, 90) * _ecsSpeed, rng.nextRange(-70, 70) * _ecsSpeed));
+      _world.setComponent(id, Collider(14));
+      _world.setComponent(
+        id,
+        Shape(
+          kind: i.isEven ? ShapeKind.circle : ShapeKind.roundedRect,
+          width: 28,
+          height: 28,
+          cornerRadius: 6,
+          colorArgb: i.isEven ? 0xFF4FC3F7 : 0xFFFFB74D,
+        ),
+      );
+      _world.setComponent(id, Name('actor_$i'));
+    }
+    _header('ECS & WORLD STEP', 'Fixed-step Velocity & MovementSystem · speed=${_ecsSpeed.toStringAsFixed(1)}x');
+  }
+
+  void _buildVariablesScene() {
+    final store = VariableStore([
+      VariableDefinition(
+        id: 'score',
+        name: 'score',
+        scope: VariableScope.game,
+        type: VariableType.integer,
+        defaultValue: 100,
+      ),
+    ]);
+    store.write(const VariableAddress('score'), _varScore);
+    final barW = (_varScore.clamp(0, 300) / 300.0) * 500.0;
+    _spawnRect(400, 250, 520, 44, 0xFF1F2A3A);
+    _spawnRect(150 + barW / 2, 250, barW, 32, 0xFF66BB6A);
+    _spawnLabel(400, 200, 'game.score = $_varScore', 22, 0xFFFFFFFF, center: true);
+    _header('VARIABLES & RULES', 'VariableStore (game / scene / entity scopes) with typed writes');
+  }
+
+  void _buildHierarchyScene() {
+    final root = _world.spawn();
+    _world.setComponent(root, Position(400, 160));
+    _world.setComponent(root, Name('RootNode'));
+    _world.setComponent(root, EntityTags(['root', 'hierarchy']));
+    _world.setComponent(root, Shape(kind: ShapeKind.roundedRect, width: 120, height: 48, cornerRadius: 8, colorArgb: 0xFF5C6BC0));
+    _spawnLabel(400, 152, 'RootNode', 12, 0xFFFFFFFF, center: true);
+
+    for (var i = 0; i < 3; i++) {
+      final child = _world.spawn();
+      final cx = 220.0 + i * 180;
+      _world.setComponent(child, Position(cx, 300));
+      _world.setComponent(child, Parent(root));
+      _world.setComponent(child, Name('Child_$i'));
+      _world.setComponent(child, EntityTags(['child', 'group_${i % 2}']));
+      _world.setComponent(child, Shape(kind: ShapeKind.roundedRect, width: 110, height: 44, cornerRadius: 8, colorArgb: 0xFF26A69A));
+      _spawnLabel(cx, 292, 'Child_$i', 12, 0xFFFFFFFF, center: true);
+    }
+    _header('HIERARCHY, TAGS & EVENTS', 'Parent/child relationships, Name, EntityTags, EventBus=$_eventCount');
+  }
+
+  void _buildReplayScene() {
+    final rng = DeterministicRandom(_seed);
+    for (var i = 0; i < 12; i++) {
+      final h = 40.0 + rng.nextDouble() * 190;
+      _spawnRect(140.0 + i * 48, 360 - h / 2, 34, h, 0xFF42A5F5);
+    }
+    _header('DETERMINISTIC REPLAY', 'Seed=$_seed · Same seed always reproduces identical bar sequence');
+  }
+
+  void _buildCollisionsScene() {
+    _world.events.on<CollisionEvent>((_) => _collisionCount++);
+    final rng = DeterministicRandom(_seed);
+    for (var i = 0; i < 14; i++) {
+      final id = _world.spawn();
+      _world.setComponent(id, Position(130 + rng.nextDouble() * 540, 120 + rng.nextDouble() * 240));
+      _world.setComponent(id, Velocity(rng.nextRange(-130, 130) * _ecsSpeed, rng.nextRange(-110, 110) * _ecsSpeed));
+      _world.setComponent(id, Collider(18, pushable: true));
+      _world.setComponent(id, Shape(kind: ShapeKind.circle, width: 36, height: 36, colorArgb: i.isEven ? 0xFF81C784 : 0xFFFF8A65));
+    }
+    _header('COLLISION & SPATIAL HASH', 'Elastic circle-circle collisions via CollisionSystem + SpatialHash');
+  }
+
+  void _buildRaycastScene() {
     const cols = 10;
     const rows = 6;
     const tileW = 48.0;
     const tileH = 48.0;
     final tiles = List<int>.filled(cols * rows, 0);
-    // Solid wall block on the right side for raycastTileMap hit normals.
     for (var r = 1; r <= 4; r++) {
       tiles[r * cols + 8] = 1;
     }
@@ -208,13 +359,9 @@ class _FeatureShowcaseAppState extends State<FeatureShowcaseApp> {
       tiles: tiles,
       solidTileIds: {1},
     );
-
-    // Draw tile wall visually
     for (var r = 1; r <= 4; r++) {
-      _spawnRect(200 + 8 * tileW + tileW / 2, 100 + r * tileH + tileH / 2, tileW - 2, tileH - 2, 0xFF3E4C63);
+      _spawnRect(200 + 8 * tileW + tileW / 2, 100 + r * tileH + tileH / 2, tileW - 2, tileH - 2, 0xFF455A64);
     }
-
-    // Two collider circles along the ray path for raycastEntitiesAll.
     for (final (x, y, r, color) in [
       (310.0, 240.0, 22.0, 0xFF4FC3F7),
       (430.0, 240.0, 26.0, 0xFFFFB74D),
@@ -224,76 +371,155 @@ class _FeatureShowcaseAppState extends State<FeatureShowcaseApp> {
       _world.setComponent(id, Collider(r));
       _world.setComponent(id, Shape(kind: ShapeKind.circle, width: r * 2, height: r * 2, colorArgb: color));
     }
+    _header('RAYCAST & HIT NORMALS', 'raycastTileMap + raycastEntitiesAll with unit surface normals');
+  }
 
-    // Circular rigid bodies in RigidBodyWorld2D bouncing horizontally.
+  void _stepRaycastScene() {
+    final rad = _rayAngleDeg * math.pi / 180;
+    const fromX = 110.0;
+    const fromY = 240.0;
+    final toX = fromX + math.cos(rad) * 580;
+    final toY = fromY + math.sin(rad) * 580;
+    final hits = raycastEntitiesAll(_world, fromX: fromX, fromY: fromY, toX: toX, toY: toY);
+    final tileHit = _rayTileMap == null
+        ? null
+        : raycastTileMap(_rayTileMap!, Position(200, 100), fromX, fromY, toX, toY);
+    final n = tileHit == null
+        ? 'none'
+        : '(${tileHit.normalX.toStringAsFixed(1)}, ${tileHit.normalY.toStringAsFixed(1)})';
+    _lastRaycastSummary = 'entities=${hits.length}, tileN=$n';
+  }
+
+  void _buildRigidBodiesScene() {
     final rb = RigidBodyWorld2D(
       leftBound: 60,
       rightBound: 740,
-      forces: [GravityForce(gx: 0, gy: 240)],
+      forces: [
+        GravityForce(gx: 0, gy: 240),
+        if (_vortexEnabled)
+          VortexForce(
+            centerX: 400,
+            centerY: 250,
+            radius: 220,
+            pullStrength: _vortexStrength,
+            swirlStrength: _vortexStrength * 0.8,
+          ),
+      ],
     );
-    for (var i = 0; i < 4; i++) {
+    for (var i = 0; i < 6; i++) {
       final body = RigidBody2D(
-        x: 140.0 + i * 95,
-        y: 120.0 + (i.isEven ? 0 : 40),
-        vx: (i.isEven ? 110 : -90),
+        x: 150.0 + i * 85,
+        y: 120.0 + (i.isEven ? 0 : 45),
+        vx: i.isEven ? 110 : -90,
         radius: 18,
         restitution: 0.85,
       );
       rb.add(body);
       final e = _world.spawn();
       _world.setComponent(e, Position(body.x, body.y));
-      _world.setComponent(
-        e,
-        Shape(kind: ShapeKind.circle, width: 36, height: 36, colorArgb: 0xFF81C784),
-      );
+      _world.setComponent(e, Shape(kind: ShapeKind.circle, width: 36, height: 36, colorArgb: 0xFF81C784));
       _rbEntities.add(e);
     }
     _rbWorld = rb;
-    _spawnLabel(28, 22, 'PHYSICS & RAYCAST', 18, 0xFFFFFFFF);
-    _spawnLabel(28, 46, 'raycastTileMap + raycastEntitiesAll + hit normals + RigidBodyWorld2D', 11, 0xFFC8A66A);
+    _header('RIGIDBODYWORLD2D & FORCES', 'Disc rigid bodies + GravityForce + VortexForce + explosion');
   }
 
-  void _stepPhysicsScene(double dt) {
+  void _stepRigidBodiesScene(double dt) {
     final rb = _rbWorld;
-    if (rb != null) {
-      rb.step(dt);
-      for (var i = 0; i < rb.bodies.length && i < _rbEntities.length; i++) {
-        final b = rb.bodies[i];
-        if (b.y > 410) {
-          b.y = 410;
-          b.vy = -b.vy.abs() * 0.88;
-        }
-        _world.setComponent(_rbEntities[i], Position(b.x, b.y));
+    if (rb == null) return;
+    rb.step(dt, time: _simTime);
+    for (var i = 0; i < rb.bodies.length && i < _rbEntities.length; i++) {
+      final b = rb.bodies[i];
+      if (b.y > 410) {
+        b.y = 410;
+        b.vy = -b.vy.abs() * 0.86;
+      }
+      _world.setComponent(_rbEntities[i], Position(b.x, b.y));
+    }
+  }
+
+  void _buildJointsRopeScene() {
+    final rope = VerletRope(
+      nodeCount: 16,
+      segmentLength: 16,
+      forces: [
+        GravityForce(gx: 0, gy: 280),
+        WindForce(baseX: _ropeWind, baseY: 0, gustStrength: _ropeWind * 0.6, frequency: 1.5),
+      ],
+    );
+    for (var i = 0; i < rope.nodeCount; i++) {
+      final x = 400.0;
+      final y = 110.0 + i * rope.segmentLength;
+      rope.xs[i] = x;
+      rope.ys[i] = y;
+      rope.oldXs[i] = x;
+      rope.oldYs[i] = y;
+    }
+    _rope = rope;
+    for (var i = 0; i < rope.nodeCount; i++) {
+      final e = _world.spawn();
+      _world.setComponent(e, Position(rope.xs[i], rope.ys[i]));
+      _world.setComponent(
+        e,
+        Shape(
+          kind: ShapeKind.circle,
+          width: i == 0 ? 16 : 12,
+          height: i == 0 ? 16 : 12,
+          colorArgb: i == 0 ? 0xFFFFD54F : 0xFF4DD0E1,
+        ),
+      );
+      _ropeEntities.add(e);
+    }
+    _header('VERLET ROPE & JOINTS', 'SoA Float64List VerletRope · wind=${_ropeWind.toInt()}');
+  }
+
+  void _stepRopeScene(double dt) {
+    final rope = _rope;
+    if (rope == null) return;
+    final swayX = 400.0 + math.sin(_simTime * 1.4) * 90;
+    rope.step(dt, anchorX: 400, anchorY: 110, headX: swayX, headY: 320, time: _simTime);
+    for (var i = 0; i < rope.nodeCount && i < _ropeEntities.length; i++) {
+      _world.setComponent(_ropeEntities[i], Position(rope.xs[i], rope.ys[i]));
+    }
+  }
+
+  void _buildProceduralScene() {
+    const cols = 25;
+    const rows = 15;
+    const cellW = 24.0;
+    const cellH = 22.0;
+    Map<int, int> tiles;
+    String name;
+    if (_procMode == 0) {
+      name = 'MazeGenerator';
+      tiles = MazeGenerator(seed: _seed).generate(cols, rows);
+    } else if (_procMode == 1) {
+      name = 'ValueNoise2D.fbm';
+      final noise = ValueNoise2D(seed: _seed);
+      tiles = {
+        for (var y = 0; y < rows; y++)
+          for (var x = 0; x < cols; x++)
+            y * cols + x: noise.fbm(x * 0.22, y * 0.22, octaves: 4) > 0.52 ? 2 : 1,
+      };
+    } else if (_procMode == 2) {
+      name = 'BSPGenerator';
+      tiles = BSPGenerator(seed: _seed).generate(cols, rows);
+    } else {
+      name = 'CellularAutomata';
+      final ca = CellularAutomataGenerator(seed: _seed).generate(cols, rows);
+      tiles = {for (var i = 0; i < ca.length; i++) i: ca[i]};
+    }
+    for (var y = 0; y < rows; y++) {
+      for (var x = 0; x < cols; x++) {
+        final t = tiles[y * cols + x] ?? 2;
+        _spawnRect(100 + x * cellW + cellW / 2, 85 + y * cellH + cellH / 2, cellW - 1.5, cellH - 1.5, t == 2 ? 0xFF2B3447 : 0xFF7CB342);
       }
     }
-
-    final rad = _rayAngleDeg * math.pi / 180;
-    const fromX = 110.0;
-    const fromY = 240.0;
-    final toX = fromX + math.cos(rad) * 580;
-    final toY = fromY + math.sin(rad) * 580;
-
-    final hits = raycastEntitiesAll(
-      _world,
-      fromX: fromX,
-      fromY: fromY,
-      toX: toX,
-      toY: toY,
-    );
-    final tileHit = _rayTileMap == null
-        ? null
-        : raycastTileMap(_rayTileMap!, Position(200, 100), fromX, fromY, toX, toY);
-    final hitN = tileHit == null
-        ? 'none'
-        : '(${tileHit.normalX.toStringAsFixed(1)}, ${tileHit.normalY.toStringAsFixed(1)})';
-    _lastRaycastSummary = 'entities=${hits.length}, tileNormal=$hitN';
+    _header('PROCEDURAL GEN · $name', 'Seed=$_seed · Deterministic $cols×$rows grid');
   }
 
-  // ---------------------------------------------------------------------------
-  // Scene 2: Rendering & Y-Sort
-  // ---------------------------------------------------------------------------
   void _buildRenderingScene() {
-    final ys = [160.0, 210.0, 260.0, 310.0, 360.0];
+    final ys = [150.0, 200.0, 250.0, 300.0, 350.0];
     final colors = [0xFF5C6BC0, 0xFF26A69A, 0xFFFFCA28, 0xFFEF5350, 0xFFAB47BC];
     for (var i = 0; i < ys.length; i++) {
       final id = _world.spawn();
@@ -306,49 +532,21 @@ class _FeatureShowcaseAppState extends State<FeatureShowcaseApp> {
           height: 92,
           cornerRadius: 12,
           colorArgb: colors[i],
-          zIndex: 0,
         ),
       );
     }
-
-    // Ring & quadratic ribbon primitives
     final ring = _world.spawn();
-    _world.setComponent(ring, Position(130, 250));
-    _world.setComponent(
-      ring,
-      Shape(
-        kind: ShapeKind.ring,
-        width: 80,
-        height: 80,
-        strokeWidth: 6,
-        colorArgb: 0xFF4DD0E1,
-      ),
-    );
+    _world.setComponent(ring, Position(130, 240));
+    _world.setComponent(ring, Shape(kind: ShapeKind.ring, width: 76, height: 76, strokeWidth: _shapeStroke, colorArgb: 0xFF4DD0E1));
     final ribbon = _world.spawn();
-    _world.setComponent(ribbon, Position(120, 370));
+    _world.setComponent(ribbon, Position(120, 385));
     _world.setComponent(
       ribbon,
-      Shape(
-        kind: ShapeKind.ribbon,
-        strokeWidth: 8,
-        colorArgb: 0xFFFF8A65,
-        points: const [
-          0, 0,
-          120, -40,
-          260, 20,
-          420, -30,
-          560, 0,
-        ],
-      ),
+      Shape(kind: ShapeKind.ribbon, strokeWidth: _shapeStroke, colorArgb: 0xFFFF8A65, points: const [0, 0, 120, -35, 260, 20, 420, -25, 560, 0]),
     );
-
-    _spawnLabel(28, 22, 'RENDERING & Y-SORT', 18, 0xFFFFFFFF);
-    _spawnLabel(28, 46, 'ySort=$_ySort · ShapeKind: roundedRect, diamond, ring, ribbon', 11, 0xFFC8A66A);
+    _header('SPRITES, SHAPES & Y-SORT', 'ySort=$_ySort · stroke=${_shapeStroke.toInt()}px');
   }
 
-  // ---------------------------------------------------------------------------
-  // Scene 3: Camera & Rotation
-  // ---------------------------------------------------------------------------
   void _buildCameraScene() {
     for (var gx = 120.0; gx <= 680; gx += 80) {
       for (var gy = 100.0; gy <= 380; gy += 70) {
@@ -356,149 +554,203 @@ class _FeatureShowcaseAppState extends State<FeatureShowcaseApp> {
       }
     }
     _spawnRect(400, 240, 24, 24, 0xFFFFD54F);
-    _spawnLabel(28, 22, 'CAMERA & ROTATION', 18, 0xFFFFFFFF);
-    _spawnLabel(28, 46, 'Adjust rotation / zoom / shake in the Debugger panel', 11, 0xFFC8A66A);
+    _header('CAMERA, RIG & ROTATION', 'Use Controls tab for rotation, zoom & shake()');
   }
 
-  // ---------------------------------------------------------------------------
-  // Scene 4: Lighting & Particles
-  // ---------------------------------------------------------------------------
+  void _buildParallaxScene() {
+    for (var layer = 0; layer < 3; layer++) {
+      for (var i = 0; i < 6; i++) {
+        _spawnRect(80.0 + i * 130, 360.0 - layer * 70, 90.0 - layer * 10, 60.0 + layer * 18, 0xFF1E293B + layer * 0x0A1520);
+      }
+    }
+    _header('PARALLAX & VIEWPORT', 'ViewportConfig.fittingWorld(800, 480) + multi-depth bands');
+  }
+
+  void _buildTilemapScene() {
+    const cols = 12;
+    const rows = 6;
+    final wall = <int>{};
+    for (var r = 0; r < rows; r++) {
+      for (var c = 0; c < cols; c++) {
+        final isWall = r == 0 || r == rows - 1 || c == 0 || c == cols - 1 || (r == 3 && c > 2 && c < 8);
+        if (isWall) wall.add(r * cols + c);
+      }
+    }
+    for (var r = 0; r < rows; r++) {
+      for (var c = 0; c < cols; c++) {
+        final idx = r * cols + c;
+        if (!wall.contains(idx)) continue;
+        final x = 112.0 + c * 48;
+        final y = 115.0 + r * 48;
+        _spawnRect(x, y, 45, 45, 0xFF455A64);
+        var mask = 0;
+        if (wall.contains((r - 1) * cols + c)) mask |= 1;
+        if (wall.contains(r * cols + c + 1)) mask |= 2;
+        if (wall.contains((r + 1) * cols + c)) mask |= 4;
+        if (wall.contains(r * cols + c - 1)) mask |= 8;
+        _spawnLabel(x, y - 7, '$mask', 10, 0xFFFFD54F, center: true);
+      }
+    }
+    _header('TILEMAP & AUTOTILE', '4-bit orthogonal neighbor bitmask (N=1, E=2, S=4, W=8)');
+  }
+
   void _buildLightingScene() {
+    _dayNight = DayNightCycle(hour: _dayHour, dayLengthSeconds: 0, weather: _weather);
     _spawnRect(400, 240, 720, 340, 0xFF263238);
     for (var x = 140.0; x <= 660; x += 130) {
       _spawnRect(x, 240, 44, 140, 0xFF546E7A);
     }
-
-    final torch1 = _world.spawn();
-    _world.setComponent(torch1, Position(220, 210));
-    _world.setComponent(
-      torch1,
-      Light2D(
-        radius: 220,
-        intensity: 1.0,
-        colorArgb: 0xCCFF9800,
-        flickerSpeed: 6,
-        flickerAmount: 0.25,
-      ),
-    );
-
-    final torch2 = _world.spawn();
-    _world.setComponent(torch2, Position(580, 250));
-    _world.setComponent(
-      torch2,
-      Light2D(
-        radius: 240,
-        intensity: 1.0,
-        colorArgb: 0xCC4FC3F7,
-        coneAngle: math.pi / 2.2,
-        coneDirection: math.pi,
-      ),
-    );
-
-    final emitter = _world.spawn();
-    _world.setComponent(emitter, Position(400, 320));
-    _world.setComponent(
-      emitter,
-      ParticlePresets.smoke(colorArgb: 0xFFFFD54F)..rate = 28,
-    );
-
-    _spawnLabel(28, 22, 'LIGHTING & PARTICLES', 18, 0xFFFFFFFF);
-    _spawnLabel(28, 46, 'Light2D point + cone + tint + LightFlicker + ParticleEmitter', 11, 0xFFC8A66A);
+    final t1 = _world.spawn();
+    _world.setComponent(t1, Position(220, 210));
+    _world.setComponent(t1, Light2D(radius: 220, intensity: 1.0, colorArgb: 0xCCFF9800, flickerSpeed: 6, flickerAmount: 0.25));
+    final t2 = _world.spawn();
+    _world.setComponent(t2, Position(580, 250));
+    _world.setComponent(t2, Light2D(radius: 240, intensity: 1.0, colorArgb: 0xCC4FC3F7, coneAngle: math.pi / 2.2, coneDirection: math.pi));
+    _header('LIGHTING & DAY/NIGHT', 'Light2D point/cone/flicker + DayNightCycle (${_dayHour.toStringAsFixed(1)}h, ${_weather.name})');
   }
 
-  // ---------------------------------------------------------------------------
-  // Scene 5: Post-FX & Shaders
-  // ---------------------------------------------------------------------------
+  void _buildParticlesScene() {
+    final e = _world.spawn();
+    _world.setComponent(e, Position(400, 270));
+    final emitter = switch (_particlePreset) {
+      0 => ParticlePresets.smoke(colorArgb: 0xFFFFD54F)..rate = _particleRate,
+      1 => ParticlePresets.explosion(colorArgb: 0xFFFF7043),
+      2 => ParticlePresets.sparks(colorArgb: 0xFF4FC3F7),
+      _ => ParticlePresets.dust(colorArgb: 0xFFB0BEC5)..rate = _particleRate,
+    };
+    _world.setComponent(e, emitter);
+    _header('PARTICLES & PRESETS', 'CPU ECS ParticleEmitter (smoke / explosion / sparks / dust)');
+  }
+
   void _buildPostFxScene() {
     final palette = [0xFFEF5350, 0xFFFFCA28, 0xFF66BB6A, 0xFF42A5F5, 0xFFAB47BC];
     for (var i = 0; i < 5; i++) {
       _spawnRect(140.0 + i * 130, 250, 96, 180, palette[i]);
     }
-    final glow = _world.spawn();
-    _world.setComponent(glow, Position(400, 240));
-    _world.setComponent(
-      glow,
-      ShaderEffect(kind: ShaderEffect.orb, width: 150, height: 150),
-    );
-    _spawnLabel(28, 22, 'POST-FX & SHADERS', 18, 0xFFFFFFFF);
-    _spawnLabel(28, 46, 'Switch presets in Debugger: Off / Grade / CRT / Bloom', 11, 0xFFC8A66A);
+    _header('POST-FX & COLORBLIND', 'PostProcessed + ShaderPostFx + colorblindFiltered($_colorblindMode)');
   }
 
-  // ---------------------------------------------------------------------------
-  // Scene 6: Procedural Generation
-  // ---------------------------------------------------------------------------
-  void _buildProceduralScene() {
-    const cols = 25;
-    const rows = 15;
-    const cellW = 24.0;
-    const cellH = 22.0;
-    const startX = 100.0;
-    const startY = 85.0;
-
-    Map<int, int> tiles;
-    String modeName;
-    if (_procMode == 0) {
-      modeName = 'MazeGenerator';
-      tiles = MazeGenerator(seed: _seed).generate(cols, rows);
-    } else if (_procMode == 1) {
-      modeName = 'ValueNoise2D.fbm';
-      final noise = ValueNoise2D(seed: _seed);
-      tiles = <int, int>{};
-      for (var y = 0; y < rows; y++) {
-        for (var x = 0; x < cols; x++) {
-          final v = noise.fbm(x * 0.22, y * 0.22, octaves: 4);
-          tiles[y * cols + x] = v > 0.52 ? 2 : 1;
-        }
-      }
-    } else if (_procMode == 2) {
-      modeName = 'BSPGenerator';
-      tiles = BSPGenerator(seed: _seed).generate(cols, rows);
-    } else {
-      modeName = 'CellularAutomata';
-      final caList = CellularAutomataGenerator(seed: _seed).generate(cols, rows);
-      tiles = {for (var i = 0; i < caList.length; i++) i: caList[i]};
-    }
-
-    for (var y = 0; y < rows; y++) {
-      for (var x = 0; x < cols; x++) {
-        final t = tiles[y * cols + x] ?? 2;
-        _spawnRect(
-          startX + x * cellW + cellW / 2,
-          startY + y * cellH + cellH / 2,
-          cellW - 1.5,
-          cellH - 1.5,
-          t == 2 ? 0xFF2B3447 : 0xFF7CB342,
-        );
-      }
-    }
-    _spawnLabel(28, 22, 'PROCEDURAL GEN · $modeName', 18, 0xFFFFFFFF);
-    _spawnLabel(28, 46, 'Seed=$_seed · Deterministic tile grid ($cols x $rows)', 11, 0xFFC8A66A);
-  }
-
-  // ---------------------------------------------------------------------------
-  // Scene 7: Input, AI & Replay
-  // ---------------------------------------------------------------------------
-  void _buildAiInputScene() {
-    _spawnRect(400, 240, 680, 280, 0xFF1A2230);
+  void _buildShaderEffectsScene() {
+    final kind = _allShaderEffectKinds[_shaderEffectIdx % _allShaderEffectKinds.length];
     final e = _world.spawn();
-    _world.setComponent(e, Position(400, 240));
-    _world.setComponent(
-      e,
-      Shape(kind: ShapeKind.diamond, width: 56, height: 56, colorArgb: 0xFF29B6F6),
+    _world.setComponent(e, Position(400, 250));
+    _world.setComponent(e, ShaderEffect(kind: kind, width: _shaderSize, height: _shaderSize));
+    _header('PROCEDURAL SHADEREFFECT · $kind', '${_shaderEffectIdx + 1}/${_allShaderEffectKinds.length} built-in .frag effects');
+  }
+
+  void _buildInputBufferScene() {
+    _spawnRect(400, 240, 560, 140, 0xFF1F2A3A);
+    _spawnLabel(400, 210, 'InputBuffer: ${_inputBuffer.remainingSeconds('jump').toStringAsFixed(2)}s', 22, 0xFFFFFFFF, center: true);
+    _spawnLabel(400, 252, 'Window: ${_bufferWindow.toStringAsFixed(2)}s · Last consume: $_lastConsumed', 13, 0xFF81C784, center: true);
+    _header('INPUT & INPUTBUFFER', 'Action buffering, InputContexts & GamepadController mapping');
+  }
+
+  void _buildAudioSpatialScene() {
+    final params = calculateSpatialAudioParams(
+      sourceX: _audioDistance,
+      sourceY: 0,
+      listenerX: 0,
+      listenerY: 0,
+      sourceVelocityX: _audioDopplerVel,
+      config: const SpatialAudioConfig(maxDistance: 400, enableDoppler: true),
     );
-    _spawnLabel(28, 22, 'INPUT, AI & REPLAY', 18, 0xFFFFFFFF);
-    _spawnLabel(28, 46, 'InputBuffer + deterministic BTRandomSelector + World.toJson()', 11, 0xFFC8A66A);
+    _spawnRect(400, 250, 560, 120, 0xFF1F2A3A);
+    _spawnLabel(400, 222, 'vol=${params.volume.toStringAsFixed(2)}  pan=${params.balance.toStringAsFixed(2)}  pitch=${params.dopplerShift.toStringAsFixed(2)}', 16, 0xFFFFFFFF, center: true);
+    _spawnLabel(400, 260, 'AudioBus: effects / ui / voice · ReverbZoneManager data math', 12, 0xFFC8A66A, center: true);
+    _header('AUDIO & REVERB ZONES', 'Spatial attenuation, stereo balance & Doppler playbackRate');
+  }
+
+  void _buildAiBtFsmScene() {
+    _spawnRect(400, 245, 620, 140, 0xFF1F2A3A);
+    _spawnLabel(400, 220, 'BT Order: $_lastBtOrder', 15, 0xFFFFFFFF, center: true);
+    _spawnLabel(400, 258, 'Seed=$_seed · Deterministic BTRandomSelector', 12, 0xFF4FC3F7, center: true);
+    _header('BEHAVIOR TREES & FSM', 'Deterministic BT shuffle, StateMachine & Steering primitives');
+  }
+
+  void _buildPathfindingScene() {
+    const cols = 8;
+    const rows = 6;
+    final nav = GridNavigator(
+      cols: cols,
+      rows: rows,
+      terrainCost: (c, r) => _blockedCells.contains(r * cols + c) ? null : 1,
+    );
+    final path =
+        nav.findPath(GridPosition(0, 0), GridPosition(cols - 1, rows - 1)) ??
+        const <GridPosition>[];
+    final pathSet = {for (final p in path) p.row * cols + p.col};
+    for (var r = 0; r < rows; r++) {
+      for (var c = 0; c < cols; c++) {
+        final idx = r * cols + c;
+        final color = _blockedCells.contains(idx)
+            ? 0xFF37474F
+            : pathSet.contains(idx)
+                ? 0xFF66BB6A
+                : 0xFF1F2A3A;
+        _spawnRect(180.0 + c * 62, 110.0 + r * 54, 56, 48, color);
+      }
+    }
+    _header('PATHFINDING & FLOW FIELDS', 'GridNavigator A* path (${path.length} steps) across $cols×$rows grid');
+  }
+
+  void _buildDialogueI18nScene() {
+    final text = _rtlPreview
+        ? 'سلام! به نمایشگاه زروان خوش آمدید.'
+        : 'Hello! Welcome to the ZARVAN Showcase.';
+    _spawnRect(400, 240, 620, 140, 0xFF1F2A3A);
+    _spawnLabel(400, 210, 'Node: $_dialogueNode  ·  Locale: ${_rtlPreview ? "fa (RTL)" : "en (LTR)"}', 13, 0xFFC8A66A, center: true);
+    _spawnLabel(400, 248, text, 17, 0xFFFFFFFF, center: true);
+    _header('DIALOGUE, I18N & RTL', 'JSON dialogue graph + 33+ locale configs including RTL');
+  }
+
+  void _buildDatabaseSaveScene() {
+    _spawnRect(400, 245, 640, 160, 0xFF1F2A3A);
+    _spawnLabel(400, 210, 'JSON Document Database · SaveGame Codec · Migrations', 15, 0xFFFFFFFF, center: true);
+    _spawnLabel(400, 248, 'Entities in world: ${_world.entities.count} · Open JSON tab to inspect snapshot', 12, 0xFF90CAF9, center: true);
+    _header('PERSISTENCE, DB & OPS', 'Pure-Dart Database, atomic saves, SHA-256 checksum & 23 ops groups');
+  }
+
+  void _buildNetworkingScene() {
+    _spawnRect(160, 250, 110, 56, 0xFF5C6BC0);
+    _spawnLabel(160, 242, 'CLIENT A', 11, 0xFFFFFFFF, center: true);
+    _spawnRect(400, 250, 120, 64, 0xFF26A69A);
+    _spawnLabel(400, 242, 'HOST', 12, 0xFFFFFFFF, center: true);
+    _spawnRect(640, 250, 110, 56, 0xFF5C6BC0);
+    _spawnLabel(640, 242, 'CLIENT B', 11, 0xFFFFFFFF, center: true);
+    _spawnLabel(400, 320, 'RTT: ${_netLatencyMs * 2}ms · Drop: $_netDropPct% · Rollback ticks=32', 12, 0xFFFFD54F, center: true);
+    _header('NETWORKING & ROLLBACK', 'LoopbackLink, UDP, WebSocket, InterestFilter, PositionHistory');
+  }
+
+  void _buildGameplayGenresScene() {
+    const genres = [
+      ('Platformer', 'Gravity, slopes, one-way/moving platforms, coyote time, dash, parry, boss'),
+      ('Strategy', 'Turn/RTS orders, fog of war, grid nav, flow fields, economy, tactical AI'),
+      ('Idle', 'Offline earnings, prestige, research/talent tree, challenges, season pass'),
+      ('Quiz', 'Question bank, distractors, scoring, progress, runs, themes'),
+      ('Match-3', 'Horizontal/vertical runs & intersection merging'),
+      ('Factory Puzzle', 'Conveyors, route switches, timed recipes, surges, upgrades'),
+      ('Achievements', 'Declarative JSON catalogs, all/any rules, unlock streams'),
+    ];
+    final g = genres[_genreIndex % genres.length];
+    _spawnRect(400, 245, 640, 150, 0xFF1F2A3A);
+    _spawnLabel(400, 214, g.$1, 22, 0xFFFFD54F, center: true);
+    _spawnLabel(400, 258, g.$2, 12, 0xFFFFFFFF, center: true);
+    _header('GAMEPLAY GENRES (zarvan_gameplay)', '${_genreIndex + 1}/${genres.length} built-in feature modules');
+  }
+
+  void _buildStudioToolsScene() {
+    _spawnRect(400, 245, 660, 165, 0xFF1F2A3A);
+    _spawnLabel(400, 200, 'zarvan_studio · zarvan_tools · zarvan_ads · zarvan_analytics', 14, 0xFFFFD54F, center: true);
+    _spawnLabel(400, 238, 'Level / Graph / Clip editors · Dart LSP & DAP debugger · Live preview', 12, 0xFFFFFFFF, center: true);
+    _spawnLabel(400, 266, 'CLI + MCP/HTTP/JSON-RPC servers · Build pipelines · AdMob/Tapsell', 12, 0xFF90CAF9, center: true);
+    _header('STUDIO & TOOLING', 'Desktop authoring, agent transports, release builds & telemetry');
   }
 
   void _rollDeterministicBt() {
     final log = <String>[];
     final e = _world.spawn();
-    final ctx = BTContext(
-      WorldView(_world),
-      e,
-      blackboard: {'_bt_rng': DeterministicRandom(_seed)},
-    );
-    final node = BTRandomSelector(
+    final ctx = BTContext(WorldView(_world), e, blackboard: {'_bt_rng': DeterministicRandom(_seed)});
+    BTRandomSelector(
       id: 'showcase_sel',
       children: [
         _LogBtNode('Patrol', log),
@@ -506,24 +758,26 @@ class _FeatureShowcaseAppState extends State<FeatureShowcaseApp> {
         _LogBtNode('Guard', log),
         _LogBtNode('Flee', log),
       ],
-    );
-    node.tick(ctx);
+    ).tick(ctx);
     _world.destroy(e);
     setState(() {
       _lastBtOrder = log.join(' → ');
+      _log('Rolled BT (seed=$_seed): $_lastBtOrder');
     });
+  }
+
+  void _header(String title, String subtitle) {
+    _spawnLabel(28, 22, title, 18, 0xFFFFFFFF);
+    _spawnLabel(28, 46, subtitle, 11, 0xFFC8A66A);
   }
 
   void _spawnRect(double x, double y, double w, double h, int color) {
     final id = _world.spawn();
     _world.setComponent(id, Position(x, y));
-    _world.setComponent(
-      id,
-      Shape(kind: ShapeKind.roundedRect, width: w, height: h, cornerRadius: 4, colorArgb: color),
-    );
+    _world.setComponent(id, Shape(kind: ShapeKind.roundedRect, width: w, height: h, cornerRadius: 4, colorArgb: color));
   }
 
-  void _spawnLabel(double x, double y, String text, double size, int color) {
+  void _spawnLabel(double x, double y, String text, double size, int color, {bool center = false}) {
     final id = _world.spawn();
     _world.setComponent(id, Position(x, y));
     _world.setComponent(
@@ -533,7 +787,7 @@ class _FeatureShowcaseAppState extends State<FeatureShowcaseApp> {
         fontSize: size,
         colorArgb: color,
         screenSpace: true,
-        align: ztext.TextAlignment.left,
+        align: center ? ztext.TextAlignment.center : ztext.TextAlignment.left,
         zIndex: 100,
       ),
     );
@@ -541,7 +795,7 @@ class _FeatureShowcaseAppState extends State<FeatureShowcaseApp> {
 
   Widget _wrapPostFx(Widget child) {
     if (_activeScene != ShowcaseSceneId.postFx) return child;
-    return switch (_postFxPreset) {
+    final out = switch (_postFxPreset) {
       1 => PostProcessed(
         effects: const [
           ColorGrade(saturation: 0.65, brightness: 0.9, tint: Color(0xFF90CAF9)),
@@ -554,18 +808,19 @@ class _FeatureShowcaseAppState extends State<FeatureShowcaseApp> {
       3 => ShaderPostProcessed(fx: const ShaderPostFx.bloomOnly(), child: child),
       _ => child,
     };
+    return colorblindFiltered(_colorblindMode, out);
   }
 
   Widget _buildStage() {
     final view = EngineView(
-      key: ValueKey('${_activeScene.name}_${_ySort}_${_seed}_$_procMode'),
+      key: ValueKey('${_activeScene.name}_${_ySort}_${_seed}_${_procMode}_${_shaderEffectIdx}_${_particlePreset}_$_genreIndex'),
       world: _world,
       atlasRegistry: _atlas,
       camera: _camera,
       ySort: _ySort,
       backgroundColor: const Color(0xFF0E131B),
-      ambientBrightness:
-          _activeScene == ShowcaseSceneId.lighting ? _ambientBrightness : 1.0,
+      dayNightCycle: _dayNight,
+      ambientBrightness: 1.0,
       frameStats: _frameStats,
       viewportConfig: const ViewportConfig.fittingWorld(_worldW, _worldH),
       onPostTick: _onPostTick,
@@ -573,285 +828,415 @@ class _FeatureShowcaseAppState extends State<FeatureShowcaseApp> {
     return ClipRect(child: _wrapPostFx(view));
   }
 
-  Widget _buildSceneList({required bool vertical}) {
-    if (vertical) {
-      return ListView(
-        padding: const EdgeInsets.all(8),
-        children: [
-          for (final scene in ShowcaseSceneId.values)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 4),
-              child: ListTile(
-                dense: true,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                selected: _activeScene == scene,
-                selectedTileColor: const Color(0xFF23324A),
-                leading: Icon(scene.icon, size: 18, color: const Color(0xFFC8A66A)),
-                title: Text(
-                  scene.title,
-                  style: const TextStyle(fontSize: 13, color: Colors.white),
+  Widget _buildSearchAndFilters({required bool compact}) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Padding(
+          padding: EdgeInsets.fromLTRB(8, 8, 8, compact ? 4 : 6),
+          child: TextField(
+            style: const TextStyle(fontSize: 12, color: Colors.white),
+            decoration: InputDecoration(
+              isDense: true,
+              hintText: 'Search ${ShowcaseSceneId.values.length} features…',
+              hintStyle: const TextStyle(fontSize: 12, color: Colors.white38),
+              prefixIcon: const Icon(Icons.search, size: 16),
+              suffixIcon: _searchQuery.isEmpty
+                  ? null
+                  : IconButton(
+                      icon: const Icon(Icons.close, size: 14),
+                      onPressed: () => setState(() => _searchQuery = ''),
+                    ),
+              filled: true,
+              fillColor: const Color(0xFF0E131B),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(8),
+                borderSide: BorderSide.none,
+              ),
+              contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            ),
+            onChanged: (v) => setState(() => _searchQuery = v),
+          ),
+        ),
+        SizedBox(
+          height: 34,
+          child: ListView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            children: [
+              for (final cat in ShowcaseCategory.values)
+                Padding(
+                  padding: const EdgeInsets.only(right: 6),
+                  child: FilterChip(
+                    visualDensity: VisualDensity.compact,
+                    label: Text(
+                      '${cat.label} (${countScenesForCategory(cat, _searchQuery)})',
+                      style: const TextStyle(fontSize: 10),
+                    ),
+                    selected: _activeCategory == cat,
+                    onSelected: (_) => setState(() => _activeCategory = cat),
+                  ),
                 ),
-                onTap: () => _selectScene(scene),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildSceneList({required bool vertical}) {
+    final scenes = _filteredScenes;
+    if (vertical) {
+      return Column(
+        children: [
+          _buildSearchAndFilters(compact: false),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: Text(
+                '${scenes.length} / ${ShowcaseSceneId.values.length} scenes',
+                style: const TextStyle(fontSize: 10, color: Colors.white54),
               ),
             ),
+          ),
+          Expanded(
+            child: ListView.builder(
+              padding: const EdgeInsets.symmetric(horizontal: 6),
+              itemCount: scenes.length,
+              itemBuilder: (_, i) {
+                final scene = scenes[i];
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 2),
+                  child: ListTile(
+                    dense: true,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    selected: _activeScene == scene,
+                    selectedTileColor: const Color(0xFF23324A),
+                    leading: Icon(scene.icon, size: 16, color: const Color(0xFFC8A66A)),
+                    title: Text(scene.title, style: const TextStyle(fontSize: 12, color: Colors.white)),
+                    subtitle: Text(
+                      scene.packageName,
+                      style: const TextStyle(fontSize: 9, color: Colors.white38),
+                    ),
+                    onTap: () => _selectScene(scene),
+                  ),
+                );
+              },
+            ),
+          ),
         ],
       );
     }
 
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-      child: Row(
-        children: [
-          for (final scene in ShowcaseSceneId.values)
-            Padding(
-              padding: const EdgeInsets.only(right: 6),
-              child: ChoiceChip(
-                avatar: Icon(scene.icon, size: 15, color: const Color(0xFFC8A66A)),
-                label: Text(scene.title, style: const TextStyle(fontSize: 12)),
-                selected: _activeScene == scene,
-                onSelected: (_) => _selectScene(scene),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildDebugger(ShowcaseTier tier, Size viewport) {
-    final snapshotPreview = _showSnapshot
-        ? const JsonEncoder.withIndent('  ')
-            .convert(_world.toJson())
-            .split('\n')
-            .take(18)
-            .join('\n')
-        : '';
-
-    return Container(
-      color: const Color(0xFF141A24),
-      padding: const EdgeInsets.all(10),
-      child: ListView(
-        children: [
-          Row(
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _buildSearchAndFilters(compact: true),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+          child: Row(
             children: [
-              const Icon(Icons.bug_report, size: 16, color: Color(0xFFC8A66A)),
-              const SizedBox(width: 6),
-              const Text(
-                'LIVE DEBUGGER',
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.white,
+              for (final scene in scenes)
+                Padding(
+                  padding: const EdgeInsets.only(right: 6),
+                  child: ChoiceChip(
+                    visualDensity: VisualDensity.compact,
+                    avatar: Icon(scene.icon, size: 14, color: const Color(0xFFC8A66A)),
+                    label: Text(scene.title, style: const TextStyle(fontSize: 11)),
+                    selected: _activeScene == scene,
+                    onSelected: (_) => _selectScene(scene),
+                  ),
                 ),
-              ),
-              const Spacer(),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF23324A),
-                  borderRadius: BorderRadius.circular(4),
-                ),
-                child: Text(
-                  '${tier.label} ${viewport.width.toInt()}×${viewport.height.toInt()}',
-                  style: const TextStyle(fontSize: 10, color: Color(0xFFC8A66A)),
-                ),
-              ),
             ],
           ),
-          const Divider(color: Color(0xFF263248), height: 14),
-          _metric('Scene', _activeScene.title),
-          _metric('Entities', '${_world.entities.count}'),
-          _metric('Ticks', '$_tickCount'),
-          _metric('Paint ms', _lastTickMs.toStringAsFixed(2)),
-          _metric(
-            'Camera',
-            '(${_camera.x.toInt()}, ${_camera.y.toInt()}) z=${_camera.zoom.toStringAsFixed(2)} rot=${_cameraRotationDeg.toInt()}°',
-          ),
-          const SizedBox(height: 8),
-          ..._buildSceneControls(),
-          const SizedBox(height: 8),
-          OutlinedButton.icon(
-            onPressed: () => setState(() => _showSnapshot = !_showSnapshot),
-            icon: const Icon(Icons.data_object, size: 15),
-            label: Text(
-              _showSnapshot ? 'Hide JSON Snapshot' : 'Inspect JSON Snapshot',
-              style: const TextStyle(fontSize: 11),
-            ),
-          ),
-          if (_showSnapshot)
-            Container(
-              margin: const EdgeInsets.only(top: 6),
-              padding: const EdgeInsets.all(6),
-              decoration: BoxDecoration(
-                color: const Color(0xFF0C1017),
-                borderRadius: BorderRadius.circular(6),
-              ),
-              child: Text(
-                snapshotPreview,
-                style: const TextStyle(
-                  fontSize: 10,
-                  fontFamily: 'monospace',
-                  color: Color(0xFF90CAF9),
-                ),
-              ),
-            ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 
   List<Widget> _buildSceneControls() {
     switch (_activeScene) {
-      case ShowcaseSceneId.physics:
+      case ShowcaseSceneId.ecs:
         return [
-          _metric('Raycast', _lastRaycastSummary),
-          Text('Ray angle: ${_rayAngleDeg.toInt()}°', style: const TextStyle(fontSize: 11, color: Colors.white70)),
-          Slider(
-            value: _rayAngleDeg,
-            min: -35,
-            max: 35,
-            onChanged: (v) => setState(() => _rayAngleDeg = v),
+          Text('Speed: ${_ecsSpeed.toStringAsFixed(1)}x', style: const TextStyle(fontSize: 11, color: Colors.white70)),
+          Slider(value: _ecsSpeed, min: 0.2, max: 3.0, onChanged: (v) => setState(() { _ecsSpeed = v; _rebuildScene(); })),
+          ElevatedButton(
+            onPressed: () => setState(() {
+              for (var i = 0; i < 5; i++) {
+                final id = _world.spawn();
+                _world.setComponent(id, Position(400, 240));
+                _world.setComponent(id, Velocity((i - 2) * 45.0, -70 + i * 25.0));
+                _world.setComponent(id, Collider(14));
+                _world.setComponent(id, Shape(kind: ShapeKind.circle, width: 28, height: 28, colorArgb: 0xFFFFD54F));
+              }
+              _log('Spawned burst of 5 entities');
+            }),
+            child: const Text('Spawn Burst (+5)', style: TextStyle(fontSize: 11)),
           ),
+        ];
+      case ShowcaseSceneId.variables:
+        return [
+          Text('game.score: $_varScore', style: const TextStyle(fontSize: 11, color: Colors.white70)),
+          Slider(value: _varScore.toDouble(), min: 0, max: 300, onChanged: (v) => setState(() { _varScore = v.toInt(); _rebuildScene(); })),
+        ];
+      case ShowcaseSceneId.hierarchy:
+        return [
+          ElevatedButton(
+            onPressed: () => setState(() {
+              _eventCount++;
+              _log('Published EventBus ping #$_eventCount');
+              _rebuildScene();
+            }),
+            child: Text('Emit Event ($_eventCount)', style: const TextStyle(fontSize: 11)),
+          ),
+        ];
+      case ShowcaseSceneId.replay:
+      case ShowcaseSceneId.procedural:
+        return [
+          if (_activeScene == ShowcaseSceneId.procedural)
+            Wrap(
+              spacing: 6,
+              children: [
+                for (final (idx, label) in [(0, 'Maze'), (1, 'Noise'), (2, 'BSP'), (3, 'CA')])
+                  ChoiceChip(
+                    label: Text(label, style: const TextStyle(fontSize: 10)),
+                    selected: _procMode == idx,
+                    onSelected: (_) => setState(() { _procMode = idx; _rebuildScene(); _log('Procedural -> $label'); }),
+                  ),
+              ],
+            ),
+          const SizedBox(height: 6),
+          ElevatedButton(
+            onPressed: () => setState(() { _seed++; _rebuildScene(); _log('Seed -> $_seed'); }),
+            child: Text('Next Seed ($_seed)', style: const TextStyle(fontSize: 11)),
+          ),
+        ];
+      case ShowcaseSceneId.collisions:
+        return [
+          Text('Collisions: $_collisionCount', style: const TextStyle(fontSize: 11, color: Colors.white)),
+          Text('Speed: ${_ecsSpeed.toStringAsFixed(1)}x', style: const TextStyle(fontSize: 11, color: Colors.white70)),
+          Slider(value: _ecsSpeed, min: 0.2, max: 3.0, onChanged: (v) => setState(() { _ecsSpeed = v; _rebuildScene(); })),
+        ];
+      case ShowcaseSceneId.raycast:
+        return [
+          Text('Hits: $_lastRaycastSummary', style: const TextStyle(fontSize: 11, color: Colors.white)),
+          Text('Ray angle: ${_rayAngleDeg.toInt()}°', style: const TextStyle(fontSize: 11, color: Colors.white70)),
+          Slider(value: _rayAngleDeg, min: -35, max: 35, onChanged: (v) => setState(() => _rayAngleDeg = v)),
+        ];
+      case ShowcaseSceneId.rigidBodies:
+        return [
+          SwitchListTile(
+            dense: true,
+            contentPadding: EdgeInsets.zero,
+            title: const Text('VortexForce', style: TextStyle(fontSize: 11, color: Colors.white)),
+            value: _vortexEnabled,
+            onChanged: (v) => setState(() { _vortexEnabled = v; _rebuildScene(); }),
+          ),
+          Text('Vortex strength: ${_vortexStrength.toInt()}', style: const TextStyle(fontSize: 11, color: Colors.white70)),
+          Slider(value: _vortexStrength, min: 60, max: 480, onChanged: (v) => setState(() { _vortexStrength = v; _rebuildScene(); })),
+          ElevatedButton(
+            onPressed: () {
+              _rbWorld?.applyRadialExplosion(cx: 400, cy: 260, radius: 260, impulseStrength: 380);
+              _log('Triggered radial explosion impulse');
+            },
+            child: const Text('Radial Explosion', style: TextStyle(fontSize: 11)),
+          ),
+        ];
+      case ShowcaseSceneId.jointsRope:
+        return [
+          Text('Wind: ${_ropeWind.toInt()}', style: const TextStyle(fontSize: 11, color: Colors.white70)),
+          Slider(value: _ropeWind, min: -200, max: 200, onChanged: (v) => setState(() { _ropeWind = v; _rebuildScene(); })),
         ];
       case ShowcaseSceneId.rendering:
         return [
           SwitchListTile(
             dense: true,
             contentPadding: EdgeInsets.zero,
-            title: const Text('EngineView.ySort', style: TextStyle(fontSize: 12, color: Colors.white)),
+            title: const Text('EngineView.ySort', style: TextStyle(fontSize: 11, color: Colors.white)),
             value: _ySort,
-            onChanged: (v) => setState(() {
-              _ySort = v;
-              _rebuildScene();
-            }),
+            onChanged: (v) => setState(() { _ySort = v; _rebuildScene(); _log('ySort -> $v'); }),
           ),
+          Text('Stroke width: ${_shapeStroke.toInt()}px', style: const TextStyle(fontSize: 11, color: Colors.white70)),
+          Slider(value: _shapeStroke, min: 2, max: 16, onChanged: (v) => setState(() { _shapeStroke = v; _rebuildScene(); })),
         ];
       case ShowcaseSceneId.camera:
         return [
           Text('Rotation: ${_cameraRotationDeg.toInt()}°', style: const TextStyle(fontSize: 11, color: Colors.white70)),
-          Slider(
-            value: _cameraRotationDeg,
-            min: -180,
-            max: 180,
-            onChanged: (v) => setState(() {
-              _cameraRotationDeg = v;
-              _camera.rotation = v * math.pi / 180;
-            }),
-          ),
+          Slider(value: _cameraRotationDeg, min: -180, max: 180, onChanged: (v) => setState(() { _cameraRotationDeg = v; _camera.rotation = v * math.pi / 180; })),
           Text('Zoom: ${_camera.zoom.toStringAsFixed(2)}x', style: const TextStyle(fontSize: 11, color: Colors.white70)),
-          Slider(
-            value: _camera.zoom,
-            min: 0.5,
-            max: 2.0,
-            onChanged: (v) => setState(() => _camera.zoom = v),
-          ),
+          Slider(value: _camera.zoom, min: 0.5, max: 2.0, onChanged: (v) => setState(() => _camera.zoom = v)),
+          Text('Shake magnitude: ${_cameraShakeMag.toInt()}', style: const TextStyle(fontSize: 11, color: Colors.white70)),
+          Slider(value: _cameraShakeMag, min: 2, max: 40, onChanged: (v) => setState(() => _cameraShakeMag = v)),
           ElevatedButton(
-            onPressed: () => _camera.shake(magnitude: 14, duration: 0.35),
-            child: const Text('Trigger Camera Shake', style: TextStyle(fontSize: 11)),
+            onPressed: () {
+              _camera.shake(magnitude: _cameraShakeMag, duration: 0.35);
+              _log('Camera shake mag=${_cameraShakeMag.toInt()}');
+            },
+            child: const Text('Camera Shake', style: TextStyle(fontSize: 11)),
           ),
         ];
       case ShowcaseSceneId.lighting:
         return [
-          Text('Ambient: ${_ambientBrightness.toStringAsFixed(2)}', style: const TextStyle(fontSize: 11, color: Colors.white70)),
-          Slider(
-            value: _ambientBrightness,
-            min: 0.05,
-            max: 1.0,
-            onChanged: (v) => setState(() => _ambientBrightness = v),
+          Text('Hour: ${_dayHour.toStringAsFixed(1)}h', style: const TextStyle(fontSize: 11, color: Colors.white70)),
+          Slider(value: _dayHour, min: 0, max: 24, onChanged: (v) => setState(() => _dayHour = v)),
+          Wrap(
+            spacing: 4,
+            children: [
+              for (final w in Weather.values)
+                ChoiceChip(
+                  label: Text(w.name, style: const TextStyle(fontSize: 10)),
+                  selected: _weather == w,
+                  onSelected: (_) => setState(() { _weather = w; _log('Weather -> ${w.name}'); }),
+                ),
+            ],
           ),
+        ];
+      case ShowcaseSceneId.particles:
+        return [
+          Wrap(
+            spacing: 4,
+            children: [
+              for (final (idx, label) in [(0, 'Smoke'), (1, 'Explosion'), (2, 'Sparks'), (3, 'Dust')])
+                ChoiceChip(
+                  label: Text(label, style: const TextStyle(fontSize: 10)),
+                  selected: _particlePreset == idx,
+                  onSelected: (_) => setState(() { _particlePreset = idx; _rebuildScene(); }),
+                ),
+            ],
+          ),
+          Text('Rate: ${_particleRate.toInt()}/s', style: const TextStyle(fontSize: 11, color: Colors.white70)),
+          Slider(value: _particleRate, min: 5, max: 90, onChanged: (v) => setState(() { _particleRate = v; _rebuildScene(); })),
         ];
       case ShowcaseSceneId.postFx:
         return [
           Wrap(
-            spacing: 6,
-            runSpacing: 6,
+            spacing: 4,
             children: [
               for (final (idx, label) in [(0, 'Off'), (1, 'Grade'), (2, 'CRT'), (3, 'Bloom')])
                 ChoiceChip(
-                  label: Text(label, style: const TextStyle(fontSize: 11)),
+                  label: Text(label, style: const TextStyle(fontSize: 10)),
                   selected: _postFxPreset == idx,
                   onSelected: (_) => setState(() => _postFxPreset = idx),
                 ),
             ],
           ),
-        ];
-      case ShowcaseSceneId.procedural:
-        return [
+          const SizedBox(height: 8),
           Wrap(
-            spacing: 6,
-            runSpacing: 6,
+            spacing: 4,
             children: [
-              for (final (idx, label) in [(0, 'Maze'), (1, 'Noise'), (2, 'BSP'), (3, 'CA')])
+              for (final mode in ['none', 'protanopia', 'deuteranopia', 'tritanopia'])
                 ChoiceChip(
-                  label: Text(label, style: const TextStyle(fontSize: 11)),
-                  selected: _procMode == idx,
-                  onSelected: (_) => setState(() {
-                    _procMode = idx;
-                    _rebuildScene();
-                  }),
+                  label: Text(mode, style: const TextStyle(fontSize: 9)),
+                  selected: _colorblindMode == mode,
+                  onSelected: (_) => setState(() => _colorblindMode = mode),
                 ),
             ],
           ),
-          const SizedBox(height: 6),
-          ElevatedButton(
-            onPressed: () => setState(() {
-              _seed++;
-              _rebuildScene();
-            }),
-            child: Text('Next Seed ($_seed)', style: const TextStyle(fontSize: 11)),
+        ];
+      case ShowcaseSceneId.shaderEffects:
+        return [
+          Text('Size: ${_shaderSize.toInt()}px', style: const TextStyle(fontSize: 11, color: Colors.white70)),
+          Slider(value: _shaderSize, min: 80, max: 360, onChanged: (v) => setState(() { _shaderSize = v; _rebuildScene(); })),
+          Wrap(
+            spacing: 4,
+            runSpacing: 4,
+            children: [
+              for (var i = 0; i < _allShaderEffectKinds.length; i++)
+                ChoiceChip(
+                  visualDensity: VisualDensity.compact,
+                  label: Text(_allShaderEffectKinds[i], style: const TextStyle(fontSize: 9)),
+                  selected: _shaderEffectIdx == i,
+                  onSelected: (_) => setState(() { _shaderEffectIdx = i; _rebuildScene(); }),
+                ),
+            ],
           ),
         ];
-      case ShowcaseSceneId.aiInput:
+      case ShowcaseSceneId.inputBuffer:
         return [
-          _metric('Buffered jump', '${_inputBuffer.remainingSeconds('jump').toStringAsFixed(2)}s'),
-          _metric('Last consume', _lastConsumed),
-          _metric('BT order', _lastBtOrder),
+          Text('Window: ${_bufferWindow.toStringAsFixed(2)}s', style: const TextStyle(fontSize: 11, color: Colors.white70)),
+          Slider(value: _bufferWindow, min: 0.1, max: 1.5, onChanged: (v) => setState(() => _bufferWindow = v)),
           Wrap(
             spacing: 6,
-            runSpacing: 6,
             children: [
               ElevatedButton(
-                onPressed: () => setState(() => _inputBuffer.buffer('jump')),
+                onPressed: () => setState(() { _inputBuffer.buffer('jump', windowSeconds: _bufferWindow); _log('Buffered "jump" (${_bufferWindow.toStringAsFixed(2)}s)'); }),
                 child: const Text('Buffer Jump', style: TextStyle(fontSize: 11)),
               ),
               OutlinedButton(
-                onPressed: () => setState(() {
-                  _lastConsumed = _inputBuffer.consume('jump') ? 'HIT' : 'EMPTY';
-                }),
+                onPressed: () => setState(() { _lastConsumed = _inputBuffer.consume('jump') ? 'HIT' : 'EMPTY'; _log('Consume -> $_lastConsumed'); }),
                 child: const Text('Consume', style: TextStyle(fontSize: 11)),
-              ),
-              ElevatedButton(
-                onPressed: () {
-                  _seed++;
-                  _rollDeterministicBt();
-                },
-                child: Text('Roll BT (seed $_seed)', style: const TextStyle(fontSize: 11)),
               ),
             ],
           ),
         ];
+      case ShowcaseSceneId.audioSpatial:
+        return [
+          Text('Distance: ${_audioDistance.toInt()}', style: const TextStyle(fontSize: 11, color: Colors.white70)),
+          Slider(value: _audioDistance, min: 0, max: 400, onChanged: (v) => setState(() { _audioDistance = v; _rebuildScene(); })),
+          Text('Doppler velocity: ${_audioDopplerVel.toInt()}', style: const TextStyle(fontSize: 11, color: Colors.white70)),
+          Slider(value: _audioDopplerVel, min: -150, max: 150, onChanged: (v) => setState(() { _audioDopplerVel = v; _rebuildScene(); })),
+        ];
+      case ShowcaseSceneId.aiBtFsm:
+        return [
+          ElevatedButton(
+            onPressed: () { _seed++; _rollDeterministicBt(); },
+            child: Text('Roll BT (seed $_seed)', style: const TextStyle(fontSize: 11)),
+          ),
+        ];
+      case ShowcaseSceneId.pathfinding:
+        return [
+          Wrap(
+            spacing: 6,
+            children: [
+              ElevatedButton(
+                onPressed: () => setState(() {
+                  final r = math.Random(_seed++).nextInt(40) + 1;
+                  if (_blockedCells.contains(r)) {
+                    _blockedCells.remove(r);
+                  } else {
+                    _blockedCells.add(r);
+                  }
+                  _rebuildScene();
+                  _log('Toggled wall cell $r');
+                }),
+                child: const Text('Toggle Wall', style: TextStyle(fontSize: 11)),
+              ),
+              OutlinedButton(
+                onPressed: () => setState(() { _blockedCells.clear(); _rebuildScene(); _log('Cleared walls'); }),
+                child: const Text('Clear', style: TextStyle(fontSize: 11)),
+              ),
+            ],
+          ),
+        ];
+      case ShowcaseSceneId.dialogueI18n:
+        return [
+          SwitchListTile(
+            dense: true,
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Persian (RTL)', style: TextStyle(fontSize: 11, color: Colors.white)),
+            value: _rtlPreview,
+            onChanged: (v) => setState(() { _rtlPreview = v; _dialogueNode = v ? 'welcome_fa' : 'start'; _rebuildScene(); }),
+          ),
+        ];
+      case ShowcaseSceneId.networking:
+        return [
+          Text('Latency: ${_netLatencyMs}ms', style: const TextStyle(fontSize: 11, color: Colors.white70)),
+          Slider(value: _netLatencyMs.toDouble(), min: 0, max: 200, onChanged: (v) => setState(() { _netLatencyMs = v.toInt(); _rebuildScene(); })),
+          Text('Packet drop: $_netDropPct%', style: const TextStyle(fontSize: 11, color: Colors.white70)),
+          Slider(value: _netDropPct.toDouble(), min: 0, max: 30, onChanged: (v) => setState(() { _netDropPct = v.toInt(); _rebuildScene(); })),
+        ];
+      case ShowcaseSceneId.gameplayGenres:
+        return [
+          ElevatedButton(
+            onPressed: () => setState(() { _genreIndex = (_genreIndex + 1) % 7; _rebuildScene(); }),
+            child: const Text('Next Genre Module', style: TextStyle(fontSize: 11)),
+          ),
+        ];
+      default:
+        return [Text(_activeScene.subtitle, style: const TextStyle(fontSize: 11, color: Colors.white70))];
     }
-  }
-
-  Widget _metric(String label, String value) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 2),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(
-            width: 82,
-            child: Text(label, style: const TextStyle(fontSize: 11, color: Colors.white54)),
-          ),
-          Expanded(
-            child: Text(
-              value,
-              style: const TextStyle(fontSize: 11, color: Colors.white),
-            ),
-          ),
-        ],
-      ),
-    );
   }
 
   @override
@@ -863,14 +1248,42 @@ class _FeatureShowcaseAppState extends State<FeatureShowcaseApp> {
         builder: (context, constraints) {
           final size = Size(constraints.maxWidth, constraints.maxHeight);
           final tier = ShowcaseTier.fromWidth(size.width);
+          final debugger = ShowcaseDebuggerPanel(
+            tier: tier,
+            viewport: size,
+            activeScene: _activeScene,
+            world: _world,
+            camera: _camera,
+            paused: _paused,
+            tickCount: _tickCount,
+            lastPaintMs: _lastPaintMs,
+            perf: _perf,
+            activeTab: _debuggerTab,
+            entityFilter: _entityFilter,
+            eventLog: _eventLog,
+            controls: _buildSceneControls(),
+            onTabChanged: (t) => setState(() => _debuggerTab = t),
+            onEntityFilterChanged: (v) => setState(() => _entityFilter = v),
+            onTogglePause: () => setState(() {
+              _paused = !_paused;
+              _log(_paused ? 'Simulation paused' : 'Simulation resumed');
+            }),
+            onReset: () => setState(() {
+              _perf.clear();
+              _rebuildScene();
+              _log('Scene reset');
+            }),
+            onClearLog: () => setState(_eventLog.clear),
+            onLog: (m) => setState(() => _log(m)),
+          );
 
           return Scaffold(
             backgroundColor: const Color(0xFF0B0F16),
             appBar: AppBar(
               backgroundColor: const Color(0xFF141A24),
-              toolbarHeight: tier == ShowcaseTier.mobile ? 46 : 52,
+              toolbarHeight: tier == ShowcaseTier.mobile ? 44 : 50,
               title: Text(
-                'ZARVAN Feature Showcase · ${_activeScene.title}',
+                'ZARVAN · ${_activeScene.title}',
                 style: TextStyle(fontSize: tier == ShowcaseTier.mobile ? 13 : 15),
               ),
               actions: [
@@ -885,11 +1298,11 @@ class _FeatureShowcaseAppState extends State<FeatureShowcaseApp> {
             body: switch (tier) {
               ShowcaseTier.desktop => Row(
                 children: [
-                  SizedBox(width: 210, child: _buildSceneList(vertical: true)),
+                  SizedBox(width: 245, child: _buildSceneList(vertical: true)),
                   const VerticalDivider(width: 1, color: Color(0xFF263248)),
                   Expanded(child: _buildStage()),
                   const VerticalDivider(width: 1, color: Color(0xFF263248)),
-                  SizedBox(width: 270, child: _buildDebugger(tier, size)),
+                  SizedBox(width: 295, child: debugger),
                 ],
               ),
               ShowcaseTier.tablet => Column(
@@ -901,7 +1314,7 @@ class _FeatureShowcaseAppState extends State<FeatureShowcaseApp> {
                         Expanded(child: _buildStage()),
                         if (_showDebugger) ...[
                           const VerticalDivider(width: 1, color: Color(0xFF263248)),
-                          SizedBox(width: 240, child: _buildDebugger(tier, size)),
+                          SizedBox(width: 260, child: debugger),
                         ],
                       ],
                     ),
@@ -914,7 +1327,7 @@ class _FeatureShowcaseAppState extends State<FeatureShowcaseApp> {
                   Expanded(flex: 3, child: _buildStage()),
                   if (_showDebugger) ...[
                     const Divider(height: 1, color: Color(0xFF263248)),
-                    Expanded(flex: 2, child: _buildDebugger(tier, size)),
+                    Expanded(flex: 2, child: debugger),
                   ],
                 ],
               ),

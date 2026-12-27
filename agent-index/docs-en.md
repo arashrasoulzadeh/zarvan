@@ -2,11 +2,11 @@
 
 # English documentation and resources
 
-[Inventory home](README.md) · 157 paths · Exact paths relative to repository root.
+[Inventory home](README.md) · 158 paths · Exact paths relative to repository root.
 
 Use the public entrypoints, implementation, docs and corresponding tests together. Presence here is not a claim that a file is public API or that its tests pass.
 
-## Documentation and design records (119)
+## Documentation and design records (120)
 
 ### `docs`
 
@@ -18,6 +18,7 @@ Use the public entrypoints, implementation, docs and corresponding tests togethe
 - `docs/desktop-apps.md`
 - `docs/engine-releasing.md`
 - `docs/faq.md`
+- `docs/feature-showcase.md`
 - `docs/getting-started.md`
 - `docs/migrating-from-storeof.md`
 - `docs/packages.md`

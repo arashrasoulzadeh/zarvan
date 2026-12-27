@@ -2,11 +2,11 @@
 
 # Persian documentation and resources
 
-[Inventory home](README.md) · 117 paths · Exact paths relative to repository root.
+[Inventory home](README.md) · 118 paths · Exact paths relative to repository root.
 
 Use the public entrypoints, implementation, docs and corresponding tests together. Presence here is not a claim that a file is public API or that its tests pass.
 
-## Documentation and design records (117)
+## Documentation and design records (118)
 
 ### `docs/fa`
 
@@ -17,6 +17,7 @@ Use the public entrypoints, implementation, docs and corresponding tests togethe
 - `docs/fa/desktop-apps.md`
 - `docs/fa/engine-releasing.md`
 - `docs/fa/faq.md`
+- `docs/fa/feature-showcase.md`
 - `docs/fa/getting-started.md`
 - `docs/fa/index.md`
 - `docs/fa/migrating-from-storeof.md`

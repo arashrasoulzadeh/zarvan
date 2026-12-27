@@ -109,6 +109,9 @@ class _FeatureShowcaseAppState extends State<FeatureShowcaseApp> {
   DayNightCycle? _dayNight;
   RigidBodyWorld2D? _rbWorld;
   VerletRope? _rope;
+  EntityId? _ropeLineEntity;
+  EntityId? _rayBeamEntity;
+  EntityId? _rayHitMarkerEntity;
   TileMap? _rayTileMap;
   final List<EntityId> _rbEntities = [];
   final List<EntityId> _ropeEntities = [];
@@ -164,6 +167,9 @@ class _FeatureShowcaseAppState extends State<FeatureShowcaseApp> {
     _dayNight = null;
     _rbWorld = null;
     _rope = null;
+    _ropeLineEntity = null;
+    _rayBeamEntity = null;
+    _rayHitMarkerEntity = null;
     _rayTileMap = null;
     _rbEntities.clear();
     _ropeEntities.clear();
@@ -371,7 +377,36 @@ class _FeatureShowcaseAppState extends State<FeatureShowcaseApp> {
       _world.setComponent(id, Collider(r));
       _world.setComponent(id, Shape(kind: ShapeKind.circle, width: r * 2, height: r * 2, colorArgb: color));
     }
-    _header('RAYCAST & HIT NORMALS', 'raycastTileMap + raycastEntitiesAll with unit surface normals');
+    // Ray beam origin & visual ribbon + hit marker.
+    final beam = _world.spawn();
+    _world.setComponent(beam, Position(110, 240));
+    _world.setComponent(
+      beam,
+      Shape(
+        kind: ShapeKind.ribbon,
+        strokeWidth: 3,
+        colorArgb: 0xFFFF5252,
+        points: const [0, 0, 500, 0],
+        zIndex: 5,
+      ),
+    );
+    _rayBeamEntity = beam;
+
+    final marker = _world.spawn();
+    _world.setComponent(marker, Position(110, 240));
+    _world.setComponent(
+      marker,
+      Shape(
+        kind: ShapeKind.ring,
+        width: 16,
+        height: 16,
+        strokeWidth: 3,
+        colorArgb: 0xFFFFEB3B,
+        zIndex: 6,
+      ),
+    );
+    _rayHitMarkerEntity = marker;
+    _header('RAYCAST & HIT NORMALS', 'raycastTileMap + raycastEntitiesAll + raycastAabb + queryCircle');
   }
 
   void _stepRaycastScene() {
@@ -384,10 +419,35 @@ class _FeatureShowcaseAppState extends State<FeatureShowcaseApp> {
     final tileHit = _rayTileMap == null
         ? null
         : raycastTileMap(_rayTileMap!, Position(200, 100), fromX, fromY, toX, toY);
-    final n = tileHit == null
+    final aabbHit = raycastAabb(
+      fromX: fromX,
+      fromY: fromY,
+      toX: toX,
+      toY: toY,
+      minX: 584,
+      minY: 148,
+      maxX: 632,
+      maxY: 340,
+    );
+    final overlaps = queryCircle(_world, cx: 360, cy: 240, radius: 65);
+    final endHit = tileHit ?? aabbHit;
+    final endX = endHit?.x ?? toX;
+    final endY = endHit?.y ?? toY;
+    if (_rayBeamEntity != null) {
+      _world.getComponent<Shape>(_rayBeamEntity!)?.points = [
+        0,
+        0,
+        endX - fromX,
+        endY - fromY,
+      ];
+    }
+    if (_rayHitMarkerEntity != null) {
+      _world.setComponent(_rayHitMarkerEntity!, Position(endX, endY));
+    }
+    final n = endHit == null
         ? 'none'
-        : '(${tileHit.normalX.toStringAsFixed(1)}, ${tileHit.normalY.toStringAsFixed(1)})';
-    _lastRaycastSummary = 'entities=${hits.length}, tileN=$n';
+        : '(${endHit.normalX.toStringAsFixed(1)}, ${endHit.normalY.toStringAsFixed(1)})';
+    _lastRaycastSummary = 'hits=${hits.length}, overlap=${overlaps.length}, N=$n';
   }
 
   void _buildRigidBodiesScene() {
@@ -456,6 +516,19 @@ class _FeatureShowcaseAppState extends State<FeatureShowcaseApp> {
       rope.oldYs[i] = y;
     }
     _rope = rope;
+    final lineEntity = _world.spawn();
+    _world.setComponent(lineEntity, Position(0, 0));
+    _world.setComponent(
+      lineEntity,
+      Shape(
+        kind: ShapeKind.ribbon,
+        strokeWidth: 4,
+        colorArgb: 0xCC4DD0E1,
+        points: [for (var i = 0; i < rope.nodeCount; i++) ...[rope.xs[i], rope.ys[i]]],
+        zIndex: -1,
+      ),
+    );
+    _ropeLineEntity = lineEntity;
     for (var i = 0; i < rope.nodeCount; i++) {
       final e = _world.spawn();
       _world.setComponent(e, Position(rope.xs[i], rope.ys[i]));
@@ -480,6 +553,11 @@ class _FeatureShowcaseAppState extends State<FeatureShowcaseApp> {
     rope.step(dt, anchorX: 400, anchorY: 110, headX: swayX, headY: 320, time: _simTime);
     for (var i = 0; i < rope.nodeCount && i < _ropeEntities.length; i++) {
       _world.setComponent(_ropeEntities[i], Position(rope.xs[i], rope.ys[i]));
+    }
+    if (_ropeLineEntity != null) {
+      _world.getComponent<Shape>(_ropeLineEntity!)?.points = [
+        for (var i = 0; i < rope.nodeCount; i++) ...[rope.xs[i], rope.ys[i]],
+      ];
     }
   }
 

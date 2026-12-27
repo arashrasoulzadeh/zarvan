@@ -362,5 +362,47 @@ void main() {
       expect(all[1].entity, far);
       expect(all[0].distance, lessThan(all[1].distance));
     });
+
+    test('raycastAabb returns hit point and surface normal, and queryCircle finds overlaps', () {
+      final hit = raycastAabb(
+        fromX: 0,
+        fromY: 5,
+        toX: 20,
+        toY: 5,
+        minX: 8,
+        minY: 0,
+        maxX: 12,
+        maxY: 10,
+      );
+      expect(hit, isNotNull);
+      expect(hit!.x, closeTo(8, 1e-6));
+      expect(hit.normalX, closeTo(-1, 1e-6));
+      expect(hit.normalY, closeTo(0, 1e-6));
+
+      expect(
+        raycastAabb(
+          fromX: 0,
+          fromY: 20,
+          toX: 20,
+          toY: 20,
+          minX: 8,
+          minY: 0,
+          maxX: 12,
+          maxY: 10,
+        ),
+        isNull,
+      );
+
+      final world = buildWorld();
+      final close = world.spawn();
+      world.componentsOf<Position>().set(close, Position(10, 0));
+      world.componentsOf<Collider>().set(close, Collider(5));
+      final far = world.spawn();
+      world.componentsOf<Position>().set(far, Position(100, 0));
+      world.componentsOf<Collider>().set(far, Collider(5));
+
+      final overlaps = queryCircle(world, cx: 0, cy: 0, radius: 10);
+      expect(overlaps, [close]);
+    });
   });
 }

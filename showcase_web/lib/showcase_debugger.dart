@@ -127,10 +127,11 @@ class ShowcaseDebuggerPanel extends StatelessWidget {
               ],
             ),
           ),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
+          Padding(
             padding: const EdgeInsets.symmetric(horizontal: 8),
-            child: Row(
+            child: Wrap(
+              spacing: 4,
+              runSpacing: 4,
               children: [
                 for (final (idx, label) in const [
                   (0, 'Stats'),
@@ -140,14 +141,13 @@ class ShowcaseDebuggerPanel extends StatelessWidget {
                   (4, 'JSON'),
                   (5, 'Log'),
                 ])
-                  Padding(
-                    padding: const EdgeInsets.only(right: 4),
-                    child: ChoiceChip(
-                      visualDensity: VisualDensity.compact,
-                      label: Text(label, style: const TextStyle(fontSize: 10)),
-                      selected: activeTab == idx,
-                      onSelected: (_) => onTabChanged(idx),
-                    ),
+                  ChoiceChip(
+                    visualDensity: VisualDensity.compact,
+                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    label: Text(label, style: const TextStyle(fontSize: 10)),
+                    selected: activeTab == idx,
+                    onSelected: (_) => onTabChanged(idx),
                   ),
               ],
             ),

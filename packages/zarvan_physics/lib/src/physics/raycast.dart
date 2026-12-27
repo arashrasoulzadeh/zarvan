@@ -367,6 +367,109 @@ List<RaycastHit> raycastEntitiesAll(
   return hits;
 }
 
+/// Tests a ray from ([fromX], [fromY]) to ([toX], [toY]) against an
+/// axis-aligned rectangle `[minX, minY, maxX, maxY]` using the slab method.
+/// Returns the first hit with its unit surface normal, or `null` if missed.
+RaycastHit? raycastAabb({
+  required double fromX,
+  required double fromY,
+  required double toX,
+  required double toY,
+  required double minX,
+  required double minY,
+  required double maxX,
+  required double maxY,
+}) {
+  final dx = toX - fromX;
+  final dy = toY - fromY;
+  var tMin = 0.0;
+  var tMax = 1.0;
+  var normalX = 0.0;
+  var normalY = 0.0;
+
+  if (dx.abs() < 1e-12) {
+    if (fromX < minX || fromX > maxX) return null;
+  } else {
+    final invD = 1.0 / dx;
+    var t1 = (minX - fromX) * invD;
+    var t2 = (maxX - fromX) * invD;
+    var nSign = -1.0;
+    if (t1 > t2) {
+      final tmp = t1;
+      t1 = t2;
+      t2 = tmp;
+      nSign = 1.0;
+    }
+    if (t1 > tMin) {
+      tMin = t1;
+      normalX = nSign;
+      normalY = 0.0;
+    }
+    if (t2 < tMax) tMax = t2;
+    if (tMin > tMax) return null;
+  }
+
+  if (dy.abs() < 1e-12) {
+    if (fromY < minY || fromY > maxY) return null;
+  } else {
+    final invD = 1.0 / dy;
+    var t1 = (minY - fromY) * invD;
+    var t2 = (maxY - fromY) * invD;
+    var nSign = -1.0;
+    if (t1 > t2) {
+      final tmp = t1;
+      t1 = t2;
+      t2 = tmp;
+      nSign = 1.0;
+    }
+    if (t1 > tMin) {
+      tMin = t1;
+      normalX = 0.0;
+      normalY = nSign;
+    }
+    if (t2 < tMax) tMax = t2;
+    if (tMin > tMax) return null;
+  }
+
+  if (tMin < 0 || tMin > 1) return null;
+  return RaycastHit(
+    x: fromX + dx * tMin,
+    y: fromY + dy * tMin,
+    distance: sqrt(dx * dx + dy * dy) * tMin,
+    normalX: normalX,
+    normalY: normalY,
+  );
+}
+
+/// Returns all `Collider` entities overlapping a circle centered at
+/// ([cx], [cy]) with [radius], sorted nearest-first.
+List<EntityId> queryCircle(
+  World world, {
+  required double cx,
+  required double cy,
+  required double radius,
+  EntityId? exclude,
+}) {
+  final positions = world.componentsOf<Position>();
+  final colliders = world.componentsOf<Collider>();
+  final matches = <(EntityId, double)>[];
+  for (var i = 0; i < colliders.length; i++) {
+    final entity = colliders.entityAt(i);
+    if (entity == exclude) continue;
+    final pos = positions.get(entity);
+    if (pos == null) continue;
+    final rSum = radius + colliders.denseAt(i).radius;
+    final dx = pos.x - cx;
+    final dy = pos.y - cy;
+    final dSq = dx * dx + dy * dy;
+    if (dSq <= rSum * rSum) {
+      matches.add((entity, dSq));
+    }
+  }
+  matches.sort((a, b) => a.$2.compareTo(b.$2));
+  return [for (final m in matches) m.$1];
+}
+
 /// The segment-parameter `t` (0..1 along `from` -> `from + (dx,dy)`)
 /// where the ray first enters [center]'s circle of [radius], or `null`
 /// if it never does (including entirely behind `from` or past the

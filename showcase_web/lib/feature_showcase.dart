@@ -1034,10 +1034,35 @@ class _FeatureShowcaseAppState extends State<FeatureShowcaseApp> {
       sourceVelocityX: _audioDopplerVel,
       config: const SpatialAudioConfig(maxDistance: 400, enableDoppler: true),
     );
-    _spawnRect(400, 250, 560, 120, 0xFF1F2A3A);
-    _spawnLabel(400, 222, 'vol=${params.volume.toStringAsFixed(2)}  pan=${params.balance.toStringAsFixed(2)}  pitch=${params.dopplerShift.toStringAsFixed(2)}', 16, 0xFFFFFFFF, center: true, screenSpace: false);
-    _spawnLabel(400, 260, 'Click "Play Test Tone" in Controls (WebAudio + spatial params)', 12, 0xFFC8A66A, center: true, screenSpace: false);
-    _header('AUDIO & REVERB ZONES', 'Spatial attenuation, stereo balance, Doppler pitch & live tone');
+    const lx = 240.0;
+    const ly = 250.0;
+    final sx = lx + (_audioDistance / 400.0) * 320.0;
+    // Reverb zone ring
+    _spawnShape(lx, ly, Shape(kind: ShapeKind.ring, width: 280, height: 280, strokeWidth: 2, colorArgb: 0x5526A69A));
+    // Distance line
+    _spawnShape(
+      0,
+      0,
+      Shape(
+        kind: ShapeKind.ribbon,
+        strokeWidth: 2,
+        dashLength: 6,
+        gapLength: 5,
+        colorArgb: 0xAAFFFFFF,
+        points: [lx, ly, sx, ly],
+      ),
+    );
+    // Listener & Sound Source
+    _spawnShape(lx, ly, Shape(kind: ShapeKind.circle, width: 28, height: 28, colorArgb: 0xFF4FC3F7));
+    _spawnLabel(lx, ly + 30, 'LISTENER', 10, 0xFF4FC3F7, center: true, screenSpace: false);
+    _spawnShape(sx, ly, Shape(kind: ShapeKind.circle, width: 26, height: 26, colorArgb: 0xFFFFB74D));
+    _spawnShape(sx, ly, Shape(kind: ShapeKind.ring, width: 46 + (params.volume * 30), height: 46 + (params.volume * 30), strokeWidth: 2, colorArgb: 0x88FFB74D));
+    _spawnLabel(sx, ly + 30, 'SOURCE (${_audioDistance.round()})', 10, 0xFFFFB74D, center: true, screenSpace: false);
+    // Stereo pan indicator bar
+    _spawnRect(400, 355, 280, 10, 0xFF263238);
+    _spawnShape(400 + params.balance * 130, 355, Shape(kind: ShapeKind.circle, width: 16, height: 16, colorArgb: 0xFFFFD54F));
+    _spawnLabel(400, 378, 'vol=${params.volume.toStringAsFixed(2)}   pan=${params.balance.toStringAsFixed(2)}   pitch=${params.dopplerShift.toStringAsFixed(2)}', 12, 0xFFFFFFFF, center: true, screenSpace: false);
+    _header('AUDIO & REVERB ZONES', 'Spatial attenuation, stereo pan, Doppler pitch & ReverbZone');
   }
 
   void _buildAiBtFsmScene() {
@@ -1180,34 +1205,50 @@ class _FeatureShowcaseAppState extends State<FeatureShowcaseApp> {
     _world.addSystem(MovementSystem());
 
     final field = _world.spawn();
-    _world.componentsOf<Position>().set(field, Position(400, 260));
+    _world.componentsOf<Position>().set(field, Position(400, 250));
     _world.componentsOf<ForceFieldComponent>().set(
       field,
-      ForceFieldComponent(radius: 260, strength: _vortexStrength, isRadial: true),
+      ForceFieldComponent(radius: 240, strength: _vortexStrength, isRadial: true),
     );
-    _spawnShape(400, 260, Shape(kind: ShapeKind.ring, width: 160, height: 160, strokeWidth: 2, colorArgb: 0x664CAF50));
+    _spawnShape(400, 250, Shape(kind: ShapeKind.ring, width: 120, height: 120, strokeWidth: 2, colorArgb: 0x554CAF50));
+    _spawnLabel(400, 250, 'FIELD', 9, 0x994CAF50, center: true, screenSpace: false);
 
     final kinds = [JointKind.hinge, JointKind.prismatic, JointKind.weld, JointKind.wheel, JointKind.gear, JointKind.pulley];
     for (var i = 0; i < kinds.length; i++) {
       final x = 120.0 + i * 112.0;
+      const ay = 175.0;
+      final by = 245.0;
+      // Fixed anchor square
+      _spawnRect(x, ay, 14, 14, 0xFF90A4AE);
+      // Connecting guide rod / track
+      _spawnShape(
+        0,
+        0,
+        Shape(
+          kind: ShapeKind.ribbon,
+          strokeWidth: 2,
+          colorArgb: 0xAA90A4AE,
+          points: kinds[i] == JointKind.prismatic ? [x - 30, by, x + 30, by] : [x, ay, x, by],
+        ),
+      );
       final e = _world.spawn();
-      _world.componentsOf<Position>().set(e, Position(x, 220));
-      _world.componentsOf<Velocity>().set(e, Velocity((i.isEven ? 1 : -1) * 18, 0));
+      _world.componentsOf<Position>().set(e, Position(x, by));
+      _world.componentsOf<Velocity>().set(e, Velocity((i.isEven ? 1 : -1) * 20, 0));
       _world.componentsOf<Joint>().set(
         e,
         Joint(
           kind: kinds[i],
           anchorX: x,
-          anchorY: 160,
-          length: 60,
-          minTranslation: -40,
-          maxTranslation: 40,
+          anchorY: ay,
+          length: 70,
+          minTranslation: -30,
+          maxTranslation: 30,
           motorSpeed: 1.5,
           maxMotorForce: 40,
         ),
       );
       _world.componentsOf<Shape>().set(e, Shape(kind: ShapeKind.circle, width: 22, height: 22, colorArgb: 0xFFFFB74D));
-      _spawnLabel(x, 315, kinds[i].name, 10, 0xFFE0E0E0, center: true, screenSpace: false);
+      _spawnLabel(x, 355, kinds[i].name.toUpperCase(), 10, 0xFFE0E0E0, center: true, screenSpace: false);
     }
     _header('EXTENDED JOINTS & FORCE FIELDS (P2)', 'hinge · prismatic · weld · wheel · gear · pulley · force=${_vortexStrength.round()}');
   }
@@ -1215,41 +1256,85 @@ class _FeatureShowcaseAppState extends State<FeatureShowcaseApp> {
   void _buildCurvesParticlesScene() {
     _world.addSystem(ParticleSystem());
     _world.addSystem(MovementSystem());
+    const cx = 400.0;
+    const cy = 245.0;
+    const pts = [-220.0, 40.0, -90.0, -140.0, 90.0, 160.0, 220.0, -20.0];
+    // Control handles
     _spawnShape(
-      400,
-      250,
+      cx,
+      cy,
+      Shape(
+        kind: ShapeKind.ribbon,
+        strokeWidth: 1.5,
+        dashLength: 5,
+        gapLength: 4,
+        colorArgb: 0x88FFAB40,
+        points: [pts[0], pts[1], pts[2], pts[3]],
+      ),
+    );
+    _spawnShape(
+      cx,
+      cy,
+      Shape(
+        kind: ShapeKind.ribbon,
+        strokeWidth: 1.5,
+        dashLength: 5,
+        gapLength: 4,
+        colorArgb: 0x88FFAB40,
+        points: [pts[6], pts[7], pts[4], pts[5]],
+      ),
+    );
+    _spawnShape(
+      cx,
+      cy,
       Shape(
         kind: ShapeKind.cubicBezier,
         strokeWidth: _shapeStroke,
         colorArgb: 0xFF00E5FF,
-        points: const [-220, 40, -90, -140, 90, 160, 220, -20],
+        points: pts,
       ),
     );
+    // Control point markers
+    for (var i = 0; i < pts.length; i += 2) {
+      final isHandle = i == 2 || i == 4;
+      _spawnShape(
+        cx + pts[i],
+        cy + pts[i + 1],
+        Shape(
+          kind: ShapeKind.circle,
+          width: isHandle ? 10 : 12,
+          height: isHandle ? 10 : 12,
+          colorArgb: isHandle ? 0xFFFFAB40 : 0xFFFFFFFF,
+        ),
+      );
+    }
     _spawnShape(
-      240,
-      280,
+      210,
+      275,
       Shape(
         kind: ShapeKind.texturedPolygon,
         colorArgb: 0xFFFFD54F,
-        points: const [-36, -24, 0, -48, 42, -16, 28, 36, -24, 28],
+        points: const [-32, -22, 0, -44, 38, -14, 24, 32, -22, 24],
       ),
     );
     final em = _world.spawn();
-    _world.componentsOf<Position>().set(em, Position(520, 260));
+    _world.componentsOf<Position>().set(em, Position(540, 260));
     _world.componentsOf<ParticleEmitter>().set(
       em,
       ParticleEmitter(
         rate: _particleRate,
-        speedMin: 20,
-        speedMax: 80,
-        lifetimeMin: 0.6,
-        lifetimeMax: 1.2,
-        colorRamp: const [0xFFFFEE58, 0xFFFF5722, 0x00000000],
+        speedMin: 35,
+        speedMax: 110,
+        lifetimeMin: 0.65,
+        lifetimeMax: 1.3,
+        startScale: 1.2,
+        endScale: 0.3,
+        colorRamp: const [0xFFFFEE58, 0xFFFF5722, 0xFFE91E63],
         trailEnabled: true,
-        trailLength: 5,
+        trailLength: 6,
       ),
     );
-    _header('BÉZIER CURVES & PARTICLE TRAILS (P2)', 'stroke=${_shapeStroke.round()}px · rate=${_particleRate.round()}/s · colorRamp + ring-buffer trails');
+    _header('BEZIER CURVES & PARTICLE TRAILS (P2)', 'stroke=${_shapeStroke.round()}px · rate=${_particleRate.round()}/s · live colorRamp + ring-buffer trails');
   }
 
   void _buildKeyframeStemBinaryScene() {
@@ -1264,8 +1349,8 @@ class _FeatureShowcaseAppState extends State<FeatureShowcaseApp> {
     final mixer = StemMixer(
       clock: clock,
       stems: [
-        MusicStem(name: 'drums', volume: 0.8, targetVolume: 1.0),
-        MusicStem(name: 'bass', volume: 0.5, targetVolume: 0.5),
+        MusicStem(name: 'drums', volume: 0.85, targetVolume: 1.0),
+        MusicStem(name: 'bass', volume: 0.55, targetVolume: 0.55),
       ],
     )..update(0.1);
     final bw = BinaryWriter()
@@ -1278,11 +1363,34 @@ class _FeatureShowcaseAppState extends State<FeatureShowcaseApp> {
     final val = br.readFloat64();
     final tag = br.readString();
 
-    _spawnRect(400, 240, 620, 160, 0xFF1F2A3A);
-    _spawnLabel(400, 195, 'FloatKeyframeTrack(0.35) = ${val.toStringAsFixed(2)}', 14, 0xFFFFD54F, center: true, screenSpace: false);
-    _spawnLabel(400, 238, 'StemMixer @ beat ${clock.beatIndex}: drums=${mixer["drums"]!.volume.toStringAsFixed(2)}, bass=${mixer["bass"]!.volume.toStringAsFixed(2)}', 12, 0xFF81C784, center: true, screenSpace: false);
-    _spawnLabel(400, 280, 'BinaryCodec: ${bytes.length} bytes → id=$id tag="$tag"', 12, 0xFF64B5F6, center: true, screenSpace: false);
-    _header('KEYFRAMES, STEMMIXER & BINARY (P3)', 'Deterministic pure-Dart foundations · ${bytes.length} byte binary payload');
+    // Keyframe EaseCurve graph
+    _spawnRect(250, 240, 240, 140, 0xFF1F2A3A);
+    final curvePts = <double>[];
+    for (var i = 0; i <= 16; i++) {
+      final t = i / 16.0;
+      curvePts
+        ..add(145 + t * 210)
+        ..add(290 - (track.sample(t) / 100.0) * 100);
+    }
+    _spawnShape(0, 0, Shape(kind: ShapeKind.ribbon, strokeWidth: 3, colorArgb: 0xFF00E5FF, points: curvePts));
+    final markerT = 0.35;
+    _spawnShape(145 + markerT * 210, 290 - (val / 100.0) * 100, Shape(kind: ShapeKind.circle, width: 12, height: 12, colorArgb: 0xFFFFD54F));
+    _spawnLabel(250, 326, 'EaseInOutCubic(0.35) = ${val.toStringAsFixed(1)}', 10, 0xFFFFD54F, center: true, screenSpace: false);
+
+    // StemMixer bars
+    _spawnRect(560, 210, 250, 90, 0xFF1F2A3A);
+    _spawnRect(510, 232 - mixer['drums']!.volume * 24, 34, mixer['drums']!.volume * 48, 0xFF81C784);
+    _spawnRect(610, 232 - mixer['bass']!.volume * 24, 34, mixer['bass']!.volume * 48, 0xFF64B5F6);
+    _spawnLabel(510, 246, 'DRUMS', 9, 0xFF81C784, center: true, screenSpace: false);
+    _spawnLabel(610, 246, 'BASS', 9, 0xFF64B5F6, center: true, screenSpace: false);
+    _spawnLabel(560, 178, 'StemMixer @ beat ${clock.beatIndex}', 10, 0xFFE0E0E0, center: true, screenSpace: false);
+
+    // BinaryCodec card (pure ASCII arrow, no tofu!)
+    _spawnRect(560, 305, 250, 62, 0xFF1F2A3A);
+    _spawnLabel(560, 294, 'BinaryCodec: ${bytes.length} bytes', 11, 0xFF64B5F6, center: true, screenSpace: false);
+    _spawnLabel(560, 316, '-> id=$id  tag="$tag"', 11, 0xFFFFFFFF, center: true, screenSpace: false);
+
+    _header('KEYFRAMES, STEMMIXER & BINARY (P3)', 'Live curve graph · stem bars · ${bytes.length}-byte binary round-trip');
   }
 
   void _buildStudioToolsScene() {
@@ -1314,7 +1422,7 @@ class _FeatureShowcaseAppState extends State<FeatureShowcaseApp> {
     ).tick(ctx);
     _world.destroy(e);
     setState(() {
-      _lastBtOrder = log.join(' → ');
+      _lastBtOrder = log.join(' -> ');
       _log('Rolled BT (seed=$_seed): $_lastBtOrder');
     });
   }
@@ -1883,7 +1991,7 @@ class _FeatureShowcaseAppState extends State<FeatureShowcaseApp> {
         ];
       case ShowcaseSceneId.extendedJoints:
         return [
-          const Text('JointKind: hinge, prismatic, weld, wheel, gear, pulley', style: TextStyle(fontSize: 11, color: Colors.white70)),
+          Text('Force Field Strength: ${_vortexStrength.round()}', style: const TextStyle(fontSize: 11, color: Colors.white70)),
           Slider(
             value: _vortexStrength,
             min: 0,

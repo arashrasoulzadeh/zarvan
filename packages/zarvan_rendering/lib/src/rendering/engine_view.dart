@@ -3774,18 +3774,21 @@ class _EnginePainter extends CustomPainter {
       for (final i in zEntry.value) {
         final entity = particles.entityAt(i);
         final sprite = anySpriteParticles ? sprites.get(entity) : null;
+        final particle = particles.denseAt(i);
         if (dot == null ||
-            (sprite != null && atlasRegistry.has(sprite.atlasId))) {
+            (sprite != null && atlasRegistry.has(sprite.atlasId)) ||
+            (particle.trailEnabled &&
+                particle.trailPoints != null &&
+                particle.trailPoints!.length >= 2)) {
           individual.add(i);
           continue;
         }
 
-        final particle = particles.denseAt(i);
         final pos = positions.get(entity)!;
         final worldPos = _interpolated(entity, pos);
         final screenPos = camera.worldToScreen(worldPos.dx, worldPos.dy, size);
         final alpha = particle.alpha.clamp(0.0, 1.0);
-        final argb = particle.colorArgb;
+        final argb = particle.resolvedColorArgb;
         final radius = 4 * particle.scale * camera.zoom;
         if (!spriteOnScreen(
           screenPos,
@@ -3877,7 +3880,24 @@ class _EnginePainter extends CustomPainter {
         Paint()..color = Color.fromRGBO(255, 255, 255, alpha),
       );
     } else {
-      final base = Color(particle.colorArgb);
+      final base = Color(particle.resolvedColorArgb);
+      final trail = particle.trailPoints;
+      if (particle.trailEnabled && trail != null && trail.length >= 2) {
+        final len = trail.length;
+        final head = particle.trailWriteIndex;
+        final trailPaint = Paint()
+          ..strokeCap = StrokeCap.round
+          ..strokeWidth = (2.2 * particle.scale * camera.zoom).clamp(1.0, 6.0);
+        for (var t = 0; t < len - 1; t++) {
+          final i0 = len < particle.trailLength ? t : (head + t) % len;
+          final i1 = len < particle.trailLength ? t + 1 : (head + t + 1) % len;
+          final p0 = camera.worldToScreen(trail[i0].$1, trail[i0].$2, size);
+          final p1 = camera.worldToScreen(trail[i1].$1, trail[i1].$2, size);
+          final frac = (t + 1) / len;
+          trailPaint.color = base.withValues(alpha: alpha * base.a * frac * 0.65);
+          canvas.drawLine(p0, p1, trailPaint);
+        }
+      }
       canvas.drawCircle(
         screenPos,
         4 * particle.scale * camera.zoom,

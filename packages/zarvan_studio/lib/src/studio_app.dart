@@ -56,21 +56,7 @@ class _ZarvanStudioAppState extends State<ZarvanStudioApp> {
         valueListenable: StudioPreferences.themeMode,
         builder: (context, themeMode, _) => ZarvanDesktopApp(
           title: 'ZARVAN Studio',
-          theme: const ZarvanDesktopThemeData(
-            brightness: Brightness.dark,
-            palette: ZarvanDesktopPalette(
-              canvas: Color(0xff11131a),
-              panel: Color(0xff191c26),
-              elevated: Color(0xff222635),
-              border: Color(0xff303548),
-              accent: Color(0xff9d8cff),
-              accentHover: Color(0xffb2a6ff),
-              info: Color(0xff81f0c4),
-              success: Color(0xff81f0c4),
-              warning: Color(0xffffca7a),
-              danger: Color(0xffff7986),
-            ),
-          ),
+          theme: ZarvanDesktopThemeData.dark,
           lightTheme: ZarvanDesktopThemeData.light,
           themeMode: themeMode,
           home: Builder(

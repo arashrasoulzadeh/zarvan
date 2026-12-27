@@ -6,6 +6,9 @@ import 'package:zarvan_core/zarvan_core.dart';
 import 'package:zarvan_flutter/zarvan_flutter.dart';
 import 'package:zarvan_studio/src/plugins/studio_plugins.dart';
 import 'package:zarvan_studio/src/preview/preview_world.dart';
+import 'package:zarvan_studio/src/level/level_editor.dart';
+import 'package:zarvan_studio/src/level/level_saver.dart';
+import 'package:zarvan_studio/src/inspector/entity_inspector.dart' as studio_inspector;
 import 'package:flutter_test/flutter_test.dart';
 
 LevelDocument _fixture() => LevelDocument.fromJson(
@@ -14,6 +17,36 @@ LevelDocument _fixture() => LevelDocument.fromJson(
 );
 
 void main() {
+  test('level authoring round trip preserves tiles, entities and a trigger in preview', () {
+    final dir = Directory.systemTemp.createTempSync('studio_level_workflow');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final editor = LevelEditor(_fixture())..tool = EditorTool.paintTile;
+    editor.tap(const Offset(20, 20));
+    editor.tool = EditorTool.placeEntity;
+    for (var i = 0; i < 10; i++) {
+      editor.tap(Offset(40.0 + i * 40, 100));
+      editor.renameEntity(editor.selected!, 'object_$i');
+    }
+    editor.pendingComponent = 'triggerZone';
+    editor.tap(const Offset(500, 100));
+    editor.renameEntity(editor.selected!, 'checkpoint');
+    expect(studio_inspector.EntityInspector(editor).setField(
+      component: 'triggerZone', field: 'triggerId', value: 'checkpoint',
+    ), isNull);
+
+    final path = '${dir.path}/level.json';
+    LevelSaver.save(path, editor.document);
+    final restored = LevelDocument.fromJson(jsonDecode(File(path).readAsStringSync()));
+    expect(restored.toJson(), editor.document.toJson());
+    final preview = PreviewWorld.of(restored, width: 4000, height: 4000);
+    expect(preview.named.keys, containsAll([
+      'player', 'checkpoint', for (var i = 0; i < 10; i++) 'object_$i',
+    ]));
+    for (var i = 0; i < 10; i++) {
+      preview.step(1 / 60);
+    }
+  });
+
   group('PreviewWorld', () {
     test('loads the level into a live engine world with the named player', () {
       final preview = PreviewWorld.of(_fixture(), width: 4000, height: 4000);

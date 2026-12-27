@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- Add an inline Dart debugger with project-wide persistent breakpoints,
+  source navigation, stepping, variable inspection, launch and attach.
+
+- Stop Studio-owned command descendants when cancelling project creation,
+  terminal commands, package retrieval and project runs.
+
+- Refresh Studio with a graphite and violet desktop theme, bundled typography,
+  project cover cards, and a shared level workspace header with Preview and Run.
+
 - Skip sorting already ordered draw items and reuse sprite source radii for consecutive atlas regions. Add rendering benchmarks and regression tests.
 
 - Visit selected live IDs directly for sparse snapshots while preserving insertion order.

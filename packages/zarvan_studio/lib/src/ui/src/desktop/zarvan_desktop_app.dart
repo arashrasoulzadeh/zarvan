@@ -13,7 +13,7 @@ class ZarvanDesktopApp extends StatelessWidget {
     this.title = 'ZARVAN',
     this.theme = ZarvanDesktopThemeData.dark,
     this.lightTheme = ZarvanDesktopThemeData.light,
-    this.themeMode = ThemeMode.system,
+    this.themeMode = ThemeMode.dark,
   });
 
   /// The root page displayed by the app.

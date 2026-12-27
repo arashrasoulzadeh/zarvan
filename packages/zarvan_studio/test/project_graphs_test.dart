@@ -214,6 +214,12 @@ void main() {
         File('${root.path}/graphs/talk.json').writeAsStringSync(_graphJson());
         await open(tester);
 
+        await tester.tap(find.byKey(const Key('project-filter-menu')));
+
+        await tester.pump();
+
+        await tester.pump(const Duration(milliseconds: 350));
+
         await tester.tap(find.byKey(const Key('filter-graph')));
         await tester.pump();
         expect(find.byKey(const Key('file-graphs/talk.json')), findsOneWidget);
@@ -233,6 +239,12 @@ void main() {
       File('${root.path}/graphs/first.json').writeAsStringSync(_graphJson());
       File('${root.path}/graphs/second.json').writeAsStringSync(_graphJson());
       await open(tester);
+
+      await tester.tap(find.byKey(const Key('project-filter-menu')));
+
+      await tester.pump();
+
+      await tester.pump(const Duration(milliseconds: 350));
 
       await tester.tap(find.byKey(const Key('filter-graph')));
       await tester.pump();

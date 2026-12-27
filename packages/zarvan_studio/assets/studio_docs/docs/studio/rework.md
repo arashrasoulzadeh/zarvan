@@ -25,6 +25,24 @@ the design brief for the ordered Studio work in [TODO.md](https://github.com/ara
   editor view is useful for precise data editing, but differences from the
   engine preview need to be visible and explainable.
 
+## Graphite workspace
+
+Studio defaults to the dark graphite theme with violet selection and action
+colors. Inter is used for interface text and JetBrains Mono for code. The
+bundled fonts include their license notices. System and Light remain available
+in Appearance settings.
+
+Home presents recent projects as responsive cover cards. A project can provide
+a `.studio/preview.png` image. Missing or unreadable covers show the Studio
+placeholder. The card still opens the project and its remove action only
+removes the recent entry.
+
+The level workspace opens with Project Explorer visible. The document header
+keeps the breadcrumb, save state, Preview, and Run actions together. The
+Scene/Assets palette can be expanded from its narrow rail. Editing tools show
+labels on wide windows and retain tooltips and accessible names on compact
+windows. The inspector follows the selected entity.
+
 ## Target workspace
 
 ```text
@@ -50,8 +68,8 @@ four predictable regions:
    document breadcrumbs, dirty/saved state, and a small set of named primary
    actions. Preview and Run game have distinct labels and descriptions.
 2. **Project Explorer:** project files and levels stay reachable beside most
-   open documents. In the level editor, its Scene/Assets panel takes the left
-   side; the project file tree opens on demand from the level header. Files and
+   open documents. In the level editor, the project tree is visible by default and the
+   Scene/Assets panel can be expanded alongside the canvas. Files and
    package-owned tools have separate views, so package pages do not crowd the
    project file tree. Host packages can register their own project pages and
    provide the page UI their feature needs. Assets,

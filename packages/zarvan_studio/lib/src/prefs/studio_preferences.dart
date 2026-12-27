@@ -7,7 +7,7 @@ import 'package:material_ui/material_ui.dart';
 class StudioPreferences {
   StudioPreferences._();
 
-  static final themeMode = ValueNotifier(ThemeMode.system);
+  static final themeMode = ValueNotifier(ThemeMode.dark);
 
   static Map<String, dynamic> read(File file) {
     try {
@@ -26,7 +26,7 @@ class StudioPreferences {
     final name = read(file)['themeMode'];
     return ThemeMode.values.firstWhere(
       (mode) => mode.name == name,
-      orElse: () => ThemeMode.system,
+      orElse: () => ThemeMode.dark,
     );
   }
 

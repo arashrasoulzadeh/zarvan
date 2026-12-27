@@ -19,6 +19,32 @@ void main() {
   });
   tearDown(() => root.deleteSync(recursive: true));
 
+  testWidgets('debugger stays beside the editable source and closes inline', (tester) async {
+    tester.view.physicalSize = const Size(1400, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final path = '${root.path}/lib/main.dart';
+    File(path).writeAsStringSync('void main() {\n  print(42);\n}\n');
+    await tester.pumpWidget(
+      MaterialApp(
+        builder: studioUiTestBuilder,
+        home: CodeEditorScreen(
+          filePath: path, projectRoot: root.path, useLanguageServer: false,
+        ),
+      ),
+    );
+    await tester.tap(find.byKey(const Key('code-debug-open')));
+    await tester.pump();
+    expect(find.byKey(const Key('debug-panel')), findsOneWidget);
+    expect(find.byType(EditableText), findsWidgets);
+    await tester.tap(find.byKey(const Key('breakpoint-2')));
+    await tester.pump();
+    expect(File('${root.path}/.studio/breakpoints.json').existsSync(), isTrue);
+    await tester.tap(find.byTooltip('Close debugger and stop launched programs'));
+    await tester.pump();
+    expect(find.byKey(const Key('debug-panel')), findsNothing);
+  });
+
   test('JSON outline tracks nested and escaped keys in partial documents', () {
     const source = '{\n  "items": [{"na\\u006de": "a: b"}],\n  "unfinished"';
     final entries = jsonOutline(source);

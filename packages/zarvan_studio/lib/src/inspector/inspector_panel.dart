@@ -95,9 +95,8 @@ class _InspectorPanelState extends State<InspectorPanel> {
 
   void _set(String component, String field, Object? value) {
     if (widget.readOnly) return;
-    final error = EntityInspector(
-      widget.editor,
-    ).setField(component: component, field: field, value: value);
+    final error = EntityInspector(widget.editor)
+        .setField(component: component, field: field, value: value);
     setState(() {
       final key = '$component.$field';
       if (error == null) {
@@ -157,13 +156,34 @@ class _InspectorPanelState extends State<InspectorPanel> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    Row(
+                      children: [
+                        Icon(
+                          Icons.view_in_ar_outlined,
+                          color: Theme.of(context).colorScheme.primary,
+                          size: 23,
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            selected.name ??
+                                StudioStrings.t('inspector.unnamedEntity'),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.titleMedium
+                                ?.copyWith(fontWeight: FontWeight.w700),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
                     if (widget.editor.selectionCount > 1) ...[
                       Container(
                         padding: const EdgeInsets.all(10),
                         decoration: BoxDecoration(
-                          color: Theme.of(
-                            context,
-                          ).colorScheme.surfaceContainerLow,
+                          color: Theme.of(context)
+                              .colorScheme
+                              .surfaceContainerLow,
                           borderRadius: BorderRadius.circular(8),
                         ),
                         child: Row(
@@ -210,7 +230,7 @@ class _InspectorPanelState extends State<InspectorPanel> {
                         Expanded(
                           child: KeyedSubtree(
                             key: const Key('inspector-entity-visible'),
-                            child: context.zarvanUi.toggle(
+                            child: _inlineToggle(
                               label: StudioStrings.t('inspector.visible'),
                               value: widget.editor.isEntityVisible(selected),
                               onChanged: (value) {
@@ -223,7 +243,7 @@ class _InspectorPanelState extends State<InspectorPanel> {
                         Expanded(
                           child: KeyedSubtree(
                             key: const Key('inspector-entity-locked'),
-                            child: context.zarvanUi.toggle(
+                            child: _inlineToggle(
                               label: StudioStrings.t('inspector.locked'),
                               value: widget.editor.isEntityLocked(selected),
                               onChanged: (value) {
@@ -369,7 +389,8 @@ class _InspectorPanelState extends State<InspectorPanel> {
 
   Widget _componentSection(InspectedComponent component) {
     final schema = component.schema;
-    final sectionColor = Theme.of(context).colorScheme.surfaceContainerHigh;
+    final palette = ZarvanDesktopPalette.of(context);
+    final sectionColor = palette.elevated;
     final hasSpritePicker =
         component.name == 'sprite' &&
         widget.assets != null &&
@@ -378,17 +399,30 @@ class _InspectorPanelState extends State<InspectorPanel> {
       key: Key('component-${component.name}'),
       initiallyExpanded: true,
       tilePadding: const EdgeInsetsDirectional.symmetric(horizontal: 10),
+      leading: Icon(
+        switch (component.name) {
+          'position' || 'transform' => Icons.open_with,
+          'sprite' => Icons.image_outlined,
+          'collider' => Icons.check_box_outline_blank,
+          _ => Icons.layers_outlined,
+        },
+        color: palette.accent,
+        size: 19,
+      ),
       title: Text(
         _displayName(component.name),
-        style: Theme.of(
-          context,
-        ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+        style: Theme.of(context).textTheme.titleSmall
+            ?.copyWith(fontWeight: FontWeight.w700),
       ),
       backgroundColor: sectionColor,
       collapsedBackgroundColor: sectionColor,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(7)),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(7),
+        side: BorderSide(color: palette.border),
+      ),
       collapsedShape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(7),
+        side: BorderSide(color: palette.border),
       ),
       childrenPadding: const EdgeInsetsDirectional.fromSTEB(12, 0, 12, 8),
       children: schema == null
@@ -410,6 +444,27 @@ class _InspectorPanelState extends State<InspectorPanel> {
             ],
     );
   }
+
+  Widget _inlineToggle({
+    required String label,
+    required bool value,
+    required ValueChanged<bool> onChanged,
+  }) => Semantics(
+    label: label,
+    checked: value,
+    child: Row(
+      children: [
+        Checkbox(
+          value: value,
+          onChanged: (next) => onChanged(next ?? false),
+          visualDensity: VisualDensity.compact,
+        ),
+        Flexible(
+          child: InkWell(onTap: () => onChanged(!value), child: Text(label)),
+        ),
+      ],
+    ),
+  );
 
   Widget _spriteSelectionRow(InspectedComponent component) {
     final atlasId = component.json['atlasId'] as String?;

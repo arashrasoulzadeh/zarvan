@@ -6,6 +6,7 @@ import 'package:path/path.dart' as p;
 
 import '../prefs/strings.dart';
 import 'studio_tool_paths.dart';
+import 'process_tree.dart';
 
 /// Command users can run to make the generator available to Studio.
 const zarvanCliInstallCommand =
@@ -174,6 +175,19 @@ Future<CreateProjectResult> runCreateProject({
           .transform(const Utf8Decoder(allowMalformed: true))
           .listen(appendOutput),
     ];
+    Future<void> drainStreams() async {
+      try {
+        await Future.wait([
+          for (final stream in streams)
+            stream.asFuture<void>().catchError((_) {}),
+        ]).timeout(const Duration(seconds: 2));
+      } on TimeoutException {
+        for (final stream in streams) {
+          await stream.cancel();
+        }
+      }
+    }
+
     try {
       final exitCode = process.exitCode;
       final code = cancellation == null
@@ -183,13 +197,10 @@ Future<CreateProjectResult> runCreateProject({
               cancellation.whenCancelled.then<int?>((_) => null),
             ]);
       if (code == null) {
-        process.kill();
+        await terminateStudioProcess(process);
         try {
           await exitCode.timeout(const Duration(seconds: 5));
-          await Future.wait([
-            for (final stream in streams)
-              stream.asFuture<void>().catchError((_) {}),
-          ]);
+          await drainStreams();
         } on TimeoutException {
           for (final stream in streams) {
             await stream.cancel();
@@ -197,10 +208,7 @@ Future<CreateProjectResult> runCreateProject({
         }
         return CreateProjectResult(-1, output.toString(), cancelled: true);
       }
-      await Future.wait([
-        for (final stream in streams)
-          stream.asFuture<void>().catchError((_) {}),
-      ]);
+      await drainStreams();
       final text = output.toString();
       final missingFlutter =
           code != 0 &&
@@ -210,13 +218,10 @@ Future<CreateProjectResult> runCreateProject({
           ).hasMatch(text);
       return CreateProjectResult(code, text, flutterNotFound: missingFlutter);
     } on TimeoutException {
-      process.kill();
+      await terminateStudioProcess(process);
       try {
         await process.exitCode.timeout(const Duration(seconds: 2));
-        await Future.wait([
-          for (final stream in streams)
-            stream.asFuture<void>().catchError((_) {}),
-        ]);
+        await drainStreams();
       } on TimeoutException {
         for (final stream in streams) {
           await stream.cancel();

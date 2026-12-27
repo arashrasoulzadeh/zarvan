@@ -6,6 +6,7 @@ import 'package:zarvan_core/zarvan_core.dart';
 import 'package:path/path.dart' as p;
 
 import '../project/atomic_file.dart';
+import '../project/process_tree.dart';
 import '../project/studio_project.dart';
 
 /// The snapshot file play-test writes into a project's levels folder. The game
@@ -30,12 +31,11 @@ List<String> playTestArguments({required String device, String? assetDir}) => [
 ];
 
 /// Starts a process. Injected so tests can record the command instead of running it.
-typedef ProcessStarter =
-    Future<Process> Function(
-      String executable,
-      List<String> arguments, {
-      required String workingDirectory,
-    });
+typedef ProcessStarter = Future<Process> Function(
+  String executable,
+  List<String> arguments, {
+  required String workingDirectory,
+});
 
 /// A device `flutter run` can target.
 class PlayTestDevice {
@@ -71,8 +71,10 @@ List<PlayTestDevice> parseFlutterDevices(String machineOutput) {
 }
 
 /// Runs a command to completion and returns its standard output. Injected so tests need no Flutter SDK.
-typedef ProcessRunner =
-    Future<String> Function(String executable, List<String> arguments);
+typedef ProcessRunner = Future<String> Function(
+  String executable,
+  List<String> arguments,
+);
 
 /// One output update from a particular play-test run.
 class PlayTestOutput {
@@ -331,11 +333,13 @@ class PlayTest {
       process.stdin.writeln('q');
     } on Object {
       // Without stdin there is no graceful shutdown path, so terminate now.
-      process.kill();
+      unawaited(terminateStudioProcess(process));
       return;
     }
     late final Timer timeout;
-    timeout = Timer(const Duration(seconds: 3), process.kill);
+    timeout = Timer(const Duration(seconds: 3), () {
+      unawaited(terminateStudioProcess(process));
+    });
     process.exitCode.then((_) => timeout.cancel()).catchError((Object _) {});
   }
 

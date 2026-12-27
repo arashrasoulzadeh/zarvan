@@ -10,6 +10,7 @@ import 'package:path/path.dart' as p;
 import 'package:zarvan_studio/studio_ui.dart';
 
 import '../lsp/dart_session.dart';
+import '../lsp/sdk_locator.dart';
 import '../debug/debug_panel.dart';
 import '../debug/breakpoints.dart';
 import '../lsp/edits.dart' show RenamePlan, TextEdit, applyEdits, planRename;
@@ -82,6 +83,12 @@ class CodeEditorScreen extends StatefulWidget {
   /// project-specific completions.
   final String? projectRoot;
 
+  /// Shared by editors belonging to the same project.
+  final BreakpointStore? breakpoints;
+
+  /// Lets the project keep the debugger open across document switches.
+  final VoidCallback? onToggleDebugger;
+
   /// Flutter SDK selected in Studio tool settings.
   final String? flutterSdk;
 
@@ -133,6 +140,8 @@ class CodeEditorScreen extends StatefulWidget {
     super.key,
     required this.filePath,
     this.projectRoot,
+    this.breakpoints,
+    this.onToggleDebugger,
     this.flutterSdk,
     this.analyzer,
     this.useLanguageServer = true,
@@ -161,7 +170,36 @@ class CodeEditorScreen extends StatefulWidget {
 const _editorLineHeightMultiplier = 1.4;
 
 class _CodeEditorScreenState extends State<CodeEditorScreen> {
-  final _breakpoints = BreakpointStore();
+  late final _breakpoints = widget.breakpoints ?? BreakpointStore(projectRoot: widget.projectRoot);
+  bool _debugVisible = false;
+  late final _dartExecutable = findDartBinary(
+    projectRoot: widget.projectRoot,
+    flutterSdk: widget.flutterSdk,
+  );
+
+  SourceBreakpoint? _breakpointAt(int line) {
+    for (final point in _breakpoints.forSource(widget.filePath)) {
+      if (point.line == line) return point;
+    }
+    return null;
+  }
+
+  Widget _breakpointMarker(int line, ThemeData theme) {
+    final point = _breakpointAt(line);
+    if (point == null) return const SizedBox.shrink();
+    return Tooltip(
+      message: point.message ?? (point.verified ? 'Verified breakpoint' : 'Breakpoint'),
+      child: Icon(
+        point.verified ? Icons.circle : Icons.circle_outlined,
+        size: 10,
+        color: theme.colorScheme.error,
+      ),
+    );
+  }
+
+  void _breakpointsChanged() {
+    if (mounted) setState(() {});
+  }
   late final TextEditingController _text;
   // Two separate controllers, not one shared: a ScrollController can only ever
   // attach to a single scroll view, so the text field's own scrolling is
@@ -263,6 +301,7 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
   @override
   void initState() {
     super.initState();
+    _breakpoints.addListener(_breakpointsChanged);
     _lastNavigationRequest = widget.navigationRequests?.value?.id ?? 0;
     widget.navigationRequests?.addListener(_onNavigationRequested);
     widget.workspaceTextWriter?.value = _acceptWorkspaceText;
@@ -953,6 +992,8 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
 
   @override
   void dispose() {
+    _breakpoints.removeListener(_breakpointsChanged);
+    if (widget.breakpoints == null) _breakpoints.dispose();
     _symbolScanRequest++;
     _recoveryTimer?.cancel();
     _jsonOutlineTimer?.cancel();
@@ -2097,7 +2138,7 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
                 leading: Icon(iconForCompletionKind(items[i].kind), size: 16),
                 title: Text(
                   items[i].label,
-                  style: const TextStyle(fontFamily: 'Menlo'),
+                  style: const TextStyle(fontFamily: 'JetBrains Mono'),
                   overflow: TextOverflow.ellipsis,
                 ),
                 trailing: ConstrainedBox(
@@ -2498,10 +2539,7 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
                             onTap: () => setState(() {
                               _breakpoints.toggle(widget.filePath, line + 1);
                             }),
-                            child: _breakpoints.forSource(widget.filePath)
-                                    .any((point) => point.line == line + 1)
-                                ? Icon(Icons.circle, size: 10, color: theme.colorScheme.error)
-                                : const SizedBox.shrink(),
+                            child: _breakpointMarker(line + 1, theme),
                           ),
                         ),
                       if (hasFolds)
@@ -2549,7 +2587,7 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
                       Text(
                         '${line + 1}',
                         style: TextStyle(
-                          fontFamily: 'Menlo',
+                          fontFamily: 'JetBrains Mono',
                           fontSize: _fontSize,
                           height: _editorLineHeightMultiplier,
                           color: line == currentLine
@@ -2685,7 +2723,7 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
             child: SingleChildScrollView(
               child: SelectableText(
                 _hover!,
-                style: const TextStyle(fontFamily: 'Menlo', fontSize: 12),
+                style: const TextStyle(fontFamily: 'JetBrains Mono', fontSize: 12),
               ),
             ),
           ),
@@ -2815,311 +2853,316 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
               ),
             ),
           ),
-          const SizedBox(width: 12),
-          if (_isDart)
-            PopupMenuButton<_CodeViewMode>(
-              key: const Key('code-view-mode'),
-              tooltip: 'Editor view',
-              initialValue: _viewMode,
-              onSelected: (mode) => setState(() => _viewMode = mode),
-              itemBuilder: (context) => [
-                for (final mode in _CodeViewMode.values)
-                  PopupMenuItem(value: mode, child: Text(mode.label())),
-              ],
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(Icons.view_quilt_outlined, size: 16),
-                    const SizedBox(width: 5),
-                    if (!compact) Text(_viewMode.label(), style: theme.textTheme.labelSmall),
-                    const Icon(Icons.arrow_drop_down, size: 16),
-                  ],
-                ),
-              ),
-            ),
-          if (_isDart) const SizedBox(width: 6),
-          if (compact)
-            Tooltip(
-              message: stateText,
-              child: Icon(
-                widget.externalConflict
-                    ? Icons.sync_problem_outlined
-                    : _dirty
-                    ? Icons.circle
-                    : Icons.check_circle_outline,
-                key: const Key('code-document-state'),
-                size: 17,
-                color: stateColor,
-              ),
-            )
-          else
-            _codeStateBadge(
-              context,
-              icon: widget.externalConflict
-                  ? Icons.sync_problem_outlined
-                  : _dirty
-                  ? Icons.circle
-                  : Icons.check_circle_outline,
-              label: stateText,
-              color: stateColor,
-              key: const Key('code-document-state'),
-            ),
-          const SizedBox(width: 10),
-          if (_isDart && widget.projectRoot != null)
-            _ideToolButton(
-              context,
-              key: const Key('code-debug-open'),
-              tooltip: 'Dart debugger',
-              icon: Icons.bug_report_outlined,
-              onPressed: () => showDialog<void>(
-                context: context,
-                builder: (_) => DebugPanel(
-                  projectRoot: widget.projectRoot!,
-                  program: widget.filePath,
-                  breakpoints: _breakpoints,
-                ),
-              ),
-            ),
-          if (_isDart && widget.projectRoot != null)
-            Tooltip(
-              message: StudioStrings.t(
-                _readySession == null
-                    ? _connectingServer
-                          ? 'code.analyzerConnecting'
-                          : 'code.analyzerOffline'
-                    : 'code.analyzerReady',
-              ),
-              child: Icon(Icons.circle, size: 8, color: analyzerColor),
-            ),
-          if (_findOpen) ...[
-            const SizedBox(width: 4),
-            _ideToolButton(
-              context,
-              key: const Key('code-find-toggle'),
-              tooltip: StudioStrings.t('code.closeFind'),
-              icon: Icons.search_off,
-              onPressed: _closeFind,
-            ),
-          ] else
-            _ideToolButton(
-              context,
-              key: const Key('code-find-toggle'),
-              tooltip: StudioStrings.t('code.find'),
-              icon: Icons.search,
-              onPressed: _openFind,
-            ),
-          if (!compact && widget.projectRoot != null)
-            _ideToolButton(
-              context,
-              key: const Key('code-quick-open'),
-              tooltip: StudioStrings.t('code.quickOpenHint'),
-              icon: Icons.folder_open_outlined,
-              onPressed: _quickOpen,
-            ),
-          if (!compact && _isDart)
-            _ideToolButton(
-              context,
-              key: const Key('code-toggle-comment'),
-              tooltip: StudioStrings.t('code.toggleComment'),
-              icon: Icons.comment_outlined,
-              onPressed: _toggleLineComment,
-            ),
-          if (!compact && widget.projectRoot != null)
-            _ideToolButton(
-              context,
-              key: const Key('code-analyze'),
-              tooltip: StudioStrings.t('code.analyze'),
-              icon: _analyzing
-                  ? Icons.hourglass_top
-                  : Icons.fact_check_outlined,
-              onPressed: _analyzing ? null : _analyze,
-            ),
-          if (!compact && (_readySession != null || _isJson))
-            _ideToolButton(
-              context,
-              key: const Key('code-outline'),
-              tooltip: StudioStrings.t('code.outline'),
-              icon: Icons.account_tree_outlined,
-              selected: _outlineSidebarVisible,
-              onPressed: _toggleOutline,
-            ),
-          if (!compact && widget.projectRoot != null)
-            _ideToolButton(
-              context,
-              key: const Key('code-settings'),
-              tooltip: StudioStrings.t('code.settings'),
-              icon: Icons.tune,
-              onPressed: _showSettings,
-            ),
-          ValueListenableBuilder<UndoHistoryValue>(
-            valueListenable: _undoHistory,
-            builder: (context, history, _) => Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                _ideToolButton(
-                  context,
-                  key: const Key('code-undo'),
-                  tooltip: StudioStrings.t('code.undo'),
-                  icon: Icons.undo,
-                  onPressed: history.canUndo ? _undoHistory.undo : null,
-                ),
-                _ideToolButton(
-                  context,
-                  key: const Key('code-redo'),
-                  tooltip: StudioStrings.t('code.redo'),
-                  icon: Icons.redo,
-                  onPressed: history.canRedo ? _undoHistory.redo : null,
-                ),
-              ],
-            ),
-          ),
-          if (widget.projectRoot != null || _isDart || _isJson)
-            PopupMenuButton<_CodeHeaderAction>(
-              key: const Key('code-more-actions'),
-              tooltip: StudioStrings.t('code.moreActions'),
-              icon: const Icon(Icons.more_horiz),
-              onSelected: (action) {
-                switch (action) {
-                  case _CodeHeaderAction.analyze:
-                    _analyze();
-                    break;
-                  case _CodeHeaderAction.outline:
-                    _toggleOutline();
-                    break;
-                  case _CodeHeaderAction.settings:
-                    _showSettings();
-                    break;
-                  case _CodeHeaderAction.quickOpen:
-                    _quickOpen();
-                    break;
-                  case _CodeHeaderAction.goToLine:
-                    _goToLine();
-                    break;
-                  case _CodeHeaderAction.toggleComment:
-                    _toggleLineComment();
-                    break;
-                  case _CodeHeaderAction.format:
-                    _format();
-                    break;
-                  case _CodeHeaderAction.copyJsonPointer:
-                    _copyJsonPointer();
-                    break;
-                  case _CodeHeaderAction.goToJsonPointer:
-                    _goToJsonPointer();
-                    break;
-                }
-              },
-              itemBuilder: (context) => [
-                if (widget.projectRoot != null)
-                  PopupMenuItem(
-                    value: _CodeHeaderAction.quickOpen,
-                    child: _codeActionMenuItem(
-                      Icons.folder_open_outlined,
-                      StudioStrings.t('code.quickOpen'),
-                    ),
-                  ),
-                PopupMenuItem(
-                  value: _CodeHeaderAction.goToLine,
-                  child: _codeActionMenuItem(
-                    Icons.format_list_numbered,
-                    StudioStrings.t('code.goToLineShortcut'),
-                  ),
-                ),
+          ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: constraints.maxWidth * .75),
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                const SizedBox(width: 12),
                 if (_isDart)
-                  PopupMenuItem(
-                    value: _CodeHeaderAction.toggleComment,
-                    child: _codeActionMenuItem(
-                      Icons.comment_outlined,
-                      StudioStrings.t('code.toggleComment'),
+                  PopupMenuButton<_CodeViewMode>(
+                    key: const Key('code-view-mode'),
+                    tooltip: 'Editor view',
+                    initialValue: _viewMode,
+                    onSelected: (mode) => setState(() => _viewMode = mode),
+                    itemBuilder: (context) => [
+                      for (final mode in _CodeViewMode.values)
+                        PopupMenuItem(value: mode, child: Text(mode.label())),
+                    ],
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.view_quilt_outlined, size: 16),
+                          const SizedBox(width: 5),
+                          if (!compact) Text(_viewMode.label(), style: theme.textTheme.labelSmall),
+                          const Icon(Icons.arrow_drop_down, size: 16),
+                        ],
+                      ),
                     ),
                   ),
-                if (_isJson)
-                  PopupMenuItem(
-                    value: _CodeHeaderAction.goToJsonPointer,
-                    child: _codeActionMenuItem(
-                      Icons.directions_outlined,
-                      StudioStrings.isRtl
-                          ? 'رفتن به مسیر JSON'
-                          : 'Go to JSON Pointer',
+                if (_isDart) const SizedBox(width: 6),
+                if (compact)
+                  Tooltip(
+                    message: stateText,
+                    child: Icon(
+                      widget.externalConflict
+                          ? Icons.sync_problem_outlined
+                          : _dirty
+                          ? Icons.circle
+                          : Icons.check_circle_outline,
+                      key: const Key('code-document-state'),
+                      size: 17,
+                      color: stateColor,
                     ),
-                  ),
-                if (_isJson)
-                  PopupMenuItem(
-                    value: _CodeHeaderAction.copyJsonPointer,
-                    child: _codeActionMenuItem(
-                      Icons.link,
-                      StudioStrings.isRtl
-                          ? 'کپی مسیر JSON'
-                          : 'Copy JSON Pointer',
-                    ),
-                  ),
-                if (_isJson || (_isDart && _readySession != null))
-                  PopupMenuItem(
-                    value: _CodeHeaderAction.format,
-                    child: _codeActionMenuItem(
-                      Icons.auto_fix_high_outlined,
-                      StudioStrings.t('code.format'),
-                    ),
-                  ),
-                if (widget.projectRoot != null)
-                  PopupMenuItem(
-                    key: const Key('code-menu-analyze'),
-                    value: _CodeHeaderAction.analyze,
-                    enabled: !_analyzing,
-                    child: _codeActionMenuItem(
-                      Icons.fact_check_outlined,
-                      StudioStrings.t('code.analyze'),
-                    ),
-                  ),
-                if (_readySession != null || _isJson)
-                  PopupMenuItem(
-                    value: _CodeHeaderAction.outline,
-                    child: _codeActionMenuItem(
-                      Icons.account_tree_outlined,
-                      StudioStrings.t('code.outline'),
-                    ),
-                  ),
-                if (widget.projectRoot != null)
-                  PopupMenuItem(
-                    key: const Key('code-menu-settings'),
-                    value: _CodeHeaderAction.settings,
-                    child: _codeActionMenuItem(
-                      Icons.tune,
-                      StudioStrings.t('code.settings'),
-                    ),
-                  ),
-              ],
-            ),
-          const SizedBox(width: 6),
-          KeyedSubtree(
-            key: const Key('code-save'),
-            child: compact
-                ? context.zarvanUi.iconButton(
-                    icon: Icons.save_outlined,
-                    tooltip: StudioStrings.t('level.save'),
-                    onPressed: _dirty && !widget.externalConflict
-                        ? _save
-                        : null,
-                    variant: ZarvanActionVariant.primary,
                   )
-                : context.zarvanUi.button(
-                    variant: ZarvanActionVariant.primary,
-                    onPressed: _dirty && !widget.externalConflict
-                        ? _save
-                        : null,
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(Icons.save_outlined, size: 16),
-                        const SizedBox(width: 7),
-                        Text(StudioStrings.t('level.save')),
-                      ],
-                    ),
+                else
+                  _codeStateBadge(
+                    context,
+                    icon: widget.externalConflict
+                        ? Icons.sync_problem_outlined
+                        : _dirty
+                        ? Icons.circle
+                        : Icons.check_circle_outline,
+                    label: stateText,
+                    color: stateColor,
+                    key: const Key('code-document-state'),
                   ),
+                const SizedBox(width: 10),
+                if (_isDart && widget.projectRoot != null)
+                  _ideToolButton(
+                    context,
+                    key: const Key('code-debug-open'),
+                    tooltip: 'Dart debugger',
+                    icon: Icons.bug_report_outlined,
+                    onPressed: widget.onToggleDebugger ??
+                        () => setState(() => _debugVisible = !_debugVisible),
+                  ),
+                if (_isDart && widget.projectRoot != null)
+                  Tooltip(
+                    message: StudioStrings.t(
+                      _readySession == null
+                          ? _connectingServer
+                                ? 'code.analyzerConnecting'
+                                : 'code.analyzerOffline'
+                          : 'code.analyzerReady',
+                    ),
+                    child: Icon(Icons.circle, size: 8, color: analyzerColor),
+                  ),
+                if (_findOpen) ...[
+                  const SizedBox(width: 4),
+                  _ideToolButton(
+                    context,
+                    key: const Key('code-find-toggle'),
+                    tooltip: StudioStrings.t('code.closeFind'),
+                    icon: Icons.search_off,
+                    onPressed: _closeFind,
+                  ),
+                ] else
+                  _ideToolButton(
+                    context,
+                    key: const Key('code-find-toggle'),
+                    tooltip: StudioStrings.t('code.find'),
+                    icon: Icons.search,
+                    onPressed: _openFind,
+                  ),
+                if (!compact && widget.projectRoot != null)
+                  _ideToolButton(
+                    context,
+                    key: const Key('code-quick-open'),
+                    tooltip: StudioStrings.t('code.quickOpenHint'),
+                    icon: Icons.folder_open_outlined,
+                    onPressed: _quickOpen,
+                  ),
+                if (!compact && _isDart)
+                  _ideToolButton(
+                    context,
+                    key: const Key('code-toggle-comment'),
+                    tooltip: StudioStrings.t('code.toggleComment'),
+                    icon: Icons.comment_outlined,
+                    onPressed: _toggleLineComment,
+                  ),
+                if (!compact && widget.projectRoot != null)
+                  _ideToolButton(
+                    context,
+                    key: const Key('code-analyze'),
+                    tooltip: StudioStrings.t('code.analyze'),
+                    icon: _analyzing
+                        ? Icons.hourglass_top
+                        : Icons.fact_check_outlined,
+                    onPressed: _analyzing ? null : _analyze,
+                  ),
+                if (!compact && (_readySession != null || _isJson))
+                  _ideToolButton(
+                    context,
+                    key: const Key('code-outline'),
+                    tooltip: StudioStrings.t('code.outline'),
+                    icon: Icons.account_tree_outlined,
+                    selected: _outlineSidebarVisible,
+                    onPressed: _toggleOutline,
+                  ),
+                if (!compact && widget.projectRoot != null)
+                  _ideToolButton(
+                    context,
+                    key: const Key('code-settings'),
+                    tooltip: StudioStrings.t('code.settings'),
+                    icon: Icons.tune,
+                    onPressed: _showSettings,
+                  ),
+                ValueListenableBuilder<UndoHistoryValue>(
+                  valueListenable: _undoHistory,
+                  builder: (context, history, _) => Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      _ideToolButton(
+                        context,
+                        key: const Key('code-undo'),
+                        tooltip: StudioStrings.t('code.undo'),
+                        icon: Icons.undo,
+                        onPressed: history.canUndo ? _undoHistory.undo : null,
+                      ),
+                      _ideToolButton(
+                        context,
+                        key: const Key('code-redo'),
+                        tooltip: StudioStrings.t('code.redo'),
+                        icon: Icons.redo,
+                        onPressed: history.canRedo ? _undoHistory.redo : null,
+                      ),
+                    ],
+                  ),
+                ),
+                if (widget.projectRoot != null || _isDart || _isJson)
+                  PopupMenuButton<_CodeHeaderAction>(
+                    key: const Key('code-more-actions'),
+                    tooltip: StudioStrings.t('code.moreActions'),
+                    icon: const Icon(Icons.more_horiz),
+                    onSelected: (action) {
+                      switch (action) {
+                        case _CodeHeaderAction.analyze:
+                          _analyze();
+                          break;
+                        case _CodeHeaderAction.outline:
+                          _toggleOutline();
+                          break;
+                        case _CodeHeaderAction.settings:
+                          _showSettings();
+                          break;
+                        case _CodeHeaderAction.quickOpen:
+                          _quickOpen();
+                          break;
+                        case _CodeHeaderAction.goToLine:
+                          _goToLine();
+                          break;
+                        case _CodeHeaderAction.toggleComment:
+                          _toggleLineComment();
+                          break;
+                        case _CodeHeaderAction.format:
+                          _format();
+                          break;
+                        case _CodeHeaderAction.copyJsonPointer:
+                          _copyJsonPointer();
+                          break;
+                        case _CodeHeaderAction.goToJsonPointer:
+                          _goToJsonPointer();
+                          break;
+                      }
+                    },
+                    itemBuilder: (context) => [
+                      if (widget.projectRoot != null)
+                        PopupMenuItem(
+                          value: _CodeHeaderAction.quickOpen,
+                          child: _codeActionMenuItem(
+                            Icons.folder_open_outlined,
+                            StudioStrings.t('code.quickOpen'),
+                          ),
+                        ),
+                      PopupMenuItem(
+                        value: _CodeHeaderAction.goToLine,
+                        child: _codeActionMenuItem(
+                          Icons.format_list_numbered,
+                          StudioStrings.t('code.goToLineShortcut'),
+                        ),
+                      ),
+                      if (_isDart)
+                        PopupMenuItem(
+                          value: _CodeHeaderAction.toggleComment,
+                          child: _codeActionMenuItem(
+                            Icons.comment_outlined,
+                            StudioStrings.t('code.toggleComment'),
+                          ),
+                        ),
+                      if (_isJson)
+                        PopupMenuItem(
+                          value: _CodeHeaderAction.goToJsonPointer,
+                          child: _codeActionMenuItem(
+                            Icons.directions_outlined,
+                            StudioStrings.isRtl
+                                ? 'رفتن به مسیر JSON'
+                                : 'Go to JSON Pointer',
+                          ),
+                        ),
+                      if (_isJson)
+                        PopupMenuItem(
+                          value: _CodeHeaderAction.copyJsonPointer,
+                          child: _codeActionMenuItem(
+                            Icons.link,
+                            StudioStrings.isRtl
+                                ? 'کپی مسیر JSON'
+                                : 'Copy JSON Pointer',
+                          ),
+                        ),
+                      if (_isJson || (_isDart && _readySession != null))
+                        PopupMenuItem(
+                          value: _CodeHeaderAction.format,
+                          child: _codeActionMenuItem(
+                            Icons.auto_fix_high_outlined,
+                            StudioStrings.t('code.format'),
+                          ),
+                        ),
+                      if (widget.projectRoot != null)
+                        PopupMenuItem(
+                          key: const Key('code-menu-analyze'),
+                          value: _CodeHeaderAction.analyze,
+                          enabled: !_analyzing,
+                          child: _codeActionMenuItem(
+                            Icons.fact_check_outlined,
+                            StudioStrings.t('code.analyze'),
+                          ),
+                        ),
+                      if (_readySession != null || _isJson)
+                        PopupMenuItem(
+                          value: _CodeHeaderAction.outline,
+                          child: _codeActionMenuItem(
+                            Icons.account_tree_outlined,
+                            StudioStrings.t('code.outline'),
+                          ),
+                        ),
+                      if (widget.projectRoot != null)
+                        PopupMenuItem(
+                          key: const Key('code-menu-settings'),
+                          value: _CodeHeaderAction.settings,
+                          child: _codeActionMenuItem(
+                            Icons.tune,
+                            StudioStrings.t('code.settings'),
+                          ),
+                        ),
+                    ],
+                  ),
+                const SizedBox(width: 6),
+                KeyedSubtree(
+                  key: const Key('code-save'),
+                  child: compact
+                      ? context.zarvanUi.iconButton(
+                          icon: Icons.save_outlined,
+                          tooltip: StudioStrings.t('level.save'),
+                          onPressed: _dirty && !widget.externalConflict
+                              ? _save
+                              : null,
+                          variant: ZarvanActionVariant.primary,
+                        )
+                      : context.zarvanUi.button(
+                          variant: ZarvanActionVariant.primary,
+                          onPressed: _dirty && !widget.externalConflict
+                              ? _save
+                              : null,
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(Icons.save_outlined, size: 16),
+                              const SizedBox(width: 7),
+                              Text(StudioStrings.t('level.save')),
+                            ],
+                          ),
+                        ),
+                ),
+                const SizedBox(width: 4),
+                ],
+              ),
+            ),
           ),
-          const SizedBox(width: 4),
         ],
       ),
       );
@@ -3156,7 +3199,7 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
                   cursorColor: Theme.of(context).colorScheme.primary,
                   strutStyle: const StrutStyle(fontSize: 0.01, height: 0.01),
                   style: TextStyle(
-                    fontFamily: 'Menlo',
+                    fontFamily: 'JetBrains Mono',
                     fontSize: _fontSize,
                     height: _editorLineHeightMultiplier,
                   ),
@@ -3398,7 +3441,7 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: theme.textTheme.labelMedium
-                                        ?.copyWith(fontFamily: 'Menlo'),
+                                        ?.copyWith(fontFamily: 'JetBrains Mono'),
                                   ),
                                 ),
                                 Text(
@@ -3674,13 +3717,32 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
             Expanded(
               child: LayoutBuilder(
                 builder: (context, constraints) {
-                  final showOutline =
-                      _outlineSidebarVisible && constraints.maxWidth >= 760;
-                  return Row(
+                  final debug = _debugVisible && widget.projectRoot != null
+                      ? DebugPanel(
+                          projectRoot: widget.projectRoot!,
+                          program: widget.filePath,
+                          dartExecutable: _dartExecutable,
+                          breakpoints: _breakpoints,
+                          onClose: () => setState(() => _debugVisible = false),
+                          onOpenLocation: widget.onOpenLocation,
+                        )
+                      : null;
+                  final compact = constraints.maxWidth < 1000;
+                  final showOutline = _outlineSidebarVisible &&
+                      constraints.maxWidth >= (debug == null ? 760 : 1300);
+                  return Flex(
+                    direction: compact && debug != null
+                        ? Axis.vertical
+                        : Axis.horizontal,
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       Expanded(child: _editorAndFlow(context, suggestions)),
                       if (showOutline) _outlineSidebar(context),
+                      if (debug != null)
+                        if (compact)
+                          SizedBox(height: 220, child: debug)
+                        else
+                          SizedBox(width: 320, child: debug),
                     ],
                   );
                 },

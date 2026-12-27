@@ -91,6 +91,33 @@ void main() {
     expect(opened?.root, p.normalize(p.absolute(game.path)));
   });
 
+  testWidgets('recent cards use a project cover when supplied', (tester) async {
+    final dir = Directory.systemTemp.createTempSync('recent_cover');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final game = Directory('${dir.path}/game')..createSync();
+    final studio = Directory('${game.path}/.studio')..createSync();
+    final cover = File('${studio.path}/preview.png')..writeAsBytesSync(
+      base64Decode(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aXioAAAAASUVORK5CYII=',
+      ),
+    );
+    final prefs = File('${dir.path}/prefs.json');
+    rememberRecentProject(game.path, prefs);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        builder: studioUiTestBuilder,
+        home: ProjectOpenScreen(prefsFile: prefs, onOpened: (_, _) {}),
+      ),
+    );
+
+    final image = tester.widget<Image>(
+      find.descendant(of: find.byKey(const Key('recent-0')), matching: find.byType(Image)),
+    );
+    expect(image.image, isA<FileImage>());
+    expect((image.image as FileImage).file.path, cover.path);
+  });
+
   testWidgets('recent project can be removed from the list', (tester) async {
     final dir = Directory.systemTemp.createTempSync('recent_remove_ui');
     addTearDown(() => dir.deleteSync(recursive: true));

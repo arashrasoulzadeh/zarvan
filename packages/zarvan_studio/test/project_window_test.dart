@@ -49,6 +49,41 @@ void main() {
     },
   );
 
+  testWidgets('absolute debugger source locations reuse project tabs', (tester) async {
+    tester.view.physicalSize = const Size(1400, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final other = File('${root.path}/lib/other.dart')..writeAsStringSync('void other() {}');
+    await tester.pumpWidget(MaterialApp(
+      builder: studioUiTestBuilder,
+      home: ProjectScreen(project: StudioProject.open(root.path), useLanguageServer: false),
+    ));
+    await tester.tap(find.byKey(const Key('file-lib')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('file-lib/main.dart')));
+    await tester.pump();
+    await tester.enterText(find.byType(EditableText), 'void main() { print(1); }');
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('code-debug-open')));
+    await tester.pump();
+    expect(find.byKey(const Key('debug-panel')), findsOneWidget);
+    final code = find.descendant(
+      of: find.byKey(const Key('code-text')),
+      matching: find.byType(EditableText),
+    );
+    expect(tester.widget<EditableText>(code).controller.text,
+        'void main() { print(1); }');
+    tester.widget<CodeEditorScreen>(find.byType(CodeEditorScreen)).onOpenLocation!(other.path, 0, 0);
+    await tester.pump();
+    await tester.pump();
+    expect(find.byKey(const Key('project-tab-lib/other.dart')), findsOneWidget);
+    expect(find.byKey(const Key('debug-panel')), findsOneWidget);
+    tester.widget<CodeEditorScreen>(find.byType(CodeEditorScreen)).onOpenLocation!(other.path, 0, 0);
+    await tester.pump();
+    await tester.pump();
+    expect(find.byKey(const Key('project-tab-lib/other.dart')), findsOneWidget);
+  });
+
   testWidgets('only the selected document has enabled tickers', (
     tester,
   ) async {
@@ -235,6 +270,12 @@ void main() {
           ),
         ),
       );
+
+      await tester.tap(find.byKey(const Key('project-filter-menu')));
+
+      await tester.pump();
+
+      await tester.pump(const Duration(milliseconds: 350));
 
       await tester.tap(find.byKey(const Key('filter-image')));
       await tester.pump();

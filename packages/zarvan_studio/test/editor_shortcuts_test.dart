@@ -8,6 +8,7 @@ import 'package:zarvan_studio/src/prefs/shortcuts.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+
 import 'test_support/studio_ui_test_builder.dart';
 
 Map<String, dynamic> _level() => {
@@ -106,18 +107,16 @@ void main() {
       );
     }
 
-    SegmentedButton<EditorTool> toolBar(WidgetTester tester) => tester.widget(
-      find.descendant(
-        of: find.byKey(const Key('tool-bar')),
-        matching: find.byType(SegmentedButton<EditorTool>),
-      ),
-    );
+    bool? toolSelected(WidgetTester tester, EditorTool tool) => tester
+        .widget<Semantics>(find.byKey(Key('tool-${tool.name}')))
+        .properties
+        .selected;
 
     testWidgets('the P key selects the place tool', (tester) async {
       await pumpLevel(tester);
       await tester.sendKeyEvent(LogicalKeyboardKey.keyP);
       await tester.pump();
-      expect(toolBar(tester).selected, {EditorTool.placeEntity});
+      expect(toolSelected(tester, EditorTool.placeEntity), isTrue);
     });
 
     testWidgets('Ctrl+Z undoes the last edit', (tester) async {
@@ -151,8 +150,8 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.keyP);
       await tester.pump();
       expect(
-        toolBar(tester).selected,
-        {EditorTool.select},
+        toolSelected(tester, EditorTool.select),
+        isTrue,
         reason: 'the P went into the field, not to the tool shortcut',
       );
     });

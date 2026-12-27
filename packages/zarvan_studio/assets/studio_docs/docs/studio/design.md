@@ -474,6 +474,21 @@ Analyze, SDK discovery, project file manager.
 Not in this phase (own phase): a debugger. Shipped later in the IDE track:
 git status marks, `flutter pub get`, and a project-root terminal drawer.
 
+### Dart debugger
+
+Studio runs the Dart SDK debug adapter in a process separate from the
+language server. The inline debugger supports launching a Dart entry point
+or attaching to a selected VM service URI. Source breakpoints are shared
+across project editors and persisted under `.studio/`. A project permits
+one active debug session at a time.
+
+The debugger supports pause, continue, step over/into/out, stack frames,
+read-only variables and source navigation. Closing a launched session
+terminates the debuggee. Detaching preserves the attached process. Tests
+exercise protocol framing, breakpoint verification and real SDK launch and
+attach. Native desktop acceptance is tracked in the repository backlog.
+Flutter-specific debugging and expression evaluation remain separate scope.
+
 ### Phase 4 — Visual scripting and dialogue/cutscene graphs
 
 Goal: narrative and cutscene logic authored as graphs, running on

@@ -1,144 +1,88 @@
 ---
 title: "Performance and benchmarks"
-description: "ZARVAN runtime measurements and a clearly scoped comparison of Unity, Godot, and Unreal Engine game-creation benchmark results."
+description: "Latest measured ZARVAN runtime benchmarks on Android and desktop, plus scoped cross-engine comparisons."
 ---
 
 <div class="zv-hero-panel" markdown>
-<p class="zv-kicker">MEASURED DATA · REPRODUCIBLE PROFILES</p>
+<p class="zv-kicker">LATEST MEASURED DATA · REPRODUCIBLE PROFILES</p>
 
 # Performance and benchmarks
 
-ZARVAN keeps performance notes close to the feature they measure. This page separates ZARVAN's measured runtime data from an independent cross-engine benchmark of AI-built games; those scores measure different things and must not be read as a direct speed ranking.
+This page reports the **latest measured runtime snapshot** of ZARVAN — no historical P0 series and no before/after tuning tables. Cross-engine benchmarks are kept in a dedicated section with clear scope notes so game-creation scores and runtime frame timings are never conflated.
 </div>
 
 <div class="zv-metrics">
-<div class="zv-metric-card"><strong>3.14 ms</strong><span>Web avg · 400 seeded sprites · Post-FX off</span></div>
-<div class="zv-metric-card"><strong>4.55 ms</strong><span>Android avg · 400 sprites · real device FrameTiming</span></div>
 <div class="zv-metric-card"><strong>35 / 81</strong><span>Android scenes · 144 FPS Lock (P95 + dRSS gated)</span></div>
+<div class="zv-metric-card"><strong>1.41 / 4.89 ms</strong><span>Platformer 1M map · UI / GPU · 0/36 jank</span></div>
+<div class="zv-metric-card"><strong>3.14 ms</strong><span>Web avg · 400 sprites · Post-FX off</span></div>
 </div>
 
-## Android device profile · 27 Dec 2026
+## 1. Android device profile · 27 Dec 2026 { #android-profile-2026-12-27 }
 
-Latest Flutter Profile AOT run on a physical **Samsung SM S731B** (Exynos 2400e, Android 17 / API 37, Impeller Vulkan, `384×832` logical viewport) covering **130 strictly graded fullscreen cases** — raw data: [android_sm_s731b_2026-12-27.json](data/android_sm_s731b_2026-12-27.json). This page reports the **latest measured run only** (no historical P0/before-after series); cross-engine comparisons remain in the dedicated section below.
+Measured in **Flutter Profile AOT** on a physical **Samsung SM S731B** (Exynos 2400e, Android 17 / API 37, Impeller Vulkan, `384×832` logical viewport, DPR `2.8125`) across **130 fullscreen cases**. Raw dataset: [android_sm_s731b_2026-12-27.json](data/android_sm_s731b_2026-12-27.json).
 
-- **GPU grades (81 render scenes, P95 + dRSS gated):** **35** `144 FPS Lock` · **8** `120 FPS Lock` · **23** `60 FPS Lock` · **14** `Over 60 Jank` · **1** `Critical Drop` (`unity2d.shapes_100k_mixed`).
-- **Rendering:** `frame_pacing_soak.180f` **3.91 / 1.15 ms** (**144 FPS, 0/180 jank**) · `tilemap_cache_zoom.512x512` **2.68 / 0.94 ms** (**144 FPS**) · `parallax.5_layers` **0.34 / 0.64 ms** (**144 FPS**) · `nineslice_storm.1k_panels` **2.56 / 1.74 ms** (**144 FPS**) · `sprite_animation.10k` **3.59 / 1.30 ms** (**144 FPS**) · `lighting_night_city.128_lights` **2.99 / 1.96 ms** (**144 FPS**) · `rts_army.20k_units_selection` **5.58 / 4.21 ms** (**120 FPS**) · `ribbon_bullet_trails.2500_x16` **5.01 / 3.34 ms** (**120 FPS**).
-- **Platformer & extreme ceilings:** `platformer.huge_level_1024` UI **1.41 ms** / GPU **4.89 ms** (**60 FPS Lock, 0/36 jank**) · `sprites_250k_static` UI **26.19 ms** / GPU **10.66 ms** · `sprites_250k_moving` UI **27.60 ms** / GPU **10.32 ms** · `shapes_100k_mixed` UI **37.99 ms** / GPU **22.41 ms**.
+**GPU grade summary (81 render scenes, gated on P95 + zero jank + `dRSS < 25 MB`):**
+**35** `144 FPS Lock` · **8** `120 FPS Lock` · **23** `60 FPS Lock` · **14** `Over 60 Jank` · **1** `Critical Drop` (`unity2d.shapes_100k_mixed`).
 
-Single-run device GPU medians vary with thermal state and clock scaling.
+![ZARVAN Latest Android GPU Grades (81 Render Scenes)](img/runtime-suite-comparison.svg)
 
-## Observation and allocation diagnostics
+### Rendering & tilemap workloads
 
-Sparse ID-filtered snapshots now visit selected entities directly. In a local
-macOS arm64 AOT test with 100,000 live entities, selecting 10 took 7.4 µs
-versus 930.25 µs for the previous scan. These timings exclude JSON encoding.
-See the [raw runs](data/filtered_snapshots.json) and
-[methodology](performance-baseline.md#sparse-id-snapshots).
+| Scene | UI Median | GPU Median | GPU P95 | Jank (60 FPS) | Grade |
+|---|---:|---:|---:|---:|---|
+| `mobile.render.sprites.batched.n10000` | 1.56 ms | 0.81 ms | 1.51 ms | 0/90 | `144 FPS Lock` |
+| `mobile.render.parallax.5_layers` | 0.34 ms | 0.64 ms | 0.82 ms | 0/75 | `144 FPS Lock` |
+| `mobile.render.tilemap.128x128.cached` | 0.41 ms | 0.80 ms | 1.64 ms | 0/90 | `144 FPS Lock` |
+| `mobile.stress.tilemap_cache_zoom.512x512` | 2.68 ms | 0.94 ms | 2.41 ms | 0/45 | `144 FPS Lock` |
+| `algo.render.frame_pacing_soak.180f` | 3.91 ms | 1.15 ms | 2.42 ms | 0/180 | `144 FPS Lock` |
+| `unity2d.sprite_animation.10k_animated` | 3.59 ms | 1.30 ms | 1.96 ms | 0/36 | `144 FPS Lock` |
+| `unity2d.lighting_night_city.128_lights` | 2.99 ms | 1.96 ms | 3.90 ms | 0/36 | `144 FPS Lock` |
+| `mobile.brutal.nineslice_storm.1k_panels` | 2.56 ms | 1.74 ms | 2.90 ms | 0/36 | `144 FPS Lock` |
+| `algo.render.fillrate_overdraw.16x` | 0.92 ms | 1.96 ms | 3.41 ms | 0/45 | `144 FPS Lock` |
+| `mobile.brutal.hudbar_hell.10k_anim` | 4.71 ms | 1.54 ms | 2.87 ms | 0/36 | `120 FPS Lock` |
+| `algo.render.frustum_cull.50k_98pct` | 5.48 ms | 1.38 ms | 1.68 ms | 0/45 | `120 FPS Lock` |
+| `unity2d.ribbon_bullet_trails.2500_x16` | 5.01 ms | 3.34 ms | 3.77 ms | 0/36 | `120 FPS Lock` |
+| `unity2d.rts_army.20k_units_selection` | 5.58 ms | 4.21 ms | 5.11 ms | 0/36 | `120 FPS Lock` |
+| `unity2d.platformer.huge_level_1024` | 1.41 ms | 4.89 ms | 13.35 ms | 0/36 | `60 FPS Lock` |
 
-The [raw diagnostic results](data/observation_profiles.json) contain three
-native AOT agent runs and one intrusive JIT VM-service physics profile. With
-10,000 entities and 5% dirty, an observation every 10 ticks measured 586 µs
-for a trusted delta and 608 µs for adaptive export. The projection measured
-557 µs for a 5% spatial region. These modes return different payloads.
+![Latest GPU Raster Time — Median and P95](img/runtime-workload-snapshot.svg)
 
-At 100% dirty, the adaptive policy sends a full entity baseline. The policy
-uses a configurable dirty fraction, so it does not guarantee the fastest
-encoding for every world. The VM profile includes service overhead and
-observed GC events during the profile read. Device battery and GPU timing
-remain unmeasured.
+### Extreme ceilings
 
-## Performance tuning
+| Scene | UI Median | GPU Median | GPU P95 | Grade |
+|---|---:|---:|---:|---|
+| `unity2d.grand_finale.all_systems_60k` | 20.88 ms | 4.91 ms | 7.09 ms | `Over 60 Jank` |
+| `unity2d.sprites_250k_static` | 26.19 ms | 10.66 ms | 13.06 ms | `Over 60 Jank` |
+| `unity2d.sprites_250k_moving` | 27.60 ms | 10.32 ms | 14.34 ms | `Over 60 Jank` |
+| `unity2d.shapes_100k_mixed` | 37.99 ms | 22.41 ms | 26.79 ms | `Critical Drop` |
 
-A separate macOS arm64 run compared stable-membership delta exports and
-mirrored sprite buffer pooling with the previous implementation. The table
-shows the median of three alternating process measurements. Agent export
-times include JSON encoding and use an observation every 10 ticks. Rendering
-measures CPU paint under Flutter test, with five warm-up and 30 measured
-frames per process.
+### ECS, physics & concurrency (on-device AOT)
 
-| Workload | Median before | Median after | P95 before | P95 after |
-|---|---:|---:|---:|---:|
-| Agent export · 10k entities · 5% dirty | 762 µs | 588 µs | 907 µs | 743 µs |
-| Agent export · 10k entities · 100% dirty | 12,366 µs | 12,363 µs | 14,090 µs | 13,953 µs |
-| Mirrored sprites · 10k · CPU paint | 1.974 ms | 1.429 ms | 5.565 ms | 1.980 ms |
+| Category | Workload | Median | P95 |
+|---|---|---:|---:|
+| ECS | `MovementSystem` · 1,000,000 entities | 5.266 ms/tick | 5.773 ms |
+| ECS | Contiguous iteration · 500,000 entities | 1.132 ms/pass | 1.168 ms |
+| ECS | `FixedStepper` integrate · 100,000 entities | 0.547 ms/tick | 0.657 ms |
+| ECS | Structural add/remove churn · 20,000 entities | 0.826 ms/pass | 5.179 ms |
+| ECS | Typed `EventBus` dispatch · 100,000 events | 5.537 ms/100k | 6.573 ms |
+| Physics | `RigidBodyWorld2D` · 2,000 bodies | 1.088 ms/tick | 1.163 ms |
+| Physics | `RigidBodyWorld2D` stack · 500 bodies (4 iters) | 0.418 ms/tick | 0.967 ms |
+| Physics | Dense collision · 5,000 entities | 1.041 ms/tick | 1.662 ms |
+| Physics | Mixed-radius collision · 2,000 entities | 1.081 ms/tick | 1.099 ms |
+| Physics | CCD swept raycasts · 2,000 bullets vs 10k | 2.584 ms | 3.068 ms |
+| Physics | Verlet chains · 50×48 (2,400 nodes) | 2.128 ms/tick | 2.253 ms |
+| Pathfinding | A* spiral maze · 128×128 | 0.077 ms/path | 0.081 ms |
+| Concurrency | `JobSystem` pathfinding batch · 64 (4 workers) | 3.590 ms/batch | 4.182 ms |
 
-The 5%-dirty median improved by **22.8%** and mirrored CPU paint by **27.6%**.
-The rendering tails vary substantially across runs. GPU raster timing requires
-a device profile. A zone allocation experiment showed no consistent gain and
-was reverted. See the [raw measurements](data/performance_tuning.json) and
-[methodology and regression checks](performance-baseline.md#performance-tuning).
+![Latest On-Device CPU and Physics Scaling](img/runtime-scaling.svg)
 
-## Level zone spatial filtering
+Single-run mobile GPU medians vary with thermal state and clock scaling.
 
-A native Dart AOT microbenchmark on macOS arm64 compared the previous ordered
-scan with spatial filtering. Each process used five warm-up updates and 15
-measured updates. The table reports the median of each metric across five
-alternating before/after runs, in milliseconds per system update. World
-creation and event flushing were outside the timed region.
+## 2. Cross-engine comparison
 
-| Workload | Median before | Median after | P95 before | P95 after |
-|---|---:|---:|---:|---:|
-| Conveyor · 1,000 bodies / 10 sparse zones | 0.028 | 0.028 | 0.042 | 0.029 |
-| Teleporter · 1,000 bodies / 10 sparse zones | 0.082 | 0.087 | 0.091 | 0.129 |
-| Conveyor · 20,000 bodies / 200 sparse zones | 9.320 | 2.621 | 9.505 | 10.322 |
-| Teleporter · 20,000 bodies / 200 sparse zones | 30.694 | 2.882 | 31.074 | 12.282 |
-| Conveyor · 4,000 bodies / 80 clustered zones | 0.854 | 0.855 | 0.911 | 0.922 |
-| Teleporter · 4,000 bodies / 80 clustered zones | 2.589 | 2.546 | 2.702 | 2.701 |
+### Official 2D Bunnymark (same physical phone)
 
-Large sparse median updates improved by approximately **3.6×** for conveyors
-and **10.6×** for teleporters. Large conveyor and small teleporter P95 increased.
-Short samples are sensitive to host load and allocation spikes. These results
-do not establish device frame times.
-
-See the [raw run metrics](data/level_zones_aot.json),
-[benchmark source](../packages/zarvan_physics/benchmark/level_zones_benchmark.dart),
-and [reproduction steps](performance-baseline.md#level-zones-spatial-filtering).
-
-## Variable store microbenchmarks
-
-The [benchmark](../packages/zarvan_core/benchmark/variable_store_benchmark.dart)
-measures the core store with Dart 3.14.2 on macOS arm64. The local JIT run on
-26 December 2026 used three warmups and 20 samples, or 10 for entity churn.
-Times below are microseconds per workload. They are exploratory local results
-and vary with host load and runtime mode.
-
-| Workload | Median µs | P95 µs |
-|---|---:|---:|
-| 10,000 store reads | 413 | 480 |
-| 10,000 plain map reads | 270 | 513 |
-| 1,000 writes with 1,000 indexed triggers | 1,145 | 3,941 |
-| 1,000 writes to one of 1,000 trigger dependencies | 672 | 974 |
-| 10,000 entity binds and releases | 4,204 | 5,378 |
-| 1,000 authored rule activations | 2,146 | 3,383 |
-| 100 chained writes | 94 | 97 |
-
-The process RSS was 380,944,384 bytes before binding 10,000 entities,
-381,550,592 while bound and 381,583,360 after release. RSS includes the VM
-and allocator and does not measure retained variable objects precisely.
-
-The map baseline measures lookup alone. These local JIT results do not
-establish a frame rate improvement or a release budget. Run
-`dart run benchmark/variable_store_benchmark.dart` from
-`packages/zarvan_core` to collect a local result. Other platforms and AOT
-require separate measurements.
-
-## Cross-engine benchmark comparison
-
-**Recent same-scene test.** The newest direct three-engine scene comparison we found is [Coding Quests' same-village test (11 Nov 2026)](https://www.youtube.com/watch?v=Xl7u9tSB6FU). It uses the same village assets and recorded camera path in Godot 4.7, Unity 6.6 URP, and Unreal Engine 5.8, then compares each engine's visual setup and performance tuning. The creator describes a built-in-features-only test with no plugins. The video description does not publish a machine-readable dataset, so we link it as context rather than turn its results into scores.
-
-**Quantitative game-creation scores.** The latest independent multi-engine dataset we found is [CEGame-Bench (arXiv, 19 Oct 2026)](https://arxiv.org/abs/2610.26098). It asks coding agents to build complete games from a design brief, then scores the resulting games by running them through real player input. The study has ten game tasks per engine. The table shows each engine's mean completion score **F** and the mean integration and gameplay score shares across seven model-and-tool configurations per engine.
-
-| Engine | Mean completion score F / 100 | Integration D1 | Gameplay D2–D5 |
-|---|---:|---:|---:|
-| Godot | 27.6 | 88.7% | 23.4% |
-| Unity | 55.2 | 97.0% | 56.9% |
-| Unreal Engine | 33.7 | 94.6% | 30.4% |
-
-These are **game-creation agent scores, not frame rate or runtime performance**. CEGame-Bench did not run ZARVAN; the ZARVAN runtime results below are measured separately in milliseconds per operation. The study's engine-swap experiment also found that the same game scored 10.4 points higher on Unity than Godot and 21.5 points higher on Unreal Engine than Godot; those results describe this benchmark's build, checks, and agent workflow, not a universal engine ranking. See the [paper and methodology](https://arxiv.org/abs/2610.26098) for task counts, score definitions, versions, and limitations.
-
-## Official 2D Bunnymark reproduction
-
-Godot's official benchmark project includes `Bunnymark Sprite 2d` scenes with 5,000, 10,000, and 20,000 sprites. We ran its official Sprite2D workload and the ZARVAN port on the same physical Samsung SM S731B, using the same portrait aspect ratio and Vulkan device. Godot 4.5.1 Mobile and ZARVAN Flutter profile AOT/Impeller each rendered the three workloads for five seconds after 30 warm-up frames. Godot reports per-frame rendering CPU and GPU timings; ZARVAN reports `CustomPainter.paint`, UI build, simulation and Flutter GPU raster timings. The ZARVAN logical viewport is 384×832 (1080×2340 physical pixels at DPR 2.8125); Godot renders to the phone's 1080×2340 surface. The bunny graphic is a generated silhouette with the same 26×37 px bounds; movement, tinting and scene bounds follow the official script. Raw samples and measurement scopes are in the [dataset](data/zarvan_godot_bunnymark.json).
+Godot 4.5.1 Mobile and ZARVAN (Flutter Profile AOT / Impeller) ran the official Sprite2D Bunnymark workload on the same **Samsung SM S731B** (Vulkan, portrait aspect, 30 warm-up frames, 5-second capture). Raw dataset: [zarvan_godot_bunnymark.json](data/zarvan_godot_bunnymark.json).
 
 ![Same-phone Godot and ZARVAN Bunnymark CPU and GPU median timings with P95 whiskers](img/bunnymark-engine-comparison.svg)
 
@@ -150,43 +94,21 @@ Godot's official benchmark project includes `Bunnymark Sprite 2d` scenes with 5,
 | 20,000 | 2.485 / 2.824 | 3.530 / 5.048 | 7.164 / 8.485 | 9.947 / 13.574 |
 <!-- BUNNYMARK_RESULTS_END -->
 
-On-device profile captures also record visible and culled sprite counts, sprite draw-call count, and an estimated sprite-area/viewport-area ratio alongside Flutter `FrameTiming` raster duration. The ratio is a geometric fill estimate; it is not a GPU hardware overdraw counter and does not account for transparent texels.
+Read CPU and GPU columns independently: Godot's renderer CPU/GPU timers and Flutter's paint/raster frame timings cover slightly different scopes, and the sprite graphic in ZARVAN is a same-bounds `26×37` silhouette. Source workload: [Godot Bunnymark (`ff8e67a`)](https://github.com/godotengine/godot-benchmarks/blob/ff8e67af1eac6054f011ee7137163b64bd0bf7fb/benchmarks/rendering/bunnymark.gd).
 
-The table and graph use the same-phone captures. Godot's separately published AMD / Intel / NVIDIA values remain in the raw dataset for context; they are not mixed into this direct comparison. Unity and Unreal have official profiling documentation, but we found no published result for this exact scene from either engine.
+### AI game-creation scores (CEGame-Bench)
 
-The Godot workload comes from the official [Bunnymark script at commit `ff8e67a`](https://github.com/godotengine/godot-benchmarks/blob/ff8e67af1eac6054f011ee7137163b64bd0bf7fb/benchmarks/rendering/bunnymark.gd). Unity's [Performance Testing package](https://docs.unity.cn/Packages/com.unity.test-framework.performance%403.2/manual/index.html) and Unreal's [`stat unit` documentation](https://dev.epicgames.com/documentation/unreal-engine/stat-commands-in-unreal-engine) describe measurement tools, but we found no published result for this exact scene from either engine.
+[CEGame-Bench (arXiv, 19 Oct 2026)](https://arxiv.org/abs/2610.26098) measures how well coding agents build complete playable games — **not frame rate or runtime performance**. ZARVAN is not included in that study; the table is shown solely as industry context.
 
-This is a same-device workload comparison, not a fully identical renderer harness: Godot's render CPU/GPU timings and Flutter's paint/raster frame timings have different measurement scopes, and Godot uses its source texture while ZARVAN uses a same-bounds generated silhouette. Thermal state and run-to-run variance also affect the phone results. Read CPU and GPU columns independently and treat small differences cautiously; this is not a universal engine ranking. Reproduce the ZARVAN capture with `make rebenchmark`, select the physical phone, and see the [benchmark implementation](https://github.com/arashrasoulzadeh/zarvan/blob/main/packages/zarvan_flutter/benchmark/bunnymark_device_benchmark.dart).
+| Engine | Mean completion score F / 100 | Integration D1 | Gameplay D2–D5 |
+|---|---:|---:|---:|
+| Godot | 27.6 | 88.7% | 23.4% |
+| Unity | 55.2 | 97.0% | 56.9% |
+| Unreal Engine | 33.7 | 94.6% | 30.4% |
 
-The [raw dataset](data/zarvan_godot_bunnymark.json) includes the desktop run, same-phone Godot and ZARVAN captures, sample counts and public Godot reference values. Run `make rebenchmark` to refresh ZARVAN's desktop data and optionally repeat the physical-phone profile capture. It refreshes the dataset, chart, README and bilingual benchmark pages, prints a summary, then asks whether to commit and push the generated update.
+## 3. Post-processing cost
 
-## ZARVAN's latest checked-in runtime results
-
-### Fresh desktop capture · 22 Dec 2026
-
-The full run measured **144 cases across six suites** on an Apple M1 Pro (macOS 27.2.1, Dart 3.14.2, Flutter 3.50.2). ECS, physics, memory, and concurrency use native Dart AOT. The rendering and gameplay suites use Flutter's headless test harness in JIT mode; rendering numbers are Dart CPU paint time, not GPU raster time. Each case records its iteration count in the raw dataset.
-
-| Suite | Cases | Representative workload | Median | P95 |
-|---|---:|---|---:|---:|
-| ECS · AOT | 56 | Dense `Position` query · 1M entities | See raw dataset | See raw dataset |
-| Physics · AOT | 33 | `raycastEntities` w/ `SpatialHash` · 50 rays, 10k | 0.085 ms/50rays | 0.110 ms |
-| Memory · AOT | 7 | Entity allocation footprint · 100k entities | See raw dataset | Single-sample probe |
-| Concurrency · AOT | 25 | Pathfinding batch · 32 jobs, sequential | 2.051 ms/batch | 2.413 ms |
-| Rendering · Flutter test JIT CPU | 10 | `TileMap 128×128` (`StaticTileMapCache`) | 0.058 ms/paint | 0.171 ms |
-| Gameplay · Flutter test JIT | 13 | Top-down action · 5k entities | 0.909 ms/tick | 1.104 ms |
-
-![ZARVAN Latest Android GPU Grades (81 Render Scenes)](img/runtime-suite-comparison.svg)
-
-![Latest GPU Raster Time — Median and P95](img/runtime-workload-snapshot.svg)
-
-![Latest On-Device CPU and Physics Scaling](img/runtime-scaling.svg)
-
-Latest raw dataset: [android_sm_s731b_2026-12-27.json](data/android_sm_s731b_2026-12-27.json) (130 fullscreen cases).
-
-## Post-processing cost
-
-The benchmark uses 400 seeded procedural sprites and measures `FrameTiming`
-after warm-up. Lower is better. Values are milliseconds per frame.
+Measured with 400 seeded procedural sprites via `FrameTiming` after warm-up (ms/frame, lower is better). Raw dataset: [`docs/data/postfx-benchmark.json`](https://github.com/arashrasoulzadeh/zarvan/blob/main/docs/data/postfx-benchmark.json).
 
 | Preset | Web avg · capped 1.6 MP | Android avg |
 |---|---:|---:|
@@ -197,142 +119,95 @@ after warm-up. Lower is better. Values are milliseconds per frame.
 
 ![Post-processing presets](img/postfx-presets.jpg)
 
-The pixel cap reduces the web `everything` preset from **36.03 ms** at 5.2 MP
-to **14.53 ms** at 1.6 MP in this run. The full dataset is versioned at
-[`docs/data/postfx-benchmark.json`](https://github.com/arashrasoulzadeh/zarvan/blob/main/docs/data/postfx-benchmark.json).
-
 ![Frame time by preset](img/postfx-frame-time.svg)
 
 ![Snapshot cost by megapixels](img/postfx-cost-vs-pixels.svg)
 
-## Reproduce locally
+## 4. Subsystem microbenchmarks (latest)
 
-Run the benchmark suite from the package that owns the hot path, then compare
-the output with the checked-in dataset. For rendering work, use a profile build
-and record device, resolution, Flutter version, warm-up, sample count, and
-whether the run is web/CanvasKit or native/Impeller.
+### Observation & export { #observation-and-allocation-diagnostics }
 
-To capture all six suites and regenerate the combined data and graphs, resolve
-the package dependencies first, then run:
+Latest native macOS arm64 AOT probes ([observation_profiles.json](data/observation_profiles.json), [filtered_snapshots.json](data/filtered_snapshots.json)):
+
+| Workload | Median |
+|---|---:|
+| Sparse ID-filtered snapshot · 10 of 100k entities (no JSON encode) | 7.4 µs |
+| Trusted delta export · 10k entities, 5% dirty | 586 µs |
+| Adaptive export · 10k entities, 5% dirty | 608 µs |
+| Spatial projection · 5% region of 10k entities | 557 µs |
+
+### Delta export & mirrored sprites { #performance-tuning }
+
+Latest macOS arm64 medians ([performance_tuning.json](data/performance_tuning.json)):
+
+| Workload | Median | P95 |
+|---|---:|---:|
+| Agent export · 10k entities · 5% dirty | 588 µs | 743 µs |
+| Agent export · 10k entities · 100% dirty | 12,363 µs | 13,953 µs |
+| Mirrored sprites · 10k · CPU paint | 1.429 ms | 1.980 ms |
+
+### Level zone spatial filtering { #level-zone-spatial-filtering }
+
+Latest macOS arm64 Dart AOT medians ([level_zones_aot.json](data/level_zones_aot.json), ms per update):
+
+| Workload | Median | P95 |
+|---|---:|---:|
+| Conveyor · 1,000 bodies / 10 sparse zones | 0.028 ms | 0.029 ms |
+| Teleporter · 1,000 bodies / 10 sparse zones | 0.087 ms | 0.129 ms |
+| Conveyor · 20,000 bodies / 200 sparse zones | 2.621 ms | 10.322 ms |
+| Teleporter · 20,000 bodies / 200 sparse zones | 2.882 ms | 12.282 ms |
+| Conveyor · 4,000 bodies / 80 clustered zones | 0.855 ms | 0.922 ms |
+| Teleporter · 4,000 bodies / 80 clustered zones | 2.546 ms | 2.701 ms |
+
+### Render order & sprite culling { #render-order-and-sprite-culling }
+
+Latest macOS arm64 Flutter test CPU-paint medians ([render_order_tuning.json](data/render_order_tuning.json)):
+
+| Workload | Median | P95 |
+|---|---:|---:|
+| 10k shapes, same depth | 8.690 ms | 13.938 ms |
+| 10k shapes, mixed depth | 12.210 ms | 17.795 ms |
+| 10k batched sprites | 1.142 ms | 2.171 ms |
+| 10k mirrored sprites | 2.030 ms | 2.476 ms |
+| 5k sprites, 90% off screen | 0.383 ms | 0.923 ms |
+
+### Variable store microbenchmarks
+
+Local macOS arm64 JIT run ([variable_store_benchmark.dart](../packages/zarvan_core/benchmark/variable_store_benchmark.dart), Dart 3.14.2):
+
+| Workload | Median µs | P95 µs |
+|---|---:|---:|
+| 10,000 store reads | 413 | 480 |
+| 10,000 plain map reads | 270 | 513 |
+| 1,000 writes with 1,000 indexed triggers | 1,145 | 3,941 |
+| 1,000 writes to one of 1,000 trigger dependencies | 672 | 974 |
+| 10,000 entity binds and releases | 4,204 | 5,378 |
+| 1,000 authored rule activations | 2,146 | 3,383 |
+| 100 chained writes | 94 | 97 |
+
+## 5. Reproduce locally & on device
 
 ```bash
+# Desktop full suites (AOT)
 python3 tool/run_benchmarks.py --mode=full --aot --suites=ecs,physics,memory,concurrency,rendering --out-dir=build/benchmarks/YYYY-MM-DD
 python3 tool/run_benchmarks.py --mode=full --suites=gameplay --out-dir=build/benchmarks/YYYY-MM-DD
 python3 tool/gen_runtime_benchmark_charts.py --input-dir=build/benchmarks/YYYY-MM-DD --date=YYYY-MM-DD
-```
 
-The chart generator writes a dated JSON and CSV snapshot to `docs/data/` and
-three SVGs to `docs/img/`. Keep the capture date and benchmark environment in
-the documentation when refreshing the checked-in charts.
-
-```bash
+# Physical Android device (Profile AOT)
 cd packages/zarvan_flutter
-flutter pub get
-flutter test
-flutter test benchmark --reporter expanded
-```
+flutter run --profile -d <device-id> -t benchmark/mobile_profile_benchmark.dart
 
-!!! warning "Interpret results in context"
-    Frame time depends on resolution, refresh rate, backend, thermal state,
-    and scene composition. Report p95 as well as average when a change is
-    user-visible.
-
-## Studio desktop CPU and memory
-
-The Studio canvas test is a regression guard for CPU paint work, not a
-measurement of application CPU, GPU frame time or temperature. Run it from
-the Studio package:
-
-```sh
+# Studio desktop canvas guard
 cd packages/zarvan_studio
-flutter pub get
 flutter test test/level_canvas_performance_test.dart --reporter expanded
 ```
 
-For a real macOS comparison, use the same Mac, Flutter SDK, project copy,
-window size, power mode and display configuration for both revisions. Launch
-Studio with `flutter run -d macos --profile` and let the scene settle for at
-least 30 seconds. Close unrelated builds and record whether a Dart language
-server or game subprocess is running. Do not compare a debug run with a
-profile run.
+!!! warning "Interpret results in context"
+    Frame time depends on resolution, refresh rate, backend, thermal state, and scene composition. Always report P95 alongside the median for user-visible workloads.
 
-Find the Studio process with `pgrep -fl zarvan_studio` (or Activity Monitor).
-Record its PID and any relevant Dart language server, game, or build-process
-PIDs separately. In another terminal, substitute the actual PID below and
-capture a 60-second series without installing additional tools:
-
-```sh
-pid=12345
-{
-  printf '%s\n' 'utc,pid,cpu_percent,rss_kib,cpu_time'
-  for i in $(seq 1 12); do
-    printf '%s,' "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-    LC_ALL=C ps -p "$pid" -o pid=,pcpu=,rss=,time= | awk '
-      NF == 4 {printf "%s,%s,%s,%s\n", $1,$2,$3,$4; found=1}
-      END {if (!found) exit 1}' || break
-    sleep 5
-  done
-} > studio-idle.csv
-```
-
-Repeat with separate output filenames and the relevant process IDs for each
-scenario:
-
-| Scenario | Hold constant |
-| --- | --- |
-| Home or idle editor | No project edits or builds |
-| Large level, visible preview | Same scene and camera; preview running |
-| Hidden preview | Same scene; switch to another document |
-| Inactive window | Same documents; focus another application |
-| Preview restart | Same atlas files and restart sequence |
-
-Repeat each scenario at least three times per revision. Compare median and
-peak sampled CPU percentage and RSS, and the change in cumulative CPU time.
-RSS is resident memory, not unique memory or GPU allocation; do not sum it
-across processes as if it were unique memory. The `ps` CPU percentage is an
-OS-reported smoothed value (100% corresponds to one logical CPU on macOS),
-not an instantaneous utilization measurement. Use cumulative CPU-time
-deltas for an interval estimate. A missing process makes the final CSV row
-incomplete; discard that row and repeat the run if the process exited early.
-Use Activity Monitor or Instruments for system-wide CPU, memory, energy and
-thermal analysis. Record the Mac model, OS, SDK, commit, scenario and
-measurement method with every result. CI timings alone cannot establish
-reduced Mac heating or sustained 60 FPS.
-
-## Reproduce all suites
-
-- Desktop AOT: `python3 tool/run_benchmarks.py --mode=full --aot`
-- On-device Android Profile: `flutter run --profile -d <device-id> -t benchmark/mobile_profile_benchmark.dart` (inside `packages/zarvan_flutter`)
-
-## More measurements
+## Related docs
 
 - [Rendering pipeline](concepts/rendering.md)
 - [Performance concepts](concepts/performance.md)
 - [Post-processing and screen effects](concepts/post-processing.md)
-
-## Render order and sprite culling
-
-Three runs per variant on macOS arm64 with Dart 3.14.2 measured CPU paint in
-Flutter's test harness. The table shows the median of the three run medians
-and the median of the three P95 values. Each run used 5 warmup and 30 measured
-frames. The focused shape runs alternated baseline and optimized source.
-
-| Workload | Median before | Median after | P95 before | P95 after |
-|---|---:|---:|---:|---:|
-| 10k shapes, same depth | 10.174 ms | 8.690 ms | 15.685 ms | 13.938 ms |
-| 10k shapes, mixed depth | 11.557 ms | 12.210 ms | 17.656 ms | 17.795 ms |
-| 10k batched sprites | 1.174 ms | 1.142 ms | 2.424 ms | 2.171 ms |
-| 10k mirrored sprites | 1.971 ms | 2.030 ms | 2.481 ms | 2.476 ms |
-| 5k sprites, 90% off screen | 0.423 ms | 0.383 ms | 0.842 ms | 0.923 ms |
-
-Ordered shapes improved by 14.6% at the median. Mixed depth shapes were 5.6%
-slower. Sprite results varied by workload. These timings exclude GPU raster
-work and do not establish an FPS improvement. The baseline included the
-preexisting local renderer changes. Full suite runs were collected before and
-after in groups, so host load may affect the comparison.
-
-[Per-run measurements](data/render_order_tuning.json) include all cases.
-Run `flutter test --no-pub benchmark/rendering_stress_benchmark_test.dart --reporter expanded`
-from `packages/zarvan_flutter`. Set `ZARVAN_BENCH_JSON_OUT` to an output path to
-save the report. Use `--name '10k shapes'` to run the focused cases. Compare
-against the same checkout with the renderer optimization reverted.
+- [Baseline methodology](performance-baseline.md)

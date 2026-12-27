@@ -1,6 +1,8 @@
 import 'dart:convert';
-import 'dart:html' as html;
-import 'dart:js_util' as js_util;
+import 'dart:js_interop';
+import 'dart:js_interop_unsafe';
+
+import 'package:web/web.dart' as web;
 
 import 'showcase_catalog.dart';
 
@@ -39,100 +41,140 @@ class ShowcaseAgentCallbacks {
 
 /// Installs `window.zarvanShowcase` and keeps `<script id="zarvan-showcase-state"
 /// type="application/json">` synchronized for DOM-based and JS-based agents.
+///
+/// Uses `package:web` + `dart:js_interop` for WebAssembly compatibility.
 class ShowcaseAgentBridge {
   static const String stateElementId = 'zarvan-showcase-state';
 
   static void install(ShowcaseAgentCallbacks cb) {
-    final api = js_util.jsify({
-      'describe': js_util.allowInterop(() => jsonEncode(_schema())),
-      'listScenes': js_util.allowInterop(
-        () => jsonEncode([
-          for (final s in ShowcaseSceneId.values)
-            {
-              'id': s.name,
-              'title': s.title,
-              'description': s.subtitle,
-              'category': s.category.name,
-              'package': s.packageName,
-              'keywords': s.keywords,
-            },
-        ]),
-      ),
-      'getState': js_util.allowInterop(() => jsonEncode(cb.getState())),
-      'getLogs': js_util.allowInterop(
-        ([int limit = 30]) => jsonEncode(cb.getLogs(limit)),
-      ),
-      'getSnapshot': js_util.allowInterop(
-        () => jsonEncode(cb.getWorldSnapshot()),
-      ),
-      'selectScene': js_util.allowInterop(
-        (String id) => jsonEncode({
-          'ok': cb.selectScene(id),
-          'scene': cb.getState()['scene'],
-        }),
-      ),
-      'setSearch': js_util.allowInterop((String query) {
+    final obj = JSObject();
+    obj.setProperty('describe'.toJS, (() => jsonEncode(_schema())).toJS);
+    obj.setProperty(
+      'listScenes'.toJS,
+      (() => jsonEncode([
+            for (final s in ShowcaseSceneId.values)
+              {
+                'id': s.name,
+                'title': s.title,
+                'description': s.subtitle,
+                'category': s.category.name,
+                'package': s.packageName,
+                'keywords': s.keywords,
+              },
+          ]))
+          .toJS,
+    );
+    obj.setProperty('getState'.toJS, (() => jsonEncode(cb.getState())).toJS);
+    obj.setProperty(
+      'getLogs'.toJS,
+      ((JSNumber? limit) => jsonEncode(cb.getLogs(limit?.toDartInt ?? 30))).toJS,
+    );
+    obj.setProperty(
+      'getSnapshot'.toJS,
+      (() => jsonEncode(cb.getWorldSnapshot())).toJS,
+    );
+    obj.setProperty(
+      'selectScene'.toJS,
+      ((String id) => jsonEncode({
+            'ok': cb.selectScene(id),
+            'scene': cb.getState()['scene'],
+          }))
+          .toJS,
+    );
+    obj.setProperty(
+      'setSearch'.toJS,
+      ((String query) {
         cb.setSearch(query);
         return jsonEncode({'ok': true, 'searchQuery': query});
-      }),
-      'setCategory': js_util.allowInterop(
-        (String cat) => jsonEncode({'ok': cb.setCategory(cat)}),
-      ),
-      'setPaused': js_util.allowInterop((bool paused) {
+      }).toJS,
+    );
+    obj.setProperty(
+      'setCategory'.toJS,
+      ((String cat) => jsonEncode({'ok': cb.setCategory(cat)})).toJS,
+    );
+    obj.setProperty(
+      'setPaused'.toJS,
+      ((bool paused) {
         cb.setPaused(paused);
         return jsonEncode({'ok': true, 'paused': paused});
-      }),
-      'setTab': js_util.allowInterop((int tab) {
+      }).toJS,
+    );
+    obj.setProperty(
+      'setTab'.toJS,
+      ((int tab) {
         cb.setDebuggerTab(tab);
         return jsonEncode({'ok': true, 'debuggerTab': tab});
-      }),
-      'setShowDebugger': js_util.allowInterop((bool show) {
+      }).toJS,
+    );
+    obj.setProperty(
+      'setShowDebugger'.toJS,
+      ((bool show) {
         cb.setShowDebugger(show);
         return jsonEncode({'ok': true, 'showDebugger': show});
-      }),
-      'setControl': js_util.allowInterop(
-        (String key, dynamic value) =>
-            jsonEncode({'ok': cb.setControl(key, value), 'key': key}),
-      ),
-      'step': js_util.allowInterop(([int ticks = 1]) {
-        cb.stepTicks(ticks);
+      }).toJS,
+    );
+    obj.setProperty(
+      'setControl'.toJS,
+      ((String key, JSAny? value) => jsonEncode({
+            'ok': cb.setControl(key, value?.dartify()),
+            'key': key,
+          }))
+          .toJS,
+    );
+    obj.setProperty(
+      'step'.toJS,
+      ((JSNumber? ticks) {
+        cb.stepTicks(ticks?.toDartInt ?? 1);
         return jsonEncode({'ok': true, 'tick': cb.getState()['tick']});
-      }),
-      'resetScene': js_util.allowInterop(() {
+      }).toJS,
+    );
+    obj.setProperty(
+      'resetScene'.toJS,
+      (() {
         cb.resetScene();
         return jsonEncode({'ok': true, 'scene': cb.getState()['scene']});
-      }),
-    });
+      }).toJS,
+    );
 
-    js_util.setProperty(html.window, 'zarvanShowcase', api);
+    web.window.setProperty('zarvanShowcase'.toJS, obj);
     publishDomState(cb.getState());
   }
 
   /// Writes the latest state JSON to `<script id="zarvan-showcase-state">`
   /// and mirrors key attributes onto `document.body.dataset`.
   static void publishDomState(Map<String, dynamic> state) {
-    final doc = html.document;
+    final doc = web.document;
     var el = doc.getElementById(stateElementId);
     if (el == null) {
-      el = html.ScriptElement()
+      final script = web.HTMLScriptElement()
         ..id = stateElementId
         ..type = 'application/json';
-      doc.head?.append(el);
+      doc.head?.appendChild(script);
+      el = script;
     }
-    el.text = jsonEncode(state);
+    el.textContent = jsonEncode(state);
 
     final body = doc.body;
     if (body != null) {
-      body.dataset['zarvanScene'] = '${state['scene'] ?? ''}';
-      body.dataset['zarvanCategory'] = '${state['category'] ?? ''}';
-      body.dataset['zarvanPaused'] = '${state['paused'] ?? false}';
-      body.dataset['zarvanTick'] = '${state['tick'] ?? 0}';
-      body.dataset['zarvanEntities'] = '${state['entityCount'] ?? 0}';
+      body.dataset.setProperty('zarvanScene'.toJS, '${state['scene'] ?? ''}'.toJS);
+      body.dataset.setProperty(
+        'zarvanCategory'.toJS,
+        '${state['category'] ?? ''}'.toJS,
+      );
+      body.dataset.setProperty(
+        'zarvanPaused'.toJS,
+        '${state['paused'] ?? false}'.toJS,
+      );
+      body.dataset.setProperty('zarvanTick'.toJS, '${state['tick'] ?? 0}'.toJS);
+      body.dataset.setProperty(
+        'zarvanEntities'.toJS,
+        '${state['entityCount'] ?? 0}'.toJS,
+      );
     }
   }
 
   static void uninstall() {
-    js_util.setProperty(html.window, 'zarvanShowcase', null);
+    web.window.setProperty('zarvanShowcase'.toJS, null);
   }
 
   static Map<String, dynamic> _schema() => {

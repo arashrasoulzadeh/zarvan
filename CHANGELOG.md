@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Migrate `showcase_web` (`main.dart`, `showcase_audio.dart`,
+  `showcase_agent_bridge.dart`) from legacy `dart:html` / `dart:js_util` /
+  `dart:web_audio` to `package:web` + `dart:js_interop` for clean WebAssembly
+  compatibility.
+
 - Add `O(1)` `Int8List(256)` lookup table for `autotileBlob47Index`, zero-copy
   `BinaryWriter.toBytesView()`, and reusable `ClipShape` list/map buffers in
   `EngineView`.

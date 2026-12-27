@@ -1,10 +1,10 @@
 import 'dart:convert';
-import 'dart:html' as html;
 import 'dart:math' as math;
 import 'dart:typed_data';
-import 'dart:web_audio' as web_audio;
 
-web_audio.AudioContext? _cachedCtx;
+import 'package:web/web.dart' as web;
+
+web.AudioContext? _cachedCtx;
 
 /// Synthesizes a short 16-bit mono PCM WAV chime as a `data:audio/wav;base64`
 /// URI (guaranteed to work across browsers without external asset files).
@@ -29,20 +29,20 @@ String _buildWavDataUri({
   buffer.setUint32(4, 36 + dataBytes, Endian.little);
   writeAscii(8, 'WAVE');
   writeAscii(12, 'fmt ');
-  buffer.setUint32(16, 16, Endian.little); // PCM chunk size
-  buffer.setUint16(20, 1, Endian.little); // PCM format
-  buffer.setUint16(22, 1, Endian.little); // mono
+  buffer.setUint32(16, 16, Endian.little);
+  buffer.setUint16(20, 1, Endian.little);
+  buffer.setUint16(22, 1, Endian.little);
   buffer.setUint32(24, sampleRate, Endian.little);
-  buffer.setUint32(28, sampleRate * 2, Endian.little); // byte rate
-  buffer.setUint16(32, 2, Endian.little); // block align
-  buffer.setUint16(34, 16, Endian.little); // bits per sample
+  buffer.setUint32(28, sampleRate * 2, Endian.little);
+  buffer.setUint16(32, 2, Endian.little);
+  buffer.setUint16(34, 16, Endian.little);
   writeAscii(36, 'data');
   buffer.setUint32(40, dataBytes, Endian.little);
 
   final amp = (volume.clamp(0.0, 1.0) * 0.45 * 32767).round();
   for (var i = 0; i < numSamples; i++) {
     final t = i / sampleRate;
-    final env = math.sin(math.pi * (i / numSamples)); // smooth fade in/out
+    final env = math.sin(math.pi * (i / numSamples));
     final sample = (math.sin(2 * math.pi * frequencyHz * t) * amp * env)
         .round()
         .clamp(-32768, 32767);
@@ -53,7 +53,7 @@ String _buildWavDataUri({
   return 'data:audio/wav;base64,$encoded';
 }
 
-/// Plays a real audible spatialized chime in the browser:
+/// Plays a real audible spatialized chime in the browser via `package:web`:
 /// 1. Tries a cached Web Audio API `AudioContext` with `resume()` for true
 ///    stereo panning (`StereoPannerNode`) + gain + Doppler pitch.
 /// 2. Falls back to an HTML `<audio>` element with an in-memory PCM WAV data
@@ -71,29 +71,29 @@ String playShowcaseTestTone({
   final freq = baseFrequencyHz * clampedPitch;
 
   try {
-    final ctx = _cachedCtx ??= web_audio.AudioContext();
+    final ctx = _cachedCtx ??= web.AudioContext();
     if (ctx.state == 'suspended') {
       ctx.resume();
     }
-    final now = ctx.currentTime?.toDouble() ?? 0.0;
+    final now = ctx.currentTime;
     final osc = ctx.createOscillator();
     osc.type = 'sine';
-    osc.frequency?.value = freq;
+    osc.frequency.value = freq;
 
     final gain = ctx.createGain();
     final peak = math.max(0.001, clampedVol * 0.35);
-    gain.gain?.setValueAtTime(0.001, now);
-    gain.gain?.linearRampToValueAtTime(peak, now + 0.02);
-    gain.gain?.exponentialRampToValueAtTime(0.001, now + durationSeconds);
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(peak, now + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + durationSeconds);
 
     final panner = ctx.createStereoPanner();
-    panner.pan?.value = clampedPan;
+    panner.pan.value = clampedPan;
 
-    osc.connectNode(gain);
-    gain.connectNode(panner);
-    panner.connectNode(ctx.destination!);
+    osc.connect(gain);
+    gain.connect(panner);
+    panner.connect(ctx.destination);
 
-    osc.start2(now);
+    osc.start(now);
     osc.stop(now + durationSeconds + 0.02);
     return 'Played WebAudio (${ctx.state}): ${freq.round()}Hz vol=${clampedVol.toStringAsFixed(2)} pan=${clampedPan.toStringAsFixed(2)}';
   } catch (_) {
@@ -103,8 +103,9 @@ String playShowcaseTestTone({
         durationSeconds: durationSeconds,
         volume: clampedVol,
       );
-      final el = html.AudioElement(uri);
-      el.volume = clampedVol;
+      final el = web.HTMLAudioElement()
+        ..src = uri
+        ..volume = clampedVol;
       el.play();
       return 'Played WAV fallback: ${freq.round()}Hz vol=${clampedVol.toStringAsFixed(2)}';
     } catch (e) {

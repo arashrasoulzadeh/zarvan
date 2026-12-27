@@ -1,4 +1,6 @@
-import 'dart:html' as html;
+import 'dart:js_interop';
+
+import 'package:web/web.dart' as web;
 
 import 'package:flutter/material.dart' hide Text, Action, Velocity;
 import 'package:flutter/services.dart';
@@ -13,11 +15,14 @@ void main() {
   final params = Uri.base.queryParameters;
   final demo = params['demo'] ?? 'pong';
   if (demo == 'features') {
-    final loader = html.document.getElementById('runtime-loader');
-    html.window.parent?.postMessage('zarvan-ready', '*');
+    final loader = web.document.getElementById('runtime-loader');
+    web.window.parent?.postMessage('zarvan-ready'.toJS, '*'.toJS);
     if (loader != null) {
-      loader.classes.add('done');
-      Future<void>.delayed(const Duration(milliseconds: 350), loader.remove);
+      loader.classList.add('done');
+      Future<void>.delayed(
+        const Duration(milliseconds: 350),
+        () => loader.remove(),
+      );
     }
     runApp(
       FeatureShowcaseApp(
@@ -95,13 +100,16 @@ class ShowcaseGame extends Game {
 
   void _syncHtmlLoader() {
     if (loadingProgress.fraction < 1) return;
-    final loader = html.document.getElementById('runtime-loader');
+    final loader = web.document.getElementById('runtime-loader');
     // The embedding page shows its own spinner until this arrives; iframe
     // `load` fires long before Flutter has drawn anything.
-    html.window.parent?.postMessage('zarvan-ready', '*');
-    if (loader == null || loader.classes.contains('done')) return;
-    loader.classes.add('done');
-    Future<void>.delayed(const Duration(milliseconds: 350), loader.remove);
+    web.window.parent?.postMessage('zarvan-ready'.toJS, '*'.toJS);
+    if (loader == null || loader.classList.contains('done')) return;
+    loader.classList.add('done');
+    Future<void>.delayed(
+      const Duration(milliseconds: 350),
+      () => loader.remove(),
+    );
   }
 }
 
@@ -234,7 +242,7 @@ EntityId ring(World w, double x, double y, double size, int color) {
 double clamp(double v, double min, double max) => v.clamp(min, max).toDouble();
 
 void restartIfRequested(InputState input) {
-  if (input.isPressed('restart')) html.window.location.reload();
+  if (input.isPressed('restart')) web.window.location.reload();
 }
 
 class PongSystem implements System {

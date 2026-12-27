@@ -6,6 +6,7 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  web: ^1.1.0
   zarvan_core:
     path: ../packages/zarvan_core
   zarvan_flutter:

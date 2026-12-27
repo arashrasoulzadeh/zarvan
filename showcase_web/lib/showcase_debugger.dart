@@ -46,8 +46,12 @@ class ShowcasePerfBuffer {
   }
 }
 
-/// Advanced 6-tab Live Debugger & Performance Profiler panel shared across
-/// all 26 showcase scenes (Desktop docked, Tablet collapsible, Mobile sheet).
+/// Live Debugger & Performance Profiler shared across all 26 showcase scenes.
+///
+/// Layout (from top to bottom):
+/// 1. Tabbed inspector/settings (`Controls`, `Entities`, `JSON`, `Log`)
+/// 2. Always-visible `Perf` sparkline panel
+/// 3. Always-visible `Stats` panel directly beneath `Perf`
 class ShowcaseDebuggerPanel extends StatelessWidget {
   const ShowcaseDebuggerPanel({
     super.key,
@@ -81,7 +85,7 @@ class ShowcaseDebuggerPanel extends StatelessWidget {
   final int tickCount;
   final double lastPaintMs;
   final ShowcasePerfBuffer perf;
-  final int activeTab;
+  final int activeTab; // 0=Controls, 1=Entities, 2=JSON, 3=Log
   final String entityFilter;
   final List<String> eventLog;
   final List<Widget> controls;
@@ -94,6 +98,7 @@ class ShowcaseDebuggerPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tabIndex = activeTab.clamp(0, 3);
     return Container(
       color: const Color(0xFF141A24),
       child: Column(
@@ -127,6 +132,7 @@ class ShowcaseDebuggerPanel extends StatelessWidget {
               ],
             ),
           ),
+          // 1. TOP: tabbed settings & inspector (Controls / Entities / JSON / Log)
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 8),
             child: Wrap(
@@ -134,36 +140,48 @@ class ShowcaseDebuggerPanel extends StatelessWidget {
               runSpacing: 4,
               children: [
                 for (final (idx, label) in const [
-                  (0, 'Stats'),
-                  (1, 'Perf'),
-                  (2, 'Controls'),
-                  (3, 'Entities'),
-                  (4, 'JSON'),
-                  (5, 'Log'),
+                  (0, 'Controls'),
+                  (1, 'Entities'),
+                  (2, 'JSON'),
+                  (3, 'Log'),
                 ])
                   ChoiceChip(
                     visualDensity: VisualDensity.compact,
                     materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    padding: const EdgeInsets.symmetric(horizontal: 5),
                     label: Text(label, style: const TextStyle(fontSize: 10)),
-                    selected: activeTab == idx,
+                    selected: tabIndex == idx,
                     onSelected: (_) => onTabChanged(idx),
                   ),
               ],
             ),
           ),
-          const Divider(color: Color(0xFF263248), height: 10),
+          const Divider(color: Color(0xFF263248), height: 8),
           Expanded(
+            flex: 5,
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 10),
-              child: switch (activeTab) {
-                0 => _buildStatsTab(),
-                1 => _buildPerfTab(),
-                2 => ListView(children: controls),
-                3 => _buildEntitiesTab(),
-                4 => _buildJsonTab(),
+              child: switch (tabIndex) {
+                0 => ListView(children: controls),
+                1 => _buildEntitiesTab(),
+                2 => _buildJsonTab(),
                 _ => _buildLogTab(),
               },
+            ),
+          ),
+          const Divider(color: Color(0xFF263248), height: 8),
+          // 2. ALWAYS VISIBLE: Perf sparkline profiler
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            child: _buildPerfSection(),
+          ),
+          const Divider(color: Color(0xFF263248), height: 8),
+          // 3. ALWAYS VISIBLE: Stats under Perf
+          Expanded(
+            flex: 4,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(10, 0, 10, 6),
+              child: _buildStatsSection(),
             ),
           ),
         ],
@@ -171,100 +189,34 @@ class ShowcaseDebuggerPanel extends StatelessWidget {
     );
   }
 
-  Widget _buildStatsTab() {
-    final compRows = <(String, int)>[
-      ('Position', world.componentsOf<Position>().length),
-      ('Shape', world.componentsOf<Shape>().length),
-      ('Collider', world.componentsOf<Collider>().length),
-      ('Light2D', world.componentsOf<Light2D>().length),
-      ('Particle', world.componentsOf<Particle>().length),
-      ('ShaderEffect', world.componentsOf<ShaderEffect>().length),
-    ];
-    final maxCount = compRows.fold<int>(1, (a, b) => a > b.$2 ? a : b.$2);
-
-    return ListView(
+  Widget _buildPerfSection() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
       children: [
-        _metric('Scene', activeScene.title),
-        _metric('Category', activeScene.category.label),
-        _metric('Package', activeScene.packageName),
-        _metric('Entities', '${world.entities.count}'),
-        _metric('Ticks', '$tickCount'),
-        _metric('Paint ms', lastPaintMs.toStringAsFixed(2)),
-        _metric(
-          'Camera',
-          '(${camera.x.toInt()},${camera.y.toInt()}) z=${camera.zoom.toStringAsFixed(2)} r=${(camera.rotation * 180 / 3.141592653589793).toInt()}°',
-        ),
-        const SizedBox(height: 8),
-        const Text(
-          'COMPONENT BREAKDOWN',
-          style: TextStyle(fontSize: 9, color: Colors.white38, letterSpacing: 0.6),
-        ),
-        const SizedBox(height: 4),
-        for (final (label, count) in compRows)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 2),
-            child: Row(
-              children: [
-                SizedBox(
-                  width: 78,
-                  child: Text(label, style: const TextStyle(fontSize: 10, color: Colors.white54)),
-                ),
-                Expanded(
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(3),
-                    child: LinearProgressIndicator(
-                      value: count / maxCount,
-                      minHeight: 6,
-                      backgroundColor: const Color(0xFF0E131B),
-                      color: const Color(0xFFC8A66A),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 6),
-                SizedBox(
-                  width: 28,
-                  child: Text(
-                    '$count',
-                    textAlign: TextAlign.right,
-                    style: const TextStyle(fontSize: 10, color: Colors.white),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        const SizedBox(height: 10),
         Row(
           children: [
-            Expanded(
-              child: ElevatedButton.icon(
-                onPressed: onTogglePause,
-                icon: Icon(paused ? Icons.play_arrow : Icons.pause, size: 14),
-                label: Text(paused ? 'Resume' : 'Pause', style: const TextStyle(fontSize: 11)),
-              ),
+            const Text(
+              'PERF · PAINT SPARKLINE',
+              style: TextStyle(fontSize: 9, color: Colors.white38, letterSpacing: 0.6),
             ),
-            const SizedBox(width: 6),
-            OutlinedButton.icon(
-              onPressed: onReset,
-              icon: const Icon(Icons.refresh, size: 14),
-              label: const Text('Reset', style: TextStyle(fontSize: 11)),
+            const Spacer(),
+            InkWell(
+              onTap: () {
+                perf.clear();
+                onLog('Cleared performance buffer');
+              },
+              child: const Text(
+                'Clear',
+                style: TextStyle(fontSize: 9, color: Color(0xFF4FC3F7)),
+              ),
             ),
           ],
         ),
-      ],
-    );
-  }
-
-  Widget _buildPerfTab() {
-    return ListView(
-      children: [
-        const Text(
-          'PAINT TIME SPARKLINE (ms)',
-          style: TextStyle(fontSize: 9, color: Colors.white38, letterSpacing: 0.6),
-        ),
-        const SizedBox(height: 6),
+        const SizedBox(height: 4),
         Container(
-          height: 92,
-          padding: const EdgeInsets.all(6),
+          height: 52,
+          padding: const EdgeInsets.all(4),
           decoration: BoxDecoration(
             color: const Color(0xFF0B0F16),
             borderRadius: BorderRadius.circular(6),
@@ -275,20 +227,104 @@ class ShowcaseDebuggerPanel extends StatelessWidget {
             child: const SizedBox.expand(),
           ),
         ),
-        const SizedBox(height: 8),
-        _metric('Current', '${lastPaintMs.toStringAsFixed(2)} ms'),
-        _metric('Average', '${perf.avg.toStringAsFixed(2)} ms'),
-        _metric('p95', '${perf.p95.toStringAsFixed(2)} ms'),
-        _metric('Peak', '${perf.max.toStringAsFixed(2)} ms'),
-        _metric('Samples', '${perf.samples.length} / ${perf.capacity}'),
-        const SizedBox(height: 8),
-        OutlinedButton.icon(
-          onPressed: () {
-            perf.clear();
-            onLog('Cleared performance buffer');
-          },
-          icon: const Icon(Icons.cleaning_services, size: 13),
-          label: const Text('Clear Samples', style: TextStyle(fontSize: 10)),
+        const SizedBox(height: 4),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            _miniStat('cur', '${lastPaintMs.toStringAsFixed(2)}ms'),
+            _miniStat('avg', '${perf.avg.toStringAsFixed(2)}ms'),
+            _miniStat('p95', '${perf.p95.toStringAsFixed(2)}ms'),
+            _miniStat('max', '${perf.max.toStringAsFixed(2)}ms'),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _miniStat(String label, String value) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(label, style: const TextStyle(fontSize: 8, color: Colors.white38)),
+        Text(value, style: const TextStyle(fontSize: 9, color: Colors.white, fontFamily: 'monospace')),
+      ],
+    );
+  }
+
+  Widget _buildStatsSection() {
+    final compRows = <(String, int)>[
+      ('Pos', world.componentsOf<Position>().length),
+      ('Shape', world.componentsOf<Shape>().length),
+      ('Col', world.componentsOf<Collider>().length),
+      ('Light', world.componentsOf<Light2D>().length),
+      ('Part', world.componentsOf<Particle>().length),
+      ('FX', world.componentsOf<ShaderEffect>().length),
+    ];
+    final maxCount = compRows.fold<int>(1, (a, b) => a > b.$2 ? a : b.$2);
+
+    return ListView(
+      children: [
+        const Text(
+          'STATS',
+          style: TextStyle(fontSize: 9, color: Colors.white38, letterSpacing: 0.6),
+        ),
+        const SizedBox(height: 3),
+        _metric('Scene', '${activeScene.title} (${activeScene.packageName})'),
+        _metric('Entities', '${world.entities.count} · ticks=$tickCount'),
+        _metric(
+          'Camera',
+          '(${camera.x.toInt()},${camera.y.toInt()}) z=${camera.zoom.toStringAsFixed(2)} r=${(camera.rotation * 180 / 3.141592653589793).toInt()}°',
+        ),
+        const SizedBox(height: 4),
+        for (final (label, count) in compRows)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 1.5),
+            child: Row(
+              children: [
+                SizedBox(
+                  width: 44,
+                  child: Text(label, style: const TextStyle(fontSize: 9, color: Colors.white54)),
+                ),
+                Expanded(
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(3),
+                    child: LinearProgressIndicator(
+                      value: count / maxCount,
+                      minHeight: 5,
+                      backgroundColor: const Color(0xFF0E131B),
+                      color: const Color(0xFFC8A66A),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                SizedBox(
+                  width: 26,
+                  child: Text(
+                    '$count',
+                    textAlign: TextAlign.right,
+                    style: const TextStyle(fontSize: 9, color: Colors.white),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        const SizedBox(height: 6),
+        Row(
+          children: [
+            Expanded(
+              child: ElevatedButton.icon(
+                onPressed: onTogglePause,
+                icon: Icon(paused ? Icons.play_arrow : Icons.pause, size: 13),
+                label: Text(paused ? 'Resume' : 'Pause', style: const TextStyle(fontSize: 10)),
+              ),
+            ),
+            const SizedBox(width: 6),
+            OutlinedButton.icon(
+              onPressed: onReset,
+              icon: const Icon(Icons.refresh, size: 13),
+              label: const Text('Reset', style: TextStyle(fontSize: 10)),
+            ),
+          ],
         ),
       ],
     );
@@ -415,16 +451,16 @@ class ShowcaseDebuggerPanel extends StatelessWidget {
 
   Widget _metric(String label, String value) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 2),
+      padding: const EdgeInsets.symmetric(vertical: 1.5),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           SizedBox(
-            width: 78,
-            child: Text(label, style: const TextStyle(fontSize: 10, color: Colors.white54)),
+            width: 56,
+            child: Text(label, style: const TextStyle(fontSize: 9, color: Colors.white54)),
           ),
           Expanded(
-            child: Text(value, style: const TextStyle(fontSize: 10, color: Colors.white)),
+            child: Text(value, style: const TextStyle(fontSize: 9, color: Colors.white)),
           ),
         ],
       ),

@@ -30,16 +30,13 @@ Explore every ZARVAN subsystem live in one responsive runtime — **26 interacti
 | **Tablet** | `600–959px` | Top search/filter/scene chips + center live stage + collapsible Debugger panel |
 | **Mobile** | `< 600px` | Compact top search/filter/scene chips + top live stage + bottom 5-tab Debugger |
 
-## 6-tab live debugger & profiler
+## Live debugger & always-visible profiler
 
-Every scene includes the same live inspector:
+Every scene shares the same vertical debugger layout:
 
-- **Stats** — active layout tier & viewport size, scene/category/package, entity count, component breakdown bars (`Position`, `Shape`, `Collider`, `Light2D`, `Particle`, `ShaderEffect`), tick count, `paintMs`, camera state, and **Pause / Resume / Reset** buttons.
-- **Perf** — live `paintMs` sparkline graph with Average, p95, Peak, and sample buffer controls.
-- **Controls** — rich scene-specific customization controls (sliders, toggles, presets, spawn/explosion/reseed/roll triggers).
-- **Entities** — searchable live entity list showing entity IDs, names, positions, and attached components.
-- **JSON** — live formatted `world.toJson()` snapshot preview with one-click copy.
-- **Log** — tick-stamped event and debugger action ring buffer with clear control.
+- **Top tabs (`Controls`, `Entities`, `JSON`, `Log`)** — scene-specific customization controls (sliders, toggles, presets, spawn/explosion/reseed/roll triggers), searchable live entity list with ID/name/position/components, formatted `world.toJson()` snapshot with copy button, and tick-stamped event log.
+- **Always visible · `Perf`** — live `paintMs` sparkline graph with `cur`, `avg`, `p95`, `max`, and clear button.
+- **Always visible · `Stats` (under `Perf`)** — scene/category/package, entity count, tick count, camera state, component breakdown bars (`Pos`, `Shape`, `Col`, `Light`, `Part`, `FX`), and **Pause / Resume / Reset** buttons.
 
 ## All 26 scenes
 

@@ -1,3 +1,8 @@
+---
+title: "zarvan_physics"
+description: "بستهٔ فیزیک دوبعدی قطعی زروان شامل حرکت، برخورد، مسیریابی، پرتوکاوی و پرس‌وجوهای مکانی."
+---
+
 # zarvan_physics
 
 **محیط اجرا:** Dart خالص و بدون Flutter · **مخاطب:** توسعه‌دهندگان و بازی‌سازها · **وابستگی‌ها:** `zarvan_core` و `zarvan_core/schemas.dart`

@@ -54,7 +54,7 @@ The generated Flutter app extends `Game`, supplies a starting `Scene`, then call
 
 ## ZARVAN Runtime Benchmarks (27 Dec 2026)
 
-Latest **130-case fullscreen benchmark** measured on a physical **Samsung SM S731B** (Exynos 2400e, Android 17 / API 37, Flutter Profile AOT, Impeller Vulkan, `384×832` logical viewport) — raw data: [Android SM S731B 2026-12-27 JSON](docs/data/android_sm_s731b_2026-12-27.json). All charts and tables report the **latest run only** (no historical P0/before-after series); the [full benchmark report](https://meetarash.ir/zarvan/benchmarks/) includes methodology and cross-engine comparisons.
+Latest **130-case fullscreen benchmark** measured on a physical **Samsung SM S731B** (Exynos 2400e, Android 17 / API 37, Flutter Profile AOT, Impeller Vulkan, `384×832` logical viewport) — raw data: [Android SM S731B 2026-12-27 JSON](docs/data/android_sm_s731b_2026-12-27.json). All charts and tables report the **latest run only**; the [full benchmark report](https://meetarash.ir/zarvan/benchmarks/) includes methodology and cross-engine comparisons.
 
 | Category | Workload | Median | P95 |
 |---|---|---:|---:|

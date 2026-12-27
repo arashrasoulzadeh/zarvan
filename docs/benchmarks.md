@@ -8,7 +8,7 @@ description: "Latest measured ZARVAN runtime benchmarks on Android and desktop, 
 
 # Performance and benchmarks
 
-This page reports the **latest measured runtime snapshot** of ZARVAN — no historical P0 series and no before/after tuning tables. Cross-engine benchmarks are kept in a dedicated section with clear scope notes so game-creation scores and runtime frame timings are never conflated.
+This page reports the **latest measured runtime snapshot** of ZARVAN — strictly current measurements with no historical series or before/after tuning tables. Cross-engine benchmarks are kept in a dedicated section with clear scope notes so game-creation scores and runtime frame timings are never conflated.
 </div>
 
 <div class="zv-metrics">

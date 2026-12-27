@@ -1,90 +1,68 @@
 ---
-title: "خط پایه کارایی P0 و نقشه راه بهینه‌سازی"
-description: "نتایج قابل تکرار بنچمارک P0 برای ZARVAN در ECS، فیزیک، رندرینگ، سناریوهای واقعی گیم‌پلی، حافظه و همزمانی همراه با نقشه راه P1 و P2."
+title: "روش‌شناسی بنچمارک"
+description: "روش اندازه‌گیری، محیط سخت‌افزاری و دستورات بازتولید بنچمارک‌های واقعی زروان."
 ---
 
-# خط پایه کارایی P0 و نقشه راه بهینه‌سازی ZARVAN
+# روش‌شناسی بنچمارک
 
-این گزارش سند تاریخی سنجش عملکرد و پیشنهادهای معماری است؛ فهرست یگانهٔ کارهای ناتمام در [TODO.md](../../TODO.md) نگهداری می‌شود، نه در پیشنهادهای تاریخی این گزارش.
+این صفحه توضیح می‌دهد بنچمارک‌های زروان چگونه اجرا، سنجیده و بازتولید می‌شوند. برای دیدن **آخرین اعداد اندازه‌گیری‌شده** به صفحهٔ [بنچمارک‌ها و کارایی](benchmarks.md) و دادهٔ خام [android_sm_s731b_2026-12-27.json](../data/android_sm_s731b_2026-12-27.json) مراجعه کنید.
 
-این صفحه خط پایه کارایی قابل تکرار فاز P0 موتور ZARVAN را بر پایه اندازه‌گیری واقعی ثبت می‌کند و اولویت‌های بهینه‌سازی P1 و P2 را با شواهد بنچمارک مشخص می‌سازد.
+## ۱. محیط‌ها و ابزارهای اندازه‌گیری
 
-- **داده‌های خوانا برای ماشین**:
-  - **P0 (قبل)**: [`p0_baseline_aot.json`](../data/p0_baseline_aot.json)، [`p0_baseline_aot.csv`](../data/p0_baseline_aot.csv)، [`p0_baseline_jit.json`](../data/p0_baseline_jit.json)، [`p0_baseline_android_sm_s731b.json`](../data/p0_baseline_android_sm_s731b.json)
-  - **P1 (بعد از P1)**: [`p1_baseline_aot.json`](../data/p1_baseline_aot.json)، [`p1_baseline_aot.csv`](../data/p1_baseline_aot.csv)، [`p1_baseline_android_sm_s731b.json`](../data/p1_baseline_android_sm_s731b.json)
-  - **P2 (بعد از P2-A و P2-B)**: [`p2_baseline_aot.json`](../data/p2_baseline_aot.json)، [`p2_baseline_aot.csv`](../data/p2_baseline_aot.csv)، [`p2_baseline_android_sm_s731b.json`](../data/p2_baseline_android_sm_s731b.json) — بهبود کل CPU از P0 تا P2: **-۶۸.۰٪ (۳.۱۲× سریع‌تر)** روی دسکتاپ M1 Pro و **-۸۲.۶٪ (۵.۷۶× سریع‌تر)** روی گوشی اندروید SM-S731B (دسته P2-A؛ گوشی در اجرای P2-B متصل نبود).
-- **اجراکننده یکپارچه**: `python3 tool/run_benchmarks.py --mode=smoke|full [--aot] [--compare=<baseline.json>]`
-- **جریان CI**: `.github/workflows/benchmarks.yml`
+| هدف | ابزار | چه چیزی را می‌سنجد؟ |
+|---|---|---|
+| اندروید (Profile AOT، Impeller Vulkan) | `packages/zarvan_flutter/benchmark/mobile_profile_benchmark.dart` | زمان واقعی UI، `CustomPainter.paint`، نورپردازی، رستر GPU (`FrameTiming`)، `P95`، تعداد فریم‌های جَنک و تغییر RSS در ۱۳۰ سناریوی تمام‌صفحه |
+| دسکتاپ بومی AOT (macOS arm64 / Linux) | `python3 tool/run_benchmarks.py --mode=full --aot` | توان عملیاتی ECS، فیزیک، حافظه و هم‌زمانی با Dart خالص و بدون نوسان JIT |
+| تست بدون رابط Flutter (CPU paint) | `flutter test --no-pub benchmark/rendering_stress_benchmark_test.dart` | فقط زمان رسم CPU در سمت Dart (نه رستر سخت‌افزاری GPU) |
+| وب (CanvasKit / Wasm) | `package:zarvan_core/benchmark.dart` | زمان‌بندی شبیه‌سازی و افکت‌های پس‌پردازش در مرورگر |
 
-## ۱. محیط اندازه‌گیری و روش‌شناسی
+## ۲. قواعد اندازه‌گیری
 
-- **سخت‌افزار**: Apple M1 Pro (۸ هسته CPU، ۱۶ گیگابایت رم)
-- **سیستم‌عامل**: macOS 27.2.1 (`macos_arm64`)
-- **نسخه SDK**: Dart 3.14.2 و Flutter 3.50.2
-- **حالت‌های اندازه‌گیری‌شده**: Native ARM64 AOT (`dart compile exe`)، Dart VM JIT و رندر CPU در `flutter test --no-pub` (تایمینگ GPU از زمان CPU استنباط نمی‌شود).
-- تمام بنچمارک‌ها با بذر تصادفی ثابت (`seed = 42`)، تفکیک فاز مقداردهی اولیه از حالت پایدار و گزارش `mean`، `median`، `min`، `max`، `p95`، `p99` و انحراف معیار اجرا شده‌اند.
+- **بذر تصادفی ثابت:** تمام سناریوها با `seed = 42` اجرا می‌شوند تا نتایج تکرارپذیر باشند.
+- **جداسازی گرم‌کردن:** زمان مقداردهی اولیه (`initMs`) و فریم‌های warm-up خارج از بازهٔ اندازه‌گیری هستند.
+- **گزارش توزیع آماری:** برای هر سناریو مقدارهای `mean`، `median`، `min`، `max`، `p95`، `p99`، `stdDev` و `ops/s` ثبت می‌شود.
+- **گریدبندی سخت‌گیرانهٔ بودجهٔ فریم (روی گوشی):** صحنه‌های رندر در برابر بودجه‌های 30 FPS (`33.33 ms`)، 60 FPS (`16.67 ms`)، 90 FPS (`11.11 ms`)، 120 FPS (`8.33 ms`) و 144 FPS (`6.94 ms`) بر اساس **`P95`**، جَنک صفر و رشد محدود حافظه (`dRSS < 25 MB`) ارزیابی می‌شوند.
+- **گزارش فقط آخرین نتیجه:** صفحات عمومی (`README.md`، `docs/benchmarks.md`، `docs/fa/benchmarks.md`) و نمودارهای SVG فقط آخرین اجرای اندازه‌گیری‌شده را نشان می‌دهند.
 
-## ۲. خلاصه نتایج کلیدی (Native ARM64 AOT)
+## ۳. یادداشت‌های بنچمارک زیرسیستم‌ها
 
-| زیرسیستم | سناریو | تعداد موجودیت | میانه (ms) | P95 (ms) | بودجه فریم |
-|---|---|---:|---:|---:|---|
-| ECS | `FixedStepper + World.step` | ۱۰۰٬۰۰۰ | 0.245 | 0.292 | 144 FPS |
-| ECS | `query<Position>` | ۱٬۰۰۰٬۰۰۰ | 4.746 | 5.386 | 144 FPS |
-| ECS | `spawn + destroy` (رجیستری کامل در برابر حداقلی) | ۱۰٬۰۰۰ | 24.369 در برابر 11.868 | 25.918 | — |
-| ECS | `WorldSnapshot.restoreInto` (۱۰٪ تغییر) | ۵٬۰۰۰ | 28.763 | 29.302 | — |
-| فیزیک | برخورد یکنواخت متراکم | ۱۰٬۰۰۰ | 3.456 | 3.733 | 144 FPS |
-| فیزیک | **برخورد شعاع مختلط (`1x r=200 + 2000x r=4`)** | ۲٬۰۰۱ | **42.434** | **44.279** | **<30 FPS** |
-| فیزیک | مسیریابی A* (`findPath` در برابر `PathfindingJob`) | ۱۲۸×۱۲۸ | 0.919 در برابر **31.103** | 31.341 | 30 FPS |
-| همزمانی | دسته ۳۲تایی `PathfindingJob` (تک‌نخی در برابر ۴ Isolate) | ۳۲ | 20.050 در برابر **5.614** | 6.150 | **۳.۵۷ برابر سریع‌تر** |
-| رندرینگ (CPU) | نقشه کاشی ۱۲۸×۱۲۸ (بدون کش در برابر `StaticTileMapCache`) | ۱۶٬۳۸۴ | 0.327 در برابر **0.160** | 0.302 | 144 FPS |
+### فیلتر مکانی ناحیه‌های مرحله { #level-zones-spatial-filtering }
 
-### نتایج واقعی روی گوشی اندروید (Samsung SM-S731B، اندروید ۱۷، Profile AOT + Impeller Vulkan)
-
-در تمام ۱۰ صحنهٔ استرس رندرینگ روی گوشی واقعی **۰ از ۹۰ فریم افتاده (>16.67 ms)** ثبت شد:
-
-| صحنه / سناریو (روی گوشی واقعی) | میانه UI (ms) | میانه GPU / CPU (ms) | P95 (ms) |
-|---|---:|---:|---:|
-| شبیه‌سازی ۱۰۰٬۰۰۰ موجودیت (`FixedStepper`) | — | **0.624** (CPU) | 0.683 |
-| برخورد شعاع مختلط (`1x r=200 + 2000x r=4`) | — | **44.456** (CPU) | 44.552 |
-| ۱۰٬۰۰۰ اسپرایت دسته‌ای (`drawRawAtlas`) | 2.96 | **1.27** (GPU) | 3.53 (GPU) |
-| نقشه کاشی ۱۲۸×۱۲۸ (بدون کش در برابر `StaticTileMapCache`) | 0.98 در برابر 0.65 | **1.34 در برابر 3.08** (GPU) | 2.30 در برابر 5.51 |
-| نورپردازی ۸ چراغ (چندگذره در برابر `singlePassLighting`) | 1.32 در برابر 1.08 | **2.31 در برابر 2.08** (GPU) | 3.20 در برابر 2.70 |
-| نورپردازی ۸ چراغ با سایه ۴۸ پرتویی | 2.32 | **4.46** (GPU) | 6.01 |
-
-## ۳. نتایج واقعی قبل و بعد از بهینه‌سازی‌های P1 (اجرا و تأیید شده)
-
-تمام ۶ گلوگاه P1 (`P1-1` تا `P1-6`) بدون شکستن API و با قبولی ۱۰۰٪ تست‌ها برطرف شدند:
-
-- **دسکتاپ (Apple M1 Pro AOT)**: مجموع ۱۰۶ بنچمارک CPU از **609.804 ms به 211.659 ms (-65.3% / 2.88× سریع‌تر)** و موارد هدف P1 از **477.265 ms به 85.299 ms (-82.1% / 5.60× سریع‌تر)** کاهش یافت.
-- **موبایل (Samsung SM-S731B اندروید ۱۷ Profile AOT)**: مجموع ۱۳ بنچمارک CPU از **201.001 ms به 33.074 ms (-83.5% / 6.08× سریع‌تر)** و موارد هدف P1 از **195.704 ms به 27.629 ms (-85.9% / 7.08× سریع‌تر)** کاهش یافت. در رندرینگ گوشی، نورپردازی ۸ چراغ با سایه ۴۸ پرتویی **۴۳٪** در UI سریع‌تر شد (2.32 ← 1.32 ms) و تمام ۱۰ صحنه GPU با **۰ فریم افتاده** اجرا شدند.
-
-| بهینه‌سازی | سناریو | دسکتاپ AOT (قبل ← بعد) | گوشی SM-S731B (قبل ← بعد) |
-|---|---|---|---|
-| **P1-1** | برخورد شعاع مختلط (`1x r=200 + 2000x r=4`) | 42.434 ← **1.635 ms** (**۲۶.۰×**) | 44.456 ← **1.874 ms** (**۲۳.۷×**) |
-| **P1-2** | `PathfindingJob` روی شبکه ۱۲۸×۱۲۸ | 31.103 ← **1.643 ms** (**۱۸.۹×**) | 29.020 ← **1.677 ms** (**۱۷.۳×**) |
-| **P1-3** | ایجاد و حذف ۱۰٬۰۰۰ موجودیت (رجیستری کامل) | 24.369 ← **3.512 ms** (**۶.۹×**) | 30.239 ← **3.700 ms** (**۸.۲×**) |
-| **P1-4** | `WorldSnapshot.restoreInto` (۵٬۰۰۰ موجودیت) | 28.763 ← **4.300 ms** (**۶.۷×**) | 27.459 ← **3.825 ms** (**۷.۲×**) |
-| **P1-5** | سایه ۴۸ پرتویی ۸ چراغ + ۰ هشدار شیدر ویندوز | ۴ هشدار ← **۰ هشدار** | UI **2.32 ← 1.32 ms (-43%)** |
-| **P1-6** | `WorldView.entitiesWith<Position>` (۱۰٬۰۰۰) | 0.363 ← **0.009 ms** (**۴۰.۳×**) | — |
-
-### نتایج واقعی قبل و بعد از بهینه‌سازی‌های P2-A و P2-B (اجرا و تأیید شده)
-
-| دسته | بهینه‌سازی | سناریو | قبل ← بعد (دسکتاپ AOT / CPU Paint) | بهبود |
-|---|---|---|---|---|
-| **P2-A** | بهینه‌سازی `SpatialHash` + `_invCellSize` | `SpatialHash` 10k / برخورد متراکم 5k موبایل | 0.562 ← **0.380 ms** · موبایل 4.05 ← **2.67 ms** | **-۳۲.۳٪ / -۳۴.۱٪** |
-| **P2-A** | بهینه‌سازی `raycastEntities` | ۵۰ پرتو روی ۱۰٬۰۰۰ موجودیت | 3.423 ← **2.789 ms** | **-۱۸.۵٪** |
-| **P2-A** | `ReceivePort` پایدار در `JobSystem` | دسته ۳۲تایی `PathfindingJob` (۴ هسته) | 1.323 ← **0.833 ms** | **-۳۷.۱٪** |
-| **P2-A** | `_SpriteBatchPool` + `drawRawAtlas` ذرات | ۱۰٬۰۰۰ اسپرایت موبایل / ۵٬۰۰۰ کالد CPU | موبایل 3.05 ← **2.10 ms** · CPU 1.18 ← **0.66 ms** | **-۳۱.۱٪ / -۴۳.۸٪** |
-| **P2-B** | دسته‌بندی کاشی‌های `TileMap` با `drawRawAtlas` | `TileMap 128×128 (uncached)` | 0.282 ← **0.102 ms** (سریع‌تر از کش 0.161 ms) | **-۶۳.۸٪ (۲.۷۶×)** |
-| **P2-B** | حذف تخصیص تیک به تیک در `Pushable`/`Teleporter`/`Joint`/`Factory` | `PushableSystem` (۵۰×۲٬۰۰۰) / کارخانه ۱k قطعه | 0.707 ← **0.599 ms** (از 1.003 در P0) · کارخانه **0.070 ms** | **-۱۵.۳٪ (-۴۰.۳٪ از P0)** |
-| **P2-B** | خروجی دلتای اختیاری `WorldDeltaExporter` | ۱۰٬۰۰۰ موجودیت (۵٪ تغییر) + `jsonEncode` | 24.203 ms (1.39 MB) ← **1.200 ms (70 KB)** | **-۹۵.۰٪ (۲۰.۲×)** |
-| **P2-B** | `PackedBroadphaseJob` با `TransferableTypedData` | Broadphase روی Isolate (`n=5,000`، ۷۶٬۸۳۵ جفت) | 10.863 ms ← **2.081 ms** | **-۸۰.۸٪ (۵.۲۲×)** |
-
-برای جدول کامل شواهد، تحلیل حافظه (AoS در برابر SoA)، تحلیل همزمانی و نقشه راه P2 به نسخه انگلیسی [P0/P1 Performance Baseline](../performance-baseline.md) مراجعه کنید.
-
-## ۴. بازتولید محلی
+سیستم‌های نوار انتقال و انتقال آنی در صحنه‌های بزرگ و پراکنده از نمایهٔ مکانی هر گام استفاده می‌کنند و ترتیب قطعی پردازش موجودیت‌ها را حفظ می‌کنند. برای اجرای محلی:
 
 ```bash
-python3 tool/run_benchmarks.py --mode=smoke
-python3 tool/run_benchmarks.py --mode=full --aot --suites=ecs,physics,memory,concurrency
+cd packages/zarvan_physics
+dart compile exe benchmark/level_zones_benchmark.dart -o /tmp/level_zones_bench && /tmp/level_zones_bench
 ```
+
+### فضای ذخیرهٔ متغیر (Variable Store)
+
+```bash
+cd packages/zarvan_core
+dart run benchmark/variable_store_benchmark.dart
+```
+
+### ترتیب رسم و حذف خارج از نما
+
+```bash
+cd packages/zarvan_flutter
+flutter test --no-pub benchmark/rendering_stress_benchmark_test.dart --reporter expanded
+```
+
+## ۴. بازتولید کامل مجموعه‌ها
+
+```bash
+# اجرای مجموعه‌های دسکتاپ AOT
+python3 tool/run_benchmarks.py --mode=full --aot --suites=ecs,physics,memory,concurrency,rendering --out-dir=build/benchmarks/YYYY-MM-DD
+python3 tool/run_benchmarks.py --mode=full --suites=gameplay --out-dir=build/benchmarks/YYYY-MM-DD
+
+# اجرای Profile AOT روی گوشی اندروید
+cd packages/zarvan_flutter
+flutter run --profile -d <device-id> -t benchmark/mobile_profile_benchmark.dart
+```
+
+## راهنماهای مرتبط
+
+- [بنچمارک‌ها و کارایی](benchmarks.md)
+- [مفاهیم عملکرد](concepts/performance.md)
+- [پایپ‌لاین رندرینگ](concepts/rendering.md)

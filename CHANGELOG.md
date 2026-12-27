@@ -2,6 +2,24 @@
 
 ## Unreleased
 
+- Add P2 Batch A physics/AI features in `zarvan_physics`:
+  - Extended `JointKind` (`hinge`, `prismatic`, `weld`, `wheel`, `gear`,
+    `pulley`) with limits, motors, ratios, and pulley lengths.
+  - Added `VerletRopeSystem`, `ForceFieldComponent`, and `ForceFieldSystem`.
+  - Added `NavMesh2D` (polygon A*, off-mesh links, dynamic obstacle toggles)
+    and deterministic `computeRvoVelocity` multi-agent avoidance.
+  - Added opt-in `usePackedBroadphaseJob` / `packedJobThreshold` execution
+    path in `CollisionSystem`.
+
+- Wire `SnapshotExtension` into `WorldSnapshot` and `RollbackSession` in
+  `zarvan_core`, and add `RigidBodyWorldSnapshotExtension` in `zarvan_physics`
+  for deterministic rollback/resync of `RigidBodyWorld2D`.
+- Extend `EngineView.ySort` ordering to `Text`, `HudBar`, `ShaderEffect`,
+  `NineSliceSprite`, and `AnimationTransition` draw items.
+- Implement live `EngineView` draw paths for `ClipShape` polygons
+  (`clipShapeToPath`), per-entity scoped masks (`targetEntityId`), and
+  alpha-texture masks (`maskTextureAssetId`).
+
 - Add an inline Dart debugger with project-wide persistent breakpoints,
   source navigation, stepping, variable inspection, launch and attach.
 

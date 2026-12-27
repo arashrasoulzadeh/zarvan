@@ -27,3 +27,5 @@ export 'src/ui/trigger_helpers.dart';
 export 'src/register_physics_components.dart';
 export 'src/install_physics_systems.dart';
 export 'src/physics/line_of_sight.dart';
+export 'src/physics/nav_mesh_2d.dart';
+export 'src/physics/physics_ecs_wrappers.dart';

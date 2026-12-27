@@ -26,11 +26,26 @@ class RollbackSession {
     required this.applyInputs,
     this.fixedDt = 1 / 60,
     this.maxRollbackTicks = 32,
-  });
+    Iterable<SnapshotExtension>? extensions,
+  }) : extensions = extensions == null ? [] : List.of(extensions);
 
   final World world;
   final InputApplier applyInputs;
   final double fixedDt;
+
+  /// Auxiliary state providers captured and restored alongside [world].
+  final List<SnapshotExtension> extensions;
+
+  /// Registers a [SnapshotExtension] (replacing any existing with the same key).
+  void addExtension(SnapshotExtension extension) {
+    extensions.removeWhere((e) => e.key == extension.key);
+    extensions.add(extension);
+  }
+
+  /// Removes a registered [SnapshotExtension] by [key].
+  void removeExtension(String key) {
+    extensions.removeWhere((e) => e.key == key);
+  }
 
   /// How far back an input may still correct history. Older inputs are counted
   /// in [lateInputs] and ignored: keeping unbounded history costs memory, and a
@@ -90,7 +105,7 @@ class RollbackSession {
   /// confirmed.
   void advance(Iterable<int> players) {
     final t = world.tick;
-    _snapshots[t] = WorldSnapshot.capture(world);
+    _snapshots[t] = WorldSnapshot.capture(world, extensions: extensions);
     final inputs = {for (final p in players) p: inputFor(p, t)};
     _used[t] = inputs;
     applyInputs(world, inputs);
@@ -108,7 +123,7 @@ class RollbackSession {
     final snapshot = _snapshots[from];
     if (snapshot == null) return 0;
     final target = world.tick;
-    snapshot.restoreInto(world);
+    snapshot.restoreInto(world, extensions: extensions);
     final replayed = target - from;
     while (world.tick < target) {
       advance(players);
@@ -124,7 +139,7 @@ class RollbackSession {
   /// Returns the ticks replayed.
   int correctState(WorldSnapshot authoritative, Iterable<int> players) {
     final target = world.tick;
-    authoritative.restoreInto(world);
+    authoritative.restoreInto(world, extensions: extensions);
     _snapshots[authoritative.tick] = authoritative;
     _rollbackFrom = null;
     if (authoritative.tick >= target) return 0;

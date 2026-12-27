@@ -2,7 +2,7 @@
 
 # zarvan_physics
 
-[Inventory home](README.md) · 69 paths · Exact paths relative to repository root.
+[Inventory home](README.md) · 73 paths · Exact paths relative to repository root.
 
 Use the public entrypoints, implementation, docs and corresponding tests together. Presence here is not a claim that a file is public API or that its tests pass.
 
@@ -12,7 +12,7 @@ Use the public entrypoints, implementation, docs and corresponding tests togethe
 
 - `packages/zarvan_physics/lib/zarvan_physics.dart`
 
-## Library implementation (22)
+## Library implementation (24)
 
 ### `packages/zarvan_physics/lib/src`
 
@@ -33,7 +33,9 @@ Use the public entrypoints, implementation, docs and corresponding tests togethe
 - `packages/zarvan_physics/lib/src/physics/level_mechanics.dart`
 - `packages/zarvan_physics/lib/src/physics/line_of_sight.dart`
 - `packages/zarvan_physics/lib/src/physics/movement_system.dart`
+- `packages/zarvan_physics/lib/src/physics/nav_mesh_2d.dart`
 - `packages/zarvan_physics/lib/src/physics/pathfinding.dart`
+- `packages/zarvan_physics/lib/src/physics/physics_ecs_wrappers.dart`
 - `packages/zarvan_physics/lib/src/physics/procedural_generation.dart`
 - `packages/zarvan_physics/lib/src/physics/pushable_system.dart`
 - `packages/zarvan_physics/lib/src/physics/raycast.dart`
@@ -48,7 +50,7 @@ Use the public entrypoints, implementation, docs and corresponding tests togethe
 
 - `packages/zarvan_physics/lib/src/ui/trigger_helpers.dart`
 
-## Tests and test support (38)
+## Tests and test support (40)
 
 ### `packages/zarvan_physics/test`
 
@@ -72,12 +74,14 @@ Use the public entrypoints, implementation, docs and corresponding tests togethe
 - `packages/zarvan_physics/test/level_mechanics_test.dart`
 - `packages/zarvan_physics/test/level_zone_spatial_test.dart`
 - `packages/zarvan_physics/test/net_test.dart`
+- `packages/zarvan_physics/test/p2_physics_ai_test.dart`
 - `packages/zarvan_physics/test/pathfinding_test.dart`
 - `packages/zarvan_physics/test/physics_determinism_regression_test.dart`
 - `packages/zarvan_physics/test/procedural_generation_test.dart`
 - `packages/zarvan_physics/test/pushable_system_test.dart`
 - `packages/zarvan_physics/test/raycast_test.dart`
 - `packages/zarvan_physics/test/rigid_body_2d_test.dart`
+- `packages/zarvan_physics/test/rigid_body_rollback_test.dart`
 - `packages/zarvan_physics/test/spatial_hash_test.dart`
 - `packages/zarvan_physics/test/system_presets_test.dart`
 - `packages/zarvan_physics/test/tile_animation_system_test.dart`

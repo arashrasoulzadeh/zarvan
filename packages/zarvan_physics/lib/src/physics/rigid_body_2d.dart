@@ -748,3 +748,24 @@ class RigidBodyWorld2D {
     }
   }
 }
+
+/// [SnapshotExtension] adapter that lets a [RigidBodyWorld2D] participate
+/// automatically in [WorldSnapshot] capture/restore and [RollbackSession]
+/// rewind/reconciliation without coupling `zarvan_core` to `zarvan_physics`.
+class RigidBodyWorldSnapshotExtension implements SnapshotExtension {
+  RigidBodyWorldSnapshotExtension(
+    this.rigidWorld, {
+    this.key = 'rigid_body_world_2d',
+  });
+
+  final RigidBodyWorld2D rigidWorld;
+
+  @override
+  final String key;
+
+  @override
+  Map<String, dynamic> capture() => rigidWorld.captureSnapshot();
+
+  @override
+  void restore(Map<String, dynamic> data) => rigidWorld.restoreSnapshot(data);
+}

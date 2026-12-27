@@ -39,14 +39,15 @@ Standalone priority tiers separated from the existing backlog sections below.
 
 ### P1 — High-impact 2D core capabilities
 
-- [ ] Complete `EngineView` live rendering wiring for non-sprite/non-`Shape`
-  `ySort` items, `ClipShape` polygon/per-entity/alpha-texture draw paths, and
-  automatic `WorldSnapshot`/`RollbackSession` registration for
-  `RigidBodyWorld2D` (`ColliderShape` AABB/OBB/capsule/polygon/segment/compound,
-  `testColliderPair`, `RigidBody2D` friction/sleeping/CCD/manifolds/`TileMap`,
-  `boxCast`/`capsuleCast`/`raycastRigidBodies`, `Camera.visibleWorldBounds` +
-  rotated clamping, `SubViewport`, `CanvasGroup`, `AudioBusGraph`, and unified
-  mouse button/wheel bindings are all shipped).
+- All pure-Dart/Flutter P1 core capabilities are shipped (`ColliderShape`
+  AABB/OBB/capsule/polygon/segment/compound, `testColliderPair`, `RigidBody2D`
+  friction/sleeping/CCD/manifolds/`TileMap` + `RigidBodyWorldSnapshotExtension`
+  for `WorldSnapshot`/`RollbackSession`, `boxCast`/`capsuleCast`/
+  `raycastRigidBodies`, `Camera.visibleWorldBounds` + rotated clamping,
+  `EngineView.ySort` across sprites/`Shape`/`Text`/`HudBar`/`ShaderEffect`/
+  `NineSliceSprite`/`AnimationTransition`, `ClipShape` polygon/per-entity/
+  alpha-texture live draw paths, `SubViewport`, `CanvasGroup`, `AudioBusGraph`,
+  and unified mouse button/wheel bindings).
 
 ### P2 — Lighting, rendering, tilemaps, navigation, and joints
 
@@ -73,14 +74,6 @@ Standalone priority tiers separated from the existing backlog sections below.
   [`shape_painter.dart`](packages/zarvan_rendering/lib/src/rendering/shape_painter.dart):
   textured/UV polygons, cubic Bézier / general path curves, and standalone
   textured lines (`ShapeKind.polygon` filled/stroked/dashed is shipped).
-- [ ] Expand [`joint.dart`](packages/zarvan_physics/lib/src/physics/joint.dart)
-  beyond `spring`, `rope`, and `rod`: hinge/revolute, prismatic/slider, weld,
-  wheel, gear, and pulley joints with angular limits and motors; add an ECS
-  wrapper system for
-  [`verlet_rope.dart`](packages/zarvan_physics/lib/src/physics/verlet_rope.dart)
-  (`resolveFloor`, `resolveCircleObstacle`, and `splitAt` are shipped), plus
-  optional ECS force-field components for general `Position`/`Velocity`
-  entities.
 - [ ] Expand [`tile_map.dart`](packages/zarvan_core/lib/src/world/tile_map.dart)
   and [`autotile.dart`](packages/zarvan_core/lib/src/world/autotile.dart)
   alongside [`static_tile_map_cache.dart`](packages/zarvan_rendering/lib/src/rendering/static_tile_map_cache.dart)
@@ -90,16 +83,6 @@ Standalone priority tiers separated from the existing backlog sections below.
   orthogonal mask), alternative tiles with flip/rotate flags, scene-collection
   tiles, and per-tile animation FPS (`occludesLightTileIds` and `blocksLightAt`
   are shipped).
-- [ ] Add polygon navigation meshes (beyond grid A* in
-  [`pathfinding.dart`](packages/zarvan_physics/lib/src/physics/pathfinding.dart),
-  [`grid_navigation.dart`](packages/zarvan_core/lib/src/turn/grid_navigation.dart),
-  and [`flow_field.dart`](packages/zarvan_core/lib/src/turn/flow_field.dart)),
-  velocity-obstacle multi-agent avoidance (RVO/ORCA), off-mesh navigation links,
-  and dynamic navigation obstacles (`VisionCone`/`isInVisionCone` and
-  `separation` steering are shipped).
-- [ ] Wire `CollisionBroadphaseJob` / `PackedBroadphaseJob` / `PathfindingJob`
-  ([`collision_job.dart`](packages/zarvan_physics/lib/src/physics/collision_job.dart))
-  as opt-in execution paths in `CollisionSystem` where beneficial.
 
 ### P3 — Specialized animation, procedural, media, transport, and Studio editors
 

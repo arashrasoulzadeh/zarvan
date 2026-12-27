@@ -4752,6 +4752,165 @@ class _MobileBenchmarkAppState extends State<_MobileBenchmarkApp> {
       );
     }
 
+    // P2-1. CollisionSystem with opt-in PackedBroadphaseJob (2k colliders)
+    {
+      final w = World(width: 2000, height: 2000);
+      registerCoreComponents(w);
+      w.addSystem(
+        CollisionSystem(usePackedBroadphaseJob: true, packedJobThreshold: 256),
+      );
+      for (var i = 0; i < 2000; i++) {
+        final e = w.spawn();
+        w.componentsOf<Position>().set(
+          e,
+          Position((i % 50) * 16.0, (i ~/ 50) * 16.0),
+        );
+        w.componentsOf<Collider>().set(e, Collider(6));
+      }
+      results.add(
+        runBenchmarkCase(
+          id: 'mobile.p2.collision_packed_job.2k',
+          suite: 'physics',
+          name: 'P2 CollisionSystem PackedBroadphaseJob (n=2000)',
+          entityCount: 2000,
+          seed: seed,
+          warmupIterations: 3,
+          measuredIterations: 15,
+          unit: 'ms/tick',
+          body: () => w.step(1 / 60),
+        ),
+      );
+    }
+
+    // P2-2. Extended Joints (hinge, prismatic, weld, wheel, gear, pulley)
+    {
+      final w = World(width: 2000, height: 2000);
+      registerCoreComponents(w);
+      registerJointComponents(w);
+      w.addSystem(JointSystem());
+      final kinds = [
+        JointKind.hinge,
+        JointKind.prismatic,
+        JointKind.weld,
+        JointKind.wheel,
+        JointKind.gear,
+        JointKind.pulley,
+      ];
+      for (var i = 0; i < 200; i++) {
+        final a = w.spawn();
+        final b = w.spawn();
+        w.componentsOf<Position>().set(a, Position(i * 10.0, 20.0));
+        w.componentsOf<Position>().set(b, Position(i * 10.0 + 40.0, 20.0));
+        w.componentsOf<Velocity>().set(a, Velocity(10, 0));
+        w.componentsOf<Velocity>().set(b, Velocity(0, 0));
+        w.componentsOf<Joint>().set(
+          a,
+          Joint(
+            kind: kinds[i % kinds.length],
+            other: b,
+            length: 40,
+            minAngle: -1.0,
+            maxAngle: 1.0,
+            minTranslation: -20,
+            maxTranslation: 20,
+            motorSpeed: 2.0,
+            maxMotorForce: 50,
+            gearRatio: 1.5,
+            pulleyAnchorAX: i * 10.0,
+            pulleyAnchorAY: 0,
+            pulleyTotalLength: 100,
+          ),
+        );
+      }
+      results.add(
+        runBenchmarkCase(
+          id: 'mobile.p2.joints_extended.200',
+          suite: 'physics',
+          name: 'P2 Extended Joints (200 mixed constraints)',
+          entityCount: 200,
+          seed: seed,
+          warmupIterations: 3,
+          measuredIterations: 15,
+          unit: 'ms/tick',
+          body: () => w.step(1 / 60),
+        ),
+      );
+    }
+
+    // P2-3. NavMesh2D A* across 8x8 polygon grid (64 convex quads)
+    {
+      final polys = <NavPolygon2D>[];
+      for (var r = 0; r < 8; r++) {
+        for (var c = 0; c < 8; c++) {
+          final id = r * 8 + c;
+          final x0 = c * 20.0;
+          final y0 = r * 20.0;
+          polys.add(
+            NavPolygon2D(
+              id: id,
+              vertices: [(x0, y0), (x0 + 20, y0), (x0 + 20, y0 + 20), (x0, y0 + 20)],
+              neighbors: [
+                if (c > 0) id - 1,
+                if (c < 7) id + 1,
+                if (r > 0) id - 8,
+                if (r < 7) id + 8,
+              ],
+            ),
+          );
+        }
+      }
+      final mesh = NavMesh2D(polys);
+      results.add(
+        runBenchmarkCase(
+          id: 'mobile.p2.navmesh_astar.64',
+          suite: 'physics',
+          name: 'P2 NavMesh2D A* (64 polygons, corner-to-corner)',
+          entityCount: 64,
+          seed: seed,
+          warmupIterations: 3,
+          measuredIterations: 25,
+          unit: 'ms/query',
+          body: () => mesh.findPath(fromX: 5, fromY: 5, toX: 155, toY: 155),
+        ),
+      );
+    }
+
+    // P2-4. RVO Multi-Agent Avoidance (64 agents)
+    {
+      final agents = [
+        for (var i = 0; i < 64; i++)
+          RvoAgent(
+            x: (i % 8) * 28.0,
+            y: (i ~/ 8) * 28.0,
+            vx: 40.0,
+            vy: 0.0,
+            radius: 10.0,
+          ),
+      ];
+      results.add(
+        runBenchmarkCase(
+          id: 'mobile.p2.rvo_avoidance.64',
+          suite: 'physics',
+          name: 'P2 RVO Avoidance (64 agents, 12 radial samples)',
+          entityCount: 64,
+          seed: seed,
+          warmupIterations: 3,
+          measuredIterations: 15,
+          unit: 'ms/tick',
+          body: () {
+            for (var i = 0; i < agents.length; i++) {
+              computeRvoVelocity(
+                agent: agents[i],
+                neighbors: agents,
+                preferredVx: 40.0,
+                preferredVy: 0.0,
+              );
+            }
+          },
+        ),
+      );
+    }
+
     // ALGO-9. Verlet Cloth/Chain Network (50 coupled long ropes x 48 nodes)
     {
       final ropes = [

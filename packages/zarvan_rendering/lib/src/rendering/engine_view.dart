@@ -1343,6 +1343,7 @@ class _EnginePainter extends CustomPainter {
     final clipShapes = world.componentsOf<ClipShape>();
     final reveals = <_ClipShapeInfo>[];
     final cutouts = <_ClipShapeInfo>[];
+    Map<int, List<_ClipShapeInfo>>? scopedClips;
     for (var i = 0; i < clipShapes.length; i++) {
       final entity = clipShapes.entityAt(i);
       final shape = clipShapes.denseAt(i);
@@ -1352,7 +1353,12 @@ class _EnginePainter extends CustomPainter {
         shape,
         camera.worldToScreen(worldPos.x, worldPos.y, size),
       );
-      (shape.mode == ClipShapeMode.reveal ? reveals : cutouts).add(info);
+      final target = shape.targetEntityId;
+      if (target != null) {
+        ((scopedClips ??= {})[target] ??= []).add(info);
+      } else {
+        (shape.mode == ClipShapeMode.reveal ? reveals : cutouts).add(info);
+      }
     }
 
     // Collect light render info early so normal-mapped sprites can use it
@@ -1372,12 +1378,24 @@ class _EnginePainter extends CustomPainter {
     if (cutouts.isNotEmpty) canvas.saveLayer(Offset.zero & size, Paint());
 
     canvas.save();
+    final globalRevealTextures = <_ClipShapeInfo>[];
     if (reveals.isNotEmpty) {
       final combined = Path();
+      var hasPathReveal = false;
       for (final info in reveals) {
-        combined.addPath(_clipShapePath(info), Offset.zero);
+        if (info.shape.maskTextureAssetId != null) {
+          globalRevealTextures.add(info);
+        } else {
+          combined.addPath(_clipShapePath(info), Offset.zero);
+          hasPathReveal = true;
+        }
       }
-      canvas.clipPath(combined);
+      if (hasPathReveal) {
+        canvas.clipPath(combined);
+      }
+    }
+    if (globalRevealTextures.isNotEmpty) {
+      canvas.saveLayer(Offset.zero & size, Paint());
     }
 
     canvas.drawRect(Offset.zero & size, Paint()..color = backgroundColor);
@@ -1434,6 +1452,24 @@ class _EnginePainter extends CustomPainter {
       });
     }
 
+    if (scopedClips != null) {
+      for (var i = 0; i < items.length; i++) {
+        final item = items[i];
+        final eid = item.entityId;
+        if (eid == null) continue;
+        final masks = scopedClips[eid];
+        if (masks == null || masks.isEmpty) continue;
+        final inner = item.paint;
+        items[i] = _DrawItem(
+          item.zIndex,
+          item.order,
+          (canvas) => _paintWithScopedClips(canvas, size, masks, inner),
+          sortY: item.sortY,
+          entityId: eid,
+        );
+      }
+    }
+
     // Skip the whole ambient-darkness/lighting pass (a real, measured
     // GPU cost -- see the doc comment on _ambientBrightnessSkipThreshold)
     // whenever it would end up doing nothing visible anyway. A plain
@@ -1459,13 +1495,26 @@ class _EnginePainter extends CustomPainter {
       _drawTileMapDebug(canvas, size, positions);
     }
 
+    if (globalRevealTextures.isNotEmpty) {
+      final maskPaint = Paint()..blendMode = BlendMode.dstIn;
+      for (final info in globalRevealTextures) {
+        _drawMaskTexture(canvas, info, maskPaint);
+      }
+      canvas.restore();
+    }
+
     canvas.restore(); // undo the reveal clip (a no-op if none applied)
 
     if (cutouts.isNotEmpty) {
       // Group cutouts sharing the same blur softness into one Path so Impeller
       // runs one MaskFilter.blur pass per softness level instead of one per shape.
       final bySoftness = <double, Path>{};
+      final texCutouts = <_ClipShapeInfo>[];
       for (final info in cutouts) {
+        if (info.shape.maskTextureAssetId != null) {
+          texCutouts.add(info);
+          continue;
+        }
         final s = info.shape.softness > 0 ? info.shape.softness * camera.zoom : 0.0;
         (bySoftness[s] ??= Path()).addPath(_clipShapePath(info), Offset.zero);
       }
@@ -1476,37 +1525,91 @@ class _EnginePainter extends CustomPainter {
             : null;
         canvas.drawPath(entry.value, paint);
       }
+      if (texCutouts.isNotEmpty) {
+        paint.maskFilter = null;
+        for (final info in texCutouts) {
+          _drawMaskTexture(canvas, info, paint);
+        }
+      }
       canvas.restore(); // composite the holed layer back
     }
     paintStopwatch.stop();
     frameStats?.paintMs = paintStopwatch.elapsedMicroseconds / 1000;
   }
 
-  /// The screen-space `Path` for one `ClipShape` — a circle
-  /// (`addOval`) or a rectangle (`addRect`) centered on
-  /// [_ClipShapeInfo.screenPos], scaled by `Camera.zoom` the same way
-  /// every other world-space size in this file is.
-  Path _clipShapePath(_ClipShapeInfo info) {
-    final shape = info.shape;
-    final path = Path();
-    if (shape.isCircle) {
-      path.addOval(
-        Rect.fromCircle(
-          center: info.screenPos,
-          radius: shape.radius * camera.zoom,
-        ),
-      );
-    } else {
-      path.addRect(
-        Rect.fromCenter(
-          center: info.screenPos,
-          width: shape.width * camera.zoom,
-          height: shape.height * camera.zoom,
-        ),
-      );
+  void _paintWithScopedClips(
+    Canvas canvas,
+    Size size,
+    List<_ClipShapeInfo> masks,
+    void Function(Canvas) paint,
+  ) {
+    final scopedReveals = <_ClipShapeInfo>[];
+    final scopedCutouts = <_ClipShapeInfo>[];
+    for (final info in masks) {
+      (info.shape.mode == ClipShapeMode.reveal ? scopedReveals : scopedCutouts)
+          .add(info);
     }
-    return path;
+    final needsLayer =
+        scopedCutouts.isNotEmpty ||
+        scopedReveals.any((m) => m.shape.maskTextureAssetId != null);
+    if (needsLayer) canvas.saveLayer(Offset.zero & size, Paint());
+    canvas.save();
+    final pathReveals = Path();
+    var hasPathReveal = false;
+    final texReveals = <_ClipShapeInfo>[];
+    for (final info in scopedReveals) {
+      if (info.shape.maskTextureAssetId != null) {
+        texReveals.add(info);
+      } else {
+        pathReveals.addPath(_clipShapePath(info), Offset.zero);
+        hasPathReveal = true;
+      }
+    }
+    if (hasPathReveal) canvas.clipPath(pathReveals);
+    paint(canvas);
+    canvas.restore();
+    if (texReveals.isNotEmpty) {
+      final revealPaint = Paint()..blendMode = BlendMode.dstIn;
+      for (final info in texReveals) {
+        _drawMaskTexture(canvas, info, revealPaint);
+      }
+    }
+    if (scopedCutouts.isNotEmpty) {
+      final cutPaint = Paint()..blendMode = BlendMode.dstOut;
+      for (final info in scopedCutouts) {
+        if (info.shape.maskTextureAssetId != null) {
+          cutPaint.maskFilter = null;
+          _drawMaskTexture(canvas, info, cutPaint);
+        } else {
+          final s =
+              info.shape.softness > 0 ? info.shape.softness * camera.zoom : 0.0;
+          cutPaint.maskFilter = s > 0
+              ? ui.MaskFilter.blur(ui.BlurStyle.normal, s)
+              : null;
+          canvas.drawPath(_clipShapePath(info), cutPaint);
+        }
+      }
+    }
+    if (needsLayer) canvas.restore();
   }
+
+  void _drawMaskTexture(Canvas canvas, _ClipShapeInfo info, Paint paint) {
+    final assetId = info.shape.maskTextureAssetId;
+    if (assetId == null || !atlasRegistry.has(assetId)) return;
+    final img = atlasRegistry.resolve(assetId).image;
+    final w = info.shape.width * camera.zoom;
+    final h = info.shape.height * camera.zoom;
+    final dst = Rect.fromCenter(center: info.screenPos, width: w, height: h);
+    final src = Rect.fromLTWH(0, 0, img.width.toDouble(), img.height.toDouble());
+    canvas.drawImageRect(img, src, dst, paint);
+  }
+
+  /// The screen-space `Path` for one `ClipShape` — a closed polygon (when
+  /// `polygon` has `>= 3` vertices), circle (`addOval`), or rectangle
+  /// (`addRect`) centered on [_ClipShapeInfo.screenPos], scaled by
+  /// `Camera.zoom`.
+  Path _clipShapePath(_ClipShapeInfo info) =>
+      clipShapeToPath(info.shape, info.screenPos, camera.zoom);
 
   /// Draws [items] in order; with an active `BackdropBlur` the ones below its
   /// `belowZIndex` go through one blurred layer first.
@@ -3083,7 +3186,8 @@ class _EnginePainter extends CustomPainter {
         );
       }
       for (final i in fallbackIndices) {
-        final sortY = positions.get(sprites.entityAt(i))?.y ?? 0.0;
+        final entity = sprites.entityAt(i);
+        final sortY = positions.get(entity)?.y ?? 0.0;
         items.add(
           _DrawItem(
             z,
@@ -3091,6 +3195,7 @@ class _EnginePainter extends CustomPainter {
             (canvas) =>
                 _paintSpriteIndividually(canvas, size, positions, sprites, i),
             sortY: sortY,
+            entityId: entity,
           ),
         );
       }
@@ -3553,7 +3658,10 @@ class _EnginePainter extends CustomPainter {
       if (pos == null || !atlasRegistry.has(transition.atlasId)) continue;
 
       items.add(
-        _DrawItem(transition.zIndex, order++, (canvas) {
+        _DrawItem(
+          transition.zIndex,
+          order++,
+          (canvas) {
           final atlas = atlasRegistry.resolve(transition.atlasId);
           final srcRect = atlas.regionFor(transition.region);
           final renderScale =
@@ -3586,7 +3694,10 @@ class _EnginePainter extends CustomPainter {
             Paint()..color = Color.fromRGBO(255, 255, 255, transition.alpha),
           );
           canvas.restore();
-        }),
+        },
+          sortY: pos.y,
+          entityId: entity,
+        ),
       );
     }
     return order;
@@ -4457,7 +4568,10 @@ class _EnginePainter extends CustomPainter {
       }
 
       items.add(
-        _DrawItem(text.zIndex, order++, (canvas) {
+        _DrawItem(
+          text.zIndex,
+          order++,
+          (canvas) {
           final scale = text.screenSpace ? 1.0 : camera.zoom;
           final effectiveFontSize = text.fontSize * scale * text.textScale;
           final fontFamily =
@@ -4548,7 +4662,10 @@ class _EnginePainter extends CustomPainter {
             screenPos.dy - painter.height / 2,
           );
           painter.paint(canvas, paintOffset);
-        }),
+        },
+          sortY: pos.y,
+          entityId: entity,
+        ),
       );
     }
     return order;
@@ -4608,8 +4725,15 @@ class _EnginePainter extends CustomPainter {
     if (byZ == null) return order;
     for (final entry in byZ.entries) {
       final batch = entry.value;
+      if (ySort && batch.length > 1) {
+        batch.sort((a, b) => a.y.compareTo(b.y));
+      }
+      final batchSortY = batch.isEmpty ? 0.0 : batch.last.y;
       items.add(
-        _DrawItem(entry.key, order++, (canvas) {
+        _DrawItem(
+          entry.key,
+          order++,
+          (canvas) {
           final vBatch = _ShapeBatch.shared..reset();
           for (var i = 0; i < batch.length; i++) {
             final b = batch[i];
@@ -4622,7 +4746,9 @@ class _EnginePainter extends CustomPainter {
             }
           }
           vBatch.flush(canvas, Paint());
-        }),
+        },
+          sortY: batchSortY,
+        ),
       );
     }
     return order;
@@ -4758,7 +4884,10 @@ class _EnginePainter extends CustomPainter {
         zIndex: fx.zIndex,
       );
       items.add(
-        _DrawItem(fx.zIndex, order++, (canvas) {
+        _DrawItem(
+          fx.zIndex,
+          order++,
+          (canvas) {
           // An effect wholly off the screen (a cloud drifting out, a panel
           // being faded) costs a full fragment pass for nothing: skip it.
           if (!shaderEffectOnScreen(
@@ -4876,7 +5005,10 @@ class _EnginePainter extends CustomPainter {
               ..blendMode = isGlow ? BlendMode.plus : BlendMode.srcOver,
           );
           if (fx.rotation != 0) canvas.restore();
-        }),
+        },
+          sortY: pos.y,
+          entityId: entity,
+        ),
       );
     }
     effectShaders.prune(effects);
@@ -4910,8 +5042,15 @@ class _EnginePainter extends CustomPainter {
     if (byZ == null) return order;
     for (final entry in byZ.entries) {
       final list = entry.value;
+      if (ySort && list.length > 1) {
+        list.sort((a, b) => a.y.compareTo(b.y));
+      }
+      final listSortY = list.isEmpty ? 0.0 : list.last.y;
       items.add(
-        _DrawItem(entry.key, order++, (canvas) {
+        _DrawItem(
+          entry.key,
+          order++,
+          (canvas) {
           // Batch all 9 sub-rects sharing an atlas image into one drawVertices call.
           Map<ui.Image, _MirrorBatch>? batches;
           ui.Image? currentImg;
@@ -4967,7 +5106,9 @@ class _EnginePainter extends CustomPainter {
               b.value.draw(canvas, b.key);
             }
           }
-        }),
+        },
+          sortY: listSortY,
+        ),
       );
     }
     return order;
@@ -4984,8 +5125,46 @@ class _DrawItem {
   final int zIndex;
   final int order;
   final double sortY;
+  final int? entityId;
   final void Function(Canvas canvas) paint;
-  _DrawItem(this.zIndex, this.order, this.paint, {this.sortY = 0.0});
+  _DrawItem(
+    this.zIndex,
+    this.order,
+    this.paint, {
+    this.sortY = 0.0,
+    this.entityId,
+  });
+}
+
+/// Builds a screen-space [Path] for [shape] centered at [screenPos] scaled by
+/// [zoom]. Prefers [ClipShape.polygon] when it has at least 3 vertices;
+/// otherwise builds a circle or rectangle.
+Path clipShapeToPath(ClipShape shape, Offset screenPos, double zoom) {
+  final path = Path();
+  final poly = shape.polygon;
+  if (poly != null && poly.length >= 3) {
+    path.moveTo(screenPos.dx + poly[0].$1 * zoom, screenPos.dy + poly[0].$2 * zoom);
+    for (var i = 1; i < poly.length; i++) {
+      path.lineTo(
+        screenPos.dx + poly[i].$1 * zoom,
+        screenPos.dy + poly[i].$2 * zoom,
+      );
+    }
+    path.close();
+    return path;
+  }
+  if (shape.isCircle) {
+    path.addOval(Rect.fromCircle(center: screenPos, radius: shape.radius * zoom));
+  } else {
+    path.addRect(
+      Rect.fromCenter(
+        center: screenPos,
+        width: shape.width * zoom,
+        height: shape.height * zoom,
+      ),
+    );
+  }
+  return path;
 }
 
 /// One light's precomputed render data for `_EnginePainter._drawLighting`

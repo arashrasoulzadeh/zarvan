@@ -1,6 +1,20 @@
 import '../ecs/entity.dart';
 import '../ecs/world.dart';
 
+/// Pluggable auxiliary state provider captured alongside [WorldSnapshot] and
+/// restored during rollback/resync without coupling `zarvan_core` to external
+/// simulation modules (e.g. `RigidBodyWorld2D` in `zarvan_physics`).
+abstract interface class SnapshotExtension {
+  /// Unique JSON key stored under `WorldSnapshot.extensions`.
+  String get key;
+
+  /// Returns a deep-copyable JSON map representing this extension's state.
+  Map<String, dynamic> capture();
+
+  /// Restores this extension's state from data previously returned by [capture].
+  void restore(Map<String, dynamic> data);
+}
+
 /// A world frozen at one tick: every entity's components as plain JSON, keyed by
 /// entity id. The unit of rollback and network sync.
 ///
@@ -18,18 +32,37 @@ class WorldSnapshot {
   /// from network data, which never carry the server's stream.
   final int? randomState;
 
+  /// Optional auxiliary state captured from registered [SnapshotExtension]s.
+  final Map<String, Map<String, dynamic>> extensions;
+
   WorldSnapshot(
     this.tick,
     Map<EntityId, Map<String, dynamic>> entities, {
     this.randomState,
-  }) : entities = Map.unmodifiable(entities);
+    Map<String, Map<String, dynamic>> extensions = const {},
+  }) : entities = Map.unmodifiable(entities),
+       extensions = Map.unmodifiable(extensions);
 
-  factory WorldSnapshot.capture(World world) {
+  factory WorldSnapshot.capture(
+    World world, {
+    Iterable<SnapshotExtension>? extensions,
+  }) {
     final active = world.components.activeRegistrations();
-    return WorldSnapshot(world.tick, {
-      for (final id in world.entities.all)
-        id: _copy(world.components.serializeEntityWith(id, active)),
-    }, randomState: world.random.state);
+    final extMap = <String, Map<String, dynamic>>{};
+    if (extensions != null) {
+      for (final ext in extensions) {
+        extMap[ext.key] = _copy(ext.capture());
+      }
+    }
+    return WorldSnapshot(
+      world.tick,
+      {
+        for (final id in world.entities.all)
+          id: _copy(world.components.serializeEntityWith(id, active)),
+      },
+      randomState: world.random.state,
+      extensions: extMap,
+    );
   }
 
   /// Rebuilds [world] to match this snapshot exactly: entities not in it are
@@ -37,7 +70,7 @@ class WorldSnapshot {
   /// entity whose components differ is updated from the snapshot. Entities
   /// already identical are left alone, so a rollback of a mostly-unchanged
   /// world touches only what moved.
-  void restoreInto(World world) {
+  void restoreInto(World world, {Iterable<SnapshotExtension>? extensions}) {
     if (world.entities.count > 0) {
       List<EntityId>? toRemove;
       for (final id in world.entities.all) {
@@ -73,21 +106,41 @@ class WorldSnapshot {
     world.setTick(tick);
     final random = randomState;
     if (random != null) world.random.state = random;
+    if (extensions != null) {
+      for (final ext in extensions) {
+        final data = this.extensions[ext.key];
+        if (data != null) ext.restore(_copy(data));
+      }
+    }
   }
 
   Map<String, dynamic> toJson() => {
     'tick': tick,
     'entities': {for (final e in entities.entries) '${e.key}': e.value},
     if (randomState != null) 'random': randomState,
+    if (extensions.isNotEmpty) 'extensions': extensions,
   };
 
-  factory WorldSnapshot.fromJson(Map<String, dynamic> json) =>
-      WorldSnapshot((json['tick'] as num).toInt(), {
+  factory WorldSnapshot.fromJson(Map<String, dynamic> json) {
+    final rawExt = json['extensions'] as Map?;
+    final ext = rawExt == null
+        ? const <String, Map<String, dynamic>>{}
+        : {
+            for (final e in rawExt.entries)
+              '${e.key}': _copy((e.value as Map).cast<String, dynamic>()),
+          };
+    return WorldSnapshot(
+      (json['tick'] as num).toInt(),
+      {
         for (final e in (json['entities'] as Map).entries)
           int.parse(e.key as String): _copy(
             (e.value as Map).cast<String, dynamic>(),
           ),
-      }, randomState: (json['random'] as num?)?.toInt());
+      },
+      randomState: (json['random'] as num?)?.toInt(),
+      extensions: ext,
+    );
+  }
 
   static Map<String, dynamic> _copy(Map<String, dynamic> m) {
     final out = <String, dynamic>{};

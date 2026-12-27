@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:zarvan_core/zarvan_core.dart';
+import 'collision_job.dart';
 import 'collision_shapes_2d.dart';
 import 'spatial_hash.dart';
 
@@ -44,7 +45,19 @@ class CollisionSystem implements System {
   /// Pass an explicit value only if you've profiled a specific scene
   /// and know better than the auto-sizing.
   final double? cellSize;
-  CollisionSystem({this.cellSize});
+
+  /// When `true` and collider count reaches [packedJobThreshold] (with only
+  /// circular colliders), broadphase executes via [PackedBroadphaseJob].
+  final bool usePackedBroadphaseJob;
+
+  /// Minimum collider count required to dispatch [PackedBroadphaseJob].
+  final int packedJobThreshold;
+
+  CollisionSystem({
+    this.cellSize,
+    this.usePackedBroadphaseJob = false,
+    this.packedJobThreshold = 512,
+  });
 
   /// Reused across ticks instead of building a fresh `SpatialHash`
   /// (and re-allocating every occupied cell's bucket `List`) every
@@ -222,7 +235,41 @@ class CollisionSystem implements System {
       }
     }
 
-    hash.forEachNearbyPair((ia, ib) => resolveDensePair(ia, ib, null, false));
+    if (usePackedBroadphaseJob &&
+        !hasNonCircle &&
+        _largeEntities.isEmpty &&
+        count >= packedJobThreshold) {
+      final jobIds = Int32List(count);
+      final jobPositions = Float64List(count * 2);
+      var packedCount = 0;
+      for (var i = 0; i < count; i++) {
+        if (denseR[i] <= 0 && positions.get(colliders.entityAt(i)) == null) {
+          continue;
+        }
+        jobIds[packedCount] = i;
+        jobPositions[packedCount * 2] = denseX[i];
+        jobPositions[packedCount * 2 + 1] = denseY[i];
+        packedCount++;
+      }
+      final packed = const PackedBroadphaseJob().run(
+        PackedBroadphaseInput.pack(
+          cellSize: hashCellSize,
+          worldWidth: world.width,
+          ids: packedCount == count
+              ? jobIds
+              : Int32List.sublistView(jobIds, 0, packedCount),
+          positions: packedCount == count
+              ? jobPositions
+              : Float64List.sublistView(jobPositions, 0, packedCount * 2),
+        ),
+      );
+      final pairs = packed.materializePairs();
+      for (var p = 0; p < pairs.length; p += 2) {
+        resolveDensePair(pairs[p], pairs[p + 1], null, false);
+      }
+    } else {
+      hash.forEachNearbyPair((ia, ib) => resolveDensePair(ia, ib, null, false));
+    }
 
     // Check large-vs-small and large-vs-large pairs directly so a handful of
     // oversized colliders never force a giant cell size onto small colliders.

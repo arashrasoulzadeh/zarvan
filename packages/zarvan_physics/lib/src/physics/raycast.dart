@@ -1,7 +1,9 @@
 import 'dart:math';
+import 'dart:typed_data';
 
 import 'package:zarvan_core/zarvan_core.dart';
 
+import 'geometry_2d.dart';
 import 'spatial_hash.dart';
 /// Where a ray first hit something — a `TileMap` cell (`raycastTileMap`)
 /// or an entity (`raycastEntities`). [entity] is set only for the
@@ -497,6 +499,66 @@ List<EntityId> queryAabb(
     if (dx * dx + dy * dy <= r * r) {
       matches.add(entity);
     }
+  }
+  matches.sort();
+  return matches;
+}
+
+/// Returns all `Collider` entities overlapping a closed polygon defined by
+/// vertex coordinates [xs] and [ys] (same length, `>= 3`), sorted by entity ID.
+///
+/// Tests whether each collider's center lies inside the polygon (via
+/// `pointInClosedTrail2D`) or within its `radius` of any polygon edge.
+List<EntityId> queryPolygon(
+  World world, {
+  required Float64List xs,
+  required Float64List ys,
+  EntityId? exclude,
+}) {
+  final n = xs.length;
+  if (n < 3 || ys.length != n) return const [];
+  final positions = world.componentsOf<Position>();
+  final colliders = world.componentsOf<Collider>();
+  final matches = <EntityId>[];
+
+  for (var i = 0; i < colliders.length; i++) {
+    final entity = colliders.entityAt(i);
+    if (entity == exclude) continue;
+    final pos = positions.get(entity);
+    if (pos == null) continue;
+    if (pointInClosedTrail2D(
+      pos.x,
+      pos.y,
+      xs,
+      ys,
+      startIndex: 0,
+      endIndex: n,
+      closeX: xs[0],
+      closeY: ys[0],
+    )) {
+      matches.add(entity);
+      continue;
+    }
+    final rSq = colliders.denseAt(i).radius * colliders.denseAt(i).radius;
+    var hit = false;
+    for (var j = 0; j < n; j++) {
+      final k = (j + 1) % n;
+      final ex = xs[k] - xs[j];
+      final ey = ys[k] - ys[j];
+      final eLenSq = ex * ex + ey * ey;
+      final t = eLenSq > 1e-12
+          ? (((pos.x - xs[j]) * ex + (pos.y - ys[j]) * ey) / eLenSq).clamp(0.0, 1.0)
+          : 0.0;
+      final cx = xs[j] + ex * t;
+      final cy = ys[j] + ey * t;
+      final dx = pos.x - cx;
+      final dy = pos.y - cy;
+      if (dx * dx + dy * dy <= rSq) {
+        hit = true;
+        break;
+      }
+    }
+    if (hit) matches.add(entity);
   }
   matches.sort();
   return matches;

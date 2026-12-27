@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:zarvan_core/zarvan_core.dart';
 import 'package:test/test.dart';
 
@@ -433,6 +435,13 @@ void main() {
       final roundTrip = VisionCone.fromJson(cone.toJson());
       expect(roundTrip.range, cone.range);
       expect(roundTrip.fovRadians, closeTo(cone.fovRadians, 1e-9));
+
+      final polyHits = queryPolygon(
+        world,
+        xs: Float64List.fromList([0, 20, 20, 0]),
+        ys: Float64List.fromList([-10, -10, 10, 10]),
+      );
+      expect(polyHits, [close]);
     });
   });
 }

@@ -1,10 +1,16 @@
 ---
-title: "Faster builds with agent-readable plans"
-description: "Inspect, diagnose and safely resume ZARVAN pipelines with structured reports and content-aware caching."
+title: "Faster game builds with agent-readable plans, preflight checks, and safe resume"
+description: "Inspect build graphs without running handlers, catch missing tools with preflight, diagnose failures by run ID, and safely resume from verified content-aware caches."
 date: "2026-12-26"
 ---
-A build agent needs to know what will run, why a step failed and which work
-can be reused. ZARVAN now exposes those answers through the build CLI.
+
+# Faster game builds with agent-readable plans, preflight checks, and safe resume
+
+Before an engineer or coding agent kicks off a multi-minute game build, it helps to know three things up front: **what steps will run**, **whether the machine has everything needed**, and **what cached work can be skipped safely**.
+
+ZARVAN exposes all three directly through structured JSON reports in `zarvan build`.
+
+## Plan, preflight, diagnose, and resume
 
 ```bash
 zarvan build web --plan --json
@@ -13,21 +19,32 @@ zarvan build --diagnose=RUN_ID --json
 zarvan build --resume=FAILED_RUN_ID --json
 ```
 
-Plans inspect the graph without running handlers. Preflight checks local
-prerequisites and reports actions to take. Resume requires verified cache
-entries for previously successful steps.
+Each flag serves a distinct stage of the loop:
 
-## Reuse work safely
+| Command | Runs build handlers? | What it gives you |
+|---|---|---|
+| `--plan --json` | No | Full dependency graph, step order, and predicted cache hits |
+| `--preflight --json` | No | Checks local SDKs/tools and returns concrete fix actions if something is missing |
+| `--diagnose=RUN_ID --json` | No | Summarizes the failed step, logs, timings, and likely cause from history |
+| `--resume=FAILED_RUN_ID --json` | Only uncached/failed steps | Reuses **verified** cache entries for steps that already succeeded |
 
-Declare tool versions through `cacheTools` and relevant environment names
-through `cacheEnv`. Asset packs now reuse unchanged, verified archives.
-Capacity limits can keep several memory-heavy steps from running together.
-Trusted CI workers can share a filesystem cache using `--cache-dir`.
+## Content-aware caching that stays honest
 
-## Measure the difference
+Caching is only useful if it does not serve stale outputs. ZARVAN lets pipeline authors declare exact invalidation inputs:
 
-Run `dart run tool/build_pipeline_benchmark.dart 100` from
-`packages/zarvan_tools` to compare cold, unchanged and single-input builds.
-The benchmark checks how many steps actually ran. See the
-[build guide](../../docs/tools/build.md) for the full configuration and
-limitations, including the trust requirements for shared caches.
+- **`cacheTools`:** includes relevant tool versions in the cache key.
+- **`cacheEnv`:** hashes declared environment variable names that affect output.
+- **Asset pack verification:** unchanged, verified archives are reused instead of repacked.
+- **Concurrency/capacity limits:** prevents multiple memory-heavy steps from competing for RAM at the same time.
+
+Trusted CI workers can also share a filesystem cache directory via `--cache-dir`. Because shared caches execute or ship derived artifacts, restrict them to trusted build environments only.
+
+## Measuring cache effectiveness
+
+To verify caching on your own machine, run the built-in benchmark from `packages/zarvan_tools`:
+
+```bash
+dart run tool/build_pipeline_benchmark.dart 100
+```
+
+It compares **cold**, **unchanged**, and **single-input** rebuilds and reports exactly how many steps actually executed. See the [build guide](../../docs/tools/build.md) for full configuration details and cache trust rules.

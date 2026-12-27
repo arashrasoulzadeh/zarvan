@@ -1,21 +1,31 @@
 ---
-title: "Faster sparse conveyor and teleporter zones"
-description: "ZARVAN filters large zone scans spatially while preserving deterministic processing order."
+title: "Faster sparse conveyor and teleporter zones with spatial filtering"
+description: "Spatial indexing cuts 20k-body conveyor updates from 9.29 ms to 2.51 ms and teleporters from 30.53 ms to 2.86 ms while preserving deterministic processing order."
 date: "2026-03-19"
 ---
 
-# Faster sparse conveyor and teleporter zones
+# Faster sparse conveyor and teleporter zones with spatial filtering
 
-Large levels can contain many bodies and widely separated conveyor or
-teleporter zones. ZARVAN now indexes body positions during the zone update
-and checks nearby candidates in the original component order. Moved bodies
-are indexed again for later zones. Small or clustered workloads retain the
-scan path.
+Level mechanics like conveyors and teleporters look trivial until a map grows to thousands of physics bodies and hundreds of active zones. A naive `zones × bodies` nested loop degrades rapidly into quadratic work, even when each zone only covers a tiny corner of the level.
 
-In a macOS arm64 AOT microbenchmark with 20,000 bodies and 200 sparse zones,
-median conveyor update time fell from 9.29 ms to 2.51 ms. Teleporter time fell
-from 30.53 ms to 2.86 ms. Tail timings vary, and the conveyor P95 increased
-slightly in this run. These figures measure CPU system updates.
+ZARVAN now filters large sparse zone updates spatially while keeping simulation order strictly deterministic.
 
-See the [benchmark report](../../docs/performance-baseline.md#level-zones-spatial-filtering)
-for the methodology, clustered results and reproduction commands.
+## How the spatial filter preserves determinism
+
+During a zone update, the engine indexes current body positions into a spatial grid and queries only candidate bodies near each zone's bounds. Two guarantees keep replays identical across runs and platforms:
+
+1. **Original component order:** candidates returned from nearby grid cells are processed in their exact original component order, not hash-bucket order.
+2. **Immediate re-indexing after moves:** when a teleporter or conveyor moves a body, that body is re-indexed right away so later zones in the same tick see its updated position.
+
+Small maps or heavily clustered zone layouts automatically keep the plain linear scan path, avoiding index-building overhead when it would not pay off.
+
+## Measured results (macOS arm64 AOT)
+
+| Workload | Before (median) | After (median) | Speedup |
+|---|---:|---:|---:|
+| Conveyor · 20,000 bodies / 200 sparse zones | `9.29 ms` | **`2.51 ms`** | **3.7×** |
+| Teleporter · 20,000 bodies / 200 sparse zones | `30.53 ms` | **`2.86 ms`** | **10.7×** |
+
+These numbers measure pure CPU system update cost under Dart AOT on macOS arm64. As with any spatial structure, tail timings (`P95`) can fluctuate with memory layout and GC timing — in the initial capture, conveyor `P95` ticked slightly higher even though the median dropped by 73%.
+
+For full clustered-zone results, allocation profiles, and exact reproduction commands, see [level zone spatial filtering](../../docs/benchmarks.md#level-zone-spatial-filtering) and [performance baseline notes](../../docs/performance-baseline.md#level-zones-spatial-filtering).

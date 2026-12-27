@@ -1,17 +1,39 @@
 ---
-title: "A project workspace for games with or without levels"
-description: "Explore content, file references and run controls across a ZARVAN project."
+title: "A unified project workspace for ZARVAN games with or without levels"
+description: "Browse Dart, JSON, images, audio, and config files together, trace dependency links, edit schema-checked JSON trees, and run entrypoints from ZARVAN Studio."
 date: "2026-12-26"
 ---
-Studio's Project workspace brings content, dependencies and run controls
-together. Browse Dart, JSON, images, audio and configuration files from one
-project-wide list.
 
-The dependency view follows resolved Dart directives and JSON file paths.
-Select a node to explore its incoming and outgoing links. Dynamic references
-and external packages are outside this view.
+# A unified project workspace for ZARVAN games with or without levels
 
-JSON files can be edited in a tree with search, undo/redo, scalar replacement
-and checks against a local schema. The Run tab launches a Dart or Flutter
-entry point and displays its output. See the [Studio guide](../../docs/studio/user-guide.md)
-for details.
+Not every 2D game revolves around a tile-based level editor. Quiz games, idle games, puzzle loops, and card battlers live mostly in Dart code, JSON tables, audio banks, and configuration files. ZARVAN Studio's **Project workspace** is designed so those projects get the same structured tooling as platformers and RPGs.
+
+## One project-wide view across every file type
+
+Instead of jumping between a code IDE, a file manager, and separate JSON tools, the Project workspace lists Dart sources, JSON data, images, audio clips, and configuration files in a single searchable index. That matters as projects grow past a few dozen files: you can locate a stray sound effect or an outdated prefab table in seconds without knowing which folder originally owned it.
+
+## Tracing real dependencies
+
+The dependency view parses resolved Dart directives (`import`, `export`, `part`) and JSON file paths to build a navigable graph of how your project connects. Selecting any node highlights two things immediately:
+
+- **Incoming links:** which files depend on this script, prefab, or asset.
+- **Outgoing links:** what this file pulls in to run or render.
+
+Because this view relies on static resolution, **dynamic runtime string paths and external pub packages are intentionally outside its scope**. It catches concrete dead files and risky renames cleanly without inventing false connections.
+
+## Schema-checked JSON editing
+
+Hand-editing deeply nested JSON files is an easy way to ship a typo that only fails at runtime. Studio provides a dedicated JSON tree editor with:
+
+- Fast search across keys and values
+- Full undo/redo history
+- Bulk scalar replacement for quick balancing passes
+- Validation against a local schema before saving
+
+For game designers or coding agents editing balance tables, dialog scripts, or level metadata, schema checks catch missing keys and wrong value types immediately rather than during playtesting.
+
+## Running Dart and Flutter entrypoints
+
+The **Run** tab launches a chosen Dart or Flutter entrypoint directly inside Studio and streams stdout and stderr in place. Whether you are testing a pure-Dart headless simulation, running a CLI tool, or booting the full game app, output stays right beside the files you are editing.
+
+For keyboard shortcuts, project templates, and platform notes, read the [Studio user guide](../../docs/studio/user-guide.md).

@@ -1,13 +1,16 @@
 ---
-title: "Build operations for repeatable ZARVAN releases"
-description: "Check toolchains, compare independent builds and manage trusted workers and release artifacts."
+title: "Repeatable release operations: toolchain locks, SBOMs, provenance, and promotion"
+description: "Lock Dart and Flutter versions, compare independent builds for reproducibility, generate dependency SBOMs and provenance records, and manage local release promotions."
 date: "2026-03-19"
 ---
 
-# Build operations for repeatable ZARVAN releases
+# Repeatable release operations: toolchain locks, SBOMs, provenance, and promotion
 
-ZARVAN can lock tool versions, inspect build timings and compare independent
-builds. A lockfile catches SDK drift before a configured build starts.
+Shipping a game once is hard enough; reproducing that exact build six months later to ship a hotfix is where unpinned toolchains quietly break teams. One minor SDK drift or unrecorded build flag can change output behavior or break store packaging.
+
+ZARVAN's `build-ops` and `release` commands bring lightweight, practical reproducibility checks straight into the engine CLI.
+
+## Locking toolchains and checking drift
 
 ```bash
 zarvan build-ops lock --tool dart=dart --tool flutter=flutter
@@ -16,14 +19,16 @@ zarvan build-ops reproduce --platform web --release --artifact build/web
 zarvan build --profile-report
 ```
 
-Generate a Dart dependency SBOM and an unsigned provenance record alongside
-release artifacts. The provenance includes the Git revision, input hashes and
-artifact hashes. Use a separate signing process when publisher authentication
-is required.
+- **`build-ops lock`** records exact local tool versions so drift is caught before a release build starts.
+- **`build --doctor`** checks the workspace and environment against expected prerequisites.
+- **`build-ops reproduce`** compares independent builds of an artifact to highlight non-deterministic outputs.
+- **`build --profile-report`** breaks down where build time was actually spent.
 
-Trusted CI workers can share verified cache entries over an authenticated
-service. A worker step can also run a preconfigured build on another host at
-a specified clean Git revision and download verified file artifacts.
+## SBOMs and unsigned provenance
+
+Alongside release artifacts, ZARVAN can emit a **Dart dependency SBOM** and an **unsigned provenance record** capturing the Git revision, input hashes, and final artifact hashes. Treat unsigned provenance as an integrity audit trail; when publisher authenticity is required, pair it with your own signing step (such as keystore/code-signing credentials managed outside the repo).
+
+## Local release tracking and promotions
 
 ```bash
 zarvan release record --file build/game.zip
@@ -31,7 +36,6 @@ zarvan release promote ARTIFACT_SHA256 --env staging
 zarvan release rollback --env staging
 ```
 
-These commands manage local release records. Provider promotion and rollback
-steps invoke explicitly authorized external tools. Signing, device testing,
-plugins and remote services require trusted host configuration. See the
-[build guide](../../docs/tools/build.md) for setup and limitations.
+These commands manage local release records by artifact SHA-256 so staging and production histories stay traceable. Any step that talks to an external store, signing tool, device lab, or remote worker requires **explicit host opt-in**.
+
+For full configuration, worker trust boundaries, and remote artifact download rules, read the [build guide](../../docs/tools/build.md) and [releasing documentation](../../docs/releasing.md).

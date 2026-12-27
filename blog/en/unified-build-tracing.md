@@ -1,11 +1,16 @@
 ---
-title: "Trace every game build in one pipeline"
-description: "Flutter dependency resolution, compilation, installation and signed releases now share ZARVAN build events."
+title: "Trace every game build and signed release in one unified ZARVAN pipeline"
+description: "Unify Flutter pub get, compilation, device install, and custom pipeline steps under one run ID with JSON Lines events, persistent history, and agent-callable operations."
 date: "2026-12-26"
 ---
-A build is easier to diagnose when its preparation and compilation share a
-run ID. ZARVAN now records Flutter dependency resolution, build output and
-optional installation alongside project pipeline steps.
+
+# Trace every game build and signed release in one unified ZARVAN pipeline
+
+Debugging a failed release gets painful when asset preparation runs in one tool, `flutter pub get` in a second, and compilation in a third. When a step breaks on CI or inside an agent workflow, you end up piecing together three unrelated log streams with no shared timeline.
+
+ZARVAN now records **Flutter dependency resolution, compilation, optional installation, and custom pipeline steps** under a single run ID and event schema.
+
+## Running traceable builds from the CLI
 
 ```bash
 zarvan build web --project-dir my_game --release --json
@@ -13,15 +18,30 @@ zarvan build-release --project-dir my_game --android --json
 zarvan build --project-dir my_game --history --json
 ```
 
-Each JSON Lines event identifies the run and its step. Flutter stdout and
-stderr appear as `stepLog` events. Full history is stored in
-`.zarvan/build/runs.jsonl`, even when the API returns only a bounded event list.
+Every line emitted under `--json` is a self-contained JSON Lines event tagged with its run ID and step name. Flutter's stdout and stderr appear directly as `stepLog` events alongside your own asset validation or transformation steps.
 
-Agents can discover `game.build` and `release.build` in the operation
-registry. Preview the operation, then use `apply: true` to execute. For custom
-pipeline steps, use `zarvan.flutter` with an argument list such as
-`[build, web, --release, --no-pub]`. Platform builds already add compilation
-automatically. Keep secrets out of subprocess output, since logs are persisted.
+Full run history is appended to:
 
-See the [build guide](../../docs/tools/build.md) and
-[agent hub](../../docs/agents.md) for the full workflow.
+```text
+.zarvan/build/runs.jsonl
+```
+
+Even when an API client requests a bounded window of recent events, the complete history remains on disk for inspection and post-mortem debugging.
+
+## Using custom Flutter steps safely
+
+If your project needs an extra Flutter command inside its pipeline, declare it with `uses: zarvan.flutter` and pass an explicit argument list such as:
+
+```yaml
+- uses: zarvan.flutter
+  with:
+    args: [build, web, --release, --no-pub]
+```
+
+Platform builds already include compilation automatically, so reserve custom `zarvan.flutter` steps for specialized tasks. Avoid printing tokens, passwords, or signing keys to stdout or stderr, because `stepLog` output is persisted in `.zarvan/build/runs.jsonl`.
+
+## Discovering builds from agents
+
+External agents using MCP, HTTP, or JSON-RPC should invoke **`game.build`** or **`release.build`** rather than shelling out to `flutter` directly. Preview the operation first to inspect planned steps, then pass `apply: true` when ready to execute.
+
+Read the [build guide](../../docs/tools/build.md) and [agent hub](../../docs/agents.md) for the full schema and troubleshooting flow.

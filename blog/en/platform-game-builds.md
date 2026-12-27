@@ -1,24 +1,26 @@
 ---
-title: "Build ZARVAN games from one command"
-description: "Choose a platform with zarvan build and reuse your project pipeline before compiling."
+title: "Build ZARVAN games for any platform from one command"
+description: "Run asset pipelines and Flutter compilation together with zarvan build <platform>, configure a project default target, and automate CI or agents with --json."
 date: "2026-12-26"
 ---
-A game can have a preparation pipeline for assets and still need a separate
-Flutter compilation step. The `zarvan build` command now accepts a platform
-so both steps can run together.
+
+# Build ZARVAN games for any platform from one command
+
+Previously, preparing game assets and compiling the Flutter app were easy to run out of order — someone updated a sprite atlas, forgot to rerun the preparation pipeline, and compiled stale data. The unified `zarvan build <platform>` command runs your project pipeline and Flutter compilation together under one run ID.
+
+## Common platform builds
 
 ```bash
 zarvan build web --project-dir my_game --release
 zarvan build android --project-dir my_game --release
+zarvan build apk --project-dir my_game --release
 ```
 
-Android selects an App Bundle. Choose `apk` for an APK. Other targets include
-`ios`, `ipa`, `macos`, `windows` and `linux`, subject to Flutter's host and
-toolchain requirements.
+On Android, `android` produces an **App Bundle (AAB)** for store uploads, while `apk` produces a direct-install APK. Other supported targets include `ios`, `ipa`, `macos`, `windows`, and `linux` (subject to the host OS and installed Flutter toolchains).
 
-## Keep a default in the project
+## Setting a default target in your project
 
-Add a default target to the existing pipeline configuration.
+To avoid typing the platform on every local build, set `gameBuild.defaultTarget` in the project's pipeline config:
 
 ```yaml
 version: 1
@@ -28,17 +30,13 @@ pipeline:
   steps: {}
 ```
 
-Running `zarvan build` from the project directory now selects web. Replace the
-empty steps mapping with your asset validation or preparation steps. An explicit
-platform overrides the default.
+Running `zarvan build` inside the project directory then defaults to `web`. Replace the empty `steps` mapping with your own asset checks, packing, or conversion steps. Passing an explicit platform on the command line always overrides the default.
 
-## Automate the build
+## Automation and agent flags
 
-Use `--json` for structured events in CI and agent workflows. Repeat
-`--dart-define=KEY=VALUE` for compile-time settings, or pass
-`--entrypoint=lib/main_staging.dart` for a different Dart entrypoint.
+- **`--json`:** emits structured JSON Lines events for CI parsers and coding agents.
+- **`--dart-define=KEY=VALUE`:** repeatable flag for compile-time configuration.
+- **`--entrypoint=lib/main_staging.dart`:** targets an alternate Dart entrypoint.
+- **`--dry-run`:** inspects the pipeline without compiling.
 
-Pipeline inspection remains available with `zarvan build --dry-run`.
-Existing `build-flutter`, `build-install` and `build-release` commands remain
-available for their specialized workflows. The CLI reference covers flags,
-signing and platform prerequisites.
+Specialized commands like `build-flutter`, `build-install`, and `build-release` remain available when you need fine-grained control (such as signed releases). See the [CLI reference](../../docs/reference/cli.md) and [build guide](../../docs/tools/build.md) for every flag and prerequisite.

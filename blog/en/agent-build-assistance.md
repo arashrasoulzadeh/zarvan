@@ -48,3 +48,9 @@ dart run tool/build_pipeline_benchmark.dart 100
 ```
 
 It compares **cold**, **unchanged**, and **single-input** rebuilds and reports exactly how many steps actually executed. See the [build guide](../../docs/tools/build.md) for full configuration details and cache trust rules.
+
+## Recommended agent loop
+
+1. Run `--preflight --json` once per environment to catch missing SDKs before touching the build cache.
+2. Run `--plan --json` to confirm step ordering and expected cache hits.
+3. Execute the build with `--json`, and if a step fails, pass the run ID to `--diagnose=RUN_ID --json` before retrying with `--resume=FAILED_RUN_ID --json`.

@@ -228,6 +228,46 @@ legacy_redirects:
         self.assertIn("one.md: broken anchor '#missing'", errors[0])
         self.assertIn("two.md", errors[1])
 
+    def test_blog_postprocess_rewrites_images_links_and_tables(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            docs = Path(tmp)
+            (docs / 'img').mkdir()
+            (docs / 'img' / 'chart.svg').write_text('<svg/>', encoding='utf-8')
+            (docs / 'data').mkdir()
+            (docs / 'data' / 'run.json').write_text('{}', encoding='utf-8')
+            raw = (
+                '<p><img alt="Chart" src="../../docs/img/chart.svg"></p>'
+                '<p><a href="../../docs/benchmarks.md#perf">Docs</a> '
+                '<a href="../../docs/data/run.json">Data</a> '
+                '<a href="other-post.md">Sibling</a></p>'
+                '<table><thead><tr><th>A</th></tr></thead><tbody><tr><td>B</td></tr></tbody></table>'
+            )
+            errors_en = []
+            out_en = build_site._postprocess_blog_html(
+                raw, 'blog/en/sample.md', 'en', '../../', docs, {'benchmarks/'}, {'sample', 'other-post'}, errors_en
+            )
+            self.assertEqual(errors_en, [])
+            self.assertIn('src="../../img/chart.svg"', out_en)
+            self.assertIn('href="../../benchmarks/#perf"', out_en)
+            self.assertIn('href="../../data/run.json"', out_en)
+            self.assertIn('href="../other-post/"', out_en)
+            self.assertIn('<div class="zv-table-wrap"><table>', out_en)
+
+            errors_fa = []
+            out_fa = build_site._postprocess_blog_html(
+                raw, 'blog/fa/sample.md', 'fa', '../../../', docs, {'benchmarks/'}, {'sample', 'other-post'}, errors_fa
+            )
+            self.assertEqual(errors_fa, [])
+            self.assertIn('src="../../../img/chart.svg"', out_fa)
+
+            errors_missing = []
+            build_site._postprocess_blog_html(
+                '<img src="../../docs/img/missing.svg">', 'blog/en/sample.md', 'en', '../../',
+                docs, set(), {'sample'}, errors_missing
+            )
+            self.assertEqual(len(errors_missing), 1)
+            self.assertIn('missing asset', errors_missing[0])
+
 
 if __name__ == "__main__":
     unittest.main()

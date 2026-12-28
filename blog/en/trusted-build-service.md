@@ -40,3 +40,9 @@ Treat `zarvan build-server` as a **trusted execution host**, not a sandbox:
 - Protect `--state-dir` permissions carefully, since build logs and retained outputs live there.
 
 For API endpoints, retention limits, and cancellation semantics, see the [trusted build service section](../../docs/tools/build.md#trusted-build-service) in the build guide.
+
+## Operational checklist
+
+- Generate a unique `ZARVAN_BUILD_TOKEN` (`≥ 32` characters) per service instance and never commit it to Git.
+- Store `--state-dir` outside the repository and restrict its filesystem permissions to the service account.
+- Terminate TLS at a reverse proxy whenever the service is reachable outside `127.0.0.1`.

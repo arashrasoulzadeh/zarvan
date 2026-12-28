@@ -39,4 +39,14 @@ Running `zarvan build` inside the project directory then defaults to `web`. Repl
 - **`--entrypoint=lib/main_staging.dart`:** targets an alternate Dart entrypoint.
 - **`--dry-run`:** inspects the pipeline without compiling.
 
+## Target output quick reference
+
+| Target | Output | Typical use |
+|---|---|---|
+| `web` | Static web bundle | Browser hosting and quick QA links |
+| `android` | App Bundle (`.aab`) | Play Store upload |
+| `apk` | Direct-install `.apk` | Local device testing and sideloading |
+| `ios` / `ipa` | iOS app / archive | Simulator/device builds on macOS |
+| `macos` / `windows` / `linux` | Desktop app bundle | Native desktop distribution |
+
 Specialized commands like `build-flutter`, `build-install`, and `build-release` remain available when you need fine-grained control (such as signed releases). See the [CLI reference](../../docs/reference/cli.md) and [build guide](../../docs/tools/build.md) for every flag and prerequisite.

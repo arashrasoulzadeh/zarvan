@@ -37,3 +37,8 @@ During playtest, Studio surfaces live updates as rules fire. That makes three co
 If you use coding agents through MCP or the CLI, keep variable names descriptive and scoped consistently (for example `door_main_locked` or `coins_collected`). Clear naming lets an agent discover the live contract quickly instead of guessing internal Dart field names.
 
 For a step-by-step coin pickup and door example, read the [complete scoped variable store walkthrough](scoped-variable-store.md). For panel layouts, keyboard shortcuts, and editor limits, see the [Studio user guide](../../docs/studio/user-guide.md).
+
+## Common mistakes to avoid
+
+- **Over-promoting scene state to game scope:** room timers and puzzle levers should stay in **scene** scope so reloading a level always starts clean.
+- **Ambiguous variable names:** prefer descriptive, prefixed names so both teammates and MCP agents can identify ownership at a glance.

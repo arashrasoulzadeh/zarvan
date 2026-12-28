@@ -21,4 +21,18 @@ date: "2026-12-27"
 - **هسته (`zarvan_core`):** تبدیل `JobSystem.dispatchBatch` به ارسال دسته‌ای (chunked) با یک پیام به ازای هر worker، استفاده از `activeRegistrations()` و `serializeEntityWith` و patch درجا در `WorldSnapshot` (کاهش `capture` روی ۵ هزار موجودیت از ۱۸٫۶۳ به **۸٫۲۱ میلی‌ثانیه** با P95 **۱۴٫۲۸ میلی‌ثانیه**)، و اصلاح `world.query` و `world.snapshot(entities:)`.
 - **Post-FX روی دستگاه:** `ShaderPostProcessed` اکنون از `maxFps`، `paused` و `shouldContinueTicking` پشتیبانی می‌کند. با ۴۰۰ اسپرایت متحرک روی Impeller Vulkan، میانه/P95 برای `postfx.bloom` برابر **0.773 / 1.053 ms** و برای `postfx.crt` برابر **0.838 / 1.093 ms** بود.
 
+## جدول خلاصه (Samsung SM S731B، رندرر Impeller Vulkan)
+
+| معیار | خط پایه (P0) | اجرای جدید (Profile AOT) | تغییر |
+|---|---:|---:|---:|
+| مجموع CPU (۱۳ سناریوی مشترک) | `201.002 ms` | `27.517 ms` | **−۸۶٫۳٪ (۷٫۳۰×)** |
+| مجموع raster GPU (۱۰ صحنهٔ مشترک) | `21.080 ms` | `18.288 ms` | **−۱۳٫۲٪ (۱٫۱۵×)** |
+| فریم‌های جَنک (>16.67 ms) | — | **0 / 90** در ۱۲ صحنه | **۱۲/۱۲ روی ۱۴۴ FPS (P95)** |
+| `postfx.bloom` (۴۰۰ اسپرایت متحرک) | — | `0.773 ms` میانه / `1.053 ms` P95 | اندازه‌گیری واقعی GPU |
+| `postfx.crt` (۴۰۰ اسپرایت متحرک) | — | `0.838 ms` میانه / `1.093 ms` P95 | اندازه‌گیری واقعی GPU |
+
+## استفادهٔ کاربردی از کنترل‌های Post-FX
+
+روی گوشی‌های محدودتر، `ShaderPostProcessed` اجازه می‌دهد نرخ تازه‌سازی شیدر را با `maxFps` محدود کنید، انیمیشن را با `paused` متوقف کنید و با `shouldContinueTicking` از بیدار شدن بی‌دلیل ticker جلوگیری کنید. همیشه پیش از قفل‌کردن یک preset برای ۱۲۰ یا ۱۴۴ هرتز، آن را روی سخت‌افزار هدف پروفایل کنید.
+
 [گزارش کامل بنچمارک](../../docs/fa/benchmarks.md#android-profile-2026-12-27) و [دادهٔ خام اندروید](../../docs/data/android_sm_s731b_2026-12-27.json) در دسترس هستند. اندازه‌گیری روی iOS Metal، Web و دسکتاپ Windows/Linux همچنان باز است.

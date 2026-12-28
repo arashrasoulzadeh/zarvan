@@ -37,3 +37,8 @@ For game designers or coding agents editing balance tables, dialog scripts, or l
 The **Run** tab launches a chosen Dart or Flutter entrypoint directly inside Studio and streams stdout and stderr in place. Whether you are testing a pure-Dart headless simulation, running a CLI tool, or booting the full game app, output stays right beside the files you are editing.
 
 For keyboard shortcuts, project templates, and platform notes, read the [Studio user guide](../../docs/studio/user-guide.md).
+
+## Who benefits most
+
+- **Code- and data-first games:** quiz, idle, puzzle, and card projects get full search, dependency tracking, and JSON schema validation without needing a tilemap level.
+- **Mixed teams:** designers can adjust balance tables safely in the JSON tree editor while developers run Dart/Flutter entrypoints side by side.

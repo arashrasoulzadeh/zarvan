@@ -20,6 +20,12 @@ The engine also provides the opt-in `autoSpriteLod: true` flag. It limits the pr
 
 ## SM S731B experiment
 
-We ran the same 5-second profile-mode Bunnymark workload at 20,000 sprites on the physical SM S731B, with 30 warmup frames and Vulkan/Impeller. At `1.0`, raster median/P95 was `10.123/13.556 ms`; at `0.75`, it was `3.446/11.143 ms`. Median raster time fell about 66%, while P95 fell about 18%. Estimated sprite pixel coverage fell from `48.33×` to `27.21×` the viewport, and both runs kept one sprite draw call.
+| Setting | Sprites | Raster median / P95 | Estimated pixel coverage | Draw calls |
+|---|---:|---:|---:|---:|
+| `spriteRenderScale: 1.0` (control) | 20,000 | `10.123 / 13.556 ms` | `48.33×` viewport | 1 |
+| `spriteRenderScale: 0.75` | 20,000 | `3.446 / 11.143 ms` | `27.21×` viewport | 1 |
+| `autoSpriteLod: true` (`32 px` cap, single run) | 20,000 | `8.196 / 12.154 ms` | — | 1 |
 
-We also tested the automatic flag in the same game with a deliberately low 32 logical-pixel threshold, since the Bunnymark sprite is only 37 pixels high and the default 128-pixel threshold would leave it unchanged. At 20,000 sprites, raster median/P95 was `8.196/12.154 ms`. This is a single run, and the control ran earlier; treat it as directional evidence. The [experiment summary](../../docs/data/sprite-lod-android-sm-s731b-2026-12-19.json) keeps these numbers separate from the official cross-engine benchmark.
+We ran the same 5-second profile-mode Bunnymark workload at 20,000 sprites on the physical SM S731B, with 30 warmup frames and Vulkan/Impeller. At `0.75`, median raster time fell about 66%, while P95 fell about 18%. Estimated sprite pixel coverage fell from `48.33×` to `27.21×` the viewport, and both runs kept one sprite draw call.
+
+We also tested the automatic flag in the same game with a deliberately low 32 logical-pixel threshold, since the Bunnymark sprite is only 37 pixels high and the default 128-pixel threshold would leave it unchanged. This is a single run, and the control ran earlier; treat it as directional evidence. The [experiment summary](../../docs/data/sprite-lod-android-sm-s731b-2026-12-19.json) keeps these numbers separate from the official cross-engine benchmark.

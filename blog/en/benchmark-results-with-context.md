@@ -20,3 +20,13 @@ We also link a recent same-village scene comparison across Godot, Unity, and Unr
 ## Why keep the results separate?
 
 An engine speed comparison needs equivalent scenes, settings, hardware, and published measurements. An agent game-building benchmark measures a different workflow. Putting both on one page is useful when each result clearly states its scope; combining them into one leaderboard would imply a comparison the data cannot support.
+
+| Benchmark type | What it answers | What it does NOT answer |
+|---|---|---|
+| ZARVAN P0 → P2 runtime baseline | How much faster ZARVAN became on the same host and workloads | How ZARVAN compares to Unity, Godot, or Unreal frame times |
+| CEGame-Bench | How reliably coding agents finished design-brief games in Godot, Unity, or Unreal | Rendering speed, memory usage, or general engine quality |
+| Same-village visual comparison | Side-by-side visual tuning context across engines | Reproducible numerical performance rankings |
+
+## Reading future updates
+
+Whenever ZARVAN publishes a new performance figure, look for three fields alongside the headline number: the **target device/OS**, the **build mode** (such as Flutter Profile AOT vs. Dart AOT), and the **common-case window** used for the before/after delta.

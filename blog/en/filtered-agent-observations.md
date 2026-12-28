@@ -38,3 +38,11 @@ Alongside focused observations, the engine ships two opt-in diagnostics for trac
 - **VM allocation profiler helpers** for pinpointing unexpected heap churn inside physics or ECS loops.
 
 For full measurements, raw JSON profiles, and reproduction caveats, see [observation and allocation diagnostics](../../docs/benchmarks.md#observation-and-allocation-diagnostics) and the [operations reference](../../docs/reference/operations.md).
+
+## Quick guide: which mode to choose
+
+| Need | Recommended tool | Receiver behavior |
+|---|---|---|
+| Agent decision within camera view | `world.snapshot` with components + region | Treat payload as `partial` projection |
+| Low-churn live inspector or local sync | `AdaptiveWorldExporter` (delta mode) | Patch tracked baseline incrementally |
+| High-churn frame or periodic reset | `AdaptiveWorldExporter` (full baseline) | Replace the entire existing baseline |

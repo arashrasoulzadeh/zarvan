@@ -34,4 +34,10 @@ zarvan release promote ARTIFACT_SHA256 --env staging
 zarvan release rollback --env staging
 ```
 
+## چک‌لیست پیشنهادی برای انتشار
+
+۱. نسخهٔ ابزارها را با `zarvan build-ops lock` ثبت کنید و همراه تگ انتشار نگه دارید.
+۲. پیش از ارتقا به production، تکرارپذیری خروجی را با `zarvan build-ops reproduce` بررسی کنید.
+۳. هش SHA-256 فایل نهایی را با `zarvan release record` ثبت کنید تا rollback همیشه روی نسخهٔ تاییدشده انجام شود.
+
 این دستورها سابقهٔ محلی انتشارها را بر اساس SHA-256 نگه می‌دارند. هر مرحله‌ای که به ابزار امضا، تست دستگاه، پلاگین خارجی یا worker ریموت وصل شود نیازمند تایید صریح میزبان است. جزئیات کامل در [راهنمای بیلد](../../docs/fa/tools/build.md) و [مستندات انتشار](../../docs/fa/releasing.md) آمده است.

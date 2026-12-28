@@ -28,4 +28,10 @@ Small maps or heavily clustered zone layouts automatically keep the plain linear
 
 These numbers measure pure CPU system update cost under Dart AOT on macOS arm64. As with any spatial structure, tail timings (`P95`) can fluctuate with memory layout and GC timing — in the initial capture, conveyor `P95` ticked slightly higher even though the median dropped by 73%.
 
+## When the fast path activates
+
+- **Best fit:** large maps with many bodies and sparse, non-overlapping conveyors or teleporters.
+- **Automatic fallback:** small entity counts or heavily clustered zones stay on the linear scan so grid setup never costs more than the scan itself.
+- **Determinism check:** re-running the same seed and input sequence produces identical body positions regardless of grid bucket layout.
+
 For full clustered-zone results, allocation profiles, and exact reproduction commands, see [level zone spatial filtering](../../docs/benchmarks.md#level-zone-spatial-filtering) and [performance baseline notes](../../docs/performance-baseline.md#level-zones-spatial-filtering).

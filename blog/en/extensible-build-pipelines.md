@@ -52,3 +52,8 @@ In release pipelines, quality, coverage, and benchmark steps can run before arch
 Delivery handlers (deploying or uploading artifacts) require **explicit host opt-in** and support secret aliases so credentials stay out of committed YAML files and logs.
 
 See the [profiles, plugins, and lifecycle hooks documentation](../../docs/tools/build.md#profiles-plugins-and-lifecycle-hooks) for conditions, matrix syntax, and delivery restrictions.
+
+## Where each feature shines
+
+- **Small indie repos:** start with one `plugins` alias for `zarvan.quality` and a single `ci` profile.
+- **Multi-platform teams:** layer `before`/`finally` hooks around matrix builds so logs, notifications, and cleanup stay uniform across every target.

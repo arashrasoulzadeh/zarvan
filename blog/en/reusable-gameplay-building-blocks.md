@@ -35,3 +35,8 @@ That keeps presentation mechanics reusable without moving game data or simulatio
 These additions follow one rule: the engine should own general-purpose behavior, while projects keep the choices that define their game. A matcher can report a connected group; only the game can say what that group means. A text fitter can choose a size; only the game knows which text belongs in the scene.
 
 This gives projects a useful starting point without requiring them to adopt a complete genre framework.
+
+| Helper | Package | Responsibility | Intentionally left to the game |
+|---|---|---|---|
+| `Match3Matcher.findMatches` | `zarvan_gameplay` | Finds horizontal/vertical runs and merges intersecting T/L shapes | Swap validation, clearing, gravity, refills, scoring, combos |
+| `WorldTextFitter` | `zarvan_flutter` | Measures text metrics (multi-line & RTL) to fit a fixed box | Label wording, localization, animation, update triggers |

@@ -551,7 +551,7 @@ def _render_page_html(
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&family=Vazirmatn:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="{to_root}assets/site.css?v=2">
+  <link rel="stylesheet" href="{to_root}assets/site.css?v=3">
   <script>(function(){{try{{var t=localStorage.getItem('zv-theme');if(t)document.documentElement.setAttribute('data-theme',t);}}catch(e){{}}}})();</script>
 </head>
 <body>
@@ -669,7 +669,7 @@ def _blog_page(site_cfg: dict, *, lang: str, title: str, description: str,
 <link rel="canonical" href="{html.escape(urljoin(base, route), quote=True)}">
 <link rel="alternate" hreflang="en" href="{html.escape(urljoin(base, en_route), quote=True)}">
 <link rel="alternate" hreflang="fa" href="{html.escape(urljoin(base, fa_route), quote=True)}">
-<link rel="icon" href="{to_root}assets/favicon.png"><link rel="stylesheet" href="{to_root}assets/site.css?v=2">
+<link rel="icon" href="{to_root}assets/favicon.png"><link rel="stylesheet" href="{to_root}assets/site.css?v=3">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&family=Vazirmatn:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <script>(function(){{try{{var t=localStorage.getItem('zv-theme');if(t)document.documentElement.setAttribute('data-theme',t);}}catch(e){{}}}})();</script></head>
@@ -689,8 +689,88 @@ def _blog_body_without_duplicate_title(body: str, title: str) -> str:
     return body
 
 
+def _postprocess_blog_html(
+    rendered: str,
+    src_rel: str,
+    lang: str,
+    to_root: str,
+    docs_dir: Path,
+    valid_urls: set[str] | None,
+    blog_slugs: set[str],
+    errors: list[str],
+) -> str:
+    src_dir = posixpath.dirname(src_rel)
+
+    def sub_html(m: re.Match) -> str:
+        prefix, target, suffix = m.group(1), m.group(2), m.group(3)
+        is_img = "src=" in prefix
+        if not target or target.startswith(("#", "mailto:", "javascript:", "data:", "http://", "https://")):
+            return m.group(0)
+        path_part, sep, anchor = target.partition("#")
+        if not path_part:
+            return m.group(0)
+        path_clean, qsep, query = path_part.partition("?")
+        resolved = posixpath.normpath(posixpath.join(src_dir, path_clean))
+
+        # Reference into docs/ (images, raw data JSON, or Markdown docs pages)
+        if resolved.startswith("docs/"):
+            in_docs = resolved[5:]
+            if is_img or in_docs.startswith(("assets/", "img/", "data/", "stylesheets/", "javascripts/")):
+                if not (docs_dir / in_docs).is_file():
+                    errors.append(f"{src_rel}: missing asset '{target}' (resolved 'docs/{in_docs}')")
+                dest = to_root + in_docs
+                if qsep:
+                    dest += "?" + query
+                return prefix + (f"{dest}#{anchor}" if anchor else dest) + suffix
+            if in_docs.endswith(".md"):
+                target_lang = "fa" if in_docs.startswith("fa/") else "en"
+                inner_rel = in_docs[3:] if target_lang == "fa" else in_docs
+                target_url = _url_for(inner_rel, target_lang)
+                if valid_urls is not None and target_url not in valid_urls:
+                    errors.append(f"{src_rel}: broken doc link '{target}' (expected route '{target_url}')")
+                dest = to_root + target_url
+                if qsep:
+                    dest += "?" + query
+                return prefix + (f"{dest}#{anchor}" if anchor else dest) + suffix
+
+        # Sibling blog post link (e.g. `scoped-variable-store.md`)
+        if not is_img and resolved.startswith(f"blog/{lang}/") and resolved.endswith(".md"):
+            slug = posixpath.basename(resolved)[:-3]
+            if slug not in blog_slugs:
+                errors.append(f"{src_rel}: broken blog link '{target}'")
+            dest = f"../{slug}/"
+            if qsep:
+                dest += "?" + query
+            return prefix + (f"{dest}#{anchor}" if anchor else dest) + suffix
+
+        if is_img:
+            errors.append(f"{src_rel}: unresolved blog image '{target}' (resolved '{resolved}')")
+        return m.group(0)
+
+    rendered = _HTML_ATTR.sub(sub_html, rendered)
+
+    copy_label = "کپی" if lang == "fa" else "Copy"
+    rendered = re.sub(
+        r'<div class="highlight">(<pre>.*?</pre>)</div>',
+        lambda m: (
+            f'<div class="zv-code-wrap"><button class="zv-code-copy" type="button">{copy_label}</button>'
+            f'<div class="highlight">{m.group(1)}</div></div>'
+        ),
+        rendered,
+        flags=re.S,
+    )
+    rendered = re.sub(
+        r"(<table\b[^>]*>.*?</table>)",
+        r'<div class="zv-table-wrap">\1</div>',
+        rendered,
+        flags=re.S,
+    )
+    return rendered
+
+
 def _build_blog(out_dir: Path, blog_dir: Path, site_cfg: dict, errors: list[str],
-                sitemap_urls: list[str], search_index: list[dict], landing_file: Path) -> None:
+                sitemap_urls: list[str], search_index: list[dict], landing_file: Path,
+                *, docs_dir: Path = DOCS_DIR, valid_urls: set[str] | None = None) -> None:
     """Build the editorial blog independently from docs navigation and indexes."""
     en_dir, fa_dir = blog_dir / "en", blog_dir / "fa"
     en_files = {p.stem: p for p in en_dir.glob("*.md")} if en_dir.exists() else {}
@@ -706,11 +786,13 @@ def _build_blog(out_dir: Path, blog_dir: Path, site_cfg: dict, errors: list[str]
     if set(en_files) != set(fa_files):
         errors.append("Blog posts must have matching English and Persian files under blog/en and blog/fa")
     md, posts = _make_markdown(), []
-    for slug in sorted(en_files.keys() & fa_files.keys()):
+    blog_slugs = set(en_files.keys() & fa_files.keys())
+    for slug in sorted(blog_slugs):
         post = {"slug": slug}
         for lang, files in (("en", en_files), ("fa", fa_files)):
             src = files[slug]
-            meta, body = _parse_frontmatter(src.read_text(encoding="utf-8"), src.relative_to(REPO_ROOT).as_posix(), errors)
+            src_rel = src.relative_to(REPO_ROOT).as_posix()
+            meta, body = _parse_frontmatter(src.read_text(encoding="utf-8"), src_rel, errors)
             if not all(isinstance(meta.get(k), str) and meta[k].strip() for k in ("title", "description", "date")):
                 errors.append(f"{src.relative_to(REPO_ROOT)}: title, description, and date are required")
                 continue
@@ -721,7 +803,18 @@ def _build_blog(out_dir: Path, blog_dir: Path, site_cfg: dict, errors: list[str]
                 errors.append(f"{src.relative_to(REPO_ROOT)}: empty blog post")
                 continue
             md.reset()
-            rendered = md.convert(_preprocess_markdown(_blog_body_without_duplicate_title(body, meta["title"])))
+            article_root = "../../../" if lang == "fa" else "../../"
+            raw_html = md.convert(_preprocess_markdown(_blog_body_without_duplicate_title(body, meta["title"])))
+            rendered = _postprocess_blog_html(
+                raw_html,
+                src_rel,
+                lang,
+                article_root,
+                docs_dir,
+                valid_urls,
+                blog_slugs,
+                errors,
+            )
             post[lang] = {"meta": meta, "body": rendered, "text": _strip_text(rendered)}
         if "en" in post and "fa" in post:
             if post["en"]["meta"]["date"] != post["fa"]["meta"]["date"]:
@@ -977,7 +1070,8 @@ def _build_into(
     _validate_article_anchors(articles, errors)
     landing_html = (out_dir / "index.html").read_text(encoding="utf-8") if (out_dir / "index.html").exists() else ""
     if "<!-- BLOG_POSTS -->" in landing_html:
-        _build_blog(out_dir, BLOG_DIR, site_cfg, errors, sitemap_urls, search_index, landing_file)
+        _build_blog(out_dir, BLOG_DIR, site_cfg, errors, sitemap_urls, search_index, landing_file,
+                    docs_dir=docs_dir, valid_urls=valid_urls)
 
     # Legacy Persian redirects
     for old_url, new_url in legacy_redirects.items():
@@ -1043,7 +1137,7 @@ def _build_into(
     # Bilingual 404 page
     (out_dir / "404.html").write_text(
         f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>404 — ZARVAN</title><link rel="stylesheet" href="{base_url}assets/site.css?v=2"></head>
+<title>404 — ZARVAN</title><link rel="stylesheet" href="{base_url}assets/site.css?v=3"></head>
 <body style="display:grid;place-items:center;min-height:100vh;padding:24px;text-align:center">
 <div class="zv-hero-panel" style="max-width:520px"><p class="zv-kicker">404 · PAGE NOT FOUND</p>
 <h1>World not found.</h1>

@@ -39,3 +39,8 @@ Earlier versions made it easy to author levels in Studio but still pushed you to
 Paired with live preview tweaks and the built-in profiler panel, this keeps day-to-day authoring, debugging, and inspection inside one desktop window.
 
 For setup details, shortcuts, and debugger limits, check the [Studio user guide](../../docs/studio/user-guide.md) and [desktop design notes](../../docs/studio/design.md).
+
+## Quick checklist for trying it
+
+- Drop a `.studio/preview.png` cover image into each active project so the home screen stays scannable.
+- Place breakpoints in any Dart file under the project root and use **Launch** or **Attach** to inspect stack frames without leaving Studio.

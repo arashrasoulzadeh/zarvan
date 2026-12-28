@@ -31,4 +31,9 @@ Previously, those typed buffers were reallocated frequently across frames. Pooli
 
 These measurements come from controlled macOS arm64 runs and isolate **CPU export and CPU paint cost**. Mobile GPU raster timing depends on device drivers, overdraw, and thermal state and should always be profiled separately on target hardware.
 
+## What to check when adopting both
+
+- When calling `WorldDeltaExporter` with `dirtyEntities`, track mutations centrally so every changed component ID is included before export.
+- For sprite-heavy scenes where many entities flip horizontally (`scaleX < 0`), confirm your sprite atlas still batches cleanly alongside `_MirrorBatch` on target devices.
+
 For methodology, P95 timings, and raw JSON data, see the [benchmark results](../../docs/benchmarks.md#performance-tuning) and the [two-day Android sprint report](two-day-performance-sprint.md).

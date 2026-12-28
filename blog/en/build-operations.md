@@ -38,4 +38,10 @@ zarvan release rollback --env staging
 
 These commands manage local release records by artifact SHA-256 so staging and production histories stay traceable. Any step that talks to an external store, signing tool, device lab, or remote worker requires **explicit host opt-in**.
 
+## Recommended release checklist
+
+1. Pin tool versions with `zarvan build-ops lock` and commit the lock metadata alongside your release tag.
+2. Verify repeatability with `zarvan build-ops reproduce` before promoting an artifact to production.
+3. Record the artifact SHA-256 with `zarvan release record` so rollbacks always target a verified hash.
+
 For full configuration, worker trust boundaries, and remote artifact download rules, read the [build guide](../../docs/tools/build.md) and [releasing documentation](../../docs/releasing.md).

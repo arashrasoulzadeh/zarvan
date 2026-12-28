@@ -41,3 +41,11 @@ Studio's Project workspace connects everyday authoring chores directly to the un
 Every build executed from Studio goes through the same `zarvan build` pipeline used by the CLI and agents, so logs, timings, and failure diagnostics share one run ID.
 
 See the [Studio user guide](../../docs/studio/user-guide.md) for current limits and usage details, and the [build pipeline guide](../../docs/tools/build.md) for configuring custom steps.
+
+## Summary: live vs. restart
+
+| Change type | Behavior during preview |
+|---|---|
+| Scalar/field edit on a uniquely named entity | Applied immediately without restart |
+| Declared sprite atlas updated on disk | Watched and refreshed automatically |
+| Spawn/destroy entity or change component set | Triggers a clean full preview restart |

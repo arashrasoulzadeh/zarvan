@@ -21,4 +21,18 @@ Compared against the checked-in P0 baseline on the same device:
 - **Core (`zarvan_core`):** switched `JobSystem.dispatchBatch` to chunked per-worker messages (dropping `pathfinding.par4` on the phone from 5.82 ms to 1.98 ms), used `activeRegistrations()` + `serializeEntityWith` and in-place patching in `WorldSnapshot` (bringing `capture` at 5k entities from 18.63 ms to **8.21 ms**, P95 **14.28 ms**), and fixed `world.query` and `world.snapshot(entities:)` to avoid full-world serialization.
 - **Post-FX on device:** `ShaderPostProcessed` now supports `maxFps`, `paused`, and `shouldContinueTicking`. With 400 moving sprites under Impeller Vulkan, `postfx.bloom` measured **0.773 ms** median GPU (**1.053 ms** P95) and `postfx.crt` measured **0.838 ms** (**1.093 ms** P95).
 
+## Summary table (Samsung SM S731B, Impeller Vulkan)
+
+| Suite / Metric | Baseline (P0) | Current (Profile AOT) | Change |
+|---|---:|---:|---:|
+| CPU aggregate (13 shared cases) | `201.002 ms` | `27.517 ms` | **−86.3% (7.30×)** |
+| GPU raster aggregate (10 shared scenes) | `21.080 ms` | `18.288 ms` | **−13.2% (1.15×)** |
+| Jank frames (>16.67 ms) | — | **0 / 90** across 12 scenes | **12/12 at 144 FPS (P95)** |
+| `postfx.bloom` (400 moving sprites) | — | `0.773 ms` median / `1.053 ms` P95 | Live GPU measured |
+| `postfx.crt` (400 moving sprites) | — | `0.838 ms` median / `1.093 ms` P95 | Live GPU measured |
+
+## How to use the Post-FX controls
+
+When targeting constrained mobile GPUs, `ShaderPostProcessed` lets you cap shader refresh rate with `maxFps`, freeze transitions with `paused`, and stop unnecessary ticker wakeups via `shouldContinueTicking`. Combine those with your own device profiling before assuming a preset fits a 120/144 Hz budget.
+
 See the [full benchmark report](../../docs/benchmarks.md#android-device-profile--27-dec-2026) and [raw Android dataset](../../docs/data/android_sm_s731b_2026-12-27.json). iOS Metal, Web, and Windows/Linux desktop baselines remain open in the roadmap.

@@ -45,3 +45,9 @@ Platform builds already include compilation automatically, so reserve custom `za
 External agents using MCP, HTTP, or JSON-RPC should invoke **`game.build`** or **`release.build`** rather than shelling out to `flutter` directly. Preview the operation first to inspect planned steps, then pass `apply: true` when ready to execute.
 
 Read the [build guide](../../docs/tools/build.md) and [agent hub](../../docs/agents.md) for the full schema and troubleshooting flow.
+
+## Quick reference: where run data lives
+
+- **Live events:** streamed as JSON Lines to stdout when `--json` is enabled.
+- **Persistent history:** appended to `.zarvan/build/runs.jsonl` inside the project directory.
+- **Agent operations:** `game.build` (standard builds) and `release.build` (signed releases), with preview-before-apply support.

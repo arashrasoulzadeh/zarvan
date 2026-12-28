@@ -773,6 +773,10 @@ class _EngineViewState extends State<EngineView>
     _textPainters.dispose();
     _staticTileMapChunkCache.dispose();
     _parallaxTileCache.dispose();
+    for (final bucket in _shapeBucketsByZ.values) {
+      bucket.disposeCache();
+    }
+    _shapeBucketsByZ.clear();
     for (final image in _combinedTextureCache.values) {
       image.dispose();
     }
@@ -1515,6 +1519,63 @@ class _EnginePainter extends CustomPainter {
       }
     }
 
+    // Coalesce consecutive untinted single-image sprite batches across
+    // z-layers (e.g. z-sort stress scenes with hundreds of z bands sharing
+    // one atlas). Preserves exact painter's order because batches append in
+    // sorted z/order sequence and no other draw items intervene.
+    if (items.length > 1) {
+      final hasBlur = _hasActiveBackdropBlur();
+      if (!hasBlur) {
+        var write = 0;
+        final mergedPaint = Paint();
+        for (var i = 0; i < items.length; i++) {
+          final startItem = items[i];
+          final img = startItem.mergeImage;
+          final firstBatch = startItem.mergeBatch;
+          if (img == null || firstBatch == null) {
+            items[write++] = startItem;
+            continue;
+          }
+          var end = i + 1;
+          while (end < items.length &&
+              identical(items[end].mergeImage, img) &&
+              items[end].mergeBatch != null) {
+            end++;
+          }
+          if (end - i == 1) {
+            items[write++] = startItem;
+            continue;
+          }
+          final merged = spriteBatchPool?.acquire() ?? _SpriteBatch();
+          for (var j = i; j < end; j++) {
+            merged.appendFrom(items[j].mergeBatch!);
+          }
+          items[write++] = _DrawItem(
+            startItem.zIndex,
+            startItem.order,
+            (canvas) {
+              canvas.drawRawAtlas(
+                img,
+                merged.transforms,
+                merged.rects,
+                null,
+                null,
+                null,
+                mergedPaint,
+              );
+            },
+            sortY: startItem.sortY,
+            mergeImage: img,
+            mergeBatch: merged,
+          );
+          i = end - 1;
+        }
+        if (write < items.length) {
+          items.length = write;
+        }
+      }
+    }
+
     // Skip the whole ambient-darkness/lighting pass (a real, measured
     // GPU cost -- see the doc comment on _ambientBrightnessSkipThreshold)
     // whenever it would end up doing nothing visible anyway. A plain
@@ -1657,6 +1718,14 @@ class _EnginePainter extends CustomPainter {
       clipShapeToPath(info.shape, info.screenPos, camera.zoom);
 
   /// Draws [items] in order; with an active `BackdropBlur` the ones below its
+  bool _hasActiveBackdropBlur() {
+    final blurs = world.componentsOf<BackdropBlur>();
+    for (var i = 0; i < blurs.length; i++) {
+      if (blurs.denseAt(i).sigma > 0) return true;
+    }
+    return false;
+  }
+
   /// `belowZIndex` go through one blurred layer first.
   void _paintItems(Canvas canvas, Size size, List<_DrawItem> items) {
     final blurs = world.componentsOf<BackdropBlur>();
@@ -2984,6 +3053,8 @@ class _EnginePainter extends CustomPainter {
     required double rotation,
     required double zoom,
     required Size viewportSize,
+    double? cosR,
+    double? sinR,
   }) {
     if (!autoSpriteLod) return 1.0;
     final scaledWidth = width * zoom * spriteRenderScale;
@@ -2996,8 +3067,8 @@ class _EnginePainter extends CustomPainter {
       projectedWidth = scaledWidth;
       projectedHeight = scaledHeight;
     } else {
-      final cosRotation = cos(rotation).abs();
-      final sinRotation = sin(rotation).abs();
+      final cosRotation = (cosR ?? cos(rotation)).abs();
+      final sinRotation = (sinR ?? sin(rotation)).abs();
       projectedWidth = scaledWidth * cosRotation + scaledHeight * sinRotation;
       projectedHeight = scaledWidth * sinRotation + scaledHeight * cosRotation;
       longestSide = max(projectedWidth, projectedHeight);
@@ -3019,8 +3090,10 @@ class _EnginePainter extends CustomPainter {
     Sprite sprite,
     Rect srcRect,
     double zoom,
-    Size viewportSize,
-  ) {
+    Size viewportSize, {
+    double? cosR,
+    double? sinR,
+  }) {
     if (sprite.screenSpace) return spriteRenderScale;
     return spriteRenderScale *
         _automaticLodScale(
@@ -3029,6 +3102,8 @@ class _EnginePainter extends CustomPainter {
           rotation: sprite.rotation,
           zoom: zoom,
           viewportSize: viewportSize,
+          cosR: cosR,
+          sinR: sinR,
         );
   }
 
@@ -3068,6 +3143,7 @@ class _EnginePainter extends CustomPainter {
     // sprites and intermediate indicesByZ/positionsByZ list copies.
     final groupsByZ = <int, _ZSpriteBatchGroup>{};
     int? lastZ;
+    int? lastGroupZ;
     _ZSpriteBatchGroup? lastGroup;
     var lastZNoShake = false;
     String? lastAtlasId;
@@ -3133,10 +3209,8 @@ class _EnginePainter extends CustomPainter {
       final z = sprite.zIndex;
       if (z != lastZ) {
         lastZ = z;
-        lastGroup = groupsByZ[z] ??= _ZSpriteBatchGroup();
         lastZNoShake = shakeFreeFromZ != null && z >= shakeFreeFromZ;
       }
-      final group = lastGroup!;
 
       final anchorX = worldX + sprite.offsetX * sprite.scaleX;
       final anchorY = worldY + sprite.offsetY * sprite.scaleY;
@@ -3155,9 +3229,26 @@ class _EnginePainter extends CustomPainter {
             halfH +
             (lastZNoShake || !hasShake ? 0 : shakeDy);
       }
-      final renderScale = canSkipRenderScale
-          ? 1.0
-          : _effectiveSpriteRenderScale(sprite, srcRect, zoom, size);
+      final rot = sprite.rotation;
+      double? cosR;
+      double? sinR;
+      final double renderScale;
+      if (canSkipRenderScale) {
+        renderScale = 1.0;
+      } else {
+        if (autoSpriteLod && rot != 0 && !isScreenSpace) {
+          cosR = cos(rot);
+          sinR = sin(rot);
+        }
+        renderScale = _effectiveSpriteRenderScale(
+          sprite,
+          srcRect,
+          zoom,
+          size,
+          cosR: cosR,
+          sinR: sinR,
+        );
+      }
       final absScaleX = sprite.scaleX < 0 ? -sprite.scaleX : sprite.scaleX;
       final absScaleY = sprite.scaleY < 0 ? -sprite.scaleY : sprite.scaleY;
       final cullRadius =
@@ -3189,6 +3280,12 @@ class _EnginePainter extends CustomPainter {
         }
       }
 
+      if (z != lastGroupZ) {
+        lastGroupZ = z;
+        lastGroup = groupsByZ[z] ??= _ZSpriteBatchGroup();
+      }
+      final group = lastGroup!;
+
       if (doYSort || sprite.clipTop > 0 || sprite.clipBottom < 1) {
         (group.fallbackIndices ??= []).add(i);
         continue;
@@ -3208,7 +3305,7 @@ class _EnginePainter extends CustomPainter {
             )
             .add(
               srcRect,
-              rotation: sprite.rotation,
+              rotation: rot,
               scale: absScaleX * renderScale * zoom,
               scaleY: absScaleY * renderScale * zoom,
               flipX: sprite.scaleX < 0,
@@ -3219,33 +3316,40 @@ class _EnginePainter extends CustomPainter {
             );
         continue;
       }
-      final isTinted = tint != null;
+      final image = atlas.image;
       final _SpriteBatch batch;
-      if (identical(atlas.image, group.lastBatchImage) &&
-          isTinted == group.lastBatchTinted) {
-        batch = group.lastBatch!;
+      if (tint != null) {
+        if (identical(image, group.lastTintedImage)) {
+          batch = group.lastTintedBatch!;
+        } else {
+          final target = (group.tintedByImage ??= {});
+          batch = target[image] ??= (spriteBatchPool?.acquire() ?? _SpriteBatch());
+          group.lastTintedImage = image;
+          group.lastTintedBatch = batch;
+        }
       } else {
-        final target = isTinted
-            ? (group.tintedByImage ??= {})
-            : (group.batchesByImage ??= {});
-        batch = target.putIfAbsent(
-          atlas.image,
-          () => spriteBatchPool?.acquire() ?? _SpriteBatch(),
-        );
-        group.lastBatchImage = atlas.image;
-        group.lastBatchTinted = isTinted;
-        group.lastBatch = batch;
+        if (identical(image, group.lastUntintedImage)) {
+          batch = group.lastUntintedBatch!;
+        } else {
+          final target = (group.batchesByImage ??= {});
+          batch = target[image] ??= (spriteBatchPool?.acquire() ?? _SpriteBatch());
+          group.lastUntintedImage = image;
+          group.lastUntintedBatch = batch;
+        }
       }
       batch.add(
         srcRect,
-        rotation: sprite.rotation,
+        rotation: rot,
         scale: sprite.scaleX * renderScale * zoom,
         translateX: screenX,
         translateY: screenY,
         colorArgb: tint,
+        cosR: cosR,
+        sinR: sinR,
       );
     }
 
+    final batchPaint = Paint();
     for (final zEntry in groupsByZ.entries) {
       final z = zEntry.key;
       final group = zEntry.value;
@@ -3263,41 +3367,56 @@ class _EnginePainter extends CustomPainter {
       if (batchesByImage != null ||
           tintedByImage != null ||
           mirroredByImage != null) {
+        ui.Image? mergeImage;
+        _SpriteBatch? mergeBatch;
+        if (batchesByImage != null &&
+            batchesByImage.length == 1 &&
+            tintedByImage == null &&
+            mirroredByImage == null) {
+          final only = batchesByImage.entries.first;
+          mergeImage = only.key;
+          mergeBatch = only.value;
+        }
         items.add(
-          _DrawItem(z, order++, (canvas) {
-            final paint = Paint();
-            if (batchesByImage != null) {
-              for (final entry in batchesByImage.entries) {
-                canvas.drawRawAtlas(
-                  entry.key,
-                  entry.value.transforms,
-                  entry.value.rects,
-                  null,
-                  null,
-                  null,
-                  paint,
-                );
+          _DrawItem(
+            z,
+            order++,
+            (canvas) {
+              if (batchesByImage != null) {
+                for (final entry in batchesByImage.entries) {
+                  canvas.drawRawAtlas(
+                    entry.key,
+                    entry.value.transforms,
+                    entry.value.rects,
+                    null,
+                    null,
+                    null,
+                    batchPaint,
+                  );
+                }
               }
-            }
-            if (tintedByImage != null) {
-              for (final entry in tintedByImage.entries) {
-                canvas.drawRawAtlas(
-                  entry.key,
-                  entry.value.transforms,
-                  entry.value.rects,
-                  entry.value.colors,
-                  BlendMode.modulate,
-                  null,
-                  paint,
-                );
+              if (tintedByImage != null) {
+                for (final entry in tintedByImage.entries) {
+                  canvas.drawRawAtlas(
+                    entry.key,
+                    entry.value.transforms,
+                    entry.value.rects,
+                    entry.value.colors,
+                    BlendMode.modulate,
+                    null,
+                    batchPaint,
+                  );
+                }
               }
-            }
-            if (mirroredByImage != null) {
-              for (final entry in mirroredByImage.entries) {
-                entry.value.draw(canvas, entry.key);
+              if (mirroredByImage != null) {
+                for (final entry in mirroredByImage.entries) {
+                  entry.value.draw(canvas, entry.key);
+                }
               }
-            }
-          }),
+            },
+            mergeImage: mergeImage,
+            mergeBatch: mergeBatch,
+          ),
         );
       }
       if (fallbackIndices != null) {
@@ -3910,6 +4029,7 @@ class _EnginePainter extends CustomPainter {
     final viewH = size.height;
     const dotSize = ParticleDotTexture.size;
     const invHalfDot = 1.0 / (dotSize / 2);
+    final dotPaint = Paint();
 
     for (final zEntry in indicesByZ.entries) {
       final zIndices = zEntry.value;
@@ -3992,7 +4112,7 @@ class _EnginePainter extends CustomPainter {
               b.colors,
               BlendMode.modulate,
               null,
-              Paint(),
+              dotPaint,
             );
           }),
         );
@@ -4919,6 +5039,7 @@ class _EnginePainter extends CustomPainter {
       ));
     }
     if (byZ == null) return order;
+    final hudPaint = Paint();
     for (final entry in byZ.entries) {
       final batch = entry.value;
       if (ySort && batch.length > 1) {
@@ -4930,8 +5051,7 @@ class _EnginePainter extends CustomPainter {
           entry.key,
           order++,
           (canvas) {
-          final paint = Paint();
-          final vBatch = _ShapeBatch.shared..reset()..attachSink(canvas, paint);
+          final vBatch = _ShapeBatch.shared..reset()..attachSink(canvas, hudPaint);
           for (var i = 0; i < batch.length; i++) {
             final b = batch[i];
             final hh = b.h * 0.5;
@@ -4942,7 +5062,7 @@ class _EnginePainter extends CustomPainter {
               vBatch.addQuad(b.x + fw * 0.5, cy, fw * 0.5, hh, 0, b.fg);
             }
           }
-          vBatch.flush(canvas, paint);
+          vBatch.flush(canvas, hudPaint);
           vBatch.detachSink();
         },
           sortY: batchSortY,
@@ -5051,6 +5171,7 @@ class _EnginePainter extends CustomPainter {
       lastBucket!.add(shape, cx, cy, zoom, doYSort ? wy : 0.0);
     }
     if (!anyVisible) return order;
+    final shapePaint = Paint();
     for (final entry in byZ.entries) {
       final bucket = entry.value;
       if (bucket.count == 0) continue;
@@ -5059,14 +5180,34 @@ class _EnginePainter extends CustomPainter {
       }
       items.add(
         _DrawItem(entry.key, order++, (canvas) {
-          final paint = Paint();
+          final n = bucket.count;
+          final cacheEligible = n >= 256;
+          int hash = 0;
+          if (cacheEligible) {
+            hash = bucket.computeFingerprint();
+            final cached = bucket.cachedChunks;
+            if (cached != null &&
+                bucket.cachedCount == n &&
+                bucket.cachedHash == hash) {
+              shapePaint
+                ..shader = null
+                ..style = PaintingStyle.fill
+                ..color = const Color(0xFFFFFFFF);
+              for (var c = 0; c < cached.length; c++) {
+                canvas.drawVertices(cached[c], BlendMode.srcOver, shapePaint);
+              }
+              return;
+            }
+            bucket.disposeCache();
+          }
+          List<ui.Vertices>? captured = cacheEligible ? <ui.Vertices>[] : null;
           final vBatch = _ShapeBatch.shared
             ..reset()
-            ..attachSink(canvas, paint);
-          final n = bucket.count;
+            ..attachSink(canvas, shapePaint, captureInto: captured);
           final bucketShapes = bucket.shapes;
           final centers = bucket.centers;
           final zooms = bucket.zooms;
+          var allBatched = true;
           for (var i = 0; i < n; i++) {
             final shape = bucketShapes[i];
             final cx = centers[i * 2];
@@ -5080,22 +5221,35 @@ class _EnginePainter extends CustomPainter {
               zoom,
             );
             if (!added) {
+              allBatched = false;
+              if (captured != null) {
+                for (var c = 0; c < captured.length; c++) {
+                  captured[c].dispose();
+                }
+                captured = null;
+                vBatch.disableCapture();
+              }
               if (vBatch.hasVertices) {
-                vBatch.flush(canvas, paint);
+                vBatch.flush(canvas, shapePaint);
               }
               paintShape(
                 canvas,
                 shape,
                 Offset(cx, cy),
                 zoom,
-                paint: paint,
+                paint: shapePaint,
               );
             }
           }
           if (vBatch.hasVertices) {
-            vBatch.flush(canvas, paint);
+            vBatch.flush(canvas, shapePaint);
           }
           vBatch.detachSink();
+          if (allBatched && captured != null && captured.isNotEmpty) {
+            bucket.cachedChunks = captured;
+            bucket.cachedCount = n;
+            bucket.cachedHash = hash;
+          }
         }),
       );
     }
@@ -5389,6 +5543,8 @@ class _DrawItem {
   final int order;
   final double sortY;
   final int? entityId;
+  final ui.Image? mergeImage;
+  final _SpriteBatch? mergeBatch;
   final void Function(Canvas canvas) paint;
   _DrawItem(
     this.zIndex,
@@ -5396,6 +5552,8 @@ class _DrawItem {
     this.paint, {
     this.sortY = 0.0,
     this.entityId,
+    this.mergeImage,
+    this.mergeBatch,
   });
 }
 
@@ -5756,13 +5914,15 @@ class _SpriteBatch {
     required double translateX,
     required double translateY,
     int? colorArgb,
+    double? cosR,
+    double? sinR,
   }) {
     if ((_count + 1) * 4 > _transforms.length) {
       _transforms = _grow(_transforms);
       _rects = _grow(_rects);
     }
-    final c = rotation == 0 ? scale : cos(rotation) * scale;
-    final s = rotation == 0 ? 0.0 : sin(rotation) * scale;
+    final c = rotation == 0 ? scale : (cosR ?? cos(rotation)) * scale;
+    final s = rotation == 0 ? 0.0 : (sinR ?? sin(rotation)) * scale;
     final anchorX = src.width / 2;
     final anchorY = src.height / 2;
     final o = _count * 4;
@@ -5784,6 +5944,24 @@ class _SpriteBatch {
       colors[_count] = colorArgb;
     }
     _count++;
+  }
+
+  void appendFrom(_SpriteBatch other) {
+    final otherCount = other._count;
+    if (otherCount == 0) return;
+    final newCount = _count + otherCount;
+    final needed = newCount * 4;
+    if (needed > _transforms.length) {
+      var cap = _transforms.length;
+      while (cap < needed) {
+        cap *= 2;
+      }
+      _transforms = Float32List(cap)..setRange(0, _count * 4, _transforms);
+      _rects = Float32List(cap)..setRange(0, _count * 4, _rects);
+    }
+    _transforms.setRange(_count * 4, needed, other._transforms);
+    _rects.setRange(_count * 4, needed, other._rects);
+    _count = newCount;
   }
 
   static Float32List _grow(Float32List old) =>
@@ -5810,9 +5988,10 @@ class _ZSpriteBatchGroup {
   Map<ui.Image, _SpriteBatch>? tintedByImage;
   Map<ui.Image, _MirrorBatch>? mirroredByImage;
   List<int>? fallbackIndices;
-  ui.Image? lastBatchImage;
-  bool? lastBatchTinted;
-  _SpriteBatch? lastBatch;
+  ui.Image? lastUntintedImage;
+  _SpriteBatch? lastUntintedBatch;
+  ui.Image? lastTintedImage;
+  _SpriteBatch? lastTintedBatch;
 }
 
 class _SpriteBatchPool {
@@ -5847,9 +6026,58 @@ class _ShapeBucket {
   Float32List sortYs = Float32List(64);
   int count = 0;
 
+  List<ui.Vertices>? cachedChunks;
+  int cachedCount = -1;
+  int cachedHash = 0;
+
   void reset() {
     shapes.clear();
     count = 0;
+  }
+
+  void disposeCache() {
+    final chunks = cachedChunks;
+    if (chunks != null) {
+      for (var i = 0; i < chunks.length; i++) {
+        chunks[i].dispose();
+      }
+      cachedChunks = null;
+    }
+    cachedCount = -1;
+    cachedHash = 0;
+  }
+
+  int computeFingerprint() {
+    var h = 0x811c9dc5;
+    final n = count;
+    final c = centers;
+    final z = zooms;
+    final sList = shapes;
+    h = _mix(h, n);
+    for (var i = 0; i < n; i++) {
+      final s = sList[i];
+      h = _mix(h, s.kind.index);
+      h = _mix(h, s.colorArgb);
+      h = _mix(h, (s.alpha * 1000.0).round());
+      h = _mix(h, c[i * 2].hashCode);
+      h = _mix(h, c[i * 2 + 1].hashCode);
+      h = _mix(h, z[i].hashCode);
+      h = _mix(h, s.width.hashCode);
+      h = _mix(h, s.height.hashCode);
+      if (s.rotation != 0) h = _mix(h, s.rotation.hashCode);
+      if (s.strokeWidth != 0) h = _mix(h, s.strokeWidth.hashCode);
+      if (s.isDashed) {
+        h = _mix(h, s.dashLength.hashCode);
+        h = _mix(h, s.gapLength.hashCode);
+      }
+    }
+    return h;
+  }
+
+  @pragma('vm:prefer-inline')
+  static int _mix(int hash, int value) {
+    hash ^= value;
+    return (hash * 0x01000193) & 0x3fffffff;
   }
 
   @pragma('vm:prefer-inline')
@@ -5901,7 +6129,7 @@ class _ShapeBucket {
 class _ShapeBatch {
   static final _ShapeBatch shared = _ShapeBatch();
   static const int _circleSegments = 12;
-  static const int _maxVertsPerChunk = 60000;
+  static const int _maxVertsPerChunk = 65532;
   static const List<double> _cos = [
     1.0,
     0.8660254037844386,
@@ -5942,6 +6170,7 @@ class _ShapeBatch {
   // Flush target used only when a single batch exceeds Uint16 index capacity.
   Canvas? _activeCanvas;
   Paint? _activePaint;
+  List<ui.Vertices>? _captureChunks;
 
   bool get hasVertices => _idxCount > 0;
 
@@ -5950,16 +6179,26 @@ class _ShapeBatch {
     _idxCount = 0;
   }
 
-  /// Optional flush sink for huge mixed scenes (>60k vertices per z-layer) so
+  /// Optional flush sink for huge mixed scenes (>65k vertices per z-layer) so
   /// chunk flushes happen automatically while preserving exact painter's order.
-  void attachSink(Canvas canvas, Paint paint) {
+  void attachSink(
+    Canvas canvas,
+    Paint paint, {
+    List<ui.Vertices>? captureInto,
+  }) {
     _activeCanvas = canvas;
     _activePaint = paint;
+    _captureChunks = captureInto;
+  }
+
+  void disableCapture() {
+    _captureChunks = null;
   }
 
   void detachSink() {
     _activeCanvas = null;
     _activePaint = null;
+    _captureChunks = null;
   }
 
   @pragma('vm:prefer-inline')
@@ -6381,7 +6620,12 @@ class _ShapeBatch {
       indices: Uint16List.sublistView(_idx, 0, _idxCount),
     );
     canvas.drawVertices(verts, BlendMode.srcOver, paint);
-    verts.dispose();
+    final capture = _captureChunks;
+    if (capture != null) {
+      capture.add(verts);
+    } else {
+      verts.dispose();
+    }
     _vertCount = 0;
     _idxCount = 0;
   }

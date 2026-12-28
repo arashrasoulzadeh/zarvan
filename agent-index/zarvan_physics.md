@@ -2,7 +2,7 @@
 
 # zarvan_physics
 
-[Inventory home](README.md) · 73 paths · Exact paths relative to repository root.
+[Inventory home](README.md) · 74 paths · Exact paths relative to repository root.
 
 Use the public entrypoints, implementation, docs and corresponding tests together. Presence here is not a claim that a file is public API or that its tests pass.
 
@@ -50,10 +50,11 @@ Use the public entrypoints, implementation, docs and corresponding tests togethe
 
 - `packages/zarvan_physics/lib/src/ui/trigger_helpers.dart`
 
-## Tests and test support (40)
+## Tests and test support (41)
 
 ### `packages/zarvan_physics/test`
 
+- `packages/zarvan_physics/test/batch1_joints_test.dart`
 - `packages/zarvan_physics/test/collision_groups_test.dart`
 - `packages/zarvan_physics/test/collision_shapes_2d_test.dart`
 - `packages/zarvan_physics/test/collision_system_test.dart`

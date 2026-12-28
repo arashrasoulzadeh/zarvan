@@ -2,7 +2,7 @@
 
 # zarvan_tools
 
-[Inventory home](README.md) · 156 paths · Exact paths relative to repository root.
+[Inventory home](README.md) · 157 paths · Exact paths relative to repository root.
 
 Use the public entrypoints, implementation, docs and corresponding tests together. Presence here is not a claim that a file is public API or that its tests pass.
 
@@ -90,10 +90,11 @@ Use the public entrypoints, implementation, docs and corresponding tests togethe
 - `packages/zarvan_tools/lib/src/cli/upgrade_command.dart`
 - `packages/zarvan_tools/lib/src/cli/webp_transform.dart`
 
-## Tests and test support (58)
+## Tests and test support (59)
 
 ### `packages/zarvan_tools/test`
 
+- `packages/zarvan_tools/test/batch1_pipeline_modules_test.dart`
 - `packages/zarvan_tools/test/build_artifact_store_test.dart`
 - `packages/zarvan_tools/test/build_assistance_test.dart`
 - `packages/zarvan_tools/test/build_cache_controls_test.dart`

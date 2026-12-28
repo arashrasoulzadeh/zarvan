@@ -304,7 +304,7 @@ class _EngineWorkspaceScreenState extends State<EngineWorkspaceScreen> {
     final visibleCount =
         projectPages.length +
         groups.fold<int>(0, (total, group) => total + group.modules.length);
-    return ColoredBox(
+    return Material(
       color: theme.colorScheme.surface,
       child: LayoutBuilder(
         builder: (context, constraints) {
@@ -1350,7 +1350,8 @@ class _EngineWorkspaceScreenState extends State<EngineWorkspaceScreen> {
               ? 2
               : 1;
           return GridView.builder(
-            key: Key('engine-package-grid-${modules.first.docPath}'),
+            key: PageStorageKey<String>('engine-package-grid-${modules.first.docPath}'),
+            primary: false,
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
             itemCount: modules.length,

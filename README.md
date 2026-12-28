@@ -77,7 +77,7 @@ Latest **141-case fullscreen benchmark** measured on a physical **Samsung SM S73
 
 ### Latest GPU & UI Highlights (83 Render Scenes · P95 + dRSS Gated · ↑ Higher FPS tiers are better)
 
-**47** `144 FPS Lock` (56.6%) · **4** `120 FPS Lock` (4.8%) · **17** `60 FPS Lock` (20.5%) · **13** `Over 60 Jank` (15.7%) · **2** `Critical Drop` (2.4%).
+**52** `144 FPS Lock` (62.7%) · **4** `120 FPS Lock` (4.8%) · **15** `60 FPS Lock` (18.1%) · **11** `Over 60 Jank` (13.3%) · **1** `Critical Drop` (1.2%).
 
 - **144 FPS Lock (≤ 6.9 ms, 0 jank):** `sprites.75k` **5.89 / 4.84 ms** (UI/GPU) · `frustum_cull.50k_98pct` **3.98 / 1.18 ms** · `sprites.batched (n=10k)` **1.70 / 0.91 ms** · `lighting_64_halfres (0.5x)` **3.98 / 2.20 ms** (**0/60 jank**) · `frame_pacing_soak.180f` **4.09 / 0.65 ms** (**0/240 jank**).
 - **60 FPS Lock (≤ 16.7 ms, 0 jank):** `sprites.150k` **13.98 / 8.26 ms** · `particles_galaxy.5k_emitters` **10.87 / 5.44 ms** · `shape_hell.45k_mixed` **7.55 / 5.37 ms**.

@@ -66,22 +66,28 @@ def pill_badge(x_right: float, y: float, label: str, fg: str, bg: str, border: s
 
 
 def build_gpu_grades_svg() -> None:
+    raw = json.loads((DATA_DIR / "android_sm_s731b_2026-12-28.json").read_text(encoding="utf-8"))
+    rd = [r for r in raw["results"] if r.get("suite") == "rendering_device"]
+    counts = {144: 0, 120: 0, 60: 0, 30: 0, 0: 0}
+    for r in rd:
+        gc = int(r["extraMetrics"]["gradeCode"])
+        counts[gc] = counts.get(gc, 0) + 1
+    total = len(rd)
     width, height = 820, 390
-    total = 83
     tiers = [
-        ("144 FPS Lock", "P95 ≤ 6.9 ms · 0 jank", 47, "#22c55e", "#15803d"),
-        ("120 FPS Lock", "P95 ≤ 8.3 ms · 0 jank", 4, "#38bdf8", "#0284c7"),
-        ("60 FPS Lock", "P95 ≤ 16.7 ms · 0 jank", 17, "#eab308", "#a16207"),
-        ("Over 60 Jank", "P95 > 16.7 ms or jank", 13, "#f97316", "#c2410c"),
-        ("Critical Drop", "Severe frame drop", 2, "#ef4444", "#b91c1c"),
+        ("144 FPS Lock", "P95 ≤ 6.9 ms · 0 jank", counts[144], "#22c55e", "#15803d"),
+        ("120 FPS Lock", "P95 ≤ 8.3 ms · 0 jank", counts[120], "#38bdf8", "#0284c7"),
+        ("60 FPS Lock", "P95 ≤ 16.7 ms · 0 jank", counts[60], "#eab308", "#a16207"),
+        ("Over 60 Jank", "P95 > 16.7 ms or jank", counts[30], "#f97316", "#c2410c"),
+        ("Critical Drop", "Severe frame drop", counts[0], "#ef4444", "#b91c1c"),
     ]
     lines = svg_open(
         width,
         height,
-        "ZARVAN Android GPU Grades (81 Render Scenes)",
-        "Distribution of 81 fullscreen render scenes across FPS lock tiers on Samsung SM S731B. Higher count in the top green/blue tiers is better.",
+        f"ZARVAN Android GPU Grades ({total} Render Scenes)",
+        f"Distribution of {total} fullscreen render scenes across FPS lock tiers on Samsung SM S731B. Higher count in the top green/blue tiers is better.",
     )
-    lines.append('  <text x="28" y="38" class="title">Android GPU Grades — 81 Render Scenes</text>')
+    lines.append(f'  <text x="28" y="38" class="title">Android GPU Grades — {total} Render Scenes</text>')
     lines.append('  <text x="28" y="58" class="subtitle">Samsung SM S731B · Exynos 2400e · Impeller Vulkan · 384×832 · P95 + 0 jank + dRSS &lt; 25 MB</text>')
     lines.append(pill_badge(width - 28, 22, "↑ More in green = better", "#4ade80", "#052e16", "#166534"))
 
@@ -99,10 +105,11 @@ def build_gpu_grades_svg() -> None:
 
     # Individual tier bars
     bar_x, bar_w = 240, 440
+    scale_max = max(1, max(count for _, _, count, _, _ in tiers))
     for i, (name, budget, count, color, _) in enumerate(tiers):
         y = 126 + i * 44
         pct = 100.0 * count / total
-        w = max(6.0, bar_w * count / 40.0)
+        w = max(6.0, bar_w * count / scale_max)
         lines.append(f'  <circle cx="36" cy="{y + 11}" r="5" fill="{color}"/>')
         lines.append(f'  <text x="50" y="{y + 8}" class="label">{html.escape(name)}</text>')
         lines.append(f'  <text x="50" y="{y + 23}" class="sublabel">{html.escape(budget)}</text>')
@@ -111,8 +118,10 @@ def build_gpu_grades_svg() -> None:
         lines.append(f'  <text x="{bar_x + bar_w + 14}" y="{y + 15.5}" class="mono">{count:2d} / {total}</text>')
         lines.append(f'  <text x="{width - 28}" y="{y + 15.5}" text-anchor="end" class="axis">{pct:4.1f}%</text>')
 
+    ge60 = counts[144] + counts[120] + counts[60]
+    ge120 = counts[144] + counts[120]
     lines.append(f'  <line x1="28" y1="354" x2="{width - 28}" y2="354" stroke="{GRID}" stroke-width="1"/>')
-    lines.append('  <text x="28" y="373" class="footer">81.5% (66 / 81) lock at ≥ 60 FPS with zero jank · 53.1% (43 / 81) lock at ≥ 120 FPS · Only 1 critical drop: shapes_100k_mixed.</text>')
+    lines.append(f'  <text x="28" y="373" class="footer">{ge60 * 100.0 / total:.1f}% ({ge60} / {total}) lock at ≥ 60 FPS with zero jank · {ge120 * 100.0 / total:.1f}% ({ge120} / {total}) lock at ≥ 120 FPS · {counts[0]} critical drop.</text>')
     lines.append("</svg>")
     (IMG_DIR / "runtime-suite-comparison.svg").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
@@ -145,7 +154,7 @@ def build_gpu_workload_svg() -> None:
         "On-device GPU raster median and P95 frame times in milliseconds across 12 representative render scenes on Samsung SM S731B. Lower is better.",
     )
     lines.append('  <text x="28" y="38" class="title">GPU Raster Time — Median &amp; P95 (ms)</text>')
-    lines.append('  <text x="28" y="58" class="subtitle">Samsung SM S731B · Impeller Vulkan · 27 Dec 2026 · Dashed lines show 144 / 120 / 60 FPS budgets</text>')
+    lines.append('  <text x="28" y="58" class="subtitle">Samsung SM S731B · Impeller Vulkan · 28 Dec 2026 · Dashed lines show 144 / 120 / 60 FPS budgets</text>')
     lines.append(pill_badge(width - 28, 22, "↓ Lower is better", "#38bdf8", "#082f49", "#0369a1"))
 
     # Legend

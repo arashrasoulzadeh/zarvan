@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+- Optimize sprite/shape batching in `EngineView` (dual-slot untinted/tinted
+  `_ZSpriteBatchGroup` cache, post-cull z-group lookup, shared `Paint()`,
+  consecutive single-image `drawRawAtlas` coalescing, chunked `ui.Vertices`
+  caching on `_ShapeBucket` with `asUint32List` bit-level fingerprinting, and
+  `_maxVertsPerChunk = 65532` — verified on Samsung SM S731B, 141-case Profile
+  AOT suite — **`52 / 83` `144 FPS Lock`**):
+  - `unity2d.rts_army.20k_units_selection`: `120 → 144 FPS Lock` (UI P95 `8.07 → 6.74 ms`).
+  - `algo.render.fixed_step_interp.20k`: `60 → 144 FPS Lock` (UI P95 `4.89 → 4.42 ms`, GPU P95 `3.17 → 1.95 ms`).
+  - `mobile.render.day_night_flicker_tint`: `60 → 144 FPS Lock` (GPU P95 `9.22 → 3.04 ms`).
+  - `mobile.stress.alpha_overdraw.10x_fullscreen`: `60 → 144 FPS Lock` (GPU P95 `11.18 → 2.67 ms`).
+  - `mobile.stress.shader_fx_multi.postfx_chain`: `60 → 144 FPS Lock` (GPU P95 `7.60 → 2.93 ms`).
+  - `unity2d.shapes_100k_mixed`: `30 → 60 FPS` (UI median `18.55 → 8.70 ms`, `-53.1%`; GPU P95 `12.96 → 7.61 ms`, `-41.3%`).
+  - `mobile.ultra.shapes_150k_mixed`: UI median `35.57 → 20.34 ms` (`-42.8%`), UI P95 `38.89 → 22.51 ms` (`-42.1%`), GPU P95 `90.16 → 83.56 ms`.
+  - `mobile.ultra.shape_hell.45k_mixed`: UI median `7.55 → 4.03 ms` (`-46.6%`), GPU P95 `7.86 → 4.80 ms` (`-38.9%`).
+  - `algo.render.vertex_throughput.80k_tris`: UI median `6.62 → 4.26 ms` (`-35.6%`).
+
 - Streamline `_collectSpriteItems` to a single pass (`_ZSpriteBatchGroup`),
   tighten 6-segment circle/ring LOD (`r <= 4.5`), and reuse `_expiredScratch`
   in `ParticleSystem._age` (verified on Samsung SM S731B, 141-case Profile AOT

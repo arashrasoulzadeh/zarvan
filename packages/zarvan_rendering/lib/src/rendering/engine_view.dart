@@ -6050,25 +6050,27 @@ class _ShapeBucket {
   int computeFingerprint() {
     var h = 0x811c9dc5;
     final n = count;
-    final c = centers;
-    final z = zooms;
+    final cBits = centers.buffer.asUint32List(0, n * 2);
+    final zBits = zooms.buffer.asUint32List(0, n);
     final sList = shapes;
     h = _mix(h, n);
     for (var i = 0; i < n; i++) {
       final s = sList[i];
       h = _mix(h, s.kind.index);
       h = _mix(h, s.colorArgb);
-      h = _mix(h, (s.alpha * 1000.0).round());
-      h = _mix(h, c[i * 2].hashCode);
-      h = _mix(h, c[i * 2 + 1].hashCode);
-      h = _mix(h, z[i].hashCode);
-      h = _mix(h, s.width.hashCode);
-      h = _mix(h, s.height.hashCode);
-      if (s.rotation != 0) h = _mix(h, s.rotation.hashCode);
-      if (s.strokeWidth != 0) h = _mix(h, s.strokeWidth.hashCode);
+      h = _mix(h, (s.alpha * 1024.0).round());
+      h = _mix(h, cBits[i * 2]);
+      h = _mix(h, cBits[i * 2 + 1]);
+      h = _mix(h, zBits[i]);
+      h = _mix(h, (s.width * 64.0).round());
+      h = _mix(h, (s.height * 64.0).round());
+      final rot = s.rotation;
+      if (rot != 0) h = _mix(h, (rot * 1024.0).round());
+      final stroke = s.strokeWidth;
+      if (stroke != 0) h = _mix(h, (stroke * 64.0).round());
       if (s.isDashed) {
-        h = _mix(h, s.dashLength.hashCode);
-        h = _mix(h, s.gapLength.hashCode);
+        h = _mix(h, (s.dashLength * 64.0).round());
+        h = _mix(h, (s.gapLength * 64.0).round());
       }
     }
     return h;

@@ -12,7 +12,7 @@ description: "آخرین نتایج اندازه‌گیری‌شدهٔ زروا�
 </div>
 
 <div class="zv-metrics">
-<div class="zv-metric-card"><strong>۴۷ / ۸۳</strong><span>صحنهٔ اندروید · قفل ۱۴۴ FPS (بر اساس P95 و dRSS)</span></div>
+<div class="zv-metric-card"><strong>۵۲ / ۸۳</strong><span>صحنهٔ اندروید · قفل ۱۴۴ FPS (بر اساس P95 و dRSS)</span></div>
 <div class="zv-metric-card"><strong>5.89 / 4.84 ms</strong><span>۷۵ هزار اسپرایت · UI / GPU · قفل ۱۴۴ FPS</span></div>
 <div class="zv-metric-card"><strong>3.14 ms</strong><span>میانگین وب · ۴۰۰ اسپرایت · بدون پس‌پردازش</span></div>
 </div>
@@ -26,9 +26,9 @@ description: "آخرین نتایج اندازه‌گیری‌شدهٔ زروا�
 اجرای **Flutter Profile AOT** روی گوشی فیزیکی **Samsung SM S731B** (تراشهٔ Exynos 2400e، اندروید ۱۷ / API 37، رندرر Impeller Vulkan، نمای منطقی `384×832` با DPR برابر `2.8125`) شامل **۱۴۱ سناریوی تمام‌صفحه** (گرم‌کردن ≥ ۳۰ فریم و نمونه‌برداری ۱٫۵ برابر). دادهٔ خام: [android_sm_s731b_2026-12-28.json](../data/android_sm_s731b_2026-12-28.json).
 
 **جمع‌بندی گرید GPU (۸۳ صحنهٔ رندر، با گیت سخت‌گیرانهٔ P95، جَنک صفر و `dRSS < 25 MB` · ↑ سهم بیشتر در رده‌های سبز بهتر است):**
-**۴۷** `144 FPS Lock` (۵۶٫۶٪) · **۴** `120 FPS Lock` (۴٫۸٪) · **۱۷** `60 FPS Lock` (۲۰٫۵٪) · **۱۳** `Over 60 Jank` (۱۵٫۷٪) · **۲** `Critical Drop` (۲٫۴٪).
+**۵۲** `144 FPS Lock` (۶۲٫۷٪) · **۴** `120 FPS Lock` (۴٫۸٪) · **۱۵** `60 FPS Lock` (۱۸٫۱٪) · **۱۱** `Over 60 Jank` (۱۳٫۳٪) · **۱** `Critical Drop` (۱٫۲٪).
 
-![نمرات GPU آخرین اجرای اندروید زروان (۸۱ صحنه) — سهم بیشتر در سبز بهتر است](../img/runtime-suite-comparison.svg)
+![نمرات GPU آخرین اجرای اندروید زروان (۸۳ صحنه) — سهم بیشتر در سبز بهتر است](../img/runtime-suite-comparison.svg)
 
 ### رندرینگ، تایل‌مپ و پارالاکس (↓ زمان کمتر بهتر است)
 

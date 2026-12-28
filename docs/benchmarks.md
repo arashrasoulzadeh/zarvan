@@ -12,7 +12,7 @@ This page reports the **latest measured runtime snapshot** of ZARVAN — strictl
 </div>
 
 <div class="zv-metrics">
-<div class="zv-metric-card"><strong>47 / 83</strong><span>Android scenes · 144 FPS Lock (P95 + dRSS gated)</span></div>
+<div class="zv-metric-card"><strong>52 / 83</strong><span>Android scenes · 144 FPS Lock (P95 + dRSS gated)</span></div>
 <div class="zv-metric-card"><strong>5.89 / 4.84 ms</strong><span>75k sprites · UI / GPU · 144 FPS Lock</span></div>
 <div class="zv-metric-card"><strong>3.14 ms</strong><span>Web avg · 400 sprites · Post-FX off</span></div>
 </div>
@@ -26,9 +26,9 @@ This page reports the **latest measured runtime snapshot** of ZARVAN — strictl
 Measured in **Flutter Profile AOT** on a physical **Samsung SM S731B** (Exynos 2400e, Android 17 / API 37, Impeller Vulkan, `384×832` logical viewport, DPR `2.8125`) across **141 fullscreen cases** (extended warmup ≥ 30 frames, 1.5× sample frames). Raw dataset: [android_sm_s731b_2026-12-28.json](data/android_sm_s731b_2026-12-28.json).
 
 **GPU grade summary (83 render scenes, gated on P95 + zero jank + `dRSS < 25 MB` · ↑ more in green is better):**
-**47** `144 FPS Lock` (56.6%) · **4** `120 FPS Lock` (4.8%) · **17** `60 FPS Lock` (20.5%) · **13** `Over 60 Jank` (15.7%) · **2** `Critical Drop` (2.4%).
+**52** `144 FPS Lock` (62.7%) · **4** `120 FPS Lock` (4.8%) · **15** `60 FPS Lock` (18.1%) · **11** `Over 60 Jank` (13.3%) · **1** `Critical Drop` (1.2%).
 
-![ZARVAN Latest Android GPU Grades (81 Render Scenes) — More in green is better](img/runtime-suite-comparison.svg)
+![ZARVAN Latest Android GPU Grades (83 Render Scenes) — More in green is better](img/runtime-suite-comparison.svg)
 
 ### Rendering & tilemap workloads (↓ Lower times are better)
 

@@ -2,7 +2,7 @@
 
 # Repository, tooling, CI and supporting assets
 
-[Inventory home](README.md) · 163 paths · Exact paths relative to repository root.
+[Inventory home](README.md) · 165 paths · Exact paths relative to repository root.
 
 Use the public entrypoints, implementation, docs and corresponding tests together. Presence here is not a claim that a file is public API or that its tests pass.
 
@@ -122,7 +122,7 @@ Use the public entrypoints, implementation, docs and corresponding tests togethe
 - `.github/workflows/zarvan_studio.yml`
 - `.github/workflows/zarvan_tools.yml`
 
-## Website, blog and showcase (50)
+## Website, blog and showcase (52)
 
 ### `blog`
 
@@ -130,6 +130,7 @@ Use the public entrypoints, implementation, docs and corresponding tests togethe
 
 ### `blog/en`
 
+- `blog/en/adaptive-shader-resolution.md`
 - `blog/en/agent-build-assistance.md`
 - `blog/en/android-144fps-and-postfx-benchmarks.md`
 - `blog/en/benchmark-results-with-context.md`
@@ -152,6 +153,7 @@ Use the public entrypoints, implementation, docs and corresponding tests togethe
 
 ### `blog/fa`
 
+- `blog/fa/adaptive-shader-resolution.md`
 - `blog/fa/agent-build-assistance.md`
 - `blog/fa/android-144fps-and-postfx-benchmarks.md`
 - `blog/fa/benchmark-results-with-context.md`

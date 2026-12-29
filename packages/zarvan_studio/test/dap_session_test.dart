@@ -84,4 +84,66 @@ void main() {
     await expectLater(session.request('threads', {}), throwsStateError);
     await input.close();
   });
+
+  test('malformed adapter output closes the input and rejects all requests', () async {
+    final cancelled = Completer<void>();
+    final input = StreamController<List<int>>(
+      onCancel: () => cancelled.complete(),
+    );
+    final session = DapSession(input: input.stream, send: (_) {});
+    final first = expectLater(session.request('threads', {}), throwsFormatException);
+    final second = expectLater(session.request('stackTrace', {}), throwsFormatException);
+    final eventsClosed = session.events.isEmpty;
+    input.add('Content-Length: nope\r\n\r\n'.codeUnits);
+    await Future.wait([first, second]);
+    await cancelled.future;
+    expect(await eventsClosed, isTrue);
+    await expectLater(session.request('threads', {}), throwsStateError);
+    await session.close();
+    await input.close();
+  });
+
+  test('a broken adapter output pipe rejects all outstanding requests', () async {
+    final input = StreamController<List<int>>();
+    var writes = 0;
+    final session = DapSession(
+      input: input.stream,
+      send: (_) {
+        if (++writes == 2) throw StateError('broken pipe');
+      },
+    );
+    final first = expectLater(session.request('threads', {}), throwsStateError);
+    final second = expectLater(session.request('stackTrace', {}), throwsStateError);
+    await Future.wait([first, second]);
+    expect(input.hasListener, isFalse);
+    await session.close();
+    await input.close();
+  });
+
+  test('late timed-out responses cannot satisfy a new debug request', () async {
+    final input = StreamController<List<int>>();
+    final session = DapSession(input: input.stream, send: (_) {});
+    await expectLater(
+      session.request('threads', {}, timeout: Duration.zero),
+      throwsA(isA<TimeoutException>()),
+    );
+    final next = session.request('stackTrace', {});
+    input.add([
+      ...encodeDapMessage({
+        'type': 'response',
+        'request_seq': 1,
+        'success': true,
+        'body': 'late',
+      }),
+      ...encodeDapMessage({
+        'type': 'response',
+        'request_seq': 2,
+        'success': true,
+        'body': 'correct',
+      }),
+    ]);
+    expect((await next)['body'], 'correct');
+    await session.close();
+    await input.close();
+  });
 }

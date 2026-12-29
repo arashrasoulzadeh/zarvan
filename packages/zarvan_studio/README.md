@@ -35,6 +35,15 @@ settings page; ad delivery remains in [`zarvan_ads`](../zarvan_ads/README.md).
 Desktop release scripts bundle the compiled ZARVAN CLI and its templates so the
 standalone Create Project wizard works without a separate global CLI install.
 
+### Verify editor reliability
+
+Run `flutter analyze --fatal-infos` and `flutter test` from this package.
+The language-server and debugger protocol regression suites
+(`test/lsp_client_test.dart` and `test/dap_session_test.dart`) cover
+fragmented messages, disconnected transports, concurrent requests, and late
+responses. Failed connections reject pending requests and release their input
+subscriptions; an unanswered LSP request times out after 60 seconds by default.
+
 ### Build service
 
 Open **Project tools → Build service** to connect to a trusted build service.

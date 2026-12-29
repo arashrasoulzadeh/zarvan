@@ -13,7 +13,10 @@ import 'dart:typed_data';
 /// Messages use the Language Server Protocol's framing: a `Content-Length` header,
 /// a blank line, then a JSON body. Requests get their response by `id`.
 class LspClient {
-  final Stream<List<int>> _input;
+  late final StreamSubscription<List<int>> _subscription;
+  Future<void>? _inputCancellation;
+  static const _maxHeaderBytes = 8192;
+  static const _maxMessageBytes = 64 * 1024 * 1024;
   final void Function(List<int>) _output;
   final _pending = <int, Completer<Map<String, dynamic>>>{};
   final _requestHandlers =
@@ -30,9 +33,8 @@ class LspClient {
   LspClient({
     required Stream<List<int>> input,
     required void Function(List<int>) output,
-  }) : _input = input,
-       _output = output {
-    _input.listen(
+  }) : _output = output {
+    _subscription = input.listen(
       _onBytes,
       onError: (Object error) => _endConnection(error),
       onDone: () => _endConnection(
@@ -57,8 +59,13 @@ class LspClient {
   }
 
   /// Sends a request and completes with its `result`. An error response completes
-  /// with a [StateError] carrying the server's message.
-  Future<dynamic> request(String method, Map<String, dynamic> params) {
+  /// with a [StateError] carrying the server's message. An unanswered request
+  /// times out without retaining its pending entry.
+  Future<dynamic> request(
+    String method,
+    Map<String, dynamic> params, {
+    Duration timeout = const Duration(seconds: 60),
+  }) {
     if (_disposed || _connectionEnded) {
       return Future.error(
         StateError('The Dart language server is not running.'),
@@ -70,17 +77,18 @@ class LspClient {
     try {
       _send({'jsonrpc': '2.0', 'id': id, 'method': method, 'params': params});
     } on Object catch (error) {
-      _pending.remove(id);
-      completer.complete({
-        'error': {'message': '$error'},
-      });
+      _endConnection(error);
     }
-    return completer.future.then((message) {
+    return completer.future.timeout(timeout).then((message) {
       final error = message['error'];
       if (error != null) {
-        throw StateError('${(error as Map)['message']}');
+        throw StateError(
+          error is Map ? '${error['message']}' : '$error',
+        );
       }
       return message['result'];
+    }).whenComplete(() {
+      _pending.remove(id);
     });
   }
 
@@ -117,24 +125,46 @@ class LspClient {
 
   void _onBytes(List<int> chunk) {
     if (_disposed || _connectionEnded) return;
-    _buffer.add(chunk);
-    while (true) {
-      final bytes = _buffer.toBytes();
-      final headerEnd = _indexOfHeaderEnd(bytes);
-      if (headerEnd < 0) return;
-      final header = ascii.decode(bytes.sublist(0, headerEnd));
-      final match = RegExp(
-        r'Content-Length: (\d+)',
-        caseSensitive: false,
-      ).firstMatch(header);
-      if (match == null) return;
-      final length = int.parse(match.group(1)!);
-      final bodyStart = headerEnd + 4;
-      if (bytes.length < bodyStart + length) return;
-      final body = bytes.sublist(bodyStart, bodyStart + length);
-      _buffer.clear();
-      _buffer.add(bytes.sublist(bodyStart + length));
-      _dispatch(jsonDecode(utf8.decode(body)) as Map<String, dynamic>);
+    try {
+      _buffer.add(chunk);
+      while (isRunning) {
+        final bytes = _buffer.toBytes();
+        final headerEnd = _indexOfHeaderEnd(bytes);
+        if (headerEnd < 0) {
+          if (bytes.length > _maxHeaderBytes + 3) {
+            throw const FormatException('LSP header too large');
+          }
+          return;
+        }
+        if (headerEnd > _maxHeaderBytes) {
+          throw const FormatException('LSP header too large');
+        }
+        final header = ascii.decode(bytes.sublist(0, headerEnd));
+        final lengths = RegExp(
+          r'^Content-Length:[ \t]*(\d+)[ \t]*\r?$',
+          caseSensitive: false,
+          multiLine: true,
+        ).allMatches(header).toList();
+        if (lengths.length != 1) {
+          throw const FormatException('Invalid LSP Content-Length');
+        }
+        final length = int.tryParse(lengths.single.group(1)!);
+        if (length == null || length > _maxMessageBytes) {
+          throw const FormatException('LSP message too large');
+        }
+        final bodyStart = headerEnd + 4;
+        if (bytes.length < bodyStart + length) return;
+        final body = bytes.sublist(bodyStart, bodyStart + length);
+        final decoded = jsonDecode(utf8.decode(body));
+        if (decoded is! Map<String, dynamic>) {
+          throw const FormatException('LSP message must be an object');
+        }
+        _buffer.clear();
+        _buffer.add(bytes.sublist(bodyStart + length));
+        _dispatch(decoded);
+      }
+    } on Object catch (error) {
+      _endConnection(error);
     }
   }
 
@@ -144,10 +174,12 @@ class LspClient {
     final method = message['method'];
     if (id != null && method is String) {
       // Request IDs belong to each sender independently and may overlap.
-      _handleServerRequest(
-        id,
-        method,
-        (message['params'] as Map?)?.cast<String, dynamic>() ?? const {},
+      unawaited(
+        _handleServerRequest(
+          id,
+          method,
+          (message['params'] as Map?)?.cast<String, dynamic>() ?? const {},
+        ),
       );
     } else if (id is int && _pending.containsKey(id)) {
       _pending.remove(id)!.complete(message);
@@ -168,6 +200,11 @@ class LspClient {
       }
     }
     _pending.clear();
+    _buffer.clear();
+    _requestHandlers.clear();
+    _process?.kill();
+    _process = null;
+    unawaited(_cancelInput());
     unawaited(_notifications.close());
   }
 
@@ -177,25 +214,31 @@ class LspClient {
     Map<String, dynamic> params,
   ) async {
     final handler = _requestHandlers[method];
+    Map<String, dynamic> response;
     if (handler == null) {
-      _send({
-        'jsonrpc': '2.0',
-        'id': id,
+      response = {
         'error': {'code': -32601, 'message': 'Method not found: $method'},
-      });
-      return;
+      };
+    } else {
+      try {
+        response = {'result': await handler(params)};
+      } on Object catch (error) {
+        response = {
+          'error': {'code': -32603, 'message': '$error'},
+        };
+      }
     }
+    // A handler may finish after the editor or the server has closed.
+    if (!isRunning) return;
     try {
-      final result = await handler(params);
-      _send({'jsonrpc': '2.0', 'id': id, 'result': result});
-    } on Object catch (e) {
-      _send({
-        'jsonrpc': '2.0',
-        'id': id,
-        'error': {'code': -32603, 'message': '$e'},
-      });
+      _send({'jsonrpc': '2.0', 'id': id, ...response});
+    } on Object catch (error) {
+      _endConnection(error);
     }
   }
+
+  Future<void> _cancelInput() =>
+      _inputCancellation ??= _subscription.cancel();
 
   static int _indexOfHeaderEnd(Uint8List bytes) {
     for (var i = 0; i + 3 < bytes.length; i++) {
@@ -213,17 +256,9 @@ class LspClient {
   /// notification listeners. The session sends the server's exit notification.
   Future<void> dispose() async {
     if (_disposed) return;
+    _endConnection(StateError('The Dart language server was closed.'));
     _disposed = true;
-    for (final completer in _pending.values) {
-      if (!completer.isCompleted) {
-        completer.complete({
-          'error': {'message': 'The Dart language server was closed.'},
-        });
-      }
-    }
-    _pending.clear();
-    _process?.kill();
-    _process = null;
+    await _cancelInput();
     await _notifications.close();
   }
 }

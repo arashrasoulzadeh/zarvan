@@ -9,6 +9,7 @@ class DapSession {
   final _events = StreamController<Map<String, dynamic>>.broadcast();
   final _pending = <int, Completer<Map<String, dynamic>>>{};
   late final StreamSubscription<List<int>> _subscription;
+  Future<void>? _inputCancellation;
   int _sequence = 0;
   bool _closed = false;
 
@@ -39,14 +40,18 @@ class DapSession {
     final result = Completer<Map<String, dynamic>>();
     _pending[seq] = result;
     try {
-      send(
-        encodeDapMessage({
-          'seq': seq,
-          'type': 'request',
-          'command': command,
-          'arguments': arguments,
-        }),
-      );
+      try {
+        send(
+          encodeDapMessage({
+            'seq': seq,
+            'type': 'request',
+            'command': command,
+            'arguments': arguments,
+          }),
+        );
+      } on Object catch (error) {
+        _fail(error);
+      }
       return await result.future.timeout(timeout);
     } finally {
       _pending.remove(seq);
@@ -84,12 +89,16 @@ class DapSession {
       result.completeError(error);
     }
     _pending.clear();
+    unawaited(_cancelInput());
     unawaited(_events.close());
   }
+
+  Future<void> _cancelInput() =>
+      _inputCancellation ??= _subscription.cancel();
 
   /// Closes the connection and rejects outstanding requests.
   Future<void> close() async {
     _fail(StateError('Debug session closed'));
-    await _subscription.cancel();
+    await _cancelInput();
   }
 }

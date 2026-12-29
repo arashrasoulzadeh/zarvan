@@ -101,3 +101,25 @@ class TestAudit(unittest.TestCase):
                                  self.tmp.name, '--output', str(output)], capture_output=True)
         self.assertEqual(result.returncode, 1)
         self.assertTrue(json.loads(output.read_text())[0]['integrity_errors'])
+
+    def test_failure_diagnostics_are_preserved_and_printed(self):
+        self.write(
+            {'type': 'suite', 'suite': {'id': 0, 'path': 'test/studio_test.dart'}},
+            self.start(1, name='editor fails to recover'),
+            {'type': 'error', 'testID': 1, 'error': 'Expected a live connection',
+             'stackTrace': 'test/studio_test.dart 42:5'},
+            self.finish(1, result='failure'),
+            self.done(False),
+        )
+        output = Path(self.tmp.name) / 'audit.json'
+        result = subprocess.run(
+            [sys.executable, str(Path(__file__).with_name('audit_tests.py')),
+             self.tmp.name, '--output', str(output)],
+            capture_output=True, text=True,
+        )
+        self.assertEqual(result.returncode, 1)
+        self.assertIn('test/studio_test.dart: editor fails to recover', result.stdout)
+        self.assertIn('Expected a live connection', result.stdout)
+        self.assertIn('test/studio_test.dart 42:5', result.stdout)
+        failure = json.loads(output.read_text())[0]['failures'][0]
+        self.assertEqual(failure['errors'][0]['error'], 'Expected a live connection')

@@ -193,29 +193,38 @@ Future<void> main() async {
           'linesStartAt1': true,
           'columnsStartAt1': true,
         });
+        final breakpointArgs = {
+          'source': {'path': program.path},
+          'breakpoints': [
+            {'line': line},
+          ],
+        };
         final attach = adapter.attach(address);
         final configured = initialized.future
             .timeout(
               const Duration(seconds: 15),
               onTimeout: () => throw TimeoutException('DAP initialized event'),
             )
-            .then((_) => session.request('configurationDone', {}));
+            .then((_) async {
+              await session.request('setBreakpoints', breakpointArgs);
+              return session.request('configurationDone', {});
+            });
         // Attach can respond only after configurationDone. Observe failures
         // from both operations immediately rather than waiting on an event
         // while a failed attach request goes unhandled.
         await Future.wait([attach, configured]);
-        final threads = await session.request('threads', {});
-        expect(threads['body']['threads'], isNotEmpty);
+        final threads = await session.waitForThreads(
+          timeout: const Duration(seconds: 30),
+        );
+        expect(threads, isNotEmpty, reason: 'Adapter output: $output');
 
         // Configure the breakpoint once the running isolate is attached, then
         // let the target execute. This avoids an SDK-dependent race between
         // setting a pending breakpoint and initial isolate registration.
-        final breakpoints = await session.request('setBreakpoints', {
-          'source': {'path': program.path},
-          'breakpoints': [
-            {'line': line},
-          ],
-        });
+        final breakpoints = await session.request(
+          'setBreakpoints',
+          breakpointArgs,
+        );
         expect(breakpoints['body']['breakpoints'], hasLength(1));
         gate.createSync();
         final thread = await stopped.future.timeout(

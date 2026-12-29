@@ -177,9 +177,21 @@ class _DebugPanelState extends State<DebugPanel> {
             await session.request('configurationDone', {});
           });
       await Future.wait([launch, configured]);
-      // Discover a running thread so Pause also works before the first stop.
-      final threads = await session.request('threads', {});
-      final list = (threads['body'] as Map?)?['threads'] as List? ?? [];
+      // Some SDKs acknowledge attach before the running VM's isolates have
+      // been registered. Discover the thread before enabling Pause, and
+      // synchronize existing breakpoints again once those isolates are known.
+      final List<dynamic> list;
+      if (_attach) {
+        list = await session.waitForThreads();
+        if (list.isNotEmpty) {
+          for (final path in widget.breakpoints.sources.toList()) {
+            await _queueSync(session, path);
+          }
+        }
+      } else {
+        final response = await session.request('threads', {});
+        list = (response['body'] as Map?)?['threads'] as List? ?? [];
+      }
       if (mounted && generation == _generation) {
         setState(() {
           if (_thread == null && list.isNotEmpty && list.first is Map) {

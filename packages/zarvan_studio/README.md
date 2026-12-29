@@ -43,6 +43,8 @@ The language-server and debugger protocol regression suites
 fragmented messages, disconnected transports, concurrent requests, and late
 responses. Failed connections reject pending requests and release their input
 subscriptions; an unanswered LSP request times out after 60 seconds by default.
+Debug attach also waits for SDK adapters to discover existing threads and
+reapplies configured breakpoints once those threads are available.
 
 ### Build service
 

@@ -152,4 +152,66 @@ void main() {
     await session.close();
     await input.close();
   });
+
+  test('attach waits until an SDK reports its discovered threads', () async {
+    final input = StreamController<List<int>>();
+    var polls = 0;
+    final session = DapSession(
+      input: input.stream,
+      send: (bytes) {
+        final request = DapDecoder().add(bytes).single;
+        expect(request['command'], 'threads');
+        polls++;
+        input.add(
+          encodeDapMessage({
+            'type': 'response',
+            'request_seq': request['seq'],
+            'success': true,
+            'body': {
+              'threads': [
+                if (polls == 3) {'id': 42, 'name': 'main'},
+              ],
+            },
+          }),
+        );
+      },
+    );
+    final threads = await session.waitForThreads(
+      timeout: const Duration(seconds: 2),
+      pollInterval: Duration.zero,
+    );
+    expect(threads, [
+      {'id': 42, 'name': 'main'},
+    ]);
+    expect(polls, 3);
+    await session.close();
+    await input.close();
+  });
+
+  test('a VM without running threads does not block the editor forever', () async {
+    final input = StreamController<List<int>>();
+    final session = DapSession(
+      input: input.stream,
+      send: (bytes) {
+        final request = DapDecoder().add(bytes).single;
+        input.add(
+          encodeDapMessage({
+            'type': 'response',
+            'request_seq': request['seq'],
+            'success': true,
+            'body': {'threads': []},
+          }),
+        );
+      },
+    );
+    expect(
+      await session.waitForThreads(
+        timeout: const Duration(milliseconds: 500),
+        pollInterval: const Duration(seconds: 1),
+      ),
+      isEmpty,
+    );
+    await session.close();
+    await input.close();
+  });
 }

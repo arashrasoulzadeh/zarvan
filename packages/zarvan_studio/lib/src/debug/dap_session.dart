@@ -64,6 +64,34 @@ class DapSession {
     }
   }
 
+  /// Waits for the adapter to discover at least one running thread.
+  ///
+  /// Some SDK adapters acknowledge attach before registering existing isolates.
+  /// A connected VM can also legitimately have no threads, so bound the wait
+  /// and return an empty list in that case.
+  Future<List<dynamic>> waitForThreads({
+    Duration timeout = const Duration(seconds: 15),
+    Duration pollInterval = const Duration(milliseconds: 100),
+  }) async {
+    final clock = Stopwatch()..start();
+    while (clock.elapsed < timeout) {
+      final result = await request(
+        'threads',
+        {},
+        timeout: timeout - clock.elapsed,
+      );
+      final body = result['body'];
+      final threads = body is Map ? body['threads'] : null;
+      if (threads is List && threads.isNotEmpty) return threads;
+      final remaining = timeout - clock.elapsed;
+      if (remaining <= Duration.zero) break;
+      await Future<void>.delayed(
+        pollInterval < remaining ? pollInterval : remaining,
+      );
+    }
+    return const [];
+  }
+
   void _receive(List<int> bytes) {
     if (_closed) return;
     try {

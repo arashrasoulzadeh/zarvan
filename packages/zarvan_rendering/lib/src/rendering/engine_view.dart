@@ -43,6 +43,7 @@ import 'text.dart' as txt;
 import 'colorblind_filter.dart';
 import 'debug_memory.dart';
 import 'sprite_atlas.dart';
+import 'sprite_material.dart';
 import 'static_tile_map_cache.dart';
 import '../rendering_input_source.dart';
 
@@ -3117,6 +3118,8 @@ class _EnginePainter extends CustomPainter {
     final sprites = world.componentsOf<Sprite>();
     final spriteCount = sprites.length;
     if (spriteCount == 0) return order;
+    final materials = world.componentsOf<SpriteMaterial>();
+    final hasMaterials = materials.length > 0;
     final collectDiagnostics = frameStats?.collectSpriteDiagnostics == true;
     final stats = frameStats;
 
@@ -3286,7 +3289,10 @@ class _EnginePainter extends CustomPainter {
       }
       final group = lastGroup!;
 
-      if (doYSort || sprite.clipTop > 0 || sprite.clipBottom < 1) {
+      if (doYSort ||
+          sprite.clipTop > 0 ||
+          sprite.clipBottom < 1 ||
+          (hasMaterials && (materials.get(entity)?.enabled ?? false))) {
         (group.fallbackIndices ??= []).add(i);
         continue;
       }
@@ -3498,8 +3504,50 @@ class _EnginePainter extends CustomPainter {
       width: srcRect.width,
       height: srcRect.height,
     );
-    final paint = Paint();
     final tint = sprite.tintArgb;
+    final mat = world.getComponent<SpriteMaterial>(entity);
+    if (mat != null &&
+        mat.enabled &&
+        mat.shaderAssetId.isNotEmpty &&
+        (mat.uniforms.isEmpty || mat.uniforms[0] < 0.999)) {
+      final shader = EffectShader.forAsset(mat.shaderAssetId).shader();
+      if (shader != null) {
+        final iw = atlas.image.width.toDouble();
+        final ih = atlas.image.height.toDouble();
+        final drawW = srcRect.width * sprite.scaleX.abs() * renderScale * zoom;
+        final drawH = srcRect.height * sprite.scaleY.abs() * renderScale * zoom;
+        final screenRect = ui.Rect.fromCenter(
+          center: screenPos,
+          width: drawW,
+          height: drawH,
+        );
+        shader
+          ..setFloat(0, screenRect.left) // uOrigin.x
+          ..setFloat(1, screenRect.top) // uOrigin.y
+          ..setFloat(2, screenRect.width) // uSize.x
+          ..setFloat(3, screenRect.height) // uSize.y
+          ..setFloat(4, srcRect.left / iw) // uAtlasRect.x
+          ..setFloat(5, srcRect.top / ih) // uAtlasRect.y
+          ..setFloat(6, srcRect.width / iw) // uAtlasRect.z
+          ..setFloat(7, srcRect.height / ih) // uAtlasRect.w
+          ..setImageSampler(0, atlas.image);
+        mat.applyUniforms(shader, startIndex: 8);
+        final matPaint = Paint()
+          ..shader = shader
+          ..blendMode = mat.blendMode;
+        if (tint != null) {
+          matPaint.colorFilter = ColorFilter.mode(
+            Color(tint),
+            BlendMode.modulate,
+          );
+        }
+        // Draw in untransformed screen space so FlutterFragCoord() matches uOrigin/uSize 1:1
+        canvas.restore();
+        canvas.drawRect(screenRect, matPaint);
+        return;
+      }
+    }
+    final paint = Paint();
     if (tint != null) {
       paint.colorFilter = ColorFilter.mode(Color(tint), BlendMode.modulate);
     }
@@ -4197,6 +4245,38 @@ class _EnginePainter extends CustomPainter {
     }
   }
 
+  /// Glacier-ice [ColorFilter] matrix matching `sprite_frost.frag`'s
+  /// `iceMatrixGrade()` 1:1 (clean balanced luminance, zero brightness pop).
+  static ColorFilter _iceColorFilter(double rawFrost) {
+    final t = rawFrost.clamp(0.0, 1.0);
+    final s = 1.0 - t * 0.84; // -> 0.16
+    const lr = 0.2126, lg = 0.7152, lb = 0.0722;
+    final tr = 1.0 - t * 0.20; // -> 0.80
+    final tg = 1.0 - t * 0.04; // -> 0.96
+    final tb = 1.0 + t * 0.18; // -> 1.18
+    final offR = 0.0;
+    final offG = t * 5.1; // 0.02 * 255
+    final offB = t * 15.3; // 0.06 * 255
+    return ColorFilter.matrix(<double>[
+      (lr * (1 - s) + s) * tr, (lg * (1 - s)) * tr,     (lb * (1 - s)) * tr,     0, offR,
+      (lr * (1 - s)) * tg,     (lg * (1 - s) + s) * tg, (lb * (1 - s)) * tg,     0, offG,
+      (lr * (1 - s)) * tb,     (lg * (1 - s)) * tb,     (lb * (1 - s) + s) * tb, 0, offB,
+      0,                       0,                       0,                       1, 0,
+    ]);
+  }
+
+  /// Returns a glacier-ice [ColorFilter] when [entity] carries an enabled
+  /// [SpriteMaterial] with a non-zero frost uniform (`uniforms[0] > 0.001`).
+  /// Used by [ParallaxLayer] passes where a single atlas UV rect does not
+  /// cover repeated/batched geometry.
+  ColorFilter? _frostColorFilterFor(EntityId entity) {
+    final mat = world.getComponent<SpriteMaterial>(entity);
+    if (mat == null || !mat.enabled || mat.uniforms.isEmpty) return null;
+    final t = mat.uniforms[0].clamp(0.0, 1.0);
+    if (t <= 0.001) return null;
+    return _iceColorFilter(t);
+  }
+
   /// Collects one `_DrawItem` per `ParallaxLayer`, defaulting to before
   /// tiles/sprites/particles (see `Sprite.zIndex`). Each layer's screen
   /// anchor scales the camera by `scrollFactorX`/`Y` instead of using it
@@ -4221,6 +4301,25 @@ class _EnginePainter extends CustomPainter {
 
       items.add(
         _DrawItem(layer.zIndex, order++, (canvas) {
+          final pMat = world.getComponent<SpriteMaterial>(entity);
+          final pRadial =
+              pMat != null &&
+              pMat.enabled &&
+              pMat.shaderAssetId.isNotEmpty &&
+              pMat.uniforms.length >= 5 &&
+              pMat.uniforms[0] < 0.999;
+          final pShader = pRadial
+              ? EffectShader.forAsset(pMat.shaderAssetId).shader()
+              : null;
+          final useShader = pRadial && pShader != null;
+          final frostFilter = useShader ? null : _frostColorFilterFor(entity);
+          if (frostFilter != null) {
+            canvas.saveLayer(
+              Offset.zero & size,
+              Paint()..colorFilter = frostFilter,
+            );
+          }
+          try {
           final atlas = atlasRegistry.resolve(layer.atlasId);
           final srcRect = atlas.regionFor(layer.region);
           final tileWidth = srcRect.width * camera.zoom;
@@ -4253,6 +4352,38 @@ class _EnginePainter extends CustomPainter {
           final ys = layer.tileY && !layer.fitHeight
               ? _tileStarts(anchorY, tileHeight, size.height)
               : [anchorY];
+
+          if (useShader) {
+            final iw = atlas.image.width.toDouble();
+            final ih = atlas.image.height.toDouble();
+            pShader.setImageSampler(0, atlas.image);
+            final wave = pMat.uniforms[0];
+            final time = pMat.uniforms[1];
+            final px = pMat.uniforms[2];
+            final py = pMat.uniforms[3];
+            final maxR = pMat.uniforms[4];
+            for (final y in ys) {
+              for (final x in xs) {
+                final dst = Rect.fromLTWH(x, y, tileWidth + 1, tileHeight);
+                pShader
+                  ..setFloat(0, dst.left)
+                  ..setFloat(1, dst.top)
+                  ..setFloat(2, dst.width)
+                  ..setFloat(3, dst.height)
+                  ..setFloat(4, srcRect.left / iw)
+                  ..setFloat(5, srcRect.top / ih)
+                  ..setFloat(6, srcRect.width / iw)
+                  ..setFloat(7, srcRect.height / ih)
+                  ..setFloat(8, wave)
+                  ..setFloat(9, time)
+                  ..setFloat(10, px)
+                  ..setFloat(11, py)
+                  ..setFloat(12, maxR);
+                canvas.drawRect(dst, Paint()..shader = pShader);
+              }
+            }
+            return;
+          }
 
           final tileCount = xs.length * ys.length;
           if (tileCount == 1) {
@@ -4331,6 +4462,9 @@ class _EnginePainter extends CustomPainter {
             }
           }
           batch.draw(canvas, atlas.image);
+          } finally {
+            if (frostFilter != null) canvas.restore();
+          }
         }),
       );
     }
@@ -4404,6 +4538,25 @@ class _EnginePainter extends CustomPainter {
       items.add(
         _DrawItem(map.zIndex, order++, (canvas) {
           if (map.cols == 0 || map.rows == 0) return; // degenerate empty map
+          // Per-tile radial frost/thaw mode when SpriteMaterial provides:
+          // [uWave (0 frozen..1 warm), uTime, playerScreenX, playerScreenY, maxRadius]
+          final mapMat = world.getComponent<SpriteMaterial>(mapEntity);
+          final perTileFrost =
+              mapMat != null &&
+              mapMat.enabled &&
+              mapMat.shaderAssetId.isNotEmpty &&
+              mapMat.uniforms.length >= 5 &&
+              mapMat.uniforms[0] < 0.999;
+          final frostShader = perTileFrost
+              ? EffectShader.forAsset(mapMat.shaderAssetId).shader()
+              : null;
+          final wave = perTileFrost ? mapMat.uniforms[0] : 1.0;
+          final frostTime = perTileFrost ? mapMat.uniforms[1] : 0.0;
+          final playerSX = perTileFrost ? mapMat.uniforms[2] : size.width * 0.5;
+          final playerSY = perTileFrost ? mapMat.uniforms[3] : size.height * 0.5;
+          final maxWaveR = perTileFrost
+              ? (mapMat.uniforms[4] > 1.0 ? mapMat.uniforms[4] : 460.0)
+              : 460.0;
 
           final origin = positions.get(mapEntity) ?? Position(0, 0);
 
@@ -4515,6 +4668,7 @@ class _EnginePainter extends CustomPainter {
                               1.0)
                           .clamp(1.0, 2.0));
           final cacheable =
+              !perTileFrost &&
               cacheConfig != null &&
               map.tileAnimations.isEmpty &&
               !showAutoTileBitmask &&
@@ -4627,29 +4781,112 @@ class _EnginePainter extends CustomPainter {
           final tileScreenH = map.tileHeight * camera.zoom;
           final originScreen = camera.worldToScreen(origin.x, origin.y, size);
           final tilePaint = Paint();
+          final frozenTilePaint = perTileFrost
+              ? (Paint()..colorFilter = _iceColorFilter(1.0))
+              : tilePaint;
           final fallbackPaint = Paint();
           final layerBatch = atlas != null
               ? (spriteBatchPool?.acquire() ?? _SpriteBatch())
               : null;
+          final frozenBatch = (atlas != null && perTileFrost)
+              ? (spriteBatchPool?.acquire() ?? _SpriteBatch())
+              : null;
+          final activeShaderTiles = perTileFrost
+              ? <(Rect src, Rect dst, double frost)>[]
+              : null;
+          final crystalGlints = perTileFrost
+              ? <(double x, double y, double w, double h, double phase)>[]
+              : null;
 
           void flushLayerBatch() {
-            if (layerBatch == null || layerBatch._count == 0) return;
-            canvas.drawRawAtlas(
-              atlas!.image,
-              layerBatch.transforms,
-              layerBatch.rects,
-              null,
-              null,
-              null,
-              tilePaint,
-            );
-            layerBatch.reset();
+            if (layerBatch != null && layerBatch._count > 0) {
+              canvas.drawRawAtlas(
+                atlas!.image,
+                layerBatch.transforms,
+                layerBatch.rects,
+                null,
+                null,
+                null,
+                tilePaint,
+              );
+              layerBatch.reset();
+            }
+            if (frozenBatch != null && frozenBatch._count > 0) {
+              canvas.drawRawAtlas(
+                atlas!.image,
+                frozenBatch.transforms,
+                frozenBatch.rects,
+                null,
+                null,
+                null,
+                frozenTilePaint,
+              );
+              frozenBatch.reset();
+            }
+            if (activeShaderTiles != null && activeShaderTiles.isNotEmpty) {
+              if (frostShader != null && atlas != null) {
+                final iw = atlas.image.width.toDouble();
+                final ih = atlas.image.height.toDouble();
+                frostShader.setImageSampler(0, atlas.image);
+                for (final t in activeShaderTiles) {
+                  frostShader
+                    ..setFloat(0, t.$2.left)
+                    ..setFloat(1, t.$2.top)
+                    ..setFloat(2, t.$2.width)
+                    ..setFloat(3, t.$2.height)
+                    ..setFloat(4, t.$1.left / iw)
+                    ..setFloat(5, t.$1.top / ih)
+                    ..setFloat(6, t.$1.width / iw)
+                    ..setFloat(7, t.$1.height / ih)
+                    ..setFloat(8, wave)
+                    ..setFloat(9, frostTime)
+                    ..setFloat(10, playerSX)
+                    ..setFloat(11, playerSY)
+                    ..setFloat(12, maxWaveR);
+                  canvas.drawRect(t.$2, Paint()..shader = frostShader);
+                }
+              } else if (atlas != null) {
+                for (final t in activeShaderTiles) {
+                  canvas.drawImageRect(
+                    atlas.image,
+                    t.$1,
+                    t.$2,
+                    Paint()..colorFilter = _iceColorFilter(t.$3),
+                  );
+                }
+              }
+              activeShaderTiles.clear();
+            }
+            if (crystalGlints != null && crystalGlints.isNotEmpty) {
+              final rimPaint = Paint()..color = const Color(0x88E2F6FF);
+              final glintPaint = Paint();
+              for (final g in crystalGlints) {
+                // Crisp frost cap along each frozen tile's top edge
+                canvas.drawRect(Rect.fromLTWH(g.$1, g.$2, g.$3, 1.5), rimPaint);
+                // Subtle individual diagonal crystalline sparkle
+                final tw = ((sin(frostTime * 2.2 + g.$5 * 19.0) + 1.0) * 0.5);
+                if (g.$5 > 0.68 && tw > 0.55) {
+                  glintPaint.color = Color.fromRGBO(230, 248, 255, (tw - 0.55) * 1.4);
+                  canvas.drawRect(
+                    Rect.fromLTWH(
+                      g.$1 + g.$3 * (0.2 + g.$5 * 0.55),
+                      g.$2 + g.$4 * (0.2 + (1.0 - g.$5) * 0.45),
+                      2.0,
+                      2.0,
+                    ),
+                    glintPaint,
+                  );
+                }
+              }
+              crystalGlints.clear();
+            }
           }
 
           void drawTile(
             int rawTileId,
             int col,
             int row,
+            int layerIdx,
             Color Function() colorFallback,
           ) {
             if (rawTileId == 0) return;
@@ -4662,6 +4899,42 @@ class _EnginePainter extends CustomPainter {
                 ? atlas.regions[regionName]
                 : null;
             if (region != null) {
+              if (perTileFrost) {
+                final cx = screenX + tileScreenW * 0.5;
+                final cy = screenY + tileScreenH * 0.5;
+                final dist = sqrt(
+                  (cx - playerSX) * (cx - playerSX) +
+                      (cy - playerSY) * (cy - playerSY),
+                );
+                final distNorm = dist / maxWaveR;
+                final waveR = -0.34 + 1.68 * wave;
+                // Wide margin guarantees every tile near the blurry wave edge uses the
+                // exact continuous radial shader — ZERO seam between batch & shader!
+                final inWarm = distNorm < waveR - 0.36;
+                final inFrozen = distNorm > waveR + 0.36;
+                if (!inWarm && !inFrozen) {
+                  activeShaderTiles!.add((
+                    region,
+                    Rect.fromLTWH(screenX, screenY, tileScreenW, tileScreenH),
+                    ((distNorm - (waveR - 0.24)) / 0.48).clamp(0.0, 1.0),
+                  ));
+                  return;
+                }
+                final sx = region.width > 0 ? tileScreenW / region.width : 1.0;
+                final sy = region.height > 0 ? tileScreenH / region.height : 1.0;
+                if (inFrozen &&
+                    frozenBatch != null &&
+                    (sx - sy).abs() < 1e-4) {
+                  frozenBatch.add(
+                    region,
+                    rotation: 0,
+                    scale: sx,
+                    translateX: screenX + tileScreenW * 0.5,
+                    translateY: screenY + tileScreenH * 0.5,
+                  );
+                  return;
+                }
+              }
               if (layerBatch != null && region.width > 0 && region.height > 0) {
                 final sx = tileScreenW / region.width;
                 final sy = tileScreenH / region.height;
@@ -4703,6 +4976,7 @@ class _EnginePainter extends CustomPainter {
                   map.backgroundTileAt(col, row),
                   col,
                   row,
+                  0,
                   () => backgroundForegroundFallback,
                 );
               }
@@ -4713,7 +4987,7 @@ class _EnginePainter extends CustomPainter {
           for (var row = minRow; row <= maxRow; row++) {
             for (var col = minCol; col <= maxCol; col++) {
               final tileId = map.tileAt(col, row);
-              drawTile(tileId, col, row, () {
+              drawTile(tileId, col, row, 1, () {
                 return map.oneWayTileIds.contains(tileId)
                     ? const Color(0x8899CCFF)
                     : (map.slopeUpRightTileIds.contains(tileId) ||
@@ -4748,6 +5022,7 @@ class _EnginePainter extends CustomPainter {
                   map.foregroundTileAt(col, row),
                   col,
                   row,
+                  2,
                   () => backgroundForegroundFallback,
                 );
               }

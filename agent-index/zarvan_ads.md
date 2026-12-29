@@ -2,7 +2,7 @@
 
 # zarvan_ads
 
-[Inventory home](README.md) · 22 paths · Exact paths relative to repository root.
+[Inventory home](README.md) · 24 paths · Exact paths relative to repository root.
 
 Use the public entrypoints, implementation, docs and corresponding tests together. Presence here is not a claim that a file is public API or that its tests pass.
 
@@ -30,13 +30,15 @@ Use the public entrypoints, implementation, docs and corresponding tests togethe
 - `packages/zarvan_ads/lib/src/tapsell_ids.dart`
 - `packages/zarvan_ads/lib/src/ump_consent_source.dart`
 
-## Tests and test support (3)
+## Tests and test support (5)
 
 ### `packages/zarvan_ads/test`
 
 - `packages/zarvan_ads/test/ads_test.dart`
 - `packages/zarvan_ads/test/consent_test.dart`
+- `packages/zarvan_ads/test/coverage_complete_test.dart`
 - `packages/zarvan_ads/test/tapsell_test.dart`
+- `packages/zarvan_ads/test/wrappers_coverage_test.dart`
 
 ## Package metadata and documentation (5)
 

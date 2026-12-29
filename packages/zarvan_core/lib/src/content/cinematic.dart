@@ -165,6 +165,7 @@ class MoveCameraStep extends CinematicStep {
     }
 
     _tween = Tween(from: 0, to: 1, duration: duration, easing: easing);
+    _started = true;
   }
 
   @override

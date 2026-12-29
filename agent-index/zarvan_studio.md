@@ -2,7 +2,7 @@
 
 # zarvan_studio
 
-[Inventory home](README.md) · 488 paths · Exact paths relative to repository root.
+[Inventory home](README.md) · 489 paths · Exact paths relative to repository root.
 
 Use the public entrypoints, implementation, docs and corresponding tests together. Presence here is not a claim that a file is public API or that its tests pass.
 
@@ -204,7 +204,7 @@ Use the public entrypoints, implementation, docs and corresponding tests togethe
 - `packages/zarvan_studio/lib/src/workspace/local_build_dashboard.dart`
 - `packages/zarvan_studio/lib/src/workspace/project_runner.dart`
 
-## Tests and test support (107)
+## Tests and test support (108)
 
 ### `packages/zarvan_studio/test`
 
@@ -221,6 +221,7 @@ Use the public entrypoints, implementation, docs and corresponding tests togethe
 - `packages/zarvan_studio/test/batch1_uncovered_screens_test.dart`
 - `packages/zarvan_studio/test/batch2_ads_debug_codeflow_settings_test.dart`
 - `packages/zarvan_studio/test/batch3_asset_viewer_archive_test.dart`
+- `packages/zarvan_studio/test/batch3_debug_panel_and_studio_test.dart`
 - `packages/zarvan_studio/test/batch4_variable_and_database_editors_test.dart`
 - `packages/zarvan_studio/test/batch5_database_and_codeflow_panel_test.dart`
 - `packages/zarvan_studio/test/batch6_small_zero_percent_widgets_test.dart`

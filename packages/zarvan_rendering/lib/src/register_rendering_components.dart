@@ -18,6 +18,7 @@ import 'rendering/screen_tint.dart';
 import 'rendering/shader_effect.dart';
 import 'rendering/shape.dart';
 import 'rendering/sprite.dart';
+import 'rendering/sprite_material.dart';
 import 'rendering/sprite_states.dart';
 import 'rendering/static_tile_map_cache.dart';
 import 'rendering/text.dart';
@@ -39,6 +40,9 @@ void registerRenderingComponents(World world) {
   world.components.register<Sprite>(
     'sprite', (value) => value.toJson(), Sprite.fromJson,
     schema: spriteSchema,
+  );
+  world.components.register<SpriteMaterial>(
+    'spriteMaterial', (value) => value.toJson(), SpriteMaterial.fromJson,
   );
   world.components.register<AnimationState>(
     'animationState', (value) => value.toJson(), AnimationState.fromJson,

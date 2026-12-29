@@ -2,7 +2,7 @@
 
 # zarvan_flutter
 
-[Inventory home](README.md) · 238 paths · Exact paths relative to repository root.
+[Inventory home](README.md) · 241 paths · Exact paths relative to repository root.
 
 Use the public entrypoints, implementation, docs and corresponding tests together. Presence here is not a claim that a file is public API or that its tests pass.
 
@@ -117,7 +117,7 @@ Use the public entrypoints, implementation, docs and corresponding tests togethe
 - `packages/zarvan_flutter/lib/src/ui/world_text.dart`
 - `packages/zarvan_flutter/lib/src/ui/world_text_fitter.dart`
 
-## Tests and test support (137)
+## Tests and test support (140)
 
 ### `packages/zarvan_flutter/test`
 
@@ -138,6 +138,9 @@ Use the public entrypoints, implementation, docs and corresponding tests togethe
 - `packages/zarvan_flutter/test/autotile_bitmask_preview_test.dart`
 - `packages/zarvan_flutter/test/backdrop_blur_test.dart`
 - `packages/zarvan_flutter/test/batch1_uncovered_helpers_test.dart`
+- `packages/zarvan_flutter/test/batch2_errors_settings_locale_test.dart`
+- `packages/zarvan_flutter/test/batch3_gamepad_flow_layout_analytics_test.dart`
+- `packages/zarvan_flutter/test/batch4_snapshot_audiobus_dialogue_uibuilder_test.dart`
 - `packages/zarvan_flutter/test/button_menu_scene_test.dart`
 - `packages/zarvan_flutter/test/camera_hud_shake_test.dart`
 - `packages/zarvan_flutter/test/camera_rig_test.dart`

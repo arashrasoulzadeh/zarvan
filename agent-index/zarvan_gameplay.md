@@ -2,7 +2,7 @@
 
 # zarvan_gameplay
 
-[Inventory home](README.md) · 285 paths · Exact paths relative to repository root.
+[Inventory home](README.md) · 286 paths · Exact paths relative to repository root.
 
 Use the public entrypoints, implementation, docs and corresponding tests together. Presence here is not a claim that a file is public API or that its tests pass.
 
@@ -247,11 +247,12 @@ Use the public entrypoints, implementation, docs and corresponding tests togethe
 - `packages/zarvan_gameplay/lib/src/strategy/strategy_systems.dart`
 - `packages/zarvan_gameplay/lib/src/strategy/turn_game.dart`
 
-## Tests and test support (106)
+## Tests and test support (107)
 
 ### `packages/zarvan_gameplay/test`
 
 - `packages/zarvan_gameplay/test/batch1_quiz_strings_test.dart`
+- `packages/zarvan_gameplay/test/batch2_enemy_quiz_season_hits_test.dart`
 - `packages/zarvan_gameplay/test/factory_puzzle_test.dart`
 - `packages/zarvan_gameplay/test/match3_test.dart`
 

@@ -32,6 +32,7 @@ export 'src/ui/room_exit.dart';
 export 'src/world/autotile.dart';
 export 'src/world/tile_map.dart';
 export 'src/ui/trigger_zone.dart';
+export 'src/rendering/adaptive_resolution_scaler.dart';
 export 'src/rendering/tween.dart';
 export 'src/world/velocity.dart';
 export 'src/ecs/entity.dart';

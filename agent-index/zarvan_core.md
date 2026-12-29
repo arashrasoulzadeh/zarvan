@@ -2,7 +2,7 @@
 
 # zarvan_core
 
-[Inventory home](README.md) · 561 paths · Exact paths relative to repository root.
+[Inventory home](README.md) · 563 paths · Exact paths relative to repository root.
 
 Use the public entrypoints, implementation, docs and corresponding tests together. Presence here is not a claim that a file is public API or that its tests pass.
 
@@ -25,7 +25,7 @@ Use the public entrypoints, implementation, docs and corresponding tests togethe
 - `packages/zarvan_core/lib/zarvan_core_testing.dart`
 - `packages/zarvan_core/lib/zarvan_core_web.dart`
 
-## Library implementation (262)
+## Library implementation (263)
 
 ### `packages/zarvan_core/lib/src/ai`
 
@@ -287,6 +287,7 @@ Use the public entrypoints, implementation, docs and corresponding tests togethe
 
 ### `packages/zarvan_core/lib/src/rendering`
 
+- `packages/zarvan_core/lib/src/rendering/adaptive_resolution_scaler.dart`
 - `packages/zarvan_core/lib/src/rendering/tween.dart`
 - `packages/zarvan_core/lib/src/rendering/tween_system.dart`
 
@@ -361,7 +362,7 @@ Use the public entrypoints, implementation, docs and corresponding tests togethe
 - `packages/zarvan_core/lib/src/world/tile_map.dart`
 - `packages/zarvan_core/lib/src/world/velocity.dart`
 
-## Tests and test support (230)
+## Tests and test support (231)
 
 ### `packages/zarvan_core`
 
@@ -371,6 +372,7 @@ Use the public entrypoints, implementation, docs and corresponding tests togethe
 
 - `packages/zarvan_core/test/action_aliases_test.dart`
 - `packages/zarvan_core/test/action_test.dart`
+- `packages/zarvan_core/test/adaptive_resolution_scaler_test.dart`
 - `packages/zarvan_core/test/agent_turn_based_test.dart`
 - `packages/zarvan_core/test/ai_helpers_test.dart`
 - `packages/zarvan_core/test/ai_system_test.dart`

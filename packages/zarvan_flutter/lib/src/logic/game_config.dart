@@ -109,6 +109,15 @@ class GameConfig {
   /// for all lights in one fragment shader invocation.
   final bool singlePassLighting;
 
+  /// Enables adaptive offscreen shader resolution scaling via
+  /// `AdaptiveResolutionScaler` from `zarvan_core`. Defaults to `false` so
+  /// existing games preserve their exact output until opted in.
+  final bool adaptiveShaderResolution;
+
+  /// Lowest resolution multiplier permitted when [adaptiveShaderResolution]
+  /// is enabled. Must satisfy `0 < adaptiveShaderMinScale <= 1.0`.
+  final double adaptiveShaderMinScale;
+
   /// Atlas id under which `GameRunner` auto-registers a single packed
   /// sprite sheet (see [packedAtlasImage]/[packedAtlasManifest]) into
   /// *every* `Scene`'s `AtlasRegistry`, produced ahead of time by
@@ -170,12 +179,15 @@ class GameConfig {
     this.maxFps,
     this.fixedTimestepSeconds,
     this.singlePassLighting = false,
+    this.adaptiveShaderResolution = false,
+    this.adaptiveShaderMinScale = 0.65,
     this.packedAtlasId,
     this.packedAtlasImage,
     this.packedAtlasManifest,
     this.packedAtlasSource,
   }) : assert(spriteRenderScale > 0 && spriteRenderScale <= 1),
-       assert(spriteLodMaxDimensionPx > 0);
+       assert(spriteLodMaxDimensionPx > 0),
+       assert(adaptiveShaderMinScale > 0 && adaptiveShaderMinScale <= 1);
 
   Map<String, dynamic> toJson() => {
     'title': title,
@@ -196,6 +208,8 @@ class GameConfig {
     'autoSpriteLod': autoSpriteLod,
     'spriteLodMaxDimensionPx': spriteLodMaxDimensionPx,
     'singlePassLighting': singlePassLighting,
+    'adaptiveShaderResolution': adaptiveShaderResolution,
+    'adaptiveShaderMinScale': adaptiveShaderMinScale,
     if (maxFps != null) 'maxFps': maxFps,
     if (fixedTimestepSeconds != null)
       'fixedTimestepSeconds': fixedTimestepSeconds,
@@ -235,6 +249,10 @@ class GameConfig {
     maxFps: (json['maxFps'] as num?)?.toInt(),
     fixedTimestepSeconds: (json['fixedTimestepSeconds'] as num?)?.toDouble(),
     singlePassLighting: json['singlePassLighting'] as bool? ?? false,
+    adaptiveShaderResolution:
+        json['adaptiveShaderResolution'] as bool? ?? false,
+    adaptiveShaderMinScale:
+        (json['adaptiveShaderMinScale'] as num?)?.toDouble() ?? 0.65,
     packedAtlasId: json['packedAtlasId'] as String?,
     packedAtlasImage: json['packedAtlasImage'] as String?,
     packedAtlasManifest: json['packedAtlasManifest'] as String?,

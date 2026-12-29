@@ -4,7 +4,7 @@
 
 Start with [AGENTS.md](../AGENTS.md), the [task map](../FOR_AGENTS.MD) and the [engine systems map](../ENGINE_SYSTEMS.md). Load only the relevant shard below.
 
-**Coverage: 2,410 tracked repository paths across 12 shards.**
+**Coverage: 2,413 tracked repository paths across 12 shards.**
 Every tracked source, test, integration suite, benchmark, document, public entrypoint, manifest, tool, workflow, shader, asset and generated/bundled file has exactly one listing. The generated inventory itself is included. This measures path coverage, not executable-line coverage, behavioral completeness, documentation accuracy or test success.
 
 Each shard groups exact repository-relative paths by role and directory. Read source, package exports and tests to learn actual contracts. Ignored/untracked local files and build outputs are not part of this inventory.
@@ -16,8 +16,8 @@ Each shard groups exact repository-relative paths by role and directory. Read so
 | [Repository, tooling, CI and supporting assets](repository.md) | 163 |
 | [zarvan_ads](zarvan_ads.md) | 24 |
 | [zarvan_analytics](zarvan_analytics.md) | 9 |
-| [zarvan_core](zarvan_core.md) | 561 |
-| [zarvan_flutter](zarvan_flutter.md) | 241 |
+| [zarvan_core](zarvan_core.md) | 563 |
+| [zarvan_flutter](zarvan_flutter.md) | 242 |
 | [zarvan_gameplay](zarvan_gameplay.md) | 286 |
 | [zarvan_physics](zarvan_physics.md) | 74 |
 | [zarvan_rendering](zarvan_rendering.md) | 126 |

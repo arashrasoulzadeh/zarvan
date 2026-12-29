@@ -69,7 +69,7 @@ not "trace which system's `initState` ran first."
 `MovementSystem` (integrates position by velocity, bounces off world
 bounds) and `CollisionSystem` (circle-vs-circle, emits `CollisionEvent`)
 come from `zarvan_physics`; import that package and install its systems
-explicitly. Rendering components and systems, including particles, live in [`zarvan_rendering`](../zarvan_rendering/README.md). Generic tween values and `TweenSystem` remain in Core. Gravity,
+explicitly. Rendering components and systems, including particles, live in [`zarvan_rendering`](../zarvan_rendering/README.md). Generic tween values, `TweenSystem`, and `AdaptiveResolutionScaler` remain in Core. Gravity,
 jump, and platform/tile *collision* logic (which needs `TileMap` data
 but adds platformer-specific semantics like `grounded`) live in
 [`zarvan_gameplay`](../zarvan_gameplay/README.md), including the

@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Add `AdaptiveResolutionScaler` to `zarvan_core` (pure Dart EMA-based
+  offscreen shader resolution scaler that ignores spikes above `maxSampleMs`)
+  along with opt-in `GameConfig.adaptiveShaderResolution` (`false` by default)
+  and `GameConfig.adaptiveShaderMinScale` (`0.65` by default) in
+  `zarvan_flutter`, with unit tests and JSON serialization coverage.
+
 - Harden Studio's language-server and debugger transport lifecycle: reject
   malformed or disconnected connections, release input subscriptions, time out
   unanswered language requests, and ignore replies after disposal. Add protocol

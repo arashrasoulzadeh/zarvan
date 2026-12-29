@@ -78,7 +78,13 @@ void main() {
     final session = DapSession(input: input.stream, send: (_) {});
     await expectLater(
       session.request('threads', {}, timeout: Duration.zero),
-      throwsA(isA<TimeoutException>()),
+      throwsA(
+        isA<TimeoutException>().having(
+          (error) => error.message,
+          'message',
+          contains('threads'),
+        ),
+      ),
     );
     await session.close();
     await expectLater(session.request('threads', {}), throwsStateError);

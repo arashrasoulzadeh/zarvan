@@ -52,7 +52,13 @@ class DapSession {
       } on Object catch (error) {
         _fail(error);
       }
-      return await result.future.timeout(timeout);
+      return await result.future.timeout(
+        timeout,
+        onTimeout: () => throw TimeoutException(
+          'Debug adapter request "$command" timed out',
+          timeout,
+        ),
+      );
     } finally {
       _pending.remove(seq);
     }

@@ -46,6 +46,23 @@ jobs:
       - run: bash tool/verify_appimage_pack.sh
       - run: bash tool/verify_windows_pack.sh
 
+  # Exercise the supported SDK floor with the normal reporter so failures
+  # include the test name and assertion, not only a machine-readable artifact.
+  test-minimum:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: packages/zarvan_studio
+    steps:
+      - uses: actions/checkout@v7
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: '3.47.0'
+      - run: flutter pub get
+      - run: flutter analyze --fatal-infos
+      - run: flutter test
+
   # The desktop target; the LSP-backed IDE (Phase 3B) and play-test both
   # launch real subprocesses (the Dart language server, `flutter run`), so
   # this also catches build regressions `flutter test` alone would not.
@@ -74,3 +91,10 @@ jobs:
       # Packing step only (stand-in .app): catches diskutil/hdiutil regressions
       # without needing a release build or signing.
       - run: bash tool/verify_dmg_pack.sh
+      - name: Test editor protocol and real Dart subprocesses on macOS
+        run: >-
+          flutter test
+          test/lsp_client_test.dart
+          test/dap_session_test.dart
+          test/dart_session_test.dart
+          test/dart_adapter_test.dart

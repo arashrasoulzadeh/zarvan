@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Harden Studio's language-server and debugger transport lifecycle: reject
+  malformed or disconnected connections, release input subscriptions, time out
+  unanswered language requests, and ignore replies after disposal. Add protocol
+  regression tests, an explicit minimum-SDK test job, macOS subprocess tests,
+  and actionable CI test failure diagnostics.
+
 - Optimize sprite/shape batching in `EngineView` (dual-slot untinted/tinted
   `_ZSpriteBatchGroup` cache, post-cull z-group lookup, shared `Paint()`,
   consecutive single-image `drawRawAtlas` coalescing, chunked `ui.Vertices`

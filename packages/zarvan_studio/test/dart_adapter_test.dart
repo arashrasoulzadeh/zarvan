@@ -89,47 +89,89 @@ void main() {
   test(
     'real SDK attaches to a running VM and leaves it running on disconnect',
     () async {
-      final dir = Directory.systemTemp.createTempSync('studio_attach');
+      final temp = Directory.systemTemp.createTempSync('studio_attach');
+      // macOS may expose the temporary directory through a symlink.
+      final dir = Directory(temp.resolveSymbolicLinksSync());
+      final ready = File('${dir.path}/ready');
       final gate = File('${dir.path}/go');
-      final program = File('${dir.path}/main.dart')
-        ..writeAsStringSync("""
+      final finish = File('${dir.path}/finish');
+      final completed = File('${dir.path}/completed');
+      final info = File('${dir.path}/vm-service.json');
+      final source = """
 import 'dart:io';
+void checkpoint() {
+  final number = 42;
+  print(number);
+}
 Future<void> main() async {
+  File(${jsonEncode(ready.path)}).createSync();
   while (!File(${jsonEncode(gate.path)}).existsSync()) {
     await Future<void>.delayed(const Duration(milliseconds: 50));
   }
-  var number = 42;
-  print(number);
-  await Future<void>.delayed(const Duration(seconds: 30));
+  checkpoint();
+  while (!File(${jsonEncode(finish.path)}).existsSync()) {
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+  }
+  File(${jsonEncode(completed.path)}).createSync();
 }
-""");
-      final target = await Process.start(dart!, [
-        '--enable-vm-service=0',
-        program.path,
-      ]);
-      final uri = Completer<Uri>();
-      void readLine(String line) {
-        final match = RegExp(r'https?://\S+').firstMatch(line);
-        if (match != null && !uri.isCompleted) {
-          uri.complete(Uri.parse(match.group(0)!));
-        }
-      }
-
-      final stdout = target.stdout
-          .transform(utf8.decoder)
-          .transform(const LineSplitter())
-          .listen(readLine);
-      final stderr = target.stderr
-          .transform(utf8.decoder)
-          .transform(const LineSplitter())
-          .listen(readLine);
+""";
+      final program = File('${dir.path}/main.dart')
+        ..writeAsStringSync(source);
+      final line =
+          source.split('\n').indexWhere((line) => line.contains('print(number)')) +
+          1;
+      final target = await Process.start(
+        dart!,
+        [
+          'run',
+          '--enable-vm-service=0',
+          '--no-serve-devtools',
+          '--write-service-info=${info.path}',
+          program.path,
+        ],
+        workingDirectory: dir.path,
+      );
+      final output = StringBuffer();
+      final stdout = target.stdout.transform(utf8.decoder).listen(output.write);
+      final stderr = target.stderr.transform(utf8.decoder).listen(output.write);
+      int? exitCode;
+      unawaited(target.exitCode.then<void>((code) {
+        exitCode = code;
+      }));
       DartDebugAdapter? adapter;
       StreamSubscription<Map<String, dynamic>>? events;
       try {
-        final address = await uri.future.timeout(const Duration(seconds: 15));
+        // A service URI alone does not mean the user's isolate is running.
+        // Wait for both the machine-readable URI and the program's ready
+        // signal before configuring the already-live debugger target.
+        final startup = Stopwatch()..start();
+        Uri? address;
+        while (address == null || !ready.existsSync()) {
+          if (exitCode != null) {
+            fail('Dart target exited during startup ($exitCode): $output');
+          }
+          if (startup.elapsed > const Duration(seconds: 30)) {
+            fail(
+              'Dart target did not publish its service and ready signal: $output',
+            );
+          }
+          if (info.existsSync()) {
+            try {
+              final data = jsonDecode(info.readAsStringSync()) as Map;
+              address = Uri.tryParse(data['uri'] as String? ?? '');
+              if (address?.hasScheme != true) address = null;
+            } on FormatException {
+              // The service may still be writing the JSON file.
+            }
+          }
+          if (address == null || !ready.existsSync()) {
+            await Future<void>.delayed(const Duration(milliseconds: 50));
+          }
+        }
         adapter = await DartDebugAdapter.start(
           dartExecutable: dart,
           workingDirectory: dir.path,
+          onDiagnostic: output.write,
         );
         final session = adapter.session;
         final initialized = Completer<void>();
@@ -146,39 +188,76 @@ Future<void> main() async {
             stopped.complete(body['threadId'] as int);
           }
         });
-        await session.request('initialize', {'adapterID': 'dart'});
-        final attach = adapter.attach(address);
-        await initialized.future.timeout(const Duration(seconds: 15));
-        await session.request('setBreakpoints', {
+        await session.request('initialize', {
+          'adapterID': 'dart',
+          'linesStartAt1': true,
+          'columnsStartAt1': true,
+        });
+        final breakpointArgs = {
           'source': {'path': program.path},
           'breakpoints': [
-            {'line': 7},
+            {'line': line},
           ],
-        });
-        await session.request('configurationDone', {});
-        await attach;
+        };
+        final attach = adapter.attach(address);
+        final configured = initialized.future
+            .timeout(
+              const Duration(seconds: 15),
+              onTimeout: () => throw TimeoutException('DAP initialized event'),
+            )
+            .then((_) async {
+              await session.request('setBreakpoints', breakpointArgs);
+              return session.request('configurationDone', {});
+            });
+        // Attach can respond only after configurationDone. Observe failures
+        // from both operations immediately rather than waiting on an event
+        // while a failed attach request goes unhandled.
+        await Future.wait([attach, configured]);
+        final threads = await session.waitForThreads(
+          timeout: const Duration(seconds: 30),
+        );
+        expect(threads, isNotEmpty, reason: 'Adapter output: $output');
+
+        // Configure the breakpoint once the running isolate is attached, then
+        // let the target execute. This avoids an SDK-dependent race between
+        // setting a pending breakpoint and initial isolate registration.
+        final breakpoints = await session.request(
+          'setBreakpoints',
+          breakpointArgs,
+        );
+        expect(breakpoints['body']['breakpoints'], hasLength(1));
         gate.createSync();
         final thread = await stopped.future.timeout(
-          const Duration(seconds: 15),
+          const Duration(seconds: 30),
+          onTimeout: () =>
+              throw TimeoutException('DAP breakpoint event: $output'),
         );
+        final stack = await session.request('stackTrace', {'threadId': thread});
+        expect(stack['body']['stackFrames'].first['line'], line);
         await session.request('continue', {'threadId': thread});
         await adapter.close(terminateDebuggee: false);
-        await expectLater(
-          target.exitCode.timeout(const Duration(milliseconds: 150)),
-          throwsA(isA<TimeoutException>()),
+
+        // Prove the program actually executes after disconnect (not merely
+        // that the OS process survives for an arbitrary number of milliseconds).
+        finish.createSync();
+        expect(
+          await target.exitCode.timeout(const Duration(seconds: 20)),
+          0,
+          reason: '$output',
         );
+        expect(completed.existsSync(), isTrue);
       } finally {
         await events?.cancel();
         await adapter?.close();
-        target.kill();
+        if (exitCode == null) target.kill();
         await target.exitCode.timeout(const Duration(seconds: 5));
         await stdout.cancel();
         await stderr.cancel();
-        dir.deleteSync(recursive: true);
+        temp.deleteSync(recursive: true);
       }
     },
     skip: dart == null ? 'Dart SDK executable unavailable' : false,
-    timeout: const Timeout(Duration(seconds: 60)),
+    timeout: const Timeout(Duration(minutes: 2)),
   );
 
   test('reports an unavailable Dart executable', () async {

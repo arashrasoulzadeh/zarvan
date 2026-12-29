@@ -44,7 +44,14 @@ class DartDebugAdapter {
     if (!vmServiceUri.hasScheme) {
       throw ArgumentError.value(vmServiceUri, 'vmServiceUri');
     }
-    return session.request('attach', {'vmServiceUri': vmServiceUri.toString()});
+    // An attach may need to start DDS, connect to the VM and enumerate an
+    // existing project's isolates. Keep the operation bounded but give it more
+    // time than ordinary debugger requests.
+    return session.request(
+      'attach',
+      {'vmServiceUri': vmServiceUri.toString()},
+      timeout: const Duration(seconds: 30),
+    );
   }
 
   /// Disconnects the session and terminates the owned adapter process.

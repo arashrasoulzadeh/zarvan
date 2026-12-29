@@ -9,6 +9,7 @@ class DapSession {
   final _events = StreamController<Map<String, dynamic>>.broadcast();
   final _pending = <int, Completer<Map<String, dynamic>>>{};
   late final StreamSubscription<List<int>> _subscription;
+  Future<void>? _inputCancellation;
   int _sequence = 0;
   bool _closed = false;
 
@@ -39,18 +40,56 @@ class DapSession {
     final result = Completer<Map<String, dynamic>>();
     _pending[seq] = result;
     try {
-      send(
-        encodeDapMessage({
-          'seq': seq,
-          'type': 'request',
-          'command': command,
-          'arguments': arguments,
-        }),
+      try {
+        send(
+          encodeDapMessage({
+            'seq': seq,
+            'type': 'request',
+            'command': command,
+            'arguments': arguments,
+          }),
+        );
+      } on Object catch (error) {
+        _fail(error);
+      }
+      return await result.future.timeout(
+        timeout,
+        onTimeout: () => throw TimeoutException(
+          'Debug adapter request "$command" timed out',
+          timeout,
+        ),
       );
-      return await result.future.timeout(timeout);
     } finally {
       _pending.remove(seq);
     }
+  }
+
+  /// Waits for the adapter to discover at least one running thread.
+  ///
+  /// Some SDK adapters acknowledge attach before registering existing isolates.
+  /// A connected VM can also legitimately have no threads, so bound the wait
+  /// and return an empty list in that case.
+  Future<List<dynamic>> waitForThreads({
+    Duration timeout = const Duration(seconds: 15),
+    Duration pollInterval = const Duration(milliseconds: 100),
+  }) async {
+    final clock = Stopwatch()..start();
+    while (clock.elapsed < timeout) {
+      final result = await request(
+        'threads',
+        {},
+        timeout: timeout - clock.elapsed,
+      );
+      final body = result['body'];
+      final threads = body is Map ? body['threads'] : null;
+      if (threads is List && threads.isNotEmpty) return threads;
+      final remaining = timeout - clock.elapsed;
+      if (remaining <= Duration.zero) break;
+      await Future<void>.delayed(
+        pollInterval < remaining ? pollInterval : remaining,
+      );
+    }
+    return const [];
   }
 
   void _receive(List<int> bytes) {
@@ -84,12 +123,16 @@ class DapSession {
       result.completeError(error);
     }
     _pending.clear();
+    unawaited(_cancelInput());
     unawaited(_events.close());
   }
+
+  Future<void> _cancelInput() =>
+      _inputCancellation ??= _subscription.cancel();
 
   /// Closes the connection and rejects outstanding requests.
   Future<void> close() async {
     _fail(StateError('Debug session closed'));
-    await _subscription.cancel();
+    await _cancelInput();
   }
 }

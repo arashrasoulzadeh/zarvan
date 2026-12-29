@@ -9,6 +9,7 @@ import sys
 def summarize(path):
     suites, tests, completed, done = {}, {}, {}, None
     errors = []
+    test_errors = {}
     for number, line in enumerate(path.read_text(encoding='utf-8').splitlines(), 1):
         try:
             event = json.loads(line)
@@ -30,6 +31,11 @@ def summarize(path):
             if test['id'] in tests:
                 errors.append(f'line {number}: duplicate testStart {test["id"]}')
             tests[test['id']] = test
+        elif kind == 'error':
+            test_errors.setdefault(event.get('testID'), []).append({
+                'error': event.get('error'),
+                'stack_trace': event.get('stackTrace'),
+            })
         elif kind == 'testDone':
             ident = event['testID']
             if ident not in tests:
@@ -66,6 +72,7 @@ def summarize(path):
             counts['passed'] += 1
         else:
             counts['failed'] += 1
+            entry['errors'] = test_errors.get(ident, [])
             failures.append(entry)
     if done is not None and not isinstance(done.get('success'), bool):
         errors.append('done.success must be a boolean')
@@ -92,6 +99,13 @@ def main():
         print(report['report'], report['counts'], 'complete:', report['complete'])
         for error in report['integrity_errors']:
             print(f'  integrity error: {error}')
+        for failure in report['failures']:
+            print(f'  failed: {failure["path"]}: {failure["name"]}')
+            for detail in failure['errors']:
+                if detail['error']:
+                    print(f'    {detail["error"]}')
+                if detail['stack_trace']:
+                    print(detail['stack_trace'])
         for skip in report['unexplained_skips']:
             print(f'  skip without reason: {skip["path"]}: {skip["name"]}')
     if not reports or any(not r['complete'] or not r['success'] or not r['counts']['passed'] for r in reports):

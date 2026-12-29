@@ -169,7 +169,7 @@ Future<void> main() async {
           }
         }
         adapter = await DartDebugAdapter.start(
-          dartExecutable: dart!,
+          dartExecutable: dart,
           workingDirectory: dir.path,
           onDiagnostic: output.write,
         );

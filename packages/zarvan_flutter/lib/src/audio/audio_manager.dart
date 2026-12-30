@@ -507,6 +507,23 @@ class AudioManager
     await _play(assetPath, volume: volume, bus: bus, priority: priority);
   }
 
+  /// Plays a one-shot effect with a clamped playback-rate / [pitch] (`0.5..2.0`).
+  Future<void> playSoundWithPitch(
+    String assetPath, {
+    double volume = 1.0,
+    double pitch = 1.0,
+    AudioBus bus = AudioBus.effects,
+    int priority = 0,
+  }) async {
+    await _play(
+      assetPath,
+      volume: volume,
+      pitch: pitch.clamp(0.5, 2.0),
+      bus: bus,
+      priority: priority,
+    );
+  }
+
   /// Changes one effects bus and applies the new level to active sounds.
   Future<void> setBusVolume(AudioBus bus, double volume) async {
     final level = volume.clamp(0.0, 1.0);
@@ -998,6 +1015,16 @@ class AudioManager
     return Future.wait<void>([
       _music.setVolume(_currentMusicVolume),
       if (_musicNext != null) _musicNext!.setVolume(_currentMusicVolume),
+    ]);
+  }
+
+  /// Adjusts the active background music playback rate / pitch (`0.5..2.0`).
+  Future<void> setMusicPlaybackRate(double rate) {
+    final safeRate = rate.clamp(0.5, 2.0);
+    return Future.wait<void>([
+      _music.setPlaybackRate(safeRate).catchError((_) {}),
+      if (_musicNext != null)
+        _musicNext!.setPlaybackRate(safeRate).catchError((_) {}),
     ]);
   }
 
